@@ -184,6 +184,9 @@ export interface RasterSourceEntry extends SourceEntryBase {
   scheme?: "xyz" | "tms"
   /** 0-100 (default 100). */
   opacity?: number
+  /** An overlay's blend with the map under it (MapLibre's
+   *  `raster-layer-blend`, lib/layer-blend.ts); absent is "normal". */
+  blend?: string
   /** A class raster read through titiler with nearest neighbour. */
   categorical?: boolean
   /** A scanned map sheet: the paper removal applies (lib/unpaper-protocol.ts). */

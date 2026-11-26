@@ -5,6 +5,7 @@ import { ChevronDown, Plus, Edit, Library, Crosshair, Braces, GripVertical } fro
 import { SourceMetadataDialog, useSourceInfoDialog } from "./source-metadata"
 import { sourcesEditModeAtom } from "@/lib/settings-atoms"
 import { OpacityPill } from "@/components/ui/opacity-pill"
+import { LayerBlendButton } from "@/components/ui/layer-blend-select"
 import { VectorOverlaysSection } from "./vector-overlays-section"
 import { cn } from "@/lib/utils"
 import { georefImageAtom, georefEditingIdAtom, georefActiveAtom, activeViewAtom } from "@/lib/settings-atoms"
@@ -599,6 +600,8 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
                   )}
                   {/* The overlay's opacity, right after the view buttons. */}
                   <OpacityPill value={(source.opacity ?? 100) / 100} onChange={(v) => setCustomBasemapSources((prev) => prev.map((s) => (s.id === source.id ? { ...s, opacity: Math.round(v * 100) } : s)))} title="This overlay's opacity" />
+                  {/* Its blend with the map under it; a warped IIIF map is a custom layer, which has none. */}
+                  {source.type !== "iiif" && <LayerBlendButton kind="raster" value={source.blend} onChange={(blend) => setCustomBasemapSources((prev) => prev.map((s) => (s.id === source.id ? { ...s, blend } : s)))} />}
                   <CustomSourceDetails
                     onInfo={openInfo}
                     source={source}

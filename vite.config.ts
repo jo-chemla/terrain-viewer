@@ -10,6 +10,7 @@ import fs from "fs"
 import path from "path"
 import http from "http"
 import net from "net"
+import { layerBlendModesByVersion, parseLayerBlendModes } from "./lib/layer-blend"
 
 // Build stamp for the About section: the commit and the build day. The
 // commit comes from git at build time (CI checks the repo out), "dev" when
@@ -28,10 +29,24 @@ const eliGeometries = () => (eliGeometriesPromise ??= (async () => {
   return Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id)))
 })())
 
+// The layer blend modes of the installed maplibre-gl (lib/layer-blend.ts):
+// read from the style spec inside its own bundle, not from the style-spec
+// package, whose resolved version can be ahead of what this build of
+// MapLibre draws. A bundle that cannot be read falls back on the version.
+const layerBlendModes = (() => {
+  const pkgPath = createRequire(import.meta.url).resolve("maplibre-gl/package.json")
+  const byVersion = layerBlendModesByVersion(JSON.parse(fs.readFileSync(pkgPath, "utf8")).version)
+  try {
+    const parsed = parseLayerBlendModes(fs.readFileSync(path.join(path.dirname(pkgPath), "dist/maplibre-gl-dev.mjs"), "utf8"))
+    return { fill: parsed.fill.length ? parsed.fill : byVersion.fill, line: parsed.line.length ? parsed.line : byVersion.line, raster: parsed.raster.length ? parsed.raster : byVersion.raster }
+  } catch { return byVersion }
+})()
+
 export default defineConfig({
   define: {
     __BUILD_COMMIT__: JSON.stringify(buildCommit),
     __BUILD_DATE__: JSON.stringify(buildDate),
+    __MAPLIBRE_LAYER_BLEND__: JSON.stringify(layerBlendModes),
   },
   plugins: [
     // A Planet key in a build is a public key: the whole bundle is readable by

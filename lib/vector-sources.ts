@@ -10,6 +10,7 @@
 // the tile service can read the same entries later.
 import customSources from "./custom-sources.json"
 import type { VectorSourceEntry } from "./source-schema"
+import { withLayerBlend } from "./layer-blend"
 
 /** The Library's vector sources, in list order. */
 export const VECTOR_LIBRARY: readonly VectorSourceEntry[] = ((customSources as unknown as { SAMPLE_VECTOR_SOURCES?: VectorSourceEntry[] }).SAMPLE_VECTOR_SOURCES ?? [])
@@ -42,6 +43,10 @@ export interface VectorOverlayStyle {
   opacity: number
   /** Footprint outlines (a line layer). */
   outline: boolean
+  /** How the fills and lines mix with the map under them (MapLibre's
+   *  `fill-layer-blend` / `line-layer-blend`, lib/layer-blend.ts); absent is
+   *  "normal". Extrusions have no blend. */
+  blend?: string
 }
 
 export const VECTOR_STYLE_DEFAULT: VectorOverlayStyle = { mode: "flat", colorBy: "single", color: "#f97316", opacity: 0.7, outline: true }
@@ -216,7 +221,7 @@ export function vectorLayerSpecs(entry: VectorSourceEntry, style: VectorOverlayS
     for (const layer of entry.sourceLayers ?? []) out.push(extrusion(layer, whole))
     for (const layer of entry.partLayers ?? []) out.push(extrusion(layer, polygon))
   }
-  return out
+  return threeD ? out : withLayerBlend(out, style.blend)
 }
 
 /** The legend of a style: [label, color] rows, empty for a single color. */

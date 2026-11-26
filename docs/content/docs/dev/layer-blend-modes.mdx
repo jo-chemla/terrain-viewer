@@ -2,12 +2,23 @@
 title: "MapLibre layer blend modes: what they could do for Terrain Viewer"
 sidebarTitle: Layer blend modes
 icon: Blend
-description: "MapLibre GL JS 6.18 blends a raster, fill or line layer with the map under it (multiply, screen, overlay, color, luminosity, plus-lighter). One section per place the viewer could use it, and what it cannot replace: the overlay split's wipe and its difference mode."
+description: "MapLibre GL JS 6.18 blends a raster, fill or line layer with the map under it (multiply, screen, overlay, color, luminosity, plus-lighter). Built: a blend mode per vector and raster overlay. Planned: one section per other place the viewer could use it, and what it cannot replace: the overlay split's wipe."
 ---
 
 MapLibre GL JS 6.18 (November 2026) closed [issue 48](https://github.com/maplibre/maplibre-gl-js/issues/48), open since the fork: a layer can now be blended with what is already drawn beneath it, not only faded. Two pull requests by CommanderStorm did it, [8073](https://github.com/maplibre/maplibre-gl-js/pull/8073) for fills and lines and [8986](https://github.com/maplibre/maplibre-gl-js/pull/8986) for rasters, on top of style spec changes [1798](https://github.com/maplibre/maplibre-style-spec/pull/1798) and [1964](https://github.com/maplibre/maplibre-style-spec/pull/1964). Try it on [makewithmaplibre.com/blend-modes](https://makewithmaplibre.com/blend-modes/#lights) or the [interactive layer blending example](https://maplibre.org/maplibre-gl-js/docs/examples/interactive-layer-blending/).
 
-This page is a plan. Nothing here is built yet: the viewer is on maplibre-gl 6.13.
+The viewer is on maplibre-gl 6.19 since 2026-11-26, and the first use is built: a blend mode per overlay (below). The other sections are still a plan.
+
+## What is built: a blend mode per overlay
+
+- **Vector overlays**: a **Blend** select in the row's settings popover sets `fill-layer-blend` and `line-layer-blend` on the footprints and their outlines (`VectorOverlayStyle.blend`, kept per source in the browser like the rest of the style). Extrusions have no blend property, so the select is disabled in 3D.
+- **Raster overlays**: a blend button beside the row's opacity pill sets `raster-layer-blend` (`blend` on the source, stored like its opacity). A warped IIIF map is a custom layer and has none.
+
+Both work draped on 3D terrain, and both are in the map's own canvas, so exports and screenshots carry them.
+
+**The list of modes is not written in the app.** `vite.config.ts` reads the enum of the three properties from the style spec inside the installed `maplibre-gl` bundle and injects it (`lib/layer-blend.ts`); the menus show what that release draws, in the CSS order. Not from the `@maplibre/maplibre-gl-style-spec` package: its resolved version can be ahead of the renderer (26.11.0 already lists the ten new modes while 6.19 draws seven), and a mode the renderer does not know fails style validation. A saved mode the installed release lacks is ignored, not passed on. On a release without blending the controls are not rendered at all.
+
+**Ten more modes are coming.** `difference`, `exclusion`, `soft-light`, `hard-light`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hue` and `saturation` were merged on 2026-11-26 ([9143](https://github.com/maplibre/maplibre-gl-js/pull/9143), on style spec 26.11.0) and are in no release yet. They appear in both menus with the `maplibre-gl` bump that carries them, with no edit here.
 
 ## What landed
 
@@ -53,14 +64,14 @@ The overlay split's blend is CSS `mix-blend-mode` on a second map canvas, so it 
 The overlay split compares two whole maps: pane B over pane A, cut by a wipe at the split ratio, blended with any of the 16 CSS modes, `difference` by default. Native blending replicates only part of it:
 
 - **No screen-space mask, only a geographic one.** MapLibre has no per-layer stencil or clip. There is a workaround, [suggested by birkskyum](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6867399179): put a fill layer between the two rasters and blend the top raster onto it, a white fill under `multiply` or a black one under `screen`. Inside the fill, white times B (or black screened with B) is B itself, so the top raster shows unchanged there. Outside the fill, B still blends with the raster beneath, so it is not hidden. That makes a lens or spotlight, a polygon where B shows as it is. It is not a wipe: the polygon lives on the ground, so a wipe would mean rebuilding it from the screen half on every camera move, which breaks once the map is pitched. Beyond the polygon, the two rasters would be multiplied, not A alone. The second canvas stays.
-- **No `difference`.** The seven modes leave out `difference`, `exclusion`, `darken`, `lighten`, the dodges and burns, soft and hard light, `hue` and `saturation`. `difference` is the one change detection needs: what did not change turns black.
+- **No `difference` yet.** The seven modes of 6.19 leave out `difference`, `exclusion`, `darken`, `lighten`, the dodges and burns, soft and hard light, `hue` and `saturation`. `difference` is the one change detection needs: what did not change turns black. All ten are merged upstream (see above) and come with the next release; the wipe and the two terrains still need the second canvas.
 - **One terrain per map.** Two DEMs (LiDAR against Mapterhorn, before against after) are two terrains, so two maps. Native blending only helps when both sides drape the same terrain.
 
 So the split stays as it is. Where both sides share a terrain and the comparison is full screen rather than a wipe, two raster layers in one map with a blend would do, and would export without the hand compositing.
 
 ## Before building
 
-1. Bump maplibre-gl from 6.13 to 6.18 or later, and recheck the camera sync and terrain code that depends on internals ([Camera sync](/dev/camera-sync)).
-2. Test with 3D terrain on: an automated review of 8073 reported wrong colors when a blended layer comes after layers that are not draped on the terrain.
+1. Done (2026-11-26): maplibre-gl 6.13 to 6.19. The one break was 6.19's removal of the `Transform` classes; see [Camera sync](/dev/camera-sync#maplibre-619-the-transform-is-gone) for what was adapted and how it was checked.
+2. Done for the overlays: `multiply` on a fill, a line and a raster reads the same flat and draped on 3D terrain. Still to check for a relief mode, whose layer sits lower in the stack.
 3. Measure the cost: each blended layer is one more framebuffer and composite pass, and a stack of six blended modes on a phone may show it.
 4. The value is a constant, so a mode cannot be animated. A Blend select next to each opacity slider, saved in the URL, is the natural control.

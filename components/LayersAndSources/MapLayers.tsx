@@ -2,7 +2,8 @@ import { memo, useEffect, useRef, useState, type RefObject } from "react"
 import { AllmapsOverlayLayer } from "./AllmapsOverlayLayer"
 import { Layer, Source, type MapRef } from "react-map-gl/maplibre"
 import * as maplibregl from "maplibre-gl"
-import type { MapMouseEvent } from "maplibre-gl"
+import type { MapMouseEvent, RasterLayerSpecification } from "maplibre-gl"
+import { usableBlend } from "@/lib/layer-blend"
 import { useAtom } from "jotai"
 import { highResTerrainAtom, georefImageAtom } from "@/lib/settings-atoms"
 import { fitGeoref, gcpsFromParam, isBendingType, type GeorefType } from "@/lib/georef"
@@ -126,7 +127,7 @@ export const OverlayBasemapLayers = memo(({ overlayIds, opacity, customBasemapSo
   /** Where every overlay sits in the layer stack (overlaysStack in the URL
    *  state): one setting, so it cannot fight the overlays' own order. */
   stack: "under" | "relief" | "top"
-  customBasemapSources: { id: string; opacity?: number; stack?: "under" | "relief" | "top"; type?: string; url?: string; allmapsTiles?: boolean; bounds?: [number, number, number, number] }[]
+  customBasemapSources: { id: string; opacity?: number; blend?: string; stack?: "under" | "relief" | "top"; type?: string; url?: string; allmapsTiles?: boolean; bounds?: [number, number, number, number] }[]
 }) => {
   // Drawn in the order of the Overlays list, reversed: each layer is inserted
   // right before its slot, so the last inserted is on top, and the first of
@@ -138,6 +139,7 @@ export const OverlayBasemapLayers = memo(({ overlayIds, opacity, customBasemapSo
     {ordered.map((id, pos) => {
       const source = customBasemapSources.find((s) => s.id === id)
       const sourceOpacity = (source?.opacity ?? 100) / 100
+      const blend = usableBlend("raster", source?.blend)
       // Keyed on the slot and the position: a layer's place is set when it
       // is created, so a reorder remounts it.
       // A georeferenced IIIF map: Allmaps' warped custom layer, no raster source.
@@ -154,7 +156,9 @@ export const OverlayBasemapLayers = memo(({ overlayIds, opacity, customBasemapSo
           id={`overlay-basemap-${id}`}
           type="raster"
           source={`overlay-basemap-source-${id}`}
-          paint={{ "raster-opacity": opacity * sourceOpacity, "raster-resampling": "linear" }}
+          // The source's blend mode, when the installed MapLibre has it
+          // (usableBlend: nothing for "normal" or an unknown mode).
+          paint={{ "raster-opacity": opacity * sourceOpacity, "raster-resampling": "linear", ...(blend ? { "raster-layer-blend": blend } : {}) } as RasterLayerSpecification["paint"]}
           // At opacity 0 (its own Style opacity, the Overlays slider or the
           // basemap's) hidden rather than transparent, so it stops loading
           // tiles; see RasterLayer.

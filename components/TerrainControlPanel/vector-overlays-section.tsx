@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { OpacityPill } from "@/components/ui/opacity-pill"
+import { LayerBlendSelect } from "@/components/ui/layer-blend-select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
@@ -214,6 +215,7 @@ const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: Vector
             <input type="color" value={style.color} onChange={(e) => onChange({ color: e.target.value })} title={style.colorBy === "single" ? "Fill color" : "Color of a feature with no listed origin"} className="h-7 w-8 shrink-0 cursor-pointer rounded border bg-transparent p-0.5" />
           </div>
         )}
+        {styled && <LayerBlendSelect kind="vector" value={style.blend} onChange={(blend) => onChange({ blend })} disabled={style.mode === "3d"} disabledTitle="3D buildings have no blend mode" />}
         {styled && (
           <label className="flex items-center gap-2 cursor-pointer">
             <Checkbox checked={style.outline} onCheckedChange={(c) => onChange({ outline: c === true })} className="cursor-pointer" />

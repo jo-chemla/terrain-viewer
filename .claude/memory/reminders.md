@@ -9,8 +9,11 @@ type: feedback
 - **Upstream blend modes: merged 2026-11-26.** maplibre-style-spec 2017
   (released in 26.11.0) and maplibre-gl-js 9143 (merged as 7a6c543, with
   the spec bump) add ten W3C modes to fill-, line- and raster-layer-blend.
-  They reach the app with the gl-js release after 6.19 and an upgrade from
-  6.13 (ask Jonathan before upgrading). Known defect to send upstream when
+  They reach the app with the gl-js release after 6.19: the upgrade from
+  6.13 to 6.19 is done on branch feat/maplibre-upgrade-blend-modes
+  (2026-11-26, [[maplibre-619-upgrade]], not merged), and the overlay
+  blend menus read their modes from the installed bundle, so the next
+  bump is enough. Known defect to send upstream when
   he says so: `color` mode over a fully transparent backdrop with a grey
   source gives black (a 0/0 in clipColor of layer_composite.fragment.glsl;
   guard the two divisions). The impasto CORS request: draft it, he posts.
@@ -28,7 +31,7 @@ type: feedback
   and #8986, 2026-11): native per-layer blending (multiply, screen, ...).
   We are on 6.13; candidate uses: hillshade multiplied over the basemap
   instead of opacity, viz modes combined in one map, the split blend
-  without the CSS mix-blend-mode across canvases. Plan written: docs/content/docs/dev/layer-blend-modes.mdx. Not started; raised by
+  without the CSS mix-blend-mode across canvases. Plan written: docs/content/docs/dev/layer-blend-modes.mdx. Started 2026-11-26 on branch feat/maplibre-upgrade-blend-modes: a blend mode per vector and raster overlay; the relief modes and the rest of the plan are not. Raised by
   Jonathan as exciting, ask before upgrading. The #48 answer came 2026-11-15
   (clipping is a separate style-spec proposal, which Jonathan may write);
   still not started.
