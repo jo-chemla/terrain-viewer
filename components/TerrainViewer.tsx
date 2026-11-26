@@ -71,7 +71,7 @@ import { GRID_LAYOUTS, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, sourceFieldName
 import { cn } from "@/lib/utils"
 
 import * as maplibregl from 'maplibre-gl'
-import { getTransform, ensureLegacyTransform } from '@/lib/maplibre-internals'
+import { getTransform, ensureLegacyTransform, groundElevationAt, isElevationHeld } from '@/lib/maplibre-internals'
 import { registerProtocol } from '@/lib/protocol-registry'
 // Region readers (WMS, VRT, difference) for exports: see lib/region-readers.ts.
 import '@/lib/region-readers'
@@ -2571,14 +2571,12 @@ export function TerrainViewer() {
     // walks the center along the view ray - the view lands at a different
     // zoom and center than the link asked for (seen on MapLibre 6). So this
     // settle only owns the elevation once the clamp has been handed off.
-    const camera = (reference as unknown as { _camera?: { elevationFreeze?: boolean } })._camera
-    if (reference.getCenterClampedToGround?.() || camera?.elevationFreeze) return
+    if (reference.getCenterClampedToGround?.() || isElevationHeld(reference)) return
 
     // Sample the ground the way MapLibre writes tr.elevation (6: the rendered
     // surface via getElevationForLngLat; 5: the tile at tileZoom), or the two
     // disagree by tens of metres on steep ground and the epsilon never holds.
-    const terrain = reference.terrain as unknown as { getElevationForLngLat?: (c: unknown, t: unknown) => number; getElevationForLngLatZoom: (c: unknown, z: number) => number }
-    const groundElevation = terrain.getElevationForLngLat ? terrain.getElevationForLngLat(tr.center, tr) : terrain.getElevationForLngLatZoom(tr.center, tr.tileZoom)
+    const groundElevation = groundElevationAt(reference, tr.center)
     if (!Number.isFinite(groundElevation)) return
     if (Math.abs(groundElevation - tr.elevation) < ELEVATION_SETTLE_EPSILON_M) return
 
@@ -3866,8 +3864,7 @@ export function TerrainViewer() {
               // different view than the link asked for. Leave the clamp on
               // for another idle instead; it costs one frame.
               const tr = getTransform(mapInstance)
-              const terrain = mapInstance.terrain as unknown as { getElevationForLngLat?: (c: unknown, t: unknown) => number; getElevationForLngLatZoom: (c: unknown, z: number) => number }
-              const ground = terrain.getElevationForLngLat ? terrain.getElevationForLngLat(tr.center, tr) : terrain.getElevationForLngLatZoom(tr.center, tr.tileZoom)
+              const ground = groundElevationAt(mapInstance, tr.center)
               if (Number.isFinite(ground) && Math.abs(ground - tr.elevation) >= ELEVATION_SETTLE_EPSILON_M) { reconcileOnIdleRef.current(); return }
               mapInstance.setCenterClampedToGround(false)
             }

@@ -33,8 +33,11 @@ export const FIT_PADDING_RATIO = 0.12
  */
 export function applyBoundedView(map: maplibregl.Map, rawBounds: LngLatBoundsTuple | null): void {
   const bounds = sanitizeBounds(rawBounds)
-  ;(getTransform(map) as { setConstrainOverride?: (fn: unknown) => void })
-    ?.setConstrainOverride?.(bounds ? underzoom.transformConstrain : null)
+  // The ranges are passed too: MapLibre 6.19 calls the constrain without the
+  // camera it constrains (see getTransform), and its first call comes from
+  // inside setMaxBounds below, before the new bounds are stored.
+  ;(getTransform(map) as { setConstrainOverride?: (fn: unknown, ranges?: { lngRange: [number, number]; latRange: [number, number] }) => void })
+    ?.setConstrainOverride?.(bounds ? underzoom.transformConstrain : null, bounds ? { lngRange: [bounds[0], bounds[2]], latRange: [bounds[1], bounds[3]] } : undefined)
   map.setMaxBounds(bounds ? [[bounds[0], bounds[1]], [bounds[2], bounds[3]]] : null)
 }
 

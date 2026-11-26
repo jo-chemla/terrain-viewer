@@ -18,6 +18,7 @@ import { MatcapLiveLayer as MatcapLiveLayerImpl, type MatcapLiveOptions } from "
 import { MatcapLiveLayer as MatcapLiveLayerLegacy } from "@/lib/matcap-live-gl-layer-legacy"
 import { useAtomValue } from "jotai"
 import { nativeTerrainDrapeAtom } from "@/lib/settings-atoms"
+import { hasRealTransform } from "@/lib/maplibre-internals"
 import { useClientDemUpstream } from "./MapSources"
 import { LAYER_SLOTS } from "./MapLayers"
 
@@ -58,7 +59,9 @@ export function MatcapLiveGlLayer({
       maxzoom: clientUpstream.maxzoom,
       matcapUrl, rotationDeg, exaggeration, opacity, lightRelativeToCamera,
     }
-    const layer = nativeDrape ? new MatcapLiveLayerImpl(LIVE_LAYER_ID, options) : new MatcapLiveLayerLegacy(LIVE_LAYER_ID, options as never)
+    // The legacy drape reads projection data from the map's Transform, which
+    // MapLibre 6.19 removed: there the native drape is the only one.
+    const layer = nativeDrape || !hasRealTransform(map) ? new MatcapLiveLayerImpl(LIVE_LAYER_ID, options) : new MatcapLiveLayerLegacy(LIVE_LAYER_ID, options as never)
     layerRef.current = layer
     let cancelled = false
     let rafHandle: number | null = null

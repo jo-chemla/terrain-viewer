@@ -18,6 +18,7 @@
  * the sidebar remounts.
  */
 
+import { groundElevationAt } from "@/lib/maplibre-internals"
 import { useRef, useState, useCallback, useEffect, useMemo, type RefObject } from "react"
 import { useQueryStates, parseAsBoolean, parseAsString, parseAsFloat, createParser } from "nuqs"
 import { CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget } from "mediabunny"
@@ -408,9 +409,7 @@ function applyProgress(
   // then the height held at play start.
   const held = playbackElevation.value
   const groundAt = (lng: number, lat: number): number | null => {
-    const m = map as unknown as { terrain?: { getElevationForLngLat?: (c: { lng: number; lat: number }, tr: unknown) => number }; _camera?: { transform?: unknown }; transform?: unknown }
-    const tr = m._camera?.transform ?? m.transform
-    const e = m.terrain?.getElevationForLngLat?.({ lng, lat }, tr)
+    const e = groundElevationAt(map, { lng, lat })
     return Number.isFinite(e as number) ? (e as number) : null
   }
   const e1 = Number.isFinite(p1.pose.elevation) ? p1.pose.elevation : (groundAt(p1.pose.lng, p1.pose.lat) ?? held)

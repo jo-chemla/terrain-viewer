@@ -114,3 +114,22 @@ Three upstream changes in 6.11 decide how a camera animation over terrain behave
 The keyframe playback (`CameraUtilities.tsx`, `applyProgress`) therefore uses `jumpTo` with an explicit `elevation`: the height the target had when play or a scrub began. `jumpTo` writes that value last, after its own terrain lookup, and never enters the easing machinery, so the pose interpolates in a straight line. Ground clamping is switched off for the flight, or the per-frame clamp would rewrite the height anyway.
 
 `map.transform` is gone in 6 and, per the maintainers, was never public: "you can still achieve that using the `_camera` member to get to the transform object". That is what `getTransform` and `ensureLegacyTransform` in `lib/maplibre-internals.ts` do, and it is the sanctioned route, not a hack to replace.
+
+## MapLibre 6.19: the transform is gone
+
+6.19 removed the `Transform` classes ([#8694](https://github.com/maplibre/maplibre-gl-js/issues/8694)): the camera is plain data in a store, changed by actions, and `map._camera.transform` no longer exists. Nothing in the sync logic changed; `lib/maplibre-internals.ts` absorbs it. On 6.19 `getTransform(map)` returns a stand-in:
+
+| The app used | On 6.19 |
+|---|---|
+| `tr.center`, `zoom`, `bearing`, `pitch`, `elevation` | the map's public getters (`getCameraTargetElevation` for the last) |
+| `tr.setPadding(p)`, no `stop()`, no events | `camera.applyStateChange(view => ({ ...view, padding }))`, which has the same two properties |
+| `tr.recalculateZoomAndCenter(terrain)` | `camera.applyStateChange(view => camera.putCenterBackOnTerrain(view, terrain, false))`: the same solve, the camera stays put |
+| `camera.elevationFreeze` | `camera.isHoldingElevation()` (`isElevationHeld`) |
+| `terrain.getElevationForLngLat(center, tr)` | the second argument is the tile zoom now (`groundElevationAt`) |
+| `tr.setConstrainOverride(fn)` | `camera.setConstrainOverride`, with `fn` bound (below) |
+| `tr.isLocationOccluded` (geogrid's labels on the globe) | the camera's own test is out of reach: a point more than a quarter turn from the center counts as hidden |
+| `tr.getProjectionData` (the legacy Phong and Matcap drapes) | not available: the native drape is used whatever the setting says |
+
+**The one behavior change: a constrain override lost its `this`.** Up to 6.18 MapLibre called it with the transform as `this`, and maplibre-xy's `Underzoom` reads the zoom limits, the ranges and the size from it. 6.19 calls it bare, so the Map Bounds fence threw on its first constrain. The stand-in binds those values: from the camera's stored view, from the bounds `applyBoundedView` is setting (the store does not hold them yet while `setMaxBounds` runs its first constrain) and from the container for the size.
+
+Checked in a real Chrome on 6.19.0 against 6.13.0 (2026-11-26): fifteen scenes pixel-identical, `scripts/browser-lifecycle-check.mjs` 31 of 31, pan, wheel zoom and right-drag rotate followed mid-gesture both ways in side-by-side and overlay, the elevation held during a 3D drag and back on the ground after it, the fence clamping and releasing.

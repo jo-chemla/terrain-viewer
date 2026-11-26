@@ -18,6 +18,7 @@ import { PhongLiveLayer as PhongLiveLayerImpl, type PhongLiveOptions } from "@/l
 import { PhongLiveLayer as PhongLiveLayerLegacy } from "@/lib/phong-live-gl-layer-legacy"
 import { useAtomValue } from "jotai"
 import { nativeTerrainDrapeAtom } from "@/lib/settings-atoms"
+import { hasRealTransform } from "@/lib/maplibre-internals"
 import { useClientDemUpstream } from "./MapSources"
 import { LAYER_SLOTS } from "./MapLayers"
 
@@ -76,7 +77,9 @@ export function PhongLiveGlLayer({
       diffuseStrength, specularStrength, fresnelStrength, fresnelPower, fresnelDark, lightDir, lightAlt, lightRelativeToCamera, exaggeration, opacity,
       lightColor: hexToRgb01(lightColor), extraLights: (extraLights ?? []).map((l) => ({ dir: l.dir, alt: l.alt, color: hexToRgb01(l.color) })),
     }
-    const layer = nativeDrape ? new PhongLiveLayerImpl(LIVE_LAYER_ID, options) : new PhongLiveLayerLegacy(LIVE_LAYER_ID, options as never)
+    // The legacy drape reads projection data from the map's Transform, which
+    // MapLibre 6.19 removed: there the native drape is the only one.
+    const layer = nativeDrape || !hasRealTransform(map) ? new PhongLiveLayerImpl(LIVE_LAYER_ID, options) : new PhongLiveLayerLegacy(LIVE_LAYER_ID, options as never)
     layerRef.current = layer
     let cancelled = false
     let rafHandle: number | null = null
