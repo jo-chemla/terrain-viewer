@@ -4,7 +4,7 @@ import { useMap } from "react-map-gl/maplibre"
 import type { Map as MlMap, StyleSpecification, LayerSpecification, SourceSpecification } from "maplibre-gl"
 import { useAtomValue } from "jotai"
 import { LAYER_SLOTS } from "./MapLayers"
-import { routeGlyphs } from "@/lib/style-overlay"
+import { acquireSprite, releaseSprite, routeGlyphs, withSprite } from "@/lib/style-overlay"
 import { osmBuildings3dAtom, osmBuildingsStyleAtom, OSM_BUILDINGS_STYLE_DEFAULT, type OsmBuildingsStyle } from "@/lib/settings-atoms"
 
 /**
@@ -82,16 +82,18 @@ export const VectorBasemapLayer: React.FC<{ opacity?: number; visible?: boolean 
     const map = mapRef?.getMap()
     if (!map) return
     let cancelled = false
-    const added: { sources: string[]; layers: string[] } = { sources: [], layers: [] }
+    const added: { sources: string[]; layers: string[]; sprite?: string } = { sources: [], layers: [] }
     const install = (style: StyleSpecification) => {
       if (cancelled || !map.getStyle()) return
       routeGlyphs(map, style.layers as { layout?: Record<string, unknown> }[], style.glyphs)
       // Added as the "default" sprite (its image names unprefixed), never
       // setSprite: that would drop the sprites the style overlays added
-      // under their own ids (lib/style-overlay.ts).
-      if (typeof style.sprite === "string" && !map.getSprite().some((s) => s.id === "default")) {
-        try { map.addSprite("default", style.sprite) } catch { /* drawn without its icons */ }
-      }
+      // under their own ids (lib/style-overlay.ts). When an overlay already
+      // reads the same sprite (Liberty, Bright, gpx.studio's Liberty Topo
+      // all name OpenFreeMap's), it is shared under the overlay's id and
+      // Liberty's image names are prefixed with it.
+      const spriteId = typeof style.sprite === "string" ? acquireSprite(map, style.sprite, "default") : null
+      if (spriteId) added.sprite = spriteId
       for (const [id, spec] of Object.entries(style.sources)) {
         const sid = PREFIX + id
         if (!map.getSource(sid)) { map.addSource(sid, spec as SourceSpecification); added.sources.push(sid) }
@@ -100,7 +102,7 @@ export const VectorBasemapLayer: React.FC<{ opacity?: number; visible?: boolean 
       for (const layer of style.layers) {
         const lid = PREFIX + layer.id
         if (map.getLayer(lid)) continue
-        const spec = { ...layer, id: lid } as LayerSpecification & { source?: string }
+        const spec = { ...(spriteId ? withSprite(layer as { layout?: Record<string, unknown>; paint?: Record<string, unknown> }, spriteId) : layer), id: lid } as LayerSpecification & { source?: string }
         if (spec.source) spec.source = PREFIX + spec.source
         try { map.addLayer(spec, before); added.layers.push(lid) } catch { /* an unsupported layer must not sink the rest */ }
       }
@@ -112,6 +114,7 @@ export const VectorBasemapLayer: React.FC<{ opacity?: number; visible?: boolean 
       if (!map.getStyle()) return
       for (const id of added.layers) { try { if (map.getLayer(id)) map.removeLayer(id) } catch { /* torn down */ } }
       for (const id of added.sources) { try { if (map.getSource(id)) map.removeSource(id) } catch { /* torn down */ } }
+      if (added.sprite) releaseSprite(map, added.sprite)
     }
   }, [mapRef])
 

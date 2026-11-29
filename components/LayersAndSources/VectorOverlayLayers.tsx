@@ -7,7 +7,8 @@ import { LAYER_SLOTS } from "./MapLayers"
 import { customVectorSourcesAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { appFileUrl, expandCompactGeoJSON, findVectorSource, needsResolving, resolveVectorUrl, vectorLayerSpecs, vectorParts, vectorSourceSpec, vectorStyleOf, type VectorOverlayStyle } from "@/lib/vector-sources"
-import { routeGlyphs, spriteIdOf, spriteUrl, withSprite } from "@/lib/style-overlay"
+import { acquireSprite, releaseSprite, routeGlyphs, spriteIdOf, spriteUrl, withSprite } from "@/lib/style-overlay"
+import { sourceCredit } from "@/lib/source-credit"
 import { VectorFeaturePopup } from "./VectorFeaturePopup"
 
 /**
@@ -127,6 +128,8 @@ const loadStyle = (url: string) => {
   }
   return p
 }
+// The source types whose spec takes an `attribution`.
+const CREDITED_TYPES = new Set<string>(["vector", "raster", "raster-dem", "geojson"])
 const OPACITY_PROPS: Record<string, string[]> = { fill: ["fill-opacity"], line: ["line-opacity"], symbol: ["icon-opacity", "text-opacity"], raster: ["raster-opacity"], "fill-extrusion": ["fill-extrusion-opacity"] }
 
 /**
@@ -157,20 +160,30 @@ const StyleOverlay: React.FC<{ entry: VectorSourceEntry; opacity: number }> = ({
       const layers = style.layers.filter((l) => types.has(l.type))
       routeGlyphs(map, layers as { layout?: Record<string, unknown> }[], style.glyphs)
       const sprite = spriteUrl(style.sprite, url, window.location.href)
-      const spriteId = spriteIdOf(entry.id)
-      if (sprite && !map.getSprite().some((s) => s.id === spriteId)) {
-        try { map.addSprite(spriteId, sprite); added.sprite = spriteId } catch { /* the layers draw without their icons */ }
-      }
+      // Shared with any style already reading the same sprite (OpenFreeMap's
+      // Liberty basemap, Bright, gpx.studio's Liberty Topo all name one):
+      // the id it was added under, which the image names are prefixed with.
+      const spriteId = sprite ? acquireSprite(map, sprite, spriteIdOf(entry.id)) : null
+      if (spriteId) added.sprite = spriteId
+      // The entry's credit on every source it adds, in place of the one its
+      // TileJSON gives (MapLibre lets the source's own win): the style's
+      // author (gpx.studio, Carte Facile) is named on the map, not only the
+      // tiles' provider.
+      const credit = sourceCredit(entry)
       const used = new Set(layers.map((l) => (l as { source?: string }).source).filter((s): s is string => !!s))
       for (const id of used) {
         const sid = prefix + id
-        if (!map.getSource(sid) && style.sources[id]) { map.addSource(sid, style.sources[id] as SourceSpecification); added.sources.push(sid) }
+        if (!map.getSource(sid) && style.sources[id]) {
+          const spec = style.sources[id] as SourceSpecification
+          map.addSource(sid, (credit && CREDITED_TYPES.has(spec.type) ? { ...spec, attribution: credit } : spec) as SourceSpecification)
+          added.sources.push(sid)
+        }
       }
       const before = map.getLayer(LAYER_SLOTS.VECTOR_OVERLAYS) ? LAYER_SLOTS.VECTOR_OVERLAYS : undefined
       for (const layer of layers) {
         const lid = prefix + layer.id
         if (map.getLayer(lid)) continue
-        const spec = { ...(sprite ? withSprite(layer as { layout?: Record<string, unknown>; paint?: Record<string, unknown> }, spriteId) : layer), id: lid } as LayerSpecification & { source?: string }
+        const spec = { ...(sprite ? withSprite(layer as { layout?: Record<string, unknown>; paint?: Record<string, unknown> }, spriteId ?? spriteIdOf(entry.id)) : layer), id: lid } as LayerSpecification & { source?: string }
         if (spec.source) spec.source = prefix + spec.source
         try { map.addLayer(spec, before); added.layers.push(lid) } catch { /* an unsupported layer must not sink the rest */ }
       }
@@ -182,7 +195,7 @@ const StyleOverlay: React.FC<{ entry: VectorSourceEntry; opacity: number }> = ({
       if (!map.getStyle()) return
       for (const id of added.layers) { try { if (map.getLayer(id)) map.removeLayer(id) } catch { /* torn down */ } }
       for (const id of added.sources) { try { if (map.getSource(id)) map.removeSource(id) } catch { /* torn down */ } }
-      if (added.sprite) { try { if (map.getSprite().some((s) => s.id === added.sprite)) map.removeSprite(added.sprite) } catch { /* torn down */ } }
+      if (added.sprite) releaseSprite(map, added.sprite)
     }
   }, [mapRef, entry, prefix, url])
 
