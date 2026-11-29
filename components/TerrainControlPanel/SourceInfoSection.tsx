@@ -40,6 +40,9 @@ import { compareWithMapterhorn, formatRes } from "@/lib/mapterhorn-compare"
 import { sourceGsd, gsdText } from "@/lib/gsd"
 import { terrainKindOf } from "./sample-sources-modal"
 import customSources from "@/lib/custom-sources.json"
+import { SourceCite, hasCitation } from "./source-cite"
+import { findDatedImagery } from "@/lib/dated-imagery"
+import { BUILTIN_TERRAIN_SOURCES } from "@/lib/terrain-sources"
 
 const SAMPLE_TERRAIN_BY_ID: Record<string, CustomTerrainSource> = Object.fromEntries(
   (customSources.SAMPLE_TERRAIN_SOURCES as CustomTerrainSource[]).map((s) => [s.id, s]),
@@ -58,7 +61,7 @@ const PROVIDER_SHORT: Record<string, string> = { qms: "QMS", eli: "ELI", allmaps
  *  falls back to the shipped sample definition of the same id. */
 const CustomTerrainInfo: React.FC<{ source: CustomTerrainSource }> = ({ source }) => {
   const shipped = SAMPLE_TERRAIN_BY_ID[source.id]
-  const merged = { ...shipped, ...source, resolutionM: source.resolutionM ?? shipped?.resolutionM, infoUrl: source.infoUrl ?? shipped?.infoUrl, bounds: source.bounds ?? shipped?.bounds, description: source.description || shipped?.description }
+  const merged = { ...shipped, ...source, resolutionM: source.resolutionM ?? shipped?.resolutionM, infoUrl: source.infoUrl ?? shipped?.infoUrl, bounds: source.bounds ?? shipped?.bounds, description: source.description || shipped?.description, citation: source.citation ?? shipped?.citation, doi: source.doi ?? shipped?.doi }
   const kind = terrainKindOf(merged.name)
   const cmp = compareWithMapterhorn(merged)
   const VERDICT: Record<string, string> = { new: "not in Mapterhorn", finer: "finer than Mapterhorn", bareearth: "bare-earth model where Mapterhorn has the GLO-30 surface", same: "same grid as Mapterhorn", coarser: "coarser than Mapterhorn" }
@@ -80,6 +83,7 @@ const CustomTerrainInfo: React.FC<{ source: CustomTerrainSource }> = ({ source }
       {merged.infoUrl && (
         <Row k="Dataset page" v={<a href={merged.infoUrl} target="_blank" rel="noopener noreferrer" className="underline inline-flex items-center gap-1">{hostOf(merged.infoUrl)} <ExternalLink className="h-3 w-3" /></a>} />
       )}
+      {hasCitation(merged) && <Row k="Cite" v={<SourceCite citation={merged.citation} doi={merged.doi} label={false} className="inline-flex flex-wrap items-center justify-end gap-x-1.5 min-w-0" />} />}
       {merged.description && <p className="text-[11px] text-muted-foreground leading-snug pt-0.5">{merged.description}</p>}
     </div>
   )
@@ -236,6 +240,8 @@ const BasemapAttributionList: React.FC<{ state: any; mapRef: React.RefObject<Map
     const providerShort = custom?.provider ? PROVIDER_SHORT[custom.provider] ?? custom.provider : codeMatch ? codeMatch[1] : null
     const name = codeMatch ? codeMatch[2] : fullName
     const gsd = custom ? sourceGsd(custom, state.lat) : null
+    // A built-in dated source (HLS) carries its citation in the registry.
+    const cite = custom ?? findDatedImagery(id)
     return (
       <div key={prefix || "single"} className="px-2 py-1.5 rounded bg-muted/50 text-xs space-y-0.5">
         <div className="flex items-start gap-2">
@@ -258,7 +264,11 @@ const BasemapAttributionList: React.FC<{ state: any; mapRef: React.RefObject<Map
                 : <span>{custom.licenseName}</span>
             )}
             {custom.infoUrl && <a href={custom.infoUrl} target="_blank" rel="noopener noreferrer" className="underline inline-flex items-center gap-0.5">page <ExternalLink className="h-3 w-3" /></a>}
+            {hasCitation(custom) && <SourceCite citation={custom.citation} doi={custom.doi} />}
           </div>
+        )}
+        {!custom && hasCitation(cite) && (
+          <div className="text-[11px] text-muted-foreground"><SourceCite citation={cite!.citation} doi={cite!.doi} /></div>
         )}
       </div>
     )
@@ -831,6 +841,8 @@ export const SourceInfoSection: React.FC<{
   const setPart = (key: string, open: boolean) => setFolds((prev) => ({ ...prev, [`sec:${key}`]: open }))
   const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
   const customTerrain = customTerrainSources.find((t) => t.id === state.sourceA)
+  // A Worldwide Default with a dataset DOI (AWS Terrain Tiles).
+  const builtinTerrain = customTerrain ? undefined : BUILTIN_TERRAIN_SOURCES.find((t) => t.id === state.sourceA)
 
   // Drive the "show data provenance at map center" probe from the section's own
   // expand/collapse: expanding turns it on, collapsing turns it off (per
@@ -940,6 +952,12 @@ export const SourceInfoSection: React.FC<{
               {subHeader("terrain", "Terrain")}
               <CollapsibleContent className="space-y-2">
                 {customTerrain && <CustomTerrainInfo source={customTerrain} />}
+                {builtinTerrain && hasCitation(builtinTerrain) && (
+                  <div className="px-2 py-1.5 rounded bg-muted/50 text-xs text-muted-foreground">
+                    <span className="font-medium text-foreground/80">{builtinTerrain.name}</span>{" "}
+                    <SourceCite citation={builtinTerrain.citation} doi={builtinTerrain.doi} />
+                  </div>
+                )}
                 {!sourceKind && (
                   <p className="text-xs text-muted-foreground">This terrain source publishes no per-location lookup; its page and licence are above, when it has them.</p>
                 )}

@@ -76,11 +76,13 @@ const libraryEntries = src.SAMPLE_TERRAIN_SOURCES
   // Ids made on one machine (custom-<timestamp>) and project-only entries are not library datasets.
   .filter((s) => /^custom-[a-z]/.test(s.id))
 const terrain = [...BUILTIN_TERRAIN_SOURCES, ...libraryEntries]
+  // `citation` and `doi`: the recommended citation of a source with a
+  // published dataset DOI or paper (listed by /terrain-sources).
   // `tiles`: only for plain keyless Terrarium / Terrain-RGB pyramids, which
   // the in-chat map can draw itself. The fields after `infoUrl` are what the
   // app's tile spec reads (lib/terrain-tile-spec.ts): the tile service and
   // the elevation tools read every type through it (dem.mjs).
-  .map((s) => ({ id: s.id, name: s.name, type: s.type, ...(s.section ? { section: s.section } : {}), tiles: (s.type === "terrarium" || s.type === "terrainrgb") && !s.apiKey && s.redFactor == null && s.baseShift == null && /^https:\/\//.test(s.url) ? s.url : null, maxzoom: s.maxzoom ?? null, bounds: s.bounds ?? null, resolutionM: s.resolutionM ?? null, description: s.description ?? "", infoUrl: s.infoUrl ?? "", ...pick(s, SPEC_FIELDS) }))
+  .map((s) => ({ id: s.id, name: s.name, type: s.type, ...(s.section ? { section: s.section } : {}), tiles: (s.type === "terrarium" || s.type === "terrainrgb") && !s.apiKey && s.redFactor == null && s.baseShift == null && /^https:\/\//.test(s.url) ? s.url : null, maxzoom: s.maxzoom ?? null, bounds: s.bounds ?? null, resolutionM: s.resolutionM ?? null, description: s.description ?? "", ...pick(s, ["citation", "doi"]), infoUrl: s.infoUrl ?? "", ...pick(s, SPEC_FIELDS) }))
 
 // `origins`: every https host the app's built-in lists read (the terrain and
 // raster libraries, the built-in terrain and basemaps, the dated imagery and

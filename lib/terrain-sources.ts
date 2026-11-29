@@ -85,6 +85,8 @@ export const BUILTIN_TERRAIN_SOURCES: TerrainSourceEntry[] = [
     maxzoom: 15,
     infoUrl: "https://registry.opendata.aws/terrain-tiles/",
     description: "AWS Terrain Tiles - Open Data Registry (Mapzen Terrarium encoding)",
+    citation: "Mapzen, a Linux Foundation project (2018). Terrain Tiles (Version 1.0) [Dataset]. Registry of Open Data on AWS. https://doi.org/10.60489/RODA.6W7PSW",
+    doi: "10.60489/RODA.6W7PSW",
   },
   {
     id: "cesium",

@@ -25,6 +25,8 @@ Two raster fields fix a tile service's own shortcomings, through the `tiletx://`
 
 The credit has two forms. `attribution` is the full credit, shown in Source Info; `shortAttribution`, set where the full one is long, is the map line: publisher short name and licence code ("MARI-GISLAB (Tulane), CC BY-NC-SA"). `sourceCredit` (`lib/source-credit.ts`) builds the string a MapLibre source carries: the short credit linked to `licenseUrl` (else `infoUrl`), so entries of one publisher give the same string and the attribution control shows it once; else the full credit, else the name, linked to `infoUrl`. A source added before its Library entry had a short credit takes the Library's, unless its `attribution` was edited.
 
+A source with a published dataset DOI or a paper describing it carries `citation`, the recommended citation as its publisher words it (ending with its DOI link), and `doi`, that DOI bare (`10.5281/zenodo.7254221`), linked as `https://doi.org/<doi>` (`doiUrl`). Only sources that really have one carry them: Copernicus GLO-30, NASADEM, SRTM GL1, AW3D30, GEDTM30, ANADEM, SRTM15+, EGM2008, ArcticDEM, REMA, EMODnet, TINITALY, the OpenTopography-published surveys, ESA WorldCover, the Copernicus 100 m land cover, MODIS, Corine, NLCD, AWS Terrain Tiles, HLS among them; each DOI was resolved before it was added. They show as a Cite line, the DOI link and a button that copies the citation, in Source Info, the details dialog and the vector overlay's info; the Library rows have a DOI link. The tile service's `/terrain-sources` lists the `doi`, `/terrain-sources/{id}` the `citation`.
+
 An `apiKey` names the setting whose value fills the `{API_KEY}` placeholder of `url` (`entryUrl`). A keyed source is hidden from the pickers until its key is set (`hasEntryKey`).
 
 ## Where the entries are
@@ -58,7 +60,7 @@ Everything that reads a terrain source goes through that lookup, with no branch 
 
 ## Dated imagery
 
-A dated source maps a date and a place to tiles. `DatedImagerySource` (in `lib/source-schema.ts`) shares the source record's `id`, `name`, `shortName`, `description`, `infoUrl` and `apiKey`, and adds:
+A dated source maps a date and a place to tiles. `DatedImagerySource` (in `lib/source-schema.ts`) shares the source record's `id`, `name`, `shortName`, `description`, `infoUrl`, `apiKey`, `citation` and `doi` (HLS), and adds:
 
 | Field | What it is |
 |---|---|

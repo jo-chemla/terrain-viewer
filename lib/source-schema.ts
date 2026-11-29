@@ -93,6 +93,13 @@ export interface SourceEntryBase {
   shortAttribution?: string
   licenseName?: string
   licenseUrl?: string
+  /** The recommended citation, as the publisher asks for it (a dataset
+   *  record or the paper describing it), ending with its DOI link. Only for
+   *  a source with a published dataset DOI or paper. */
+  citation?: string
+  /** The DOI of `citation`, bare ("10.5281/zenodo.7254221"): linked as
+   *  https://doi.org/<doi> (doiUrl). */
+  doi?: string
   /** Native ground resolution in metres (finest, for a mixed product). */
   resolutionM?: number
   /** Whether "Load Sample Sources" includes this entry (default true). false
@@ -369,7 +376,7 @@ export type SourceEntry = TerrainSourceEntry | RasterSourceEntry
  *  place of Add. Kept in custom-sources.json's own SAMPLE_*_BROWSE_ONLY
  *  lists, away from SAMPLE_TERRAIN_SOURCES, because everything else that
  *  reads the library expects an entry to have a URL to load. */
-export interface LibraryBrowseEntry extends Pick<SourceEntryBase, "id" | "name" | "description" | "infoUrl" | "resolutionM" | "bounds" | "loadWithSamples" | "kind" | "libraryGroup"> {
+export interface LibraryBrowseEntry extends Pick<SourceEntryBase, "id" | "name" | "description" | "infoUrl" | "resolutionM" | "bounds" | "loadWithSamples" | "kind" | "libraryGroup" | "citation" | "doi"> {
   stac: LibraryStacLink
 }
 
@@ -389,6 +396,23 @@ export function sourceKind(entry: { kind?: SourceKind; type?: string; role?: str
 /** An entry's section: its own field, else "custom" (what a saved list holds). */
 export function sourceSection(entry: { section?: SourceSection }): SourceSection {
   return entry.section ?? "custom"
+}
+
+/** A bare DOI's resolver link ("10.5281/zenodo.7254221" →
+ *  "https://doi.org/10.5281/zenodo.7254221"); a value already given as a
+ *  doi.org link or with a "doi:" prefix is accepted too. */
+export function doiUrl(doi: string): string {
+  return `https://doi.org/${bareDoi(doi)}`
+}
+
+/** A DOI without its resolver or "doi:" prefix. */
+export function bareDoi(doi: string): string {
+  return doi.trim().replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, "")
+}
+
+/** Whether a string is a bare DOI (10.<registrant>/<suffix>). */
+export function isDoi(doi: string): boolean {
+  return /^10\.\d{4,9}\/\S+$/.test(doi)
 }
 
 /** The API keys a caller holds, by setting name. */
@@ -461,7 +485,7 @@ export interface DatedImageryTiles {
 }
 
 /** A dated imagery source. */
-export interface DatedImagerySource extends Pick<SourceEntryBase, "id" | "name" | "shortName" | "description" | "infoUrl" | "apiKey"> {
+export interface DatedImagerySource extends Pick<SourceEntryBase, "id" | "name" | "shortName" | "description" | "infoUrl" | "apiKey" | "citation" | "doi"> {
   kind: "raster"
   /** "defaults": the timeline's own sources (lib/dated-imagery.ts);
    *  "library": the national and regional series, a catalog the timeline

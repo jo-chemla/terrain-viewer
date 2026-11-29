@@ -409,7 +409,9 @@
             "bounds": [-180, 51.2, -129.9, 71.4],
             "resolutionM": 5,
             "description": "Alaska's statewide 5 m IfSAR terrain model from DGGS, dynamic exportImage as Float32 (Alaska Albers, reprojected server-side). Same grid as 3DEP's Alaska layer, but here with a DSM twin. Public domain.",
-            "infoUrl": "https://elevation.alaska.gov/"
+            "infoUrl": "https://elevation.alaska.gov/",
+            "citation": "Earth Resources Observation and Science (EROS) Center (2018). Interferometric Synthetic Aperture Radar (IFSAR) Alaska [Dataset]. USGS. https://doi.org/10.5066/P9C064CO",
+            "doi": "10.5066/P9C064CO"
         },
         {
             "id": "custom-us-ak-ifsar-dsm5",
@@ -422,7 +424,9 @@
             "bounds": [-180, 51.2, -129.9, 71.4],
             "resolutionM": 5,
             "description": "The IfSAR surface model for Alaska - radar first-surface, so canopy and structures are in. 3DEP publishes only the DTM; this is the DSM it lacks. Verified Float32 with CORS.",
-            "infoUrl": "https://elevation.alaska.gov/"
+            "infoUrl": "https://elevation.alaska.gov/",
+            "citation": "Earth Resources Observation and Science (EROS) Center (2018). Interferometric Synthetic Aperture Radar (IFSAR) Alaska [Dataset]. USGS. https://doi.org/10.5066/P9C064CO",
+            "doi": "10.5066/P9C064CO"
         },
         {
             "id": "custom-us-ak-ifsar-ndsm",
@@ -459,7 +463,9 @@
             "bounds": [-91.5, 17.2, -90.8, 17.9],
             "resolutionM": 0.5,
             "description": "The highest-hit (canopy) surface of the same Middle Usumacinta survey as the bare-earth entry, on the same OpenTopography S3 (CC BY 4.0, no login). UTM 15N, reprojected either by titiler or in-browser by vrt://. Its only real use is the difference below.",
-            "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042022.32615.1"
+            "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042022.32615.1",
+            "citation": "OpenTopography (2022). Lidar Survey of Middle Usumacinta Region, Mexico. https://doi.org/10.5069/G95B00NF",
+            "doi": "10.5069/G95B00NF"
         },
         {
             "id": "custom-mx-aguadafenix-ndsm",
@@ -521,7 +527,9 @@
             "loadWithSamples": false,
             "resolutionM": 30,
             "description": "JAXA's global 30 m DSM, mirrored by OpenTopography as a single global VRT over per-degree COGs (10 MB index, CORS-open, verified). A genuinely INDEPENDENT global surface model from Copernicus GLO-30 and SRTM - different sensor (ALOS PRISM optical stereo), different epoch (2006-2011) - which is what makes it useful here: difference it against Mapterhorn or GLO-30 and the disagreement between two global DSMs is the signal. Readable either through titiler or in-browser (vrt:// parses the 10 MB index once, then Range-reads the per-degree COGs; usable z8-12). Free with attribution to JAXA.",
-            "infoUrl": "https://www.eorc.jaxa.jp/ALOS/en/dataset/aw3d30/aw3d30_e.htm"
+            "infoUrl": "https://www.eorc.jaxa.jp/ALOS/en/dataset/aw3d30/aw3d30_e.htm",
+            "citation": "Japan Aerospace Exploration Agency (JAXA) (2015). ALOS World 3D - 30m (AW3D30) Global DSM [Dataset]. https://doi.org/10.57746/EO.01KKFX0EJW8R5NDC9BG5NT13WS. Paper: Tadono, T., Ishida, H., Oda, F., Naito, S., Minakawa, K., & Iwamoto, H. (2014). Precise Global DEM Generation by ALOS PRISM. ISPRS Annals of the Photogrammetry, Remote Sensing and Spatial Information Sciences, II-4, 71-76. https://doi.org/10.5194/isprsannals-II-4-71-2014",
+            "doi": "10.57746/EO.01KKFX0EJW8R5NDC9BG5NT13WS"
         },
         {
             "id": "custom-global-gem15-dtm",
@@ -573,7 +581,9 @@
             "loadWithSamples": false,
             "resolutionM": 30,
             "description": "ESA's Copernicus DEM GLO-30: the TanDEM-X radar surface model of 2011-2015 edited and infilled to one global 30 m DSM, the model Mapterhorn serves wherever a country has nothing finer. OpenTopography mirrors it as one global VRT over per-degree COGs (11.7 MB index, Float32, CORS-open, same host and reader as AW3D30). Having it as its own source lets you difference it against the national models, against AW3D30 (optical stereo of 2006-2011 against radar of 2011-2015) and against GEM-15. Free, attribution to ESA and Copernicus. Usable z8-12.",
-            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.3"
+            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.3",
+            "citation": "European Space Agency (2022). Copernicus DEM (GLO-30). https://doi.org/10.5270/ESA-c5d3d65",
+            "doi": "10.5270/ESA-c5d3d65"
         },
         {
             "id": "custom-global-nasadem",
@@ -583,7 +593,9 @@
             "loadWithSamples": false,
             "resolutionM": 30,
             "description": "NASA's 2020 reprocessing of the February 2000 SRTM radar mission with improved phase unwrapping, ICESat control and void filling from ASTER and AW3D30: the cleanest SRTM there is, 1 arc-second, 60S to 61N. Int16 metres, nodata -32768. OpenTopography VRT over per-degree COGs (6.5 MB index, CORS-open). An independent third global model next to GLO-30 and AW3D30, and the one to difference for 2000-era surfaces. Usable z8-12.",
-            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.2"
+            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.2",
+            "citation": "NASA JPL (2020). NASADEM Merged DEM Global 1 arc second V001. NASA Land Processes Distributed Active Archive Center. https://doi.org/10.5067/MEaSUREs/NASADEM/NASADEM_HGT.001",
+            "doi": "10.5067/MEaSUREs/NASADEM/NASADEM_HGT.001"
         },
         {
             "id": "custom-global-srtm-gl1",
@@ -593,7 +605,9 @@
             "loadWithSamples": false,
             "resolutionM": 30,
             "description": "The original SRTM 1 arc-second global release (void-filled, 2014) of the February 2000 Shuttle Radar Topography Mission, 60S to 60N, Int16 metres, nodata -32768. The surface of the year 2000 as it was measured: difference it against GLO-30 or GEM-15 for two decades of change at 30 m, keeping in mind the radar penetrates canopy only partly. OpenTopography VRT over per-degree COGs (6.2 MB index, CORS-open). Usable z8-12.",
-            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSRTM.082015.4326.1"
+            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSRTM.082015.4326.1",
+            "citation": "Earth Resources Observation and Science (EROS) Center (2017). Shuttle Radar Topography Mission (SRTM) 1 Arc-Second Global. U.S. Geological Survey. https://doi.org/10.5066/F7PR7TFT",
+            "doi": "10.5066/F7PR7TFT"
         },
         {
             "id": "custom-eu-dtm30",
@@ -613,7 +627,9 @@
             "loadWithSamples": false,
             "resolutionM": 30,
             "description": "The same GEDTM30 as the titiler-pinned COG entry (OpenGeoHub's 2025 global ensemble DTM at 30 m, EPSG:4326, nodata 3.4e38), read in the browser through OpenTopography's mirror: a one-source VRT over the mirrored COG on a CORS-open host, so every client-side mode and the export work without titiler. Usable z8-12.",
-            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032025.4326.1"
+            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032025.4326.1",
+            "citation": "Ho, Y., & Hengl, T. (2026). Global Ensemble Digital Terrain Model 30m (GEDTM30) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.14900180. Paper: Ho, Y.-F., Grohmann, C. H., Lindsay, J., Reuter, H. I., Parente, L., Witjes, M., & Hengl, T. (2025). GEDTM30: global ensemble digital terrain model at 30 m and derived multiscale terrain variables. PeerJ, 13, e19673. https://doi.org/10.7717/peerj.19673",
+            "doi": "10.5281/zenodo.14900180"
         },
         {
             "id": "custom-global-srtm15plus",
@@ -623,7 +639,9 @@
             "loadWithSamples": false,
             "resolutionM": 450,
             "description": "Scripps's SRTM15+ (Tozer et al.), land topography from SRTM and ASTER and seafloor bathymetry from ship soundings and satellite altimetry gravity, one grid pole to pole at 15 arc-seconds (about 450 m at the equator). The only entry here with the ocean floor below sea level: trenches, ridges and shelves in hillshade and hypsometry. Float32, nodata NaN. OpenTopography VRT (41 KB index, CORS-open). Usable z4-8.",
-            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSRTM.122019.4326.1"
+            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSRTM.122019.4326.1",
+            "citation": "Tozer, B., Sandwell, D. T., Smith, W. H. F., Olson, C., Beale, J. R., & Wessel, P. (2019). Global Bathymetry and Topography at 15 Arc Sec: SRTM15+. Earth and Space Science, 6(10), 1847-1864. https://doi.org/10.1029/2019EA000658",
+            "doi": "10.1029/2019EA000658"
         },
         {
             "id": "custom-global-aw3d30-minus-mapterhorn",
@@ -839,7 +857,9 @@
             "bounds": [-74.5, 18.0, -71.6, 20.15],
             "description": "The 2014-2016 Haiti Digital Terrain Model (World Bank / CNIGS / HaitiData, flown by IGN FI-IMAO), 1.5m bare earth over the whole country, hosted on OpenTopography as a VRT over 369 UInt16 GeoTIFF tiles in EPSG:32618 with nodata 0. Range requests and CORS work, but the VRT has no overviews and titiler.xyz answers HTTP 500 for any window below z12 - so it only renders when already zoomed in, and is kept out of Load Samples for that reason. Its titilerNodata is 0 because titiler cannot cast the default -999 to uint16. Verified: Citadelle Laferriere ridge 810-816 m (tile max 895 m). Licence not stated on the OpenTopography record (OTSDEM.082021.32618.1).",
             "resolutionM": 1.5,
-            "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.082021.32618.1"
+            "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.082021.32618.1",
+            "citation": "OpenTopography (2021). Haiti Digital Terrain Model 2014 - 2016. https://doi.org/10.5069/G9GX48R8",
+            "doi": "10.5069/G9GX48R8"
         },
         {
             "id": "custom-np-bhotekoshi-dsm-rasuwagadhi",
@@ -944,7 +964,9 @@
             "bounds": [6.6, 35.4, 18.6, 47.1],
             "description": "TINITALY 1.1, the de-facto national DEM of Italy (INGV; IGM publishes no open raw service). CC BY 4.0. WCS 2.0.1 rejects BBOX with HTTP 504, so the __wcs2subset marker rewrites it to subset=X()/Y() plus scaleSize - see WCS2SUBSET_RE in lib/float32dem-protocol.ts. Sentinel -9999. Regione Sardegna also serves a 1m WCS (webgis2.regione.sardegna.it/geoserverraster/ows, coverage raster:DTM_1M_MOSAICO_ALTIMETRIA) but it covers only about half the island in patchy blocks, so it is not shipped. Requests between z6 and z9 return 504 after ~60s; z10 works (~4s), hence minzoom 10.",
             "resolutionM": 10,
-            "infoUrl": "https://tinitaly.pi.ingv.it/"
+            "infoUrl": "https://tinitaly.pi.ingv.it/",
+            "citation": "Tarquini, S., Isola, I., Favalli, M., Battistini, A., & Dotta, G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size, version 1.1 [Dataset]. INGV. https://doi.org/10.13127/TINITALY/1.1",
+            "doi": "10.13127/TINITALY/1.1"
         },
         {
             "id": "custom-jp-gsj-terrainrgb",
@@ -1102,7 +1124,9 @@
             "bounds": [-82.0, -56.0, -34.0, 13.0],
             "description": "All of South America in one COG - 187853x262864 with 10 overview levels, CORS open, range requests supported. AI terrain model: the same 30m grid as Copernicus GLO-30, which is a SURFACE model, machine-learning corrected to BARE EARTH. Under Amazon canopy GLO-30 measures the treetops and can sit tens of metres high; Mapterhorn only carries that surface over South America, so this is the better ground model there - same resolution, but terrain rather than canopy. maxzoom 15 (30m is z12.4): tiles up to z15 are upsampled by titiler with bilinear resampling, which reads as a smooth surface; with maxzoom 13 MapLibre overzoomed the last DEM tile itself and the hillshade showed every 30m cell as a flat block. EPSG:4674, so it is pinned to titiler (cogViaTitiler): the in-browser COG reader assumes 3857, misplaces it, and reads its degree-sized pixels as metres - which is what made the camera lock at z19. Nodata -9999. See https://opentopography.org/news/new-machine-learning-derived-digital-terrain-models",
             "resolutionM": 30,
-            "infoUrl": "https://hge-iph.github.io/anadem/"
+            "infoUrl": "https://hge-iph.github.io/anadem/",
+            "citation": "Laipelt, L., Comini de Andrade, B., Collischonn, W., de Amorim Teixeira, A., Paiva, R. C. D. de, & Ruhoff, A. (2024). ANADEM: A Digital Terrain Model for South America. Remote Sensing, 16(13), 2321. https://doi.org/10.3390/rs16132321",
+            "doi": "10.3390/rs16132321"
         },
         {
             "id": "custom-africa-deafrica-cop30",
@@ -1114,7 +1138,9 @@
             "bounds": [-26.0, -47.0, 65.0, 39.0],
             "description": "Continent-wide coverage of Africa and Arabia from one endpoint - the only keyless live raw-elevation service found for any African country. Copernicus GLO-30 (~30m) re-served by Digital Earth Africa; a continental programme re-publishing a global DEM, not a sovereign national product. CC-BY 4.0 (DE Africa) / Copernicus free-use. WCS 2.1 needs the __wcs2subset rewrite, with scaleSize in plain axis labels - this server returns HTTP 500 for the OGC i/j URIs that TINITALY requires. Verified: Addis Ababa 2206-2793 m, Kilimanjaro tile peaks near 5895 m.",
             "resolutionM": 30,
-            "infoUrl": "https://docs.digitalearthafrica.org/en/latest/data_specs/COP_DEM_specs.html"
+            "infoUrl": "https://docs.digitalearthafrica.org/en/latest/data_specs/COP_DEM_specs.html",
+            "citation": "European Space Agency (2022). Copernicus DEM (GLO-30). https://doi.org/10.5270/ESA-c5d3d65",
+            "doi": "10.5270/ESA-c5d3d65"
         },
         {
             "id": "custom-emodnet-bathymetry",
@@ -1127,7 +1153,9 @@
             "bounds": [-36, 15, 43, 84],
             "description": "European Marine Observation and Data Network digital bathymetry 2024, 1/16 arc-minute (~115 m) mean depth of all European seas, negative below sea level; land is NaN and fills to 0. WCS 1.0 with a WMS-shaped BBOX so it needs no rewrite. Older releases are coverage=emodnet:mean_2016/2018/2020/2022. Verified central North Sea -32.5 m. CC BY 4.0, attribution EMODnet Bathymetry Consortium.",
             "resolutionM": 115,
-            "infoUrl": "https://emodnet.ec.europa.eu/en/bathymetry"
+            "infoUrl": "https://emodnet.ec.europa.eu/en/bathymetry",
+            "citation": "EMODnet Bathymetry Consortium (2024). EMODnet Digital Bathymetry (DTM 2024) [Dataset]. https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1",
+            "doi": "10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1"
         },
         {
             "id": "custom-gedtm30",
@@ -1140,7 +1168,9 @@
             "maxzoom": 15,
             "description": "OpenLandMap / OpenGeoHub's global 30m terrain model, one 432 GB COG (1.3 million x 540 thousand pixels, 11 overviews) with CORS * and range requests. Like ANADEM it is an AI terrain model: Copernicus GLO-30 is a SURFACE model (it measures canopy and roofs), and this is machine-learning corrected towards bare earth using ALOS and GEDI spaceborne LiDAR. Mapterhorn only carries the GLO-30 surface where it has no national data, so anywhere outside its 32 countries this is the better ground model - same grid, but the terrain rather than the treetops. EPSG:4326, pinned to titiler; titiler.xyz answers HTTP 500 for z4-z5 windows of this file, hence minzoom 6. Nodata +3.4e38, and it MUST be passed to titiler (titilerNodata): with the default nodata=0 override the sentinel reaches the terrainrgb encoder on every tile that touches the sea and titiler answers 500 (larger than 256 ** 3), so the whole coastline was missing. Verified: Mont Blanc 4805.6 m, Everest 8742 m (3x3 max). CC BY 4.0, Zenodo 15689805.",
             "resolutionM": 30,
-            "infoUrl": "https://github.com/openlandmap/GEDTM30"
+            "infoUrl": "https://github.com/openlandmap/GEDTM30",
+            "citation": "Ho, Y., & Hengl, T. (2026). Global Ensemble Digital Terrain Model 30m (GEDTM30) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.14900180. Paper: Ho, Y.-F., Grohmann, C. H., Lindsay, J., Reuter, H. I., Parente, L., Witjes, M., & Hengl, T. (2025). GEDTM30: global ensemble digital terrain model at 30 m and derived multiscale terrain variables. PeerJ, 13, e19673. https://doi.org/10.7717/peerj.19673",
+            "doi": "10.5281/zenodo.14900180"
         },
         {
             "id": "custom-global-geoid-egm96",
@@ -1165,7 +1195,9 @@
             "resolutionM": 4600,
             "loadWithSamples": false,
             "description": "The same quantity as the EGM96 entry at six times the resolution (2.5 arc-minutes), from the newer EGM2008 model - use this one to check an ellipsoidal source's offset somewhere specific, and the 15' one for a world view. PROJ CDN, public domain, EPSG:4979 via titiler.",
-            "infoUrl": "https://cdn.proj.org/"
+            "infoUrl": "https://cdn.proj.org/",
+            "citation": "Pavlis, N. K., Holmes, S. A., Kenyon, S. C., & Factor, J. K. (2012). The development and evaluation of the Earth Gravitational Model 2008 (EGM2008). Journal of Geophysical Research: Solid Earth, 117(B4). https://doi.org/10.1029/2011JB008916",
+            "doi": "10.1029/2011JB008916"
         },
         {
             "id": "custom-global-smartmaps-gel",
@@ -1177,7 +1209,9 @@
             "maxzoom": 12,
             "resolutionM": 30,
             "description": "UN Smart Maps Group's Global Elevation Tiles: NASADEM (SRTM completed with ASTER GDEM and ALOS, 30 m, 60N-56S) at z6-12 and ISCGM Global Map at z2-5, as Mapbox Terrain-RGB WebP tiles in one 182 GB PMTiles archive on source.coop. Read through the app's pmtiles:// protocol (range requests into the archive, no tile server). CC0, which is its reason to exist: a worldwide DEM with no attribution or licence constraints, for redistribution and derived products. Coarser and older than Mapterhorn; useful when the licence matters.",
-            "infoUrl": "https://source.coop/smartmaps/gel"
+            "infoUrl": "https://source.coop/smartmaps/gel",
+            "citation": "NASA JPL (2020). NASADEM Merged DEM Global 1 arc second V001. NASA Land Processes Distributed Active Archive Center. https://doi.org/10.5067/MEaSUREs/NASADEM/NASADEM_HGT.001",
+            "doi": "10.5067/MEaSUREs/NASADEM/NASADEM_HGT.001"
         },
         {
             "id": "custom-art-impasto-almond-blossom-height",
@@ -1238,7 +1272,9 @@
             "description": "Polar Geospatial Center's ArcticDEM mosaic, 2m stereo-photogrammetric surface model of all land north of 60 N (Greenland, Svalbard, Iceland, northern Scandinavia, Siberia, Alaska, Canadian Arctic). Heights are ELLIPSOIDAL (WGS84), so they sit tens of metres off orthometric summits: Gunnbjorn Fjeld reads 3749.8 m against 3694 m, and open sea off Nuuk reads +28 m. Native EPSG:3413, warped to 3857 server-side; Web Mercator stops at 85 N. Windows outside coverage come back as sparse TIFFs, which the protocol tolerates. CORS echoes the Origin. CC BY 4.0, attribution PGC / NSF / NGA.",
             "resolutionM": 2,
             "stac": { "preset": "pgc", "collection": "arcticdem-strips-s2s041-2m" },
-            "infoUrl": "https://www.pgc.umn.edu/data/arcticdem/"
+            "infoUrl": "https://www.pgc.umn.edu/data/arcticdem/",
+            "citation": "Porter, C., Howat, I., Noh, M.-J., Husby, E., Khuvis, S., Danish, E., Tomko, K., Gardiner, J., Negrete, A., Yadav, B., Klassen, J., Kelleher, C., Cloutier, M., Bakker, J., Enos, J., Arnold, G., Bauer, G., & Morin, P. (2023). ArcticDEM - Mosaics, Version 4.1. Harvard Dataverse. https://doi.org/10.7910/DVN/3VDC4W",
+            "doi": "10.7910/DVN/3VDC4W"
         },
         {
             "id": "custom-pgc-rema",
@@ -1252,7 +1288,9 @@
             "description": "Reference Elevation Model of Antarctica, PGC's 2m mosaic of the whole continent. Ellipsoidal heights like ArcticDEM: Vinson Massif reads 4874.6 m against 4892 m orthometric. Native EPSG:3031; Web Mercator cannot show south of 85 S, so the pole itself is out of reach. CORS echoes the Origin. CC BY 4.0, attribution PGC / NSF.",
             "resolutionM": 2,
             "stac": { "preset": "pgc", "collection": "rema-strips-s2s041-2m" },
-            "infoUrl": "https://www.pgc.umn.edu/data/rema/"
+            "infoUrl": "https://www.pgc.umn.edu/data/rema/",
+            "citation": "Howat, I., Porter, C., Noh, M.-J., Husby, E., Khuvis, S., Danish, E., Tomko, K., Gardiner, J., Negrete, A., Yadav, B., Klassen, J., Kelleher, C., Cloutier, M., Bakker, J., Enos, J., Arnold, G., Bauer, G., & Morin, P. (2022). The Reference Elevation Model of Antarctica - Mosaics, Version 2. Harvard Dataverse. https://doi.org/10.7910/DVN/EBW8UC",
+            "doi": "10.7910/DVN/EBW8UC"
         },
         {
             "id": "custom-reearth-terrarium",
@@ -1274,7 +1312,9 @@
             "resolutionM": 0.5,
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2016 edition, the first year of the series: difference it against 2023 to read seven years of building growth.",
-            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/"
+            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
+            "doi": "10.48550/arXiv.2310.11622"
         },
         {
             "id": "custom-global-openbuildings-2017",
@@ -1286,7 +1326,9 @@
             "resolutionM": 0.5,
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2017 edition.",
-            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/"
+            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
+            "doi": "10.48550/arXiv.2310.11622"
         },
         {
             "id": "custom-global-openbuildings-2018",
@@ -1298,7 +1340,9 @@
             "resolutionM": 0.5,
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2018 edition.",
-            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/"
+            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
+            "doi": "10.48550/arXiv.2310.11622"
         },
         {
             "id": "custom-global-openbuildings-2019",
@@ -1310,7 +1354,9 @@
             "resolutionM": 0.5,
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2019 edition.",
-            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/"
+            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
+            "doi": "10.48550/arXiv.2310.11622"
         },
         {
             "id": "custom-global-openbuildings-2020",
@@ -1322,7 +1368,9 @@
             "resolutionM": 0.5,
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2020 edition.",
-            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/"
+            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
+            "doi": "10.48550/arXiv.2310.11622"
         },
         {
             "id": "custom-global-openbuildings-2021",
@@ -1334,7 +1382,9 @@
             "resolutionM": 0.5,
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2021 edition.",
-            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/"
+            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
+            "doi": "10.48550/arXiv.2310.11622"
         },
         {
             "id": "custom-global-openbuildings-2022",
@@ -1346,7 +1396,9 @@
             "resolutionM": 0.5,
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2022 edition.",
-            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/"
+            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
+            "doi": "10.48550/arXiv.2310.11622"
         },
         {
             "id": "custom-global-openbuildings-2023",
@@ -1358,7 +1410,9 @@
             "resolutionM": 0.5,
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2023 edition, the latest.",
-            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/"
+            "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
+            "doi": "10.48550/arXiv.2310.11622"
         },
         {
             "id": "custom-global-openbuildings-growth",
@@ -1868,7 +1922,9 @@
             "bounds": [-91.5, 17.2, -90.8, 17.9],
             "description": "RESEARCH DATA, not a mapping agency: the airborne LiDAR survey of the Middle Usumacinta that revealed Aguada Fenix, the largest known Maya monumental construction (Inomata et al., Nature 2020). 0.5m bare-earth, hosted on OpenTopography. Exactly the kind of dataset LiDAR archaeology exists for - the platform is invisible on the ground and unmistakable in a hillshade. Nodata is +1.70141e38, a POSITIVE sentinel caught by the magnitude guard in lib/nodata.ts rather than by a floor. UTM 15N, reprojected either by titiler or in-browser by vrt://.",
             "resolutionM": 0.5,
-            "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042022.32615.1"
+            "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042022.32615.1",
+            "citation": "OpenTopography (2022). Lidar Survey of Middle Usumacinta Region, Mexico. https://doi.org/10.5069/G95B00NF",
+            "doi": "10.5069/G95B00NF"
         },
         {
             "id": "custom-mx-gliht-yucatan-west",
@@ -1879,7 +1935,9 @@
             "bounds": [-92.24, 15.82, -89.69, 21.05],
             "description": "RESEARCH DATA, not a mapping agency: NASA Goddard's G-LiHT airborne LiDAR, flown in April-May 2013 for forest carbon (AMIGA-Carb), re-processed for archaeology by Britton et al. (2025) and published on OpenTopography in October 2026 (OT.112026.32615.1, CC BY 4.0). The 458 transects archaeologists re-examined for Maya settlement (Schroder, Golden et al. 2020; Britton et al. 2025, 57 000 detected structures). Swaths a few hundred metres wide and tens of kilometres long, with gaps: the western half, UTM 15N (Chiapas, Campeche, western Yucatan). 0.5 m kriged bare earth, 222 COGs behind one VRT, same host, nodata (+1.70141e38) and vrt:// path as Aguada Fenix. Outside a swath the terrain reads 0, so every swath edge is a wall in 3d: read it top-down in 2d, or split against Mapterhorn. The first tiles take 30-40 s while the reader opens the COG headers behind the VRT; the tile-queue warning can show once.",
             "resolutionM": 0.5,
-            "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.112026.32615.1"
+            "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.112026.32615.1",
+            "citation": "Britton, B.J. (2026). G-LiHT Yucatan West 2013: Reprocessed Ground Points, DEMs and Visualizations. OpenTopography. Original acquisition: NASA Goddard G-LiHT (Cook et al. 2013), AMIGA-Carb 2013. https://doi.org/10.5069/G9Z899N1",
+            "doi": "10.5069/G9Z899N1"
         },
         {
             "id": "custom-mx-gliht-yucatan-east",
@@ -1890,7 +1948,9 @@
             "bounds": [-89.91, 18.34, -87.31, 21.51],
             "description": "RESEARCH DATA, not a mapping agency: the eastern, UTM 16N half of NASA Goddard's 2013 G-LiHT Maya-lowlands LiDAR (eastern Yucatan, Quintana Roo), re-processed by Britton et al. and published on OpenTopography in October 2026 (OT.112026.32616.1, CC BY 4.0). 0.5 m kriged bare earth, 234 COGs behind one VRT; see the western half for the story. Long narrow swaths with gaps, not a blanket coverage; the terrain reads 0 off-swath, so prefer the 2d view. Verified in Chrome on 2026-11-10: 166-168 m across a Yuc_Centro swath, 0 beside it.",
             "resolutionM": 0.5,
-            "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.112026.32616.1"
+            "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.112026.32616.1",
+            "citation": "Britton, B.J. (2026). G-LiHT Yucatan East 2013: Reprocessed Ground Points, DEMs and Visualizations. OpenTopography. Original acquisition: NASA Goddard G-LiHT (Cook et al. 2013), AMIGA-Carb 2013. https://doi.org/10.5069/G9TH8JX9",
+            "doi": "10.5069/G9TH8JX9"
         },
         {
             "id": "custom-mx-gliht-kiuic1-kmz",
@@ -1905,7 +1965,9 @@
             "infoUrl": "https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic1_Apr2013/",
             "attribution": "NASA Goddard G-LiHT (Cook et al. 2013)",
             "licenseName": "Public domain (NASA)",
-            "keywords": "lidar maya archaeology Kiuic Kuiic Puuc Bolonchen Yucatan G-LiHT NASA AMIGA-Carb bare earth DTM"
+            "keywords": "lidar maya archaeology Kiuic Kuiic Puuc Bolonchen Yucatan G-LiHT NASA AMIGA-Carb bare earth DTM",
+            "citation": "Cook, B., Corp, L., Nelson, R., Middleton, E., Morton, D., McCorkel, J., Masek, J., Ranson, K., Ly, V., & Montesano, P. (2013). NASA Goddard's LiDAR, Hyperspectral and Thermal (G-LiHT) Airborne Imager. Remote Sensing, 5(8), 4045-4066. https://doi.org/10.3390/rs5084045",
+            "doi": "10.3390/rs5084045"
         },
         {
             "id": "custom-mx-gliht-kiuic2-kmz",
@@ -1920,7 +1982,9 @@
             "infoUrl": "https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic2_Apr2013/",
             "attribution": "NASA Goddard G-LiHT (Cook et al. 2013)",
             "licenseName": "Public domain (NASA)",
-            "keywords": "lidar maya archaeology Kiuic Kuiic Puuc Bolonchen Yucatan G-LiHT NASA AMIGA-Carb bare earth DTM"
+            "keywords": "lidar maya archaeology Kiuic Kuiic Puuc Bolonchen Yucatan G-LiHT NASA AMIGA-Carb bare earth DTM",
+            "citation": "Cook, B., Corp, L., Nelson, R., Middleton, E., Morton, D., McCorkel, J., Masek, J., Ranson, K., Ly, V., & Montesano, P. (2013). NASA Goddard's LiDAR, Hyperspectral and Thermal (G-LiHT) Airborne Imager. Remote Sensing, 5(8), 4045-4066. https://doi.org/10.3390/rs5084045",
+            "doi": "10.3390/rs5084045"
         },
         {
             "id": "custom-mx-gliht-kiuic3-kmz",
@@ -1935,7 +1999,9 @@
             "infoUrl": "https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic3_Apr2013/",
             "attribution": "NASA Goddard G-LiHT (Cook et al. 2013)",
             "licenseName": "Public domain (NASA)",
-            "keywords": "lidar maya archaeology Kiuic Kuiic Puuc Bolonchen Yucatan G-LiHT NASA AMIGA-Carb bare earth DTM"
+            "keywords": "lidar maya archaeology Kiuic Kuiic Puuc Bolonchen Yucatan G-LiHT NASA AMIGA-Carb bare earth DTM",
+            "citation": "Cook, B., Corp, L., Nelson, R., Middleton, E., Morton, D., McCorkel, J., Masek, J., Ranson, K., Ly, V., & Montesano, P. (2013). NASA Goddard's LiDAR, Hyperspectral and Thermal (G-LiHT) Airborne Imager. Remote Sensing, 5(8), 4045-4066. https://doi.org/10.3390/rs5084045",
+            "doi": "10.3390/rs5084045"
         },
         {
             "id": "custom-us-chaco-canyon-lidar",
@@ -2018,7 +2084,9 @@
             "name": "Sentinel COG",
             "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/36/Q/WD/2020/7/S2A_36QWD_20200701_0_L2A/TCI.tif",
             "type": "cog",
-            "description": ""
+            "description": "",
+            "citation": "Sentinel-2 Cloud-Optimized GeoTIFFs [Dataset]. Registry of Open Data on AWS. https://doi.org/10.60489/RODA.9J28F8",
+            "doi": "10.60489/RODA.9J28F8"
         },
         {
             "id": "custom-basemap-1770130217503",
@@ -2098,7 +2166,9 @@
             "maxzoom": 16,
             "description": "Pre-colored global land cover map (tree cover, cropland, built-up, water, etc. per the official ESA WorldCover legend), served as standard XYZ tiles by Terrascope's mapproxy — CORS-open, no API key. CC BY 4.0, see https://esa-worldcover.org",
             "keywords": "landcover land cover landuse land use LULC",
-            "infoUrl": "https://esa-worldcover.org"
+            "infoUrl": "https://esa-worldcover.org",
+            "citation": "Zanaga, D., Van De Kerchove, R., Daems, D., De Keersmaecker, W., Brockmann, C., Kirches, G., Wevers, J., Cartus, O., Santoro, M., Fritz, S., Lesiv, M., Herold, M., Tsendbazar, N.-E., Xu, P., Ramoino, F., & Arino, O. (2022). ESA WorldCover 10 m 2021 v200. Zenodo. https://doi.org/10.5281/zenodo.7254221",
+            "doi": "10.5281/zenodo.7254221"
         },
         {
             "id": "esa-worldcover-2020-map-tms",
@@ -2110,7 +2180,9 @@
             "loadWithSamples": false,
             "description": "The first ESA WorldCover edition (v100, Sentinel-1 and Sentinel-2 of 2020), same 11-class legend and same Terrascope tile service as the 2021 map. The two editions come from different algorithm versions, so a difference between them is not land cover change. CORS-open, no API key. CC BY 4.0.",
             "keywords": "landcover land cover landuse land use LULC",
-            "infoUrl": "https://esa-worldcover.org"
+            "infoUrl": "https://esa-worldcover.org",
+            "citation": "Zanaga, D., Van De Kerchove, R., De Keersmaecker, W., Souverijns, N., Brockmann, C., Quast, R., Wevers, J., Grosu, A., Paccini, A., Vergnaud, S., Cartus, O., Santoro, M., Fritz, S., Georgieva, I., Lesiv, M., Carter, S., Herold, M., Li, L., Tsendbazar, N.-E., Ramoino, F., & Arino, O. (2021). ESA WorldCover 10 m 2020 v100. Zenodo. https://doi.org/10.5281/zenodo.5571936",
+            "doi": "10.5281/zenodo.5571936"
         },
         {
             "id": "esri-io-landcover-10m",
@@ -2122,7 +2194,9 @@
             "loadWithSamples": false,
             "description": "Sentinel-2 10 m land use and land cover of the world by Impact Observatory, Microsoft and Esri: nine classes (water, trees, flooded vegetation, crops, built area, bare ground, snow and ice, clouds, rangeland), one map a year since 2017, drawn here with the service's default mosaic and colours. An ArcGIS ImageServer read through exportImage, one picture per tile: CORS echoes the Origin, no key. CC BY 4.0.",
             "keywords": "landcover land cover landuse land use LULC",
-            "infoUrl": "https://livingatlas.arcgis.com/landcover/"
+            "infoUrl": "https://livingatlas.arcgis.com/landcover/",
+            "citation": "Karra, K., Kontgis, C., Statman-Weil, Z., Mazzariello, J. C., Mathis, M., & Brumby, S. P. (2021). Global land use / land cover with Sentinel 2 and deep learning. 2021 IEEE International Geoscience and Remote Sensing Symposium IGARSS, 4704-4707. https://doi.org/10.1109/IGARSS47720.2021.9553499",
+            "doi": "10.1109/IGARSS47720.2021.9553499"
         },
         {
             "id": "copernicus-lcfm-lcm10-2020",
@@ -2150,7 +2224,9 @@
             "bounds": [-180, -60, 180, 80],
             "description": "Copernicus Global Land Service land cover, collection 3 (v3.0.1), epoch 2019: the discrete classification at 100 m from PROBA-V, 23 classes of the FAO Land Cover Classification System (closed and open forest by leaf type, shrubs, herbaceous vegetation, cropland, built-up, bare, snow and ice, water, wetland, moss and lichen), about 80 % overall accuracy, 60S to 80N. Terrascope's map services for it no longer answer and the official COGs on the Copernicus Data Space need a login, so this reads the cloud-optimized copy of the Zenodo file republished on Source Cooperative by the Boettiger Lab: one 2.4 GB COG in EPSG:4326 with its colour table, CORS-open. A geographic file, so it always goes through titiler (the endpoint in Settings), read with nearest neighbour so that class codes are not blended; about a second a tile. 100 m is zoom 10, further in is upsampled. CC BY 4.0, Copernicus Service information 2020 (Buchhorn et al., doi 10.5281/zenodo.3939050).",
             "keywords": "landcover land cover landuse land use LULC CGLS PROBA-V VITO",
-            "infoUrl": "https://zenodo.org/records/3939050"
+            "infoUrl": "https://zenodo.org/records/3939050",
+            "citation": "Buchhorn, M., Smets, B., Bertels, L., De Roo, B., Lesiv, M., Tsendbazar, N.-E., Herold, M., & Fritz, S. (2020). Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2019: Globe (Version V3.0.1). Zenodo. https://doi.org/10.5281/zenodo.3939050",
+            "doi": "10.5281/zenodo.3939050"
         },
         {
             "id": "copernicus-cgls-lc100-2015",
@@ -2166,7 +2242,9 @@
             "bounds": [-180, -60, 180, 80],
             "description": "The base epoch (2015) of the same Copernicus 100 m land cover, same 23 classes and colours as the 2019 entry: the two come from one algorithm version, so differences between them are land cover change as the product sees it. This is the publisher's own file on Zenodo, read in place through titiler: a tiled GeoTIFF with no overviews, so it is slow (about 10 s for a first view, measured) and only asked from zoom 6; Zenodo also limits anonymous requests to about 130 a minute, so a fast pan can leave holes. The 2016, 2017 and 2018 epochs are on Zenodo in the same form (records 3518026, 3518036, 3518038) and can be added by address as a COG pinned to titiler. CC BY 4.0, Copernicus Service information 2020 (doi 10.5281/zenodo.3939038).",
             "keywords": "landcover land cover landuse land use LULC CGLS PROBA-V VITO",
-            "infoUrl": "https://zenodo.org/records/3939038"
+            "infoUrl": "https://zenodo.org/records/3939038",
+            "citation": "Buchhorn, M., Smets, B., Bertels, L., De Roo, B., Lesiv, M., Tsendbazar, N.-E., Herold, M., & Fritz, S. (2020). Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2015: Globe (Version V3.0.1). Zenodo. https://doi.org/10.5281/zenodo.3939038",
+            "doi": "10.5281/zenodo.3939038"
         },
         {
             "id": "nasa-gibs-modis-igbp-landcover",
@@ -2178,7 +2256,9 @@
             "loadWithSamples": false,
             "description": "The MODIS Terra and Aqua combined land cover type product (MCD12Q1) in the 17 IGBP classes, 500 m, one map a year from 2001 to 2024; the 'default' time segment resolves to the latest year GIBS holds. Coarse, for continental reading. Standard WMTS-as-XYZ tiles from NASA GIBS, CORS-open, no key. Public domain (NASA).",
             "keywords": "landcover land cover landuse land use LULC",
-            "infoUrl": "https://lpdaac.usgs.gov/products/mcd12q1v061/"
+            "infoUrl": "https://lpdaac.usgs.gov/products/mcd12q1v061/",
+            "citation": "Friedl, M., & Sulla-Menashe, D. (2022). MODIS/Terra+Aqua Land Cover Type Yearly L3 Global 500m SIN Grid V061. NASA Land Processes Distributed Active Archive Center. https://doi.org/10.5067/MODIS/MCD12Q1.061",
+            "doi": "10.5067/MODIS/MCD12Q1.061"
         },
         {
             "id": "eea-corine-land-cover-2018",
@@ -2191,7 +2271,9 @@
             "bounds": [-31.5, 27.5, 45, 71.5],
             "description": "Corine Land Cover 2018, the European land cover and land use inventory of the Copernicus Land Monitoring Service: 44 classes in three levels, 25 ha minimum mapping unit, photo-interpreted by the 39 EEA countries. Served by the EEA's discomap ArcGIS MapServer through export, one picture per tile (the service has no tile cache): CORS echoes the Origin, no key. Free and open, attribution to the European Environment Agency and Copernicus.",
             "keywords": "landcover land cover landuse land use LULC",
-            "infoUrl": "https://land.copernicus.eu/en/products/corine-land-cover/clc2018"
+            "infoUrl": "https://land.copernicus.eu/en/products/corine-land-cover/clc2018",
+            "citation": "European Environment Agency (2019). CORINE Land Cover 2018 (raster 100 m), Europe, 6-yearly - version 2020_20u1, May 2020. https://doi.org/10.2909/960998c1-1870-4e82-8051-6485205ebbac",
+            "doi": "10.2909/960998c1-1870-4e82-8051-6485205ebbac"
         },
         {
             "id": "usgs-nlcd-2021-land-cover",
@@ -2204,7 +2286,9 @@
             "bounds": [-125, 24, -66.5, 49.5],
             "description": "The National Land Cover Database 2021 of the USGS and the MRLC consortium: 16 classes at 30 m from Landsat over the conterminous United States, in the standard NLCD colours. WMS of the MRLC GeoServer, CORS-open, no key. The Annual NLCD series (1985 to 2024) that replaces it is only on that server as a test layer so far. Public domain (USGS).",
             "keywords": "landcover land cover landuse land use LULC",
-            "infoUrl": "https://www.mrlc.gov/data/nlcd-2021-land-cover-conus"
+            "infoUrl": "https://www.mrlc.gov/data/nlcd-2021-land-cover-conus",
+            "citation": "Dewitz, J. (2023). National Land Cover Database (NLCD) 2021 Products. U.S. Geological Survey. https://doi.org/10.5066/P9JZ7AO3",
+            "doi": "10.5066/P9JZ7AO3"
         },
         {
             "id": "custom-basemap-ign-ocsge-couverture",
@@ -2543,7 +2627,9 @@
             "bounds": [-180, -85, 180, -60],
             "description": "Multidirectional hillshade of DLR's TanDEM-X PolarDEM 90 m of Antarctica - the one continent with almost no usable optical basemap, where a shaded relief is the only readable backdrop. Pairs with the PGC REMA 2 m terrain source in the Library. Keyless, CORS echoes the Origin. (c) DLR.",
             "infoUrl": "https://geoservice.dlr.de/web/datasets/tdm_polardem90_ant",
-            "attribution": "© DLR"
+            "attribution": "© DLR",
+            "citation": "German Aerospace Center (DLR) (2020): TanDEM-X - PolarDEM - Antarctica, 90m. https://doi.org/10.15489/9jhr18jepi65",
+            "doi": "10.15489/9jhr18jepi65"
         },
         {
             "id": "maya-lidar-mredd-tile-1-blend",
@@ -2666,7 +2752,9 @@
             "keywords": "lidar maya archaeology Kiuic Kuiic Puuc Yucatan G-LiHT NASA KMZ",
             "infoUrl": "https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic1_Apr2013/",
             "attribution": "NASA Goddard G-LiHT (Cook et al. 2013)",
-            "licenseName": "Public domain (NASA)"
+            "licenseName": "Public domain (NASA)",
+            "citation": "Cook, B., Corp, L., Nelson, R., Middleton, E., Morton, D., McCorkel, J., Masek, J., Ranson, K., Ly, V., & Montesano, P. (2013). NASA Goddard's LiDAR, Hyperspectral and Thermal (G-LiHT) Airborne Imager. Remote Sensing, 5(8), 4045-4066. https://doi.org/10.3390/rs5084045",
+            "doi": "10.3390/rs5084045"
         },
         {
             "id": "gliht-kiuic2-kmz-grey",
@@ -2684,7 +2772,9 @@
             "keywords": "lidar maya archaeology Kiuic Kuiic Puuc Yucatan G-LiHT NASA KMZ",
             "infoUrl": "https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic2_Apr2013/",
             "attribution": "NASA Goddard G-LiHT (Cook et al. 2013)",
-            "licenseName": "Public domain (NASA)"
+            "licenseName": "Public domain (NASA)",
+            "citation": "Cook, B., Corp, L., Nelson, R., Middleton, E., Morton, D., McCorkel, J., Masek, J., Ranson, K., Ly, V., & Montesano, P. (2013). NASA Goddard's LiDAR, Hyperspectral and Thermal (G-LiHT) Airborne Imager. Remote Sensing, 5(8), 4045-4066. https://doi.org/10.3390/rs5084045",
+            "doi": "10.3390/rs5084045"
         },
         {
             "id": "gliht-kiuic3-kmz-grey",
@@ -2702,7 +2792,9 @@
             "keywords": "lidar maya archaeology Kiuic Kuiic Puuc Yucatan G-LiHT NASA KMZ",
             "infoUrl": "https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic3_Apr2013/",
             "attribution": "NASA Goddard G-LiHT (Cook et al. 2013)",
-            "licenseName": "Public domain (NASA)"
+            "licenseName": "Public domain (NASA)",
+            "citation": "Cook, B., Corp, L., Nelson, R., Middleton, E., Morton, D., McCorkel, J., Masek, J., Ranson, K., Ly, V., & Montesano, P. (2013). NASA Goddard's LiDAR, Hyperspectral and Thermal (G-LiHT) Airborne Imager. Remote Sensing, 5(8), 4045-4066. https://doi.org/10.3390/rs5084045",
+            "doi": "10.3390/rs5084045"
         },
         {
             "id": "usa-usgs-3dep-hillshade-multidirectional",

@@ -24,6 +24,10 @@ type Source = {
   bulkResolutionM?: number;
   infoUrl?: string;
   description?: string;
+  /** The recommended citation and its DOI (lib/source-schema.ts): the
+   *  library entry's own, which wins over the register below. */
+  citation?: string;
+  doi?: string;
 };
 
 // Dataset DOIs, each resolved through DataCite, Crossref or doi.org before
@@ -33,12 +37,13 @@ type Source = {
 type DatasetId = { doi?: string | null; mirror_doi?: string | null; mirror_publisher?: string | null; citation?: string; program_page?: string | null };
 const DOIS = DATASET_DOIS as Record<string, DatasetId>;
 
-function DoiLink({ id, infoUrl }: { id: string; infoUrl?: string }) {
-  const d = DOIS[id];
-  if (!d) return null;
+function DoiLink({ id, infoUrl, doi, citation }: { id: string; infoUrl?: string; doi?: string; citation?: string }) {
   const a = (href: string, text: string, title?: string) => (
     <>{" "}<a href={href} target="_blank" rel="noopener noreferrer" title={title} className="text-xs">{text}</a></>
   );
+  if (doi) return a(`https://doi.org/${doi}`, "DOI", citation ?? doi);
+  const d = DOIS[id];
+  if (!d) return null;
   if (d.doi) return a(`https://doi.org/${d.doi}`, "DOI", d.citation ?? d.doi);
   if (d.mirror_doi) return a(`https://doi.org/${d.mirror_doi}`, `DOI (${d.mirror_publisher ?? "copy"})`, `No DOI from the producer; this is the DOI of the ${d.mirror_publisher ?? "mirrored"} copy`);
   if (d.program_page && d.program_page !== infoUrl) return a(d.program_page, "about", "The producer's page for this dataset (it has no DOI)");
@@ -602,7 +607,7 @@ export function NationalDatasetsTable({ group }: { group?: (typeof GROUPS)[numbe
                     <tr key={s.id}>
                       <td><code>{iso}</code></td>
                       <td>{COUNTRY[iso] ?? iso}</td>
-                      <td>{s.infoUrl ? <a href={s.infoUrl} target="_blank" rel="noopener noreferrer">{s.name.replace(ISO_RE, "")}</a> : s.name.replace(ISO_RE, "")}<DoiLink id={s.id} infoUrl={s.infoUrl} /></td>
+                      <td>{s.infoUrl ? <a href={s.infoUrl} target="_blank" rel="noopener noreferrer">{s.name.replace(ISO_RE, "")}</a> : s.name.replace(ISO_RE, "")}<DoiLink id={s.id} infoUrl={s.infoUrl} doi={s.doi} citation={s.citation} /></td>
                       <td><OpenLink s={s} label={`${COUNTRY[iso] ?? iso} ${s.name.replace(ISO_RE, "")}`} /></td>
                       <td>{facts?.coverage ?? "—"}</td>
                       <td>{facts?.res ?? "—"}</td>
@@ -675,7 +680,7 @@ export function SubNationalTable() {
             <tr key={s.id}>
               <td><code>{iso}</code></td>
               <td>{COUNTRY[iso] ?? iso}</td>
-              <td>{s.infoUrl ? <a href={s.infoUrl} target="_blank" rel="noopener noreferrer">{s.name.replace(ISO_RE, "")}</a> : s.name.replace(ISO_RE, "")}<DoiLink id={s.id} infoUrl={s.infoUrl} /></td>
+              <td>{s.infoUrl ? <a href={s.infoUrl} target="_blank" rel="noopener noreferrer">{s.name.replace(ISO_RE, "")}</a> : s.name.replace(ISO_RE, "")}<DoiLink id={s.id} infoUrl={s.infoUrl} doi={s.doi} citation={s.citation} /></td>
               <td><OpenLink s={s} label={s.name} /></td>
               <td>{FACTS[s.id]?.coverage ?? "—"}</td>
               <td>{FACTS[s.id]?.res ?? "—"}</td>
@@ -714,7 +719,7 @@ export function GlobalDatasetsTable() {
         <tbody>
           {rows.map((s) => (
             <tr key={s.id}>
-              <td>{s.infoUrl ? <a href={s.infoUrl} target="_blank" rel="noopener noreferrer">{s.name.replace(/^Global - /, "")}</a> : s.name.replace(/^Global - /, "")}<DoiLink id={s.id} infoUrl={s.infoUrl} /></td>
+              <td>{s.infoUrl ? <a href={s.infoUrl} target="_blank" rel="noopener noreferrer">{s.name.replace(/^Global - /, "")}</a> : s.name.replace(/^Global - /, "")}<DoiLink id={s.id} infoUrl={s.infoUrl} doi={s.doi} citation={s.citation} /></td>
               <td><OpenLink s={s} label={s.name} /></td>
               <td>{FACTS[s.id]?.res ?? "—"}</td>
               <td>{FACTS[s.id]?.coverage ?? "—"}</td>
@@ -743,7 +748,7 @@ export function SurfaceModelsTable() {
             <tr key={s.id}>
               <td><code>{iso}</code></td>
               <td>{COUNTRY[iso] ?? iso}</td>
-              <td>{s.infoUrl ? <a href={s.infoUrl} target="_blank" rel="noopener noreferrer">{s.name.replace(ISO_RE, "")}</a> : s.name.replace(ISO_RE, "")}<DoiLink id={s.id} infoUrl={s.infoUrl} /></td>
+              <td>{s.infoUrl ? <a href={s.infoUrl} target="_blank" rel="noopener noreferrer">{s.name.replace(ISO_RE, "")}</a> : s.name.replace(ISO_RE, "")}<DoiLink id={s.id} infoUrl={s.infoUrl} doi={s.doi} citation={s.citation} /></td>
               <td><OpenLink s={s} label={s.name} /></td>
               <td>{s.resolutionM !== undefined ? `${s.resolutionM} m` : FACTS[s.id]?.res ?? "—"}</td>
               <td>{FACTS[s.id]?.coverage ?? "—"}</td>

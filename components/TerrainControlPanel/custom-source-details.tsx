@@ -203,6 +203,7 @@ export const CustomSourceDetails: React.FC<{
             <p className="text-muted-foreground"><span className="font-medium text-foreground/80">Type:</span> {source.type}{source.role === "overlay" ? ", overlay" : ""}</p>
             {providerName(source.provider) && <p className="text-muted-foreground"><span className="font-medium text-foreground/80">Source:</span> {providerName(source.provider)}</p>}
             {source.attribution && <p className="text-muted-foreground"><span className="font-medium text-foreground/80">Attribution:</span> {source.attribution}</p>}
+            {source.doi && <p className="text-muted-foreground break-all"><span className="font-medium text-foreground/80">Cite:</span> doi:{source.doi}</p>}
             {source.description && <p className="text-muted-foreground line-clamp-4"><span className="font-medium text-foreground/80">Description:</span> {source.description}</p>}
           </div>
         )}

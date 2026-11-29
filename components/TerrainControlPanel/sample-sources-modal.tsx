@@ -2,6 +2,7 @@ import type React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Plus, Minus, ChevronDown, ArrowUp, ArrowDown, ArrowRight, Waves, ExternalLink, Search, Library, Layers2, Maximize2, Mountain, Shapes, Map as MapIcon, type LucideIcon } from "lucide-react"
+import { doiUrl } from "@/lib/source-schema"
 import { STAC_PRESETS } from "@/lib/stac-presets"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { disabledStacPresetsAtom, savedStacCatalogsAtom, libraryQueryAtom, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, libraryDialogHostAtom, libraryMountedAtom, type LibraryStacLink, type LibraryBrowseEntry } from "@/lib/settings-atoms"
@@ -30,6 +31,9 @@ export interface SampleLike {
   bounds?: [number, number, number, number]
   url?: string
   infoUrl?: string
+  /** The recommended citation and its DOI (lib/source-schema.ts). */
+  citation?: string
+  doi?: string
   /** Extra words the search finds the entry by and nothing shows: the other
    *  spellings of its subject ("landcover land use LULC"). */
   keywords?: string
@@ -542,6 +546,17 @@ export function SampleSourcesModal<T extends SampleLike>({
             title={browseOnlyRow ? "Strips or tiles in a STAC collection, no single mosaic: found by a search over the view" : undefined}>
             {browseOnlyRow ? "stac" : s.type}
           </span>
+        )}
+        {s.doi && (
+          <a
+            href={doiUrl(s.doi)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={s.citation ? `Cite: ${s.citation}` : `doi:${s.doi}`}
+            className="hidden sm:inline shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground hover:text-foreground"
+          >
+            DOI
+          </a>
         )}
         {(s.infoUrl || s.url) && (
           <a

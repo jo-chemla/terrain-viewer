@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 import { VIEW_IDS, type ViewId } from "@/lib/grid-layouts"
 import { activeViewAtom, byodVectorOverlaysOpenAtom, customVectorSourcesAtom, vectorLibraryIdsAtom, vectorLibraryOpenAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
 import type { VectorSourceEntry } from "@/lib/source-schema"
+import { SourceCite, hasCitation } from "./source-cite"
 import { allVectorSources, drawsPoints, hasCategories, POINT_RADIUS_MAX, POINT_RADIUS_MIN, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, vectorZoomTarget, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
 import { detectVectorSource, heightFieldsOf, type DetectedVectorSource } from "@/lib/vector-source-detect"
 import { GroupHeading, SourceGridToggle, TooltipButton } from "./controls-components"
@@ -284,6 +285,7 @@ const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: Vector
             : source.licenseName)}
           {source.licenseName && source.attribution ? ". " : ""}{source.attribution}
         </p>
+        {hasCitation(source) && <p className="text-muted-foreground"><SourceCite citation={source.citation} doi={source.doi} /></p>}
         {onRemove && <p className="text-muted-foreground break-all">{source.url}</p>}
         {onRemove && (
           <Button variant="outline" size="sm" className="cursor-pointer bg-transparent text-destructive" onClick={onRemove}>
