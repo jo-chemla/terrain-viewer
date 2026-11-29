@@ -12,6 +12,8 @@ import { titilerEndpointAtom, useCogProtocolVsTitilerAtom } from "@/lib/settings
 import { TITILER_CACHE_KEY } from "@/lib/titiler-health"
 import { isCellRoutedUrl } from "@/lib/vrt-protocol"
 import { getRegisteredLocalFile, isLocalFileUrl, localFileId } from "@/lib/local-file-store"
+import { CiteCopyButton, hasCitation } from "./source-cite"
+import { doiUrl, bareDoi } from "@/lib/source-schema"
 
 const LABELS: Record<string, string> = {
   name: "Name", type: "Type", url: "URL", description: "Description", role: "Role", stack: "Stack", provider: "Provider",
@@ -21,7 +23,8 @@ const LABELS: Record<string, string> = {
   linkedTerrainId: "Linked terrain", linkedBasemapId: "Linked basemap", diffMinuendId: "Difference: minuend", diffSubtrahendId: "Difference: subtrahend",
   transient: "Transient (from a timeline pick)", loadWithSamples: "In the library sample set", coordinates: "Image corners", georef: "Georeference",
 }
-const SKIP = new Set(["id"])
+// citation and doi are one "Cite" row of their own (SourceCite).
+const SKIP = new Set(["id", "citation", "doi"])
 const isUrl = (v: unknown) => typeof v === "string" && /^https?:\/\//.test(v)
 
 // What the raster file says about itself, beyond the source record: its
@@ -115,6 +118,18 @@ export const SourceMetadataRows: React.FC<{ source: Record<string, any>; classNa
         <div className="contents">
           <dt className="text-muted-foreground">CRS</dt>
           <dd className="min-w-0 break-words">{raster.crs}</dd>
+        </div>
+      )}
+      {hasCitation(source) && (
+        <div className="contents">
+          <dt className="text-muted-foreground">Cite</dt>
+          <dd className="min-w-0 break-words space-y-0.5">
+            {source.citation && <p>{source.citation}</p>}
+            <p className="flex flex-wrap items-center gap-x-2">
+              {source.doi && <a href={doiUrl(source.doi)} target="_blank" rel="noopener noreferrer" className="underline break-all">doi:{bareDoi(source.doi)}</a>}
+              <CiteCopyButton citation={source.citation} doi={source.doi} />
+            </p>
+          </dd>
         </div>
       )}
       {keys.map((k) => {

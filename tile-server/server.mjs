@@ -281,7 +281,7 @@ export function sources() {
   return [
     // The Worldwide Defaults first (section "defaults"), then the library:
     // one list of entries (lib/source-schema.ts).
-    ...library().terrain.map((s) => ({ id: s.id, name: s.name, type: s.type, ...(s.section ? { section: s.section } : {}), ...(s.tiles ? { url: s.tiles } : {}), ...rawAddress(s), ...(s.maxzoom != null ? { maxzoom: s.maxzoom } : {}), ...(s.bounds ? { bounds: s.bounds } : {}), ...(s.resolutionM != null ? { resolutionM: s.resolutionM } : {}), ...engine(s) })),
+    ...library().terrain.map((s) => ({ id: s.id, name: s.name, type: s.type, ...(s.section ? { section: s.section } : {}), ...(s.tiles ? { url: s.tiles } : {}), ...rawAddress(s), ...(s.maxzoom != null ? { maxzoom: s.maxzoom } : {}), ...(s.bounds ? { bounds: s.bounds } : {}), ...(s.resolutionM != null ? { resolutionM: s.resolutionM } : {}), ...(s.doi ? { doi: s.doi } : {}), ...engine(s) })),
   ]
 }
 /** `address`: the raw elevation behind a keyless COG, VRT or raw WMS / WCS /
@@ -829,7 +829,8 @@ async function handle(req, res) {
         const id = decodeURIComponent(one[1])
         const found = sources().find((x) => x.id === id)
         if (!found) return send(404, "text/plain", "No such source: see /terrain-sources")
-        return send(200, "application/json", JSON.stringify({ ...found, description: library().terrain.find((x) => x.id === id)?.description }))
+        const entry = library().terrain.find((x) => x.id === id)
+        return send(200, "application/json", JSON.stringify({ ...found, description: entry?.description, ...(entry?.infoUrl ? { infoUrl: entry.infoUrl } : {}), ...(entry?.citation ? { citation: entry.citation } : {}) }))
       }
       const idates = u.pathname.match(/^\/imagery-dates\/([^/]+)$/)
       if (idates) return send(200, "application/json", JSON.stringify(await imageryDates(self, decodeURIComponent(idates[1]), u.searchParams), null, 2), { "cache-control": "public, max-age=3600" })

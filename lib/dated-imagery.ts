@@ -51,6 +51,9 @@ export const DATED_IMAGERY_SOURCES: readonly DatedImagerySource[] = [
     id: "hls", name: "NASA Harmonized Landsat Sentinel-2", shortName: "HLS", kind: "raster", section: "defaults",
     description: "Monthly true-colour mosaics of HLS, each the granules of a 30-day window around the date (titiler-cmr). The dates are a monthly cadence, not captures found at the place.",
     infoUrl: "https://hls.gsfc.nasa.gov/",
+    // Two products, one per sensor: the mosaics mix both.
+    citation: "Neigh, C., Ju, J., Roger, J.-C., Skakun, S., Vermote, E., Claverie, M., Dungan, J., Yin, Z., Freitag, B., & Justice, C. (2021). HLS Sentinel-2 Multi-spectral Instrument Surface Reflectance Daily Global 30m v2.0 (https://doi.org/10.5067/HLS/HLSS30.002) and HLS Operational Land Imager Surface Reflectance and TOA Brightness Daily Global 30m v2.0 (https://doi.org/10.5067/HLS/HLSL30.002). NASA Land Processes Distributed Active Archive Center.",
+    doi: "10.5067/HLS/HLSS30.002",
     granularity: "month", realDates: false, historicalEntry: true,
     tileSize: 256, maxzoom: 16, attribution: STATIC_BASEMAP_ATTRIBUTIONS.hls,
     fileStem: "nasa-hls", exportLabel: "HLS",

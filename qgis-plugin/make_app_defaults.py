@@ -69,7 +69,7 @@ def building_sources():
 VECTOR_FIELDS = ("id", "name", "shortName", "type", "url", "format", "resolver", "fallbackRelease", "minzoom", "maxzoom", "bounds",
                  "sourceLayers", "geometries", "companions", "color", "outline", "polygonFill", "categories", "categoryLabel",
                  "styleLayerTypes", "libraryGroup", "description", "infoUrl", "attribution", "shortAttribution", "licenseName",
-                 "licenseUrl", "sample")
+                 "licenseUrl", "citation", "doi", "sample")
 
 
 def vector_sources():

@@ -1,0 +1,58 @@
+// The "Cite" line of a source with a published dataset DOI or paper
+// (SourceEntryBase.citation / .doi): the DOI as a doi.org link and a button
+// that copies the recommended citation. Shown wherever a source's
+// attribution and licence are: Source Info, the details dialog, the vector
+// overlay's info popover, the Library rows.
+import type React from "react"
+import { useEffect, useState } from "react"
+import { Check, Copy } from "lucide-react"
+import { bareDoi, doiUrl } from "@/lib/source-schema"
+
+export function hasCitation(source: { citation?: string; doi?: string } | null | undefined): boolean {
+  return !!(source?.citation?.trim() || source?.doi?.trim())
+}
+
+/** Copies `text`, and says so for a moment on the button. */
+function useCopy(): [boolean, (text: string) => void] {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 1500)
+    return () => clearTimeout(t)
+  }, [copied])
+  return [copied, (text) => { navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {}) }]
+}
+
+/** The copy button alone: copies the citation, or the DOI link without one. */
+export const CiteCopyButton: React.FC<{ citation?: string; doi?: string }> = ({ citation, doi }) => {
+  const [copied, copy] = useCopy()
+  const text = citation?.trim() || (doi ? doiUrl(doi) : "")
+  if (!text) return null
+  return (
+    <button
+      type="button"
+      className="inline-flex items-center gap-0.5 shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
+      title={citation ? `Copy the citation: ${citation}` : "Copy the DOI link"}
+      aria-label={citation ? "Copy the citation" : "Copy the DOI link"}
+      onClick={(e) => { e.stopPropagation(); copy(text) }}
+    >
+      {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+      <span>{copied ? "copied" : "copy"}</span>
+    </button>
+  )
+}
+
+/** "Cite: 10.xxxx/… [copy]". `label` false leaves the "Cite" word out (a
+ *  row that already has it as its key). */
+export const SourceCite: React.FC<{ citation?: string; doi?: string; className?: string; label?: boolean }> = ({ citation, doi, className, label = true }) => {
+  if (!hasCitation({ citation, doi })) return null
+  return (
+    <span className={className ?? "inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0"}>
+      {label && <span className="font-medium text-foreground/80">Cite:</span>}
+      {doi
+        ? <a href={doiUrl(doi)} target="_blank" rel="noopener noreferrer" className="underline break-all" title={citation || doiUrl(doi)}>doi:{bareDoi(doi)}</a>
+        : <span className="min-w-0 break-words">{citation}</span>}
+      <CiteCopyButton citation={citation} doi={doi} />
+    </span>
+  )
+}

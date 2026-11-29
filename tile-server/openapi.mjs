@@ -89,7 +89,7 @@ export const QUICK_START = [
   ["A colour ramp as a picture", "/colorramps/slope-plantopo.png?width=256&height=16", "a legend; `orientation=vertical`; the ids: `/colorramps`"],
   ["The STAC Item of a tile", "/terrain-tiles/mapterhorn/12/2133/1449.png.stac.json?modes=slope", "any raster export's address plus `.stac.json`"],
   ["Building shadows from Overture's buildings, XYZ tiles", "/terrain-tiles/{z}/{x}/{y}.png?modes=buildingShadows&buildingShadowSource=overture-buildings&illuminationDir=135&illuminationAlt=25", "zoom 13 and finer; `buildingShadowSource`: an id of `/building-sources`, or a PMTiles, TileJSON or `{z}/{x}/{y}` address with `buildingShadowLayer` and `buildingShadowHeightField`"],
-  ["The terrain sources, by id", "/terrain-sources", "what `/terrain-tiles/{source}/...`, `/quantized-mesh/{source}/...` and `terrainSource` take; one with its description: `/terrain-sources/{id}`"],
+  ["The terrain sources, by id", "/terrain-sources", "what `/terrain-tiles/{source}/...`, `/quantized-mesh/{source}/...` and `terrainSource` take; one with its description, page and citation: `/terrain-sources/{id}`; `doi` where the dataset has one"],
   ["The modes, as OGC API - Processes", "/processes", "each mode's settings: `/processes/{id}`"],
 ]
 
