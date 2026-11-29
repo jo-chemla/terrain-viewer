@@ -88,19 +88,30 @@ if (import.meta.env.DEV) {
 //    any link. The short form does not stay in the address bar: nuqs owns
 //    the query string and writes the whole state back on the first change.
 //  - #state=…&iss=…&code=…: the way back from an AT Protocol sign-in.
-async function settleArrival(): Promise<void> {
+//    In the sign-in popup, the result goes to the app tab and the popup
+//    closes: the app does not start there (returns false).
+async function settleArrival(): Promise<boolean> {
   const hasView = /[?&]view=/.test(window.location.search)
   const isCallback = window.location.hash.includes("state=") && /[#&](code|error)=/.test(window.location.hash)
-  if (!hasView && !isCallback) return
+  if (!hasView && !isCallback) return true
   const vs = await import("@/lib/view-sharing")
   if (isCallback && vs.isSignInCallback()) {
     const done = await vs.completeSignIn()
+    if (done.popup) {
+      // A window opened by script may close itself; if the browser refuses
+      // (the authorization page's isolation can drop that right), say so.
+      const root = document.getElementById("root")!
+      root.style.cssText = "font:14px system-ui,sans-serif;display:grid;place-items:center;height:100vh;padding:16px;text-align:center"
+      root.textContent = done.session ? `Signed in as ${done.session.handle ? `@${done.session.handle}` : done.session.did}. You can close this window.` : done.error ? `Sign-in did not complete: ${done.error}` : "Sign-in cancelled. You can close this window."
+      if (!done.error) setTimeout(() => window.close(), 300)
+      return false
+    }
     if (done.session) pushToast({ key: "atproto-sign-in", title: `Signed in as ${done.session.handle ?? done.session.did}`, body: "Share → Save view writes the current view to your account and gives a short link.", duration: 8000 })
     else pushToast({ key: "atproto-sign-in", tone: "alert", title: "Sign-in did not complete", body: done.error, duration: 15000 })
   }
   const url = new URL(window.location.href)
   const raw = url.searchParams.get(vs.VIEW_PARAM)
-  if (raw === null) return
+  if (raw === null) return true
   const ref = vs.parseViewRef(raw)
   // Whatever happens, the pointer leaves the address: a link copied later
   // must not carry it beside a state it no longer describes.
@@ -108,7 +119,7 @@ async function settleArrival(): Promise<void> {
   if (!ref) {
     window.history.replaceState(window.history.state, "", url.toString())
     pushToast({ key: "saved-view", tone: "alert", title: "This link does not name a saved view", body: `"${raw.slice(0, 120)}" is not of the form at/<account>/<id>. The app opened on its default view.`, duration: 20000 })
-    return
+    return true
   }
   try {
     const view = await vs.loadView(ref)
@@ -120,6 +131,7 @@ async function settleArrival(): Promise<void> {
     pushToast({ key: "saved-view", tone: "alert", title: "The saved view could not be opened", body: `${known ? (e as Error).message : "The record could not be read."} The app opened on its default view. (${vs.formatViewRef(ref)})`, duration: 30000, action: { label: "Try again", onClick: () => { window.location.search = `?${vs.VIEW_PARAM}=${vs.formatViewRef(ref)}` } } })
     if (!known) console.error("[saved view]", e)
   }
+  return true
 }
 
 function start(): void {
@@ -174,4 +186,4 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
 )
 }
 
-settleArrival().catch((e) => console.error("[arrival]", e)).finally(start)
+settleArrival().catch((e) => { console.error("[arrival]", e); return true }).then((go) => { if (go) start() })

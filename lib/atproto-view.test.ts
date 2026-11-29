@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import {
   BLUESKY_ENTRYWAY, OAUTH_CLIENT_HOSTS, OAUTH_POST_PERMISSION, OAUTH_SCOPE, OAUTH_SCOPE_DECLARED, OAUTH_SCOPE_WITH_POST, VIEW_COLLECTION, ViewLoadError, blobUrl, buildPostRecord, buildViewRecord, expandedViewUrl, formatViewRef,
-  graphemeLength, listViews, loadView, scopeAllowsPost, maskSecretsInValue, maskedParamKeys, oauthClientConfig, oauthClientMetadata, parseSignInTarget, parseViewRef, viewLink, viewParams, viewRecordToSearch,
+  graphemeLength, listViews, loadView, scopeAllowsPost, maskSecretsInValue, maskedParamKeys, oauthClientConfig, oauthClientMetadata, parsePendingSignIn, parseSignInTarget, signInPopupFeatures, parseViewRef, viewLink, viewParams, viewRecordToSearch,
 } from "./atproto-view.ts"
 import fixture from "./fixtures/atproto-view.json"
 
@@ -274,6 +274,22 @@ test("the sign-in field takes a handle, a DID, a bare server host or an https se
   assert.equal(parseSignInTarget(""), null)
   assert.equal(parseSignInTarget("not a handle"), null)
   assert.equal(parseSignInTarget("http://insecure.example"), null)
+})
+
+test("a started sign-in names its popup, and goes stale after half an hour", () => {
+  const now = 1_800_000_000_000
+  assert.deepEqual(parsePendingSignIn(JSON.stringify({ to: "/?zoom=3", at: now - 1000, popup: "abc" }), now), { to: "/?zoom=3", popup: "abc" })
+  assert.deepEqual(parsePendingSignIn(JSON.stringify({ to: "/", at: now }), now), { to: "/", popup: null })
+  assert.equal(parsePendingSignIn(JSON.stringify({ to: "/", at: now - 31 * 60_000, popup: "abc" }), now), null)
+  assert.equal(parsePendingSignIn(JSON.stringify({ to: "/" }), now), null)
+  assert.equal(parsePendingSignIn("{not json", now), null)
+  assert.equal(parsePendingSignIn(null, now), null)
+})
+
+test("the sign-in popup is centred on the app window and stays on screen", () => {
+  assert.equal(signInPopupFeatures({ x: 100, y: 50, width: 1520, height: 1000 }), "popup,width=520,height=720,left=600,top=190")
+  assert.equal(signInPopupFeatures({ x: 0, y: 0, width: 400, height: 500 }), "popup,width=520,height=720,left=0,top=0")
+  assert.equal(signInPopupFeatures({}), "popup,width=520,height=720,left=0,top=0")
 })
 
 test("the scope asks for this collection and pictures, nothing of the account's posts", () => {

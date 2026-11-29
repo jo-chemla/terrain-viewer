@@ -16,15 +16,17 @@ The feature is in beta and off by default. Open **Settings**, find **Saved views
 
 ## Sign in
 
-Open **Share** (in **Download and Snapshot**). The **Save view, short link** box asks for a handle.
+Open **Share** (in **Download and Snapshot**). The **Save view, short link** box has a **Sign in with Bluesky** button, and below it a field for any other account or server.
 
 ![The Save view box of the Share dialog, signed out: a handle field, Sign in, and Views](/screenshots/saved-views/saved-views-sign-in.png)
 
-<p className="text-sm text-fd-muted-foreground italic">Signed out: type a handle, then Sign in. Views lists that account's saved views without signing in.</p>
+<p className="text-sm text-fd-muted-foreground italic">Signed out. Views lists the saved views of the account typed in the field, with no sign-in. (This picture predates the Sign in with Bluesky button.)</p>
 
-1. Type your handle (`alice.bsky.social`, or your own domain), a DID, or the `https://` address of your server.
-2. **Sign in** sends you to your account's own server, which asks you to accept. The app never sees your password.
-3. You come back to the view you left, with the Share dialog open.
+1. **Sign in with Bluesky**: nothing to type. A window opens on Bluesky's own page, which shows the accounts you are already signed in to there, or its login form. Pick one and accept.
+2. For an account on another server, type in **Other server or handle** your handle (`alice.example.com`), a DID, or your server's address (`pds.example.com` or `https://pds.example.com`), then **Sign in**. The window opens on that account's server.
+3. The window closes by itself and the box shows who is signed in. The app tab never leaves the view you are on, and the app never sees your password.
+
+If the browser blocks the window, the sign-in happens in the app tab instead: it leaves for the server and comes back to the view you left, with the Share dialog open. Closing the window halfway leaves the box waiting: press **Cancel** under it.
 
 What the app asks for is narrow: creating, changing and deleting records of its own type (`com.iconem.terrainviewer.view`) and uploading pictures. It cannot read or write your posts, follows, likes or messages.
 
@@ -93,7 +95,7 @@ A saved view can also be published by the app as a Bluesky post whose card shows
 <p className="text-sm text-fd-muted-foreground italic">The editor opens first; the text is yours to change</p>
 
 - **Post with preview…** (next to a fresh link, or the paper plane in the list) opens an editor. Nothing is published until you press **Post** there.
-- Posting needs one more permission than saving: creating a post, and nothing else. The first time, **Allow posting…** sends you to your server to accept it, then brings the editor back. People who only save views, or share through **Open in Bluesky**, are never asked for it. The editor offers the intent instead as long as the permission is missing.
+- Posting needs one more permission than saving: creating a post, and nothing else. The first time, **Allow posting…** opens a window on your server to accept it; the editor stays open behind it (when the window is blocked, the tab goes to the server and the editor comes back on return). People who only save views, or share through **Open in Bluesky**, are never asked for it. The editor offers the intent instead as long as the permission is missing.
 - To go back to the narrow permission, sign out and sign in again.
 
 <Callout type="warn">
@@ -134,6 +136,8 @@ The app signs in from the browser alone, as a "public client". That has costs, s
 ```
 
 `params` is the query string key by key, values as strings (the AT Protocol data model has no floats, and the URL spelling is what the app already reads); a repeated key is a list. `appMode` is always present in records written since 2026-11-27. Credential-named keys are dropped and credentials inside values masked, on write and again on read. The thumbnail is a JPEG of at most 1200 px.
+
+**Sign in without a handle, in a popup.** Sign in with Bluesky starts the authorization at Bluesky's entryway (`https://bsky.social`, the library's `pds` target) with no `login_hint`, so Bluesky's page asks who signs in; the account is the session's `sub`, and its handle is resolved afterwards. Bluesky's server accepts such a pushed request from the deployed client ids (checked 2026-11-29: a `request_uri` comes back). The window is opened synchronously on the click (an `about:blank` popup, navigated once the pushed request returns), or browsers block it. The redirect address is the same `/` for the popup and the app tab, so the metadata files did not change: the localStorage entry written when the sign-in starts carries a popup id, and the page that receives the callback with that id is the popup. It finishes the sign-in, posts the result on a `BroadcastChannel` (the account entry's storage event is the second path; the library's own session store already syncs across tabs), and closes itself instead of starting the app. `window.opener` and `popup.closed` are of no use: Bluesky's authorization page sends `Cross-Origin-Opener-Policy: same-origin`, which severs the popup from the opener. Hence the Cancel link while the box waits.
 
 **Sign-out.** Sign out revokes the session's token at the account's server and deletes the keys from the browser.
 

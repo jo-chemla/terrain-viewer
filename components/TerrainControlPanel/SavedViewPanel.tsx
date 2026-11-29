@@ -181,9 +181,12 @@ const PostEditor: React.FC<{ draft: Draft; onClose: () => void }> = ({ draft, on
     setBusy(true)
     try {
       track("actions-share", { kind: "atproto-allow-posting" })
-      await allowPosting(draft) // leaves the page
+      // A popup (or, when blocked, this tab leaves and the draft comes back).
+      const out = await allowPosting(draft)
+      if ("session" in out) setAllowed(await canPost())
     } catch (err) {
       setError((err as Error)?.message ?? "The permission could not be asked for")
+    } finally {
       setBusy(false)
     }
   }, [draft])
@@ -263,7 +266,7 @@ const SavedViewPanel: React.FC<{
   const [handle, setHandle] = useState(() => { try { return localStorage.getItem(HANDLE_STORAGE_KEY) ?? "" } catch { return "" } })
   const [title, setTitle] = useState("")
   const [withPicture, setWithPicture] = useState(true)
-  const [busy, setBusy] = useState<null | "sign-in" | "picture" | "save">(null)
+  const [busy, setBusy] = useState<null | "sign-in" | "sign-in-bluesky" | "picture" | "save">(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState<(Draft & { thumbnailError?: string }) | null>(null)
   const [copied, setCopied] = useState(false)
@@ -297,19 +300,37 @@ const SavedViewPanel: React.FC<{
   const did = account?.did
   useEffect(() => { if (did) void loadList() }, [did, loadList])
 
-  const handleSignIn = useCallback(async (e: React.FormEvent) => {
-    e.preventDefault()
+  // The sign-in under way in a popup: its Cancel button aborts the wait.
+  const signingIn = useRef<AbortController | null>(null)
+  useEffect(() => () => signingIn.current?.abort(), [])
+
+  /** `who` null: a Bluesky account, picked on Bluesky's page. Runs from the
+   *  click with no await before signIn, or the popup is blocked. */
+  const runSignIn = useCallback(async (who: string | null) => {
     setError(null)
-    setBusy("sign-in")
+    setBusy(who === null ? "sign-in-bluesky" : "sign-in")
+    const ctrl = new AbortController()
+    signingIn.current?.abort()
+    signingIn.current = ctrl
     try {
-      try { localStorage.setItem(HANDLE_STORAGE_KEY, handle.trim()) } catch { /* storage blocked */ }
-      track("actions-share", { kind: "atproto-sign-in" })
-      await signIn(handle) // leaves the page
+      if (who !== null) { try { localStorage.setItem(HANDLE_STORAGE_KEY, who.trim()) } catch { /* storage blocked */ } }
+      track("actions-share", { kind: who === null ? "atproto-sign-in-bluesky" : "atproto-sign-in" })
+      const out = await signIn(who, false, ctrl.signal) // a popup, or this tab leaves when blocked
+      if ("session" in out) {
+        setAccount(out.session)
+        pushToast({ key: "atproto-sign-in", title: `Signed in as ${out.session.handle ? `@${out.session.handle}` : out.session.did}`, duration: 5000 })
+      }
     } catch (err) {
       setError((err as Error)?.message ?? "Sign-in failed")
-      setBusy(null)
+    } finally {
+      if (signingIn.current === ctrl) { signingIn.current = null; setBusy(null) }
     }
-  }, [handle])
+  }, [])
+
+  const handleSignIn = useCallback((e: React.FormEvent) => {
+    e.preventDefault()
+    void runSignIn(handle)
+  }, [handle, runSignIn])
 
   const handleSignOut = useCallback(async () => {
     setAccount(null)
@@ -376,33 +397,53 @@ const SavedViewPanel: React.FC<{
       {!account && unavailable && <p className="text-[10px] text-muted-foreground break-words">{unavailable}</p>}
 
       {!account && (
-        <form onSubmit={handleSignIn} className="space-y-1.5">
+        <div className="space-y-1.5 min-w-0">
           {!unavailable && (
-            <p className="text-[10px] text-muted-foreground break-words">
-              Sign in with a Bluesky or other AT Protocol account: the view is stored as one public record of your own account, and anyone opens its short link without signing in.
+            <>
+              <p className="text-[10px] text-muted-foreground break-words">
+                Sign in with a Bluesky or other AT Protocol account: the view is stored as one public record of your own account, and anyone opens its short link without signing in.
+              </p>
+              <button
+                type="button" onClick={() => void runSignIn(null)} disabled={busy !== null}
+                className="flex w-full min-w-0 items-center justify-center gap-2 rounded-md px-3 py-2 border border-[#0085ff]/50 bg-[#0085ff]/10 hover:bg-[#0085ff]/20 text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Bluesky's own page asks which account: nothing to type here"
+              >
+                {busy === "sign-in-bluesky" ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> : <SiBluesky className="h-3.5 w-3.5 shrink-0 text-[#0085ff]" />}
+                <span className="truncate">Sign in with Bluesky</span>
+              </button>
+            </>
+          )}
+          <form onSubmit={handleSignIn} className="space-y-1 min-w-0">
+            {!unavailable && <Label htmlFor="saved-view-handle" className="text-[10px] text-muted-foreground">Other server or handle</Label>}
+            <div className="flex items-center gap-2 min-w-0">
+              <Input
+                id="saved-view-handle"
+                value={handle}
+                onChange={(e) => setHandle(e.target.value)}
+                placeholder="alice.example.com or pds.example.com"
+                aria-label="A handle, or the address of an AT Protocol server"
+                autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                className="h-8 text-xs flex-1 min-w-0"
+              />
+              {!unavailable && (
+                <button type="submit" disabled={!handle.trim() || busy !== null} className={`${button} shrink-0`}>
+                  {busy === "sign-in" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Sign in
+                </button>
+              )}
+              <button type="button" onClick={() => loadList(handle.trim())} disabled={!handle.trim() || listBusy} className={`${button} shrink-0`} title="The saved views of this account: public, no sign-in needed">
+                {listBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <List className="h-3.5 w-3.5" />}
+                Views
+              </button>
+            </div>
+          </form>
+          {(busy === "sign-in" || busy === "sign-in-bluesky") && (
+            <p className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground min-w-0">
+              <span className="break-words min-w-0">Finish signing in in the window that opened.</span>
+              <button type="button" onClick={() => signingIn.current?.abort()} className="shrink-0 underline hover:text-foreground cursor-pointer">Cancel</button>
             </p>
           )}
-          <div className="flex items-center gap-2 min-w-0">
-            <Input
-              value={handle}
-              onChange={(e) => setHandle(e.target.value)}
-              placeholder="alice.bsky.social"
-              aria-label="A handle"
-              autoCapitalize="none" autoCorrect="off" spellCheck={false}
-              className="h-8 text-xs flex-1 min-w-0"
-            />
-            {!unavailable && (
-              <button type="submit" disabled={!handle.trim() || busy !== null} className={`${button} shrink-0`}>
-                {busy === "sign-in" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                Sign in
-              </button>
-            )}
-            <button type="button" onClick={() => loadList(handle.trim())} disabled={!handle.trim() || listBusy} className={`${button} shrink-0`} title="The saved views of this account: public, no sign-in needed">
-              {listBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <List className="h-3.5 w-3.5" />}
-              Views
-            </button>
-          </div>
-        </form>
+        </div>
       )}
 
       {account && (

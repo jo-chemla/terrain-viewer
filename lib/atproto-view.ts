@@ -486,6 +486,32 @@ export function parseSignInTarget(input: string): SignInTarget | null {
   return null
 }
 
+/** How long a started sign-in is waited for (the address to restore, the
+ *  popup that owns the way back). */
+export const PENDING_SIGN_IN_MAX_AGE_MS = 30 * 60_000
+
+/** The started sign-in, as stored in localStorage by the tab that started
+ *  it: where to go back to, and, when the authorization page opened in a
+ *  popup, the id the popup sends its result under (the page that receives
+ *  the callback is that popup, not the app tab). Null when missing, stale
+ *  or malformed. */
+export function parsePendingSignIn(raw: string | null, now: number): { to: string; popup: string | null } | null {
+  try {
+    const v = raw ? JSON.parse(raw) : null
+    if (!v || typeof v.to !== "string" || !(now - Number(v.at) < PENDING_SIGN_IN_MAX_AGE_MS)) return null
+    return { to: v.to, popup: typeof v.popup === "string" && v.popup ? v.popup : null }
+  } catch { return null }
+}
+
+/** The window.open features of the sign-in popup: 520 × 720, centred on the
+ *  app's window, kept on screen. */
+export function signInPopupFeatures(win: { x?: number; y?: number; width?: number; height?: number }): string {
+  const w = 520, h = 720
+  const left = Math.max(0, Math.round((win.x ?? 0) + ((win.width ?? w) - w) / 2))
+  const top = Math.max(0, Math.round((win.y ?? 0) + ((win.height ?? h) - h) / 2))
+  return `popup,width=${w},height=${h},left=${left},top=${top}`
+}
+
 /** The hosts that serve a client metadata file (public/atproto/<host>.json).
  *  An atproto client is identified by the https address of that file, and
  *  its redirect address must be on the same host: one file per site. */

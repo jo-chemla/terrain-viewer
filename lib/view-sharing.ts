@@ -1,6 +1,6 @@
 // Saved views behind short links: the one door the app goes through.
 //
-//   signIn(handle)            leaves for the account's authorization server
+//   signIn(who)               a popup on the authorization page (Bluesky's if who is null)
 //   signOut()
 //   session()                 who is signed in, from local storage (no network)
 //   saveView(search, opts)    one record in the account's repository → a ref
@@ -13,7 +13,7 @@
 // and the public read, lib/atproto-oauth.ts for signing in and writing, the
 // latter loaded on demand). Another provider would be another pair of files
 // behind these same five functions.
-import { buildPostRecord, buildViewRecord, listViews as listAtprotoViews, loadView as loadAtprotoView, oauthClientConfig, viewLink, type BlobRef, type ListedView, type LoadedView, type ViewRecord, type ViewRef } from "./atproto-view"
+import { buildPostRecord, buildViewRecord, listViews as listAtprotoViews, loadView as loadAtprotoView, oauthClientConfig, parsePendingSignIn, signInPopupFeatures, viewLink, type BlobRef, type ListedView, type LoadedView, type ViewRecord, type ViewRef } from "./atproto-view"
 import { modePageHref, searchNamingMode } from "./mode-share-url"
 
 export { parseViewRef, formatViewRef, viewLink, expandedViewUrl, maskedParamKeys, ViewLoadError, VIEW_PARAM } from "./atproto-view"
@@ -57,18 +57,106 @@ function remember(s: ViewSession | null): void {
   try { if (s) localStorage.setItem(ACCOUNT_KEY, JSON.stringify(s)); else localStorage.removeItem(ACCOUNT_KEY) } catch { /* storage blocked */ }
 }
 
-/** Leaves the page for the authorization server of `handle`'s account. The
- *  current address is kept and restored on the way back. */
-export async function signIn(handle: string, withPost = false): Promise<void> {
-  const { startSignIn } = await oauth()
-  const returnTo = `${window.location.pathname}${window.location.search}`
-  try { localStorage.setItem(RETURN_TO_KEY, JSON.stringify({ to: returnTo, at: Date.now() })) } catch { /* storage blocked */ }
+// The popup and the app tab talk through this channel (and, as a second
+// path, the storage event of ACCOUNT_KEY): Bluesky's authorization page
+// sends Cross-Origin-Opener-Policy: same-origin, which cuts the popup off
+// from window.opener for good and makes `popup.closed` read true while the
+// popup is still open, so neither can be relied on.
+const SIGN_IN_CHANNEL = "tv-atproto-sign-in"
+const POPUP_NAME = "tv-atproto-sign-in"
+interface SignInMessage { id: string; session: ViewSession | null; error?: string }
+
+/** How a sign-in ends in this tab: the account, or `cancelled` (refused on
+ *  the authorization page, the popup closed before it left about:blank, or
+ *  the caller's signal). */
+export type SignInOutcome = { session: ViewSession } | { cancelled: true }
+
+/** Opens the window synchronously, on the click: a window opened after an
+ *  await is blocked by most browsers. It shows one line of text until the
+ *  authorization address is ready. Null when blocked. */
+function openSignInWindow(): Window | null {
+  let popup: Window | null = null
   try {
-    await startSignIn(handle, returnTo, withPost)
+    popup = window.open("", POPUP_NAME, signInPopupFeatures({ x: window.screenX, y: window.screenY, width: window.outerWidth, height: window.outerHeight }))
+  } catch { popup = null }
+  if (!popup) return null
+  try {
+    popup.document.title = "Sign in…"
+    popup.document.body.style.cssText = "font:14px system-ui,sans-serif;color:#666;display:grid;place-items:center;height:100vh;margin:0"
+    popup.document.body.textContent = "Opening the sign-in page…"
+  } catch { /* a window of that name already on another origin */ }
+  return popup
+}
+
+/** Signs in. `who` null: a Bluesky account, picked on Bluesky's own page (no
+ *  handle typed here). Otherwise a handle, a DID or a server address
+ *  (parseSignInTarget). The authorization page opens in a popup and the
+ *  session comes back to this tab. When the popup is blocked, this tab
+ *  leaves for the authorization page and the current address is restored on
+ *  the way back: the promise then never settles. Call it from the click,
+ *  before any await of the caller, or the popup is blocked. */
+export async function signIn(who: string | null, withPost = false, signal?: AbortSignal): Promise<SignInOutcome> {
+  const popup = openSignInWindow() // first, while the click still counts
+  const returnTo = `${window.location.pathname}${window.location.search}`
+  const id = popup ? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` : null
+  try { localStorage.setItem(RETURN_TO_KEY, JSON.stringify({ to: returnTo, at: Date.now(), ...(id ? { popup: id } : {}) })) } catch { /* storage blocked */ }
+  const forget = () => { try { if (parsePendingSignIn(localStorage.getItem(RETURN_TO_KEY), Date.now())?.popup === id) localStorage.removeItem(RETURN_TO_KEY) } catch { /* storage blocked */ } }
+  let url: URL
+  try {
+    const { authorizationUrl } = await oauth()
+    url = await authorizationUrl(who, returnTo, withPost, !!popup)
   } catch (e) {
-    try { localStorage.removeItem(RETURN_TO_KEY) } catch { /* storage blocked */ }
+    try { popup?.close() } catch { /* already gone */ }
+    forget()
     throw e
   }
+  if (popup && id) {
+    // Still on about:blank, so `closed` can be trusted here.
+    if (popup.closed) { forget(); return { cancelled: true } }
+    const outcome = waitForPopup(id, signal, forget)
+    popup.location.replace(url.href)
+    try { popup.focus() } catch { /* not ours to focus */ }
+    return outcome
+  }
+  // No popup. The library's own advice: let the browser write the pending
+  // state to storage before the page goes away.
+  await new Promise((r) => setTimeout(r, 200))
+  window.location.assign(url)
+  return new Promise<never>(() => {})
+}
+
+function waitForPopup(id: string, signal: AbortSignal | undefined, forget: () => void): Promise<SignInOutcome> {
+  return new Promise<SignInOutcome>((resolve, reject) => {
+    let channel: BroadcastChannel | null = null
+    const before = localStorage.getItem(ACCOUNT_KEY)
+    const done = (fn: () => void) => {
+      channel?.close()
+      window.removeEventListener("storage", onStorage)
+      signal?.removeEventListener("abort", onAbort)
+      fn()
+    }
+    const onMessage = (m: SignInMessage) => {
+      if (!m || m.id !== id) return
+      if (m.session) done(() => resolve({ session: m.session! }))
+      else if (m.error) done(() => reject(new Error(m.error)))
+      else done(() => resolve({ cancelled: true }))
+    }
+    // The second path, for a browser without BroadcastChannel: the popup
+    // writes the account before it posts.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== ACCOUNT_KEY || e.newValue === before) return
+      const now = session()
+      if (now) done(() => resolve({ session: now }))
+    }
+    const onAbort = () => { forget(); done(() => resolve({ cancelled: true })) }
+    try {
+      channel = new BroadcastChannel(SIGN_IN_CHANNEL)
+      channel.onmessage = (e) => onMessage(e.data as SignInMessage)
+    } catch { channel = null }
+    window.addEventListener("storage", onStorage)
+    if (signal?.aborted) { onAbort(); return }
+    signal?.addEventListener("abort", onAbort)
+  })
 }
 
 /** True when the page was opened by an authorization server's redirect. */
@@ -78,31 +166,45 @@ export function isSignInCallback(): boolean {
   return p.has("state") && (p.has("code") || p.has("error")) && p.has("iss")
 }
 
-/** Run before the app starts on a callback page: finishes the sign-in and
- *  puts the address back to where the user was. */
-export async function completeSignIn(): Promise<{ session: ViewSession | null; error?: string }> {
+/** Run before the app starts on a callback page: finishes the sign-in. In
+ *  the app tab (after a redirect), puts the address back to where the user
+ *  was. In a sign-in popup (`popup` true), hands the result to the app tab
+ *  instead: the caller then shows a closing note, not the app. */
+export async function completeSignIn(): Promise<{ session: ViewSession | null; error?: string; popup: boolean }> {
   const hash = window.location.hash
   // The code is single use: out of the address bar before anything else.
   window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`)
   const restore = (to: string | null) => { if (to && to.startsWith("/") && !to.startsWith("//")) window.history.replaceState(window.history.state, "", to) }
-  let stored: string | null = null
+  let pending: { to: string; popup: string | null } | null = null
   try {
-    const v = JSON.parse(localStorage.getItem(RETURN_TO_KEY) ?? "null")
+    pending = parsePendingSignIn(localStorage.getItem(RETURN_TO_KEY), Date.now())
     localStorage.removeItem(RETURN_TO_KEY)
-    if (v && typeof v.to === "string" && Date.now() - Number(v.at) < RETURN_TO_MAX_AGE_MS) stored = v.to
   } catch { /* storage blocked */ }
-  restore(stored)
+  const popupId = pending?.popup ?? null
+  if (!popupId) restore(pending?.to ?? null)
+  let result: { session: ViewSession | null; error?: string }
   try {
     const { completeSignIn: finish } = await oauth()
     const { account, returnTo } = await finish(hash)
     remember(account)
-    if (!stored) restore(returnTo)
+    if (!pending && !popupId) restore(returnTo)
     // This document's own sessionStorage: read by the Share button as it mounts.
-    try { sessionStorage.setItem(REOPEN_SHARE_KEY, "1") } catch { /* storage blocked */ }
-    return { session: account }
+    if (!popupId) { try { sessionStorage.setItem(REOPEN_SHARE_KEY, "1") } catch { /* storage blocked */ } }
+    result = { session: account }
   } catch (e) {
-    return { session: null, error: (e as Error)?.message ?? "Sign-in failed" }
+    // A refusal on the authorization page is a cancel, not an error.
+    result = new URLSearchParams(hash.replace(/^#/, "")).get("error") === "access_denied"
+      ? { session: null }
+      : { session: null, error: (e as Error)?.message ?? "Sign-in failed" }
   }
+  if (popupId) {
+    try {
+      const channel = new BroadcastChannel(SIGN_IN_CHANNEL)
+      channel.postMessage({ id: popupId, ...result } satisfies SignInMessage)
+      channel.close()
+    } catch { /* the storage event of ACCOUNT_KEY still carries a success */ }
+  }
+  return { ...result, popup: !!popupId }
 }
 
 export async function signOut(): Promise<void> {
@@ -213,14 +315,19 @@ export async function canPost(): Promise<boolean> {
   return s ? (await oauth()).canPost(s.did) : false
 }
 
-/** Leaves the page to ask the account's server for the permission to create
- *  posts, on top of what the sign-in already holds. `draft` comes back. */
-export async function allowPosting(draft: Omit<PostDraft, "did">): Promise<void> {
+/** Asks the account's server for the permission to create posts, on top
+ *  of what the sign-in already holds: in a popup, or in this tab when the
+ *  popup is blocked (then `draft` comes back after the redirect). Call it
+ *  from the click. */
+export async function allowPosting(draft: Omit<PostDraft, "did">): Promise<SignInOutcome> {
   const s = session()
   if (!s) throw new Error("Sign in first.")
+  // Kept for a redirect (popup blocked): the editor reopens on it.
   try { localStorage.setItem(POST_DRAFT_KEY, JSON.stringify({ ...draft, did: s.did, at: Date.now() })) } catch { /* storage blocked */ }
   try {
-    await signIn(s.did, true)
+    const out = await signIn(s.did, true)
+    clearPostDraft() // came back in this tab: the editor is still open
+    return out
   } catch (e) {
     clearPostDraft()
     throw e

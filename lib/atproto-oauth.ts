@@ -13,7 +13,7 @@
 // that, sign in again.
 import { configureOAuth, createAuthorizationUrl, finalizeAuthorization, getSession, deleteStoredSession, OAuthUserAgent } from "@atcute/oauth-browser-client"
 import { CompositeDidDocumentResolver, CompositeHandleResolver, DohJsonHandleResolver, LocalActorResolver, PlcDidDocumentResolver, WebDidDocumentResolver, XrpcHandleResolver } from "@atcute/identity-resolver"
-import { OAUTH_SCOPE, OAUTH_SCOPE_WITH_POST, POST_COLLECTION, VIEW_COLLECTION, handleOfDid, isDid, isHandle, oauthClientConfig, scopeAllowsPost, type BlobRef, type PostRecord, type ViewRecord, type ViewRef } from "./atproto-view"
+import { BLUESKY_ENTRYWAY, OAUTH_SCOPE, OAUTH_SCOPE_WITH_POST, POST_COLLECTION, VIEW_COLLECTION, handleOfDid, oauthClientConfig, parseSignInTarget, scopeAllowsPost, type BlobRef, type PostRecord, type ViewRecord, type ViewRef } from "./atproto-view"
 
 export interface Account { did: string; handle: string | null }
 
@@ -43,28 +43,40 @@ function configure(): void {
   configured = true
 }
 
-/** Leaves the page for the account's authorization server. `returnTo` (a
+/** Who signs in: `null` for a Bluesky account, chosen on Bluesky's own page
+ *  (its account picker or login form: no handle typed here), or what the
+ *  "Other server or handle" field holds (lib/atproto-view.ts,
+ *  parseSignInTarget). */
+export type SignInWho = string | null
+
+/** Prepares a sign-in and returns the address of the authorization page:
+ *  the request itself (scope, PKCE, the DPoP key) is pushed to the server
+ *  first (PAR), so the address only carries its reference. `returnTo` (a
  *  path and query of this site) comes back from completeSignIn. `withPost`
  *  asks for one more permission, creating a post: only the "Post to Bluesky"
  *  button passes it, so a plain sign-in never holds it. The new grant
- *  replaces the session of the same account. */
-export async function startSignIn(identifier: string, returnTo: string, withPost = false): Promise<never> {
+ *  replaces the session of the same account. `popup` asks the server for its
+ *  compact layout. */
+export async function authorizationUrl(who: SignInWho, returnTo: string, withPost = false, popup = false): Promise<URL> {
   configure()
-  const id = identifier.trim().replace(/^@/, "")
-  // A handle or a DID names an account; an https address names a server
-  // (a self-hosted PDS where the account is not known yet).
-  const target = /^https:\/\//i.test(id)
-    ? { type: "pds" as const, serviceUrl: id.replace(/\/+$/, "") }
-    : isDid(id) || isHandle(id)
-      ? { type: "account" as const, identifier: id as any }
-      : null
-  if (!target) throw new Error("Enter a handle (alice.bsky.social), a DID, or the https address of your server.")
-  const url = await createAuthorizationUrl({ target, scope: withPost ? OAUTH_SCOPE_WITH_POST : OAUTH_SCOPE, state: { returnTo } })
-  // The library's own advice: let the browser write the pending state to
-  // storage before the page goes away.
-  await new Promise((r) => setTimeout(r, 200))
-  window.location.assign(url)
-  return new Promise<never>(() => {})
+  const options = { scope: withPost ? OAUTH_SCOPE_WITH_POST : OAUTH_SCOPE, state: { returnTo }, ...(popup ? { display: "popup" as const } : {}) }
+  // Bluesky's entryway as the server, no account named: no login_hint, its
+  // page asks who signs in. The account (sub) is read from the session.
+  if (who === null) return createAuthorizationUrl({ target: { type: "pds", serviceUrl: BLUESKY_ENTRYWAY }, ...options })
+  const target = parseSignInTarget(who)
+  if (!target) throw new Error("Enter a handle (alice.example.com), a DID, or the https address of your server.")
+  if (target.kind === "account") return createAuthorizationUrl({ target: { type: "account", identifier: target.identifier as any }, ...options })
+  if (target.kind === "server") return createAuthorizationUrl({ target: { type: "pds", serviceUrl: target.url }, ...options })
+  // A bare host name: a handle most of the time, else the server itself.
+  try {
+    return await createAuthorizationUrl({ target: { type: "account", identifier: target.identifier as any }, ...options })
+  } catch (asHandle) {
+    try {
+      return await createAuthorizationUrl({ target: { type: "pds", serviceUrl: target.url }, ...options })
+    } catch {
+      throw asHandle
+    }
+  }
 }
 
 /** The second half, on the page the server redirects to: exchanges the code
