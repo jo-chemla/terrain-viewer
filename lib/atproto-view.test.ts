@@ -4,8 +4,8 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import {
-  OAUTH_CLIENT_HOSTS, OAUTH_POST_PERMISSION, OAUTH_SCOPE, OAUTH_SCOPE_DECLARED, OAUTH_SCOPE_WITH_POST, VIEW_COLLECTION, ViewLoadError, blobUrl, buildPostRecord, buildViewRecord, expandedViewUrl, formatViewRef,
-  graphemeLength, listViews, loadView, scopeAllowsPost, maskSecretsInValue, maskedParamKeys, oauthClientConfig, oauthClientMetadata, parseViewRef, viewLink, viewParams, viewRecordToSearch,
+  BLUESKY_ENTRYWAY, OAUTH_CLIENT_HOSTS, OAUTH_POST_PERMISSION, OAUTH_SCOPE, OAUTH_SCOPE_DECLARED, OAUTH_SCOPE_WITH_POST, VIEW_COLLECTION, ViewLoadError, blobUrl, buildPostRecord, buildViewRecord, expandedViewUrl, formatViewRef,
+  graphemeLength, listViews, loadView, scopeAllowsPost, maskSecretsInValue, maskedParamKeys, oauthClientConfig, oauthClientMetadata, parseSignInTarget, parseViewRef, viewLink, viewParams, viewRecordToSearch,
 } from "./atproto-view.ts"
 import fixture from "./fixtures/atproto-view.json"
 
@@ -262,6 +262,18 @@ test("localhost and unknown hosts cannot sign in, and say what to do", () => {
   assert.ok(!l.ok && l.reason.includes("http://127.0.0.1:5175/?lat=1"))
   const o = oauthClientConfig({ protocol: "https:", hostname: "example.github.io", port: "" })
   assert.ok(!o.ok && /terrain-viewer\.iconem\.com/.test(o.reason))
+})
+
+test("the sign-in field takes a handle, a DID, a bare server host or an https server address", () => {
+  assert.equal(BLUESKY_ENTRYWAY, "https://bsky.social")
+  assert.deepEqual(parseSignInTarget(" @Alice.bsky.social "), { kind: "either", identifier: "alice.bsky.social", url: "https://alice.bsky.social" })
+  assert.deepEqual(parseSignInTarget("blacksky.app"), { kind: "either", identifier: "blacksky.app", url: "https://blacksky.app" })
+  assert.deepEqual(parseSignInTarget(DID), { kind: "account", identifier: DID })
+  assert.deepEqual(parseSignInTarget("https://eurosky.social/"), { kind: "server", url: "https://eurosky.social" })
+  assert.deepEqual(parseSignInTarget("https://pds.example.com:8443/xrpc"), { kind: "server", url: "https://pds.example.com:8443" })
+  assert.equal(parseSignInTarget(""), null)
+  assert.equal(parseSignInTarget("not a handle"), null)
+  assert.equal(parseSignInTarget("http://insecure.example"), null)
 })
 
 test("the scope asks for this collection and pictures, nothing of the account's posts", () => {
