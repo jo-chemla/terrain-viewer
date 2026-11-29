@@ -1,6 +1,7 @@
 import { memo, useMemo, useState, useEffect, useRef } from "react"
 import { VectorBasemapLayer, OsmBuildingsLayer } from "./VectorBasemapLayer"
-import { Source } from "react-map-gl/maplibre"
+import { Source, useMap } from "react-map-gl/maplibre"
+import { setStatedCredit } from "@/components/MapControls/AttributionControlCollapsed"
 import { useAtom, useAtomValue } from "jotai"
 import { findTerrainSource } from "@/lib/terrain-catalog"
 import { builtinBasemap } from "@/lib/basemap-sources"
@@ -381,6 +382,20 @@ export const TerrainSources = memo(({
         // maplibre request no tile at any zoom, so the source draws nothing.
         return { ...credited, maxzoom: Math.max(probedMaxzoom, sourceConfig.minzoom ?? 0) }
     }, [sourceConfig, probedMaxzoom, terrainCredit])
+
+    // Until the source is in the style (a VRT waiting for its index, a COG for
+    // its header) or when it never gets there (a file that cannot be opened),
+    // the credit is stated from the record, so the map line names the source
+    // and its DOI from the moment it is chosen. Withdrawn once the <Source>
+    // mounts: from then on the vendor's own rule (credit what is drawn) holds.
+    const { current: mapRef } = useMap()
+    const pendingCredit = effectiveSourceConfig ? undefined : terrainCredit
+    useEffect(() => {
+        const map = mapRef?.getMap()
+        if (!map) return
+        setStatedCredit(map, "terrain", pendingCredit)
+        return () => setStatedCredit(map, "terrain", undefined)
+    }, [mapRef, pendingCredit])
 
     if (!effectiveSourceConfig) return null
 

@@ -29,6 +29,32 @@ import type { ControlPosition } from "react-map-gl/maplibre"
  * `customAttribution`, which the vendor merges and de-duplicates with its
  * own. The other maps' style, source and terrain events refresh the line.
  */
+// Credits a view states before its MapLibre source exists. A source is
+// credited by the vendor only once it is in the style, and a client-read VRT
+// mounts only after its whole XML index is fetched and parsed (Copernicus
+// GLO-30: 11.7 MB from OpenTopography, 6 to 8 s on a good line, before
+// MapLibre has a source to read `attribution` from); a source that fails to
+// open never mounts at all. The credit, DOI included, is the source record's
+// own (lib/source-credit.ts), so it is stated here from the record as soon as
+// the source is chosen and the vendor's copy, the same string, merges with it
+// once the source is in. Keyed per map and per slot ("terrain").
+const statedCredits = new WeakMap<MaplibreMap, Map<string, string>>()
+const creditListeners = new Set<() => void>()
+
+/** States (or with `undefined` withdraws) a map's credit for `slot` until its
+ *  source is in the style. Every mounted attribution control redraws. */
+export function setStatedCredit(map: MaplibreMap, slot: string, credit: string | undefined): void {
+  let slots = statedCredits.get(map)
+  if ((slots?.get(slot)) === credit) return
+  if (credit) {
+    if (!slots) statedCredits.set(map, slots = new Map())
+    slots.set(slot, credit)
+  } else {
+    slots?.delete(slot)
+  }
+  for (const l of creditListeners) l()
+}
+
 type WatchedMap = MaplibreMap & { style?: { tileManagers?: Record<string, { used?: boolean; usedForTerrain?: boolean; getSource(): { attribution?: string } }> } }
 
 class CollapsedAttributionControl extends MaplibreAttributionControl {
@@ -57,6 +83,9 @@ class CollapsedAttributionControl extends MaplibreAttributionControl {
     const others = this.views().filter((m): m is MaplibreMap => !!m && m !== this._map)
     this.watch(others)
     const credits: string[] = []
+    for (const m of [this._map, ...others]) {
+      for (const credit of statedCredits.get(m)?.values() ?? []) if (!credits.includes(credit)) credits.push(credit)
+    }
     for (const m of others) {
       const managers = (m as WatchedMap).style?.tileManagers ?? {}
       for (const id in managers) {
@@ -77,10 +106,12 @@ class CollapsedAttributionControl extends MaplibreAttributionControl {
   onAdd(map: MaplibreMap): HTMLElement {
     const el = super.onAdd(map)
     map.on("resize", this.onResize)
+    creditListeners.add(this.onResize)
     return el
   }
 
   onRemove(): void {
+    creditListeners.delete(this.onResize)
     this._map?.off("resize", this.onResize)
     for (const m of this.watched) this.unwatch(m)
     this.watched.clear()
