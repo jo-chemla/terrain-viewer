@@ -71,41 +71,33 @@ export function ndsmTileSpec(terrain: NdsmOperand, subtrahend: NdsmOperand, opts
   }
 }
 
-/** The two looks the mode's settings offer in one click: change between two
- *  dates (diverging, symmetric around 0, ±25 m), the mode's default, and
- *  heights above ground (DSM minus DTM, 0 to 30 m, the ground left untinted).
- *  Change is the default because it reads right whatever the two sources are:
- *  a diverging ramp spread over 0..30 put a difference of 0 on its blue end,
- *  so a whole view of small differences drew blue. */
-export const NDSM_PRESETS = {
-  change: { ndsmColorRamp: "diverging-blue-transparent-red", ndsmMin: -25, ndsmMax: 25, ndsmSymmetric: true, ndsmInvertColorRamp: false },
-  heights: { ndsmColorRamp: "ndsm-heights", ndsmMin: 0, ndsmMax: 30, ndsmSymmetric: false, ndsmInvertColorRamp: false },
+/** The mode's look, and the Reset button's: a diverging ramp, blue lower and
+ *  red higher, symmetric around 0, ±25 m, 0 itself transparent. Always the
+ *  start, for a DSM minus a DTM as for two dates: the difference can turn up
+ *  odd things on either side (a DTM above its DSM, a pit, a bad tile), and a
+ *  signed view shows both. A ramp spread over 0..30 would put a difference of
+ *  0 on its blue end, so a whole view of small differences drew blue. */
+export const NDSM_DEFAULT_LOOK = {
+  ndsmColorRamp: "diverging-blue-transparent-red",
+  ndsmMin: -25,
+  ndsmMax: 25,
+  ndsmSymmetric: true,
+  ndsmInvertColorRamp: false,
 } as const
-
-/** What each preset button says on hover. */
-export const NDSM_PRESET_HINTS: Record<keyof typeof NDSM_PRESETS, string> = {
-  change: "Change: two dates, or two surveys of the same ground. Diverging around 0 (blue lower, red higher), symmetric, ±25 m",
-  heights: "Heights: DSM minus DTM, 0 to 30 m, the ground left untinted",
-}
 
 /** The range that goes with a newly picked ramp, given the ramp's own stops
  *  (`domain`: its lowest and highest stop) and the current range. A ramp
  *  centred on 0 (lowest stop = -highest, a diverging one) over a range that
  *  does not cross 0 would put 0 at one end of the ramp: the range turns
  *  symmetric around 0, with the current magnitude (25 m when there is none).
- *  The heights ramp (stops from 0, the ground transparent) over a range that
- *  crosses 0 would tint the ground: the range becomes 0 to the current
- *  magnitude. Other picks keep the range (a sequential ramp over a signed
- *  range is a fair choice). */
+ *  Other picks keep the range. */
 export function ndsmRangeForRamp(
-  rampId: string,
   domain: { min: number; max: number },
   range: { ndsmMin: number; ndsmMax: number },
 ): Partial<{ ndsmMin: number; ndsmMax: number; ndsmSymmetric: boolean }> {
   const { ndsmMin: min, ndsmMax: max } = range
-  const magnitude = Math.max(Math.abs(min), Math.abs(max)) || NDSM_PRESETS.change.ndsmMax
+  const magnitude = Math.max(Math.abs(min), Math.abs(max)) || NDSM_DEFAULT_LOOK.ndsmMax
   const diverging = domain.min < 0 && Math.abs(domain.min + domain.max) < 1e-9
   if (diverging && (min >= 0 || max <= 0)) return { ndsmSymmetric: true, ndsmMin: -magnitude, ndsmMax: magnitude }
-  if (rampId === NDSM_PRESETS.heights.ndsmColorRamp && min < 0) return { ndsmSymmetric: false, ndsmMin: 0, ndsmMax: Math.max(Math.abs(min), Math.abs(max)) || NDSM_PRESETS.heights.ndsmMax }
   return {}
 }

@@ -18,6 +18,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { pushToast } from "@/components/ui/toast"
 import { track } from "@/lib/analytics"
 import { blueskyIntentUrl } from "@/lib/bluesky-intent"
+import { isShareSavedViewsOpenAtom } from "@/lib/settings-atoms"
+import { CollapsibleSection } from "./collapsible-section"
 import {
   POST_MAX_GRAPHEMES, allowPosting, canPost, clearPostDraft, deleteView, graphemeLength, listViews, maskedParamKeys, pendingPostDraft, postView,
   saveView, session as readSession, signIn, signInUnavailableReason, signOut,
@@ -361,12 +363,15 @@ const SavedViewPanel: React.FC<{
   }, [])
 
   return (
-    <div className="rounded-md border border-border bg-muted/20 px-3 py-2 space-y-2 min-w-0">
-      <div className="flex items-center gap-2 min-w-0">
-        <Bookmark className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-        <span className="text-xs font-medium truncate">Save view, short link</span>
-        <span className="text-[10px] text-muted-foreground shrink-0">beta</span>
-      </div>
+    <div className="rounded-md border border-border bg-muted/20 px-3 py-2 min-w-0">
+      <CollapsibleSection
+        title="Save view, short link"
+        openAtom={isShareSavedViewsOpenAtom}
+        icon={<Bookmark className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
+        titleClassName="text-xs font-medium"
+        headerExtra={<span className="text-[10px] text-muted-foreground shrink-0">beta</span>}
+        contentClassName="space-y-2 pt-2 min-w-0"
+      >
 
       {!account && unavailable && <p className="text-[10px] text-muted-foreground break-words">{unavailable}</p>}
 
@@ -472,6 +477,7 @@ const SavedViewPanel: React.FC<{
       )}
 
       {error && <p className="text-[10px] text-destructive break-words">{error}</p>}
+      </CollapsibleSection>
     </div>
   )
 }

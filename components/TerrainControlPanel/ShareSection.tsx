@@ -3,7 +3,8 @@ import { useState, useCallback, useRef, useMemo, useEffect, lazy, Suspense } fro
 import { Share2, Check, ImageIcon, Loader2, Link, Scissors, AlertCircle, PanelRight, Code, Globe, Info, Layers } from "lucide-react"
 import { track } from "@/lib/analytics"
 import { useAtom, useAtomValue } from "jotai"
-import { customTerrainSourcesAtom, customBasemapSourcesAtom, tileServerUrlAtom, atprotoBetaEnabledAtom } from "@/lib/settings-atoms"
+import { customTerrainSourcesAtom, customBasemapSourcesAtom, tileServerUrlAtom, atprotoBetaEnabledAtom, isSharePlatformsOpenAtom, isShareEmbedOpenAtom } from "@/lib/settings-atoms"
+import { CollapsibleSection } from "./collapsible-section"
 import { makePortableShareUrl, type PortableResult } from "@/lib/portable-share-url"
 import { modeShareUrl } from "@/lib/mode-share-url"
 import { blueskyIntentUrl } from "@/lib/bluesky-intent"
@@ -251,13 +252,10 @@ const IframeSnippet: React.FC<{ pageUrl: string }> = ({ pageUrl }) => {
     }
   }, [snippet])
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium">Embed as an iframe</span>
-        <div className="flex items-center gap-2">
-          <Label htmlFor="share-iframe-hide-sidebar" className="text-xs text-muted-foreground cursor-pointer">Hide the side panel</Label>
-          <Switch id="share-iframe-hide-sidebar" checked={hideSidebar} onCheckedChange={setHideSidebar} className="cursor-pointer" />
-        </div>
+    <div className="space-y-2 min-w-0">
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <Label htmlFor="share-iframe-hide-sidebar" className="text-xs text-muted-foreground cursor-pointer min-w-0">Hide the side panel</Label>
+        <Switch id="share-iframe-hide-sidebar" checked={hideSidebar} onCheckedChange={setHideSidebar} className="cursor-pointer shrink-0" />
       </div>
       <pre className="rounded-md bg-muted/40 border border-border px-3 py-2 text-[11px] leading-relaxed whitespace-pre-wrap break-all max-h-24 overflow-y-auto"><code>{snippet}</code></pre>
       <button
@@ -750,6 +748,9 @@ const ShareModal: React.FC<{
           </DialogDescription>
         </DialogHeader>
 
+        {/* The link and its copy button: always shown, above the folds. */}
+        <CopyUrlButton pageUrl={activeUrl} />
+
         <PortableSourcesToggle enabled={portableEnabled} onChange={handlePortableToggle} result={portable} />
 
         {atprotoBeta && open && (
@@ -777,47 +778,53 @@ const ShareModal: React.FC<{
           </p>
         )} */}
 
-        {/* ── 3×3 platform grid ── */}
-        <div className="grid grid-cols-3 gap-1.5">
-          {PLATFORMS.map((platform) => {
-            const Icon = platform.icon
-            return (
-              // render={<a/>} merges the tooltip's hover/focus handlers onto
-              // the anchor itself, so onMouseDown (fresh-URL capture) still
-              // fires on the same element — no wrapper swallows it.
-              <Tooltip key={platform.id}>
-                <TooltipTrigger
-                  render={
-                    <a
-                      href={platformUrls[platform.id]}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onMouseDown={handlePlatformMouseDown}
-                      onClick={() => track("actions-share", { kind: platform.id })}
-                      className="
-                        group flex flex-col items-center justify-center gap-1.5
-                        rounded-md px-2 py-3
-                        border border-border hover:border-border/60
-                        bg-background hover:bg-muted/40
-                        transition-all duration-150 cursor-pointer no-underline
-                      "
-                    >
-                      <span className="flex h-8 w-8 items-center justify-center rounded-md transition-transform group-hover:scale-110">
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span className="text-[10px] text-muted-foreground group-hover:text-foreground transition-colors leading-tight text-center">
-                        {platform.name}
-                      </span>
-                    </a>
-                  }
-                />
-                <TooltipContent><p>{platform.hint ? `${platform.name} — ${platform.hint}` : platform.name}</p></TooltipContent>
-              </Tooltip>
-            )
-          })}
-        </div>
+        {/* ── Platform buttons, native share and the posted text (foldable) ── */}
+        <CollapsibleSection
+          title="Share on a platform"
+          openAtom={isSharePlatformsOpenAtom}
+          icon={<Share2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
+          titleClassName="text-xs font-medium"
+          contentClassName="space-y-2 pt-2 min-w-0"
+        >
+          <div className="grid grid-cols-3 gap-1.5">
+            {PLATFORMS.map((platform) => {
+              const Icon = platform.icon
+              return (
+                // render={<a/>} merges the tooltip's hover/focus handlers onto
+                // the anchor itself, so onMouseDown (fresh-URL capture) still
+                // fires on the same element — no wrapper swallows it.
+                <Tooltip key={platform.id}>
+                  <TooltipTrigger
+                    render={
+                      <a
+                        href={platformUrls[platform.id]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onMouseDown={handlePlatformMouseDown}
+                        onClick={() => track("actions-share", { kind: platform.id })}
+                        className="
+                          group flex flex-col items-center justify-center gap-1.5
+                          rounded-md px-2 py-3
+                          border border-border hover:border-border/60
+                          bg-background hover:bg-muted/40
+                          transition-all duration-150 cursor-pointer no-underline
+                        "
+                      >
+                        <span className="flex h-8 w-8 items-center justify-center rounded-md transition-transform group-hover:scale-110">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="text-[10px] text-muted-foreground group-hover:text-foreground transition-colors leading-tight text-center">
+                          {platform.name}
+                        </span>
+                      </a>
+                    }
+                  />
+                  <TooltipContent><p>{platform.hint ? `${platform.name} — ${platform.hint}` : platform.name}</p></TooltipContent>
+                </Tooltip>
+              )
+            })}
+          </div>
 
-        <div className="flex flex-col gap-1">
           {/* Native mobile share */}
           {canNativeShare && (
             <button
@@ -833,7 +840,14 @@ const ShareModal: React.FC<{
             </button>
           )}
 
-          <p className="text-xs text-muted-foreground mt-2">Or Copy Snapshot and URL yourself</p>
+          {/* Text preview: what the platform buttons post */}
+          <div className="rounded-md bg-muted/40 border border-border px-3 py-2 text-xs text-foreground/80 leading-relaxed break-words">
+            {SHARE_TEXT}
+          </div>
+        </CollapsibleSection>
+
+        <div className="flex flex-col gap-1 min-w-0">
+          <p className="text-xs text-muted-foreground">Or copy a snapshot, the link with the panels, or a QGIS project yourself</p>
 
           {/* Copy image */}
           <button
@@ -869,17 +883,19 @@ const ShareModal: React.FC<{
             )}
           </button>
 
-          <CopyUrlButton pageUrl={activeUrl} />
           <CopyUrlWithPanelsButton pageUrl={activeUrl} />
           <QgisProjectButton pageUrl={stateUrl} open={open} />
         </div>
 
-        <IframeSnippet pageUrl={activeUrl} />
-
-        {/* Text preview */}
-        <div className="rounded-md bg-muted/40 border border-border px-3 py-2 text-xs text-foreground/80 leading-relaxed">
-          {SHARE_TEXT}
-        </div>
+        <CollapsibleSection
+          title="Embed as an iframe"
+          openAtom={isShareEmbedOpenAtom}
+          icon={<Code className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
+          titleClassName="text-xs font-medium"
+          contentClassName="pt-2 min-w-0"
+        >
+          <IframeSnippet pageUrl={activeUrl} />
+        </CollapsibleSection>
       </DialogContent>
     </Dialog>
   )

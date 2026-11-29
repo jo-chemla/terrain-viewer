@@ -761,9 +761,9 @@ export const QUERY_STATE_PARSERS = {
     // keeps its terrain for hillshade and 3D. Off by default: it needs a
     // subtrahend. ndsmInvert swaps the operands (subtrahend minus terrain);
     // ndsmOffset is added to every difference, as the difference source's
-    // own offset is. Defaults are lib/ndsm-mode.ts NDSM_PRESETS.change: a
-    // diverging ramp, symmetric around 0, ±25 m (heights above ground, 0 to
-    // 30 m, is the other preset).
+    // own offset is. Defaults are lib/ndsm-mode.ts NDSM_DEFAULT_LOOK: a
+    // diverging ramp, symmetric around 0, ±25 m, always the start (the
+    // difference can find odd things on either side).
     showNdsm: parseAsBoolean.withDefault(false),
     ndsmSubtrahend: parseAsString.withDefault(""),
     ndsmInvert: parseAsBoolean.withDefault(false),

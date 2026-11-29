@@ -908,8 +908,9 @@ export const colorRampsClassic = {
   // source, lib/ndsm-mode.ts): heights above ground. 0 is fully transparent so
   // open ground, and the holes the difference writes as 0, leave the hillshade
   // under it untinted; yellow for low vegetation and sheds, through orange and
-  // red for houses and trees, to purple for towers. The change-between-dates
-  // look uses diverging-blue-transparent-red instead.
+  // red for houses and trees, to purple for towers. The mode's default is
+  // diverging-blue-transparent-red (lib/ndsm-mode.ts NDSM_DEFAULT_LOOK); this
+  // one stays in the list for a true nDSM, and the QGIS plugin ships it.
   "ndsm-heights": {
     name: "nDSM heights (ground transparent)",
     colors: [

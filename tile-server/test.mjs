@@ -574,9 +574,9 @@ function assertStacItem(item) {
     // Invert flips the sign, the offset is added.
     const inv = await valuesOf(await plan({ terrainSource: DSM, modes: ["ndsm"] }, new URLSearchParams(`ndsmSubtrahend=${encodeURIComponent(DTM)}&ndsmInvert=true&ndsmOffset=1.5`)), "ndsm", rect)
     assert.ok(Math.abs(at(inv, 128, 128) - -18.5) < 0.11, `-20 + 1.5 m inverted (${at(inv, 128, 128)})`)
-    // Drawn with the Heights preset (ndsm-heights, 0 to 30 m; the default is
-    // the diverging Change preset, ±25 m): the ground transparent, the block
-    // at 20 m the ramp's dark red.
+    // Drawn with the ndsm-heights ramp over 0 to 30 m (the mode's default is
+    // a diverging ramp, ±25 m): the ground transparent, the block at 20 m the
+    // ramp's dark red.
     const png = await draw(await plan({ terrainSource: DSM, modes: ["ndsm"] }, new URLSearchParams(`ndsmSubtrahend=${encodeURIComponent(DTM)}&ndsmColorRamp=ndsm-heights&ndsmMin=0&ndsmMax=30&ndsmSymmetric=false&background=none`)), rect)
     const { data } = await sharp(png).raw().toBuffer({ resolveWithObject: true })
     const px = (i, j) => [...data.subarray((j * 256 + i) * 4, (j * 256 + i) * 4 + 4)]

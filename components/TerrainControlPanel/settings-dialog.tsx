@@ -2,7 +2,7 @@ import type React from "react"
 import { bookmarksAtom } from "@/lib/bookmarks"
 import { useState, useCallback, useEffect, useMemo, useRef } from "react"
 import { createPortal } from "react-dom"
-import { useAtom, useAtomValue, useSetAtom, type PrimitiveAtom } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { Moon, Sun, Settings, ExternalLink, Trash2, ChevronDown, ChevronsDownUp, ChevronsUpDown, Sparkles, Compass, BookOpen, RotateCcw } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import ReactMarkdown from "react-markdown"
@@ -14,7 +14,7 @@ import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { CollapsibleSection } from "./collapsible-section"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -160,32 +160,8 @@ const PRESET_GROUPS = [
     .filter((group) => group.options.length > 0),
 ]
 
-// Every top-level settings section folds independently, persisted via its own
-// atomWithStorage (lib/settings-atoms.ts) so the collapsed/expanded state
-// survives a dialog close/reopen and a page reload.
-const CollapsibleSection: React.FC<{
-  title: string
-  openAtom: PrimitiveAtom<boolean>
-  headerExtra?: React.ReactNode
-  contentClassName?: string
-  children: React.ReactNode
-}> = ({ title, openAtom, headerExtra, contentClassName = "space-y-3 pt-2", children }) => {
-  const [isOpen, setIsOpen] = useAtom(openAtom)
-  return (
-    <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <div className="flex items-center justify-between gap-2">
-        <CollapsibleTrigger className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer">
-          <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? "" : "-rotate-90"}`} />
-          <h3 className="text-sm font-semibold">{title}</h3>
-        </CollapsibleTrigger>
-        {headerExtra}
-      </div>
-      <CollapsibleContent className={contentClassName}>
-        {children}
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
+// Every top-level settings section folds independently (CollapsibleSection,
+// ./collapsible-section.tsx), persisted via its own atomWithStorage field.
 
 // Shared markdown-element styling for changelog TL;DR bullets — this dialog has
 // no markdown renderer anywhere else, so these mirror the same text-xs/text-sm/

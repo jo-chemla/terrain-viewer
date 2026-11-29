@@ -597,6 +597,23 @@ export const isSettingsGeomorphometryOpenAtom = booleanField(settingsSectionsOpe
 export const isSettingsWhatsNewOpenAtom = booleanField(settingsSectionsOpenAtom, "whatsNew")
 // Desktop app only (Settings > Desktop: local tile service).
 export const isSettingsDesktopTileServiceOpenAtom = booleanField(settingsSectionsOpenAtom, "desktopTileService")
+
+// The Share dialog's foldable blocks (ShareSection.tsx; the link and its copy
+// button stay above them, always shown): the platform buttons open, the
+// iframe snippet folded, the saved views (AT Protocol beta) open.
+interface ShareSectionsOpenState {
+  platforms: boolean
+  embed: boolean
+  savedViews: boolean
+}
+const shareSectionsOpenAtom = atomWithStorage<ShareSectionsOpenState>("shareSectionsOpen", {
+  platforms: true,
+  embed: false,
+  savedViews: true,
+}, undefined, { getOnInit: true })
+export const isSharePlatformsOpenAtom = booleanField(shareSectionsOpenAtom, "platforms")
+export const isShareEmbedOpenAtom = booleanField(shareSectionsOpenAtom, "embed")
+export const isShareSavedViewsOpenAtom = booleanField(shareSectionsOpenAtom, "savedViews")
 /** Its Quick start list, a sub-section folded on its own; open by default.
  *  A key of its own rather than a field of settingsSectionsOpen: a record
  *  stored before the field existed would read it as folded. */
