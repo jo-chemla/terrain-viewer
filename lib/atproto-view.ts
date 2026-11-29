@@ -456,6 +456,36 @@ export function buildPostRecord(opts: BuildPostOptions): PostRecord {
   return record
 }
 
+/** Bluesky's entryway: the authorization server of every account hosted by
+ *  Bluesky. Starting a sign-in there, with no account named, lets its own
+ *  page ask who signs in (an account picker, or its login form). */
+export const BLUESKY_ENTRYWAY = "https://bsky.social"
+
+/** What the "Other account or server" field names:
+ *  - `account`: a handle or a DID, resolved to its server;
+ *  - `server`: an https address, a PDS or an authorization server where the
+ *    account is not known yet (its own page asks who signs in);
+ *  - `either`: a bare host name such as blacksky.app, a handle or a server:
+ *    tried as a handle first, then as https://<host>.
+ *  Null when it is none of these. */
+export type SignInTarget =
+  | { kind: "account"; identifier: string }
+  | { kind: "server"; url: string }
+  | { kind: "either"; identifier: string; url: string }
+
+export function parseSignInTarget(input: string): SignInTarget | null {
+  const id = input.trim().replace(/^@/, "")
+  if (/^https:\/\//i.test(id)) {
+    try {
+      const u = new URL(id)
+      return u.hostname ? { kind: "server", url: u.origin } : null
+    } catch { return null }
+  }
+  if (isDid(id)) return { kind: "account", identifier: id }
+  if (isHandle(id)) return { kind: "either", identifier: id.toLowerCase(), url: `https://${id.toLowerCase()}` }
+  return null
+}
+
 /** The hosts that serve a client metadata file (public/atproto/<host>.json).
  *  An atproto client is identified by the https address of that file, and
  *  its redirect address must be on the same host: one file per site. */
