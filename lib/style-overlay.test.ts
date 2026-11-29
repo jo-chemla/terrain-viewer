@@ -5,7 +5,7 @@ import { createRequire } from "node:module"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import {
-  DEFAULT_GLYPHS, GLYPH_ROUTER_URL, fontStacks, glyphUrl, parseGlyphRequest, prefixImage, registerGlyphs, routeGlyphs, spriteIdOf, spriteUrl, styleFonts, withSprite,
+  DEFAULT_GLYPHS, GLYPH_ROUTER_URL, acquireSprite, fontStacks, releaseSprite, glyphUrl, parseGlyphRequest, prefixImage, registerGlyphs, routeGlyphs, spriteIdOf, spriteUrl, styleFonts, withSprite,
 } from "./style-overlay"
 import { VECTOR_LIBRARY } from "./vector-sources"
 
@@ -85,6 +85,46 @@ test("sprite: an absolute address, a relative one read against the style's, an i
   assert.equal(spriteUrl(undefined, "https://b.example/s.json"), null)
   assert.equal(spriteIdOf("gpx-osm-lines-labels"), "vo-gpx-osm-lines-labels")
   assert.doesNotMatch(spriteIdOf("my style: v2 (https://x)"), /[^\w-]/)
+})
+
+// A map's sprite list as MapLibre keeps it: addSprite refuses (an error
+// event, no throw) a second sprite at an address already there, or an id
+// already taken.
+function spriteMap(initial: { id: string; url: string }[] = []) {
+  const list = [...initial]
+  return {
+    list,
+    getSprite: () => [...list],
+    addSprite: (id: string, url: string) => { if (!list.some((s) => s.id === id || s.url === url)) list.push({ id, url }) },
+    removeSprite: (id: string) => { list.splice(list.findIndex((s) => s.id === id), 1) },
+  }
+}
+
+test("sprite: styles naming one address share it, removed with the last of them", () => {
+  const OFM_SPRITE = "https://tiles.openfreemap.org/sprites/ofm_f384/ofm"
+  const map = spriteMap()
+  // the Liberty basemap first, then Liberty Topo and Bright over it
+  assert.equal(acquireSprite(map, OFM_SPRITE, "default"), "default")
+  assert.equal(acquireSprite(map, OFM_SPRITE, "vo-gpx-liberty-topo-lines-labels"), "default")
+  assert.equal(acquireSprite(map, OFM_SPRITE, "vo-osm-bright-lines-labels"), "default")
+  assert.equal(acquireSprite(map, "https://vectortiles.geo.admin.ch/s/sprite", "vo-swisstopo"), "vo-swisstopo")
+  assert.deepEqual(map.list.map((s) => s.id), ["default", "vo-swisstopo"])
+  releaseSprite(map, "default"); releaseSprite(map, "default")
+  assert.deepEqual(map.list.map((s) => s.id), ["default", "vo-swisstopo"])
+  releaseSprite(map, "default"); releaseSprite(map, "vo-swisstopo")
+  assert.deepEqual(map.list, [])
+  // an overlay first: the basemap reads the overlay's, its names prefixed
+  assert.equal(acquireSprite(map, OFM_SPRITE, "vo-osm-bright-lines-labels"), "vo-osm-bright-lines-labels")
+  assert.equal(acquireSprite(map, OFM_SPRITE, "default"), "vo-osm-bright-lines-labels")
+  assert.deepEqual(withSprite({ layout: { "icon-image": "bus" } }, "vo-osm-bright-lines-labels"), { layout: { "icon-image": "vo-osm-bright-lines-labels:bus" } })
+  assert.deepEqual(withSprite({ layout: { "icon-image": "bus" } }, "default"), { layout: { "icon-image": "bus" } })
+  // an id taken by another address: no sprite
+  assert.equal(acquireSprite(map, "https://other.example/sprite", "vo-osm-bright-lines-labels"), null)
+  // a sprite that was there before any style is never removed by them
+  const own = spriteMap([{ id: "app", url: "https://app.example/sprite" }])
+  assert.equal(acquireSprite(own, "https://app.example/sprite", "vo-x"), "app")
+  releaseSprite(own, "app")
+  assert.deepEqual(own.list.map((s) => s.id), ["app"])
 })
 
 // ── The styles the app serves itself (scripts/build-vector-styles.mjs) ──────

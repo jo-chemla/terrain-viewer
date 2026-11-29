@@ -14,6 +14,11 @@
 //   Images  each style's sprite is added under an id of its own
 //           (map.addSprite) and the style's image names are prefixed with
 //           it (withSprite), so "circle" of one style is not another's.
+//           MapLibre refuses two sprites at one address, and OpenFreeMap's
+//           styles (the Liberty basemap, Bright, Positron, gpx.studio's
+//           Liberty Topo and Satellite) all name the same one: the styles
+//           that do share it, under the id of the first (acquireSprite,
+//           counted, removed with the last style that reads it).
 //
 // No MapLibre import and no DOM: tested under Node
 // (node scripts/test-lib.mjs lib/style-overlay.test.ts).
@@ -110,6 +115,47 @@ export const spriteIdOf = (entryId: string) => `vo-${entryId.replace(/[^\w-]/g, 
 
 // ── Sprite ──────────────────────────────────────────────────────────────────
 
+/** What acquireSprite needs of a MapLibre map. */
+export type SpriteHost = {
+  getSprite(): { id: string; url: string }[]
+  addSprite(id: string, url: string): unknown
+  removeSprite(id: string): unknown
+}
+// Per map, how many styles read each sprite this module added. A sprite that
+// was on the map before any of them (not ours to remove) counts as Infinity.
+const spriteUsers = new WeakMap<object, Map<string, number>>()
+
+/** The id under which the sprite at `url` is on the map, for a style to
+ *  prefix its image names with: the sprite already there at that address
+ *  (MapLibre refuses a second sprite at one address and only fires an error
+ *  event: the second style's icons and road shields would be missing), else
+ *  `id`, added. Each call is matched by a releaseSprite. Null when the
+ *  sprite could not be added (the id taken by another address). */
+export function acquireSprite(map: SpriteHost, url: string, id: string): string | null {
+  let users = spriteUsers.get(map)
+  if (!users) { users = new Map(); spriteUsers.set(map, users) }
+  const present = map.getSprite()
+  const have = present.find((s) => s.url === url)
+  if (have) {
+    users.set(have.id, (users.get(have.id) ?? Infinity) + 1)
+    return have.id
+  }
+  try { map.addSprite(id, url) } catch { return null }
+  if (!map.getSprite().some((s) => s.id === id && s.url === url)) return null
+  users.set(id, 1)
+  return id
+}
+
+/** One style stops reading the sprite `id`: removed with the last one. */
+export function releaseSprite(map: SpriteHost, id: string): void {
+  const users = spriteUsers.get(map)
+  const n = users?.get(id) ?? 0
+  if (n > 1) { users!.set(id, n - 1); return }
+  users?.delete(id)
+  if (n !== 1) return
+  try { if (map.getSprite().some((s) => s.id === id)) map.removeSprite(id) } catch { /* torn down */ }
+}
+
 /** The style's sprite as an absolute address: a relative one ("./x/sprite",
  *  a style the app serves itself) is read against the style's address. Of a
  *  list of sprites, the default one. */
@@ -157,8 +203,10 @@ export function prefixImage(value: Json, id: string): Json {
 const IMAGE_LAYOUT = ["icon-image"]
 const IMAGE_PAINT = ["fill-pattern", "line-pattern", "fill-extrusion-pattern", "background-pattern"]
 
-/** A layer with its images read from the sprite added under `id`. */
+/** A layer with its images read from the sprite added under `id`. The
+ *  sprite "default" is MapLibre's unprefixed one: the names stay as they are. */
 export function withSprite<T extends { layout?: Record<string, unknown>; paint?: Record<string, unknown> }>(layer: T, id: string): T {
+  if (id === "default") return layer
   const patch = (group: Record<string, unknown> | undefined, names: string[]) => {
     if (!group || !names.some((n) => group[n] !== undefined)) return group
     const out = { ...group }
