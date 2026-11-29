@@ -1,5 +1,28 @@
 # Changelog — GPU Terrain Shadows, Quantized Mesh, Tile Service on the Desktop
 
+<!-- released: 2026-11-29T12:00 -->
+
+#### TL;DR
+
+- **[nDSM defaults to Change](/docs/features/ndsm-and-comparison)**: a diverging ramp, symmetric, ±25 m, so "no change" is the ramp's middle; picking a diverging ramp on a range that does not cross 0 turns Symmetric on. Heights (0 to 30 m) stays one click away, each preset with a tooltip.
+- **Cite a source**: 48 sources carry a checked DOI and their recommended citation, shown as a Cite line with a copy button in the source info, details and overlay popovers, and listed by the tile service.
+- **[Open in Bluesky](/docs/features/saved-views)**: share a view through Bluesky's composer, with no sign-in and no permission; "Post with preview" (the view's own picture) stays as the second choice.
+- **Map styles checked in a real browser**: styles sharing OpenFreeMap's sprite no longer lose their icons when stacked, and gpx.studio and Carte Facile are credited on the map.
+
+#### Details
+
+##### QGIS Plugins
+
+- Live tests (buildings, temporal, sources) re-run against a tile service built from this commit: all pass on QGIS 3.44.11 and 4.2.0, no plugin change. The tile service's QGIS project stretches the nDSM value layer over ±25 m.
+
+##### App, docs
+
+- nDSM: `ndsmColorRamp` defaults to `diverging-blue-transparent-red`, `ndsmMin` −25, `ndsmMax` 25, `ndsmSymmetric` true; the Change preset widened from ±10 to ±25 m; `ndsmRangeForRamp` picks the range when the ramp changes. Old links that named no ramp now open in the Change look. A test round-trips negative differences through the `demdiff://` Terrain-RGB encoding (down to −9400 m).
+- Source records: optional `citation` and `doi` (`lib/source-schema.ts`, helpers `doiUrl`, `bareDoi`, `isDoi`), checked by `lib/source-citation.test.ts`; the docs' datasets table uses each entry's own DOI first. Tile service `/terrain-sources` lists `doi`, `/terrain-sources/{id}` adds `citation` and `infoUrl`.
+- Bluesky: `lib/bluesky-intent.ts` builds the `bsky.app/intent/compose` text, shortened by graphemes so the link always fits in 300; used by the saved views panel, its lists and the Share section's Bluesky button.
+- Style overlays: one copy of a sprite shared by every style that names the same address (MapLibre refuses a second one with only an error event), removed with the last of them; each overlay's sources carry the entry's own credit.
+- Stale beta wording removed (Sun/Shadow in the tour, the STAC search panel). Only the mound detector, georeferencing and AT Protocol saved views remain behind Settings → Beta.
+
 <!-- released: 2026-11-28T12:00 -->
 
 #### TL;DR
