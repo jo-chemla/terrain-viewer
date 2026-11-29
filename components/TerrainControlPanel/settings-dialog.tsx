@@ -1106,7 +1106,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
 
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-semibold">Saved views, short links (AT Protocol)</h4>
+                <h4 className="text-sm font-semibold">Saved views: AT Protocol, Dropbox, Google Drive</h4>
                 <div className="flex items-center gap-2">
                   <Label htmlFor="atproto-beta" className="text-xs font-normal text-muted-foreground">Beta</Label>
                   <Switch
@@ -1122,7 +1122,9 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                 dialog: sign in with a Bluesky or other AT Protocol account, and the current view is
                 written as one public record of your own account, with a short link
                 (<code>?view=at/…</code>) that anyone opens without signing in. No server of this
-                app is involved; API keys are never part of the record.
+                app is involved; API keys are never part of the record. Dropbox and Google Drive
+                tabs save the view as a file in your own storage instead, where this copy of the app
+                is registered with them.
               </p>
             </div>
 

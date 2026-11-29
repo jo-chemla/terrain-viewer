@@ -88,7 +88,21 @@ if (import.meta.env.DEV) {
 //    any link. The short form does not stay in the address bar: nuqs owns
 //    the query string and writes the whole state back on the first change.
 //  - #state=…&iss=…&code=…: the way back from an AT Protocol sign-in.
+//  - ?view=dropbox/… or ?view=gdrive/…: a view file its owner shared from
+//    their Dropbox or Google Drive (lib/cloud-storage/view-file.ts), read
+//    the same way, one public download.
+//  - ?code=…&state=dbx.…: the way back from a Dropbox sign-in.
 async function settleArrival(): Promise<void> {
+  if (/[?&]state=dbx\./.test(window.location.search)) {
+    const dbx = await import("@/lib/cloud-storage/dropbox")
+    if (dbx.isDropboxCallback()) {
+      const done = await dbx.completeDropboxSignIn()
+      if (done.user) {
+        pushToast({ key: "dropbox-sign-in", title: `Signed in to Dropbox as ${done.user.name}`, body: "Share → Saved views → Dropbox saves the current view to your Dropbox.", duration: 8000 })
+        try { sessionStorage.setItem("tv-atproto-reopen-share", "1"); localStorage.setItem("tv-cloud-provider", "dropbox") } catch { /* storage blocked */ }
+      } else pushToast({ key: "dropbox-sign-in", tone: "alert", title: "Dropbox sign-in did not complete", body: done.error, duration: 15000 })
+    }
+  }
   const hasView = /[?&]view=/.test(window.location.search)
   const isCallback = window.location.hash.includes("state=") && /[#&](code|error)=/.test(window.location.hash)
   if (!hasView && !isCallback) return
@@ -105,9 +119,27 @@ async function settleArrival(): Promise<void> {
   // Whatever happens, the pointer leaves the address: a link copied later
   // must not carry it beside a state it no longer describes.
   url.searchParams.delete(vs.VIEW_PARAM)
+  if (!ref && /^(dropbox|gdrive)\//.test(raw)) {
+    const vf = await import("@/lib/cloud-storage/view-file")
+    const cref = vf.parseCloudViewRef(raw)
+    if (cref) {
+      const label = vf.providerLabel(cref)
+      try {
+        const record = await vf.loadSharedCloudView(cref, { driveApiKey: import.meta.env.VITE_GOOGLE_DRIVE_API_KEY })
+        window.history.replaceState(window.history.state, "", vs.expandedViewUrl(window.location.href, record, migrateLegacyUrlKeys))
+        pushToast({ key: "saved-view", title: `Saved view: ${record.title}`, body: `Loaded from ${label}, where its owner shared it.`, duration: 6000 })
+      } catch (e) {
+        window.history.replaceState(window.history.state, "", url.toString())
+        const known = e instanceof vf.ViewFileError
+        pushToast({ key: "saved-view", tone: "alert", title: "The saved view could not be opened", body: `${known ? (e as Error).message : "The file could not be read."} The app opened on its default view.`, duration: 30000, action: { label: "Try again", onClick: () => { window.location.search = `?${vs.VIEW_PARAM}=${vf.formatCloudViewRef(cref)}` } } })
+        if (!known) console.error("[saved view]", e)
+      }
+      return
+    }
+  }
   if (!ref) {
     window.history.replaceState(window.history.state, "", url.toString())
-    pushToast({ key: "saved-view", tone: "alert", title: "This link does not name a saved view", body: `"${raw.slice(0, 120)}" is not of the form at/<account>/<id>. The app opened on its default view.`, duration: 20000 })
+    pushToast({ key: "saved-view", tone: "alert", title: "This link does not name a saved view", body: `"${raw.slice(0, 120)}" is not of the form at/<account>/<id> (nor a shared Dropbox or Google Drive file). The app opened on its default view.`, duration: 20000 })
     return
   }
   try {

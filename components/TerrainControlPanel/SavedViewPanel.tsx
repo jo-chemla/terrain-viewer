@@ -18,8 +18,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { pushToast } from "@/components/ui/toast"
 import { track } from "@/lib/analytics"
 import { blueskyIntentUrl } from "@/lib/bluesky-intent"
-import { isShareSavedViewsOpenAtom } from "@/lib/settings-atoms"
-import { CollapsibleSection } from "./collapsible-section"
+import { toViewThumbnail } from "@/lib/view-thumbnail"
 import {
   POST_MAX_GRAPHEMES, allowPosting, canPost, clearPostDraft, deleteView, graphemeLength, listViews, maskedParamKeys, pendingPostDraft, postView,
   saveView, session as readSession, signIn, signInUnavailableReason, signOut,
@@ -27,20 +26,6 @@ import {
 } from "@/lib/view-sharing"
 
 const HANDLE_STORAGE_KEY = "tv-atproto-last-handle"
-const THUMBNAIL_MAX_PX = 1200
-
-/** The snapshot as a JPEG no wider or taller than 1200 px: about 150 KB,
- *  well under any server's blob limit, enough for a link preview. */
-async function toThumbnail(blob: Blob): Promise<Blob> {
-  const bitmap = await createImageBitmap(blob)
-  const scale = Math.min(1, THUMBNAIL_MAX_PX / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement("canvas")
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
-  return await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("The picture could not be encoded"))), "image/jpeg", 0.82))
-}
 
 const button = "flex items-center justify-center gap-2 rounded-md px-3 py-2 border border-border bg-background hover:bg-muted/40 text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 const iconButton = "flex items-center justify-center h-6 w-6 rounded text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
@@ -258,7 +243,9 @@ const SavedViewPanel: React.FC<{
   pageUrl: string
   /** The dialog's snapshot of the map, or null when there is none. */
   getSnapshot: () => Promise<Blob | null>
-}> = ({ pageUrl, getSnapshot }) => {
+  /** Inside the provider tabs (CloudViewsPanel.tsx): no box, no heading. */
+  embedded?: boolean
+}> = ({ pageUrl, getSnapshot, embedded = false }) => {
   const [account, setAccount] = useState<ViewSession | null>(() => readSession())
   const [handle, setHandle] = useState(() => { try { return localStorage.getItem(HANDLE_STORAGE_KEY) ?? "" } catch { return "" } })
   const [title, setTitle] = useState("")
@@ -331,7 +318,7 @@ const SavedViewPanel: React.FC<{
         setBusy("picture")
         try {
           const snapshot = await getSnapshot()
-          if (snapshot) thumbnail = await toThumbnail(snapshot)
+          if (snapshot) thumbnail = await toViewThumbnail(snapshot)
         } catch (err) {
           console.warn("[saved view] no picture:", err)
         }
@@ -363,15 +350,14 @@ const SavedViewPanel: React.FC<{
   }, [])
 
   return (
-    <div className="rounded-md border border-border bg-muted/20 px-3 py-2 min-w-0">
-      <CollapsibleSection
-        title="Save view, short link"
-        openAtom={isShareSavedViewsOpenAtom}
-        icon={<Bookmark className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
-        titleClassName="text-xs font-medium"
-        headerExtra={<span className="text-[10px] text-muted-foreground shrink-0">beta</span>}
-        contentClassName="space-y-2 pt-2 min-w-0"
-      >
+    <div className={embedded ? "space-y-2 min-w-0" : "rounded-md border border-border bg-muted/20 px-3 py-2 space-y-2 min-w-0"}>
+      {!embedded && (
+        <div className="flex items-center gap-2 min-w-0">
+          <Bookmark className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          <span className="text-xs font-medium truncate">Save view, short link</span>
+          <span className="text-[10px] text-muted-foreground shrink-0">beta</span>
+        </div>
+      )}
 
       {!account && unavailable && <p className="text-[10px] text-muted-foreground break-words">{unavailable}</p>}
 
@@ -477,7 +463,6 @@ const SavedViewPanel: React.FC<{
       )}
 
       {error && <p className="text-[10px] text-destructive break-words">{error}</p>}
-      </CollapsibleSection>
     </div>
   )
 }

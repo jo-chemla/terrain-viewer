@@ -85,3 +85,4 @@
 - [QGIS plugin gotchas (0.12.0)](qgis-plugin-gotchas-0-12.md) — a same-id plugin on plugins.qgis.org, the experimental key QGIS reads, no URL scheme, Overture refusing GDAL, 3.44 exit crashes, setParam adds
 - [AT Protocol saved views](atproto-view-sharing.md) — ?view=at/<did>/<rkey> prototype behind a beta flag: browser-only OAuth, per-host client metadata, what was verified live (CORS, blobs, CDN) and what is untested (a completed sign-in)
 - [OpenTopography VRTs slow; credit stated from the record](opentopography-vrt-slow-credit-stated.md) — COP30 is HTTP/1.1 + 0.9 MB blocks (40 s cold view), not CORS; the attribution line gets a source's credit and DOI before its <Source> mounts
+- [Cloud storage providers](cloud-storage-providers.md) — Dropbox / Google Drive saved views beside AT Protocol: kepler.gl-shaped interface (ported, not imported), PKCE to the site root, Drive public links need an API key, never run against a real registration

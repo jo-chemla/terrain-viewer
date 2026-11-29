@@ -186,7 +186,7 @@ export function viewRecordToSearch(record: Pick<ViewRecord, "params">): URLSearc
   return out
 }
 
-function isViewRecord(value: unknown): value is ViewRecord {
+export function isViewRecord(value: unknown): value is ViewRecord {
   if (!value || typeof value !== "object") return false
   const v = value as Record<string, unknown>
   if (v.$type !== VIEW_COLLECTION || !v.params || typeof v.params !== "object" || Array.isArray(v.params)) return false
