@@ -437,9 +437,6 @@ export const RasterBasemapSource = memo(({
     maptilerKey?: string
     hereKey?: string
     planetKey?: string
-    /** Settings > Beta > "Historical Imagery Sources" gate — when false, the
-     *  historical sources (wayback/hls/ge-historical/planet/eox-s2) render
-     *  nothing even if somehow still selected (e.g. a stale `?basemapSource=` URL). */
     /** Epoch ms — the ONE date this side is scrubbed to, regardless of which
      *  concrete historical source is active (Wayback/HLS/GE/Planet/EOX-S2 all
      *  read the same field now; see lib/wayback.ts's useResolvedWaybackRelease

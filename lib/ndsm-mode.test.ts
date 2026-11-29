@@ -4,10 +4,10 @@
 // the decoded-tile cache the protocol reads.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { ndsmTileSpec, NDSM_PRESETS, type NdsmOperand } from "./ndsm-mode"
+import { ndsmTileSpec, ndsmRangeForRamp, NDSM_PRESETS, type NdsmOperand } from "./ndsm-mode"
 import { demDiffProtocol } from "./demdiff-protocol"
 import { sharedTileCache, type DecodedTile } from "./normal-derived-protocol"
-import { colorRampsClassic } from "./color-ramps"
+import { colorRampsClassic, extractStops, remapColorRampStops } from "./color-ramps"
 
 // toTileImage's two browser types: hand the pixels straight back.
 const g = globalThis as Record<string, unknown>
@@ -103,4 +103,57 @@ test("the presets name ramps that exist; heights leave the ground untinted", () 
   assert.equal(stops[0], 0)
   assert.match(String(stops[1]), /rgba\(.*, 0\)$/)
   assert.equal(NDSM_PRESETS.change.ndsmMin, -NDSM_PRESETS.change.ndsmMax)
+})
+
+test("negative differences survive the Terrain-RGB encoding (-10000 m base): no clamp at 0", async () => {
+  // Raw decode, no rounding: within one 0.1 m step of the true value.
+  const raw = async (spec: { template: string }, z: number, x: number, y: number) => {
+    const url = spec.template.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y))
+    const { data } = await demDiffProtocol({ url }, new AbortController()) as unknown as { data: { data: Uint8ClampedArray } }
+    const px = data.data
+    return -10000 + (px[4000] * 65536 + px[4001] * 256 + px[4002]) * 0.1
+  }
+  const cases: [number, number, number][] = [[100, 100.3, -0.3], [100, 112.5, -12.5], [50, 80, -30], [0, 900, -900], [-400, 9000, -9400]]
+  let y = 0
+  for (const [a, b, want] of cases) {
+    put(DSM, 11, 7, y, flat(a)); put(DTM, 11, 7, y, flat(b))
+    const got = await raw(ndsmTileSpec(DSM, DTM), 11, 7, y++)
+    assert.ok(got < 0, `${want} m stays negative (${got})`)
+    assert.ok(Math.abs(got - want) <= 0.1 + 1e-9, `${want} m within 0.1 m (${got})`)
+  }
+})
+
+test("the default (change) preset: diverging, symmetric, ±25 m; heights stays 0 to 30 m", () => {
+  assert.deepEqual(NDSM_PRESETS.change, { ndsmColorRamp: "diverging-blue-transparent-red", ndsmMin: -25, ndsmMax: 25, ndsmSymmetric: true, ndsmInvertColorRamp: false })
+  assert.deepEqual([NDSM_PRESETS.heights.ndsmMin, NDSM_PRESETS.heights.ndsmMax, NDSM_PRESETS.heights.ndsmSymmetric], [0, 30, false])
+})
+
+/** The colour a ramp gives `value` once its stops are spread over min..max. */
+const colourAt = (rampId: keyof typeof colorRampsClassic, min: number, max: number, value: number) => {
+  const remapped = remapColorRampStops(colorRampsClassic[rampId].colors, min, max, false) as unknown[]
+  const pairs: [number, string][] = []
+  for (let i = 3; i < remapped.length; i += 2) pairs.push([remapped[i] as number, String(remapped[i + 1])])
+  return pairs.reduce((best, p) => (Math.abs(p[0] - value) < Math.abs(best[0] - value) ? p : best))[1]
+}
+
+test("why the view drew blue: a diverging ramp over 0..30 puts 0 m on its blue end; symmetric puts it in the middle", () => {
+  assert.equal(colourAt("diverging-blue-white-red", 0, 30, 0), "rgb(33, 102, 172)")
+  assert.equal(colourAt("diverging-blue-white-red", -25, 25, 0), "rgb(255, 255, 255)")
+  assert.match(colourAt(NDSM_PRESETS.change.ndsmColorRamp, NDSM_PRESETS.change.ndsmMin, NDSM_PRESETS.change.ndsmMax, 0), /, 0\)$/, "0 m untinted by default")
+})
+
+test("picking a diverging ramp over a range that does not cross 0 makes it symmetric", () => {
+  const domain = (id: keyof typeof colorRampsClassic) => { const s = extractStops(colorRampsClassic[id].colors); return { min: Math.min(...s), max: Math.max(...s) } }
+  const div = domain("diverging-blue-white-red")
+  assert.deepEqual(ndsmRangeForRamp("diverging-blue-white-red", div, { ndsmMin: 0, ndsmMax: 30 }), { ndsmSymmetric: true, ndsmMin: -30, ndsmMax: 30 })
+  assert.deepEqual(ndsmRangeForRamp("diverging-blue-white-red", div, { ndsmMin: -40, ndsmMax: -5 }), { ndsmSymmetric: true, ndsmMin: -40, ndsmMax: 40 })
+  assert.deepEqual(ndsmRangeForRamp("diverging-blue-white-red", div, { ndsmMin: 0, ndsmMax: 0 }), { ndsmSymmetric: true, ndsmMin: -25, ndsmMax: 25 })
+  // Already crossing 0: kept (an asymmetric range around 0 is a choice).
+  assert.deepEqual(ndsmRangeForRamp("diverging-blue-white-red", div, { ndsmMin: -5, ndsmMax: 20 }), {})
+  // The heights ramp over a signed range: 0 to the magnitude.
+  assert.deepEqual(ndsmRangeForRamp("ndsm-heights", domain("ndsm-heights"), { ndsmMin: -25, ndsmMax: 25 }), { ndsmSymmetric: false, ndsmMin: 0, ndsmMax: 25 })
+  assert.deepEqual(ndsmRangeForRamp("ndsm-heights", domain("ndsm-heights"), { ndsmMin: 0, ndsmMax: 30 }), {})
+  // Any other sequential ramp keeps the range.
+  const other = (Object.keys(colorRampsClassic) as (keyof typeof colorRampsClassic)[]).find((k) => k !== "ndsm-heights" && domain(k).min === 0)!
+  assert.deepEqual(ndsmRangeForRamp(other, domain(other), { ndsmMin: -25, ndsmMax: 25 }), {})
 })
