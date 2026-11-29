@@ -31,9 +31,9 @@ import { TooltipButton } from "./controls-components"
 import { captureMapScreenshot, copyBlobToClipboard } from "@/lib/controls-utils"
 import { pushToast } from "@/components/ui/toast"
 
-// The "Save view" box (beta): its code, and the AT Protocol client behind
-// it, load when the box is first shown.
-const SavedViewPanel = lazy(() => import("./SavedViewPanel"))
+// The "Save view" box (beta): its code, and the storage clients behind
+// it (AT Protocol, Dropbox, Google Drive), load when the box is first shown.
+const CloudViewsPanel = lazy(() => import("./CloudViewsPanel"))
 // Written by lib/view-sharing.ts when a sign-in completes, before the app
 // starts: the dialog opens itself again on the way back.
 const REOPEN_SHARE_KEY = "tv-atproto-reopen-share"
@@ -754,7 +754,7 @@ const ShareModal: React.FC<{
 
         {atprotoBeta && open && (
           <Suspense fallback={null}>
-            <SavedViewPanel pageUrl={stateUrl} getSnapshot={getOrCreateBlob} />
+            <CloudViewsPanel pageUrl={stateUrl} getSnapshot={getOrCreateBlob} />
           </Suspense>
         )}
 
@@ -891,7 +891,7 @@ export const ShareButton: React.FC<{
   mapRef?: React.RefObject<any>
 }> = ({ mapRef }) => {
   const [open, setOpen] = useState(false)
-  // Back from an AT Protocol sign-in started in this dialog: open it again.
+  // Back from an AT Protocol or Dropbox sign-in started in this dialog: open it again.
   const atprotoBeta = useAtomValue(atprotoBetaEnabledAtom)
   useEffect(() => {
     try {
