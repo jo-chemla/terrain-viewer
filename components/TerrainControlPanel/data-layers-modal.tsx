@@ -51,8 +51,8 @@ type Mode = {
   /** Present on tools: the sectionOpenAtom key to open and scroll to. Makes
    *  this card a navigation target rather than a toggle. */
   section?: string
-  /** Extra state a tool needs before its section will even render (the sun
-   *  shadow calculator is behind a beta flag). */
+  /** Extra state a tool needs before its section will even render (set
+   *  when the card is picked; no card uses it today). */
   enable?: Record<string, unknown>
 }
 

@@ -2074,8 +2074,8 @@
       "type": "string",
       "items": null,
       "enum": null,
-      "default": "ndsm-heights",
-      "defaultSource": "\"ndsm-heights\"",
+      "default": "diverging-blue-transparent-red",
+      "defaultSource": "\"diverging-blue-transparent-red\"",
       "note": ""
     },
     {
@@ -2084,8 +2084,8 @@
       "type": "number",
       "items": null,
       "enum": null,
-      "default": 0,
-      "defaultSource": "0",
+      "default": -25,
+      "defaultSource": "-25",
       "note": ""
     },
     {
@@ -2094,8 +2094,8 @@
       "type": "number",
       "items": null,
       "enum": null,
-      "default": 30,
-      "defaultSource": "30",
+      "default": 25,
+      "defaultSource": "25",
       "note": ""
     },
     {
@@ -2114,8 +2114,8 @@
       "type": "boolean",
       "items": null,
       "enum": null,
-      "default": false,
-      "defaultSource": "false",
+      "default": true,
+      "defaultSource": "true",
       "note": ""
     },
     {

@@ -761,17 +761,19 @@ export const QUERY_STATE_PARSERS = {
     // keeps its terrain for hillshade and 3D. Off by default: it needs a
     // subtrahend. ndsmInvert swaps the operands (subtrahend minus terrain);
     // ndsmOffset is added to every difference, as the difference source's
-    // own offset is. Defaults read heights above ground, 0 to 30 m.
+    // own offset is. Defaults are lib/ndsm-mode.ts NDSM_PRESETS.change: a
+    // diverging ramp, symmetric around 0, ±25 m (heights above ground, 0 to
+    // 30 m, is the other preset).
     showNdsm: parseAsBoolean.withDefault(false),
     ndsmSubtrahend: parseAsString.withDefault(""),
     ndsmInvert: parseAsBoolean.withDefault(false),
     ndsmOffset: parseAsFloat.withDefault(0),
     ndsmOpacity: parseAsFloat.withDefault(1.0),
-    ndsmColorRamp: parseAsString.withDefault("ndsm-heights"),
-    ndsmMin: parseAsFloat.withDefault(0),
-    ndsmMax: parseAsFloat.withDefault(30),
+    ndsmColorRamp: parseAsString.withDefault("diverging-blue-transparent-red"),
+    ndsmMin: parseAsFloat.withDefault(-25),
+    ndsmMax: parseAsFloat.withDefault(25),
     ndsmInvertColorRamp: parseAsBoolean.withDefault(false),
-    ndsmSymmetric: parseAsBoolean.withDefault(false),
+    ndsmSymmetric: parseAsBoolean.withDefault(true),
     ndsmCustomStops: parseAsCustomRampStops.withDefault(DEFAULT_SLOPE_CUSTOM_STOPS),
     ndsmCustomStopsDiscrete: parseAsBoolean.withDefault(false),
     // River REM mode (appMode=rem): height above the river, the DEM minus a
@@ -1319,7 +1321,7 @@ export function TerrainViewer() {
       timeMs: 500
     }
   })
-  // The beta gates (tells, the historical sources, the georeferencer) are
+  // The beta gates (tells, the georeferencer) are
   // this browser's settings, stored locally and never in the URL: a shared
   // link does not switch them, and the Home button, which clears the URL,
   // does not either. They ride in `state` next to the URL fields so every

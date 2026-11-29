@@ -17,13 +17,13 @@ There are two ways to subtract one elevation model from another: a **difference 
 
 ## Two ways: a source or a mode
 
-<OpenInApp href="/?viewMode=2d&zoom=16.6&lat=45.7608&lng=4.8575&terrainSourceA=custom-ign-lidarhd-dsm-wms-raw&showReliefVisualization=true&showLrm=false&showNdsm=true&ndsmSubtrahend=custom-ign-lidarhd-dtm-wms-raw&showRasterBasemap=true&rasterBasemapOpacity=0.4">Open the nDSM mode over Lyon: IGN Lidar HD DSM as the terrain, its DTM subtracted</OpenInApp>
+<OpenInApp href="/?viewMode=2d&zoom=16.6&lat=45.7608&lng=4.8575&terrainSourceA=custom-ign-lidarhd-dsm-wms-raw&showReliefVisualization=true&showLrm=false&showNdsm=true&ndsmSubtrahend=custom-ign-lidarhd-dtm-wms-raw&ndsmColorRamp=ndsm-heights&ndsmMin=0&ndsmMax=30&ndsmSymmetric=false&showRasterBasemap=true&rasterBasemapOpacity=0.4">Open the nDSM mode over Lyon: IGN Lidar HD DSM as the terrain, its DTM subtracted, the Heights look</OpenInApp>
 
 **Relief Visualization → nDSM / Difference** is the same subtraction as a visualization mode. The view keeps its own terrain source (a DSM, say), so the hillshade, the contours and the 3D relief stay those of the real surface; the mode subtracts a second terrain source chosen in its settings (**Subtract**, the DTM) and draws the result over the view with a color ramp. Its settings:
 
 - **Subtract**: any terrain source but a difference. The line under it spells out what is drawn, terrain − subtrahend.
 - **Invert**: subtracts the other way (subtrahend − terrain), for when the view's terrain is the older date or the bare ground.
-- **Color Ramp** and **Range**, with two one-click looks: **Heights** (0 to 30 m, the ground left transparent so the hillshade shows through) and **Change** (a diverging ramp, symmetric, ±10 m). Any other ramp, Symmetric Range and Invert Ramp work as for the other modes.
+- **Color Ramp** and **Range**, with two one-click looks (hover a button for what it does): **Change**, the default (a diverging ramp, blue below 0 and red above, symmetric, ±25 m, 0 itself left transparent), and **Heights** (DSM minus DTM, 0 to 30 m, the ground left transparent so the hillshade shows through). Change is the default because it reads right whatever the two sources are; pick Heights for a true nDSM. Any other ramp, Symmetric Range and Invert Ramp work as for the other modes. Picking a diverging ramp while the range does not cross 0 turns **Symmetric Range** on (a diverging ramp spread over 0 to 30 m would put a difference of 0 on its blue end and tint the whole view blue), and picking the Heights ramp over a range that goes below 0 sets it to 0 to the same magnitude.
 - **Offset**: the vertical offset of the difference source, typed, or measured from the tiles on screen (the Σ button: the interquartile mean of the difference, so it centers on zero). Reset it for a true nDSM, where zero means bare ground.
 - Its opacity slider, and the per-view buttons of a split, as for every mode: the nDSM on one side, the plain surface on the other.
 

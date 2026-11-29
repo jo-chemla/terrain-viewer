@@ -24,7 +24,7 @@ import { SegmentedToggle } from "./controls-components"
 import { stacWmtsRefs, resolveStacWmts, type StacWmtsRef } from "@/lib/wmts-client"
 import { publicMirrorHref, blockedReason, allDataCredentialed, isCredentialed, publicThumbnail, cdseBrowserUrl } from "@/lib/cdse"
 
-// STAC search (beta). Three kinds of catalog are handled:
+// STAC search. Three kinds of catalog are handled:
 //  - "api": a STAC API - POST {root}/search with bbox / datetime /
 //    collections (Earth Search, OpenAerialMap, eoAPI, VEDA, any
 //    stac-fastapi / pgstac deployment);
@@ -524,7 +524,7 @@ export const StacSearchPanel: React.FC<{
   return (
     <div className="space-y-3 min-w-0">
       <p className="text-xs text-muted-foreground">
-        Beta — search a STAC catalog for Cloud Optimized GeoTIFFs and add any as {target === "terrain" ? "terrain (DEM)" : "basemap"} sources; the dialog stays open so you can add several.
+        Search a STAC catalog for Cloud Optimized GeoTIFFs and add any as {target === "terrain" ? "terrain (DEM)" : "basemap"} sources; the dialog stays open so you can add several.
         Web Mercator (3857) assets are listed first{target === "terrain" ? ", single-band elevation rasters only" : ""}; an asset whose catalog declares another projection is pinned to titiler, the rest use the global COG setting.
       </p>
       <CatalogCombobox

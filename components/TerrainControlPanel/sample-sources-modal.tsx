@@ -812,7 +812,7 @@ export function SampleSourcesModal<T extends SampleLike>({
                       </a>
                       <Button variant="secondary" size="sm" className="cursor-pointer shrink-0 h-8"
                         disabled={!onBrowseStac}
-                        title={onBrowseStac ? `Search ${p.name} over the current view` : "Catalog search is off (Settings → Beta)"}
+                        title={onBrowseStac ? `Search ${p.name} over the current view` : "Catalog search is not available here"}
                         onClick={() => onBrowseStac?.(p.id)}>
                         <Search className="h-3.5 w-3.5" /> Browse
                       </Button>

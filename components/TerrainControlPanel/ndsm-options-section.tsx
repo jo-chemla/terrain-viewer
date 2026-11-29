@@ -15,15 +15,22 @@ import { measureDifference } from "./diff-auto-offset"
 import { colorRampsClassic, extractStops, DEFAULT_SLOPE_CUSTOM_STOPS } from "@/lib/color-ramps"
 import { customTerrainSourcesAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom } from "@/lib/settings-atoms"
 import { findTerrainSource, withWorldwideDefaults } from "@/lib/terrain-catalog"
-import { NDSM_PRESETS, withNdsmSubtrahend } from "@/lib/ndsm-mode"
+import { NDSM_PRESETS, NDSM_PRESET_HINTS, ndsmRangeForRamp, withNdsmSubtrahend } from "@/lib/ndsm-mode"
 import { activeViews } from "@/lib/grid-layouts"
 import { effectiveGridLayout, parseVizViews, viewDrawsMode } from "@/lib/viz-views"
 import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
 
 const DEFAULTS = {
-  ...NDSM_PRESETS.heights,
+  ...NDSM_PRESETS.change,
   ndsmCustomStops: DEFAULT_SLOPE_CUSTOM_STOPS,
   ndsmCustomStopsDiscrete: false,
+}
+
+/** A named ramp's lowest and highest stop (the defaults' ramp when unknown). */
+function rampDomain(id: string): { min: number; max: number } {
+  const ramp = colorRampsClassic[id as keyof typeof colorRampsClassic] ?? colorRampsClassic[NDSM_PRESETS.change.ndsmColorRamp]
+  const stops = extractStops(ramp.colors)
+  return { min: Math.min(...stops), max: Math.max(...stops) }
 }
 
 /** The first view that draws the mode: its terrain is the one named in the
@@ -101,12 +108,8 @@ export const NdsmFields: React.FC<{
   const isCustom = state.ndsmColorRamp === "custom"
   const isDiscrete = state.ndsmCustomStopsDiscrete ?? false
   const customStops = state.ndsmCustomStops ?? DEFAULT_SLOPE_CUSTOM_STOPS
-  const rampBounds = useMemo(() => {
-    const ramp = colorRampsClassic[state.ndsmColorRamp as keyof typeof colorRampsClassic] ?? colorRampsClassic["ndsm-heights"]
-    const stops = extractStops(ramp.colors)
-    return { min: Math.min(...stops), max: Math.max(...stops) }
-  }, [state.ndsmColorRamp])
-  const symmetric = state.ndsmSymmetric ?? false
+  const rampBounds = useMemo(() => rampDomain(state.ndsmColorRamp), [state.ndsmColorRamp])
+  const symmetric = state.ndsmSymmetric ?? true
   const min: number = state.ndsmMin ?? rampBounds.min
   const max: number = state.ndsmMax ?? rampBounds.max
   const magnitude = Math.max(Math.abs(min), Math.abs(max))
@@ -149,13 +152,19 @@ export const NdsmFields: React.FC<{
           <div className="flex items-center justify-between gap-2 min-w-0">
             <Label className="text-sm font-medium">Color Ramp</Label>
             <div className="flex items-center gap-1 min-w-0">
-              <Button variant={isPreset(NDSM_PRESETS.heights) ? "secondary" : "ghost"} size="sm" className="h-6 px-2 text-xs cursor-pointer" title="Heights above ground: 0 to 30 m, the ground left untinted" onClick={() => setState(NDSM_PRESETS.heights)}>
-                Heights
-              </Button>
-              <Button variant={isPreset(NDSM_PRESETS.change) ? "secondary" : "ghost"} size="sm" className="h-6 px-2 text-xs cursor-pointer" title="Change between two dates: diverging, symmetric around 0, ±10 m" onClick={() => setState(NDSM_PRESETS.change)}>
-                Change
-              </Button>
-              <Button variant="ghost" size="sm" className="h-6 px-2 cursor-pointer" title="Reset the ramp and range" onClick={() => setState(DEFAULTS)}>
+              {(["change", "heights"] as const).map((key) => (
+                <Tooltip key={key}>
+                  <TooltipTrigger
+                    render={
+                      <Button variant={isPreset(NDSM_PRESETS[key]) ? "secondary" : "ghost"} size="sm" className="h-6 px-2 text-xs cursor-pointer" aria-label={NDSM_PRESET_HINTS[key]} onClick={() => setState(NDSM_PRESETS[key])}>
+                        {key === "change" ? "Change" : "Heights"}
+                      </Button>
+                    }
+                  />
+                  <TooltipContent><p className="max-w-[260px] break-words">{NDSM_PRESET_HINTS[key]}</p></TooltipContent>
+                </Tooltip>
+              ))}
+              <Button variant="ghost" size="sm" className="h-6 px-2 cursor-pointer" title="Reset the ramp and range (Change, ±25 m)" onClick={() => setState(DEFAULTS)}>
                 <RotateCcw className="h-3 w-3" />
               </Button>
             </div>
@@ -163,7 +172,10 @@ export const NdsmFields: React.FC<{
           <ColorRampSelectWithCustom
             ramps={colorRampsClassic}
             value={state.ndsmColorRamp}
-            onValueChange={(value) => setState({ ndsmColorRamp: value })}
+            // A diverging ramp over a range that does not cross 0 turns the
+            // range symmetric (and the heights ramp over a signed range turns
+            // it to 0..max): the checkbox below shows the switch.
+            onValueChange={(value) => setState({ ndsmColorRamp: value, ...(value === "custom" ? {} : ndsmRangeForRamp(value, rampDomain(value), { ndsmMin: min, ndsmMax: max })) })}
             anchorKey="ndsm-heights"
             customStops={customStops}
             customStopsDiscrete={isDiscrete}

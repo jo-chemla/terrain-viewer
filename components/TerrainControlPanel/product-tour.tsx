@@ -808,7 +808,7 @@ const TERRAIN_STEPS: TourStepDef[] = [
         <ul className="list-disc pl-4 space-y-1.5">
           <li><span className="font-semibold text-foreground">Drawing</span> — sketch points, lines, and polygons directly on the map.</li>
           <li><span className="font-semibold text-foreground">Elevation Picker</span> — click anywhere on the terrain to read off its elevation.</li>
-          <li><span className="font-semibold text-foreground">Sun/Shadow Calculator</span> <span className="text-muted-foreground/70 italic">(beta)</span> — estimate shadow length and direction for a chosen date, time, and location.</li>
+          <li><span className="font-semibold text-foreground">Sun/Shadow Calculator</span> — estimate shadow length and direction for a chosen date, time, and location.</li>
           <li><span className="font-semibold text-foreground">Animation</span> — fly the camera along a scripted path through the scene.</li>
           <li><span className="font-semibold text-foreground">Source Info</span> — provenance and attribution for the active terrain/basemap source.</li>
         </ul>
@@ -892,7 +892,7 @@ const HISTORICAL_STEPS: TourStepDef[] = [
         <p className="pb-2">Historical mode keeps a smaller subset — just the ones that make sense without a live elevation source:</p>
         <ul className="list-disc pl-4 space-y-1.5">
           <li><span className="font-semibold text-foreground">Drawing</span> — sketch points, lines, and polygons directly on the map.</li>
-          <li><span className="font-semibold text-foreground">Sun/Shadow Calculator</span> <span className="text-muted-foreground/70 italic">(beta)</span> — estimate shadow length and direction for a chosen date, time, and location.</li>
+          <li><span className="font-semibold text-foreground">Sun/Shadow Calculator</span> — estimate shadow length and direction for a chosen date, time, and location.</li>
           <li><span className="font-semibold text-foreground">Source Info</span> — provenance and attribution for the active historical imagery source.</li>
         </ul>
       </>

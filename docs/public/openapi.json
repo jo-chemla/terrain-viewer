@@ -2478,7 +2478,7 @@
             "description": "State.",
             "schema": {
               "type": "string",
-              "default": "ndsm-heights"
+              "default": "diverging-blue-transparent-red"
             }
           },
           {
@@ -2488,7 +2488,7 @@
             "description": "State.",
             "schema": {
               "type": "number",
-              "default": 0
+              "default": -25
             }
           },
           {
@@ -2498,7 +2498,7 @@
             "description": "State.",
             "schema": {
               "type": "number",
-              "default": 30
+              "default": 25
             }
           },
           {
@@ -2518,7 +2518,7 @@
             "description": "State.",
             "schema": {
               "type": "boolean",
-              "default": false
+              "default": true
             }
           },
           {
