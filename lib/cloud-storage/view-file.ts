@@ -148,6 +148,7 @@ export async function loadSharedCloudView(ref: CloudViewRef, opts: { driveApiKey
     clearTimeout(timer)
   }
   if (res.status === 404 || res.status === 410) throw new ViewFileError(`This view no longer exists on ${label}: its owner deleted it, or stopped sharing it.`)
+  if (ref.provider === "gdrive" && res.status === 403) throw new ViewFileError(`Google Drive refused the read (403): this copy of the app's Google API key must allow the Google Drive API and this site's address (${typeof location === "undefined" ? "its website restrictions" : location.origin}). Or the owner stopped sharing the view.`)
   if (res.status === 401 || res.status === 403) throw new ViewFileError(`${label} refused to hand this view over: its owner no longer shares it publicly.`)
   if (!res.ok) throw new ViewFileError(`${label} answered with an error (${res.status}).`)
   return parseViewFile(await res.text())
@@ -188,6 +189,13 @@ export function asciiJson(value: unknown): string {
 export function providerUnavailableReason(provider: "dropbox" | "gdrive", env: Record<string, string | undefined>): string | null {
   if (provider === "dropbox") return env.VITE_DROPBOX_APP_KEY ? null : "Not configured in this copy of the app: it was built without a Dropbox app key (VITE_DROPBOX_APP_KEY)."
   return env.VITE_GOOGLE_CLIENT_ID ? null : "Not configured in this copy of the app: it was built without a Google OAuth client id (VITE_GOOGLE_CLIENT_ID)."
+}
+
+/** The API key public Drive links are read with: VITE_GOOGLE_DRIVE_API_KEY,
+ *  else the app's general VITE_GOOGLE_API_KEY (which must then allow the
+ *  Google Drive API as well), else none. */
+export function driveApiKey(env: Record<string, string | undefined>): string {
+  return env.VITE_GOOGLE_DRIVE_API_KEY || env.VITE_GOOGLE_API_KEY || ""
 }
 
 /** The OAuth redirect address of this page: the site's root, where the app

@@ -136,7 +136,7 @@ async function settleArrival(): Promise<boolean> {
     if (cref) {
       const label = vf.providerLabel(cref)
       try {
-        const record = await vf.loadSharedCloudView(cref, { driveApiKey: import.meta.env.VITE_GOOGLE_DRIVE_API_KEY })
+        const record = await vf.loadSharedCloudView(cref, { driveApiKey: vf.driveApiKey(import.meta.env) })
         window.history.replaceState(window.history.state, "", vs.expandedViewUrl(window.location.href, record, migrateLegacyUrlKeys))
         pushToast({ key: "saved-view", title: `Saved view: ${record.title}`, body: `Loaded from ${label}, where its owner shared it.`, duration: 6000 })
       } catch (e) {

@@ -4,7 +4,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { VIEW_COLLECTION, VIEW_SCHEMA_VERSION } from "../atproto-view.ts"
 import {
-  asciiJson, baseOfViewFile, buildViewFile, cloudViewDownloadUrl, cloudViewLink, codeChallenge, dropboxSharedLinkToRef, formatCloudViewRef, loadSharedCloudView,
+  asciiJson, baseOfViewFile, buildViewFile, cloudViewDownloadUrl, cloudViewLink, codeChallenge, driveApiKey, dropboxSharedLinkToRef, formatCloudViewRef, loadSharedCloudView,
   makeCodeVerifier, oauthRedirectUri, parseCloudViewRef, parseViewFile, providerUnavailableReason, titleFromBaseName, viewFileBaseName, ViewFileError, VIEW_FILE_EXT,
 } from "./view-file.ts"
 
@@ -93,6 +93,13 @@ test("loadSharedCloudView reads the record, and says why when it cannot", async 
   await assert.rejects(loadSharedCloudView(ref, { fetch: stub(200, "<html>") }), ViewFileError)
   await assert.rejects(loadSharedCloudView(ref, { fetch: (async () => { throw new TypeError("offline") }) as unknown as typeof fetch }), /did not answer/)
   await assert.rejects(loadSharedCloudView({ provider: "gdrive", id: "1AbC-dEf_GhIjKlMn" }, { fetch: stub(200, text) }), /without a Google API key/)
+  await assert.rejects(loadSharedCloudView({ provider: "gdrive", id: "1AbC-dEf_GhIjKlMn" }, { driveApiKey: "k", fetch: stub(403, "") }), /must allow the Google Drive API and this site's address/)
+})
+
+test("public Drive links read with the Drive key, else the general Google key", () => {
+  assert.equal(driveApiKey({ VITE_GOOGLE_DRIVE_API_KEY: "drive", VITE_GOOGLE_API_KEY: "general" }), "drive")
+  assert.equal(driveApiKey({ VITE_GOOGLE_DRIVE_API_KEY: "", VITE_GOOGLE_API_KEY: "general" }), "general")
+  assert.equal(driveApiKey({}), "")
 })
 
 // ── sign-in helpers ──────────────────────────────────────────────────────

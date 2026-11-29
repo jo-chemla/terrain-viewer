@@ -748,8 +748,45 @@ const ShareModal: React.FC<{
           </DialogDescription>
         </DialogHeader>
 
-        {/* The link and its copy button: always shown, above the folds. */}
-        <CopyUrlButton pageUrl={activeUrl} />
+        {/* The link and its copy buttons: always shown, above the folds. */}
+        <div className="flex flex-col gap-1 min-w-0">
+          <CopyUrlButton pageUrl={activeUrl} />
+          {/* Copy image */}
+          <button
+            onClick={copyImage}
+            disabled={isLoadingImage}
+            className="
+              flex items-center justify-center gap-2 w-full rounded-md px-3 py-2
+              border border-border bg-background hover:bg-muted/40
+              text-xs font-medium transition-colors duration-150 cursor-pointer
+              disabled:opacity-50 disabled:cursor-not-allowed
+            "
+          >
+            {isLoadingImage ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                <span>Capturing screenshot…</span>
+              </>
+            ) : imageCopied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-green-600 dark:text-green-400 shrink-0" />
+                <span className="text-green-600 dark:text-green-400">Screenshot copied — paste with Ctrl+V / ⌘V</span>
+              </>
+            ) : imageError ? (
+              <>
+                <ImageIcon className="h-3.5 w-3.5 text-destructive shrink-0" />
+                <span className="text-destructive">Clipboard access denied</span>
+              </>
+            ) : (
+              <>
+                <ImageIcon className="h-3.5 w-3.5 shrink-0" />
+                Copy screenshot to clipboard
+              </>
+            )}
+          </button>
+
+          <CopyUrlWithPanelsButton pageUrl={activeUrl} />
+        </div>
 
         <PortableSourcesToggle enabled={portableEnabled} onChange={handlePortableToggle} result={portable} />
 
@@ -780,6 +817,7 @@ const ShareModal: React.FC<{
 
         {/* ── Platform buttons, native share and the posted text (foldable) ── */}
         <CollapsibleSection
+          card
           title="Share on a platform"
           openAtom={isSharePlatformsOpenAtom}
           icon={<Share2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
@@ -846,48 +884,10 @@ const ShareModal: React.FC<{
           </div>
         </CollapsibleSection>
 
-        <div className="flex flex-col gap-1 min-w-0">
-          <p className="text-xs text-muted-foreground">Or copy a snapshot, the link with the panels, or a QGIS project yourself</p>
-
-          {/* Copy image */}
-          <button
-            onClick={copyImage}
-            disabled={isLoadingImage}
-            className="
-              flex items-center justify-center gap-2 w-full rounded-md px-3 py-2
-              border border-border bg-background hover:bg-muted/40
-              text-xs font-medium transition-colors duration-150 cursor-pointer
-              disabled:opacity-50 disabled:cursor-not-allowed
-            "
-          >
-            {isLoadingImage ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
-                <span>Capturing screenshot…</span>
-              </>
-            ) : imageCopied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-green-600 dark:text-green-400 shrink-0" />
-                <span className="text-green-600 dark:text-green-400">Screenshot copied — paste with Ctrl+V / ⌘V</span>
-              </>
-            ) : imageError ? (
-              <>
-                <ImageIcon className="h-3.5 w-3.5 text-destructive shrink-0" />
-                <span className="text-destructive">Clipboard access denied</span>
-              </>
-            ) : (
-              <>
-                <ImageIcon className="h-3.5 w-3.5 shrink-0" />
-                Copy screenshot to clipboard
-              </>
-            )}
-          </button>
-
-          <CopyUrlWithPanelsButton pageUrl={activeUrl} />
-          <QgisProjectButton pageUrl={stateUrl} open={open} />
-        </div>
+        <QgisProjectButton pageUrl={stateUrl} open={open} />
 
         <CollapsibleSection
+          card
           title="Embed as an iframe"
           openAtom={isShareEmbedOpenAtom}
           icon={<Code className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}

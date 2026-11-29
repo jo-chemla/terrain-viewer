@@ -4,7 +4,7 @@ icon: Cloud
 description: "Save a view to your own Dropbox or Google Drive, next to the AT Protocol saved views: list, open, delete, and share a link. Beta, and only where the deployment is registered with the provider."
 ---
 
-The **Save view** box of the Share dialog has one tab per place a view can be saved to:
+The **Save view** fold of the Share dialog has one tab per place a view can be saved to, among those the copy of the app you use is registered with:
 
 | Tab | Where the view goes | Who can read it | Link anyone opens |
 |---|---|---|---|
@@ -18,7 +18,7 @@ The design follows [kepler.gl](https://kepler.gl)'s "cloud providers" (the demo 
 
 The tabs share the saved views' beta flag: **Settings → Saved views: AT Protocol, Dropbox, Google Drive → Beta**. A link (`?view=…`) opens for everyone, flag or not.
 
-A tab whose provider is not registered for the copy of the app you are using says **Not configured**, and nothing else happens. The public copies are registered only once their owner has done the steps in [Register the app](#register-the-app).
+A provider the copy of the app is not registered with has no tab: the Dropbox tab shows only when the build has `VITE_DROPBOX_APP_KEY`, the Drive tab only with `VITE_GOOGLE_CLIENT_ID`. When neither is there, the fold has no tab bar at all, just the Bluesky panel. The public copies are registered only once their owner has done the steps in [Register the app](#register-the-app).
 
 ## Save, list, open, share, delete
 
@@ -44,7 +44,7 @@ Sign-in tokens stay in the browser's storage. A Dropbox sign-in renews itself; a
 ### Links, and their limits
 
 - A link opens for anyone only while the file stays shared. Stop sharing it, or delete it, and the link answers with an error, and the app opens on its default view.
-- A Drive link needs the deployment's Drive API key (`VITE_GOOGLE_DRIVE_API_KEY`): Google serves a public file to a web page only through its API, with a key. Without one, Drive views stay private and the Drive tab has no **Copy link**; open them from the list.
+- A Drive link needs a Google API key in the deployment: `VITE_GOOGLE_DRIVE_API_KEY`, or, when that one is absent, the app's general `VITE_GOOGLE_API_KEY`. Google serves a public file to a web page only through its API, with a key. Without either, Drive views stay private and the Drive tab has no **Copy link**; open them from the list. When Google answers 403 to a link, the key does not allow the Google Drive API or the site's address: the message says so.
 - As for AT Protocol short links, a chat or social network that unfurls a `?view=` link shows the site's generic preview, not the view's picture.
 
 ## Register the app
@@ -75,9 +75,9 @@ http://localhost:5174/
 1. [Google Cloud console](https://console.cloud.google.com/) → a project → **APIs & Services → Library** → enable **Google Drive API**.
 2. **OAuth consent screen** (Google Auth Platform): user type External, the app name, a support address, and the scope `.../auth/drive.file`. Until the app is published, add the people who test it as test users. `drive.file` is a non-sensitive scope: publishing needs no security review.
 3. **Credentials → Create credentials → OAuth client ID → Web application**: add the origins above to **Authorized JavaScript origins** (no redirect URI is needed: the sign-in is a popup). Copy the client id to `.env`: `VITE_GOOGLE_CLIENT_ID=….apps.googleusercontent.com`.
-4. Optional, for public links: **Credentials → Create credentials → API key**, restricted to the **Google Drive API** and, under **Website restrictions**, to the site's addresses (`https://terrain-viewer.iconem.com/*`, …). Copy it to `.env`: `VITE_GOOGLE_DRIVE_API_KEY=…`.
+4. Optional, for public links: an API key. It is made in **APIs & Services → Credentials → + Create credentials → API key**, not on the Google Auth Platform's **Clients** page, which only makes OAuth clients. Restrict it to the **Google Drive API** and, under **Website restrictions**, to the site's addresses (`https://terrain-viewer.iconem.com/*`, …). Copy it to `.env`: `VITE_GOOGLE_DRIVE_API_KEY=…`. Without it the app reads public Drive links with `VITE_GOOGLE_API_KEY`, the key it already uses for Google's map tiles; that key must then allow the Google Drive API and the site's addresses too.
 
-Rebuild (or restart `pnpm app`): the tab no longer says **Not configured**.
+Rebuild (or restart `pnpm app`): the Dropbox or Drive tab appears.
 
 ## For developers
 

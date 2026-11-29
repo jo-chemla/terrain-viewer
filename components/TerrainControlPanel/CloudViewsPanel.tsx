@@ -4,8 +4,9 @@
 // another account's views, posting to Bluesky); Dropbox and Google Drive
 // go through the common provider shape (lib/cloud-storage/provider.ts):
 // sign in, save, list with pictures, open, copy a link, delete. A provider
-// whose public id is not in the build says "not configured". Loaded on
-// demand (React.lazy in ShareSection.tsx), with the providers' code.
+// whose public id is not in the build has no tab; with the AT Protocol
+// alone there is no tab bar, just its panel. Loaded on demand (React.lazy
+// in ShareSection.tsx), with the providers' code.
 import type React from "react"
 import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { Bookmark, Check, ExternalLink, FolderOpen, Link, Loader2, LogIn, LogOut, RefreshCw, Trash2 } from "lucide-react"
@@ -16,7 +17,7 @@ import { Switch } from "@/components/ui/switch"
 import { pushToast } from "@/components/ui/toast"
 import { track } from "@/lib/analytics"
 import { maskedParamKeys } from "@/lib/atproto-view"
-import { CLOUD_PROVIDERS, preloadGoogleIdentity, viewOpenUrl, type CloudProvider, type CloudProviderName, type CloudUser, type SavedViewItem } from "@/lib/cloud-storage"
+import { CONFIGURED_CLOUD_PROVIDERS, preloadGoogleIdentity, viewOpenUrl, type CloudProvider, type CloudProviderName, type CloudUser, type SavedViewItem } from "@/lib/cloud-storage"
 import { toViewThumbnail } from "@/lib/view-thumbnail"
 import { isShareSavedViewsOpenAtom } from "@/lib/settings-atoms"
 import { CollapsibleSection } from "./collapsible-section"
@@ -68,7 +69,6 @@ const Thumb: React.FC<{ provider: CloudProvider; item: SavedViewItem }> = ({ pro
 
 /** A provider's tab: Dropbox, Google Drive (and any provider of the shape). */
 const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSnapshot: () => Promise<Blob | null> }> = ({ provider, pageUrl, getSnapshot }) => {
-  const unavailable = provider.unavailableReason()
   const [user, setUser] = useState<CloudUser | null>(() => provider.getUser())
   const [title, setTitle] = useState("")
   const [withPicture, setWithPicture] = useState(true)
@@ -82,7 +82,7 @@ const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSna
   const [copied, setCopied] = useState<string | null>(null)
 
   // Google's script before the click, so the click opens its popup itself.
-  useEffect(() => { if (!unavailable && provider.name === "gdrive") preloadGoogleIdentity().catch(() => { /* said on the click */ }) }, [provider.name, unavailable])
+  useEffect(() => { if (provider.name === "gdrive") preloadGoogleIdentity().catch(() => { /* said on the click */ }) }, [provider.name])
 
   const refresh = useCallback(async () => {
     setError(null)
@@ -196,18 +196,6 @@ const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSna
   const masked = maskedParamKeys(search)
   const manage = provider.getManagementUrl()
 
-  if (unavailable) {
-    return (
-      <div className="space-y-1 min-w-0">
-        <p className="text-[11px] font-medium">Not configured</p>
-        <p className="text-[10px] text-muted-foreground break-words">{unavailable}</p>
-        <p className="text-[10px] text-muted-foreground break-words">
-          Whoever deploys the app registers it with {provider.displayName} once: see <a href="/docs/features/cloud-storage" target="_blank" rel="noreferrer" className="underline">Cloud storage</a> in the docs.
-        </p>
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-2 min-w-0">
       <p className="text-[10px] text-muted-foreground break-words">{provider.storageMessage}</p>
@@ -314,54 +302,57 @@ const CloudViewsPanel: React.FC<{
   /** The dialog's snapshot of the map, or null when there is none. */
   getSnapshot: () => Promise<Blob | null>
 }> = ({ pageUrl, getSnapshot }) => {
+  const providers = CONFIGURED_CLOUD_PROVIDERS
   const [tab, setTab] = useState<CloudProviderName>(() => {
     try {
       const t = localStorage.getItem(TAB_KEY)
-      return CLOUD_PROVIDERS.some((p) => p.name === t) ? (t as CloudProviderName) : "atproto"
+      return providers.some((p) => p.name === t) ? (t as CloudProviderName) : "atproto"
     } catch { return "atproto" }
   })
   const pick = (name: CloudProviderName) => {
     setTab(name)
     try { localStorage.setItem(TAB_KEY, name) } catch { /* storage blocked */ }
   }
-  const provider = CLOUD_PROVIDERS.find((p) => p.name === tab) ?? CLOUD_PROVIDERS[0]
+  const provider = providers.find((p) => p.name === tab) ?? providers[0]
+  const panel = provider.name === "atproto" ? (
+    <Suspense fallback={<Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}>
+      <SavedViewPanel pageUrl={pageUrl} getSnapshot={getSnapshot} embedded />
+    </Suspense>
+  ) : (
+    <ProviderPanel key={provider.name} provider={provider} pageUrl={pageUrl} getSnapshot={getSnapshot} />
+  )
 
   return (
-    <div className="rounded-md border border-border bg-muted/20 px-3 py-2 min-w-0">
-      <CollapsibleSection
-        title="Save view"
-        openAtom={isShareSavedViewsOpenAtom}
-        icon={<Bookmark className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
-        titleClassName="text-xs font-medium"
-        headerExtra={<span className="text-[10px] text-muted-foreground shrink-0">beta</span>}
-        contentClassName="space-y-2 pt-2 min-w-0"
-      >
-      <div role="tablist" aria-label="Where to save the view" className="grid grid-cols-3 gap-1 rounded-md bg-muted/50 p-0.5 min-w-0">
-        {CLOUD_PROVIDERS.map((p) => {
-          const Icon = ICONS[p.name]
-          const off = !!p.unavailableReason() && p.name !== "atproto"
-          return (
-            <button
-              key={p.name} role="tab" aria-selected={tab === p.name} onClick={() => pick(p.name)}
-              title={off ? `${p.displayName}: not configured in this copy of the app` : p.displayName}
-              className={`flex items-center justify-center gap-1.5 min-w-0 rounded px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors duration-150 ${tab === p.name ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"} ${off ? "opacity-60" : ""}`}
-            >
-              <Icon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{SHORT[p.name]}</span>
-            </button>
-          )
-        })}
-      </div>
-      <div role="tabpanel" className="min-w-0">
-        {provider.name === "atproto" ? (
-          <Suspense fallback={<Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}>
-            <SavedViewPanel pageUrl={pageUrl} getSnapshot={getSnapshot} embedded />
-          </Suspense>
-        ) : (
-          <ProviderPanel key={provider.name} provider={provider} pageUrl={pageUrl} getSnapshot={getSnapshot} />
-        )}
-      </div>
-      </CollapsibleSection>
-    </div>
+    <CollapsibleSection
+      card
+      title="Save view"
+      openAtom={isShareSavedViewsOpenAtom}
+      icon={<Bookmark className="h-3.5 w-3.5 text-muted-foreground shrink-0" />}
+      titleClassName="text-xs font-medium"
+      headerExtra={<span className="text-[10px] text-muted-foreground shrink-0">beta</span>}
+      contentClassName="space-y-2 pt-2 min-w-0"
+    >
+      {providers.length > 1 ? (
+        <>
+          <div role="tablist" aria-label="Where to save the view" className="grid gap-1 rounded-md bg-muted/50 p-0.5 min-w-0" style={{ gridTemplateColumns: `repeat(${providers.length}, minmax(0, 1fr))` }}>
+            {providers.map((p) => {
+              const Icon = ICONS[p.name]
+              return (
+                <button
+                  key={p.name} role="tab" aria-selected={tab === p.name} onClick={() => pick(p.name)} title={p.displayName}
+                  className={`flex items-center justify-center gap-1.5 min-w-0 rounded px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors duration-150 ${tab === p.name ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{SHORT[p.name]}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div role="tabpanel" className="min-w-0">{panel}</div>
+        </>
+      ) : (
+        <div className="min-w-0">{panel}</div>
+      )}
+    </CollapsibleSection>
   )
 }
 

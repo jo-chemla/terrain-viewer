@@ -599,8 +599,9 @@ export const isSettingsWhatsNewOpenAtom = booleanField(settingsSectionsOpenAtom,
 export const isSettingsDesktopTileServiceOpenAtom = booleanField(settingsSectionsOpenAtom, "desktopTileService")
 
 // The Share dialog's foldable blocks (ShareSection.tsx; the link and its copy
-// button stay above them, always shown): the platform buttons open, the
-// iframe snippet folded, the saved views (AT Protocol beta) open.
+// button stay above them, always shown): all open by default. A record
+// already stored keeps what the user left (the iframe snippet was folded
+// by default until 2026-11-29).
 interface ShareSectionsOpenState {
   platforms: boolean
   embed: boolean
@@ -608,7 +609,7 @@ interface ShareSectionsOpenState {
 }
 const shareSectionsOpenAtom = atomWithStorage<ShareSectionsOpenState>("shareSectionsOpen", {
   platforms: true,
-  embed: false,
+  embed: true,
   savedViews: true,
 }, undefined, { getOnInit: true })
 export const isSharePlatformsOpenAtom = booleanField(shareSectionsOpenAtom, "platforms")

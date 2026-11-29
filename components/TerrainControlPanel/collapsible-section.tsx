@@ -6,7 +6,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 // A block of a dialog that folds on its own, its open state persisted in an
 // atomWithStorage field (lib/settings-atoms.ts, booleanField) so it survives a
 // dialog close/reopen and a page reload. Used by the Settings dialog's
-// sections and the Share dialog's blocks.
+// sections and the Share dialog's blocks. `card` draws the block in a
+// bordered box (the Share dialog's folds all use it, so they match).
 export const CollapsibleSection: React.FC<{
   title: React.ReactNode
   openAtom: PrimitiveAtom<boolean>
@@ -16,11 +17,13 @@ export const CollapsibleSection: React.FC<{
   headerExtra?: React.ReactNode
   titleClassName?: string
   contentClassName?: string
+  /** A bordered card around the block (header and content). */
+  card?: boolean
   children: React.ReactNode
-}> = ({ title, openAtom, icon, headerExtra, titleClassName = "text-sm font-semibold", contentClassName = "space-y-3 pt-2", children }) => {
+}> = ({ title, openAtom, icon, headerExtra, titleClassName = "text-sm font-semibold", contentClassName = "space-y-3 pt-2", card = false, children }) => {
   const [isOpen, setIsOpen] = useAtom(openAtom)
   return (
-    <Collapsible open={isOpen} onOpenChange={setIsOpen} className="min-w-0">
+    <Collapsible open={isOpen} onOpenChange={setIsOpen} className={card ? "rounded-md border border-border bg-muted/20 px-3 py-2 min-w-0" : "min-w-0"}>
       <div className="flex items-center justify-between gap-2 min-w-0">
         <CollapsibleTrigger className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer">
           <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? "" : "-rotate-90"}`} />

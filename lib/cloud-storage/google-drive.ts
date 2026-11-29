@@ -11,16 +11,16 @@
 // with the token, the "anyone with the link" permission.
 //
 // A link anyone opens needs a Google API key in the build as well
-// (VITE_GOOGLE_DRIVE_API_KEY): Drive serves a public file to a page only
+// (VITE_GOOGLE_DRIVE_API_KEY, else VITE_GOOGLE_API_KEY): Drive serves a public file to a page only
 // through its API, with a key. Without one the files stay private and the
 // list is the only way back to them.
 import type { ViewRecord } from "../atproto-view"
 import { modePageHref, searchNamingMode } from "../mode-share-url"
 import type { CloudProvider, CloudUser, SavedViewItem, UploadViewInput, UploadViewResult } from "./provider"
-import { THUMBNAIL_EXT, VIEW_FILE_EXT, buildViewFile, cloudViewLink, parseViewFile, providerUnavailableReason, viewFileBaseName } from "./view-file"
+import { THUMBNAIL_EXT, VIEW_FILE_EXT, buildViewFile, cloudViewLink, driveApiKey, parseViewFile, providerUnavailableReason, viewFileBaseName } from "./view-file"
 
 const CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ""
-const PUBLIC_API_KEY: string = import.meta.env.VITE_GOOGLE_DRIVE_API_KEY ?? ""
+const PUBLIC_API_KEY: string = driveApiKey(import.meta.env)
 const SCOPE = "https://www.googleapis.com/auth/drive.file"
 const AUTH_KEY = "tv-gdrive-auth"
 const FOLDER_NAME = "Terrain Viewer"
@@ -235,7 +235,7 @@ export const googleDrive: CloudProvider = {
     }
   },
   async getShareUrl(item) {
-    if (!PUBLIC_API_KEY) throw new Error("This copy of the app makes no public links to Drive files (no VITE_GOOGLE_DRIVE_API_KEY in its build).")
+    if (!PUBLIC_API_KEY) throw new Error("This copy of the app makes no public links to Drive files (no VITE_GOOGLE_DRIVE_API_KEY nor VITE_GOOGLE_API_KEY in its build).")
     const { id } = item.loadParams as DriveLoad
     await drive(`${DRIVE}/files/${encodeURIComponent(id)}/permissions?fields=id`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ role: "reader", type: "anyone", allowFileDiscovery: false }) })
     return cloudViewLink(modePageHref(window.location.href, item.appMode), { provider: "gdrive", id })
