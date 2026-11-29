@@ -456,6 +456,62 @@ export function buildPostRecord(opts: BuildPostOptions): PostRecord {
   return record
 }
 
+/** Bluesky's entryway: the authorization server of every account hosted by
+ *  Bluesky. Starting a sign-in there, with no account named, lets its own
+ *  page ask who signs in (an account picker, or its login form). */
+export const BLUESKY_ENTRYWAY = "https://bsky.social"
+
+/** What the "Other account or server" field names:
+ *  - `account`: a handle or a DID, resolved to its server;
+ *  - `server`: an https address, a PDS or an authorization server where the
+ *    account is not known yet (its own page asks who signs in);
+ *  - `either`: a bare host name such as blacksky.app, a handle or a server:
+ *    tried as a handle first, then as https://<host>.
+ *  Null when it is none of these. */
+export type SignInTarget =
+  | { kind: "account"; identifier: string }
+  | { kind: "server"; url: string }
+  | { kind: "either"; identifier: string; url: string }
+
+export function parseSignInTarget(input: string): SignInTarget | null {
+  const id = input.trim().replace(/^@/, "")
+  if (/^https:\/\//i.test(id)) {
+    try {
+      const u = new URL(id)
+      return u.hostname ? { kind: "server", url: u.origin } : null
+    } catch { return null }
+  }
+  if (isDid(id)) return { kind: "account", identifier: id }
+  if (isHandle(id)) return { kind: "either", identifier: id.toLowerCase(), url: `https://${id.toLowerCase()}` }
+  return null
+}
+
+/** How long a started sign-in is waited for (the address to restore, the
+ *  popup that owns the way back). */
+export const PENDING_SIGN_IN_MAX_AGE_MS = 30 * 60_000
+
+/** The started sign-in, as stored in localStorage by the tab that started
+ *  it: where to go back to, and, when the authorization page opened in a
+ *  popup, the id the popup sends its result under (the page that receives
+ *  the callback is that popup, not the app tab). Null when missing, stale
+ *  or malformed. */
+export function parsePendingSignIn(raw: string | null, now: number): { to: string; popup: string | null } | null {
+  try {
+    const v = raw ? JSON.parse(raw) : null
+    if (!v || typeof v.to !== "string" || !(now - Number(v.at) < PENDING_SIGN_IN_MAX_AGE_MS)) return null
+    return { to: v.to, popup: typeof v.popup === "string" && v.popup ? v.popup : null }
+  } catch { return null }
+}
+
+/** The window.open features of the sign-in popup: 520 × 720, centred on the
+ *  app's window, kept on screen. */
+export function signInPopupFeatures(win: { x?: number; y?: number; width?: number; height?: number }): string {
+  const w = 520, h = 720
+  const left = Math.max(0, Math.round((win.x ?? 0) + ((win.width ?? w) - w) / 2))
+  const top = Math.max(0, Math.round((win.y ?? 0) + ((win.height ?? h) - h) / 2))
+  return `popup,width=${w},height=${h},left=${left},top=${top}`
+}
+
 /** The hosts that serve a client metadata file (public/atproto/<host>.json).
  *  An atproto client is identified by the https address of that file, and
  *  its redirect address must be on the same host: one file per site. */
