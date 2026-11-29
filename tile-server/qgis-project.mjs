@@ -148,7 +148,7 @@ export const VALUE_LAYERS = [
   ["curvature", "Curvature", [-0.01, 0.01]], ["tri", "Terrain Ruggedness (m)", [0, 50]], ["tpi", "Topographic Position (m)", [-20, 20]],
   ["roughness", "Roughness (m)", [0, 50]], ["shapeIndex", "Shape Index", [-1, 1]], ["blobness", "Blobness", [0, 0.5]],
   ["eigenRatio", "Eigenvalue Ratio", [0, 1]], ["orientation", "Dominant Orientation (°)", [0, 180]], ["lrm", "Local Relief Model (m)", [-20, 20]],
-  ["ndsm", "nDSM / DEM difference (m)", [0, 30]], ["svf", "Sky View Factor", [0.6, 1]], ["openness", "Openness (°)", [75, 105]], ["localDominance", "Local Dominance (°)", [-5, 15]],
+  ["ndsm", "nDSM / DEM difference (m)", [-25, 25]], ["svf", "Sky View Factor", [0.6, 1]], ["openness", "Openness (°)", [75, 105]], ["localDominance", "Local Dominance (°)", [-5, 15]],
 ]
 /** A mode's typical range of values, for a display stretch (a GIS's own
  *  estimate, from the coarsest overview, is far too narrow). */
