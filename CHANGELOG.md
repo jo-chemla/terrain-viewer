@@ -4,10 +4,11 @@
 
 #### TL;DR
 
-- **[nDSM defaults to Change](/docs/features/ndsm-and-comparison)**: a diverging ramp, symmetric, ±25 m, so "no change" is the ramp's middle; picking a diverging ramp on a range that does not cross 0 turns Symmetric on. Heights (0 to 30 m) stays one click away, each preset with a tooltip.
-- **Cite a source**: 48 sources carry a checked DOI and their recommended citation, shown as a Cite line with a copy button in the source info, details and overlay popovers, and listed by the tile service.
+- **[nDSM opens signed](/docs/features/ndsm-and-comparison)**: always a diverging ramp, symmetric, ±25 m, so "no change" is the ramp's middle and oddities in either surface show; picking a diverging ramp on a range that does not cross 0 turns Symmetric on. The Heights/Change presets are gone; the nDSM heights ramp stays in the list.
+- **Cite a source**: 48 sources carry a checked DOI and their recommended citation, shown as a Cite line with a copy button in the source info, details and overlay popovers, and listed by the tile service; the map's credit line names the source and its DOI from the record, before its tiles load.
 - **[Open in Bluesky](/docs/features/saved-views)**: share a view through Bluesky's composer, with no sign-in and no permission; "Post with preview" (the view's own picture) stays as the second choice.
-- **Map styles checked in a real browser**: styles sharing OpenFreeMap's sprite no longer lose their icons when stacked, and gpx.studio and Carte Facile are credited on the map.
+- **[Save views to Dropbox or Google Drive](/docs/features/cloud-storage)** (beta, next to AT Protocol): the view as JSON plus its picture in your own storage, listed, opened, shared by link; on once the app keys are registered.
+- **A tidier Share dialog**: Save view, Share on a platform and Embed fold and remember it, Copy URL on top; map styles sharing OpenFreeMap's sprite keep their icons when stacked, gpx.studio and Carte Facile credited on the map.
 
 #### Details
 
@@ -17,10 +18,13 @@
 
 ##### App, docs
 
-- nDSM: `ndsmColorRamp` defaults to `diverging-blue-transparent-red`, `ndsmMin` −25, `ndsmMax` 25, `ndsmSymmetric` true; the Change preset widened from ±10 to ±25 m; `ndsmRangeForRamp` picks the range when the ramp changes. Old links that named no ramp now open in the Change look. A test round-trips negative differences through the `demdiff://` Terrain-RGB encoding (down to −9400 m).
+- nDSM: `ndsmColorRamp` defaults to `diverging-blue-transparent-red`, `ndsmMin` −25, `ndsmMax` 25, `ndsmSymmetric` true (`NDSM_DEFAULT_LOOK`); `NDSM_PRESETS` removed; `ndsmRangeForRamp` turns Symmetric on for a diverging ramp. Old links that named no ramp now open in the diverging look. QGIS catalog regenerated with the new defaults. A test round-trips negative differences through the `demdiff://` Terrain-RGB encoding (down to −9400 m).
 - Source records: optional `citation` and `doi` (`lib/source-schema.ts`, helpers `doiUrl`, `bareDoi`, `isDoi`), checked by `lib/source-citation.test.ts`; the docs' datasets table uses each entry's own DOI first. Tile service `/terrain-sources` lists `doi`, `/terrain-sources/{id}` adds `citation` and `infoUrl`.
 - Bluesky: `lib/bluesky-intent.ts` builds the `bsky.app/intent/compose` text, shortened by graphemes so the link always fits in 300; used by the saved views panel, its lists and the Share section's Bluesky button.
 - Style overlays: one copy of a sprite shared by every style that names the same address (MapLibre refuses a second one with only an error event), removed with the last of them; each overlay's sources carry the entry's own credit.
+- Cloud storage (`lib/cloud-storage/`): a provider interface shaped after kepler.gl's `Provider` (ported with credit, not imported), with AT Protocol, Dropbox (PKCE, app folder) and Google Drive (`drive.file`, a Terrain Viewer folder); `?view=dropbox/…` and `?view=gdrive/…` links (Drive's need `VITE_GOOGLE_DRIVE_API_KEY`); enabled by `VITE_DROPBOX_APP_KEY` / `VITE_GOOGLE_CLIENT_ID`.
+- Credits: `setStatedCredit` gives the attribution line a source's credit from its record until MapLibre's source loads; `sourceCredit` adds the DOI; sources saved before today take the DOI from the Library entry. GLO-30 from OpenTopography is slow (11.7 MB index, HTTP/1.1, 0.9 MB blocks: about 40 s for a cold view), not broken; its description says so.
+- Share dialog: `CollapsibleSection` shared (`collapsible-section.tsx`), open state in `shareSectionsOpen`.
 - Stale beta wording removed (Sun/Shadow in the tour, the STAC search panel). Only the mound detector, georeferencing and AT Protocol saved views remain behind Settings → Beta.
 
 <!-- released: 2026-11-28T12:00 -->
