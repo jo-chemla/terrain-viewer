@@ -20,7 +20,14 @@
  * A source added from the Library before it had a short credit is a
  * snapshot without one: pass the Library's copy of the entry (same id) and
  * its short credit is used, as long as the full credit was not edited since.
+ *
+ * A source with a DOI (SourceEntryBase.doi) gets it after the credit, as a
+ * doi.org link: the map line is where a figure's credit is read off, and a
+ * dataset with a DOI is cited by it. The DOI is the record's own field, so
+ * the line has it as soon as the source is chosen, with no tile loaded. A
+ * snapshot that predates the field takes the Library's DOI (same id).
  */
+import { bareDoi, doiUrl } from "./source-schema.ts"
 
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
@@ -30,11 +37,19 @@ export interface CreditedSource {
   shortAttribution?: string
   infoUrl?: string
   licenseUrl?: string
+  doi?: string
 }
 
 const isWebUrl = (u: string | undefined): u is string => !!u && /^https?:\/\//i.test(u.trim())
 
 export function sourceCredit(source: CreditedSource | null | undefined, library?: CreditedSource | null): string | undefined {
+  const credit = baseCredit(source, library)
+  const doi = (source?.doi ?? library?.doi)?.trim()
+  if (!credit || !doi) return credit
+  return `${credit} · <a href="${escapeHtml(doiUrl(doi))}" target="_blank" rel="noopener noreferrer">doi:${escapeHtml(bareDoi(doi))}</a>`
+}
+
+function baseCredit(source: CreditedSource | null | undefined, library?: CreditedSource | null): string | undefined {
   if (!source) return undefined
   const libShort = library && (library.attribution ?? "") === (source.attribution ?? "") ? library.shortAttribution : undefined
   const short = (source.shortAttribution ?? libShort)?.trim()

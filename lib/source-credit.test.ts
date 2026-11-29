@@ -45,3 +45,16 @@ test("a source added before the short credit takes the Library's, unless its cre
   assert.equal(sourceCredit({ attribution: "Long credit", infoUrl: "https://item.org" }, lib), '<a href="https://lic.org" target="_blank" rel="noopener noreferrer">Short</a>')
   assert.equal(sourceCredit({ attribution: "My own credit", infoUrl: "https://item.org" }, lib), '<a href="https://item.org" target="_blank" rel="noopener noreferrer">My own credit</a>')
 })
+
+test("a source with a DOI carries it after its credit, as a doi.org link", () => {
+  assert.equal(
+    sourceCredit({ name: "Copernicus GLO-30", infoUrl: "https://example.org/cop30", doi: "10.5270/ESA-c5d3d65" }),
+    '<a href="https://example.org/cop30" target="_blank" rel="noopener noreferrer">Copernicus GLO-30</a> · <a href="https://doi.org/10.5270/ESA-c5d3d65" target="_blank" rel="noopener noreferrer">doi:10.5270/ESA-c5d3d65</a>',
+  )
+})
+
+test("a snapshot added before the doi field takes the Library's DOI; nothing to credit stays nothing", () => {
+  const credit = sourceCredit({ name: "GLO-30" }, { doi: "https://doi.org/10.5270/ESA-c5d3d65" })
+  assert.equal(credit, 'GLO-30 · <a href="https://doi.org/10.5270/ESA-c5d3d65" target="_blank" rel="noopener noreferrer">doi:10.5270/ESA-c5d3d65</a>')
+  assert.equal(sourceCredit({ name: " " }, { doi: "10.5270/ESA-c5d3d65" }), undefined)
+})

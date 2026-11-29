@@ -12,7 +12,7 @@ import { titilerEndpointAtom, useCogProtocolVsTitilerAtom } from "@/lib/settings
 import { TITILER_CACHE_KEY } from "@/lib/titiler-health"
 import { isCellRoutedUrl } from "@/lib/vrt-protocol"
 import { getRegisteredLocalFile, isLocalFileUrl, localFileId } from "@/lib/local-file-store"
-import { CiteCopyButton, hasCitation } from "./source-cite"
+import { CiteCopyButton, hasCitation, withLibraryCitation } from "./source-cite"
 import { doiUrl, bareDoi } from "@/lib/source-schema"
 
 const LABELS: Record<string, string> = {
@@ -89,7 +89,8 @@ function useRasterInfo(source: Record<string, any>): RasterInfo | null {
 
 /** `raster`: the dialog reads it once (for its title pill) and hands it
  *  down; the rows read it themselves elsewhere. */
-export const SourceMetadataRows: React.FC<{ source: Record<string, any>; className?: string; raster?: RasterInfo | null }> = ({ source, className, raster: given }) => {
+export const SourceMetadataRows: React.FC<{ source: Record<string, any>; className?: string; raster?: RasterInfo | null }> = ({ source: record, className, raster: given }) => {
+  const source = withLibraryCitation(record)
   const keys = Object.keys(source).filter((k) => !SKIP.has(k) && source[k] !== undefined && source[k] !== null && source[k] !== "")
   const gsd = sourceGsd(source)
   const own = useRasterInfo(given === undefined ? source : {})

@@ -7,9 +7,29 @@ import type React from "react"
 import { useEffect, useState } from "react"
 import { Check, Copy } from "lucide-react"
 import { bareDoi, doiUrl } from "@/lib/source-schema"
+import customSources from "@/lib/custom-sources.json"
 
 export function hasCitation(source: { citation?: string; doi?: string } | null | undefined): boolean {
   return !!(source?.citation?.trim() || source?.doi?.trim())
+}
+
+type Cited = { id?: string; citation?: string; doi?: string }
+const LIBRARY_CITATIONS = new Map<string, Cited>(
+  Object.values(customSources as unknown as Record<string, Cited[]>)
+    .filter(Array.isArray)
+    .flat()
+    .filter((e) => e.id && (e.citation || e.doi))
+    .map((e) => [e.id!, { citation: e.citation, doi: e.doi }]),
+)
+
+/** The source with the Library's citation and DOI when its own copy has
+ *  neither: a source added from the Library is a snapshot of the entry, and
+ *  one added before 2026-11-29 predates the two fields. The record is static,
+ *  so the Cite line shows at once, whatever the source's tiles are doing. */
+export function withLibraryCitation<T extends Cited>(source: T): T {
+  if (hasCitation(source) || !source.id) return source
+  const lib = LIBRARY_CITATIONS.get(source.id)
+  return lib ? { ...source, citation: lib.citation, doi: lib.doi } : source
 }
 
 /** Copies `text`, and says so for a moment on the button. */
