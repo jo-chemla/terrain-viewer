@@ -8,7 +8,7 @@
 - **Cite a source**: 48 sources carry a checked DOI and their recommended citation, shown as a Cite line with a copy button in the source info, details and overlay popovers, and listed by the tile service; the map's credit line names the source and its DOI from the record, before its tiles load.
 - **[Open in Bluesky, sign in without typing](/docs/features/saved-views)**: share a view through Bluesky's composer with no sign-in; "Sign in with Bluesky" opens Bluesky's own account picker in a popup and leaves the app tab where it was (another server or handle in a second field).
 - **[Save views to Dropbox or Google Drive](/docs/features/cloud-storage)** (beta, next to AT Protocol): the view as JSON plus its picture in your own storage, listed, opened, shared by link; on once the app keys are registered.
-- **A tidier Share dialog**: Save view, Share on a platform and Embed fold and remember it, Copy URL on top; map styles sharing OpenFreeMap's sprite keep their icons when stacked, gpx.studio and Carte Facile credited on the map.
+- **A tidier Share dialog**: Save view, Share on a platform and Embed fold in matching cards and remember it, Copy URL with the screenshot and panel-state copies on top, Embed open by default; the Dropbox and Drive tabs only appear in a build that has their keys; map styles sharing OpenFreeMap's sprite keep their icons when stacked, gpx.studio and Carte Facile credited on the map.
 
 #### Details
 
@@ -25,7 +25,7 @@
 - AT Protocol sign-in: started at the bsky.social entryway with no `login_hint` (accepted by its authorization server for both production client ids), in a popup opened on the click; the popup hands the result to the app tab and closes, same-tab redirect when blocked; redirect URIs unchanged.
 - Cloud storage (`lib/cloud-storage/`): a provider interface shaped after kepler.gl's `Provider` (ported with credit, not imported), with AT Protocol, Dropbox (PKCE, app folder) and Google Drive (`drive.file`, a Terrain Viewer folder); `?view=dropbox/…` and `?view=gdrive/…` links (Drive's need `VITE_GOOGLE_DRIVE_API_KEY`); enabled by `VITE_DROPBOX_APP_KEY` / `VITE_GOOGLE_CLIENT_ID`.
 - Credits: `setStatedCredit` gives the attribution line a source's credit from its record until MapLibre's source loads; `sourceCredit` adds the DOI; sources saved before today take the DOI from the Library entry. GLO-30 from OpenTopography is slow (11.7 MB index, HTTP/1.1, 0.9 MB blocks: about 40 s for a cold view), not broken; its description says so.
-- Share dialog: `CollapsibleSection` shared (`collapsible-section.tsx`), open state in `shareSectionsOpen`.
+- Share dialog: `CollapsibleSection` shared (`collapsible-section.tsx`, `card` prop for the bordered look), open state in `shareSectionsOpen` (Embed open by default). Cloud tabs hidden without `VITE_DROPBOX_APP_KEY` / `VITE_GOOGLE_CLIENT_ID`, no tab bar when only AT Protocol remains; Drive public reads fall back to `VITE_GOOGLE_API_KEY` and a 403 names the missing Drive API permission.
 - Stale beta wording removed (Sun/Shadow in the tour, the STAC search panel). Only the mound detector, georeferencing and AT Protocol saved views remain behind Settings → Beta.
 
 <!-- released: 2026-11-28T12:00 -->
