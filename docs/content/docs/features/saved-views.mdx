@@ -57,6 +57,8 @@ Signed in, the box lists your saved views, newest first, with their picture, tit
 
 - **Open** loads the view in this tab.
 - **Copy link** copies its short link.
+- **Bluesky** (the butterfly) opens Bluesky's composer with the title and the short link: see [Share on Bluesky](#share-on-bluesky). Signed out, the lists of other accounts have it too.
+- **Post with preview** (the paper plane, your own views only) opens the post editor.
 - **Delete** asks once, in place, then removes the record and its picture from your server. The link then answers "This view no longer exists".
 
 ![One row of the list asking Delete? with Delete and Keep buttons](/screenshots/saved-views/saved-views-delete.png)
@@ -69,16 +71,29 @@ Signed out, **Views** reads the list of any account whose handle you type. The l
 
 If the record was deleted, the account is gone, or its server does not answer, the app says which and opens on its default view.
 
-## Post to Bluesky (optional)
+## Share on Bluesky
 
-A saved view can be published as a Bluesky post whose card shows the view's own title and picture. A post carries its card itself, so this is the one place where a short link shows the view's picture.
+Two ways, side by side under a fresh link and in each row of the list:
+
+| | **Open in Bluesky** (the default) | **Post with preview** |
+|---|---|---|
+| Sign-in to this app | none | your account, signed in |
+| Permission | none | one more: creating a post, asked on the first click |
+| The post's card | Bluesky's, built from the site's page: the site's (or the mode's) generic preview | this view's own title and picture |
+| Who publishes | you, in Bluesky's composer | the app, after you press **Post** |
+
+**Open in Bluesky** opens `https://bsky.app/intent/compose?text=…` in a new tab, the text being the view's title then its short link. A post holds 300 graphemes (characters as you see them, an emoji with modifiers counting once): the title is cut, ending in "…", so the link always fits whole. You edit the text and publish in Bluesky itself, signed in there. The same intent is the **Bluesky** button of the dialog's share buttons, for any share link, saved view or not.
+
+### Post with preview (optional)
+
+A saved view can also be published by the app as a Bluesky post whose card shows the view's own title and picture. A post carries its card itself, so this is the one place where a short link shows the view's picture.
 
 ![The post editor: the text with the link, the card with the view's picture, a note about the extra permission, and the Allow posting button](/screenshots/saved-views/saved-views-post.png)
 
 <p className="text-sm text-fd-muted-foreground italic">The editor opens first; the text is yours to change</p>
 
-- **Post…** (next to a fresh link, or the paper plane in the list) opens an editor. Nothing is published until you press **Post** there.
-- Posting needs one more permission than saving: creating a post, and nothing else. The first time, **Allow posting…** sends you to your server to accept it, then brings the editor back. People who only save views are never asked for it.
+- **Post with preview…** (next to a fresh link, or the paper plane in the list) opens an editor. Nothing is published until you press **Post** there.
+- Posting needs one more permission than saving: creating a post, and nothing else. The first time, **Allow posting…** sends you to your server to accept it, then brings the editor back. People who only save views, or share through **Open in Bluesky**, are never asked for it. The editor offers the intent instead as long as the permission is missing.
 - To go back to the narrow permission, sign out and sign in again.
 
 <Callout type="warn">
@@ -92,12 +107,12 @@ The app signs in from the browser alone, as a "public client". That has costs, s
 - **A sign-in lasts two weeks.** Bluesky's server gives a browser-only client a session of at most two weeks, against months for an app with its own server. After that, sign in again. Saved views and their links are not affected.
 - **The sign-in keys sit in the browser's storage.** Any script running on the page could read them. The narrow permission bounds the damage: records of this app's own type, and pictures.
 - **A link needs its author's server.** If that server is down, or the account is deleted or deactivated, the link does not open. Nothing is cached on our side, because there is no "our side".
-- **No picture preview for a short link.** A chat or social network that unfurls a link reads the page's HTML without running scripts, and this site is static: every `?view=` link shows the site's general preview (or the mode's, for `/rem/` and `/historical/`), not the view's picture. No static route can change that: a page per view would have to be built and deployed for each save. The exception is the Bluesky post above. Showing the view's own picture everywhere would take one small server-side piece (a single route that reads the record and answers with the right tags), which the app does not have.
+- **No picture preview for a short link.** A chat or social network that unfurls a link reads the page's HTML without running scripts, and this site is static: every `?view=` link shows the site's general preview (or the mode's, for `/rem/` and `/historical/`), not the view's picture. No static route can change that: a page per view would have to be built and deployed for each save. The exception is **Post with preview** above (an **Open in Bluesky** post shows the generic preview too). Showing the view's own picture everywhere would take one small server-side piece (a single route that reads the record and answers with the right tags), which the app does not have.
 - **A record is public and copies may outlive it.** Deleting removes it from your server; relays or archives that read it earlier may keep their copy.
 
 ## For developers
 
-**Files.** `lib/view-sharing.ts` is the one door the app goes through. `lib/atproto-view.ts` has no dependency: the reference parser, the record builder, the public reads (`getRecord`, `listRecords`, plain `fetch`), the post record, the client's identity. `lib/atproto-oauth.ts` is the only importer of `@atcute/oauth-browser-client` and is loaded on demand. The panel is `components/TerrainControlPanel/SavedViewPanel.tsx`. `src/main.tsx` settles a `?view=` link and the sign-in's return before React starts.
+**Files.** `lib/view-sharing.ts` is the one door the app goes through. `lib/atproto-view.ts` has no dependency: the reference parser, the record builder, the public reads (`getRecord`, `listRecords`, plain `fetch`), the post record, the client's identity. `lib/atproto-oauth.ts` is the only importer of `@atcute/oauth-browser-client` and is loaded on demand. The panel is `components/TerrainControlPanel/SavedViewPanel.tsx`. `lib/bluesky-intent.ts` (no dependency, tested by `node scripts/test-lib.mjs lib/bluesky-intent.test.ts`) builds the compose intent and its 300-grapheme cut, for the panel and for the share buttons. `src/main.tsx` settles a `?view=` link and the sign-in's return before React starts.
 
 **Client metadata.** An AT Protocol OAuth client is identified by the `https` address of a JSON file, and its redirect address must be on the same host. So each deployed host has its own static file, `public/atproto/<host>.json`, and the page picks the one named after its hostname. A new host needs a file and an entry in `OAUTH_CLIENT_HOSTS`; a test compares the files with what the code describes. The file's `scope` declares the most the app may ever ask for (saving, plus creating a post); each sign-in requests a subset, and the server grants what was requested. Bluesky's server refuses a scope the file does not declare.
 

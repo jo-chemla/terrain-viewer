@@ -6,6 +6,7 @@ import { useAtom, useAtomValue } from "jotai"
 import { customTerrainSourcesAtom, customBasemapSourcesAtom, tileServerUrlAtom, atprotoBetaEnabledAtom } from "@/lib/settings-atoms"
 import { makePortableShareUrl, type PortableResult } from "@/lib/portable-share-url"
 import { modeShareUrl } from "@/lib/mode-share-url"
+import { blueskyIntentUrl } from "@/lib/bluesky-intent"
 // Same import-cycle shape as product-tour.tsx's — established/working here.
 import { sectionOpenAtom, DEFAULT_OPEN_STATE } from "./TerrainControlPanel"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -89,8 +90,8 @@ const PLATFORMS: SharePlatform[] = [
     name: "Bluesky",
     icon: SiBluesky,
     color: "#0085ff",
-    buildUrl: (text, pageUrl) =>
-      `https://bsky.app/intent/compose?text=${encodeURIComponent(`${text} ${pageUrl}`)}`,
+    // The text is cut so the link always fits in a post's 300 graphemes.
+    buildUrl: (text, pageUrl) => blueskyIntentUrl(text, pageUrl, { separator: "\n\n" }),
   },
   {
     id: "mastodon",

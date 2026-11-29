@@ -1,19 +1,23 @@
 // The Share dialog's "Save view" box (beta, Settings → Beta): sign in with an
 // AT Protocol account, write the current view as one record of that account,
 // get a short link; list the account's saved views, open, copy or delete
-// one; and, only on an explicit click, publish one as a Bluesky post whose
-// card is the view's own picture. Loaded on demand (React.lazy in
+// one; share one on Bluesky through the compose intent (no sign-in, no
+// permission: Bluesky's card is the site's generic preview); and, only on an
+// explicit click, publish one through the API as a post whose card is the
+// view's own picture (one more permission, asked for on that click). Loaded on demand (React.lazy in
 // ShareSection.tsx), so neither this file nor lib/view-sharing.ts is in the
 // app's first load.
 import type React from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Bookmark, Check, ExternalLink, Link, List, Loader2, LogOut, RefreshCw, Send, Trash2 } from "lucide-react"
+import { SiBluesky } from "react-icons/si"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { pushToast } from "@/components/ui/toast"
 import { track } from "@/lib/analytics"
+import { blueskyIntentUrl } from "@/lib/bluesky-intent"
 import {
   POST_MAX_GRAPHEMES, allowPosting, canPost, clearPostDraft, deleteView, graphemeLength, listViews, maskedParamKeys, pendingPostDraft, postView,
   saveView, session as readSession, signIn, signInUnavailableReason, signOut,
@@ -57,6 +61,13 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 type Draft = Omit<PostDraft, "did">
+
+/** Bluesky's composer, prefilled with the view's title and its short link. */
+function intentUrl(title: string | undefined, link: string): string {
+  return blueskyIntentUrl(title && title !== "Untitled view" ? title : "", link)
+}
+
+const PREVIEW_EXPLAINED = "Open in Bluesky shows the site's generic card and needs no sign-in. Post with preview shows this view's own picture, and asks for one more permission on its first use."
 
 /** The list of an account's saved views. `own` adds Post and Delete. */
 const ViewList: React.FC<{
@@ -118,9 +129,16 @@ const ViewList: React.FC<{
                   >
                     {copiedKey === rkey ? <Check className="h-3.5 w-3.5 text-green-600 dark:text-green-400" /> : <Link className="h-3.5 w-3.5" />}
                   </button>
+                  <a
+                    href={intentUrl(v.record.title, v.link)} target="_blank" rel="noreferrer" className={iconButton}
+                    title="Open in Bluesky: a new post with the link, the site's generic card (no sign-in needed)" aria-label={`Share ${v.record.title} on Bluesky`}
+                    onClick={() => track("actions-share", { kind: "atproto-intent" })}
+                  >
+                    <SiBluesky className="h-3.5 w-3.5" />
+                  </a>
                   {own && (
                     <>
-                      <button className={iconButton} title="Post to Bluesky… (opens an editor, posts nothing by itself)" aria-label={`Post ${v.record.title} to Bluesky`} onClick={() => onPost({ link: v.link, title: v.record.title, thumbnail: v.record.thumbnail, previewUrl: v.thumbnailUrl })}>
+                      <button className={iconButton} title="Post with preview… (the view's own picture as the card; opens an editor, posts nothing by itself)" aria-label={`Post ${v.record.title} to Bluesky with its preview`} onClick={() => onPost({ link: v.link, title: v.record.title, thumbnail: v.record.thumbnail, previewUrl: v.thumbnailUrl })}>
                         <Send className="h-3.5 w-3.5" />
                       </button>
                       <button className={iconButton} title="Delete this view" aria-label={`Delete ${v.record.title}`} onClick={() => setConfirming(rkey)}>
@@ -187,7 +205,7 @@ const PostEditor: React.FC<{ draft: Draft; onClose: () => void }> = ({ draft, on
   return (
     <div className="rounded-md border border-border bg-background/70 px-2 py-2 space-y-1.5 min-w-0">
       <div className="flex items-center justify-between gap-2 min-w-0">
-        <span className="text-[11px] font-medium truncate">Post to Bluesky</span>
+        <span className="text-[11px] font-medium truncate">Post with preview</span>
         <button onClick={close} className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer shrink-0">{posted ? "Close" : "Cancel"}</button>
       </div>
       {posted ? (
@@ -206,10 +224,13 @@ const PostEditor: React.FC<{ draft: Draft; onClose: () => void }> = ({ draft, on
               <span className="block text-[10px] text-muted-foreground truncate">The post's card{draft.thumbnail ? ", with the view's picture" : " (this view has no picture)"}</span>
             </span>
           </div>
-          {allowed === false && (
+          {allowed === false ? (
             <p className="text-[10px] text-muted-foreground break-words">
               Posting needs one more permission than saving: creating a post, nothing else of your account. Your server asks you to accept it, then this editor comes back. Nothing is posted until you press Post.
+              {" "}Or <a href={intentUrl(draft.title, draft.link)} target="_blank" rel="noreferrer" className="underline" onClick={() => track("actions-share", { kind: "atproto-intent" })}>open it in Bluesky</a> instead, with no permission and the site's generic card.
             </p>
+          ) : (
+            <p className="text-[10px] text-muted-foreground break-words">Posted from this app, the card shows this view's own picture.</p>
           )}
           <div className="flex items-center justify-between gap-2">
             <span className={`text-[10px] ${length > POST_MAX_GRAPHEMES ? "text-destructive" : "text-muted-foreground"}`}>{length} / {POST_MAX_GRAPHEMES}</span>
@@ -414,10 +435,21 @@ const SavedViewPanel: React.FC<{
               <span className="truncate text-green-600 dark:text-green-400 font-mono" title={saved.link}>{saved.link}</span>
               {copied ? <Check className="h-3.5 w-3.5 text-green-600 dark:text-green-400 shrink-0" /> : <Link className="h-3.5 w-3.5 text-green-600 dark:text-green-400 shrink-0" />}
             </button>
-            <button onClick={() => setDraft(saved)} className={`${button} shrink-0`} title="Opens an editor: nothing is posted until you press Post">
-              <Send className="h-3.5 w-3.5" />Post…
+          </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <a
+              href={intentUrl(saved.title, saved.link)} target="_blank" rel="noreferrer"
+              onClick={() => track("actions-share", { kind: "atproto-intent" })}
+              className="flex flex-1 min-w-0 items-center justify-center gap-2 rounded-md px-3 py-2 border border-[#0085ff]/50 bg-[#0085ff]/10 hover:bg-[#0085ff]/20 text-xs font-medium transition-colors duration-150 cursor-pointer"
+              title="Opens Bluesky's composer in a new tab with the title and the link: no sign-in to this app, no permission"
+            >
+              <SiBluesky className="h-3.5 w-3.5 shrink-0 text-[#0085ff]" /><span className="truncate">Open in Bluesky</span>
+            </a>
+            <button onClick={() => setDraft(saved)} className={`${button} flex-1 min-w-0`} title="Opens an editor: nothing is posted until you press Post">
+              <Send className="h-3.5 w-3.5 shrink-0" /><span className="truncate">Post with preview…</span>
             </button>
           </div>
+          <p className="text-[10px] text-muted-foreground break-words">{PREVIEW_EXPLAINED}</p>
           {saved.thumbnailError && <p className="text-[10px] text-muted-foreground break-words">Saved without its picture: {saved.thumbnailError}</p>}
         </>
       )}
