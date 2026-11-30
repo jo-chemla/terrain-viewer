@@ -143,7 +143,7 @@ test("Min. Change slider: fine under 2 m, to 15 m, round trip", () => {
   assert.ok(deadbandToSlider(0.33) > 6 && deadbandToSlider(0.33) < 7)
 })
 
-test("readable units: area in m², ha, km²; volume in m³, thousand, million m³", () => {
+test("readable units: area in m², ha, km²; volume in grouped m³, then million m³", () => {
   assert.equal(formatArea(0), "0 m²")
   assert.equal(formatArea(512.345), "512 m²")
   assert.equal(formatArea(9999), "9,999 m²")
@@ -152,10 +152,16 @@ test("readable units: area in m², ha, km²; volume in m³, thousand, million m�
   assert.equal(formatArea(999000), "99.9 ha")
   assert.equal(formatArea(1e6), "1 km²")
   assert.equal(formatArea(2.5e7), "25 km²")
-  assert.equal(formatVolume(3.456), "3.46 m³")
-  assert.equal(formatVolume(9876), "9,876 m³")
-  assert.equal(formatVolume(12345), "12.3 thousand m³")
+  assert.equal(formatVolume(0), "0 m³")
+  assert.equal(formatVolume(3.456), "3.5 m³")
+  assert.equal(formatVolume(3.2), "3.2 m³")
+  assert.equal(formatVolume(742.4), "742 m³")
+  assert.equal(formatVolume(8453), "8,450 m³")
+  assert.equal(formatVolume(113456), "113,000 m³")
+  assert.equal(formatVolume(-113456), "-113,000 m³")
+  assert.equal(formatVolume(999999), "1 million m³")
   assert.equal(formatVolume(1.2e6), "1.2 million m³")
+  assert.equal(formatVolume(1.2398e6), "1.24 million m³")
   assert.equal(formatVolume(-4.5e6), "-4.5 million m³")
   assert.equal(formatVolume(3e9), "3 billion m³")
   assert.equal(formatVolume(-0.001), "0 m³")

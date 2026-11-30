@@ -40,12 +40,12 @@ There are two ways to subtract one elevation model from another: a **difference 
 - **Cut**: the volume of negative change (the first source lower than the subtracted one).
 - **Fill**: the volume of positive change.
 - **Net**: fill minus cut.
-- **Area**: the polygon's ground area, and **With data**: the share of it where both sources have a value.
-- **Mean change**: the net volume over the area with data, m.
+- **Area**: the polygon's ground area.
+- **Mean change**: the net volume over the area where both sources have a value, m.
 
-Units follow the size: an area in m² below 1 ha (10 000 m²), then ha, then km² from 1 km²; a volume in m³ below 10 000 m³, then thousand, million or billion m³ ("1.2 million m³").
+Units follow the size: an area in m² below 1 ha (10 000 m²), then ha, then km² from 1 km²; a volume in plain m³ with digit grouping below one million, rounded to three significant digits ("8,450 m³", "113,000 m³", "3.2 m³" below 10 m³), then million or billion m³ ("1.24 million m³"), the usual earthworks notation.
 
-It is the same difference the mode draws: terrain − subtrahend (or the reverse with Invert), plus the offset, with Min. Change applied: a pixel whose difference is under it counts as no change, as it is not drawn. Changing the offset, Min. Change, Invert or either source measures again. Pixels where either source has no data are left out of every figure, and **With data** says how much of the polygon that leaves.
+It is the same difference the mode draws: terrain − subtrahend (or the reverse with Invert), plus the offset, with Min. Change applied: a pixel whose difference is under it counts as no change, as it is not drawn. Changing the offset, Min. Change, Invert or either source measures again. Pixels where either source has no data are left out of every figure.
 
 Both sources are read with the mode's own tile reader at the screen's resolution (256 px tiles one level deeper than the map's zoom, at most zoom 18), one level coarser at a time until the polygon fits in 64 tiles; zoom in on a small area and press ↻ for finer pixels. Each pixel inside the polygon (by its center) counts its own ground area: Web Mercator stretches both sides of a pixel by 1/cos(latitude), so a pixel's area is its Mercator area times cos²(latitude) at its row. ✕ removes the polygon and the result.
 

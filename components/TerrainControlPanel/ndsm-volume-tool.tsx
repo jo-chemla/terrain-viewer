@@ -133,8 +133,7 @@ export const NdsmVolumeTool: React.FC<{
     ["Fill", formatVolume(result.fillM3), "Volume of positive change: where the first source is higher"],
     ["Net", `${result.netM3 > 0 ? "+" : ""}${formatVolume(result.netM3)}`, "Fill minus cut"],
     ["Area", formatArea(result.areaM2), "Ground area of the polygon (pixels whose centers are inside it)"],
-    ["With data", `${(result.coverage * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })} %`, "Share of the area where both sources have a value; pixels without one are left out of every figure"],
-    ["Mean change", Number.isFinite(result.meanM) ? `${result.meanM > 0 ? "+" : ""}${formatAmount(result.meanM)} m` : "n/a", "Net volume over the area with data"],
+    ["Mean change", Number.isFinite(result.meanM) ? `${result.meanM > 0 ? "+" : ""}${formatAmount(result.meanM)} m` : "n/a", "Net volume over the area where both sources have a value"],
   ] : []
 
   return (

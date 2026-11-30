@@ -390,8 +390,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
             {shown?.length === 0 && <li className="text-xs text-muted-foreground">Nothing matches.</li>}
             {shown?.map((h, i) => (
               <li key={i} className="flex items-center gap-3">
-                {/* Click to enlarge (title and date under the picture). */}
-                {h.thumb && <ThumbPreview thumb={h.thumb} title={h.label} detail={h.detail} className="h-10 w-10" />}
+                {/* Click to enlarge: a large, resizable preview over the list. */}
+                {h.thumb && <ThumbPreview thumb={h.thumb} title={h.label} detail={h.detail} url={h.url} className="h-10 w-10" />}
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{h.url ? <a href={h.url} target="_blank" rel="noopener noreferrer" className="underline">{h.label}</a> : h.label}</div>
                   <div className="text-xs text-muted-foreground">{h.detail}</div>

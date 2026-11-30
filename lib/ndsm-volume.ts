@@ -175,14 +175,22 @@ export function formatArea(m2: number): string {
   return `${formatAmount(m2 / 1e6)} km²`
 }
 
-/** A volume in readable units: m³ below 10 000, then thousand, million and
- *  billion m³. */
+/** A volume in earthworks notation: plain m³ with digit grouping below one
+ *  million, rounded to 3 significant digits ("113,000 m³", "8,450 m³",
+ *  "742 m³"; below 10 m³ two, so "3.2 m³"), then "1.24 million m³" and
+ *  "billion m³". */
 export function formatVolume(m3: number): string {
   const abs = Math.abs(m3)
-  if (abs < 1e4) return `${formatAmount(m3)} m³`
-  if (abs < 1e6) return `${formatAmount(m3 / 1e3)} thousand m³`
-  if (abs < 1e9) return `${formatAmount(m3 / 1e6)} million m³`
-  return `${formatAmount(m3 / 1e9)} billion m³`
+  if (abs >= 1e9) return `${formatAmount(m3 / 1e9)} billion m³`
+  if (abs >= 1e6) {
+    // 999,999 rounds to 1,000,000 at 3 digits: it stays "1 million m³".
+    return `${formatAmount(m3 / 1e6)} million m³`
+  }
+  const digits = abs < 10 ? 2 : 3
+  const rounded = abs === 0 ? 0 : Number(m3.toPrecision(digits))
+  if (Math.abs(rounded) >= 1e6) return `${formatAmount(rounded / 1e6)} million m³`
+  const out = rounded.toLocaleString("en-US", { maximumFractionDigits: 2 })
+  return `${out === "-0" ? "0" : out} m³`
 }
 
 /** One operand, as the mode's tiles read it. */

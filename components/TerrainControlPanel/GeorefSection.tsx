@@ -14,6 +14,7 @@ import { createPortal } from "react-dom"
 import { GripHorizontal, X, ChevronDown, Maximize2, Scaling, Spline } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { ResizeCorners, useResizableBox } from "@/components/ui/resizable-box"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { v4 as uuidv4 } from "uuid"
 import * as maplibregl from "maplibre-gl"
@@ -577,39 +578,17 @@ const GeorefImagePane: React.FC<{
 // sidebar's own scrolling and clipping do not apply.
 const HEADER_H = 28
 const GeorefImageWindow: React.FC<{ title: string; aspect: number; onClose: () => void; onFit?: () => void; children: React.ReactNode }> = ({ title, aspect, onClose, onFit, children }) => {
-  const [box, setBox] = useState(() => {
+  const { box, start, onPointerMove, onPointerUp } = useResizableBox(() => {
     const w = Math.max(360, Math.round(window.innerWidth * 0.3))
     const h = Math.min(Math.round(w / aspect) + HEADER_H, Math.round(window.innerHeight * 0.8))
     return { x: Math.max(16, Math.round(window.innerWidth * 0.5 - w / 2)), y: 72, w, h }
   })
-  const dragRef = useRef<{ x: number; y: number; box: typeof box; corner: string | null } | null>(null)
-  const start = (corner: string | null) => (e: React.PointerEvent) => {
-    e.stopPropagation()
-    dragRef.current = { x: e.clientX, y: e.clientY, box, corner }
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  }
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = dragRef.current
-    if (!d) return
-    const dx = e.clientX - d.x, dy = e.clientY - d.y
-    if (!d.corner) { setBox({ ...d.box, x: Math.max(0, d.box.x + dx), y: Math.max(0, d.box.y + dy) }); return }
-    let { x, y, w, h } = d.box
-    if (d.corner.includes("e")) w = Math.max(320, d.box.w + dx)
-    if (d.corner.includes("s")) h = Math.max(200, d.box.h + dy)
-    if (d.corner.includes("w")) { w = Math.max(320, d.box.w - dx); x = d.box.x + d.box.w - w }
-    if (d.corner.includes("n")) { h = Math.max(200, d.box.h - dy); y = d.box.y + d.box.h - h }
-    setBox({ x, y, w, h })
-  }
-  const onPointerUp = () => { dragRef.current = null }
-  const corner = (c: string, cls: string) => (
-    <div className={`absolute z-10 h-3.5 w-3.5 ${cls}`} style={{ cursor: c === "nw" || c === "se" ? "nwse-resize" : "nesw-resize" }} onPointerDown={start(c)} onPointerMove={onPointerMove} onPointerUp={onPointerUp} />
-  )
   return createPortal(
     <div
       className="fixed z-[60] flex flex-col overflow-hidden rounded-md border bg-background shadow-xl"
       style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
     >
-      {corner("nw", "left-0 top-0")}{corner("ne", "right-0 top-0")}{corner("sw", "bottom-0 left-0")}{corner("se", "bottom-0 right-0")}
+      <ResizeCorners start={start} onPointerMove={onPointerMove} onPointerUp={onPointerUp} />
       <div
         className="flex shrink-0 cursor-move select-none items-center gap-2 border-b bg-muted/60 px-2 text-xs"
         style={{ height: HEADER_H }}
