@@ -4,11 +4,10 @@
 
 #### TL;DR
 
-- **[QGIS plugin 0.12.3 and 0.12.4](/docs/dev/qgis-plugin)**: the Historical mode takes several sources at once, ticked in a list with each source's timeline color, their dates in one series; the time axis zooms with the wheel and pans by drag, with counts of the dates beyond each end; an unticked source's dates leave at once, and a listing left behind stops its requests.
-- **[nDSM Minimum Change](/docs/features/ndsm-and-comparison)**: an optional threshold, 0 to 2 m, under which a difference is not drawn, to hide what is within the DEMs' own error.
-- **Composite blend modes**: the "Two dates" group is now "Composite" (Change composite bright and dark, Brightness ratio, Difference of edges), and the two views no longer stay a few pixels apart after a pan during a panel resize, or in 3D.
-- **[GEM-15 as Terrarium PMTiles](/docs/features/terrain-sources)**: the Barcelona demo of Portolan Mirrors' GEM-15 catalog on Source Cooperative is in the library, a tile at once.
-- **Raster basemaps, raster overlays, styled tooltips, mode links**: the headings of Basemaps and Overlays say what is raster; about 120 hints are the app's own tooltips rather than the browser's; the Terrain, Historical and River REM cards are links (middle-click opens a new tab); a cloud view's link asks Share publicly or Keep private; both sites now build with the Dropbox and Google Drive ids.
+- **[QGIS: several historical sources at once](/docs/dev/qgis-plugin)**, each in its color, on a zoomable time axis.
+- **[nDSM Min. Change](/docs/features/ndsm-and-comparison)**: hide differences below the DEMs' own error.
+- **[GEM-15 as Terrarium PMTiles](/docs/features/terrain-sources)**: the Barcelona demo from Source Cooperative, instant tiles.
+- **[Slide decks inside the docs](/docs/features/slide-decks)**: each deck embedded, playable full screen.
 
 #### Details
 
