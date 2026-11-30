@@ -113,3 +113,21 @@ test("a KML or a GPX file: recognized by its extension or its first tag, convert
   const big = (async () => ({ ok: true, status: 200, headers: { get: () => "25000000" }, text: async () => kml })) as unknown as typeof fetch
   await assert.rejects(detectVectorSource("https://example.com/big.kml", { fetcher: big, xml }), /capped at 10 MB/)
 })
+
+test("CityJSON: a tile template, a file with its CRS, a file without one refused", async () => {
+  const t = await detectVectorSource("https://example.com/tiles/building/{z}/{x}/{y}.cityjson")
+  assert.equal(t.entry.type, "cityjson")
+  assert.equal(t.entry.crs, 3857)
+  assert.equal(t.entry.heightField, "height")
+  const { readFileSync } = await import("node:fs")
+  const bag = readFileSync("lib/fixtures/cityjson/3dbag-tile.json", "utf8")
+  const f = await detectVectorSource("https://example.com/9-756-40.city.json", { fetcher: json(bag) })
+  assert.equal(f.entry.type, "cityjson")
+  assert.equal(f.entry.crs, undefined)
+  assert.match(f.label, /2 buildings, \d+ roof parts, EPSG:28992/)
+  // Recognized by its content behind an address without the extension.
+  const g = await detectVectorSource("https://example.com/api/buildings", { fetcher: json(bag) })
+  assert.equal(g.entry.type, "cityjson")
+  const urbs = readFileSync("lib/fixtures/cityjson/urbs-lyon-z16.json", "utf8")
+  await assert.rejects(detectVectorSource("https://example.com/a.city.json", { fetcher: json(urbs) }), /states no coordinate reference system/)
+})

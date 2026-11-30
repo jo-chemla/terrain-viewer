@@ -1,7 +1,7 @@
 ---
 title: Building Footprints and Vector Overlays
 sidebarTitle: Vector Overlays
-description: "Open building footprints (Overture, VIDA, OpenStreetMap), heritage sites and monuments (Heritage Watch AI's OpenStreetMap and Wikidata exports, UNESCO), land use and land cover (Overture, IGN OCS GE) and your own PMTiles, TileJSON, style, GeoJSON, KML or GPX over any terrain or basemap, flat or in 3D, per view in a split. Click a feature for its card."
+description: "Open building footprints (Overture, VIDA, OpenStreetMap), heritage sites and monuments (Heritage Watch AI's OpenStreetMap and Wikidata exports, UNESCO), land use and land cover (Overture, IGN OCS GE), LoD2 buildings with their roofs (3DBAG, CityJSON) and your own PMTiles, TileJSON, style, GeoJSON, KML, GPX or CityJSON over any terrain or basemap, flat or in 3D, per view in a split. Click a feature for its card."
 ---
 
 <OpenInApp href="/?zoom=15.2&lat=45.7578&lng=4.8320&vectorOverlayIds=overture-buildings">Overture's buildings over Lyon</OpenInApp>
@@ -33,6 +33,20 @@ Six sources are listed until you choose otherwise: the three building sources, t
 Colored by origin, a publisher has the same color on every source: OpenStreetMap green, Google blue, Microsoft orange-red, Esri purple. Microsoft's Global ML Building Footprints have no entry of their own: they are published as files per region, not as tiles, and both Overture and VIDA already carry them.
 
 Overture publishes a new archive every month and removes the old ones after about 60 days. The app asks Overture's catalog for the current release when the overlay is switched on, so a link never names a release.
+
+## LoD2 buildings with their roofs (CityJSON)
+
+<OpenInApp href="/?zoom=16.5&lat=52.3728&lng=4.8952&pitch=60&vectorOverlayIds=3dbag-lod22">3DBAG over the center of Amsterdam</OpenInApp>
+
+**3DBAG LoD2.2 buildings with roofs (Netherlands)** draws every building of the Netherlands with the shape of its roof, as [3DBAG](https://3dbag.nl/) reconstructs it with [roofer](https://github.com/3DBAG/roofer) from the AHN LiDAR and the BAG footprints. CC BY 4.0, by the 3D geoinformation group of TU Delft and 3DGI.
+
+3DBAG publishes its buildings as CityJSON tiles listed in a tile index (`tile_index.fgb`, 3.3 MB, read once). From zoom 15 the app fetches the six tiles nearest the center of the view (one to a few megabytes each, all levels of detail), keeps the finest (LoD2.2), and turns each **roof surface** into a polygon seen from above, raised from the ground to the height of that surface. Extruded together, the roof parts tile the footprint and stand as the building: a flat roof is exact, a sloped face becomes a step at its mean height. The heights are measured from the building's own ground surface, so the buildings stand on whatever terrain is shown, at any exaggeration, in Mercator and on the globe, and the vertical datum of the file (NAP here) does not matter. A click on a roof part gives its height, slope, the direction it faces, the roof type and the year of construction.
+
+The source is drawn in 3D whatever the shared Footprints / 3D choice (which is about footprints); its own settings can set it flat, which shows the roof faces colored, from above. The building shadows do not read it yet: they read vector tiles.
+
+**Your own CityJSON**: **Add vector** takes a `.city.json` or `.city.jsonl` file (CityJSON 1.0 to 2.0, or CityJSONSeq, as roofer writes it; 200 MB at most, read whole) or a `{z}/{x}/{y}.cityjson` tile template. The file must state its coordinate reference system (`metadata.referenceSystem`); EPSG:28992 (RD New), 2154 (Lambert-93), 3857 and 4326 are known to the app, any other code is looked up on epsg.io. A template's tiles are read at zoom 16 from zoom 15, the twelve nearest the center, their coordinates taken as Web Mercator unless a tile states its CRS.
+
+**Why not 3D Tiles.** 3DBAG also publishes its LoD2.2 as 3D Tiles 1.1 (glTF tiles compressed with meshopt, open to every site), which would draw the true sloped roofs with levels of detail. MapLibre has no 3D Tiles renderer: drawing them takes deck.gl's `Tile3DLayer` in an interleaved overlay (or three.js with 3d-tiles-renderer), a dependency of several hundred kilobytes loaded on demand, with the tiles' ellipsoidal heights brought down to the terrain by the geoid's height (about 43 m in the Netherlands). It is the next step. IGN's [Bâtiments 3D](https://batiment3d.ign.fr/) demonstrator serves France's LoD2 buildings as 3D Tiles too, but to its own site only (no CORS for others) and with no licence stated yet.
 
 ## Heritage sites and monuments
 
@@ -151,6 +165,7 @@ Building footprints draw from zoom 11. In a dense city an Overture tile weighs a
 | A **MapLibre style** (JSON with `sources` and `layers`; its sources may be PMTiles) | The style | With the style's own layers and colors; only the opacity is yours |
 | A **GeoJSON** file, 10 MB at most | The whole file | Polygons, lines and points, in one color |
 | A **KML** or **GPX** file, 10 MB at most | The whole file, converted to GeoJSON in your browser | The same |
+| A **CityJSON** or **CityJSONSeq** file (`.city.json`, `.city.jsonl`), 200 MB at most, or a `{z}/{x}/{y}.cityjson` tile template | The buildings, their CRS; converted to roof parts in your browser | In 3D, roof part by roof part ([LoD2 buildings](#lod2-buildings-with-their-roofs-cityjson)) |
 
 A GeoJSON, KML or GPX file is loaded whole rather than as tiles, which is why it is capped: past a few megabytes, make vector tiles of it (tippecanoe writes PMTiles). KML and GPX go through the reader the [drawing tools](/features/tools) import with, which keeps the geometry and the properties and ignores a KML's own styling; to edit the shapes, import the file there instead.
 
@@ -172,7 +187,7 @@ Each overlay that is switched on adds its short credit to the map's attribution 
 
 | Parameter | Value |
 |---|---|
-| `vectorOverlayIds` | The overlays of view A (and of every view without per-view basemaps), comma-separated: `overture-buildings`, `vida-open-buildings`, `osm-buildings-openfreemap`, `osm-liberty-lines-labels`, `hwai-heritage-osm`, `hwai-heritage-wikidata`, `hwai-heritage-osm-condition`, `hwai-heritage-inventories`, `unesco-world-heritage`, `unesco-world-heritage-components`, `overture-land-cover`, `overture-land-use`, `ign-ocsge-couverture`, `ign-ocsge-usage` |
+| `vectorOverlayIds` | The overlays of view A (and of every view without per-view basemaps), comma-separated: `overture-buildings`, `vida-open-buildings`, `osm-buildings-openfreemap`, `3dbag-lod22`, `osm-liberty-lines-labels`, `hwai-heritage-osm`, `hwai-heritage-wikidata`, `hwai-heritage-osm-condition`, `hwai-heritage-inventories`, `unesco-world-heritage`, `unesco-world-heritage-components`, `overture-land-cover`, `overture-land-use`, `ign-ocsge-couverture`, `ign-ocsge-usage` |
 | `vectorOverlayIdsB` … `vectorOverlayIdsH` | The overlays of the other views |
 | `openLibrary=vector` | Opens the Library on its Vector tab |
 
@@ -187,5 +202,6 @@ The [building shadows](/features/sun-position#building-shadows) read one source 
 - A blend mode per overlay: it needs MapLibre's layer blending, which the app does not use yet.
 - A building source per view for the shadows.
 - The tile service and the QGIS plugin do not draw them yet.
+- 3D Tiles (3DBAG's LoD2.2 with its true sloped roofs) and point clouds (IGN's LiDAR HD COPC tiles, which data.geopf.fr serves to every site with range requests): both need a WebGL renderer beside MapLibre's (deck.gl), loaded on demand.
 
 For developers: the entries and the schema are described in [Source schema](/dev/source-schema#vector-overlays), the slot in [Layer order](/dev/layer-order).

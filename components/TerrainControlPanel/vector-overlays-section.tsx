@@ -169,13 +169,15 @@ const AddVectorSourceDialog: React.FC<{ open: boolean; onOpenChange: (open: bool
       setError(e instanceof Error ? e.message : "The address could not be read.")
     } finally { setBusy(false) }
   }
-  const isStyle = found?.entry.type === "style" || found?.entry.type === "geojson"
+  const isStyle = found?.entry.type === "style" || found?.entry.type === "geojson" || found?.entry.type === "cityjson"
   const layerNames = found ? (found.layers.length ? picked : typed.split(",").map((t) => t.trim()).filter(Boolean)) : []
   const canAdd = !!found && (isStyle || layerNames.length > 0) && !taken(found.entry.id)
   const save = () => {
     if (!found || !canAdd) return
     const chosen = found.layers.filter((l) => layerNames.includes(l.id))
-    const { heightField: _h, minHeightField: _m, floorsField: _f, ...rest } = found.entry
+    // A CityJSON source's height is its own (the roof parts'), not a field found in layers.
+    const { heightField: _h, minHeightField: _m, floorsField: _f, ...stripped } = found.entry
+    const rest = found.entry.type === "cityjson" ? found.entry : stripped
     onAdd({ ...rest, name: name.trim() || found.entry.name, ...(isStyle ? {} : { sourceLayers: layerNames, ...heightFieldsOf(chosen) }) })
     reset(); onOpenChange(false)
   }
@@ -185,7 +187,7 @@ const AddVectorSourceDialog: React.FC<{ open: boolean; onOpenChange: (open: bool
         <DialogHeader>
           <DialogTitle>Add a vector source</DialogTitle>
           <DialogDescription>
-            The address of a PMTiles archive of vector tiles, a TileJSON, a {"{z}/{x}/{y}"} vector tile template, a MapLibre style (drawn with its own layers; its sources may be PMTiles), or a GeoJSON, KML or GPX file of 10 MB at most. The host must allow requests from other sites (CORS).
+            The address of a PMTiles archive of vector tiles, a TileJSON, a {"{z}/{x}/{y}"} vector tile template, a MapLibre style (drawn with its own layers; its sources may be PMTiles), a GeoJSON, KML or GPX file of 10 MB at most, or CityJSON buildings (a .city.json or .city.jsonl file, or a {"{z}/{x}/{y}"}.cityjson tile template). The host must allow requests from other sites (CORS).
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 min-w-0">

@@ -28,7 +28,7 @@ import { LibraryTabBar, libraryMatchCount } from "./sample-sources-modal"
 import { Tip } from "@/components/ui/tooltip"
 
 /** What a row says its tiles are. */
-const TRANSPORT: Record<VectorSourceEntry["type"], string> = { pmtiles: "pmtiles", mvt: "mvt", tilejson: "tilejson", style: "style", geojson: "geojson" }
+const TRANSPORT: Record<VectorSourceEntry["type"], string> = { pmtiles: "pmtiles", mvt: "mvt", tilejson: "tilejson", style: "style", geojson: "geojson", cityjson: "cityjson" }
 
 /** Moves a map to a source: its bounds, else the place it names as a sample. */
 export function zoomToVectorSource(map: MapRef | null | undefined, entry: VectorSourceEntry): boolean {

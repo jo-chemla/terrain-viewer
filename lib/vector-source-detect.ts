@@ -93,6 +93,30 @@ export function xmlVectorFormat(url: string, text: string): "kml" | "gpx" | null
   return null
 }
 
+/** CityJSON and CityJSONSeq by their address: .city.json, .cityjson,
+ *  .city.jsonl, .jsonl (gzipped or not). */
+const CITYJSON_EXT = /\.(city\.json|cityjson|city\.jsonl|jsonl)(\.gz)?($|[?#])/i
+export const CITYJSON_MAX_BYTES = 200e6
+
+const cityJsonEntry = (url: string, crs?: number): VectorSourceEntry => clean({
+  ...base(url, "cityjson"), geometries: undefined, heightField: "height", outline: false, crs,
+})
+
+/** A CityJSON or CityJSONSeq file: its buildings counted, its CRS read. */
+// The converter is imported on demand: it stays out of the main chunk.
+async function detectCityJson(url: string, text: string): Promise<DetectedVectorSource> {
+  const { cityJsonCrs, cityJsonToGeoJSON, mercatorToLonLat, parseCityJsonText } = await import("./cityjson")
+  let parsed: ReturnType<typeof parseCityJsonText>
+  try { parsed = parseCityJsonText(text) } catch (e) { throw new Error(`This file could not be read as CityJSON: ${e instanceof Error ? e.message : "not valid JSON"}.`) }
+  const crs = cityJsonCrs(parsed.header)
+  if (!crs) throw new Error("This CityJSON file states no coordinate reference system (metadata.referenceSystem, e.g. \"https://www.opengis.net/def/crs/EPSG/0/2154\"): add one to the file.")
+  const buildings = parsed.docs.reduce((n, d) => n + Object.values(d.CityObjects ?? {}).filter((o) => !o.parents?.length).length, 0)
+  // Roof parts counted without projecting: only how many there are matters.
+  const parts = cityJsonToGeoJSON(parsed, mercatorToLonLat, { attributes: "none" }).features.length
+  if (!parts) throw new Error("This CityJSON file holds no building with a roof or an upper surface (LoD1 or finer).")
+  return { entry: cityJsonEntry(url), layers: [], label: `CityJSON file, ${buildings} building${buildings === 1 ? "" : "s"}, ${parts} roof parts, EPSG:${crs}`, note: "Converted to roof parts in your browser and read whole, not as tiles; drawn in 3D." }
+}
+
 /** A reader of a PMTiles archive's header and metadata (the pmtiles package
  *  by default; a test passes its own). */
 export type PmtilesProbe = (url: string) => Promise<{ header: { tileType: number; minZoom: number; maxZoom: number; minLon: number; minLat: number; maxLon: number; maxLat: number }; metadata: unknown }>
@@ -130,6 +154,13 @@ export async function detectVectorSource(raw: string, opts: { fetcher?: typeof f
     return { entry, layers, label: "PMTiles archive of vector tiles", note: layers.length ? undefined : "The archive lists no layers: type their names." }
   }
 
+  if (/\{z\}/.test(url) && CITYJSON_EXT.test(url)) {
+    // Tiles of buildings in CityJSON (Urbs's roofer tiles): a tile scheme on
+    // the Web Mercator grid, so their coordinates are taken as Web Mercator
+    // unless a tile states its own CRS.
+    return { entry: cityJsonEntry(url, 3857), layers: [], label: "CityJSON tile template (LoD2 buildings)", note: "Tiles read at zoom 16 from zoom 15, the twelve nearest the center of the view; coordinates taken as Web Mercator (EPSG:3857) unless a tile states its CRS." }
+  }
+
   if (/\{z\}/.test(url)) {
     return { entry: base(url, "mvt"), layers: [], label: "Vector tile template", note: "A template does not say which layers its tiles hold: type their names." }
   }
@@ -139,6 +170,12 @@ export async function detectVectorSource(raw: string, opts: { fetcher?: typeof f
   // A GeoJSON file is loaded whole, so it is capped (the header when the
   // host states it, the text otherwise).
   const declared = Number(res.headers?.get?.("content-length") ?? 0)
+  // A CityJSON file of a whole district is larger: it is converted to roof
+  // parts, much lighter than the file, before the map holds it.
+  if (CITYJSON_EXT.test(url)) {
+    if (declared > CITYJSON_MAX_BYTES) throw new Error(`This file is ${Math.round(declared / 1e6)} MB: a CityJSON source is read whole and capped at ${CITYJSON_MAX_BYTES / 1e6} MB. Split it into tiles.`)
+    return detectCityJson(url, await res.text())
+  }
   const tooBig = (bytes: number) => new Error(`This file is ${Math.round(bytes / 1e6)} MB: a GeoJSON, KML or GPX source is loaded whole and capped at ${GEOJSON_MAX_BYTES / 1e6} MB. Make vector tiles of it (tippecanoe to PMTiles) instead.`)
   if (declared > GEOJSON_MAX_BYTES) throw tooBig(declared)
   const text = await res.text()
@@ -155,9 +192,13 @@ export async function detectVectorSource(raw: string, opts: { fetcher?: typeof f
     return { entry: clean({ ...base(url, "geojson"), format: xml, ...heightFieldsOf([{ id: "data", fields }]) }), layers: [], label: `${xml.toUpperCase()} file, ${features.length} feature${features.length === 1 ? "" : "s"}`, note: "Converted to GeoJSON in your browser and read whole, not as tiles: fine up to a few megabytes." }
   }
 
+  // CityJSONSeq: a first line that is a CityJSON header (not JSON as a whole).
+  if (/^\s*\{[^\n]*"type"\s*:\s*"CityJSON"[^\n]*\}\s*\n/.test(text)) return detectCityJson(url, text)
+
   let json: Record<string, unknown>
   try { json = JSON.parse(text) } catch { throw new Error("The address is neither a PMTiles archive, a tile template, JSON (a TileJSON, a MapLibre style, GeoJSON) nor a KML or GPX file.") }
 
+  if (json.type === "CityJSON" || json.type === "CityJSONFeature") return detectCityJson(url, text)
   if (json.type === "FeatureCollection" || json.type === "Feature") {
     const features = (json.type === "Feature" ? [json] : Array.isArray(json.features) ? json.features : []) as { properties?: Record<string, unknown> | null }[]
     const fields = [...new Set(features.slice(0, 200).flatMap((f) => Object.keys(f?.properties ?? {})))]
