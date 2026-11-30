@@ -64,6 +64,10 @@ The app and the docs report to one Umami Cloud website, pageviews on the path on
 3. **Sitemaps**: submit `https://terrain-viewer.iconem.com/sitemap.xml`.
 4. **URL inspection**: request indexing of `/` and `/docs/`.
 
+### Docs page titles
+
+Google writes its own title for a result when the page's is short and generic or its description reads as a list (seen 2026-11-30 on the QGIS plugins page, titled "QGIS Plugins" over a 1,000-character description that had grown a version history). A docs page gets a `title` that says what is on it in about 60 characters, the names people search for first, and a `sidebarTitle` for the short name the sidebar shows (`docs/src/lib/source.ts`); its `description` stays one or two sentences, about 160 characters, with release notes in the page and the changelog. After a fix, **URL inspection** on the page, then **Request indexing**: the new title shows within days.
+
 ### First read, 2026-10-09 (Sept 9 to Oct 7)
 
 Google: 70 clicks on 1,035 impressions, average position 7.6. The home page takes 50 clicks (129 impressions, 39 % CTR, position 3); the sun-position estimator 14 clicks on 159 impressions (position 11.6); every docs page under 2 clicks. By query: "terrain viewer" 30 clicks on 43 impressions at position 1.6, "analemma calculator" 8 on 35 at 6.5, then single impressions on long-tail terms (heightmap viewer, esri imagery wayback, ndsm, lerc, mapterhorn). Two MapTiler Wayback URL queries gave 23 impressions and no click. Desktop 852 impressions, mobile 172 with twice the CTR. Countries: the USA 344 impressions but 5 clicks; Canada, Argentina, Turkey, Spain, the UK and the Netherlands 4 to 7 clicks each. The sitemap was last read on 2026-10-08 with no error. Reading: the site ranks for its own name and for the sun tool; the feature pages get impressions at positions 5 to 8 and almost no clicks, so their titles and descriptions are what to work on next.

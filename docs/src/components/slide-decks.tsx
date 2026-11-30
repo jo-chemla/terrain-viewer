@@ -1,16 +1,18 @@
 "use client";
 
 // The slide decks published beside the docs (/docs/slides/, built by
-// slides/scripts/publish.mjs in the deploy): a table of the decks with their
-// live and PDF links, and every PDF on the page in a fold whose viewer is
-// only mounted once opened (an iframe in a closed <details> still loads,
-// and the five PDFs weigh about 90 MB).
+// slides/scripts/publish.mjs in the deploy): each deck embedded live in the
+// page (SlideDeckEmbed, an iframe of the published deck, lazy so only the
+// decks scrolled to load), a table of the decks with their live and PDF
+// links, and every PDF in a fold whose viewer is only mounted once opened
+// (an iframe in a closed <details> still loads, and the five PDFs weigh
+// about 90 MB).
 //
 // The links are plain anchors, not Next links: /docs/slides/ is a separate
 // static site, so Next must not prefetch or route it. They are relative to
 // this page (/docs/features/slide-decks/), which keeps the /docs base path out of
 // them (a "/docs/..." href would get the base path a second time).
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const SLIDES = "../../slides/";
 // In development the decks are live in open-slide's editor (pnpm slides,
@@ -80,4 +82,44 @@ export function SlideDecksPdfs() {
 
 export function SlidesLink({ path = "", children }: { path?: string; children: React.ReactNode }) {
   return <a className={linkClass} href={`${SLIDES}${path}`}>{children}</a>;
+}
+
+// One deck, live in the page at 16:9: the published deck itself in an
+// iframe (same origin, so its keys work once it has focus: click it, then
+// the arrows; F asks for full screen from inside, which allow="fullscreen"
+// permits). loading="lazy": a deck below the fold loads only when scrolled
+// near. Under it, full screen for the frame, the deck alone (where P opens
+// the presenter window) and the PDF.
+export function SlideDeckEmbed({ id }: { id: string }) {
+  const d = DECKS.find((x) => x.id === id);
+  const frame = useRef<HTMLIFrameElement>(null);
+  if (!d) return null;
+  const deck = `${SLIDES}s/${d.id}/`;
+  const fullscreen = () => {
+    const f = frame.current;
+    if (!f) return;
+    f.requestFullscreen?.().then(() => f.focus()).catch(() => window.open(deck, "_blank"));
+  };
+  return (
+    <div className="not-prose my-4">
+      <div className="relative w-full overflow-hidden rounded-lg border bg-black" style={{ aspectRatio: "16 / 9" }}>
+        <iframe
+          ref={frame}
+          src={deck}
+          title={`${d.title} deck`}
+          loading="lazy"
+          allow="fullscreen"
+          allowFullScreen
+          className="absolute inset-0 h-full w-full border-0"
+        />
+      </div>
+      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-fd-muted-foreground">
+        <span>{d.pages} pages · click the deck, then the arrows; Present plays it full screen</span>
+        <button type="button" className={`${linkClass} text-fd-foreground`} onClick={fullscreen}>full screen</button>
+        <a className={`${linkClass} text-fd-foreground`} href={deck}>open alone</a>
+        <a className={`${linkClass} text-fd-foreground`} href={`${SLIDES}pdf/${d.id}.pdf`}>PDF</a>
+        {EDITOR && <a className={`${linkClass} text-fd-foreground`} href={`${EDITOR}s/${d.id}/`} title="open-slide's editor on port 3200 (pnpm slides): comments, inspector, inline edits">edit</a>}
+      </p>
+    </div>
+  );
 }
