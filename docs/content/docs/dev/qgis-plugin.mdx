@@ -252,7 +252,7 @@ What 0.12.4 does:
 - **A 60 s timeout** for the metadata queries (the app's): an answer at 45 s was cut at 40 s and asked again.
 - **A listing's answers are shown only while it is the one asked for** (its place and its sources); and the dates of a source unticked go at once (above).
 
-What it cannot do: make Esri's service answer faster. A place seen before is listed from what was kept (0.9 s); a new place costs what Esri takes.
+What it cannot do: make Esri's service answer faster. A place seen before is listed from what was kept (0.9 s); a new place costs what Esri takes. Timed on 2026-11-30 (two listings replaced after 5 s each, as two pans, then a third at the Louvre timed to its end, plain Python): 99 s and 158 s with 0.12.3's code, 130 s with 0.12.4's; Esri's variance from one run to the next is larger than the difference, so the gain is in what is no longer sent (the replaced listings' queries, cut), not in a measured time.
 
 #### The time axis zooms
 
