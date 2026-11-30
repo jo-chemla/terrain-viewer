@@ -1,32 +1,32 @@
 {
-  "release": "qgis-plugins-2026-11-28",
-  "base": "https://github.com/Iconem/terrain-viewer/releases/download/qgis-plugins-2026-11-28",
+  "release": "qgis-plugins-2026-11-30",
+  "base": "https://github.com/Iconem/terrain-viewer/releases/download/qgis-plugins-2026-11-30",
   "node": "22.22.3",
   "assets": {
     "windows-x64": {
       "file": "terrain-viewer-tile-service-windows-x64.zip",
-      "sha256": "c12847c9b449956dcf603909c12b38c486534ca18e9bb2dc3b0dd5231550b10a",
-      "size": 52299223
+      "sha256": "6d6f7ce66b361075bf118f5ad58102e34fe1e383a1af2cf9833d347dc4a2d3a1",
+      "size": 52314392
     },
     "macos-arm64": {
       "file": "terrain-viewer-tile-service-macos-arm64.zip",
-      "sha256": "c5d916f2108d6c4176263b8c2407bb76eae4d335a867de614af15e0f603044a8",
-      "size": 55913600
+      "sha256": "dd1a1b68d081acf463c12d663d3c42b16366d7154193e90a4d1e39425ed06528",
+      "size": 55928813
     },
     "macos-x64": {
       "file": "terrain-viewer-tile-service-macos-x64.zip",
-      "sha256": "e3fadd276c11f5347ab0a6162ce2ffa62dbf2bd479bca317ffe6edc4bfb94f8c",
-      "size": 57876905
+      "sha256": "a43d9d6c6a1516c9d2cc274a050dfa4cabedd1d31b31420ffc023a91fccf9749",
+      "size": 57892119
     },
     "linux-x64": {
       "file": "terrain-viewer-tile-service-linux-x64.zip",
-      "sha256": "faff32a429d84666c3a64c55f0e34cb1a1d62c5e25c4f9450771fa0bdb36e139",
-      "size": 62888896
+      "sha256": "36272d93ec27b42c0b4990cf882cf970e7108732af0e6220c1b78bf180a709c2",
+      "size": 62904111
     },
     "linux-arm64": {
       "file": "terrain-viewer-tile-service-linux-arm64.zip",
-      "sha256": "71107599df518833bb43a9582ed78cbe954f03c81044ef05f19aadfbace60942",
-      "size": 62814690
+      "sha256": "aa53318911a775182c4db9a5f69a0b992605b0de4c59026c16c2018e499e2e5b",
+      "size": 62829907
     }
   }
 }
