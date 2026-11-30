@@ -15,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Maximize2 } from "lucide-react"
+import { ThumbPreview } from "./ThumbPreview"
 import { coverageInViewAtom, overlapStats, overlapLabel, byOverlap, coverageSourcePrefix, type OverlapStats, type CoverageInViewItem, type ViewBbox } from "@/lib/coverage-in-view"
 import { activeExtentIdsAtom } from "@/lib/settings-atoms"
 import { catalogFootprintsAtom } from "@/lib/timeline-catalogs"
@@ -389,8 +390,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
             {shown?.length === 0 && <li className="text-xs text-muted-foreground">Nothing matches.</li>}
             {shown?.map((h, i) => (
               <li key={i} className="flex items-center gap-3">
-                {/* Lazy: only the rows scrolled into the list fetch their picture. */}
-                {h.thumb && <img src={h.thumb} alt="" loading="lazy" decoding="async" className="h-10 w-10 shrink-0 rounded border object-contain bg-muted" onError={(e) => { e.currentTarget.style.display = "none" }} />}
+                {/* Click to enlarge (title and date under the picture). */}
+                {h.thumb && <ThumbPreview thumb={h.thumb} title={h.label} detail={h.detail} className="h-10 w-10" />}
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{h.url ? <a href={h.url} target="_blank" rel="noopener noreferrer" className="underline">{h.label}</a> : h.label}</div>
                   <div className="text-xs text-muted-foreground">{h.detail}</div>

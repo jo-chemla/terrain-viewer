@@ -105,6 +105,57 @@ export function vectorLibraryMatchCount(query: string): number {
   return searchLibrary(VECTOR_LIBRARY, vectorSearchText, query.trim().toLowerCase()).length
 }
 
+/** The rows of a tab a filter keeps (names, for the cross-library hint). */
+function tabMatches(tab: LibraryTabKey, q: string): readonly { name: string }[] {
+  return tab === "vector" ? searchLibrary(VECTOR_LIBRARY, vectorSearchText, q) : searchLibrary(LIBRARY_ROWS[tab], rowText, q)
+}
+
+/** The hint over a library's list when a search finds few rows there and
+ *  some in another tab: "3dbag" typed in the Basemap library is a vector
+ *  source, "swissalti" in the Basemap one a terrain dataset. One button per
+ *  tab with matches, naming the entry when there are one or two; the search
+ *  carries over (libraryQueryAtom), so the other tab opens on those rows with
+ *  their Add buttons. The same in the three lists. */
+export function CrossLibraryHint({ active, query, matchCount, terrainTab = true, emptyNote = false }: { active: LibraryTabKey; query: string; matchCount: number; terrainTab?: boolean
+  /** Say "No … match" even when no other tab has matches either. */
+  emptyNote?: boolean }) {
+  const switchTab = useLibraryTabSwitch()
+  const q = query.trim().toLowerCase()
+  const others = useMemo(() => {
+    if (!q || matchCount > FEW_MATCHES) return []
+    return (["terrain", "basemap", "vector"] as const)
+      .filter((k) => k !== active && (terrainTab || k !== "terrain"))
+      .map((k) => ({ tab: k, rows: tabMatches(k, q) }))
+      .filter((o) => o.rows.length > 0)
+  }, [q, matchCount, active, terrainTab])
+  if (!others.length) {
+    return emptyNote && q && matchCount === 0
+      ? <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground break-words">No {LIBRARY_TAB[active].plural} match “{query.trim()}”.</p>
+      : null
+  }
+  const named = (o: (typeof others)[number]) => (o.rows.length <= 2 ? o.rows.map((r) => `“${r.name}”`).join(" and ") : null)
+  return (
+    <div className="space-y-1.5 rounded-md border border-dashed px-3 py-2 text-sm min-w-0">
+      <div className="min-w-0 break-words text-muted-foreground">
+        {matchCount === 0 ? `No ${LIBRARY_TAB[active].plural} match “${query.trim()}”.` : `Only ${matchCount} here.`}
+      </div>
+      {others.map((o) => {
+        const names = named(o)
+        return (
+          <div key={o.tab} className="flex items-center gap-2 flex-wrap min-w-0">
+            <span className="min-w-0 flex-1 break-words text-xs text-muted-foreground">
+              {names ? `${names} ${o.rows.length === 1 ? "is" : "are"} in the ${LIBRARY_TAB[o.tab].label} library (${LIBRARY_TAB[o.tab].plural}).` : `${o.rows.length} ${LIBRARY_TAB[o.tab].plural} match.`}
+            </span>
+            <Button size="sm" variant="secondary" className="cursor-pointer h-8 ml-auto" onClick={() => switchTab(o.tab)}>
+              {o.rows.length} {o.rows.length === 1 ? "match" : "matches"} in {LIBRARY_TAB[o.tab].button} <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /** A hook: go to a tab of the Library dialog. One library is open at a time;
  *  a tile library's list lives in its sidebar section, which is unfolded so
  *  the list is mounted. */
@@ -352,8 +403,6 @@ export function SampleSourcesModal<T extends SampleLike>({
   const otherKind: LibraryKind = kind === "terrain" ? "basemap" : "terrain"
   // The tabs: Terrain (where the sidebar has that section), Basemap, Vector.
   const showTabs = !!stacTarget
-  const switchLibrary = useLibraryTabSwitch()
-  const switchTab = (to: LibraryKind) => { if (to !== kind) switchLibrary(to) }
   const vectorOpen = useAtomValue(vectorLibraryOpenAtom)
   // Where this list shows: in the shared dialog, while this library is the
   // open one, and still after a close (the dialog fades out with its content)
@@ -706,16 +755,7 @@ export function SampleSourcesModal<T extends SampleLike>({
         </div>
         )}
         <div className="overflow-y-auto pr-1 -mr-1 space-y-4">
-          {showTabs && q && matchCount <= FEW_MATCHES && otherCount > 0 && (
-            <div className="flex items-center gap-2 flex-wrap rounded-md border border-dashed px-3 py-2 text-sm min-w-0">
-              <span className="min-w-0 break-words text-muted-foreground">
-                {matchCount === 0 ? `No ${LIBRARY_TAB[kind].plural} match “${query.trim()}”.` : `Only ${matchCount} here.`}
-              </span>
-              <Button size="sm" variant="secondary" className="cursor-pointer h-8 ml-auto" onClick={() => switchTab(otherKind)}>
-                {otherCount} {otherCount === 1 ? "match" : "matches"} in {LIBRARY_TAB[otherKind].button} <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          )}
+          {showTabs && <CrossLibraryHint active={kind} query={query} matchCount={matchCount} terrainTab={terrainTabAvailable} />}
           {compareToMapterhorn
             ? TIERS.map((tier) => {
                 const rows = Object.values(grouped[tier.key]).flat()

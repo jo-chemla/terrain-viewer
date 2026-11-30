@@ -164,3 +164,9 @@ export function commonsDate(extmetadata: Record<string, { value?: unknown }> | u
 /** A 256-px rendition of an IIIF image (Image API 2 and 3 both read `!w,h`). */
 export const iiifThumbUrl = (imageServiceId: string, size = 256): string =>
   `${imageServiceId.replace(/\/info\.json$/, "").replace(/\/+$/, "")}/full/!${size},${size}/0/default.jpg`
+
+/** A larger rendition of a thumbnail for a preview: an IIIF `/full/!w,h/`
+ *  or `/full/w,/` request asks for `size` pixels instead; any other URL
+ *  (a STAC thumbnail, an ArcGIS item picture) is returned as it is. */
+export const largerThumbUrl = (thumb: string, size = 1024): string =>
+  thumb.replace(/\/full\/!?\d*,\d*\/(\d+)\/(default|native|color|gray)\.(jpg|png|webp)$/, `/full/!${size},${size}/$1/$2.$3`)

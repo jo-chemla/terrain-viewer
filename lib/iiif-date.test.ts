@@ -5,7 +5,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import recorded from "./fixtures/iiif-manifest-dates.json"
-import { commonsDate, derivedManifestUrl, formatItemDate, iiifManifestDate, iiifManifestTitle, iiifThumbUrl, parseYearText, titleYear } from "./iiif-date"
+import { commonsDate, derivedManifestUrl, formatItemDate, iiifManifestDate, iiifManifestTitle, iiifThumbUrl, largerThumbUrl, parseYearText, titleYear } from "./iiif-date"
 
 const M = recorded as Record<string, any>
 
@@ -69,6 +69,9 @@ test("manifests derived from the image service, thumbnails", () => {
   assert.equal(derivedManifestUrl("https://cdm21033.contentdm.oclc.org/iiif/2/krt:2808"), "https://cdm21033.contentdm.oclc.org/iiif/2/krt:2808/manifest.json")
   assert.equal(derivedManifestUrl("https://iiif.geohistoricaldata.org/iiif/3/BHVP_A0616.jpg"), undefined)
   assert.equal(iiifThumbUrl("https://www.davidrumsey.com/luna/servlet/iiif/RUMSEY~8~1~241649~5512689/info.json"), "https://www.davidrumsey.com/luna/servlet/iiif/RUMSEY~8~1~241649~5512689/full/!256,256/0/default.jpg")
+  assert.equal(largerThumbUrl("https://x.org/iiif/a/full/!256,256/0/default.jpg"), "https://x.org/iiif/a/full/!1024,1024/0/default.jpg")
+  assert.equal(largerThumbUrl("https://x.org/iiif/a/full/400,/0/default.png", 800), "https://x.org/iiif/a/full/!800,800/0/default.png")
+  assert.equal(largerThumbUrl("https://planet.com/thumb.png"), "https://planet.com/thumb.png")
 })
 
 test("Wikimedia Commons dates (Wikimaps), recorded over Paris", async () => {

@@ -24,7 +24,7 @@ import { searchLibrary } from "@/lib/library-search"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { VECTOR_LIBRARY, vectorLibraryGroups, vectorSearchText, vectorZoomTarget } from "@/lib/vector-sources"
 import { CopyModalLinkButton } from "./controls-components"
-import { LibraryTabBar, libraryMatchCount } from "./sample-sources-modal"
+import { CrossLibraryHint, LibraryTabBar, libraryMatchCount } from "./sample-sources-modal"
 import { Tip } from "@/components/ui/tooltip"
 
 /** What a row says its tiles are. */
@@ -95,9 +95,7 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
         </div>
       </div>
       <div className="overflow-y-auto pr-1 -mr-1 space-y-4 min-w-0">
-        {groups.length === 0 && (
-          <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground break-words">No vector sources match “{query.trim()}”.</p>
-        )}
+        <CrossLibraryHint active="vector" query={query} matchCount={matches.length} terrainTab={terrainTab} emptyNote />
         {groups.map((g) => {
           const id = `vector:${g.key}`
           const loaded = g.rows.filter((s) => present.has(s.id)).length
