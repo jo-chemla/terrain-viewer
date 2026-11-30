@@ -37,6 +37,7 @@ import { trimSlash, type StacItem } from "./stac-crawl"
 import { STAC_DATED_CATALOGS, searchStacItems, stacAssetHref } from "./stac-dated"
 import { datedEliLayersInView, eliLayersToTicks } from "./eli-timeline"
 import { loadAllmapsCoverage, allmapsMeta } from "./coverage-overlays"
+import { commonsDate, formatItemDate, iiifManifestDate, iiifManifestTitle, iiifThumbUrl, parseYearText, titleYear, type ItemDate } from "./iiif-date"
 
 const ALLMAPS_ANNOTATIONS = "https://annotations.allmaps.org"
 import { gsdFromZoom } from "./gsd"
@@ -171,7 +172,8 @@ export const TIMELINE_CATALOGS: TimelineCatalog[] = [
   ...NATIONAL_SOURCES.map((s) => ({ id: s.id, label: s.label, short: s.short, group: "Mapping agencies national catalogs", region: s.group.replace(/^Historical · /, ""), ...natPlace(s), color: s.color, note: s.note, resClass: s.resClass, bbox: s.bbox })),
   // A shipped STAC catalog in the My STAC catalogs group, through the same loader as the attached ones.
   { id: "cat-planet-heritage", label: "Planet Eyes on Heritage 2026", short: "Heritage", group: MY_CATALOGS_ROOT, color: "#fdba74", bbox: [-9, 11, 64, 38], note: "Yearly Planet SkySat, Pelican and PlanetScope series 2017-2026 clipped to eight cultural heritage sites (Agadez, Aleppo, Damascus, Derna, Herat, Historic Cairo, Marrakesh, Timbuktu), released for the Eyes on Heritage hackathon on Source Cooperative (CC BY-NC 4.0): 145 scenes, one tick each; the 50 cm SkySat ones are VHR, the 3 m PlanetScope ones medium.", stac: { endpoint: PLANET_HERITAGE_STAC, kind: "static", licence: "CC BY-NC 4.0" } },
-  { id: "cat-allmaps", label: "Allmaps, dated maps in view", short: "Allmaps", group: "Old maps", color: "#d946ef", note: "Georeferenced IIIF maps from the Allmaps annotations API dated by the archive's own record: the IIIF manifest's date (one read per map in view, up to 40), else a historical year in the title; the georeferencing date is never used. One tick per map, draped as an overlay when picked." },
+  { id: "cat-allmaps", label: "Allmaps, dated maps in view", short: "Allmaps", group: "Old maps", color: "#d946ef", note: "Georeferenced IIIF maps from the Allmaps annotations API dated by the archive's own record: the IIIF manifest's date (one read per map in view, up to 40 new ones per view, the dates appearing as they come), else a year before 1950 in the title, marked c. (approximate); the georeferencing date is never used. One tick per map, draped as an overlay when picked." },
+  { id: "cat-rumsey", label: "David Rumsey, dated maps in view", short: "Rumsey", group: "Old maps", color: "#c026d3", note: "The David Rumsey Map Collection's maps georeferenced in Allmaps, dated by Rumsey's own catalog (the Date of its LUNA IIIF manifest, one read per map in view, up to 40 new ones per view, the dates appearing as they come), with a thumbnail. One tick per map, draped as an overlay when picked." },
 ]
 const BUILTIN_CATALOG_BY_ID = Object.fromEntries(TIMELINE_CATALOGS.map((c) => [c.id, c])) as Record<string, TimelineCatalog>
 
@@ -242,7 +244,9 @@ export const catalogOfBasemapId = (id: string): string => id.slice(CATALOG_BASEM
 
 export interface CatalogTick { source: string; key: number; dateMs: number; label: string; ref: string; meta?: TickMeta }
 /** What a catalog knows about an item beyond its date, for the tick card. */
-export interface TickMeta { gsd?: number; date?: string; licence?: string; url?: string; thumb?: string; provider?: string; /** The item's extent when it is not a registered basemap's (ELI). */ bounds?: [number, number, number, number] }
+export interface TickMeta { gsd?: number; date?: string; licence?: string; url?: string; thumb?: string; provider?: string; /** The item's extent when it is not a registered basemap's (ELI). */ bounds?: [number, number, number, number]
+  /** The date is a guess (a year in the title, "[1739?]", a decade): printed "c. …". */ approximate?: boolean
+  /** Where the date was read ("metadata: Pub Date", "title"). */ dateSource?: string }
 
 /** The timeline panel's loading state, for the trees in both places. */
 export const catalogStatusAtom = atom<{ loading: Record<string, boolean>; counts: Record<string, number>; errors: Record<string, string> }>({ loading: {}, counts: {}, errors: {} })
@@ -251,7 +255,7 @@ export const catalogStatusAtom = atom<{ loading: Record<string, boolean>; counts
  *  carry no capture date, so no ticks. Toggled in coverageOverlays. */
 export const COVERAGE_ONLY_ENTRIES: TimelineCatalog[] = [
   { id: "allmapsAll", label: "Old maps (Allmaps), every collection", short: "Allmaps", group: "Old maps", color: "#d946ef", note: "Georeferenced maps from the Allmaps annotations API: outlines of every map touching the view, no capture dates, click one to drape it." },
-  { id: "allmapsRumsey", label: "David Rumsey Map Collection (Allmaps)", short: "Rumsey", group: "Old maps", color: "#d946ef", note: "David Rumsey's maps in Allmaps: outlines, no capture dates." },
+  { id: "allmapsRumsey", label: "David Rumsey Map Collection (Allmaps)", short: "Rumsey", group: "Old maps", color: "#d946ef", note: "David Rumsey's maps in Allmaps: outlines, with a thumbnail in the lists; their dates are on the timeline with David Rumsey, dated maps in view." },
   { id: "qmsAll", label: "NextGIS QMS services in view", short: "QMS", group: "Community indexes", color: "#0891b2", note: "Services from NextGIS Quick Map Services whose extent touches the view, sized to the zoom; outlines, no dates." },
 ]
 type Bbox = [number, number, number, number]
@@ -288,7 +292,7 @@ function registerUndated(catalog: string, itemKey: string, source: Omit<CustomBa
 const NAT_ID_RE = /^custom-basemap-cat-(cat-[a-z0-9-]+?)--(.+)$/
 export const isRebuildableCatalogId = (id: string) =>
   ((NAT_ID_RE.exec(id)?.[1] ?? "") in NATIONAL_SOURCE_BY_ID) ||
-  /^custom-basemap-allmaps-[0-9a-f]{16}$/.test(id) || /^custom-basemap-cat-cat-allmaps--(rumsey-RUMSEY_[0-9_]+|[0-9a-f]{16})$/.test(id) || /^custom-basemap-cat-(cat-mapwarper|cat-wikimaps)--\d+$/.test(id)
+  /^custom-basemap-allmaps-[0-9a-f]{16}$/.test(id) || /^custom-basemap-cat-cat-allmaps--(rumsey-RUMSEY_[0-9_]+|[0-9a-f]{16})$/.test(id) || /^custom-basemap-cat-cat-rumsey--[0-9a-f]{16}$/.test(id) || /^custom-basemap-cat-(cat-mapwarper|cat-wikimaps)--\d+$/.test(id)
 
 /** A catalog source named in a link but not in this browser's list: its
  *  id says enough to rebuild it for the catalogs whose items are addressed
@@ -310,8 +314,8 @@ export async function resolveCatalogSourceId(id: string): Promise<CustomBasemapS
     const url = `${ALLMAPS_ANNOTATIONS}/images/${await sha1Id(image)}`
     return { id, name: `David Rumsey ${luna}`, url, type: "iiif", role: "overlay", stack: "top", provider: "allmaps", oldMap: true, description: `David Rumsey Map Collection sheet ${luna}, georeferenced in Allmaps`, infoUrl: `https://www.davidrumsey.com/luna/servlet/detail/${luna}` } as CustomBasemapSource
   }
-  m = /^custom-basemap-cat-cat-allmaps--([0-9a-f]{16})$/.exec(id)
-  if (m) return allmapsMap(m[1], `Allmaps map ${m[1]}`)
+  m = /^custom-basemap-cat-cat-(allmaps|rumsey)--([0-9a-f]{16})$/.exec(id)
+  if (m) return allmapsMap(m[2], m[1] === "rumsey" ? `David Rumsey map ${m[2]}` : `Allmaps map ${m[2]}`)
   m = /^custom-basemap-cat-(cat-mapwarper|cat-wikimaps)--(\d+)$/.exec(id)
   if (m) {
     const { host, short } = WARPERS[m[1] as keyof typeof WARPERS]
@@ -498,9 +502,29 @@ async function mapWarperTicks(catalog: string, bbox: Bbox, signal?: AbortSignal)
   const region = [Math.max(-180, bbox[0] - w), Math.max(-85, bbox[1] - h), Math.min(180, bbox[2] + w), Math.min(85, bbox[3] + h)]
   const res = await fetch(`${host}/api/v1/maps?bbox=${region.map((v) => v.toFixed(5)).join(",")}&operation=within&per_page=100`, { signal })
   if (!res.ok) throw new Error(`${short} ${res.status}`)
-  return mapWarperItems(catalog, (await res.json()).data ?? [], bbox)
+  const data = (await res.json()).data ?? []
+  return mapWarperItems(catalog, data, bbox, undefined, catalog === "cat-wikimaps" ? await commonsDates(data, signal) : undefined)
 }
-function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated?: CatalogSearchHit[]): CatalogTick[] {
+// Wikimaps maps carry no depicted date (date_depicted is empty): each is a
+// file on Wikimedia Commons, whose information template has one, read 50
+// files per call from the Commons API's extmetadata (CORS-open with
+// origin=*), cached for the session.
+const commonsDateCache = new Map<string, ItemDate | null>()
+async function commonsDates(data: any[], signal?: AbortSignal): Promise<Map<string, ItemDate | null>> {
+  const titles = [...new Set(data.map((r) => String(r.attributes?.title ?? "")).filter((t) => t.startsWith("File:") && !commonsDateCache.has(t)))]
+  for (let i = 0; i < titles.length; i += 50) {
+    const batch = titles.slice(i, i + 50)
+    const q = new URLSearchParams({ action: "query", prop: "imageinfo", iiprop: "extmetadata", iiextmetadatafilter: "DateTimeOriginal", format: "json", origin: "*", titles: batch.join("|") })
+    const d = await fetch(`https://commons.wikimedia.org/w/api.php?${q}`, { signal }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+    if (!d) continue
+    // The API answers under its normalized titles (spaces for underscores).
+    const back = new Map<string, string>((d.query?.normalized ?? []).map((n: any) => [n.to, n.from]))
+    for (const p of Object.values(d.query?.pages ?? {}) as any[]) commonsDateCache.set(back.get(p.title) ?? p.title, commonsDate(p.imageinfo?.[0]?.extmetadata))
+    for (const t of batch) if (!commonsDateCache.has(t)) commonsDateCache.set(t, null)
+  }
+  return commonsDateCache
+}
+function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated?: CatalogSearchHit[], dates?: Map<string, ItemDate | null>): CatalogTick[] {
   const { host, short } = WARPERS[catalog]
   const ticks: CatalogTick[] = []
   for (const r of data) {
@@ -508,8 +532,11 @@ function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated
     if (a.status && a.status !== "warped") continue
     const b = String(a.bbox ?? "").split(",").map(Number) as Bbox
     if (b.length !== 4 || b.some((v) => !Number.isFinite(v)) || (bbox && !intersects(b, bbox))) continue
-    const year = yearOf(a.date_depicted, a.title)
-    if (!year) {
+    // The depicted year the volunteer entered, else the Commons file's date
+    // (Wikimaps), else a year in the title, marked approximate.
+    const depicted = parseYearText(a.date_depicted)
+    const date: ItemDate | null = (depicted ? { ...depicted, source: "date_depicted" } : null) ?? dates?.get(String(a.title ?? "")) ?? titleYear(a.title, new Date().getUTCFullYear() + 1)
+    if (!date) {
       // A search keeps the undated maps: no tick, but on the view by "Use".
       if (undated) {
         const title = String(a.title ?? r.id).replace(/^File:/, "").replace(/\.(jpe?g|png|tiff?|gif)$/i, "")
@@ -518,12 +545,13 @@ function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated
       }
       continue
     }
-    const dateMs = Date.UTC(year, 0, 1)
+    const dateMs = Date.UTC(date.year, 0, 1)
+    const when = formatItemDate(date)
     const title = String(a.title ?? r.id).replace(/^File:/, "").replace(/\.(jpe?g|png|tiff?|gif)$/i, "")
-    ticks.push(register(catalog, String(r.id), dateMs, `${short} · ${title} · ${year}`, {
-      name: `${title} (${year})`, url: `${host}/maps/tile/${r.id}/{z}/{x}/{y}.png`, type: "tms", role: "basemap", bounds: b,
-      description: `${TIMELINE_CATALOG_BY_ID[catalog].label} map ${r.id}, depicting ${year}`, infoUrl: `${host}/maps/${r.id}`, maxzoom: 20,
-    } as Omit<CustomBasemapSource, "id">, { thumb: `${host}/maps/thumb/${r.id}`, url: `${host}/maps/${r.id}`, date: String(year), provider: TIMELINE_CATALOG_BY_ID[catalog].label }))
+    ticks.push(register(catalog, String(r.id), dateMs, `${short} · ${title} · ${when}`, {
+      name: `${title} (${when})`, url: `${host}/maps/tile/${r.id}/{z}/{x}/{y}.png`, type: "tms", role: "basemap", bounds: b,
+      description: `${TIMELINE_CATALOG_BY_ID[catalog].label} map ${r.id}, depicting ${when}`, infoUrl: `${host}/maps/${r.id}`, maxzoom: 20,
+    } as Omit<CustomBasemapSource, "id">, { thumb: `${host}/maps/thumb/${r.id}`, url: `${host}/maps/${r.id}`, date: when, approximate: date.approximate, dateSource: date.source, provider: TIMELINE_CATALOG_BY_ID[catalog].label }))
   }
   return ticks
 }
@@ -860,7 +888,7 @@ function kartverketTicks(bbox: Bbox): CatalogTick[] {
 }
 
 // ── ArcGIS Online search ──────────────────────────────────────────────────
-async function agolTicks(bbox: Bbox | null, signal?: AbortSignal, text?: string): Promise<CatalogTick[]> {
+async function agolTicks(bbox: Bbox | null, signal?: AbortSignal, text?: string, onPartial?: (ticks: CatalogTick[]) => void): Promise<CatalogTick[]> {
   // A text search looks for the words anywhere in the world; the view query
   // for imagery keywords over the view.
   const q = text
@@ -915,7 +943,8 @@ async function agolTicks(bbox: Bbox | null, signal?: AbortSignal, text?: string)
     ticks.push(register("cat-agol", r.id, Date.UTC(year, 0, 1), `ArcGIS · ${r.title} · ${year} · ${r.owner}`, {
       name: `${r.title}`, url, type, role: "basemap", bounds: b,
       description: `ArcGIS Online ${r.type}, ${r.owner}, title year ${year}`, infoUrl: `https://www.arcgis.com/home/item.html?id=${r.id}`,
-    } as Omit<CustomBasemapSource, "id">, { gsd, provider: `ArcGIS Online (${r.owner})`, licence: r.licenseInfo ? String(r.licenseInfo).replace(/<[^>]+>/g, "").slice(0, 120) : undefined, thumb: r.thumbnail ? `https://www.arcgis.com/sharing/rest/content/items/${r.id}/info/${r.thumbnail}` : undefined, url: `https://www.arcgis.com/home/item.html?id=${r.id}` }))
+    } as Omit<CustomBasemapSource, "id">, { gsd, provider: `ArcGIS Online (${r.owner})`, licence: r.licenseInfo ? String(r.licenseInfo).replace(/<[^>]+>/g, "").slice(0, 120) : undefined, thumb: r.thumbnail ? `https://www.arcgis.com/sharing/rest/content/items/${r.id}/info/${r.thumbnail}` : undefined, url: `https://www.arcgis.com/home/item.html?id=${r.id}`, approximate: true, dateSource: "title" }))
+    onPartial?.(ticks.slice())
   }))
   return ticks
 }
@@ -933,54 +962,84 @@ function serviceInfo(base: string, signal?: AbortSignal): Promise<any | null> {
 }
 
 // ── Allmaps: dated maps ──────────────────────────────────────────────────
-// The annotations API has no dates; the map's title often names a year, and
-// the IIIF manifest it comes from (resource.partOf) may carry one in its
-// metadata (BnF's "Date", Rumsey's "Pub Date") or a navDate. One manifest
-// read per undated map in view, cached, at most 40 per load.
-const manifestYearCache = new Map<string, Promise<number | null>>()
-function manifestYear(url: string, signal?: AbortSignal): Promise<number | null> {
-  let p = manifestYearCache.get(url)
+// The annotations API has no dates; the IIIF manifest the image comes from
+// (resource.partOf, or derived from the image address for David Rumsey,
+// Gallica and CONTENTdm) usually carries one: lib/iiif-date.ts reads it
+// (BnF's "Date", Rumsey's canvas "Date" and "Pub Date", Leiden's
+// "Published", a navDate) and skips the digital copy's dates. One read per
+// map, cached for the session, at most 40 new ones per load, six at a
+// time; the ticks are handed over as each read lands (onPartial), so the
+// timeline fills in progressively instead of after the slowest archive.
+interface ManifestInfo { date: ItemDate | null; title?: string }
+const manifestCache = new Map<string, Promise<ManifestInfo>>()
+const manifestSettled = new Set<string>()
+function manifestInfo(url: string, signal?: AbortSignal): Promise<ManifestInfo> {
+  let p = manifestCache.get(url)
   if (!p) {
     p = fetch(url, { signal }).then((r) => (r.ok ? r.json() : null)).then((m) => {
-      if (!m) return null
-      const texts: string[] = []
-      if (typeof m.navDate === "string") texts.push(m.navDate)
-      for (const row of m.metadata ?? []) {
-        const label = typeof row.label === "string" ? row.label : Object.values(row.label ?? {}).flat().join(" ")
-        if (!/\bdate\b|année|annee|\byear\b|jahr|datum|pub\.? date|publication|publié|erschienen/i.test(String(label))) continue
-        const value = typeof row.value === "string" ? row.value : Object.values(row.value ?? {}).flat().join(" ")
-        texts.push(String(value).replace(/<[^>]+>/g, " "))
-      }
-      // The earliest plausible year named ("1850 [reprint 1920]" is 1850).
-      const years = texts.flatMap((t) => [...String(t).matchAll(/\b(1[4-9]\d\d|20\d\d)\b/g)].map((m) => Number(m[1]))).filter((y) => y <= new Date().getUTCFullYear())
-      return years.length ? Math.min(...years) : null
-    }).catch(() => null)
-    manifestYearCache.set(url, p)
+      manifestSettled.add(url)
+      return { date: iiifManifestDate(m), title: iiifManifestTitle(m) }
+    }, () => {
+      // An aborted read (the view moved) is asked again next time.
+      if (signal?.aborted) manifestCache.delete(url)
+      else manifestSettled.add(url)
+      return { date: null } as ManifestInfo
+    })
+    manifestCache.set(url, p)
   }
   return p
 }
-async function allmapsTicks(bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]> {
+// A canvas label that says nothing ("NP", "image 9", "f. 12", "Recto"):
+// the manifest's own title instead.
+const VAGUE_LABEL = /^(np|n\.?p\.?|recto|verso|front|back|image|img|page|p\.?|f\.?|folio|sheet|blad|vue|view|carte|map|plan)?\s*[\divxlc.\-]*$/i
+const betterTitle = (canvas: string | undefined, manifest: string | undefined): string | undefined =>
+  canvas && !VAGUE_LABEL.test(canvas.trim()) ? canvas : manifest ?? canvas
+const MANIFEST_READS_PER_LOAD = 40
+const MANIFEST_CONCURRENCY = 6
+type AllmapsMeta = NonNullable<ReturnType<typeof allmapsMeta>>
+async function allmapsTicks(catalog: "cat-allmaps" | "cat-rumsey", bbox: Bbox, signal?: AbortSignal, onPartial?: (ticks: CatalogTick[]) => void): Promise<CatalogTick[]> {
   const bounds = { getWest: () => bbox[0], getSouth: () => bbox[1], getEast: () => bbox[2], getNorth: () => bbox[3] }
-  const fc = await loadAllmapsCoverage("allmapsAll", bounds, signal)
+  const fc = await loadAllmapsCoverage(catalog === "cat-rumsey" ? "allmapsRumsey" : "allmapsAll", bounds, signal)
   const ticks: CatalogTick[] = []
-  let reads = 0
-  await Promise.all(fc.features.map(async (f) => {
+  const push = (id: string, meta: AllmapsMeta, date: ItemDate, title: string) => {
+    const when = formatItemDate(date)
+    ticks.push(register(catalog, id, Date.UTC(date.year, 0, 1), `${catalog === "cat-rumsey" ? "Rumsey" : "Allmaps"} · ${title} · ${when}`, {
+      name: title, url: meta.annotationUrl, type: "iiif", role: "overlay", stack: "top", resolutionM: meta.gsd,
+      description: `Georeferenced IIIF map, Allmaps annotation ${id} · ${meta.detail}`, infoUrl: meta.pageUrl, provider: "allmaps", bounds: meta.bounds,
+    } as Omit<CustomBasemapSource, "id">, { provider: meta.providerLabel ?? "Allmaps", url: meta.pageUrl, gsd: meta.gsd, thumb: meta.thumb, date: when, approximate: date.approximate, dateSource: date.source }))
+  }
+  // The maps whose date needs a manifest read; the ones already read this
+  // session cost nothing and do not count towards the cap.
+  const queue: { id: string; meta: AllmapsMeta }[] = []
+  let fresh = 0
+  for (const f of fc.features) {
     const id = String((f.properties as any)?.overlay ?? "").replace(/^allmaps:/, "")
     const meta = allmapsMeta(id)
-    if (!meta) return
-    // The archive's own date, never the georeferencing's: the IIIF manifest
-    // first (BnF's "Date", Rumsey's "Pub Date", a navDate), then a year in
-    // the title when it is plainly historical (before 1950; a later year in
-    // a title is as often the scan's or the edition's).
-    let year: number | null = null
-    if (meta.manifest && reads < 40) { reads += 1; year = await manifestYear(meta.manifest, signal) }
-    if (!year && meta.year && meta.year < 1950) year = meta.year
-    if (!year) return
-    ticks.push(register("cat-allmaps", id, Date.UTC(year, 0, 1), `Allmaps · ${meta.title ?? meta.label} · ${year}`, {
-      name: meta.title ?? meta.label, url: meta.annotationUrl, type: "iiif", role: "overlay", stack: "top", resolutionM: meta.gsd,
-      description: `Georeferenced IIIF map, Allmaps annotation ${id} · ${meta.detail}`, infoUrl: meta.pageUrl, provider: "allmaps", bounds: meta.bounds,
-    } as Omit<CustomBasemapSource, "id">, { provider: meta.providerLabel ?? "Allmaps", url: meta.pageUrl, gsd: meta.gsd, thumb: meta.thumb, date: String(year) }))
+    if (!meta) continue
+    if (meta.manifest && (manifestSettled.has(meta.manifest) || fresh++ < MANIFEST_READS_PER_LOAD)) queue.push({ id, meta })
+    else {
+      // No manifest to read: a year in the title, before 1950, as the last
+      // resort (a later year in a title is as often the scan's or the
+      // edition's), marked approximate.
+      const d = titleYear(meta.title)
+      if (d) push(id, meta, d, meta.title ?? meta.label)
+    }
+  }
+  if (ticks.length) onPartial?.(ticks.slice())
+  // Cached reads first: they land at once.
+  queue.sort((a, b) => Number(manifestSettled.has(b.meta.manifest!)) - Number(manifestSettled.has(a.meta.manifest!)))
+  await Promise.all(Array.from({ length: MANIFEST_CONCURRENCY }, async () => {
+    for (let job = queue.shift(); job; job = queue.shift()) {
+      if (signal?.aborted) return
+      const { id, meta } = job
+      const info = await manifestInfo(meta.manifest!, signal)
+      const date = info.date ?? titleYear(meta.title ?? info.title)
+      if (!date) continue
+      push(id, meta, date, betterTitle(meta.title, info.title) ?? meta.label)
+      onPartial?.(ticks.slice())
+    }
   }))
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError")
   return ticks
 }
 
@@ -988,7 +1047,7 @@ async function allmapsTicks(bbox: Bbox, signal?: AbortSignal): Promise<CatalogTi
 /** One hit of the text search. `ref` when it is a catalog item (picking puts
  *  it on the view like a tick); `use` when it goes through the coverage
  *  "Use" path (a QMS service); neither when it can only be looked at. */
-export interface CatalogSearchHit { catalog: string; label: string; detail: string; url?: string; bounds?: Bbox; ref?: string; use?: string; dateMs?: number }
+export interface CatalogSearchHit { catalog: string; label: string; detail: string; url?: string; bounds?: Bbox; ref?: string; use?: string; dateMs?: number; /** A thumbnail when the hit is not a tick (an undated Rumsey map). */ thumb?: string }
 export interface CatalogSearchResult { hits: CatalogSearchHit[]; searched: string[]; unsupported: string[]; errors: Record<string, string>; notes: string[] }
 
 const tickHit = (t: CatalogTick, detail?: string): CatalogSearchHit => {
@@ -1020,14 +1079,18 @@ async function rumseyAllmapsSearch(text: string, signal?: AbortSignal): Promise<
       for (const item of a.items ?? []) for (const f of item.body?.features ?? []) { const c = f.geometry?.coordinates; if (Array.isArray(c)) pts.push([c[0], c[1]]) }
       const bounds: Bbox | undefined = pts.length > 1 ? [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))] : undefined
       const title = field(r, "Short Title") ?? r.displayName ?? r.id
-      const year = yearOf(field(r, "Date"), field(r, "Full Title"), title)
+      // Rumsey's catalog Date; a year in the title only as an approximate last resort.
+      const dated = parseYearText(field(r, "Date"))
+      const date: ItemDate | null = (dated ? { ...dated, source: "metadata: Date" } : null) ?? titleYear(field(r, "Full Title") ?? title, new Date().getUTCFullYear() + 1)
       const info = `https://www.davidrumsey.com/luna/servlet/detail/${r.id}`
-      if (!year) { hits.push({ catalog: "cat-allmaps", label: `Rumsey · ${title}`, detail: "undated · georeferenced in Allmaps", url: info, bounds }); continue }
-      const t = register("cat-allmaps", `rumsey-${r.id}`, Date.UTC(year, 0, 1), `Allmaps · Rumsey: ${title} · ${year}`, {
-        name: `${title} (${year}, David Rumsey)`, url: annotationUrl, type: "iiif", role: "overlay", stack: "top", provider: "allmaps", bounds,
+      const thumb = iiifThumbUrl(image)
+      if (!date) { hits.push({ catalog: "cat-allmaps", label: `Rumsey · ${title}`, detail: "undated · georeferenced in Allmaps", url: info, bounds, thumb }); continue }
+      const when = formatItemDate(date)
+      const t = register("cat-allmaps", `rumsey-${r.id}`, Date.UTC(date.year, 0, 1), `Allmaps · Rumsey: ${title} · ${when}`, {
+        name: `${title} (${when}, David Rumsey)`, url: annotationUrl, type: "iiif", role: "overlay", stack: "top", provider: "allmaps", bounds,
         description: `David Rumsey Map Collection ${r.id}, ${field(r, "Full Title") ?? title}, georeferenced in Allmaps`, infoUrl: info,
-      } as Omit<CustomBasemapSource, "id">, { provider: "David Rumsey Map Collection", url: info })
-      hits.push(tickHit(t, [String(year), field(r, "Attributed Author") ?? field(r, "Author"), "David Rumsey via Allmaps"].filter(Boolean).join(" · ")))
+      } as Omit<CustomBasemapSource, "id">, { provider: "David Rumsey Map Collection", url: info, thumb, date: when, approximate: date.approximate, dateSource: date.source })
+      hits.push(tickHit(t, [when, field(r, "Attributed Author") ?? field(r, "Author"), "David Rumsey via Allmaps"].filter(Boolean).join(" · ")))
     }
   }))
   return { hits, notGeoreferenced, total: Number(d.totalResults) || results.length }
@@ -1055,7 +1118,8 @@ export async function searchCatalogs(ids: string[], text: string, signal?: Abort
         const res = await fetch(`${WARPERS[id].host}/api/v1/maps?field=title&query=${encodeURIComponent(q)}&per_page=60`, { signal })
         if (!res.ok) throw new Error(`${WARPERS[id].short} ${res.status}`)
         const undated: CatalogSearchHit[] = []
-        const dated = mapWarperItems(id, (await res.json()).data ?? [], null, undated).map((t) => tickHit(t))
+        const data = (await res.json()).data ?? []
+        const dated = mapWarperItems(id, data, null, undated, id === "cat-wikimaps" ? await commonsDates(data, signal) : undefined).map((t) => tickHit(t))
         return [...dated, ...undated]
       })
     } else if (id === "cat-agol") {
@@ -1104,8 +1168,24 @@ export async function searchCatalogs(ids: string[], text: string, signal?: Abort
 }
 
 /** Ticks for one catalog over the view; keys made unique per catalog
- *  (several items can share a date, and the key is the list's React key). */
-export async function loadCatalogTicks(catalog: string, bbox: Bbox, signal?: AbortSignal, range?: [number, number]): Promise<CatalogTick[]> {
+ *  (several items can share a date, and the key is the list's React key).
+ *  `onPartial` receives the ticks found so far while a catalog that reads
+ *  one record per item (Allmaps and David Rumsey manifests, ArcGIS Online
+ *  service descriptions) is still at it; the promise holds the full list. */
+export async function loadCatalogTicks(catalog: string, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: (ticks: CatalogTick[]) => void): Promise<CatalogTick[]> {
+  const finish = (list: CatalogTick[]): CatalogTick[] => {
+    // The timeline's window, when the picker asks for it (STAC searches
+    // already asked the server; the rest is filtered here).
+    const out = range ? list.filter((t) => t.dateMs >= range[0] && t.dateMs <= range[1]) : list.slice()
+    const used = new Set<number>()
+    for (const t of out.sort((a, b) => a.dateMs - b.dateMs)) {
+      t.key = t.dateMs
+      while (used.has(t.key)) t.key += 1
+      used.add(t.key)
+    }
+    return out
+  }
+  const partial = onPartial ? (list: CatalogTick[]) => { if (!signal?.aborted) onPartial(finish(list)) } : undefined
   let ticks: CatalogTick[] = []
   if (catalog === "eli") ticks = eliLayersToTicks(await datedEliLayersInView(bbox))
   else if (stacSpecOf(catalog)) ticks = await stacTicks(catalog, stacSpecOf(catalog)!, bbox, signal, range)
@@ -1118,15 +1198,7 @@ export async function loadCatalogTicks(catalog: string, bbox: Bbox, signal?: Abo
   else if (catalog === "cat-usgs-topo") ticks = await usgsTopoTicks(bbox, signal)
   else if (catalog === "cat-slub") ticks = await slubTicks(bbox, signal)
   else if (catalog === "cat-corona") ticks = coronaTicks(bbox)
-  else if (catalog === "cat-agol") ticks = await agolTicks(bbox, signal)
-  else if (catalog === "cat-allmaps") ticks = await allmapsTicks(bbox, signal)
-  // The timeline's window, when the picker asks for it (STAC searches
-  // already asked the server; the rest is filtered here).
-  if (range) ticks = ticks.filter((t) => t.dateMs >= range[0] && t.dateMs <= range[1])
-  const used = new Set<number>()
-  for (const t of ticks.sort((a, b) => a.dateMs - b.dateMs)) {
-    while (used.has(t.key)) t.key += 1
-    used.add(t.key)
-  }
-  return ticks
+  else if (catalog === "cat-agol") ticks = await agolTicks(bbox, signal, undefined, partial)
+  else if (catalog === "cat-allmaps" || catalog === "cat-rumsey") ticks = await allmapsTicks(catalog, bbox, signal, partial)
+  return finish(ticks)
 }

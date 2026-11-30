@@ -1,0 +1,1210 @@
+{
+ "gallica-v2": {
+  "@context": "http://iiif.io/api/presentation/2/context.json",
+  "@id": "https://gallica.bnf.fr/iiif/ark:/12148/btv1b533027708/manifest.json",
+  "@type": "sc:Manifest",
+  "label": "BnF, département Cartes et Plans, GE B-13387",
+  "metadata": [
+   {
+    "label": "Repository",
+    "value": "Bibliothèque nationale de France"
+   },
+   {
+    "label": "Digitised by",
+    "value": "Bibliothèque nationale de France"
+   },
+   {
+    "label": "Source Images",
+    "value": "https://gallica.bnf.fr/ark:/12148/btv1b533027708"
+   },
+   {
+    "label": "Metadata Source",
+    "value": "http://oai.bnf.fr/oai2/OAIHandler?verb=GetRecord&metadataPrefix=oai_dc&identifier=oai:bnf.fr:gallica/ark:/12148/btv1b533027708"
+   },
+   {
+    "label": "Shelfmark",
+    "value": "Bibliothèque nationale de France, département Cartes et Plans, GE B-13387"
+   },
+   {
+    "label": "Title",
+    "value": "Exposition universelle internationale de 1900 : annexe du bois de Vincennes, plan général"
+   },
+   {
+    "label": "Date",
+    "value": "1900"
+   },
+   {
+    "label": "Language",
+    "value": "français"
+   },
+   {
+    "label": "Format",
+    "value": [
+     {
+      "@value": "1 feuille ; 74 x 105 cm"
+     },
+     {
+      "@value": "image/jpeg"
+     },
+     {
+      "@value": "Nombre total de vues :  1"
+     }
+    ]
+   },
+   {
+    "label": "Relation",
+    "value": "Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb407736177"
+   },
+   {
+    "label": "Type",
+    "value": "Carte"
+   }
+  ]
+ },
+ "bnf-v3": {
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://openapi.bnf.fr/iiif/presentation/v3/ark:/12148/btv1b53243704g/manifest.json",
+  "type": "Manifest",
+  "label": {
+   "fr": [
+    "BnF, département Cartes et plans, GE DD-2998"
+   ]
+  },
+  "metadata": [
+   {
+    "label": {
+     "fr": [
+      "Langue"
+     ],
+     "en": [
+      "Language"
+     ]
+    },
+    "value": {
+     "fr": [
+      "Français"
+     ],
+     "en": [
+      "French"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Dépôt"
+     ],
+     "en": [
+      "Repository"
+     ]
+    },
+    "value": {
+     "fr": [
+      "Bibliothèque nationale de France"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Numérisation par"
+     ],
+     "en": [
+      "Digitised by"
+     ]
+    },
+    "value": {
+     "fr": [
+      "Bibliothèque nationale de France"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Source images"
+     ],
+     "en": [
+      "Images source"
+     ]
+    },
+    "value": {
+     "fr": [
+      "https://gallica.bnf.fr/ark:/12148/btv1b53243704g"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Source métadonnées"
+     ],
+     "en": [
+      "Metadata source"
+     ]
+    },
+    "value": {
+     "fr": [
+      "http://oai.bnf.fr/oai2/OAIHandler?verb=GetRecord&metadataPrefix=oai_dc&identifier=oai:bnf.fr:gallica/ark:/12148/btv1b53243704g"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Titre"
+     ],
+     "en": [
+      "Title"
+     ]
+    },
+    "value": {
+     "fr": [
+      "Atlas du plan général de la ville de Paris / Levé géométriquement par le Citoyen Verniquet... ; dessiné et gravé par les Citoyens Bartholomé et Mathieu"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Relation"
+     ],
+     "en": [
+      "Relation"
+     ]
+    },
+    "value": {
+     "fr": [
+      "Notice du catalogue : http://catalogue.bnf.fr/ark:/12148/cb40708746v"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Cote"
+     ],
+     "en": [
+      "Shelfmark"
+     ]
+    },
+    "value": {
+     "fr": [
+      "Bibliothèque nationale de France, département Cartes et plans, GE DD-2998"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Format"
+     ],
+     "en": [
+      "Format"
+     ]
+    },
+    "value": {
+     "fr": [
+      "71 flles : en noir ; 68 x 46 cm",
+      "image/jpeg",
+      "Nombre total de vues : 74"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Type"
+     ],
+     "en": [
+      "Type"
+     ]
+    },
+    "value": {
+     "fr": [
+      "plan",
+      "image fixe"
+     ],
+     "en": [
+      "plan",
+      "image",
+      "still image"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Créateur"
+     ],
+     "en": [
+      "Creator"
+     ]
+    },
+    "value": {
+     "fr": [
+      "Verniquet, Edme (1727-1804). Auteur du texte",
+      "Bartholomé, Paul-Thomas (1763-1843). Auteur du texte",
+      "Mathieu, A. J. (17..-18.. ; dessinateur). Auteur du texte"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Editeur"
+     ],
+     "en": [
+      "Publisher"
+     ]
+    },
+    "value": {
+     "fr": [
+      "l'auteur (Paris)"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Date"
+     ],
+     "en": [
+      "Date"
+     ]
+    },
+    "value": {
+     "fr": [
+      "179."
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Type document"
+     ],
+     "en": [
+      "Document Type"
+     ]
+    },
+    "value": {
+     "fr": [
+      "Carte"
+     ],
+     "en": [
+      "Map"
+     ]
+    }
+   },
+   {
+    "label": {
+     "fr": [
+      "Date de mise en ligne"
+     ],
+     "en": [
+      "Date of online publication"
+     ]
+    },
+    "value": {
+     "fr": [
+      "2022/06/30"
+     ]
+    }
+   }
+  ]
+ },
+ "contentdm-vu": {
+  "@context": "http://iiif.io/api/presentation/2/context.json",
+  "@id": "https://cdm21033.contentdm.oclc.org/iiif/krt:2808/manifest.json",
+  "@type": "sc:Manifest",
+  "label": "Exposition universelle de 1900 : plan général / P. Bineteau del.",
+  "metadata": [
+   {
+    "label": "Beperking van de toegang",
+    "value": "Full access"
+   },
+   {
+    "label": "Gebruik en reproductie",
+    "value": "https://creativecommons.org/publicdomain/mark/1.0/"
+   },
+   {
+    "label": "Documentsoort",
+    "value": "Cartografisch document"
+   },
+   {
+    "label": "Jaar van uitgave",
+    "value": "[1900]"
+   },
+   {
+    "label": "Gegevens digitalisering",
+    "value": "Jaar: 2009;; Opdrachtgever: Amsterdam : Universiteitsbibliotheek Vrije Universiteit;; Uitvoering: Heiloo : Pictura;; Locatie origineel: NL, Universiteitsbibliotheek Vrije Universiteit, LL.06960gk: 130/od/1900;; Fysieke gegevens: tiff-bestand;; Gedigitaliseerd: juli 2009"
+   },
+   {
+    "label": "Land van uitgave",
+    "value": "fr"
+   },
+   {
+    "label": "(Co)auteurs",
+    "value": "P. Bineteau fl. 1900"
+   },
+   {
+    "label": "Uitgave",
+    "value": "Paris : A. Taride / (Paris : Imp. P. Dupont)"
+   },
+   {
+    "label": "Specificaties kaart",
+    "value": "1 kaart, gedigitaliseerd : lithogr., in kleur ; 51 x 65 cm, gevouwen 19  x 13 cm"
+   },
+   {
+    "label": "Toegangsgegevens (URL)",
+    "value": "http://imagebase.ubvu.vu.nl/getobj.php?ppn=330026089"
+   },
+   {
+    "label": "EPN",
+    "value": "535660235"
+   },
+   {
+    "label": "Mathematische gegevens",
+    "value": "Schaal [ca. 1:3.300]"
+   },
+   {
+    "label": "PPN origineel",
+    "value": "256465339"
+   },
+   {
+    "label": "Annotatie geografische gegevens",
+    "value": "Met schaalstok;; Legenda"
+   },
+   {
+    "label": "Geografische trefwoorden",
+    "value": "Parijs"
+   },
+   {
+    "label": "Taal",
+    "value": "fra"
+   },
+   {
+    "label": "Lokale classificatie",
+    "value": "80.4.280.365;; 81.833.5"
+   },
+   {
+    "label": "Collectie",
+    "value": "Beeldbank cartografisch materiaal"
+   },
+   {
+    "label": "Identifier",
+    "value": "OCLC nummer: 1090251620"
+   },
+   {
+    "label": "UBVU-ID",
+    "value": "0106050692001"
+   },
+   {
+    "label": "zoomnr",
+    "value": "06960"
+   },
+   {
+    "label": "PPN",
+    "value": "330026089"
+   },
+   {
+    "label": "Rights Statement",
+    "value": "Public Domain"
+   },
+   {
+    "label": "Titel",
+    "value": "Exposition universelle de 1900 : plan général / P. Bineteau del."
+   },
+   {
+    "label": "Repository",
+    "value": "University Library, Imagebase"
+   }
+  ]
+ },
+ "rumsey-luna": {
+  "@context": "http://iiif.io/api/presentation/2/context.json",
+  "@id": "https://www.davidrumsey.com/luna/servlet/iiif/m/RUMSEY~8~1~241649~5512689/manifest",
+  "@type": "sc:Manifest",
+  "label": "Official Map of Chinatown in San Francisco.",
+  "sequences": [
+   {
+    "canvases": [
+     {
+      "label": "Official Map of Chinatown in San Francisco.",
+      "metadata": [
+       {
+        "label": "Author",
+        "value": "Farwell, Willard B."
+       },
+       {
+        "label": "Author",
+        "value": "Kunkler, John E."
+       },
+       {
+        "label": "Author",
+        "value": "Pond, E.B."
+       },
+       {
+        "label": "Date",
+        "value": "1885"
+       },
+       {
+        "label": "Short Title",
+        "value": "Official Map of Chinatown in San Francisco."
+       },
+       {
+        "label": "Publisher",
+        "value": "Bosqui Eng. & Print Co.,"
+       },
+       {
+        "label": "Publisher Location",
+        "value": "San Francisco"
+       },
+       {
+        "label": "Type",
+        "value": "Separate Map"
+       },
+       {
+        "label": "Obj Height cm",
+        "value": "62"
+       },
+       {
+        "label": "Obj Width cm",
+        "value": "140"
+       },
+       {
+        "label": "Scale 1",
+        "value": "480"
+       },
+       {
+        "label": "County",
+        "value": "San Francisco"
+       },
+       {
+        "label": "City",
+        "value": "San Francisco"
+       },
+       {
+        "label": "Subject",
+        "value": "Land Use"
+       },
+       {
+        "label": "Full Title",
+        "value": "Official Map of Chinatown in San Francisco. Prepared under the supervision of the Special Committee of the Board of Supervisors, July, 1885."
+       },
+       {
+        "label": "List No",
+        "value": "6714.001"
+       },
+       {
+        "label": "Series No",
+        "value": "1"
+       },
+       {
+        "label": "Engraver or Printer",
+        "value": "Bosqui, Edward"
+       },
+       {
+        "label": "Publication Author",
+        "value": "Kunkler, John E."
+       },
+       {
+        "label": "Publication Author",
+        "value": "Pond, E.B."
+       },
+       {
+        "label": "Publication Author",
+        "value": "Farwell, Willard B."
+       },
+       {
+        "label": "Pub Date",
+        "value": "1885"
+       },
+       {
+        "label": "Pub Title",
+        "value": "Official Map of Chinatown in San Francisco. Prepared under the supervision of the Special Committee of the Board of Supervisors, July, 1885."
+       },
+       {
+        "label": "Pub List No",
+        "value": "6714.000"
+       },
+       {
+        "label": "Pub Type",
+        "value": "Separate Map"
+       },
+       {
+        "label": "Pub Maps",
+        "value": "1"
+       },
+       {
+        "label": "Pub Height cm",
+        "value": "62"
+       },
+       {
+        "label": "Pub Width cm",
+        "value": "140"
+       },
+       {
+        "label": "Image No",
+        "value": "6714001"
+       },
+       {
+        "label": "Download 1",
+        "value": "<a href=https://www.davidrumsey.com/rumsey/download.pl?image=/D5005/6714001.sid target=_blank>Full Image Download in MrSID Format</a>"
+       },
+       {
+        "label": "Download 2",
+        "value": "<a href=\"https://www.extensis.com/support/geoviewer-9\" target=\"_blank\">GeoViewer for JP2 and SID files</a>"
+       },
+       {
+        "label": "Authors",
+        "value": "Farwell, Willard B.; Kunkler, John E.; Pond, E.B."
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "leiden": {
+  "@context": "http://iiif.io/api/presentation/2/context.json",
+  "@id": "https://digitalcollections.universiteitleiden.nl/iiif_manifest/item:3440172/manifest",
+  "@type": "sc:Manifest",
+  "label": "Lutetia Parisiorum Vulgo Paris COLLBN Port 83 N 185",
+  "metadata": [
+   {
+    "label": "Title",
+    "value": "Lutetia Parisiorum Vulgo Paris COLLBN Port 83 N 185"
+   },
+   {
+    "label": "Title",
+    "value": "Paris"
+   },
+   {
+    "label": "Subject (topical)",
+    "value": "Maps (documents)"
+   },
+   {
+    "label": "Country",
+    "value": {
+     "@value": "Netherlands",
+     "@language": "eng"
+    }
+   },
+   {
+    "label": "Date issued",
+    "value": "2022 "
+   },
+   {
+    "label": "Language",
+    "value": {
+     "@value": "Latin",
+     "@language": "eng"
+    }
+   },
+   {
+    "label": "Extent",
+    "value": "2 scans"
+   },
+   {
+    "label": "Note",
+    "value": [
+     "Text on verso: Lvtetia Vulgo Paris.",
+     "Probably in: Theatrum Exhibens Celebriores Galliae Et Helvetiae Urbes."
+    ]
+   },
+   {
+    "label": "Subject (geographic)",
+    "value": "Paris"
+   },
+   {
+    "label": "Published",
+    "value": "1657"
+   },
+   {
+    "label": "Shelfmark",
+    "value": "COLLBN Port 83 N 185"
+   },
+   {
+    "label": "Persistent URL",
+    "value": "http://hdl.handle.net/1887.1/item:3440172"
+   }
+  ]
+ },
+ "e-rara-undated": {
+  "@context": "http://iiif.io/api/presentation/2/context.json",
+  "@id": "https://www.e-rara.ch/i3f/v20/6409479/manifest",
+  "@type": "sc:Manifest",
+  "label": "La ville, cité et Université de Paris",
+  "metadata": [
+   {
+    "value": "La  ville, cité et Université de Paris",
+    "label": "Titel"
+   },
+   {
+    "value": "Truschet, Olivier",
+    "label": "Autor, Beteiligte"
+   },
+   {
+    "value": "Hoyau, Germain",
+    "label": "Autor, Beteiligte"
+   },
+   {
+    "value": "A Paris : par Olivier Truchet et Gemain Hoyau, [1551 oder 1552]",
+    "label": "Impressum"
+   },
+   {
+    "value": "1 Vogelschauplan auf 8 Bl. : Holzschnitt ; 96 x 133 cm",
+    "label": "Umfang"
+   },
+   {
+    "value": "[Ca.1:5 000] (E 2°16'-E 2°24'/N 48°54'-N 48°49')",
+    "label": "Kartendaten"
+   },
+   {
+    "value": "Universitätsbibliothek Basel, UBH Kartenslg AA 124",
+    "label": "Besitzende Institution"
+   },
+   {
+    "value": "7.11.2013",
+    "label": "Online seit"
+   },
+   {
+    "value": "https://doi.org/10.3931/e-rara-20453",
+    "label": "DOI"
+   }
+  ]
+ },
+ "archive-org": {
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://iiif.archive.org/iiif/dr_composite-map-pl-xxx-paris-en-1775-12431103/manifest.json",
+  "type": "Manifest",
+  "label": {
+   "none": [
+    "(Composite Map) Pl. XXX. Paris en 1775."
+   ]
+  },
+  "metadata": [
+   {
+    "label": {
+     "none": [
+      "identifier"
+     ]
+    },
+    "value": {
+     "none": [
+      "dr_composite-map-pl-xxx-paris-en-1775-12431103"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "call_number"
+     ]
+    },
+    "value": {
+     "none": [
+      "12431.103"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "collection"
+     ]
+    },
+    "value": {
+     "none": [
+      "david-rumsey-map-collection"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "coverage"
+     ]
+    },
+    "value": {
+     "none": [
+      "Paris (France)"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "creator"
+     ]
+    },
+    "value": {
+     "none": [
+      "Jaillot, J.B.",
+      "Ch. Chardon",
+      "Dujardin",
+      "Alphand, Adolphe",
+      "Imprimerie Nationale"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "date"
+     ]
+    },
+    "value": {
+     "none": [
+      "1777",
+      "1900"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "external-identifier"
+     ]
+    },
+    "value": {
+     "none": [
+      "urn:davidrumsey:list-no:12431.103",
+      "urn:davidrumsey:pub-list-no:12431.000"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "map-type"
+     ]
+    },
+    "value": {
+     "none": [
+      "City Atlas",
+      "Composite Map"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "mediatype"
+     ]
+    },
+    "value": {
+     "none": [
+      "image"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "scanner"
+     ]
+    },
+    "value": {
+     "none": [
+      "Internet Archive Python library 3.0.0"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "size"
+     ]
+    },
+    "value": {
+     "none": [
+      "100x116cm"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "source"
+     ]
+    },
+    "value": {
+     "none": [
+      "https://www.davidrumsey.com/luna/servlet/detail/RUMSEY~8~1~301415~90072375"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "subject"
+     ]
+    },
+    "value": {
+     "none": [
+      "Historical"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "title"
+     ]
+    },
+    "value": {
+     "none": [
+      "(Composite Map) Pl. XXX. Paris en 1775."
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "addeddate"
+     ]
+    },
+    "value": {
+     "none": [
+      "2022-04-02 05:04:42"
+     ]
+    }
+   }
+  ]
+ },
+ "uva": {
+  "@context": "http://iiif.io/api/presentation/2/context.json",
+  "@id": "https://uvaerfgoed.nl/viewer/api/v1/records/11245_3_3355/manifest/",
+  "@type": "sc:Manifest",
+  "label": "\n              Plan de la ville et faubourg de Paris :\n              divise en ses 48 sections /\n              decreté ...\n        ",
+  "metadata": [
+   {
+    "label": "Place of publication",
+    "value": "A Paris :"
+   },
+   {
+    "label": "Scale",
+    "value": "Schaal [ca. 1:7.270]."
+   },
+   {
+    "label": "Notes",
+    "value": "Onder de titel: Na: Ce plan est le seul que l'Assemblée Nationale a accepté pour la division des sections.; Legenda en straatnamenregister."
+   },
+   {
+    "label": "Keyword",
+    "value": "Parijs."
+   },
+   {
+    "label": "Extent",
+    "value": "1 kaart. :"
+   },
+   {
+    "label": "MD_PROCESSID",
+    "value": "http://hdl.handle.net/11245/3.3355"
+   },
+   {
+    "label": "Subtitle",
+    "value": "decreté par l'Assemblée Nationale le 22 juin 1790 et sanctionné par le roi."
+   },
+   {
+    "label": "Document type",
+    "value": "Single map"
+   },
+   {
+    "label": "MD_WHEN",
+    "value": "1700  -  1799; 1790  -  1799; 1791"
+   },
+   {
+    "label": "Title",
+    "value": "Plan de la ville et faubourg de Paris :, divise en ses 48 sections /, decreté par l'Assemblée Nationale le 22 juin 1790 et sanctionné par le roi."
+   },
+   {
+    "label": "Date",
+    "value": "1791."
+   },
+   {
+    "label": "MD_UVACOPYRIGHT",
+    "value": "This work has been identified as being free of known restrictions under copyright law, including all related and neighboring rights."
+   },
+   {
+    "label": "Publication year",
+    "value": "1791"
+   },
+   {
+    "label": "Publications",
+    "value": "Léon Vallée, Catalogue des plans de Paris. - Paris, 1908, nr. 2162/2163"
+   },
+   {
+    "label": "Persistent Identifier",
+    "value": "11245/3.3355"
+   },
+   {
+    "label": "Shelfmark",
+    "value": "OTM: HB-KZL 105.19.04"
+   },
+   {
+    "label": "MD_WHO",
+    "value": "Chez Mondhare et Jean, rue Saint Jean de Beauvais N° 4,"
+   },
+   {
+    "label": "MD_HANDLE",
+    "value": "https://hdl.handle.net/11245/3.3355"
+   },
+   {
+    "label": "MD_WHAT",
+    "value": "Single map"
+   },
+   {
+    "label": "Dimensions",
+    "value": "61 x 95 cm"
+   },
+   {
+    "label": "Catalogue",
+    "value": "https://pid.uba.uva.nl/ark:/88238/b1990014188750205131"
+   },
+   {
+    "label": "Cartographer",
+    "value": "Léon Vallée, Catalogue des plans de Paris. - Paris, 1908, nr. 2162/2163"
+   },
+   {
+    "label": "Material",
+    "value": "kopergrav. ;"
+   },
+   {
+    "label": "Place of publication",
+    "value": "A Paris"
+   },
+   {
+    "label": "Publisher",
+    "value": "A Paris :, Chez Mondhare et Jean, rue Saint Jean de Beauvais N° 4,"
+   }
+  ]
+ },
+ "northwestern-v3": {
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://api.dc.library.northwestern.edu/api/v2/works/e311b1ca-cd71-41ab-a8a2-d6e95e4623d4?as=iiif",
+  "type": "Manifest",
+  "label": {
+   "none": [
+    "Map of Paris, France"
+   ]
+  },
+  "metadata": [
+   {
+    "label": {
+     "none": [
+      "Contributor"
+     ]
+    },
+    "value": {
+     "none": [
+      "Hunsinger, Jacob Edward (Compiler)"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "Date"
+     ]
+    },
+    "value": {
+     "none": [
+      "circa 1917 to 1919"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "Department"
+     ]
+    },
+    "value": {
+     "none": [
+      "University Archives"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "Dimensions"
+     ]
+    },
+    "value": {
+     "none": [
+      "49 cm (height) x 63.5 cm (width)"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "Genre"
+     ]
+    },
+    "value": {
+     "none": [
+      "maps (documents)"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "Last Modified"
+     ]
+    },
+    "value": {
+     "none": [
+      "2025-03-20T19:07:15.868377Z"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "Related URL"
+     ]
+    },
+    "value": {
+     "none": [
+      "<span><a href=https://findingaids.library.northwestern.edu/repositories/6/resources/7>Finding Aid</a></span>"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "Rights Statement"
+     ]
+    },
+    "value": {
+     "none": [
+      "Copyright Undetermined"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "Series"
+     ]
+    },
+    "value": {
+     "none": [
+      "United States Army Base Hospital Number 12 World War I and II Records--Scrapbook, compiled by Jacob Edward Hunsinger, 1917-1919"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "Source"
+     ]
+    },
+    "value": {
+     "none": [
+      "United States Army Base Hospital Number 12, World War I and II, Records: Jacob Edward Hunsinger Scrapbook, 1917-1919, page 73"
+     ]
+    }
+   },
+   {
+    "label": {
+     "none": [
+      "Subject"
+     ]
+    },
+    "value": {
+     "none": [
+      "France--Paris",
+      "United States. Army",
+      "United States. Army. Base Hospital No. 12",
+      "Scrapbooks",
+      "World War, 1914-1918",
+      "Veterans--Medical care",
+      "Medical personnel",
+      "Maps"
+     ]
+    }
+   }
+  ]
+ },
+ "digitalcommonwealth": {
+  "@context": "http://iiif.io/api/presentation/2/context.json",
+  "@id": "https://ark.digitalcommonwealth.org/ark:/50959/3f462t71h/manifest",
+  "@type": "sc:Manifest",
+  "label": "Plan de Paris",
+  "metadata": [
+   {
+    "label": "Title",
+    "value": "Plan de Paris : commencé l'année 1734"
+   },
+   {
+    "label": "Date",
+    "value": "[1739?]"
+   },
+   {
+    "label": "Creator",
+    "value": [
+     "Bretez, Louis, -1738",
+     "Lucas, Claude, active 18th century",
+     "Aubin",
+     "Turgot, Michel-Etienne, 1690-1751"
+    ]
+   },
+   {
+    "label": "Publisher",
+    "value": "[Paris?] : [Publisher not identified]"
+   },
+   {
+    "label": "Type of Resource",
+    "value": "Cartographic"
+   },
+   {
+    "label": "Format",
+    "value": "Maps"
+   },
+   {
+    "label": "Language",
+    "value": "French"
+   },
+   {
+    "label": "Subjects",
+    "value": [
+     "Paris (France)--Maps--Early works to 1800",
+     "Paris (France)--Aerial views--Early works to 1800"
+    ]
+   },
+   {
+    "label": "Location",
+    "value": "Boston Public Library"
+   },
+   {
+    "label": "Collection (local)",
+    "value": "Norman B. Leventhal Map Center Collection"
+   },
+   {
+    "label": "Identifier",
+    "value": [
+     "https://ark.digitalcommonwealth.org/ark:/50959/3f462t71h",
+     "06_01_001799",
+     "06_01_001803 to 06_01_001821",
+     "G1844.P3 .B74 1739",
+     "39999058991009"
+    ]
+   },
+   {
+    "label": "Terms of Use",
+    "value": [
+     "No known copyright restrictions.",
+     "No known restrictions on use."
+    ]
+   }
+  ]
+ }
+}
