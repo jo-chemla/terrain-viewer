@@ -21,6 +21,7 @@ import { CONFIGURED_CLOUD_PROVIDERS, preloadGoogleIdentity, viewOpenUrl, type Cl
 import { toViewThumbnail } from "@/lib/view-thumbnail"
 import { isShareSavedViewsOpenAtom } from "@/lib/settings-atoms"
 import { CollapsibleSection } from "./collapsible-section"
+import { Tip } from "@/components/ui/tooltip"
 
 const SavedViewPanel = lazy(() => import("./SavedViewPanel"))
 
@@ -234,10 +235,10 @@ const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSna
             <div className="flex items-center justify-between gap-2 min-w-0">
               <span className="text-[11px] text-muted-foreground truncate">Your saved views</span>
               <span className="flex items-center gap-0.5 shrink-0">
-                {manage && <a href={manage} target="_blank" rel="noreferrer" className={iconButton} title={`Open the folder in ${provider.displayName}`} aria-label={`Open the folder in ${provider.displayName}`}><FolderOpen className="h-3.5 w-3.5" /></a>}
-                <button onClick={refresh} disabled={listBusy} className={iconButton} title="Read the list again" aria-label="Read the list again">
+                {manage && <Tip content={`Open the folder in ${provider.displayName}`}><a href={manage} target="_blank" rel="noreferrer" className={iconButton} aria-label={`Open the folder in ${provider.displayName}`}><FolderOpen className="h-3.5 w-3.5" /></a></Tip>}
+                <Tip content="Read the list again"><button onClick={refresh} disabled={listBusy} className={iconButton} aria-label="Read the list again">
                   {listBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                </button>
+                </button></Tip>
               </span>
             </div>
             {items && items.length === 0 && <p className="text-[10px] text-muted-foreground">No saved view yet.</p>}
@@ -256,31 +257,31 @@ const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSna
                       {confirming?.id === item.id ? (
                         <span className="flex items-center gap-1 shrink-0 text-[10px]">
                           <span className="text-muted-foreground">{confirming.what === "delete" ? "Delete?" : "Make public?"}</span>
-                          <button
+                          <Tip content={confirming.what === "share" ? "Anyone who has the link can read this view's file (not the rest of your storage)" : undefined}><button
                             onClick={() => (confirming.what === "delete" ? remove(item) : share(item))} disabled={isBusy}
                             className={`rounded px-1.5 py-0.5 border cursor-pointer disabled:opacity-50 ${confirming.what === "delete" ? "border-destructive/50 text-destructive hover:bg-destructive/10" : "border-border hover:bg-muted/60"}`}
-                            title={confirming.what === "share" ? "Anyone who has the link can read this view's file (not the rest of your storage)" : undefined}
                           >
-                            {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : confirming.what === "delete" ? "Delete" : "Share"}
-                          </button>
-                          <button onClick={() => setConfirming(null)} disabled={isBusy} className="rounded px-1.5 py-0.5 border border-border hover:bg-muted/60 cursor-pointer">Keep</button>
+                            {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : confirming.what === "delete" ? "Delete" : "Share publicly"}
+                          </button></Tip>
+                          {/* "Keep private" cancels: nothing is shared, no link copied. */}
+                          <button onClick={() => setConfirming(null)} disabled={isBusy} className="rounded px-1.5 py-0.5 border border-border hover:bg-muted/60 cursor-pointer">{confirming.what === "delete" ? "Keep" : "Keep private"}</button>
                         </span>
                       ) : (
                         <span className="flex items-center gap-0.5 shrink-0">
-                          <button onClick={() => open(item)} disabled={isBusy} className={iconButton} title="Open this view" aria-label={`Open ${item.title}`}>
+                          <Tip content="Open this view"><button onClick={() => open(item)} disabled={isBusy} className={iconButton} aria-label={`Open ${item.title}`}>
                             {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
-                          </button>
+                          </button></Tip>
                           {provider.hasSharingUrl() && (
-                            <button
+                            <Tip content={item.link ? "Copy its link" : "Copy a link anyone opens (shares this file publicly)"}><button
                               onClick={() => (item.link || !provider.shareMakesPublic ? share(item) : setConfirming({ id: item.id, what: "share" }))} disabled={isBusy}
-                              className={iconButton} title={item.link ? "Copy its link" : "Copy a link anyone opens (shares this file publicly)"} aria-label={`Copy the link of ${item.title}`}
+                              className={iconButton} aria-label={`Copy the link of ${item.title}`}
                             >
                               {copied === item.id ? <Check className="h-3.5 w-3.5 text-green-600 dark:text-green-400" /> : <Link className="h-3.5 w-3.5" />}
-                            </button>
+                            </button></Tip>
                           )}
-                          <button onClick={() => setConfirming({ id: item.id, what: "delete" })} disabled={isBusy} className={iconButton} title="Delete this view" aria-label={`Delete ${item.title}`}>
+                          <Tip content="Delete this view"><button onClick={() => setConfirming({ id: item.id, what: "delete" })} disabled={isBusy} className={iconButton} aria-label={`Delete ${item.title}`}>
                             <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          </button></Tip>
                         </span>
                       )}
                     </li>
@@ -338,12 +339,11 @@ const CloudViewsPanel: React.FC<{
             {providers.map((p) => {
               const Icon = ICONS[p.name]
               return (
-                <button
-                  key={p.name} role="tab" aria-selected={tab === p.name} onClick={() => pick(p.name)} title={p.displayName}
+                <Tip key={p.name} content={p.displayName}><button role="tab" aria-selected={tab === p.name} onClick={() => pick(p.name)}
                   className={`flex items-center justify-center gap-1.5 min-w-0 rounded px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors duration-150 ${tab === p.name ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{SHORT[p.name]}</span>
-                </button>
+                </button></Tip>
               )
             })}
           </div>

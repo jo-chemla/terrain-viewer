@@ -53,4 +53,37 @@ const TooltipContent = React.forwardRef<
 })
 TooltipContent.displayName = 'TooltipContent'
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+/**
+ * Tip: the styled replacement for a native `title=` tooltip. Wraps one element
+ * (it becomes the trigger through Base UI's `render`, so no extra DOM node):
+ * `<Tip content="Zoom to it"><button …/></Tip>`. An empty `content` keeps the
+ * same tree but disables the tooltip, so a conditional hint never remounts its
+ * element. Line breaks in `content` are kept. A disabled shadcn Button has
+ * pointer-events: none and shows no tip, as it showed no native title either.
+ * Keep native `title` only for truncation hovers (full text of a truncated label).
+ */
+function Tip({
+  content,
+  children,
+  side,
+  delay,
+}: {
+  content: React.ReactNode
+  children: React.ReactElement
+  side?: React.ComponentProps<typeof TooltipContent>['side']
+  delay?: number
+}) {
+  const empty = content == null || content === false || content === ''
+  return (
+    <Tooltip disabled={empty}>
+      <TooltipTrigger delay={delay} render={children} />
+      {!empty && (
+        <TooltipContent side={side}>
+          <p className="whitespace-pre-line">{content}</p>
+        </TooltipContent>
+      )}
+    </Tooltip>
+  )
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, Tip }

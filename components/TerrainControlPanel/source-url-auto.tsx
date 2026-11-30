@@ -4,6 +4,7 @@ import { Loader2, Sparkles, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { detectFromUrl, detectByFetching, type DetectTarget, type DetectedSource } from "@/lib/source-url-detect"
+import { Tip } from "@/components/ui/tooltip"
 
 /** The "Auto" type of the Add Basemap and Add Terrain dialogs: one URL field.
  *  A pasted URL is recognised by its shape at once, or by its response when
@@ -88,7 +89,7 @@ export const DetectedNote: React.FC<{ detected: DetectedSource | null; onDismiss
         {detected.note && <span className="text-muted-foreground">{detected.note} </span>}
         <button type="button" className="underline text-muted-foreground hover:text-foreground cursor-pointer" onClick={onBack}>Back to Auto</button>
       </div>
-      <button type="button" className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer" title="Hide" onClick={onDismiss}><X className="h-3.5 w-3.5" /></button>
+      <Tip content="Hide"><button aria-label="Hide" type="button" className="shrink-0 text-muted-foreground hover:text-foreground cursor-pointer" onClick={onDismiss}><X className="h-3.5 w-3.5" /></button></Tip>
     </div>
   )
 }

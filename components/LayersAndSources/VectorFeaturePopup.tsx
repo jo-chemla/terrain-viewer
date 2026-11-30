@@ -12,6 +12,7 @@ import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSy
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { findVectorSource, vectorLayerSpecs, vectorParts, vectorStyleOf } from "@/lib/vector-sources"
 import { featureCard, geometryBounds, type FeatureProperties } from "@/lib/vector-popup"
+import { Tip } from "@/components/ui/tooltip"
 
 /** Pixels around the pointer a feature may be: a 3 px point is hard to hit. */
 const HIT_PX = 5
@@ -172,9 +173,9 @@ export const VectorFeaturePopup = memo(({ ids }: { ids: string[] }) => {
             </dl>
           )}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-            <Button variant="outline" size="sm" className="h-7 cursor-pointer bg-transparent px-2 text-xs" onClick={zoomTo} title="Zoom to this feature">
+            <Tip content="Zoom to this feature"><Button variant="outline" size="sm" className="h-7 cursor-pointer bg-transparent px-2 text-xs" onClick={zoomTo}>
               <Maximize2 className="h-3.5 w-3.5" /> Zoom to
-            </Button>
+            </Button></Tip>
             {card.links.map((l) => (
               <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline min-w-0">
                 <span className="truncate">{l.label}</span> <ExternalLink className="h-3 w-3 shrink-0" />

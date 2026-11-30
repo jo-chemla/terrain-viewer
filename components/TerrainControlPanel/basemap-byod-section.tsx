@@ -54,9 +54,9 @@ const PaperControl: React.FC<{ maps: { id: string; name: string; key: string }[]
           <div key={m.id} className="flex items-center gap-1.5 pl-6 text-[10px] text-muted-foreground">
             <span className="h-3 w-3 rounded-sm border shrink-0" style={{ background: p?.color ?? "transparent" }} />
             <span className="truncate flex-1" title={m.name}>{m.name}</span>
-            <span className="tabular-nums shrink-0" title={p ? `Luminance modes ${p.modes.map((x: number) => x.toFixed(2)).join(", ")}; ${Math.round(p.paperShare * 100)}% of the map within the threshold of the paper colour${p.confident ? "" : ". Left as it is: the drawing fills the sheet (no light paper making up at least 40% of it)"}` : undefined}>
+            <Tip content={p ? `Luminance modes ${p.modes.map((x: number) => x.toFixed(2)).join(", ")}; ${Math.round(p.paperShare * 100)}% of the map within the threshold of the paper colour${p.confident ? "" : ". Left as it is: the drawing fills the sheet (no light paper making up at least 40% of it)"}` : undefined}><span className="tabular-nums shrink-0">
               {p === undefined ? "…" : p === null ? "no image" : p.confident ? `${p.color} · ${(p.threshold * (0.5 + gain)).toFixed(2)} · ${Math.round(p.paperShare * 100)}%` : "no paper, kept"}
-            </span>
+            </span></Tip>
           </div>
         )
       })}
@@ -82,6 +82,7 @@ import { resolveLinkedTerrainId } from "@/lib/linked-sources"
 
 import customSources from "@/lib/custom-sources.json"
 import { TITILER_CACHE_KEY } from "@/lib/titiler-health"
+import { Tip } from "@/components/ui/tooltip"
 const SAMPLE_BASEMAP_SOURCES = customSources['SAMPLE_BASEMAPS_SOURCES']
 
 export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any) => void; mapRef: React.RefObject<MapRef | null> }> = ({ state, setState, mapRef }) => {
@@ -473,7 +474,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
           </TooltipProvider>
           {basemapRoleSources.length > 0 && (
             <>
-            {foldHeading("Basemap", basemapsOpen, () => setBasemapsOpen(!basemapsOpen), basemapRoleSources.length)}
+            {foldHeading("Raster basemaps", basemapsOpen, () => setBasemapsOpen(!basemapsOpen), basemapRoleSources.length)}
             {basemapsOpen && (state.basemapPerView ? (
               state.splitStyle !== "off" ? (
                 <div className="space-y-1.5">
@@ -552,7 +553,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
               {/* One stack position for every overlay (overlaysStack), so it
                   cannot fight the order of the list below. */}
               <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground shrink-0" title="Where every overlay sits in the layer stack">Stack</span>
+                <Tip content="Where every overlay sits in the layer stack"><span className="text-xs text-muted-foreground shrink-0">Stack</span></Tip>
                 <Select value={state.overlaysStack ?? "under"} items={{ under: "Under relief", relief: "Over hypso", top: "On top" }} onValueChange={(v) => v && setState({ overlaysStack: v })}>
                   <SelectTrigger className="h-7 flex-1 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -576,11 +577,11 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
                     <div className={cn("pointer-events-none absolute left-0 right-0 h-0.5 rounded bg-primary", dragOverAfter ? "-bottom-1" : "-top-1")} />
                   )}
                   {editMode && (
-                    <span draggable className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground shrink-0" title="Drag to reorder: the first overlay draws on top"
+                    <Tip content="Drag to reorder: the first overlay draws on top"><span draggable className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground shrink-0"
                       onDragStart={(e) => { e.dataTransfer.setData("text/overlay-id", source.id); e.dataTransfer.effectAllowed = "move"; setDragId(source.id) }}
                       onDragEnd={() => { setDragId(null); setDragOverId(null) }}>
                       <GripVertical className="h-4 w-4" />
-                    </span>
+                    </span></Tip>
                   )}
                   {state.basemapPerView && state.splitStyle !== "off" ? (
                     <SourceGridToggle
@@ -607,9 +608,9 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
                     handleDeleteCustomSource={handleDeleteCustomBasemap}
                     onSelect={(id) => (state.basemapPerView && state.splitStyle !== "off") ? toggleOverlayAll(id) : handleToggleOverlay(id, !(state.overlayBasemapIds || []).includes(id))}
                     extraActions={(source.type === "image" || source.type === "image-local") && source.georef ? (
-                      <Button variant="ghost" size="icon" className={`h-8 w-8 shrink-0 cursor-pointer ${georefEditingId === source.id ? "bg-primary/15 text-primary" : ""}`} title={georefEditingId === source.id ? "Close the Image Georeferencer" : "Edit the control points in Tools > Image Georeferencer"} onClick={() => reopenGeoref(source)}>
+                      <Tip content={georefEditingId === source.id ? "Close the Image Georeferencer" : "Edit the control points in Tools > Image Georeferencer"}><Button aria-label={georefEditingId === source.id ? "Close the Image Georeferencer" : "Edit the control points in Tools > Image Georeferencer"} variant="ghost" size="icon" className={`h-8 w-8 shrink-0 cursor-pointer ${georefEditingId === source.id ? "bg-primary/15 text-primary" : ""}`} onClick={() => reopenGeoref(source)}>
                         <Crosshair className="h-4 w-4" />
-                      </Button>
+                      </Button></Tip>
                     ) : undefined}
                   />
                 </div>

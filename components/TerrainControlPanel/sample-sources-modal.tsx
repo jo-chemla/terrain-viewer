@@ -17,6 +17,7 @@ import { searchLibrary } from "@/lib/library-search"
 import { VECTOR_LIBRARY, vectorSearchText } from "@/lib/vector-sources"
 import { libraryGroup, usedLibraryGroups } from "@/lib/library-groups"
 import { compareWithMapterhorn, resolutionOf, formatRes, type MapterhornComparison, type MapterhornVerdict, type ResolutionMetric } from "@/lib/mapterhorn-compare"
+import { Tip } from "@/components/ui/tooltip"
 
 /** The fields every sample entry (terrain or basemap) is guaranteed to have. */
 export interface SampleLike {
@@ -136,14 +137,13 @@ export function LibraryTabBar({ active, count, terrainTab = true }: { active: Li
         const on = k === active
         const n = count(k)
         return (
-          <button key={k} role="tab" aria-selected={on} type="button"
+          <Tip key={k} content={n !== null ? `${n} ${n === 1 ? "match" : "matches"} in the ${t.label} library` : `The ${t.label} library`}><button role="tab" aria-selected={on} type="button"
             onClick={() => { if (!on) switchTab(k) }}
-            title={n !== null ? `${n} ${n === 1 ? "match" : "matches"} in the ${t.label} library` : `The ${t.label} library`}
             className={`flex items-center gap-1.5 min-w-0 px-3.5 py-1.5 -mb-px border-b-2 text-[15px] cursor-pointer ${on ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
             <t.icon className="h-[18px] w-[18px] shrink-0" />
             <span className="truncate">{t.label}</span>
             {n !== null && <span className="text-xs font-normal text-muted-foreground tabular-nums">{n}</span>}
-          </button>
+          </button></Tip>
         )
       })}
     </div>
@@ -512,8 +512,7 @@ export function SampleSourcesModal<T extends SampleLike>({
       <div className="flex items-center gap-2 min-w-0 py-1">
         <span className="flex-1 min-w-0 text-sm truncate" title={s.name}>{s.name}</span>
         {kind && (
-          <span
-            title={kind.title}
+          <Tip content={kind.title}><span
             className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0 ${
               kind.label === "DSM" ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
               : kind.label === "nDSM" ? "bg-violet-500/15 text-violet-700 dark:text-violet-300"
@@ -521,7 +520,7 @@ export function SampleSourcesModal<T extends SampleLike>({
               : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"}`}
           >
             {kind.label}
-          </span>
+          </span></Tip>
         )}
         {compareToMapterhorn && !showCompare && (
           <span className="shrink-0 w-32 text-right text-xs text-muted-foreground tabular-nums">
@@ -529,74 +528,67 @@ export function SampleSourcesModal<T extends SampleLike>({
           </span>
         )}
         {showCompare && (
-          <span className="shrink-0 w-32 text-right text-xs text-muted-foreground tabular-nums" title={`${metric === "bulk" ? "Best advertised bulk grid" : "Grid served by the live API"} vs Mapterhorn's best ingested grid for the area`}>
+          <Tip content={`${metric === "bulk" ? "Best advertised bulk grid" : "Grid served by the live API"} vs Mapterhorn's best ingested grid for the area`}><span className="shrink-0 w-32 text-right text-xs text-muted-foreground tabular-nums">
             {c ? (c.verdict === "same" ? formatRes(c.ours) : `${formatRes(c.ours)} vs ${formatRes(c.theirs)}`) : "—"}
-          </span>
+          </span></Tip>
         )}
         {showCompare && (
-          <span
-            title={c ? VERDICT_STYLE[c.verdict].title : "No resolution recorded"}
+          <Tip content={c ? VERDICT_STYLE[c.verdict].title : "No resolution recorded"}><span
             className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0 w-14 text-center ${c ? VERDICT_STYLE[c.verdict].className : "bg-muted text-muted-foreground"}`}
           >
             {c ? VERDICT_STYLE[c.verdict].label : "—"}
-          </span>
+          </span></Tip>
         )}
         {(s.type || browseOnlyRow) && (
-          <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 w-16 text-right"
-            title={browseOnlyRow ? "Strips or tiles in a STAC collection, no single mosaic: found by a search over the view" : undefined}>
+          <Tip content={browseOnlyRow ? "Strips or tiles in a STAC collection, no single mosaic: found by a search over the view" : undefined}><span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 w-16 text-right">
             {browseOnlyRow ? "stac" : s.type}
-          </span>
+          </span></Tip>
         )}
         {s.doi && (
-          <a
+          <Tip content={s.citation ? `Cite: ${s.citation}` : `doi:${s.doi}`}><a
             href={doiUrl(s.doi)}
             target="_blank"
             rel="noopener noreferrer"
-            title={s.citation ? `Cite: ${s.citation}` : `doi:${s.doi}`}
             className="hidden sm:inline shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground hover:text-foreground"
           >
             DOI
-          </a>
+          </a></Tip>
         )}
         {(s.infoUrl || s.url) && (
-          <a
+          <Tip content={s.infoUrl ? "Dataset page (licence, viewer)" : "Raw endpoint"}><a aria-label={s.infoUrl ? "Dataset page (licence, viewer)" : "Raw endpoint"}
             href={s.infoUrl ?? endpointOf(s.url!)}
             target="_blank"
             rel="noopener noreferrer"
-            title={s.infoUrl ? "Dataset page (licence, viewer)" : "Raw endpoint"}
             className="shrink-0 text-muted-foreground hover:text-foreground"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          </a></Tip>
         )}
         {/* Same look as the Catalogs section's Browse; the label folds away
             on a phone, where the row is already full. */}
         {s.stac && (
-          <Button variant="secondary" size="sm" className="cursor-pointer shrink-0 h-8"
+          <Tip content={onBrowseStac ? browseTitle(s.stac) : "Catalog search is not available here"}><Button variant="secondary" size="sm" className="cursor-pointer shrink-0 h-8"
             disabled={!onBrowseStac}
             aria-label={`Browse ${s.name}`}
-            title={onBrowseStac ? browseTitle(s.stac) : "Catalog search is not available here"}
             onClick={() => onBrowseStac?.(s.stac!.preset, { collection: s.stac!.collection, search: true })}>
             <Search className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Browse</span>
-          </Button>
+          </Button></Tip>
         )}
         {!browseOnlyRow && onZoomTo && hasExtent(s.bounds) && (
-          <Button variant="outline" size="icon-sm" className="cursor-pointer shrink-0" aria-label={`Zoom to ${s.name}`}
-            title="Zoom to this source's extent" onClick={() => onZoomTo(s)}>
+          <Tip content="Zoom to this source's extent"><Button variant="outline" size="icon-sm" className="cursor-pointer shrink-0" aria-label={`Zoom to ${s.name}`} onClick={() => onZoomTo(s)}>
             <Maximize2 className="h-4 w-4" />
-          </Button>
+          </Button></Tip>
         )}
         {!browseOnlyRow && (
-          <Button
+          <Tip content={present ? "Remove from your sources" : "Add to your sources"}><Button
             variant={present ? "outline" : "secondary"}
             size="icon-sm"
             className="cursor-pointer shrink-0"
             aria-label={present ? `Remove ${s.name}` : `Add ${s.name}`}
-            title={present ? "Remove from your sources" : "Add to your sources"}
             onClick={() => (present ? remove([s]) : add([s]))}
           >
             {present ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-          </Button>
+          </Button></Tip>
         )}
       </div>
     )
@@ -610,14 +602,14 @@ export function SampleSourcesModal<T extends SampleLike>({
     const loaded = rows.filter((s) => presentIds.has(s.id)).length
     return (
       <span className="flex items-center gap-1 shrink-0">
-        <Button variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7" title="Add every source in this group"
+        <Tip content="Add every source in this group"><Button aria-label="Add every source in this group" variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7"
           disabled={loaded === rows.length} onClick={() => add(rows)}>
           <Plus className="h-3.5 w-3.5" />
-        </Button>
-        <Button variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7" title="Remove every source in this group"
+        </Button></Tip>
+        <Tip content="Remove every source in this group"><Button aria-label="Remove every source in this group" variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7"
           disabled={loaded === 0} onClick={() => remove(rows)}>
           <Minus className="h-3.5 w-3.5" />
-        </Button>
+        </Button></Tip>
       </span>
     )
   }
@@ -706,11 +698,11 @@ export function SampleSourcesModal<T extends SampleLike>({
         </div>
         {compareToMapterhorn && hasBulk && (
         <div className="flex items-center gap-2 flex-wrap">
-            <div className="ml-auto flex items-center gap-1 text-xs" title="Grade by the grid the live API streams (what this viewer renders) or by the finest grid the agency advertises for bulk download (what Mapterhorn would ingest)">
+            <Tip content="Grade by the grid the live API streams (what this viewer renders) or by the finest grid the agency advertises for bulk download (what Mapterhorn would ingest)"><div className="ml-auto flex items-center gap-1 text-xs">
               <span className="text-muted-foreground mr-1">Resolution:</span>
               <Button size="sm" variant={metric === "api" ? "secondary" : "ghost"} className="h-7 cursor-pointer" onClick={() => setMetric("api")}>API-served</Button>
               <Button size="sm" variant={metric === "bulk" ? "secondary" : "ghost"} className="h-7 cursor-pointer" onClick={() => setMetric("bulk")}>Best bulk GSD</Button>
-            </div>
+            </div></Tip>
         </div>
         )}
         <div className="overflow-y-auto pr-1 -mr-1 space-y-4">
@@ -762,16 +754,16 @@ export function SampleSourcesModal<T extends SampleLike>({
                   </span>
                 </CollapsibleTrigger>
                 <span className="flex items-center gap-1 shrink-0">
-                  <Button variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7" title="Offer every catalog"
+                  <Tip content="Offer every catalog"><Button aria-label="Offer every catalog" variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7"
                     disabled={catalogs.every((p) => !stacOff.has(p.id))}
                     onClick={() => setStacEnabled(catalogs.map((p) => p.id), true)}>
                     <Plus className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7" title="Hide every catalog"
+                  </Button></Tip>
+                  <Tip content="Hide every catalog"><Button aria-label="Hide every catalog" variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7"
                     disabled={catalogs.every((p) => stacOff.has(p.id))}
                     onClick={() => setStacEnabled(catalogs.map((p) => p.id), false)}>
                     <Minus className="h-3.5 w-3.5" />
-                  </Button>
+                  </Button></Tip>
                 </span>
                 <CollapsibleTrigger className="cursor-pointer p-1">
                   <ChevronDown className={`h-4 w-4 transition-transform ${isOpen("catalogs") ? "rotate-180" : ""}`} />
@@ -821,26 +813,24 @@ export function SampleSourcesModal<T extends SampleLike>({
                         {p.group}
                       </span>
                       <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 w-16 text-right">{p.kind}</span>
-                      <a href={p.url} target="_blank" rel="noopener noreferrer" title="Catalog endpoint"
+                      <Tip content="Catalog endpoint"><a aria-label="Catalog endpoint" href={p.url} target="_blank" rel="noopener noreferrer"
                         className="shrink-0 text-muted-foreground hover:text-foreground">
                         <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                      <Button variant="secondary" size="sm" className="cursor-pointer shrink-0 h-8"
+                      </a></Tip>
+                      <Tip content={onBrowseStac ? `Search ${p.name} over the current view` : "Catalog search is not available here"}><Button variant="secondary" size="sm" className="cursor-pointer shrink-0 h-8"
                         disabled={!onBrowseStac}
-                        title={onBrowseStac ? `Search ${p.name} over the current view` : "Catalog search is not available here"}
                         onClick={() => onBrowseStac?.(p.id)}>
                         <Search className="h-3.5 w-3.5" /> Browse
-                      </Button>
-                      <Button
+                      </Button></Tip>
+                      <Tip content={stacOff.has(p.id) ? "Hidden from the catalog picker — click to offer it" : "Offered in the catalog picker — click to hide it"}><Button
                         variant={stacOff.has(p.id) ? "secondary" : "outline"}
                         size="icon-sm"
                         className="cursor-pointer shrink-0"
                         aria-label={stacOff.has(p.id) ? `Offer ${p.name} in the catalog picker` : `Hide ${p.name} from the catalog picker`}
-                        title={stacOff.has(p.id) ? "Hidden from the catalog picker — click to offer it" : "Offered in the catalog picker — click to hide it"}
                         onClick={() => setStacEnabled([p.id], stacOff.has(p.id))}
                       >
                         {stacOff.has(p.id) ? <Plus className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
-                      </Button>
+                      </Button></Tip>
                     </div>
                       )),
                     ]

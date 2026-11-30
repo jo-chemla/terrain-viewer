@@ -33,6 +33,7 @@ import { probeWmsZoomRange } from "@/lib/wms-zoom-range"
 import { allmapsAnnotationGsd } from "@/lib/allmaps-gsd"
 import { TILE_ALPHA_MODES, TILE_ALPHA_MODE_INFO, parseAlphaMode, resolveAlphaMode, type TileAlphaMode } from "@/lib/tile-transform-protocol"
 import { LIBRARY_BASEMAPS, sourceAlphaMode, supportsTileTransform } from "@/lib/source-alpha"
+import { Tip } from "@/components/ui/tooltip"
 
 // The types a new source opens on: Auto unless a search panel or a local
 // file was the last choice (a URL type found by Auto is not remembered).
@@ -95,10 +96,10 @@ export const CustomBasemapModal: React.FC<{
   const [eliRole, setEliRole] = useState<"listed" | "basemap" | "overlay">("listed")
   const withRole = <T extends object>(source: T, r: "basemap" | "overlay") => ({ ...source, role: r, ...(r === "overlay" ? { stack: "under" as const } : {}) })
   const addAsRow = (
-    <div className="flex items-center gap-2 min-w-0" title="Overlays stack on the active basemap instead of replacing it (Split/Radio basemap mode)">
+    <Tip content="Overlays stack on the active basemap instead of replacing it (Split/Radio basemap mode)"><div className="flex items-center gap-2 min-w-0">
       <Label className="text-xs shrink-0">Add as</Label>
       <SegmentedToggle value={(role ?? "basemap") as "basemap" | "overlay"} onChange={(v) => setRole(v)} options={[{ value: "basemap" as const, label: "Basemap" }, { value: "overlay" as const, label: "Overlay" }]} />
-    </div>
+    </div></Tip>
   )
   const [stack, setStack] = useState<NonNullable<CustomBasemapSource["stack"]>>("under")
   const [cogViaTitiler, setCogViaTitiler] = useState(false)
@@ -447,10 +448,10 @@ export const CustomBasemapModal: React.FC<{
           ) : type === "eli" ? (
             <Suspense fallback={<p className="text-sm text-muted-foreground py-4 text-center">Loading the Editor Layer Index…</p>}>
               <div className="space-y-3 min-w-0">
-                <div className="flex items-center gap-2 min-w-0" title="As listed: the index marks some layers as overlays, the others are basemaps">
+                <Tip content="As listed: the index marks some layers as overlays, the others are basemaps"><div className="flex items-center gap-2 min-w-0">
                   <Label className="text-xs shrink-0">Add as</Label>
                   <SegmentedToggle value={eliRole} onChange={(v) => setEliRole(v)} options={[{ value: "listed" as const, label: "As listed" }, { value: "basemap" as const, label: "Basemap" }, { value: "overlay" as const, label: "Overlay" }]} />
-                </div>
+                </div></Tip>
                 <EliSearchPanel mapRef={mapRef} onSave={(source) => { onSave(eliRole === "listed" ? source : withRole(source, eliRole)); onOpenChange(false) }} />
               </div>
             </Suspense>

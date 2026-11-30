@@ -30,6 +30,7 @@ import { ColorAlphaSwatch } from "./color-picker"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Slider } from "@/components/ui/slider"
 import { vectorOverlayField as fieldOf, zoomToVectorSource } from "./vector-library-panel"
+import { Tip } from "@/components/ui/tooltip"
 
 export const VectorOverlaysSection: React.FC<{ state: any; setState: (updates: any) => void; mapRef?: React.RefObject<MapRef | null> }> = ({ state, setState, mapRef }) => {
   const [open, setOpen] = useAtom(byodVectorOverlaysOpenAtom)
@@ -83,7 +84,7 @@ export const VectorOverlaysSection: React.FC<{ state: any; setState: (updates: a
           <div className="flex items-center gap-2 min-w-0">
             {anyHeight && (
               <Select value={shared.mode} items={{ flat: "Footprints", "3d": "3D, by height" }} onValueChange={(v) => v && setShared({ ...shared, mode: v as VectorSharedStyle["mode"] })}>
-                <SelectTrigger className="h-7 flex-1 min-w-0 text-xs" title="Draw every vector overlay flat or extruded by its height"><SelectValue /></SelectTrigger>
+                <Tip content="Draw every vector overlay flat or extruded by its height"><SelectTrigger className="h-7 flex-1 min-w-0 text-xs"><SelectValue /></SelectTrigger></Tip>
                 <SelectContent>
                   <SelectItem value="flat">Footprints</SelectItem>
                   <SelectItem value="3d">3D, by height</SelectItem>
@@ -91,7 +92,7 @@ export const VectorOverlaysSection: React.FC<{ state: any; setState: (updates: a
               </Select>
             )}
             <Select value={shared.colorBy} items={{ auto: "Color by category", single: "One color each", height: "Color by height" }} onValueChange={(v) => v && setShared({ ...shared, colorBy: v as VectorSharedStyle["colorBy"] })}>
-              <SelectTrigger className="h-7 flex-1 min-w-0 text-xs" title="What colors every vector overlay"><SelectValue /></SelectTrigger>
+              <Tip content="What colors every vector overlay"><SelectTrigger className="h-7 flex-1 min-w-0 text-xs"><SelectValue /></SelectTrigger></Tip>
               <SelectContent>
                 <SelectItem value="auto"><span className="block">Color by category</span><span className="block text-[10px] text-muted-foreground">Origin, kind or condition, where a source has one</span></SelectItem>
                 <SelectItem value="single"><span className="block">One color each</span><span className="block text-[10px] text-muted-foreground">Each source in its own color</span></SelectItem>
@@ -122,11 +123,10 @@ export const VectorOverlaysSection: React.FC<{ state: any; setState: (updates: a
                   {source.shortName ?? source.name}
                 </span>
                 {mapRef && vectorZoomTarget(source) && (
-                  <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={`Zoom to ${source.shortName ?? source.name}`}
-                    title={source.bounds ? "Zoom to this source's extent" : "Zoom to a place that shows this source"}
+                  <Tip content={source.bounds ? "Zoom to this source's extent" : "Zoom to a place that shows this source"}><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={`Zoom to ${source.shortName ?? source.name}`}
                     onClick={() => zoomToVectorSource(mapRef.current, source)}>
                     <Maximize2 className="h-3.5 w-3.5" />
-                  </Button>
+                  </Button></Tip>
                 )}
                 <VectorOverlaySettings source={source} style={style} onChange={(change) => patch(source.id, change)} onRemove={source.section === "custom" ? () => remove(source.id) : undefined} />
               </div>
@@ -233,9 +233,9 @@ const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: Vector
     <Popover>
       <PopoverTrigger
         render={
-          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 cursor-pointer" title="Style, legend and credit" aria-label={`${source.shortName ?? source.name}: style and credit`}>
+          <Tip content="Style, legend and credit"><Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 cursor-pointer" aria-label={`${source.shortName ?? source.name}: style and credit`}>
             <Settings2 className="h-4 w-4" />
-          </Button>
+          </Button></Tip>
         }
       />
       <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)] p-3 space-y-2.5 text-xs">
@@ -259,7 +259,7 @@ const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: Vector
             <span className="text-muted-foreground shrink-0 w-16">Point size</span>
             <Slider className="flex-1 min-w-0" aria-label="Point size" min={POINT_RADIUS_MIN} max={POINT_RADIUS_MAX} step={0.5}
               value={style.pointRadius} onValueChange={(v) => onChange({ pointRadius: v as number })} />
-            <span className="text-muted-foreground tabular-nums shrink-0 w-10 text-right" title="Radius of a point at zoom 16 and beyond; smaller when zoomed out">{style.pointRadius} px</span>
+            <Tip content="Radius of a point at zoom 16 and beyond; smaller when zoomed out"><span className="text-muted-foreground tabular-nums shrink-0 w-10 text-right">{style.pointRadius} px</span></Tip>
           </div>
         )}
         {styled && (

@@ -29,6 +29,7 @@ import { ElevationReferenceToggle } from "./elevation-reference-toggle"
 import { track } from "@/lib/analytics"
 import { fetchRoute, resamplePath, type RoutingEngine, type RoutingProfile } from "@/lib/routing"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tip } from "@/components/ui/tooltip"
 
 const PROFILE_SAMPLES = 160
 
@@ -711,7 +712,7 @@ export const ElevationPickerSection: React.FC<{
                   style={{ background: MARKER_COLORS[idx] }}
                 />
                 Point {idx + 1}
-                {maps.length > 1 && <span className="text-xs text-muted-foreground" title={`Elevation read from view ${p.view ?? "A"}'s terrain source`}>view {p.view ?? "A"}</span>}
+                {maps.length > 1 && <Tip content={`Elevation read from view ${p.view ?? "A"}'s terrain source`}><span className="text-xs text-muted-foreground">view {p.view ?? "A"}</span></Tip>}
               </span>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-xs text-muted-foreground">{formatLatLng(p)}</span>
@@ -807,16 +808,16 @@ export const ElevationPickerSection: React.FC<{
                 <>
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[10px] text-muted-foreground">Hover: the point on the map. Wheel zooms, drag pans, double-click resets.</p>
-                    <button type="button" className="cursor-pointer inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground shrink-0" onClick={() => setProfileDocked(!profileDocked)} title={profileDocked ? "Show the profile here" : "Dock the profile under the map"}>
+                    <Tip content={profileDocked ? "Show the profile here" : "Dock the profile under the map"}><button type="button" className="cursor-pointer inline-flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground shrink-0" onClick={() => setProfileDocked(!profileDocked)}>
                       {profileDocked ? <PanelBottomClose className="h-3 w-3" /> : <PanelBottomOpen className="h-3 w-3" />}
                       {profileDocked ? "Undock" : "Dock under the map"}
-                    </button>
+                    </button></Tip>
                   </div>
                   {profileDocked
                     ? <p className="text-xs text-muted-foreground">The profile is docked under the map.</p>
                     : <ElevationProfileChart points={profilePoints} poleHeightM={poleHeight} showLineOfSight={showLineOfSight} onHover={setHoverIndex} {...chartMain} series={chartSeries} />}
                   <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="line-of-sight" className="text-sm font-medium cursor-pointer" title="Draw the straight sight line between the two points, mark the terrain that rises above it in red, and say whether the view is clear">Line of sight</Label>
+                    <Tip content="Draw the straight sight line between the two points, mark the terrain that rises above it in red, and say whether the view is clear"><Label htmlFor="line-of-sight" className="text-sm font-medium cursor-pointer">Line of sight</Label></Tip>
                     <Switch id="line-of-sight" checked={showLineOfSight} onCheckedChange={setShowLineOfSight} className="cursor-pointer" />
                   </div>
                   {showLineOfSight && <div className="flex items-center justify-between gap-2">

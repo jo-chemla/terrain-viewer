@@ -15,6 +15,7 @@ import { buildingSourceEntry, isBuildingSource, DEFAULT_BUILDING_SOURCE_ID } fro
 import { allVectorSources, DEFAULT_HEIGHT_M } from "@/lib/vector-sources"
 import { MATCAP_TEXTURES } from "@/lib/matcap-textures"
 import { SHADOW_RADIUS_MAX_PX } from "@/lib/shadow-protocol"
+import { Tip } from "@/components/ui/tooltip"
 
 // Common width for the Phong toggle groups (see SegmentedToggle in
 // controls-components for the segmented-control styling + why the active pill
@@ -392,7 +393,7 @@ export const LightingEffectsOptionsSection: React.FC<{
           {modeOnVisibleView(state, "showBuildingShadows") && (
             <div className="space-y-1 pl-1">
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <Label className="text-sm font-medium shrink-0" title="The vector source the footprints and heights are read from: any source of the Library or of your own (Bring Your Own Data, Vector overlays) that has a height field. The overlay itself need not be on.">Buildings from</Label>
+                <Tip content="The vector source the footprints and heights are read from: any source of the Library or of your own (Bring Your Own Data, Vector overlays) that has a height field. The overlay itself need not be on."><Label className="text-sm font-medium shrink-0">Buildings from</Label></Tip>
                 <Select value={buildingSource.id} onValueChange={(value) => value && setState({ buildingShadowSource: value })} items={buildingSourceItems}>
                   <SelectTrigger id="lighting-building-shadow-source" className="h-8 text-xs flex-1 min-w-0 cursor-pointer"><SelectValue /></SelectTrigger>
                   <SelectContent>

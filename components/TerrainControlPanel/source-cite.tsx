@@ -8,6 +8,7 @@ import { useEffect, useState } from "react"
 import { Check, Copy } from "lucide-react"
 import { bareDoi, doiUrl } from "@/lib/source-schema"
 import customSources from "@/lib/custom-sources.json"
+import { Tip } from "@/components/ui/tooltip"
 
 export function hasCitation(source: { citation?: string; doi?: string } | null | undefined): boolean {
   return !!(source?.citation?.trim() || source?.doi?.trim())
@@ -49,16 +50,15 @@ export const CiteCopyButton: React.FC<{ citation?: string; doi?: string }> = ({ 
   const text = citation?.trim() || (doi ? doiUrl(doi) : "")
   if (!text) return null
   return (
-    <button
+    <Tip content={citation ? `Copy the citation: ${citation}` : "Copy the DOI link"}><button
       type="button"
       className="inline-flex items-center gap-0.5 shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
-      title={citation ? `Copy the citation: ${citation}` : "Copy the DOI link"}
       aria-label={citation ? "Copy the citation" : "Copy the DOI link"}
       onClick={(e) => { e.stopPropagation(); copy(text) }}
     >
       {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
       <span>{copied ? "copied" : "copy"}</span>
-    </button>
+    </button></Tip>
   )
 }
 
@@ -70,7 +70,7 @@ export const SourceCite: React.FC<{ citation?: string; doi?: string; className?:
     <span className={className ?? "inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0"}>
       {label && <span className="font-medium text-foreground/80">Cite:</span>}
       {doi
-        ? <a href={doiUrl(doi)} target="_blank" rel="noopener noreferrer" className="underline break-all" title={citation || doiUrl(doi)}>doi:{bareDoi(doi)}</a>
+        ? <Tip content={citation || doiUrl(doi)}><a href={doiUrl(doi)} target="_blank" rel="noopener noreferrer" className="underline break-all">doi:{bareDoi(doi)}</a></Tip>
         : <span className="min-w-0 break-words">{citation}</span>}
       <CiteCopyButton citation={citation} doi={doi} />
     </span>

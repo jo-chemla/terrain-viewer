@@ -4,6 +4,24 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import type { AppMode } from "@/lib/settings-atoms"
+import { modeShareUrl } from "@/lib/mode-share-url"
+
+/** The address a mode's card links to: this page with `appMode` set to that
+ *  mode, in the form the Share dialog hands out (the /historical/ and /rem/
+ *  mode pages, `appMode=terrain` said in so many words). A middle-click,
+ *  Ctrl/Cmd-click or "Open in new tab" opens the same view in that mode. */
+function modeHref(mode: AppMode): string {
+  if (typeof window === "undefined") return `?appMode=${mode}`
+  const url = new URL(window.location.href)
+  url.searchParams.set("appMode", mode)
+  return modeShareUrl(url.toString())
+}
+
+/** A plain left click (no modifier) stays in the app; anything else is left
+ *  to the browser, as on any link. */
+function isPlainClick(e: React.MouseEvent) {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
+}
 
 const MODES: { id: AppMode; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
   {
@@ -43,9 +61,14 @@ export const ModePicker: React.FC<{
           {MODES.map(({ id, label, description, icon: Icon }) => {
             const selected = mode === id
             return (
-              <Card
+              <a
                 key={id}
-                onClick={() => onSelect(id)}
+                href={modeHref(id)}
+                aria-current={selected ? "true" : undefined}
+                onClick={(e) => { if (!isPlainClick(e)) return; e.preventDefault(); onSelect(id) }}
+                className="block rounded-xl text-inherit no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+              <Card
                 className={cn(
                   "cursor-pointer py-4 gap-2 transition-colors hover:border-primary",
                   selected && "border-primary bg-primary",
@@ -69,6 +92,7 @@ export const ModePicker: React.FC<{
                   </div>
                 </CardHeader>
               </Card>
+              </a>
             )
           })}
         </div>

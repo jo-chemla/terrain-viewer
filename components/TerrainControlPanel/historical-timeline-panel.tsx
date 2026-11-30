@@ -30,6 +30,7 @@ import { historicalTimelinePanelHeightAtom, sideColorOverridesAtom, colorizeMapB
 import { GRID_LAYOUTS, viewFieldName, VIEW_IDS, effectiveSideColor, tintedCompositeOn, type GridLayoutId, type ViewId, permuteViewsUpdates } from "@/lib/grid-layouts"
 import { isSidebarOpenAtom } from "@/components/TerrainControlPanel/TerrainControlPanel"
 import { useIsMobile } from "@/hooks/use-mobile"
+import { Tip } from "@/components/ui/tooltip"
 
 // Persisted (not plain local state) — this was the actual cause behind "no
 // matter what I do, dragging one side always drags the other": sync
@@ -1707,15 +1708,14 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
           const ghost = !!overlayDrag && overlayDrag.ref === t.ref && overlayDrag.side === side
           const selected = activeOverlay === t.ref && side === activeSide
           return (
-            <div key={side}
+            <Tip key={side} content={`Overlay on view ${side}: drag onto another tick to swap it; selected, the arrow keys move it through the catalog items`}><div
               className={cn("absolute top-1/2 z-20 h-4 min-w-4 -translate-y-1/2 rounded-full border border-background px-1 text-center text-[9px] font-semibold leading-[14px] shadow-sm cursor-grab active:cursor-grabbing", selected && "outline outline-2 outline-offset-1 outline-foreground/80")}
               style={{ left: `calc(50% - 8px + ${i * 15}px)`, background: c ? `color-mix(in srgb, ${c} 45%, white)` : "var(--muted-foreground)", color: c ? "#111" : "var(--background)", opacity: ghost ? 0.35 : 1 }}
-              title={`Overlay on view ${side}: drag onto another tick to swap it; selected, the arrow keys move it through the catalog items`}
               onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setActiveSide(side); setActiveOverlay(t.ref!); setActiveView(null); setOverlayDrag({ ref: t.ref!, side, x: e.clientX, y: e.clientY }) }}
               onPointerMove={(e) => { if (overlayDrag) setOverlayDrag((d) => (d ? { ...d, x: e.clientX, y: e.clientY } : d)) }}
               onPointerUp={(e) => { const d = overlayDrag; setOverlayDrag(null); if (!d) return; const target = nearestTickForClientX(e.clientX); if (target) swapOverlayTick(d.ref, d.side, target) }}
               onPointerCancel={() => setOverlayDrag(null)}
-            >{side}</div>
+            >{side}</div></Tip>
           )
         })}
       </>

@@ -5,7 +5,7 @@ description: Satellite basemaps, overlays, a basemap per view, and Remove paper 
 
 ## Basemap sources
 
-The **Basemap** section under Sources offers several satellite/hybrid basemaps ([Google Hybrid](https://mapsplatform.google.com/), [Bing Aerial](https://www.bing.com/maps/aerial), [ESRI World Imagery](https://www.esri.com/en-us/arcgis/products/arcgis-image/services/world-imagery), [Mapbox Satellite](https://www.mapbox.com/), [HERE Satellite](https://www.here.com/), [Google Satellite](https://mapsplatform.google.com/), [OpenStreetMap](https://www.openstreetmap.org/)) plus any custom source you've added — see [Bring Your Own Data](/features/byod).
+The **Basemaps and Overlays** section under Sources lists, under its **Raster basemaps** heading, several satellite/hybrid basemaps ([Google Hybrid](https://mapsplatform.google.com/), [Bing Aerial](https://www.bing.com/maps/aerial), [ESRI World Imagery](https://www.esri.com/en-us/arcgis/products/arcgis-image/services/world-imagery), [Mapbox Satellite](https://www.mapbox.com/), [HERE Satellite](https://www.here.com/), [Google Satellite](https://mapsplatform.google.com/), [OpenStreetMap](https://www.openstreetmap.org/)) plus any custom source you've added — see [Bring Your Own Data](/features/byod).
 
 OpenStreetMap is [OpenFreeMap](https://openfreemap.org/)'s Liberty vector style rather than raster tiles, so it stays crisp at any zoom. **OSM 3D buildings**, the checkbox at the end of the list, extrudes OSM buildings with their recorded heights (OpenFreeMap Liberty, from z14) over any basemap, Google or Esri included, or over a terrain-only view; off by default. The cog beside it sets their look: Liberty's grey, white, black or a color of your own, the opacity, and footprint outlines (a line under each building's base; MapLibre's extrusions have no edges of their own).
 
@@ -13,7 +13,7 @@ OpenStreetMap is [OpenFreeMap](https://openfreemap.org/)'s Liberty vector style 
 
 ## Overlays
 
-Overlays have an opacity pill each, and the **Raster overlays** heading one for all of them (`overlaysOpacity`): click a pill and a short vertical slider opens on it, its point for the current value under the pointer, so a drag up or down sets it (bottom 0, top 100).
+Your own sources are listed under two headings, **Raster basemaps** (sources that replace the basemap) and **Raster overlays** (sources that stack over it). Overlays have an opacity pill each, and the **Raster overlays** heading one for all of them (`overlaysOpacity`): click a pill and a short vertical slider opens on it, its point for the current value under the pointer, so a drag up or down sets it (bottom 0, top 100).
 
 Overlays are listed and drawn in both basemap modes, **Simple** and **Split** (before 2026-11-24 a checked overlay drew nothing in Simple mode). A hidden basemap or overlay (unchecked, the Basemap section off, opacity 0, or a view of a split that does not draw the basemap) loads no tiles, and unchecking an overlay no longer switches the Basemap section back on.
 
@@ -74,7 +74,7 @@ Why the in-browser warp is sharper: it samples the original IIIF image at the ex
 
 <p className="text-sm text-fd-muted-foreground italic">Remove paper on (Auto): the paper detected as #ebd2b3, threshold 0.20, 68% of the sheet; the buildings, the river and the parks stay</p>
 
-**Remove paper** turns the paper of scanned maps transparent, so an old map reads over today's imagery. It is in the **Basemap** section, under the **Raster overlays** heading (Bring Your Own Data), and only shows while a scanned map is on a view: a warped Allmaps map, or a tiled old map from Map Warper, Wikimaps Warper, SLUB, the USGS quads, or the swisstopo, Kartverket, NGI and Academia Sinica map series (as an overlay, or as a view's basemap picked on the timeline). It works like the Allmaps viewer's magic wand: the pixels close to the paper color fade out.
+**Remove paper** turns the paper of scanned maps transparent, so an old map reads over today's imagery. It is in the **Basemaps and Overlays** section, under the **Raster overlays** heading (Bring Your Own Data), and only shows while a scanned map is on a view: a warped Allmaps map, or a tiled old map from Map Warper, Wikimaps Warper, SLUB, the USGS quads, or the swisstopo, Kartverket, NGI and Academia Sinica map series (as an overlay, or as a view's basemap picked on the timeline). It works like the Allmaps viewer's magic wand: the pixels close to the paper color fade out.
 
 - **Auto** (the default): each map gets its own paper color and threshold from its own image. For an Allmaps map that is a 256 px rendition inside its georeference mask; for a tiled map, one tile at the centre of its extent. The luminance histogram is split in two by Otsu's method, the paper color is the median of the bright part, and the threshold is where the pixels' distance to that color falls away (at most 0.2, so an aged sheet keeps its color washes).
 - The line under the switch shows, per map, the paper color, the threshold in use and the paper's share of the sheet, or "no paper, kept".

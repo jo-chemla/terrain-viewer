@@ -17,6 +17,7 @@ import {
   type CustomRampStop, type QuickRampShape, type QuickRampFade, type RampOverride,
 } from "@/lib/color-ramps"
 import { getGradientColors } from "@/lib/controls-utils"
+import { Tip } from "@/components/ui/tooltip"
 
 const TOGGLE_ITEM_CLASS = "flex-1 cursor-pointer text-xs text-muted-foreground font-normal data-pressed:bg-white data-pressed:font-bold data-pressed:text-foreground"
 
@@ -177,9 +178,9 @@ const QuickRampBuilder: React.FC<{
         </ToggleGroup>
       )}
       <div className="flex items-center gap-2">
-        <Input type="color" value={colorA} onChange={(e) => setColorA(e.target.value)} className={swatchClass} title={shape === "diverging" ? "Negative-side color" : "Color"} />
+        <Tip content={shape === "diverging" ? "Negative-side color" : "Color"}><Input type="color" value={colorA} onChange={(e) => setColorA(e.target.value)} className={swatchClass} /></Tip>
         {shape === "diverging" && (
-          <Input type="color" value={colorB} onChange={(e) => setColorB(e.target.value)} className={swatchClass} title="Positive-side color" />
+          <Tip content="Positive-side color"><Input type="color" value={colorB} onChange={(e) => setColorB(e.target.value)} className={swatchClass} /></Tip>
         )}
         <div className="flex-1" />
         <Button variant="outline" size="sm" className="cursor-pointer" onClick={apply}>

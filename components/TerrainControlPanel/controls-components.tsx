@@ -22,6 +22,7 @@ import { activeSliderAtom, transparentUiAtom, vizActivationAtom, revealSectionAt
 import { GRID_LAYOUTS, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
 import { holdControl } from "@/lib/slider-hold"
 import { matchesLibraryQuery } from "@/lib/library-search"
+import { Tip } from "@/components/ui/tooltip"
 
 
 // ─── Active-slider atom (global, no prop drilling) ────────────────────────────
@@ -485,16 +486,15 @@ export const SourceGridToggle: React.FC<{
    *  one button, so the mode is switched for it alone. */
   onlySide?: ViewId | null
 }> = ({ gridLayout, isActive, onSelect, disabled, allowUnpress, onlySide }) => onlySide ? (
-  <Toggle
+  <Tip content={`View ${onlySide} only (selected through its pill)`}><Toggle
     pressed={isActive(onlySide)}
     onPressedChange={(pressed) => { if (pressed || allowUnpress) onSelect(onlySide) }}
     disabled={disabled}
-    title={`View ${onlySide} only (selected through its pill)`}
     // 26 px: a one-row grid is 24 px of cells inside a 1 px border.
     className="h-[26px] min-w-[26px] px-1.5 rounded-md border text-[10px] leading-none cursor-pointer data-pressed:font-bold"
   >
     {onlySide}
-  </Toggle>
+  </Toggle></Tip>
 ) : (
   <div className="flex flex-col border shrink-0 overflow-hidden rounded-md divide-y divide-border">
     {GRID_LAYOUTS[gridLayout].grid.map((row, rowIdx) => (

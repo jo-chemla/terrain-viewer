@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { registerLocalFileAtom, resolveLocalFileUrl, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { sourcesEditModeAtom, viewportCenterAtom, customBasemapSourcesAtom } from "@/lib/settings-atoms"
 import { sourceGsd, gsdLabel, gsdText } from "@/lib/gsd"
+import { Tip } from "@/components/ui/tooltip"
 
 const providerName = (p?: string) => (p === "qms" ? "NextGIS QMS" : p === "eli" ? "OSM Editor Layer Index" : p === "allmaps" ? "Allmaps" : p || null)
 
@@ -184,7 +185,7 @@ export const CustomSourceDetails: React.FC<{
             >
             <span className="truncate min-w-0">{source.name}</span>
             {gsd && <span className="ml-1 text-[10px] text-muted-foreground tabular-nums shrink-0">{gsd.estimated ? "~" : ""}{gsdLabel(gsd.m)}</span>}
-            {belowMinZoom && <span className="ml-1 rounded bg-amber-500/15 px-1 text-[10px] text-amber-700 dark:text-amber-300 shrink-0" title={`Nothing is served below zoom ${source.minzoom}; zoom in`}>z≥{source.minzoom}</span>}
+            {belowMinZoom && <Tip content={`Nothing is served below zoom ${source.minzoom}; zoom in`}><span className="ml-1 rounded bg-amber-500/15 px-1 text-[10px] text-amber-700 dark:text-amber-300 shrink-0">z≥{source.minzoom}</span></Tip>}
           </Label>
         }
       />

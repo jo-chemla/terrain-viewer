@@ -27,6 +27,7 @@ import type { Bbox4 } from "@/lib/feature-extent"
 import { track } from "@/lib/analytics"
 import { subscribeWaybackMeta } from "@/lib/wayback"
 import { isoFromUtcMs, utcMsFromIso } from "@/lib/date-input"
+import { Tip } from "@/components/ui/tooltip"
 
 // EOX Sentinel-2 is off by default: a 10 m yearly cloudless mosaic is rarely
 // what someone exporting VHR history wants, and it adds a file per year.
@@ -71,10 +72,10 @@ const SourcePicker: React.FC<{
             // summary truncates instead of widening the whole dialog (min-w-0
             // alone lets it SHRINK but still counts its text toward the
             // container's intrinsic width, which the dialog grid then honoured).
-            <Button variant="outline" title={summary} className="flex-1 w-0 min-w-0 overflow-hidden justify-between cursor-pointer font-normal">
+            <Tip content={summary}><Button variant="outline" className="flex-1 w-0 min-w-0 overflow-hidden justify-between cursor-pointer font-normal">
               <span className="truncate min-w-0">{summary}</span>
               <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
-            </Button>
+            </Button></Tip>
           }
         />
         <PopoverContent align="end" className="w-64 space-y-1.5">
@@ -635,7 +636,7 @@ export const ExportMultiDialog: React.FC<{
             <div className="flex items-center gap-3 min-w-0">
               <Label className="text-sm font-medium shrink-0 w-36">Resolution</Label>
               <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                <Input type="number" min={0} step="any" aria-label="Ground sample distance, metres per pixel" title="Ground sample distance at the AOI centre latitude" value={sizeText("gsd")} onChange={(e) => onSizeChange("gsd", e.target.value)} onBlur={() => setEditing(null)} className="cursor-text w-0 flex-1 min-w-0 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+                <Tip content="Ground sample distance at the AOI centre latitude"><Input type="number" min={0} step="any" aria-label="Ground sample distance, metres per pixel" value={sizeText("gsd")} onChange={(e) => onSizeChange("gsd", e.target.value)} onBlur={() => setEditing(null)} className="cursor-text w-0 flex-1 min-w-0 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" /></Tip>
                 <span className="text-xs text-muted-foreground shrink-0">m/px</span>
                 <Input type="number" min={1} step={1} aria-label={mode === "feature" ? "Maximum width in pixels" : "Width in pixels"} value={sizeText("w")} onChange={(e) => onSizeChange("w", e.target.value)} onBlur={() => setEditing(null)} className="cursor-text w-0 flex-1 min-w-0 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
                 <span className="text-xs text-muted-foreground shrink-0">×</span>

@@ -16,6 +16,7 @@ import { activeProjectConfigAtom } from "@/lib/settings-atoms"
 import { colorizeMapBordersAtom, colorizeMapBordersInsetAtom, isComparisonMixAdvancedOpenAtom, sideColorOverridesAtom } from "@/lib/layout-constants"
 import { GRID_LAYOUTS, GRID_LAYOUT_IDS, BLEND_MODE_GROUPS, effectiveSideColor, tintedCompositeOn, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
 import { cn } from "@/lib/utils"
+import { Tip } from "@/components/ui/tooltip"
 
 // RGB is the only space cheap enough for a live CSS filter (see
 // HistogramMatchFilter.tsx) — the rest need a real per-pixel JS conversion,
@@ -77,19 +78,17 @@ const GridLayoutPicker: React.FC<{ value: GridLayoutId; onChange: (id: GridLayou
             const id = idFor(r, c)
             const isActive = r < activeConfig.rows && c < activeConfig.cols
             return (
-              <button
-                key={`${r}-${c}`}
+              <Tip key={`${r}-${c}`} content={id ? `${c + 1}×${r + 1}` : "Not available yet"}><button
                 type="button"
                 disabled={!id}
                 onClick={() => { if (id === "1x1") onSingle(); else if (id) onChange(id) }}
                 onPointerEnter={() => id && setHovered({ r, c })}
-                title={id ? `${c + 1}×${r + 1}` : "Not available yet"}
                 aria-label={id ? `Grid layout ${c + 1} by ${r + 1}` : "Not available yet"}
                 className={cn(
                   "h-6 w-6 cursor-pointer disabled:cursor-not-allowed transition-colors",
                   isActive ? (previewId ? "bg-primary/50" : "bg-primary") : (id ? "bg-background hover:bg-accent" : "bg-muted/40"),
                 )}
-              />
+              /></Tip>
             )
           }),
         )}

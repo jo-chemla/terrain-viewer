@@ -23,6 +23,7 @@ import { DateField } from "@/components/ui/date-field"
 import { SegmentedToggle } from "./controls-components"
 import { stacWmtsRefs, resolveStacWmts, type StacWmtsRef } from "@/lib/wmts-client"
 import { publicMirrorHref, blockedReason, allDataCredentialed, isCredentialed, publicThumbnail, cdseBrowserUrl } from "@/lib/cdse"
+import { Tip } from "@/components/ui/tooltip"
 
 // STAC search. Three kinds of catalog are handled:
 //  - "api": a STAC API - POST {root}/search with bbox / datetime /
@@ -284,13 +285,12 @@ export const StacSearchPanel: React.FC<{
     const key = `${ref.href}#${layerId ?? ""}`
     const isAdded = added.has(key)
     return (
-      <Button key={key} size="sm" variant={isAdded ? "secondary" : "outline"} className="h-7 cursor-pointer text-xs max-w-full min-w-0 justify-start" disabled={isAdded || wmtsBusy === key || (!layerId && !onOpenWmts)}
-        title={[ref.href, layerId ? `Layer ${layerId}` : "No layer named: lists the service's layers", ref.dimensions ? Object.entries(ref.dimensions).map(([k, v]) => `${k}=${v}`).join(", ") : ""].filter(Boolean).join("\n")}
+      <Tip key={key} content={[ref.href, layerId ? `Layer ${layerId}` : "No layer named: lists the service's layers", ref.dimensions ? Object.entries(ref.dimensions).map(([k, v]) => `${k}=${v}`).join(", ") : ""].filter(Boolean).join("\n")}><Button size="sm" variant={isAdded ? "secondary" : "outline"} className="h-7 cursor-pointer text-xs max-w-full min-w-0 justify-start" disabled={isAdded || wmtsBusy === key || (!layerId && !onOpenWmts)}
         onClick={() => addWmts(ref, layerId, key, context, bbox)}>
         {wmtsBusy === key ? <Loader2 className="h-3 w-3 shrink-0 animate-spin" /> : isAdded ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
         <span className="truncate min-w-0">{layerId ?? ref.title ?? "WMTS layers…"}</span>
         <span className="shrink-0 rounded-full bg-muted text-muted-foreground px-1.5 text-[10px] font-medium">WMTS</span>
-      </Button>
+      </Button></Tip>
     )
   }))
   const [collectionFilter, setCollectionFilter] = useState("")
@@ -537,12 +537,11 @@ export const StacSearchPanel: React.FC<{
       {presetId === "custom" && (
         <div className="flex items-center gap-2">
           <Input placeholder="https://…/v1 (API) or https://…/catalog.json (static)" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} className="cursor-text" />
-          <Button
+          <Tip content="Remember this catalog — it joins this list and the Library's Catalogs section"><Button
             variant="secondary"
             size="sm"
             className="cursor-pointer shrink-0"
             disabled={!customUrl.trim() || savedCatalogs.some((c) => c.url === trimSlash(customUrl.trim()))}
-            title="Remember this catalog — it joins this list and the Library's Catalogs section"
             onClick={() => {
               const url = trimSlash(customUrl.trim())
               const entry: SavedStacCatalog = {
@@ -557,7 +556,7 @@ export const StacSearchPanel: React.FC<{
             }}
           >
             Save
-          </Button>
+          </Button></Tip>
         </div>
       )}
       {catalog.note && <p className="text-[11px] text-muted-foreground">{catalog.note}</p>}
@@ -569,8 +568,7 @@ export const StacSearchPanel: React.FC<{
         const onTimeline = timelineCatalogs.some((c) => c.id === id)
         const colTitle = collectionId ? (collections.find((c) => c.id === collectionId)?.title || collectionId) : ""
         return (
-          <Button variant="outline" size="sm" className="cursor-pointer" disabled={onTimeline}
-            title={onTimeline ? "Already on the historical timeline (Catalogs → My STAC catalogs)" : "Attach this catalog to the historical timeline's Catalogs picker, under My STAC catalogs: its items covering the view become ticks"}
+          <Tip content={onTimeline ? "Already on the historical timeline (Catalogs → My STAC catalogs)" : "Attach this catalog to the historical timeline's Catalogs picker, under My STAC catalogs: its items covering the view become ticks"}><Button variant="outline" size="sm" className="cursor-pointer" disabled={onTimeline}
             onClick={() => {
               // A pasted URL is named by its host, not "Custom".
               const base = catalog.id === "custom" ? (() => { try { return new URL(catalog.url).host } catch { return catalog.url } })() : catalog.name
@@ -583,7 +581,7 @@ export const StacSearchPanel: React.FC<{
               pushToast({ key: "stac-timeline", title: "Added to the historical timeline", body: `${label} sits under Catalogs → My STAC catalogs; tick it there to see its items as ticks.`, duration: 6000 })
             }}>
             <History className="h-3.5 w-3.5" /> {onTimeline ? "On the timeline" : "Add to the timeline"}
-          </Button>
+          </Button></Tip>
         )
       })()}
       {browserUrl && (
@@ -621,13 +619,13 @@ export const StacSearchPanel: React.FC<{
           <Checkbox id="stac-viewport-only" checked={viewportOnly} onCheckedChange={(v) => setViewportOnly(v === true)} className="cursor-pointer" />
           <Label htmlFor="stac-viewport-only" className="text-xs cursor-pointer">Only items covering the current view</Label>
         </div>
-        <div className="flex items-center gap-2" title="Keep only assets the catalog declares as EPSG:3857 - the ones the in-browser reader streams without titiler">
+        <Tip content="Keep only assets the catalog declares as EPSG:3857 - the ones the in-browser reader streams without titiler"><div className="flex items-center gap-2">
           <Checkbox id="stac-only-3857" checked={only3857} onCheckedChange={(v) => setOnly3857(v === true)} className="cursor-pointer" />
           <Label htmlFor="stac-only-3857" className="text-xs cursor-pointer">Only Web Mercator (3857)</Label>
-        </div>
+        </div></Tip>
       </div>
       {target === "basemap" && (
-        <div className="flex items-center gap-2" title="eo:cloud_cover - sent to the API as a query when it supports it, applied here regardless">
+        <Tip content="eo:cloud_cover - sent to the API as a query when it supports it, applied here regardless"><div className="flex items-center gap-2">
           <Checkbox id="stac-cloud" checked={maxCloud !== null} onCheckedChange={(v) => setMaxCloud(v === true ? 20 : null)} className="cursor-pointer" />
           <Label htmlFor="stac-cloud" className="text-xs cursor-pointer">Max cloud cover</Label>
           {maxCloud !== null && (
@@ -635,13 +633,13 @@ export const StacSearchPanel: React.FC<{
               <Input type="number" min={0} max={100} value={maxCloud} onChange={(e) => setMaxCloud(Math.max(0, Math.min(100, Number(e.target.value) || 0)))} className="h-7 w-16 cursor-text" />%
             </span>
           )}
-        </div>
+        </div></Tip>
       )}
       <div className="flex items-center gap-2">
-        <div className="flex items-center gap-2 shrink-0" title="Static catalogs are never filtered by date; APIs are, unless this is ticked">
+        <Tip content="Static catalogs are never filtered by date; APIs are, unless this is ticked"><div className="flex items-center gap-2 shrink-0">
           <Checkbox id="stac-any-date" checked={anyDate} onCheckedChange={(v) => setAnyDate(v === true)} className="cursor-pointer" />
           <Label htmlFor="stac-any-date" className="text-xs cursor-pointer">Any date</Label>
-        </div>
+        </div></Tip>
         {!anyDate && (
           <>
             <DateField value={startDate} onChange={setStartDate} size="sm" className="flex-1" startMonth={new Date(1990, 0)} aria-label="Start date" />
@@ -664,10 +662,10 @@ export const StacSearchPanel: React.FC<{
           <p className="text-[11px] text-muted-foreground">This collection also publishes ready-made tile layers (web-map-links):</p>
           <div className="flex flex-wrap gap-1">
             {xyzLinks.map((l) => (
-              <Button key={l.href} size="sm" variant={added.has(l.href) ? "secondary" : "outline"} className="h-7 cursor-pointer text-xs max-w-full min-w-0" disabled={added.has(l.href)} title={l.href}
+              <Tip key={l.href} content={l.href}><Button size="sm" variant={added.has(l.href) ? "secondary" : "outline"} className="h-7 cursor-pointer text-xs max-w-full min-w-0" disabled={added.has(l.href)}
                 onClick={() => { setAdded((st) => new Set(st).add(l.href)); onSave({ name: l.title, url: l.href, type: "tms", description: `STAC ${catalog.name} / ${collectionId} · xyz web-map-link`, role }) }}>
                 {added.has(l.href) ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}<span className="truncate min-w-0">{l.title}</span>
-              </Button>
+              </Button></Tip>
             ))}
           </div>
         </div>
@@ -786,8 +784,8 @@ export const StacSearchPanel: React.FC<{
                     catalog thumbnail that fails (CDSE's Landsat mosaic ones
                     ask its thumbnail WMS for a size it refuses) is hidden. */}
                 {thumb && (
-                  <img src={thumb} alt="" title="Quicklook" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded object-cover bg-muted"
-                    onError={(e) => { e.currentTarget.style.display = "none" }} />
+                  <Tip content="Quicklook"><img src={thumb} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-12 shrink-0 rounded object-cover bg-muted"
+                    onError={(e) => { e.currentTarget.style.display = "none" }} /></Tip>
                 )}
                 <FootprintGlyph it={it} view={searchBbox} />
                 <div className="min-w-0 flex-1 space-y-0.5">
@@ -811,8 +809,7 @@ export const StacSearchPanel: React.FC<{
                     const isAdded = added.has(href)
                     return (
                       <div className="pt-0.5">
-                        <Button size="sm" variant={isAdded ? "secondary" : "outline"} className="h-7 cursor-pointer text-xs max-w-full min-w-0 justify-start" disabled={isAdded || !shInstanceId.trim()}
-                          title={shInstanceId.trim() ? "True colour of this day from your Copernicus Sentinel Hub configuration (its TRUE_COLOR layer)" : "Needs your Copernicus Sentinel Hub instance id (Settings → API Keys)"}
+                        <Tip content={shInstanceId.trim() ? "True colour of this day from your Copernicus Sentinel Hub configuration (its TRUE_COLOR layer)" : "Needs your Copernicus Sentinel Hub instance id (Settings → API Keys)"}><Button size="sm" variant={isAdded ? "secondary" : "outline"} className="h-7 cursor-pointer text-xs max-w-full min-w-0 justify-start" disabled={isAdded || !shInstanceId.trim()}
                           onClick={() => { setAdded((s) => new Set(s).add(href)); onSave({
                             name: `${day} Sentinel-2 true colour (CDSE)`, url: href, type: "wmts",
                             description: `STAC ${catalog.name} / ${it.collection} · ${it.id} · Sentinel Hub TRUE_COLOR, ${day}, your configuration`,
@@ -823,7 +820,7 @@ export const StacSearchPanel: React.FC<{
                           }) }}>
                           {isAdded ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
                           <span className="truncate min-w-0">True colour via your Sentinel Hub</span>
-                        </Button>
+                        </Button></Tip>
                         {!shInstanceId.trim() && <span className="ml-2 text-[11px] text-muted-foreground">needs your instance id in Settings → API Keys</span>}
                       </div>
                     )
@@ -842,8 +839,7 @@ export const StacSearchPanel: React.FC<{
                   const hasKey = !!getDefaultStore().get(planetKeyAtom).trim()
                   const isAdded = added.has(href)
                   return (
-                    <Button size="sm" variant={isAdded ? "secondary" : "outline"} className="h-7 cursor-pointer text-xs max-w-full min-w-0 justify-start" disabled={isAdded || !hasKey}
-                      title={hasKey ? "XYZ tiles of this scene from tiles.planet.com, signed with your Planet API key" : "Needs your Planet API key (Settings → API Keys): the tiles are signed with it"}
+                    <Tip content={hasKey ? "XYZ tiles of this scene from tiles.planet.com, signed with your Planet API key" : "Needs your Planet API key (Settings → API Keys): the tiles are signed with it"}><Button size="sm" variant={isAdded ? "secondary" : "outline"} className="h-7 cursor-pointer text-xs max-w-full min-w-0 justify-start" disabled={isAdded || !hasKey}
                       onClick={() => { setAdded((s) => new Set(s).add(href)); onSave({
                         name: `${when ? `${when} ` : ""}${title}`, url: href, type: "tms",
                         description: `STAC ${catalog.name}${it.collection ? ` / ${it.collection}` : ""} · ${it.id}${when ? ` · ${when}` : ""}${gsd ? ` · ${gsd}` : ""} · tiles.planet.com, signed with your Planet API key`,
@@ -856,7 +852,7 @@ export const StacSearchPanel: React.FC<{
                       }) }}>
                       {isAdded ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
                       <span className="truncate min-w-0">Scene tiles</span>
-                    </Button>
+                    </Button></Tip>
                   )
                 })()}
                 {wmtsButtons(wmts, `${it.collection ? `${it.collection} / ` : ""}${it.id}`, it.bbox)}
@@ -870,8 +866,7 @@ export const StacSearchPanel: React.FC<{
                   const dem = target === "terrain" && looksLikeDem(it, key, a)
                   const mirrorOf = (a as StacAsset & { mirrorOf?: string }).mirrorOf
                   return (
-                    <Button key={key} size="sm" variant={isAdded ? "secondary" : "outline"} className="h-7 cursor-pointer text-xs max-w-full min-w-0 justify-start" disabled={isAdded}
-                      title={`${a.href}\n${epsg ? `EPSG:${epsg}` : "projection not stated"}${viaTitiler ? " - served through titiler" : ""}${dem ? "\nLooks like an elevation model" : ""}${mirrorOf ? `\nThe catalog's copy (${mirrorOf}) needs credentials: this is the identically named keyless copy on AWS Open Data` : ""}`}
+                    <Tip key={key} content={`${a.href}\n${epsg ? `EPSG:${epsg}` : "projection not stated"}${viaTitiler ? " - served through titiler" : ""}${dem ? "\nLooks like an elevation model" : ""}${mirrorOf ? `\nThe catalog's copy (${mirrorOf}) needs credentials: this is the identically named keyless copy on AWS Open Data` : ""}`}><Button size="sm" variant={isAdded ? "secondary" : "outline"} className="h-7 cursor-pointer text-xs max-w-full min-w-0 justify-start" disabled={isAdded}
                       onClick={() => { setAdded((s) => new Set(s).add(a.href)); onSave({
                         name: `${when ? `${when} ` : ""}${title === it.id || a.title === title ? `${title}${a.title && a.title !== title ? ` — ${a.title}` : assets.length > 1 ? ` — ${key}` : ""}` : `${title} — ${a.title || key}`}`, url: a.href, type: "cog",
                         description: `STAC ${catalog.name}${it.collection ? ` / ${it.collection}` : ""} · ${it.id}${when ? ` · ${when}` : ""}${gsd ? ` · ${gsd}` : ""}${producer ? ` · ${producer}` : ""}${epsg ? ` · EPSG:${epsg}` : ""}${mirrorOf ? " · read from the AWS Open Data copy" : ""}`,
@@ -883,8 +878,8 @@ export const StacSearchPanel: React.FC<{
                       <span className="truncate min-w-0">{a.title || key}</span>
                       {dem && <span className="shrink-0 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-1.5 text-[10px] font-medium">DEM</span>}
                       {epsg === 3857 && <span className="shrink-0 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-1.5 text-[10px] font-medium">3857</span>}
-                      {viaTitiler && <span className="shrink-0 rounded-full bg-muted text-muted-foreground px-1.5 text-[10px] font-medium" title="Served through titiler">{epsg}</span>}
-                    </Button>
+                      {viaTitiler && <Tip content="Served through titiler"><span className="shrink-0 rounded-full bg-muted text-muted-foreground px-1.5 text-[10px] font-medium">{epsg}</span></Tip>}
+                    </Button></Tip>
                   )
                 })}
               </div>

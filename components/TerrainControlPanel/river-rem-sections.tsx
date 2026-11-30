@@ -30,6 +30,7 @@ import {
   riverRemStatusAtom, riverRemRiversAtom, riverRemInfoAtom, riverRemRetryAtom, riverRemDrawnIdAtom, riverRemSectionsOpenAtom,
   riverRemLinesAtom, riverRemElevRangeAtom, type RiverRemSectionKey,
 } from "@/lib/river-rem-atoms"
+import { Tip } from "@/components/ui/tooltip"
 
 const km = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`)
 const INPUT_CLASS = "h-6 py-1 px-1 w-14 text-xs text-right bg-transparent border rounded"
@@ -88,9 +89,9 @@ const REM_RAMPS: Record<string, { name: string; colors: any[] }> = (() => {
 })()
 
 const ResetButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
-  <Button variant="ghost" size="sm" className="h-6 px-2 cursor-pointer" title="Reset this panel" onClick={onClick}>
+  <Tip content="Reset this panel"><Button aria-label="Reset this panel" variant="ghost" size="sm" className="h-6 px-2 cursor-pointer" onClick={onClick}>
     <RotateCcw className="h-3 w-3" />
-  </Button>
+  </Button></Tip>
 )
 
 const Swatch: React.FC<{ colors: any[] }> = ({ colors }) => (
@@ -180,12 +181,12 @@ const RiverPanel: React.FC<{ state: any; setState: (updates: any) => void; draw:
           </SelectContent>
         </Select>
         <div className="flex items-center gap-2 min-w-0">
-          <Button variant="outline" size="sm" className="flex-1 min-w-0 cursor-pointer" title="A GeoJSON, KML or GPX line becomes the centerline" onClick={() => fileInput.current?.click()}>
+          <Tip content="A GeoJSON, KML or GPX line becomes the centerline"><Button variant="outline" size="sm" className="flex-1 min-w-0 cursor-pointer" onClick={() => fileInput.current?.click()}>
             <Upload className="h-3.5 w-3.5" /> <span className="truncate">Import line</span>
-          </Button>
-          <Button variant="outline" size="sm" className="flex-1 min-w-0 cursor-pointer" title="The centerline in use, as GeoJSON" disabled={!linesInUse.length} onClick={exportLine}>
+          </Button></Tip>
+          <Tip content="The centerline in use, as GeoJSON"><Button variant="outline" size="sm" className="flex-1 min-w-0 cursor-pointer" disabled={!linesInUse.length} onClick={exportLine}>
             <Download className="h-3.5 w-3.5" /> <span className="truncate">Export GeoJSON</span>
-          </Button>
+          </Button></Tip>
           <input ref={fileInput} type="file" accept=".geojson,.json,.kml,.gpx" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void importLine(file) }} />
         </div>
       </div>

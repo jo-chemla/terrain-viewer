@@ -11,6 +11,7 @@ import { isSettingsDesktopQuickstartOpenAtom } from "@/lib/settings-atoms"
 import { useDesktopTileService, setDesktopTileService, DESKTOP_TILE_SERVICE_PORT } from "@/lib/desktop-bridge"
 import { tileServiceBase, tileServiceQuickstart } from "@/lib/tile-service-quickstart"
 import { cn } from "@/lib/utils"
+import { Tip } from "@/components/ui/tooltip"
 
 /** Settings > Desktop: local tile service. Rendered by the settings dialog in
  *  the desktop app only (isDesktopApp): the tile service shipped inside the
@@ -96,15 +97,14 @@ export const DesktopTileServiceSettings: React.FC = () => {
           <span className="text-xs font-semibold shrink-0">Endpoint</span>
           <code className="text-xs font-mono truncate min-w-0" title={address}>{address}</code>
           <CopyButton text={address} label="Copy the endpoint" />
-          <a
+          <Tip content={running ? "The service's API reference (Scalar)" : "The API reference opens once the service runs"}><a
             href={`${address}/docs`}
             target="_blank"
             rel="noopener noreferrer"
             className={cn("inline-flex items-center gap-1 text-xs underline shrink-0", !running && "opacity-60")}
-            title={running ? "The service's API reference (Scalar)" : "The API reference opens once the service runs"}
           >
             API reference <ExternalLink className="h-3 w-3" />
-          </a>
+          </a></Tip>
         </div>
       </div>
       <Collapsible open={quickstartOpen} onOpenChange={setQuickstartOpen} className="min-w-0">
@@ -173,15 +173,14 @@ const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) 
     return () => clearTimeout(id)
   }, [copied])
   return (
-    <Button
+    <Tip content={label}><Button
       variant="ghost"
       size="icon"
       className="h-6 w-6 shrink-0 cursor-pointer"
-      title={label}
       aria-label={label}
       onClick={() => { void copyText(text).then((ok) => { if (ok) setCopied(true) }) }}
     >
       {copied ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
-    </Button>
+    </Button></Tip>
   )
 }

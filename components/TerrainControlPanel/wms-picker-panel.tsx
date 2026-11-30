@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { fetchWmsService, buildWmsTileUrl, type WmsServiceInfo, type FlatWmsLayer } from "@/lib/wms-client"
 import { probeWmsZoomRange } from "@/lib/wms-zoom-range"
+import { Tip } from "@/components/ui/tooltip"
 
 export interface WmsPickerSaveParams {
   name: string
@@ -136,16 +137,15 @@ export const WmsPickerPanel: React.FC<{
                   <p className="text-sm font-medium truncate" title={layer.title}>{layer.title}</p>
                   <p className="text-xs text-muted-foreground truncate" title={layer.name}>{layer.name}</p>
                 </div>
-                <Button
+                <Tip content={probing === layer.name ? "Finding the zooms this layer draws at…" : "Add this layer"}><Button aria-label={probing === layer.name ? "Finding the zooms this layer draws at…" : "Add this layer"}
                   size="sm"
                   variant="outline"
                   className="cursor-pointer"
                   onClick={() => handlePick(layer)}
                   disabled={!!probing}
-                  title={probing === layer.name ? "Finding the zooms this layer draws at…" : "Add this layer"}
                 >
                   {probing === layer.name ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                </Button>
+                </Button></Tip>
               </div>
             ))}
             {filteredLayers.length === 0 && (

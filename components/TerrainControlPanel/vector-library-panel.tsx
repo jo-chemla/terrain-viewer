@@ -25,6 +25,7 @@ import type { VectorSourceEntry } from "@/lib/source-schema"
 import { VECTOR_LIBRARY, vectorLibraryGroups, vectorSearchText, vectorZoomTarget } from "@/lib/vector-sources"
 import { CopyModalLinkButton } from "./controls-components"
 import { LibraryTabBar, libraryMatchCount } from "./sample-sources-modal"
+import { Tip } from "@/components/ui/tooltip"
 
 /** What a row says its tiles are. */
 const TRANSPORT: Record<VectorSourceEntry["type"], string> = { pmtiles: "pmtiles", mvt: "mvt", tilejson: "tilejson", style: "style", geojson: "geojson" }
@@ -111,12 +112,12 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
                     </span>
                   </CollapsibleTrigger>
                   <span className="flex items-center gap-1 shrink-0">
-                    <Button variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7" title="Add every source in this group to your list (not switched on)" disabled={loaded === g.rows.length} onClick={() => add(g.rows)}>
+                    <Tip content="Add every source in this group to your list (not switched on)"><Button aria-label="Add every source in this group to your list (not switched on)" variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7" disabled={loaded === g.rows.length} onClick={() => add(g.rows)}>
                       <Plus className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7" title="Remove every source in this group" disabled={loaded === 0} onClick={() => remove(g.rows)}>
+                    </Button></Tip>
+                    <Tip content="Remove every source in this group"><Button aria-label="Remove every source in this group" variant="ghost" size="icon-sm" className="cursor-pointer h-7 w-7" disabled={loaded === 0} onClick={() => remove(g.rows)}>
                       <Minus className="h-3.5 w-3.5" />
-                    </Button>
+                    </Button></Tip>
                   </span>
                   <CollapsibleTrigger className="cursor-pointer p-1">
                     <ChevronDown className={`h-4 w-4 transition-transform ${isOpen(id) ? "rotate-180" : ""}`} />
@@ -138,23 +139,21 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
                           {s.licenseName && <span className="hidden sm:inline text-[10px] text-muted-foreground shrink-0 max-w-40 truncate" title={s.licenseName}>{s.licenseName}</span>}
                           <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 w-16 text-right">{TRANSPORT[s.type]}</span>
                           {s.infoUrl && (
-                            <a href={s.infoUrl} target="_blank" rel="noopener noreferrer" title="Dataset page (licence, viewer)" className="shrink-0 text-muted-foreground hover:text-foreground">
+                            <Tip content="Dataset page (licence, viewer)"><a aria-label="Dataset page (licence, viewer)" href={s.infoUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-muted-foreground hover:text-foreground">
                               <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
+                            </a></Tip>
                           )}
                           {canZoom && (
-                            <Button variant="outline" size="icon-sm" className="cursor-pointer shrink-0" aria-label={`Zoom to ${s.name}`}
-                              title={s.bounds ? "Zoom to this source's extent" : "Zoom to a place that shows this source"}
+                            <Tip content={s.bounds ? "Zoom to this source's extent" : "Zoom to a place that shows this source"}><Button variant="outline" size="icon-sm" className="cursor-pointer shrink-0" aria-label={`Zoom to ${s.name}`}
                               onClick={() => zoomToVectorSource(mapRef.current, s)}>
                               <Maximize2 className="h-4 w-4" />
-                            </Button>
+                            </Button></Tip>
                           )}
-                          <Button variant={on ? "outline" : "secondary"} size="icon-sm" className="cursor-pointer shrink-0"
+                          <Tip content={on ? "Remove from your Vector overlays list, and from the views showing it" : "Add to your Vector overlays list and switch it on"}><Button variant={on ? "outline" : "secondary"} size="icon-sm" className="cursor-pointer shrink-0"
                             aria-label={on ? `Remove ${s.name}` : `Add ${s.name}`}
-                            title={on ? "Remove from your Vector overlays list, and from the views showing it" : "Add to your Vector overlays list and switch it on"}
                             onClick={() => (on ? remove([s]) : add([s], true))}>
                             {on ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                          </Button>
+                          </Button></Tip>
                         </div>
                         {s.description && <p className="text-xs text-muted-foreground break-words line-clamp-2" title={s.description}>{s.description}</p>}
                       </div>
