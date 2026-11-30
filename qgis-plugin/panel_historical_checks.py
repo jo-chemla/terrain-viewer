@@ -341,7 +341,8 @@ check(historical.ge_level(15) == 16 and historical.ge_dates_url("http://tiles.te
       and historical.place_key("ge-historical", *PARIS, service="http://a") != historical.place_key("ge-historical", *PARIS, service="http://b")
       and historical.place_key("ge-historical", *PARIS, service="http://a") != historical.place_key("ge-historical", PARIS[0], PARIS[1], 16, service="http://a"),
       "the dates are asked at the Keyhole level of the tiles QGIS draws (the app's zoom + 1), per node and per service")
-check(bool(hp.source_item("ge-historical").flags() & Qt.ItemFlag.ItemIsEnabled) and "needs a tile server backend" in hp.source_item("ge-historical").text()
+check(bool(hp.source_item("ge-historical").flags() & Qt.ItemFlag.ItemIsEnabled) and "needs" in hp.source_item("ge-historical").text()
+      and "tile server" in hp.source_item("ge-historical").text()
       and "Connect" in str(hp.source_item("ge-historical").toolTip()) and hp.service() is None,
       "Google Earth historical without a tile server backend: named so, and still to pick (the backend control comes with it)")
 # 0.11.0: the backend control on the Historical page while a source needs it.
@@ -354,8 +355,49 @@ check(hp.needs_backend() and hp.backend_slot.indexOf(dock.backend_box) == 0 and 
       and "needs a tile server backend" in hp.status.text(),
       "Google Earth historical picked with no tile server: the panel's backend control (radio buttons, options, status) "
       "is on the Historical page, the very widget of the Terrain page")
+# 0.12.5: Google Earth ticked under the Python backend: a banner under the
+# list, the row greyed and named so, a button to the packaged tile server.
+from iconem_terrain_viewer import local_server as _ls  # noqa: E402
+from qgis.PyQt.QtGui import QPalette as _QPalette  # noqa: E402
+dock.set_backend("python", connect=False)
+spin(20)
+ge_row = hp.source_item("ge-historical")
+grey = hp.sources.palette().color(_QPalette.ColorGroup.Disabled, _QPalette.ColorRole.Text)
+check(hp.ge_blocked() and not hp.ge_banner.isHidden() and hp.sources.parentWidget().layout().indexOf(hp.ge_banner)
+      == hp.sources.parentWidget().layout().indexOf(hp.sources) + 1
+      and "needs the packaged tile server" in hp.ge_banner_title.text() and hp.ge_banner_title.font().bold()
+      and "Python backend cannot read Google Earth" in hp.ge_banner_text.text()
+      and "packaged tile server" in hp.ge_switch_btn.text()
+      and ge_row.text().endswith("needs tile server, not the Python backend") and ge_row.foreground().color() == grey
+      and bool(ge_row.flags() & Qt.ItemFlag.ItemIsEnabled),
+      "Google Earth historical under the Python backend: a bold warning banner right under the sources, the row greyed "
+      f"and named so, still tickable ({ge_row.text()!r}; button {hp.ge_switch_btn.text()!r})")
+_calls, _orig = [], (dock.connect_service, _ls.bundled, _ls.installable)
+dock.connect_service = lambda *a, **k: _calls.append(dock.backend) or False
+_ls.bundled, _ls.installable = (lambda: False), (lambda: True)
+hp.update_ge_banner()
+inst_text = hp.ge_switch_btn.text()
+hp.ge_switch_btn.click()
+spin(20)
+check(inst_text.startswith("Install and switch") and _calls == ["local"] and dock.backend == "local"
+      and dock.backend_picker.current() == "local" and hp.ge_banner.isHidden()
+      and not hp.source_item("ge-historical").text().endswith("not the Python backend"),
+      f"its button ({inst_text!r}, the tile server not installed): the backend set to the packaged tile server and "
+      "Connect's install-then-start flow run; the banner gone")
+_ls.installable = lambda: False
+dock.set_backend("python", connect=False)
+spin(20)
+check(not hp.ge_banner.isHidden() and not hp.ge_switch_btn.isEnabled() and "No packaged" in hp.ge_switch_btn.text(),
+      "no packaged tile server for this platform: the banner says so, its button off")
+dock.connect_service, _ls.bundled, _ls.installable = _orig
+hp.choose(["wayback"])
+spin(20)
+check(hp.ge_banner.isHidden(), "Google Earth unticked: no banner")
+hp.choose(["ge-historical"])
+spin(20)
 dock.backend_picker.set("remote", emit=False)
 dock.set_backend("remote", connect=False)
+check(hp.ge_banner.isHidden(), "Remote tile server picked: no banner (Connect there is what is left)")
 check(dock.backend == "remote" and _Settings().value("terrain_viewer/backend") == "remote" and dock.pages.currentWidget() is dock.page_of["remote"],
       "a backend picked there is the panel's one backend (one setting)")
 dock.set_mode("terrain")

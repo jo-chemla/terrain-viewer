@@ -39,7 +39,7 @@ from qgis.PyQt.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QComboBox, QToolButton, QPushButton, QListWidget,
     QListWidgetItem, QCheckBox, QDockWidget, QSizePolicy, QProgressBar, QLineEdit, QMainWindow, QAction, QFrame,
 )
-from qgis.PyQt.QtGui import QColor, QIcon, QPixmap, QPainter
+from qgis.PyQt.QtGui import QColor, QIcon, QPixmap, QPainter, QBrush, QPalette
 from qgis.core import (
     Qgis, QgsApplication, QgsProject, QgsRasterLayer, QgsLayerTreeGroup, QgsDateTimeRange, QgsInterval,
     QgsTemporalNavigationObject, QgsRasterLayerTemporalProperties, QgsSettings,
@@ -236,6 +236,11 @@ class HistoricalPanel(QWidget):
                                 "axis, each in its color (as the app's timeline); a date picked draws its own source")
         self.sources.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         lay.addWidget(self.sources)
+        # 0.12.5: Google Earth historical ticked under the Python backend,
+        # which cannot read it: a banner right under the list, with the
+        # switch to the packaged tile server in one click.
+        self.ge_banner = self._make_ge_banner()
+        lay.addWidget(self.ge_banner)
         # Or one of the app's worldwide default basemaps: no dates.
         brow = QHBoxLayout()
         brow.addWidget(QLabel("or"))
@@ -408,6 +413,96 @@ class HistoricalPanel(QWidget):
         self.show_current()
         self.update_notice()
 
+    # -- Google Earth under the Python backend (0.12.5) ----------------------------
+    def _make_ge_banner(self):
+        """A warning frame: amber border on a translucent amber fill, the
+        text in the palette's own color, so it reads in light and dark
+        themes alike."""
+        box = QFrame()
+        box.setObjectName("tvGeBanner")
+        box.setStyleSheet("QFrame#tvGeBanner { border: 2px solid #d97706; border-radius: 4px; "
+                          "background-color: rgba(245, 158, 11, 0.18); }"
+                          "QFrame#tvGeBanner QLabel { border: none; background: transparent; }")
+        outer = QHBoxLayout(box)
+        outer.setContentsMargins(8, 6, 8, 6)
+        icon = QLabel()
+        warn = QgsApplication.getThemeIcon("/mIconWarning.svg")
+        if warn is not None and not warn.isNull():
+            icon.setPixmap(warn.pixmap(24, 24))
+        else:
+            icon.setText("⚠")
+        icon.setAlignment(Qt.AlignmentFlag.AlignTop)
+        outer.addWidget(icon)
+        col = QVBoxLayout()
+        col.setContentsMargins(0, 0, 0, 0)
+        self.ge_banner_title = QLabel("Google Earth historical needs the packaged tile server")
+        self.ge_banner_title.setWordWrap(True)
+        f = self.ge_banner_title.font()
+        f.setBold(True)
+        f.setPointSizeF(f.pointSizeF() + 1)
+        self.ge_banner_title.setFont(f)
+        col.addWidget(self.ge_banner_title)
+        self.ge_banner_text = QLabel(
+            "The Python backend cannot read Google Earth: its tiles are encrypted and not Web Mercator, and only a "
+            "tile server decodes and reprojects them. Its dates stay empty until a tile server backend is connected.")
+        self.ge_banner_text.setWordWrap(True)
+        col.addWidget(self.ge_banner_text)
+        self.ge_switch_btn = QPushButton("Switch to the packaged tile server")
+        self.ge_switch_btn.clicked.connect(lambda _c=False: self.switch_to_packaged())
+        brow = QHBoxLayout()
+        brow.addWidget(self.ge_switch_btn)
+        brow.addStretch(1)
+        col.addLayout(brow)
+        outer.addLayout(col, 1)
+        hand(self.ge_switch_btn)
+        box.setVisible(False)
+        return box
+
+    def python_backend(self):
+        """Whether the backend picked is the Python backend."""
+        return getattr(self.dock, "backend", None) == "python"
+
+    def ge_blocked(self):
+        """Google Earth historical ticked (dated, not a worldwide default)
+        while the backend picked is the Python backend."""
+        return (self.python_backend() and self.current()[0] == "dated"
+                and any((historical.source(i) or {}).get("service") for i in self.checked()))
+
+    def update_ge_banner(self):
+        show = self.ge_blocked()
+        if show:
+            from . import local_server
+            if local_server.bundled():
+                self.ge_switch_btn.setText("Switch to the packaged tile server")
+                self.ge_switch_btn.setToolTip("Pick the packaged tile server as the panel's backend and start it "
+                                              "(the Terrain mode's layers follow it)")
+                self.ge_switch_btn.setEnabled(True)
+            elif local_server.installable():
+                size = 0
+                try:
+                    from .service_install import asset
+                    size = asset()[3]
+                except Exception:  # noqa: BLE001 - nothing pinned for this platform
+                    pass
+                self.ge_switch_btn.setText("Install and switch to the packaged tile server"
+                                           + (f" ({size / 1e6:.0f} MB)" if size else ""))
+                self.ge_switch_btn.setToolTip("Download the packaged tile server (checked, then unpacked in the QGIS "
+                                              "profile), pick it as the panel's backend and start it")
+                self.ge_switch_btn.setEnabled(True)
+            else:
+                self.ge_switch_btn.setText("No packaged tile server for this platform")
+                self.ge_switch_btn.setToolTip("Pick Remote tile server below and type a tile service's address")
+                self.ge_switch_btn.setEnabled(False)
+        self.ge_banner.setVisible(show)
+
+    def switch_to_packaged(self):
+        """The panel's backend set to the packaged tile server, installed
+        first if needed (the dock's own install flow), then started."""
+        dock = self.dock
+        dock.set_backend("local", connect=False)
+        dock.connect_service()
+        self.update_ge_banner()
+
     # -- keys, the tile service ---------------------------------------------------
     def key_values(self):
         return {k: e.text().strip() for k, e in self.keys.items() if e.text().strip()}
@@ -463,14 +558,22 @@ class HistoricalPanel(QWidget):
         worldwide default basemaps in the select under it (the Basemap
         row's choices, undated)."""
         keys, service = self.key_values(), self.service()
+        python = self.python_backend()
         self.sources.blockSignals(True)
         self.sources.clear()
         for s in historical.SOURCES:
             why = historical.unavailable(s["id"], keys, service)
             short = "needs a Planet key" if s.get("key") else "needs a tile server backend"
-            item = QListWidgetItem(swatch(s["color"]), s["name"] + (f" ({short})" if why else ""))
+            # 0.12.5: under the Python backend, which cannot read it, the
+            # row says plainly that it needs the tile server, greyed.
+            under_python = bool(why) and bool(s.get("service")) and python
+            if under_python:
+                short = "needs tile server, not the Python backend"
+            item = QListWidgetItem(swatch(s["color"]), s["name"] + (f" — {short}" if under_python else f" ({short})" if why else ""))
             item.setData(Qt.ItemDataRole.UserRole, s["id"])
             item.setToolTip(s["about"] + (f" Now: it {why}." if why else ""))
+            if under_python:
+                item.setForeground(QBrush(self.sources.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)))
             flags = item.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled
             on = s["id"] in self._ticked
             # A source that waits for a key is greyed out; one that waits
@@ -518,6 +621,7 @@ class HistoricalPanel(QWidget):
                              "reprojects them. Pick Packaged tile server or Remote tile server below and Connect "
                              "(the same backend as the Terrain mode's; the Python backend does not read Google Earth).")
             self.origin.setText(" ".join(parts) or "Tick a source to list its dates.")
+        self.update_ge_banner()
         place = getattr(self.dock, "place_backend_box", None)
         if place is not None:
             place()

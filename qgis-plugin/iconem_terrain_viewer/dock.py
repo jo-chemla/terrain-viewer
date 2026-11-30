@@ -1458,6 +1458,9 @@ class TerrainViewerDock(QDockWidget):
             self.connected = None
             self.status.setText("Not connected")
         self.show_backend(backend)
+        panel = getattr(self, "historical", None)
+        if panel is not None and previous != backend:
+            panel.fill_sources()  # 0.12.5: Google Earth's row and banner under the Python backend
         if connect:
             if backend == "local" and not local_server.bundled():
                 # A 50 MB download waits for Connect, not for a click on the backend.
