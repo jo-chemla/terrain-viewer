@@ -1,5 +1,23 @@
 # Changelog — GPU Terrain Shadows, Quantized Mesh, Tile Service on the Desktop
 
+<!-- released: 2026-11-30T12:00 -->
+
+#### TL;DR
+
+- **[QGIS plugin 0.12.3](/docs/dev/qgis-plugin)**: the Historical mode takes several sources at once (Esri Wayback and Google Earth historical together, say), ticked in a list with each source's timeline color; their dates form one series on the axis, the date list and the Temporal Controller, and a date draws its own source.
+- **Raster overlays**: the Overlays heading of Basemaps and Overlays is now "Raster overlays", apart from the vector ones.
+- **Cloud storage keys in the deploy**: both sites build with the Dropbox and Google Drive ids, so their tabs appear on the live sites.
+
+#### Details
+
+##### QGIS Plugins
+
+- 0.12.3 on `qgis-plugins-2026-11-30`: ticked sources kept in `terrain_viewer/historicalSources` (a stored single value reads as one source); worldwide basemaps in a select under the list; the last tick cannot be cleared; a share link ticks its one source; same-day dates keep the source last picked. Headless checks (440) and the in-app tests (12) pass on QGIS 3.44.11 and 4.2.0; installed in both profiles.
+
+##### App, docs
+
+- `.env.example` and the local `.env` say that one `ENV_FILE_CONTENT` secret serves both repositories, the opening mode coming from the repository variable `SITE_MODE`; the secret was set on both from the local file without the Planet key.
+
 <!-- released: 2026-11-29T12:00 -->
 
 #### TL;DR

@@ -15,8 +15,8 @@ both (see Files).
 
 ## Terrain Viewer
 
-0.12.2 ([the docs](../docs/content/docs/dev/qgis-plugin.mdx)): a dock panel with the app's two modes
-at its top. 0.12.3 (not released yet): the Historical mode lists several sources at once (Esri Wayback and Google Earth historical together, say), each ticked in a list with a swatch of its color on the app's timeline, their dates one series on the axis, the list and the Temporal Controller, a date drawing its own source's layer. 0.12.2: UNESCO's components are drawn in their categories (the
+0.12.3 ([the docs](../docs/content/docs/dev/qgis-plugin.mdx)): a dock panel with the app's two modes
+at its top. 0.12.3: the Historical mode lists several sources at once (Esri Wayback and Google Earth historical together, say), each ticked in a list with a swatch of its color on the app's timeline, their dates one series on the axis, the list and the Temporal Controller, a date drawing its own source's layer. 0.12.2: UNESCO's components are drawn in their categories (the
 app's compact GeoJSON, expanded), OpenFreeMap's Dark and Fiord styles draw
 their lines (QGIS's style converter broke their geometry filters), PMTiles archives go through the plugin's
 own server where GDAL has no PMTiles driver, the GeoTIFFs of a setup are
@@ -79,8 +79,8 @@ repository or installs a plugin. Two cautions:
   custom properties and the profile's data folder still use the
   `terrain_viewer` prefix (the other plugin stores none of these).
 
-**From a zip.** The zips of each version are on a release: [`qgis-plugins-2026-11-28`](https://github.com/Iconem/terrain-viewer/releases/tag/qgis-plugins-2026-11-28)
-(Terrain Viewer 0.12.2, `iconem_terrain_viewer-0.12.2.zip`, Send2MapApp 0.5.1, the tile service bundles it pins, and `plugins.xml`). Terrain Viewer is one plain zip,
+**From a zip.** The zips of each version are on a release: [`qgis-plugins-2026-11-30`](https://github.com/Iconem/terrain-viewer/releases/tag/qgis-plugins-2026-11-30)
+(Terrain Viewer 0.12.3, `iconem_terrain_viewer-0.12.3.zip`, Send2MapApp 0.5.1, the tile service bundles it pins, and `plugins.xml`). Terrain Viewer is one plain zip,
 pure Python. It needs a tile service: the Terrain Viewer desktop app's (with
 Settings > Desktop: local tile service on, `http://localhost:3400`), a local
 or hosted one, or one installed from the panel: **Install** downloads this
