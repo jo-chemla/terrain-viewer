@@ -33,6 +33,18 @@ hand on the installed light shortcuts: set 0, commit 0, read back). A marker
 file aumid-shortcuts.txt in the channel root stops the rerun. Not verified
 on an installed build yet: pin after the next update and check the pin's
 target is launcher.exe.
+Version 2 (2026-11-30): SetValue returns S_FALSE (1) when the id is already
+on the .lnk, which v1 counted as failure, so its marker never got written
+and PowerShell ran at every launch; any HRESULT >= 0 is success now and the
+marker (aumid-shortcuts-v2.txt, new name so v1 installs run once more) is
+written after every run, failures included, logged in aumid-shortcuts.log.
+It also repairs old pins: a .lnk under User Pinned (taskbar), Start menu or
+desktop whose target is this install's cottontail.exe is retargeted to
+launcher.exe (working dir bin, no arguments) and gets the id. Tested on fake
+shortcuts with APPDATA/USERPROFILE sandboxed: hr 0 then hr 1 on the rerun.
+installer.iss (winget/Inno) sets AppUserModelID: Iconem.TerrainViewer on its
+Start menu shortcut directly. Typecheck needs `hutch electrobun build` first
+(.hutch/devkit, electrobun types); without it tsc reports 3 errors at HEAD.
 
 **Local COG in the installed app (2026-10-10).** Driving it over CDP works
 for file inputs too, but Playwright's `setInputFiles` refuses files over

@@ -30,7 +30,21 @@ const channelRoot = join(dirname(process.execPath), "..", "..");
 const selfUpdating = process.platform === "darwin" || basename(dirname(channelRoot)).startsWith("com.iconem.");
 const stateDir = selfUpdating ? channelRoot : join(dirname(process.execPath), "..");
 const appUserModelId = selfUpdating ? `${basename(dirname(channelRoot))}.${basename(channelRoot)}` : "Iconem.TerrainViewer";
-const SET_AUMID_PS1 = String.raw`param([string]$Launcher, [string]$Id, [string]$Marker)
+// Version 2 of the migration (2026-11-30): SetValue returns S_FALSE when the
+// id is already there, which version 1 counted as a failure, so its marker was
+// never written once the shortcuts had the id and PowerShell ran at every
+// launch; any non-negative HRESULT is success now, and the marker is written
+// after every complete run, even one that found nothing to change. It also
+// repairs pins made before the id existed: a .lnk in the taskbar's User Pinned
+// folder (or the Start menu, or a desktop) whose target is this install's
+// cottontail.exe or launcher.exe gets launcher.exe as its target, the bin
+// folder as its working directory, no arguments, and the id. The new marker
+// name makes installs that wrote the version 1 marker run it once. Each run
+// appends what it did to aumid-shortcuts.log next to the marker.
+const AUMID_MARKER = "aumid-shortcuts-v2.txt";
+const SET_AUMID_PS1 = String.raw`param([string]$Launcher, [string]$Id, [string]$Marker, [string]$Log)
+$ErrorActionPreference = "Continue"
+function Write-Log([string]$m) { try { Add-Content -Path $Log -Value ("{0} {1}" -f (Get-Date -Format o), $m) } catch {} }
 $code = @"
 using System;
 using System.Runtime.InteropServices;
@@ -50,6 +64,7 @@ public interface IPropertyStore {
   [PreserveSig] int Commit();
 }
 public static class Aumid {
+  // HRESULT: S_OK (0) and S_FALSE (1, the value was already there) are both success.
   public static int Set(string lnk, string id) {
     var link = new ShellLinkCo();
     var file = (IPersistFile)link;
@@ -57,24 +72,48 @@ public static class Aumid {
     var store = (IPropertyStore)link;
     var key = new PROPERTYKEY { fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
     var v = new PROPVARIANT { vt = 31, p = Marshal.StringToCoTaskMemUni(id) };
-    int hr = store.SetValue(ref key, ref v);
-    if (hr == 0) hr = store.Commit();
-    Marshal.FreeCoTaskMem(v.p);
-    if (hr == 0) file.Save(lnk, true);
+    int hr;
+    try {
+      hr = store.SetValue(ref key, ref v);
+      if (hr >= 0) { int c = store.Commit(); if (c < 0) hr = c; }
+    } finally { Marshal.FreeCoTaskMem(v.p); }
+    if (hr >= 0) file.Save(lnk, true);
     return hr;
   }
 }
 "@
-Add-Type -TypeDefinition $code
+try { Add-Type -TypeDefinition $code -ErrorAction Stop } catch { Write-Log ("Add-Type failed: " + $_); exit 1 }
+$bin = Split-Path -Parent $Launcher
+$runtime = Join-Path $bin "cottontail.exe"
 $sh = New-Object -ComObject WScript.Shell
-$done = 0
-foreach ($d in @("$env:APPDATA\Microsoft\Windows\Start Menu\Programs", "$env:USERPROFILE\Desktop", "$env:PUBLIC\Desktop")) {
-  if (-not (Test-Path $d)) { continue }
-  foreach ($f in Get-ChildItem -Path $d -Filter *.lnk -ErrorAction SilentlyContinue) {
-    try { $l = $sh.CreateShortcut($f.FullName); if ($l.TargetPath -ieq $Launcher) { if ([Aumid]::Set($f.FullName, $Id) -eq 0) { $done++ } } } catch {}
+$done = 0; $retargeted = 0; $failed = 0
+$dirs = @(
+  @{ Path = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned"; Recurse = $true },
+  @{ Path = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"; Recurse = $true },
+  @{ Path = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"; Recurse = $true },
+  @{ Path = "$env:USERPROFILE\Desktop"; Recurse = $false },
+  @{ Path = "$env:PUBLIC\Desktop"; Recurse = $false }
+)
+foreach ($d in $dirs) {
+  if (-not $d.Path -or -not (Test-Path $d.Path)) { continue }
+  foreach ($f in Get-ChildItem -Path $d.Path -Filter *.lnk -Recurse:$d.Recurse -ErrorAction SilentlyContinue) {
+    try {
+      $l = $sh.CreateShortcut($f.FullName)
+      $t = $l.TargetPath
+      if ($t -ieq $runtime) {
+        # A pin from before the fix: cottontail.exe alone only prints its usage.
+        $l.TargetPath = $Launcher; $l.Arguments = ""; $l.WorkingDirectory = $bin; $l.Save()
+        $retargeted++; Write-Log ("retargeted " + $f.FullName)
+      } elseif ($t -ine $Launcher) { continue }
+      $hr = [Aumid]::Set($f.FullName, $Id)
+      if ($hr -ge 0) { $done++; Write-Log ("id set (hr {0}) {1}" -f $hr, $f.FullName) }
+      else { $failed++; Write-Log ("id failed (hr 0x{0:X8}) {1}" -f $hr, $f.FullName) }
+    } catch { $failed++; Write-Log ("error " + $f.FullName + ": " + $_) }
   }
 }
-if ($done -gt 0) { Set-Content -Path $Marker -Value ("{0} shortcut(s) {1}" -f $done, (Get-Date -Format o)) }
+Write-Log ("done: {0} shortcut(s) with the id, {1} retargeted from cottontail.exe, {2} failed" -f $done, $retargeted, $failed)
+# Written even after a failure (logged above), so the script never runs at every launch.
+Set-Content -Path $Marker -Value ("{0} shortcut(s), {1} retargeted, {2} failed, {3}" -f $done, $retargeted, $failed, (Get-Date -Format o))
 `;
 function applyAppUserModelId() {
   if (process.platform !== "win32") return;
@@ -86,13 +125,17 @@ function applyAppUserModelId() {
     const kept: Buffer[] = [];
     const wide = (text: string) => { const b = Buffer.from(text + "\0", "utf16le"); kept.push(b); return ptr(b); };
     shell32.symbols.SetCurrentProcessExplicitAppUserModelID(wide(appUserModelId));
-    const marker = join(stateDir, "aumid-shortcuts.txt");
+    const marker = join(stateDir, AUMID_MARKER);
     if (!existsSync(marker)) {
       const script = join(stateDir, "set-aumid.ps1");
+      const log = join(stateDir, "aumid-shortcuts.log");
       writeFileSync(script, SET_AUMID_PS1);
       const launcher = join(dirname(process.execPath), "launcher.exe");
-      const args = `-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${script}" -Launcher "${launcher}" -Id "${appUserModelId}" -Marker "${marker}"`;
-      shell32.symbols.ShellExecuteW(null, wide("open"), wide("powershell.exe"), wide(args), null, 0);
+      const args = `-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${script}" -Launcher "${launcher}" -Id "${appUserModelId}" -Marker "${marker}" -Log "${log}"`;
+      const r = Number(shell32.symbols.ShellExecuteW(null, wide("open"), wide("powershell.exe"), wide(args), null, 0));
+      // ShellExecuteW returns a value above 32 on success.
+      if (r <= 32) console.warn("app user model id: ShellExecuteW failed", r);
+      else console.log("app user model id: shortcut migration started, log in", log);
     }
   } catch (e) {
     console.warn("app user model id:", e);

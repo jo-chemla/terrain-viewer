@@ -37,7 +37,9 @@ Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdi
 Source: "icons\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Terrain Viewer"; Filename: "{app}\bin\launcher.exe"; WorkingDir: "{app}\bin"; IconFilename: "{app}\icon.ico"
+; The id the app gives its process outside %LOCALAPPDATA%\com.iconem.* (src/bun/index.ts),
+; so pinning the running window pins this shortcut and launcher.exe, not cottontail.exe.
+Name: "{autoprograms}\Terrain Viewer"; Filename: "{app}\bin\launcher.exe"; WorkingDir: "{app}\bin"; IconFilename: "{app}\icon.ico"; AppUserModelID: "Iconem.TerrainViewer"
 
 [UninstallDelete]
 ; The app writes its log and temp files next to the launcher.
