@@ -1,5 +1,24 @@
 # Changelog — GPU Terrain Shadows, Quantized Mesh, Tile Service on the Desktop
 
+<!-- released: 2026-12-01T12:00 -->
+
+#### TL;DR
+
+- **[Esri Wayback](/docs/features/esri-wayback) and [Google Earth Timelapse](/docs/features/google-earth-timelapse)** pages: what each is and how to compare dates, with a live map.
+- **Live maps in the docs**: a folded map on the visual pages, loaded on click.
+
+#### Details
+
+##### QGIS Plugins
+
+- No plugin change. The tile service now has its own release, `tile-service-2026-11-30`, pinned in `service_pins.json` and installed in both profiles.
+
+##### App, docs
+
+- `<AppEmbed>` in the docs: folded card, the app in an iframe only once opened, a full-screen link. One per page on visualization modes, River REM, nDSM, sun position, terrain sources, national datasets, historical imagery, split and compare, vector overlays. The Wayback and Timelapse dev pages become "how it works" pages pointing to the new ones.
+- nDSM change volume: m³ with digit grouping below a million ("113,000 m³"), then million or billion m³; the "With data" row is gone.
+- Coverage under the cursor: a thumbnail opens a movable, resizable preview, IIIF images at 2048 px, wheel zoom and drag pan, with a link to the item. The georeferencer's window shares its move and resize code.
+
 <!-- released: 2026-11-30T12:00 -->
 
 #### TL;DR
