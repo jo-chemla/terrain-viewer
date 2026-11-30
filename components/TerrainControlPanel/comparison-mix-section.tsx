@@ -424,12 +424,12 @@ export const ComparisonMixSection: React.FC<{
                               <span
                                 role="img"
                                 tabIndex={0}
-                                aria-label="View B color, set by the two-date composite"
+                                aria-label="View B color, set by the change composite"
                                 className="block h-6 w-6 shrink-0 cursor-not-allowed bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgba(255,255,255,0.45)_4px_5px)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                                 style={{ backgroundColor: effectiveSideColor("B", sideColorOverrides, true) }}
                               />
                             } />
-                            <TooltipContent className="max-w-60"><p>View B's color is locked: it is the opposite of A's while the two-date composite is on. Your own color comes back when the composite is switched off.</p></TooltipContent>
+                            <TooltipContent className="max-w-60"><p>View B's color is locked: it is the opposite of A's while the change composite is on. Your own color comes back when the composite is switched off.</p></TooltipContent>
                           </Tooltip>
                         ) : (
                           <ColorAlphaSwatch
@@ -448,7 +448,7 @@ export const ComparisonMixSection: React.FC<{
               </div>
               {tintedComposite && (
                 <p className="text-xs text-muted-foreground break-words">
-                  Two-date composite: view B takes the opposite of A&apos;s color, so unchanged ground stays grey. Its own color returns when the mode is off.
+                  Change composite: view B takes the opposite of A&apos;s color, so unchanged ground stays grey. Its own color returns when the mode is off.
                 </p>
               )}
               </>

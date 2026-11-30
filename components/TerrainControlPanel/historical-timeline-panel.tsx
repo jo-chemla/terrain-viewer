@@ -245,7 +245,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   // chips, side-picker buttons, A/B captions) to fall back to a plain
   // primary-colored/neutral look instead of a per-view hue nothing on the
   // map actually shows anymore.
-  // B shows the opposite of A's color under a tinted two-date composite.
+  // B shows the opposite of A's color under a tinted change composite.
   const tintedComposite = tintedCompositeOn(state)
   const colorFor = useCallback((side: ViewId): string | undefined =>
     colorizeMapBorders ? effectiveSideColor(side, sideColorOverrides, tintedComposite) : undefined,

@@ -903,7 +903,7 @@
   transition: opacity 150ms;
 }
 
-/* The "Difference of edges" two-date composite: each of the two overlay
+/* The "Difference of edges" composite: each of the two overlay
    panes shows its edges (the SVG filters TerrainViewer.tsx renders). On the
    canvas container, so the pane's own controls are left alone; a Match
    Colors filter on the canvas itself applies first. */
