@@ -546,7 +546,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
               whichever basemap is shown. */}
           {overlaySources.length > 0 && (
             <div className="space-y-2 pt-2 mt-2 border-t">
-              {foldHeading("Overlays", overlaysOpen, () => setOverlaysOpen(!overlaysOpen), overlaySources.length)}
+              {foldHeading("Raster overlays", overlaysOpen, () => setOverlaysOpen(!overlaysOpen), overlaySources.length)}
               {overlaysOpen && (<>
               <SliderControl label="Overlays opacity" value={(state.overlaysOpacity ?? 1) * 100} onChange={(v) => setState({ overlaysOpacity: v / 100 })} min={0} max={100} step={1} suffix="%" sliderId="overlays-opacity" />
               {/* One stack position for every overlay (overlaysStack), so it
