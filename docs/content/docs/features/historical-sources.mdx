@@ -107,6 +107,23 @@ Every archive sits under its continent, then its country with the ISO alpha-3 co
 
 **Allmaps and David Rumsey, dated maps in view**: the Allmaps annotations carry no date of the map itself, only of the georeferencing, which is never used. The catalogs read the archive's own record: the IIIF manifest the map belongs to, linked from the annotation or, when it is not (David Rumsey's maps, some Gallica and CONTENTdm ones), derived from the image address (`…/luna/servlet/iiif/m/RUMSEY~…/manifest`). The date is read from the manifest's metadata and from its first canvas's, where Rumsey puts his "Date" and "Pub Date": BnF's "Date", Leiden's "Published", UvA's "Publication year", VU Amsterdam's "Jaar van uitgave", a `navDate`. The digital copy's dates are skipped ("Date de mise en ligne", "Date issued", "addeddate"). When several fields are dated, the earliest year wins. Failing a manifest date, a year in the title before 1950 is used. One read per map, cached for the session, at most 40 new ones per view, six at a time. The ticks appear on the timeline as each read lands, not after the slowest archive; moving the map aborts the reads and drops what the old view still sends. Maps with no date get no tick.
 
+**Thumbnails, dates and footprints, catalog by catalog.** What each old-map catalog gives about an item, as the app reads it (`lib/timeline-catalogs.ts`, `lib/iiif-date.ts`, `lib/coverage-overlays.ts`). A thumbnail shows in the lists (Coverage under the cursor, Sources Coverage); click it in Coverage under the cursor for a larger preview with the item's title and date (an IIIF image is asked again at 1024 px). A footprint is drawn on the map while the catalog is on and can be clicked.
+
+| Catalog | Thumbnail | Item date, and where it comes from | Footprint |
+|---|---|---|---|
+| Allmaps, every collection (coverage overlay) | IIIF image, 256 px | None: the georeference annotation has no date field | The map's mask, its true outline |
+| David Rumsey Map Collection (Allmaps, coverage overlay) | IIIF image, 256 px | None on the outlines; dated by the catalog below | The map's mask |
+| Allmaps, dated maps in view | IIIF image, 256 px | IIIF manifest: the earliest year in its metadata's free-text date fields ("Date", "Published", …, manifest then first canvas), else its `navDate`, else a title year before 1950 (c.) | The map's extent (a box) |
+| David Rumsey, dated maps in view | IIIF image, 256 px | The "Date" or "Pub Date" of Rumsey's LUNA IIIF manifest, derived from the image address; else a title year (c.) | The map's extent |
+| Map Warper | Yes (`/maps/thumb/<id>`) | Catalog API: the depicted date a volunteer entered (`date_depicted`), else a title year (c.) | The map's bbox from the API |
+| Wikimaps Warper | Yes (`/maps/thumb/<id>`) | No depicted date: the Commons file's date (its information template, Commons API), else a title year (c.) | The map's bbox from the API |
+| SLUB Kartenforum | Yes (`thumb_url`) | Catalog API: publication date (`time_published`, else `time_period_start`) | The sheet's extent from its geometry |
+| USGS historical topo maps | No | Catalog API: imprint year (`Imprint_Year`, else `Date_On_Map`), at 1 January | The quad's extent |
+| CORONA Atlas | No | The block index baked into the app (mission date, 1963–1972) | The block's extent |
+| Old Maps Online | (not queried: no CORS) | | |
+
+Allmaps georeference annotations carry no date of the map: only the date of the georeferencing, which the app never uses. A map's date has to come from the IIIF manifest it belongs to, and there `navDate`, the one machine-readable date field, is rarely set: most institutions write a free-text "Date" (or "Published", "Jaar van uitgave", …) in the manifest's metadata, often bracketed, questioned or a decade ("[1739?]", "179."). That is why some catalogs show no date for many maps, and others an approximate one marked **c.**
+
 **Approximate dates** read **c.** on the tick and the card: a bracketed or questioned date ("[1739?]"), "circa", a decade (BnF's "179.", Commons' "1790s"), a text naming several years ("published in 1657, depicts Paris after 1638", where the earliest is used), and every year read from a title. The card says where a date was read (hover the Date line). ArcGIS Online's years come from the title, so they are all approximate.
 
 The paper of these scanned maps can be made transparent: see [Remove paper](/features/basemaps#remove-paper).
