@@ -4,19 +4,24 @@
 
 #### TL;DR
 
-- **[QGIS plugin 0.12.3](/docs/dev/qgis-plugin)**: the Historical mode takes several sources at once (Esri Wayback and Google Earth historical together, say), ticked in a list with each source's timeline color; their dates form one series on the axis, the date list and the Temporal Controller, and a date draws its own source.
-- **Raster overlays**: the Overlays heading of Basemaps and Overlays is now "Raster overlays", apart from the vector ones.
-- **Cloud storage keys in the deploy**: both sites build with the Dropbox and Google Drive ids, so their tabs appear on the live sites.
+- **[QGIS plugin 0.12.3 and 0.12.4](/docs/dev/qgis-plugin)**: the Historical mode takes several sources at once, ticked in a list with each source's timeline color, their dates in one series; the time axis zooms with the wheel and pans by drag, with counts of the dates beyond each end; an unticked source's dates leave at once, and a listing left behind stops its requests.
+- **[nDSM Minimum Change](/docs/features/ndsm-and-comparison)**: an optional threshold, 0 to 2 m, under which a difference is not drawn, to hide what is within the DEMs' own error.
+- **Composite blend modes**: the "Two dates" group is now "Composite" (Change composite bright and dark, Brightness ratio, Difference of edges), and the two views no longer stay a few pixels apart after a pan during a panel resize, or in 3D.
+- **[GEM-15 as Terrarium PMTiles](/docs/features/terrain-sources)**: the Barcelona demo of Portolan Mirrors' GEM-15 catalog on Source Cooperative is in the library, a tile at once.
+- **Raster basemaps, raster overlays, styled tooltips, mode links**: the headings of Basemaps and Overlays say what is raster; about 120 hints are the app's own tooltips rather than the browser's; the Terrain, Historical and River REM cards are links (middle-click opens a new tab); a cloud view's link asks Share publicly or Keep private; both sites now build with the Dropbox and Google Drive ids.
 
 #### Details
 
 ##### QGIS Plugins
 
 - 0.12.3 on `qgis-plugins-2026-11-30`: ticked sources kept in `terrain_viewer/historicalSources` (a stored single value reads as one source); worldwide basemaps in a select under the list; the last tick cannot be cleared; a share link ticks its one source; same-day dates keep the source last picked. Headless checks (440) and the in-app tests (12) pass on QGIS 3.44.11 and 4.2.0; installed in both profiles.
+- 0.12.4 on `qgis-plugins-2026-11-30b`: wheel over the time axis zooms around the pointer (down to three weeks; Shift, Ctrl or Alt + wheel still scrolls the panel), drag pans, double-click or All dates resets, "‹ n" and "n ›" count and reach the dates beyond each end; unticking drops that source's dates and layers at once and results for another place or set of sources are discarded; every listing is stopped with its requests when the map leaves its place, on a tick change, on Remove and on close; Esri date queries share 6 slots with a 60 s timeout (Esri's metadata service itself takes 18 to 58 s a query). 456 headless checks pass on 3.44.11 and 4.2.0.
 
 ##### App, docs
 
 - `.env.example` and the local `.env` say that one `ENV_FILE_CONTENT` secret serves both repositories, the opening mode coming from the repository variable `SITE_MODE`; the secret was set on both from the local file without the Planet key.
+- Docs: the Slide Decks page embeds each deck (lazy iframe, Present for full screen); the QGIS plugin page has a descriptive title and a short description, the rule written in Indexing and SEO.
+- Tile service test: the Bhotekoshi COG case is skipped, and said, when its host (Heritage Watch's NextGIS) does not answer.
 
 <!-- released: 2026-11-29T12:00 -->
 
