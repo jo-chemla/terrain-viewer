@@ -95,15 +95,35 @@ To build them:
 ```bash
 python make_zip.py                              # dist/iconem_terrain_viewer-<version>.zip and dist/send2map_app-<version>.zip
 python make_zip.py --service-bundle [platform]  # dist/terrain-viewer-tile-service-<platform>.zip, all four when none is named
-python make_zip.py --pins <release-tag> dist    # iconem_terrain_viewer/service_pins.json from those bundles
+python make_zip.py --pins <tile-service-tag> dist  # iconem_terrain_viewer/service_pins.json from those bundles
+python make_zip.py --check-pins <assets.json>      # the pinned release (gh release view --json assets) holds every pinned bundle
 python make_zip.py --plugins-xml <release-tag>  # dist/plugins.xml, the QGIS plugin repository of that release (after the zips)
 ```
 
-`.github/workflows/qgis-plugins.yml` builds the bundles on demand, starts
-each platform's service on its own runner, and with a release tag attaches
-them, pins their hashes into the plain zip it then builds, and attaches that
-too, with `service_pins.json` (commit it back) and `plugins.xml`, which it also
-copies to the fixed release `qgis-plugins-repository`.
+`.github/workflows/qgis-plugins.yml`, on demand, has two inputs:
+`service_release_tag` (a `tile-service-<date>` release: the bundles built,
+each started on its own runner, attached with `service_pins.json` to commit
+back) and `release_tag` (a `qgis-plugins-<date>` release: the committed pins
+checked against their release, the plain zips and `plugins.xml` built and
+attached, `plugins.xml` copied to the fixed release `qgis-plugins-repository`;
+no bundle built). A new service release only when `tile-server/` or the
+bundle's inputs changed; the plugin keys its install folder by the service
+release, so a plugin update with the same pin downloads nothing.
+
+```bash
+# The tile service changed (tile-server/, the app code it bundles, its lockfile, NODE_VERSION in make_zip.py)
+gh release create tile-service-<date> -R Iconem/terrain-viewer --prerelease --latest=false \
+  --title "QGIS: tile service <date>" --notes "The local tile service bundles the QGIS plugin installs"
+gh workflow run qgis-plugins.yml -R Iconem/terrain-viewer -f service_release_tag=tile-service-<date>
+gh release download tile-service-<date> -R Iconem/terrain-viewer -p service_pins.json \
+  -D qgis-plugin/iconem_terrain_viewer --clobber   # then commit it
+# A plugin version (bump metadata.txt first; the committed pins are reused)
+gh release create qgis-plugins-<date> -R Iconem/terrain-viewer --prerelease --latest=false --title "QGIS: plugins <date>"
+gh workflow run qgis-plugins.yml -R Iconem/terrain-viewer -f release_tag=qgis-plugins-<date>
+# Both at once: -f service_release_tag=tile-service-<date> -f release_tag=qgis-plugins-<date>, then commit the pins
+```
+
+See [releases](../docs/content/docs/dev/releases.mdx#the-qgis-plugins-and-the-tile-service).
 
 ## Updates
 

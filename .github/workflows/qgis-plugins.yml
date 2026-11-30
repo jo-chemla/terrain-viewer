@@ -1,23 +1,39 @@
-# The QGIS plugins (qgis-plugin/make_zip.py): the plain zips (pure Python)
-# and the tile service bundles the Terrain Viewer plugin downloads on demand
-# ("Install local tile service": Node from nodejs.org, the service, its
-# node_modules with that platform's sharp). Each platform's bundle is built
-# on its own runner and started there as the plugin starts it
-# (qgis-plugin/smoke_bundled.py): a /processes answer and a tile drawn with
-# sharp. macOS x64 is built on the arm64 runner (make_zip.py builds any
-# platform from any host) and started under Rosetta when the runner has it.
-# On demand; with release_tag, the bundles are attached to that release
-# (created beforehand, --prerelease --latest=false: see
-# docs/content/docs/dev/releases.mdx), their sha256 pinned into the plugin
-# (service_pins.json, also attached, to commit back), then the plain zips
-# built and attached: the plugin only ever downloads the bundles it pins.
+# The QGIS plugins (qgis-plugin/make_zip.py) and the tile service bundles the
+# Terrain Viewer plugin downloads on demand ("Install local tile service":
+# Node from nodejs.org, the service, its node_modules with that platform's
+# sharp). Two kinds of release, each created beforehand with
+# --prerelease --latest=false (see docs/content/docs/dev/releases.mdx):
+#
+# - service_release_tag (tile-service-YYYY-MM-DD[b,c…]): the five bundles are
+#   built, each on its own runner, and started there as the plugin starts
+#   them (qgis-plugin/smoke_bundled.py: a /processes answer and a tile drawn
+#   with sharp; macOS x64 is built on the arm64 runner and started under
+#   Rosetta when the runner has it), then attached to that release with
+#   service_pins.json (their release, address, sha256 and size), to commit
+#   back into qgis-plugin/iconem_terrain_viewer/. Only when tile-server/ or
+#   the bundle's inputs changed.
+# - release_tag (qgis-plugins-YYYY-MM-DD[b,c…]): the plain plugin zips and
+#   plugins.xml, built with the committed service_pins.json (checked against
+#   the tile-service release it names: every pinned file there, same size),
+#   attached to that release; plugins.xml is also copied to the fixed release
+#   qgis-plugins-repository. No bundle is built: an unchanged service is not
+#   downloaded again by the plugin (its install folder is keyed by the
+#   service release).
+#
+# Both in one run: the bundles first, then the plugin zips built with the
+# pins just written. Neither: the bundles are built and smoke-tested, kept as
+# run artifacts only.
 name: QGIS plugins
 
 on:
   workflow_dispatch:
     inputs:
+      service_release_tag:
+        description: "Build the tile service bundles and attach them, with service_pins.json, to this existing release (e.g. tile-service-2026-11-30); empty: no service release"
+        type: string
+        default: ""
       release_tag:
-        description: "Attach the bundles and zips to this existing release (e.g. qgis-plugins-2026-11-25c); empty: run artifacts only"
+        description: "Build the plugin zips and plugins.xml and attach them to this existing release (e.g. qgis-plugins-2026-11-30d); empty: no plugin release"
         type: string
         default: ""
 
@@ -26,6 +42,8 @@ permissions:
 
 jobs:
   service:
+    # A plugin release alone reuses the pinned bundles: nothing to build.
+    if: ${{ inputs.service_release_tag != '' || inputs.release_tag == '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -71,28 +89,69 @@ jobs:
           path: qgis-plugin/dist/terrain-viewer-tile-service-*.zip
           retention-days: 7
 
-  release:
+  service-release:
+    # Every platform built and started: a partial set is never pinned.
     needs: service
-    if: ${{ !cancelled() && inputs.release_tag != '' }}
+    if: ${{ inputs.service_release_tag != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: bundles
-      - name: Pin the bundles, build the plain zips, attach everything
+          pattern: tile-service-*
+      - name: Pin the bundles, attach them with service_pins.json
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.service_release_tag }}
         run: |
+          case "$TAG" in tile-service-*) ;; *) echo "service_release_tag must be a tile-service-* release, got $TAG"; exit 1;; esac
           mkdir -p assets
           find bundles -name 'terrain-viewer-tile-service-*.zip' -exec cp {} assets/ \;
-          python3 qgis-plugin/make_zip.py --pins "${{ inputs.release_tag }}" assets
+          python3 qgis-plugin/make_zip.py --pins "$TAG" assets
+          cp qgis-plugin/iconem_terrain_viewer/service_pins.json assets/
+          (cd assets && sha256sum *.zip > SHA256SUMS)
+          ls -la assets
+          gh release upload "$TAG" assets/* --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: service-pins
+          path: qgis-plugin/iconem_terrain_viewer/service_pins.json
+          retention-days: 30
+
+  release:
+    needs: service-release
+    # With a service release in the same run, only once it is attached.
+    if: ${{ !cancelled() && inputs.release_tag != '' && (inputs.service_release_tag == '' || needs.service-release.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: ${{ inputs.service_release_tag != '' }}
+        with:
+          name: service-pins
+          path: qgis-plugin/iconem_terrain_viewer
+      - name: Check the pinned tile service release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The plugin downloads only what service_pins.json names: every file
+        # must be on that release, at the pinned size.
+        run: |
+          gh release view "$(jq -r .release qgis-plugin/iconem_terrain_viewer/service_pins.json)" --json assets > release-assets.json
+          python3 qgis-plugin/make_zip.py --check-pins release-assets.json
+      - name: Build the plain zips and plugins.xml, attach them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          case "$TAG" in qgis-plugins-*) ;; *) echo "release_tag must be a qgis-plugins-* release, got $TAG"; exit 1;; esac
+          mkdir -p assets
           python3 qgis-plugin/make_zip.py
-          python3 qgis-plugin/make_zip.py --plugins-xml "${{ inputs.release_tag }}"
+          python3 qgis-plugin/make_zip.py --plugins-xml "$TAG"
           cp qgis-plugin/dist/*.zip qgis-plugin/dist/plugins.xml qgis-plugin/iconem_terrain_viewer/service_pins.json assets/
           (cd assets && sha256sum *.zip > SHA256SUMS)
           ls -la assets
-          gh release upload "${{ inputs.release_tag }}" assets/* --clobber
+          gh release upload "$TAG" assets/* --clobber
       - name: The QGIS plugin repository (plugins.xml at a fixed address)
         env:
           GH_TOKEN: ${{ github.token }}

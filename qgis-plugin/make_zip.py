@@ -15,10 +15,15 @@ downloads:
          tile-server/build.mjs bundles the app's code into
          tile-server/generated/ first. Built by
          .github/workflows/qgis-plugins.yml for the releases.
-  python make_zip.py --pins <release-tag> <folder>
-      -> iconem_terrain_viewer/service_pins.json: that release's address and, per
-         platform, the bundle in <folder>, its sha256 and size (the plugin
-         downloads nothing else). Written before the plain zip is built.
+  python make_zip.py --pins <tile-service-tag> <folder>
+      -> iconem_terrain_viewer/service_pins.json: that tile-service-* release's
+         address and, per platform, the bundle in <folder>, its sha256 and size
+         (the plugin downloads nothing else). Written by the service release
+         run, committed, then read by every plugin zip built after it.
+  python make_zip.py --check-pins <assets.json>
+      -> fails unless every bundle service_pins.json names is in <assets.json>
+         (`gh release view <its release> --json assets`) at the pinned size:
+         the plugin release run checks this before building the zips.
   python make_zip.py --plugins-xml <release-tag> [folder]
       -> <folder>/plugins.xml (dist/ by default): a QGIS plugin repository
          listing both plugins, their zips (already built in that folder) at
@@ -270,6 +275,24 @@ def write_pins(release, folder):
     return pins
 
 
+def check_pins(assets_json):
+    """Whether the release service_pins.json names holds every pinned bundle
+    at its size (`assets_json`: `gh release view <release> --json assets`)."""
+    with open(os.path.join(here, "iconem_terrain_viewer", "service_pins.json"), encoding="utf-8") as f:
+        pins = json.load(f)
+    with open(assets_json, encoding="utf-8") as f:
+        have = {a["name"]: a["size"] for a in json.load(f)["assets"]}
+    bad = [f"{plat}: {a['file']} " + ("missing" if a["file"] not in have else f"{have[a['file']]} bytes, pinned {a['size']}")
+           for plat, a in pins.get("assets", {}).items() if have.get(a["file"]) != a["size"]]
+    if not pins.get("assets"):
+        bad.append("no bundle pinned")
+    if not pins.get("base", "").endswith("/" + pins.get("release", "?")):
+        bad.append(f"base {pins.get('base')} does not name {pins.get('release')}")
+    if bad:
+        sys.exit(f"service_pins.json does not match {pins.get('release')}:\n  " + "\n  ".join(bad))
+    print("service_pins.json matches", pins["release"], sorted(pins["assets"]))
+
+
 REPOSITORY_TAG = "qgis-plugins-repository"  # the fixed release whose plugins.xml QGIS is pointed at
 
 
@@ -351,8 +374,12 @@ if __name__ == "__main__":
             build_service_bundle(t)
     elif args[:1] == ["--pins"]:
         if len(args) != 3:
-            sys.exit("usage: make_zip.py --pins <release-tag> <folder>")
+            sys.exit("usage: make_zip.py --pins <tile-service-tag> <folder>")
         write_pins(args[1], os.path.abspath(args[2]))
+    elif args[:1] == ["--check-pins"]:
+        if len(args) != 2:
+            sys.exit("usage: make_zip.py --check-pins <assets.json>")
+        check_pins(args[1])
     else:
         for name in args or PLUGINS:
             print(build(name))
