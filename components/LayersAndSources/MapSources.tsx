@@ -1110,22 +1110,23 @@ LrmSource.displayName = "LrmSource"
 // color-relief layer. The view's own terrain source is untouched. While not
 // enabled the subtrahend is not even resolved (no COG header, no VRT index,
 // no TileJSON read): a mode that is off asks the second source for nothing.
-export const NdsmSource = memo(({ enabled, subtrahend, invert, offsetM, terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint }: Omit<NormalDerivedSourceProps, "sourceId" | "buildUrl" | "keySuffix" | "lat" | "lng"> & {
+export const NdsmSource = memo(({ enabled, subtrahend, invert, offsetM, deadbandM, terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint }: Omit<NormalDerivedSourceProps, "sourceId" | "buildUrl" | "keySuffix" | "lat" | "lng"> & {
     subtrahend: string
     invert: boolean
     offsetM: number
+    deadbandM: number
 }) => {
     const active = enabled && !!subtrahend && subtrahend !== terrainSource
     const sources = useMemo(() => withNdsmSubtrahend(customTerrainSources, active ? subtrahend : ""), [customTerrainSources, subtrahend, active])
     const view = useClientDemUpstream(active ? terrainSource : "", sources, mapboxKey, maptilerKey, titilerEndpoint)
     const sub = useClientDemUpstream(active ? subtrahend : "", sources, mapboxKey, maptilerKey, titilerEndpoint)
-    const spec = useMemo(() => (view && sub ? ndsmTileSpec(view, sub, { invert, offsetM }) : null), [view, sub, invert, offsetM])
+    const spec = useMemo(() => (view && sub ? ndsmTileSpec(view, sub, { invert, offsetM, deadbandM }) : null), [view, sub, invert, offsetM, deadbandM])
     if (!active || !spec) return null
     return (
         <Source
             id="ndsmSource"
             // The whole template in the key (both operands, the direction and
-            // the offset are in it): react-map-gl does not swap the tiles of
+            // the offset and the dead band are in it): react-map-gl does not swap the tiles of
             // a mounted raster-dem source reliably, see NormalDerivedSource.
             key={`ndsmSource-${spec.template}-z${spec.maxzoom}`}
             type="raster-dem"

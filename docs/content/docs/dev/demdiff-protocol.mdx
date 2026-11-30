@@ -13,7 +13,9 @@ demdiff://<encA>/<encB>/<tileSize>/<offsetM>/<template A>/<template B>/{z}/{x}/{
 
 Both operand templates are percent-encoded inside the URL, so MapLibre's literal `{z}/{x}/{y}` substitution only touches the trailing coordinates and never the embedded ones. `buildDemDiffUrl()` assembles it.
 
-Because the whole configuration lives in the URL, the [tile result cache](/dev/tile-caches) keys on it for free: change the offset, or either operand, and it is a different key — a stale difference can never be served.
+Because the whole configuration lives in the URL, the [tile result cache](/dev/tile-caches) keys on it for free: change the offset, the dead band, or either operand, and it is a different key — a stale difference can never be served.
+
+The offset segment may carry a **dead band**, `<offsetM>~<deadbandM>` (`0~0.5`), set by the nDSM mode's **Minimum Change** (`ndsmDeadband`): a difference whose magnitude, offset included, is below it is written as the Terrain-RGB floor (−10 000 m, RGB `0,0,0`) with **alpha 0**. That is the one place this protocol wants the floor: the mode's color-relief ramp paints it transparent (the hole stop of `withHoleStop` in `lib/layer-paints.ts`), and the layer switches to nearest resampling while the band is on so bilinear sampling does not blend the floor into an outline of the ramp's lowest color. The tile service reads alpha 0 as no data. The difference *source* never sets it: its tiles are a terrain, where the floor would be a 10 km pit. The Σ offset measurement samples the two sources directly, so it is unaffected.
 
 ## Why both operands are fetched at the same z/x/y
 

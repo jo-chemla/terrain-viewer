@@ -1,5 +1,5 @@
 import { setHoverCursor, releaseHoverCursor } from "@/lib/map-cursor"
-import { memo, useEffect, useRef, useState, type RefObject } from "react"
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { AllmapsOverlayLayer } from "./AllmapsOverlayLayer"
 import { Layer, Source, type MapRef } from "react-map-gl/maplibre"
 import * as maplibregl from "maplibre-gl"
@@ -452,7 +452,14 @@ LrmReliefLayer.displayName = "LrmReliefLayer"
 
 // The nDSM / DEM difference mode (lib/ndsm-mode.ts). Mounted with its source
 // (NdsmSource in MapSources.tsx), only while the mode is on for the view.
-export const NdsmReliefLayer = memo(({ enabled, ndsmReliefPaint }: { enabled: boolean; ndsmReliefPaint: any }) => {
+// With a dead band (`nearest`), the tiles write the pixels inside it as the
+// Terrain-RGB floor, which the ramp's hole stop paints transparent
+// (withHoleStop in layer-paints.ts). Bilinear sampling would blend the floor
+// with its neighbours into values far below the range, drawn in the ramp's
+// lowest color: an outline around every hidden patch. Nearest keeps each
+// pixel its own value.
+export const NdsmReliefLayer = memo(({ enabled, ndsmReliefPaint, nearest = false }: { enabled: boolean; ndsmReliefPaint: any; nearest?: boolean }) => {
+  const paint = useMemo(() => (nearest ? { ...ndsmReliefPaint, resampling: "nearest" } : ndsmReliefPaint), [ndsmReliefPaint, nearest])
   if (!enabled) return null
   return (
     <Layer
@@ -460,7 +467,7 @@ export const NdsmReliefLayer = memo(({ enabled, ndsmReliefPaint }: { enabled: bo
       id="ndsm-relief"
       type="color-relief"
       source="ndsmSource"
-      paint={ndsmReliefPaint}
+      paint={paint}
     />
   )
 })

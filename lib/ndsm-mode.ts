@@ -45,7 +45,10 @@ export interface NdsmTileSpec {
 
 /**
  * The mode's tiles: `terrain` minus `subtrahend`, or with `invert` the
- * subtrahend minus the terrain, plus `offsetM` metres. Tiles are cut on the
+ * subtrahend minus the terrain, plus `offsetM` metres. With `deadbandM`, a
+ * difference smaller than that either way (after the offset) is not drawn:
+ * changes below the DEMs' own error stay transparent, whatever the ramp
+ * (see ndsmDeadband in QUERY_STATE_PARSERS). Tiles are cut on the
  * view terrain's own grid (its tile size), so the layer lines up with the
  * terrain under it whatever the subtrahend's tiles are.
  *
@@ -53,7 +56,7 @@ export interface NdsmTileSpec {
  * nothing), the ceiling the finer operand's, as for the difference source:
  * the coarser side is upsampled from its ancestor tiles.
  */
-export function ndsmTileSpec(terrain: NdsmOperand, subtrahend: NdsmOperand, opts: { invert?: boolean; offsetM?: number } = {}): NdsmTileSpec {
+export function ndsmTileSpec(terrain: NdsmOperand, subtrahend: NdsmOperand, opts: { invert?: boolean; offsetM?: number; deadbandM?: number } = {}): NdsmTileSpec {
   const n = terrain.tileSize
   // Zooms in the output's own tiles: an operand with 512 px tiles at z14 has
   // the pixels of a 256 px one at z15.
@@ -62,14 +65,19 @@ export function ndsmTileSpec(terrain: NdsmOperand, subtrahend: NdsmOperand, opts
   const mins = zooms("minzoom"), maxs = zooms("maxzoom")
   const [a, b] = opts.invert ? [subtrahend, terrain] : [terrain, subtrahend]
   const offset = Number.isFinite(opts.offsetM) ? Math.round(opts.offsetM! * 100) / 100 : 0
+  const deadband = Number.isFinite(opts.deadbandM) && opts.deadbandM! > 0 ? Math.round(opts.deadbandM! * 100) / 100 : 0
   return {
-    template: buildDemDiffUrl(a, b, n, offset),
+    template: buildDemDiffUrl(a, b, n, offset, deadband),
     encoding: "mapbox",
     tileSize: n,
     ...(mins.length ? { minzoom: Math.max(0, ...mins) } : {}),
     ...(maxs.length ? { maxzoom: Math.max(...maxs) } : {}),
   }
 }
+
+/** The dead band slider's ceiling, in metres: past it the setting would hide
+ *  real change rather than DEM noise. */
+export const NDSM_DEADBAND_MAX = 2
 
 /** The mode's look, and the Reset button's: a diverging ramp, blue lower and
  *  red higher, symmetric around 0, ±25 m, 0 itself transparent. Always the

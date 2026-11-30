@@ -2059,6 +2059,16 @@
       "note": ""
     },
     {
+      "key": "ndsmDeadband",
+      "stateKey": "ndsmDeadband",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 0,
+      "defaultSource": "0",
+      "note": ""
+    },
+    {
       "key": "ndsmOpacity",
       "stateKey": "ndsmOpacity",
       "type": "number",
