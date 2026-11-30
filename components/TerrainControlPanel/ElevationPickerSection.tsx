@@ -16,14 +16,14 @@ import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
-import { customTerrainSourcesAtom, elevationPickerPointsAtom, elevationPickerActiveAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom, profileDockedAtom, profileChartAtom, profileHoverIndexAtom } from "@/lib/settings-atoms"
+import { customTerrainSourcesAtom, elevationPickerPointsAtom, elevationPickerActiveAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom, profileDockedAtom, profileChartAtom, profileHoverIndexAtom, profileColorBySlopeAtom } from "@/lib/settings-atoms"
 import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
 import { activeDrawModeAtom } from "./TerraDrawSystem"
 import { getClientExportSource, type ClientExportSource } from "@/lib/client-export"
 import { queryTerrainElevationAtPoint, sampleClientElevationAtPoint, sampleClientElevationPath, viewTileZoom, type ProfilePoint } from "@/lib/elevation-query"
 import { buildLrmProtocolUrl, lrmFetchTileBlob } from "@/lib/lrm-protocol"
 import type { UpstreamEncoding } from "@/lib/normal-derived-protocol"
-import { ElevationProfileChart, computeLineOfSight } from "./elevation-profile-chart"
+import { ElevationProfileChart, SlopeLegend, computeLineOfSight } from "./elevation-profile-chart"
 import { PlaneSlicerFields } from "./plane-slicer-fields"
 import { ElevationReferenceToggle } from "./elevation-reference-toggle"
 import { track } from "@/lib/analytics"
@@ -129,6 +129,8 @@ export const ElevationPickerSection: React.FC<{
   // the Clear / Blocked verdict: off by default, so that the profiles of a
   // split read by their view colours.
   const [showLineOfSight, setShowLineOfSight] = useState(false)
+  // Lines and area in slope bands (lib/profile-slope.ts), kept across visits.
+  const [colorBySlope, setColorBySlope] = useAtom(profileColorBySlopeAtom)
   // Draw the sampled line on the map itself (draped over the terrain), a
   // blue→red gradient matching the two endpoint markers, so it's clear on the
   // map where the profile runs.
@@ -174,9 +176,16 @@ export const ElevationPickerSection: React.FC<{
   const chartSeriesRef = useRef<{ label: string; color: string; points: ProfilePoint[] }[]>([])
   const chartMainRef = useRef<{ label?: string; color?: string }>({})
   const [chartKey, setChartKey] = useState("")
+  // Not gated on profileLoading: a re-read of the same line (a source
+  // change, the 3D mesh settling, a COG or VRT description landing) keeps
+  // the profile on screen until its new samples land. Gating on it hid the
+  // dock at every re-read, and the dock leaving or coming back moves the
+  // camera padding, which makes the map idle again and starts the next
+  // re-read: the dock blinked several times before settling. A new line
+  // clears profilePoints itself (the sampling effect below).
   useEffect(() => {
-    setProfileChart(isActive && profileMode && points.length === 2 && !profileLoading && profilePoints.length >= 2 ? { points: profilePoints, poleHeightM: poleHeight, showLineOfSight, ...chartMainRef.current, series: chartSeriesRef.current } : null)
-  }, [isActive, profileMode, points.length, profileLoading, profilePoints, poleHeight, showLineOfSight, setProfileChart, chartKey])
+    setProfileChart(isActive && profileMode && points.length === 2 && profilePoints.length >= 2 ? { points: profilePoints, poleHeightM: poleHeight, showLineOfSight, ...chartMainRef.current, series: chartSeriesRef.current } : null)
+  }, [isActive, profileMode, points.length, profilePoints, poleHeight, showLineOfSight, setProfileChart, chartKey])
   useEffect(() => () => { setProfileChart(null); setHoverIndex(null) }, [setProfileChart, setHoverIndex])
 
   // TerraDraw's own click handling (placing vertices) would otherwise fight with
@@ -404,9 +413,14 @@ export const ElevationPickerSection: React.FC<{
   }, [profileMode, viewsKey, state.viewMode, state.elevationPickerReferenceMode])
   const pathKey = profilePath ? `${profileView}:${readKey(profileView)}:${settleTick}:${state.viewMode}:${profilePath.length}:${profilePath[0]?.join(",")}:${profilePath[profilePath.length - 1]?.join(",")}` : ""
 
+  // The line the samples on screen belong to: a new one clears them, a
+  // re-read of the same one keeps them until it lands.
+  const geomKey = profilePath ? `${profilePath.length}:${profilePath[0]?.join(",")}:${profilePath[profilePath.length - 1]?.join(",")}` : ""
+  const shownGeomRef = useRef("")
   useEffect(() => {
-    if (!profilePath) { setProfilePoints([]); return }
+    if (!profilePath) { shownGeomRef.current = ""; setProfilePoints([]); return }
     let cancelled = false
+    if (shownGeomRef.current !== geomKey) { shownGeomRef.current = geomKey; setProfilePoints([]) }
     setProfileLoading(true)
     computeProfile(profilePath)
       // A re-read that found nothing (the mesh is between two sources)
@@ -802,7 +816,7 @@ export const ElevationPickerSection: React.FC<{
                 <p className="text-xs text-muted-foreground">
                   Pick two points to sample the terrain along the line between them.
                 </p>
-              ) : profileLoading ? (
+              ) : profileLoading && profilePoints.length < 2 ? (
                 <p className="text-xs text-muted-foreground">Sampling terrain along the line…</p>
               ) : (
                 <>
@@ -815,7 +829,12 @@ export const ElevationPickerSection: React.FC<{
                   </div>
                   {profileDocked
                     ? <p className="text-xs text-muted-foreground">The profile is docked under the map.</p>
-                    : <ElevationProfileChart points={profilePoints} poleHeightM={poleHeight} showLineOfSight={showLineOfSight} onHover={setHoverIndex} {...chartMain} series={chartSeries} />}
+                    : <ElevationProfileChart points={profilePoints} poleHeightM={poleHeight} showLineOfSight={showLineOfSight} colorBySlope={colorBySlope} onHover={setHoverIndex} {...chartMain} series={chartSeries} />}
+                  <div className="flex items-center justify-between gap-2">
+                    <Tip content="Color each profile by its grade, up or down, in bands of 5 %, read over a window set by the sample spacing and the DEM's resolution"><Label htmlFor="color-by-slope" className="text-sm font-medium cursor-pointer">Color by slope</Label></Tip>
+                    <Switch id="color-by-slope" checked={colorBySlope} onCheckedChange={setColorBySlope} className="cursor-pointer" />
+                  </div>
+                  {colorBySlope && !profileDocked && <SlopeLegend className="flex-wrap whitespace-normal" />}
                   <div className="flex items-center justify-between gap-2">
                     <Tip content="Draw the straight sight line between the two points, mark the terrain that rises above it in red, and say whether the view is clear"><Label htmlFor="line-of-sight" className="text-sm font-medium cursor-pointer">Line of sight</Label></Tip>
                     <Switch id="line-of-sight" checked={showLineOfSight} onCheckedChange={setShowLineOfSight} className="cursor-pointer" />

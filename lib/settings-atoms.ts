@@ -170,6 +170,9 @@ export const sourcesEditModeAtom = atom(false)
 /** The elevation profile docked under the map (components/ProfileDock.tsx)
  *  instead of inside the Elevation Picker section; remembered. */
 export const profileDockedAtom = atomWithStorage("profileDocked", false)
+/** The profile chart drawn in slope bands (lib/profile-slope.ts), docked or
+ *  in the side panel alike. */
+export const profileColorBySlopeAtom = atomWithStorage("profileColorBySlope", false)
 /** What the picker section has to draw: the sampled line and the mast
  *  height, published for the dock; null when there is no profile. */
 type ProfileSample = { lng: number; lat: number; distanceM: number; elevation: number | null }

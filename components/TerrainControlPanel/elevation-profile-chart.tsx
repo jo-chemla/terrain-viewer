@@ -1,6 +1,17 @@
 import type React from "react"
 import { useEffect, useRef, useState } from "react"
 import type { ProfilePoint } from "@/lib/elevation-query"
+import { profileSlopes, slopeClassIndex, SLOPE_CLASSES } from "@/lib/profile-slope"
+
+/** The slope bands' key, shown next to a chart drawn with colorBySlope. */
+export const SlopeLegend: React.FC<{ className?: string }> = ({ className }) => (
+  <span className={`inline-flex items-center gap-1.5 text-[10px] text-muted-foreground whitespace-nowrap ${className ?? ""}`} title="Grade along the line, up or down, smoothed over a window set by the sample spacing and the DEM's resolution">
+    <span>Slope ±%</span>
+    {SLOPE_CLASSES.map((c) => (
+      <span key={c.label} className="inline-flex items-center gap-0.5"><span className="inline-block h-2 w-2.5 rounded-[2px]" style={{ background: c.color }} />{c.label}</span>
+    ))}
+  </span>
+)
 
 // Straight line-of-sight between the two endpoints, optionally raised by an equal
 // mast/pole height at each end. A terrain sample "intrudes" when its ground rises
@@ -63,7 +74,10 @@ export const ElevationProfileChart: React.FC<{
   series?: { label: string; color: string; points: ProfilePoint[] }[]
   /** The dashed sight line between the endpoints and the terrain above it in red. */
   showLineOfSight?: boolean
-}> = ({ points, poleHeightM, onHover, width, height, label, color, series = [], showLineOfSight = false }) => {
+  /** Each line (and the main line's area) drawn in the slope bands of
+   *  lib/profile-slope.ts instead of one color. */
+  colorBySlope?: boolean
+}> = ({ points, poleHeightM, onHover, width, height, label, color, series = [], showLineOfSight = false, colorBySlope = false }) => {
   const W = width && width > 40 ? width : DEFAULT_W
   const H = height && height > 40 ? height : DEFAULT_H
   const svgRef = useRef<SVGSVGElement | null>(null)
@@ -168,6 +182,32 @@ export const ElevationProfileChart: React.FC<{
     }
   }
 
+  // Color by slope: per band, one path of the segments in it (area quads
+  // down to the frame's floor for the main line, strokes for every line).
+  // A segment takes the band of the mean grade of its two ends.
+  const slopeBands = (pts: ProfilePoint[], withArea: boolean) => {
+    const { grades } = profileSlopes(pts)
+    const line = SLOPE_CLASSES.map(() => [] as string[])
+    const area = SLOPE_CLASSES.map(() => [] as string[])
+    let prev = -1
+    for (let i = 0; i < pts.length; i++) {
+      if (pts[i].elevation === null) continue
+      if (prev >= 0) {
+        const a = pts[prev], b = pts[i]
+        const k = slopeClassIndex(((grades[prev] as number) + (grades[i] as number)) / 2)
+        const xa = x(a.distanceM).toFixed(1), ya = y(a.elevation as number).toFixed(1)
+        const xb = x(b.distanceM).toFixed(1), yb = y(b.elevation as number).toFixed(1)
+        line[k].push(`M ${xa},${ya} L ${xb},${yb}`)
+        if (withArea) area[k].push(`M ${xa},${(H - PAD.b).toFixed(1)} L ${xa},${ya} L ${xb},${yb} L ${xb},${(H - PAD.b).toFixed(1)} Z`)
+      }
+      prev = i
+    }
+    return { grades, line: line.map((l) => l.join(" ")), area: area.map((l) => l.join(" ")) }
+  }
+  const mainSlope = colorBySlope ? slopeBands(points, true) : null
+  const seriesSlope = colorBySlope ? series.map((s) => slopeBands(s.points, false)) : []
+  const hoveredGrade = mainSlope && hoverIdx !== null ? mainSlope.grades[hoverIdx] : null
+
   // A regular grid: per axis, the round step (1, 2 or 5 times a power of
   // ten) that cuts the visible range in about five. The two axes have their
   // own step (a profile is usually far longer than it is high), and the
@@ -207,11 +247,17 @@ export const ElevationProfileChart: React.FC<{
       {eTicks.map((e) => <line key={`e${e}`} x1={PAD.l} x2={W - PAD.r} y1={y(e)} y2={y(e)} stroke="currentColor" strokeOpacity={0.12} strokeWidth={1} vectorEffect="non-scaling-stroke" />)}
       {dTicks.map((d) => <line key={`d${d}`} x1={x(d)} x2={x(d)} y1={PAD.t} y2={H - PAD.b} stroke="currentColor" strokeOpacity={0.12} strokeWidth={1} vectorEffect="non-scaling-stroke" />)}
       {/* terrain */}
-      <path d={areaPath} fill="currentColor" fillOpacity={0.08} />
+      {mainSlope
+        ? mainSlope.area.map((d, k) => d && <path key={`sa${k}`} d={d} fill={SLOPE_CLASSES[k].color} fillOpacity={0.3} stroke={SLOPE_CLASSES[k].color} strokeOpacity={0.3} strokeWidth={0.5} />)
+        : <path d={areaPath} fill="currentColor" fillOpacity={0.08} />}
+      {/* with slope colors, each line is a wide band of its slope classes
+          under a thin core of its view's color, so the views stay apart */}
+      {seriesSlope.map((b, si) => b.line.map((d, k) => d && <path key={`ss${si}-${k}`} d={d} fill="none" stroke={SLOPE_CLASSES[k].color} strokeWidth={3.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />))}
       {series.map((s) => (
-        <polyline key={s.label} points={s.points.filter((p) => p.elevation !== null).map((p) => `${x(p.distanceM).toFixed(1)},${y(p.elevation as number).toFixed(1)}`).join(" ")} fill="none" stroke={s.color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+        <polyline key={s.label} points={s.points.filter((p) => p.elevation !== null).map((p) => `${x(p.distanceM).toFixed(1)},${y(p.elevation as number).toFixed(1)}`).join(" ")} fill="none" stroke={s.color} strokeWidth={colorBySlope ? 1 : 1.5} vectorEffect="non-scaling-stroke" />
       ))}
-      <polyline points={terrainLine} fill="none" stroke={color ?? "currentColor"} strokeOpacity={color ? 1 : 0.7} strokeWidth={color ? 1.5 : 1.25} vectorEffect="non-scaling-stroke" />
+      {mainSlope?.line.map((d, k) => d && <path key={`sl${k}`} d={d} fill="none" stroke={SLOPE_CLASSES[k].color} strokeWidth={3.5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />)}
+      {(!mainSlope || color) && <polyline points={terrainLine} fill="none" stroke={color ?? "currentColor"} strokeOpacity={color ? 1 : 0.7} strokeWidth={mainSlope ? 1 : color ? 1.5 : 1.25} vectorEffect="non-scaling-stroke" />}
       {/* line of sight */}
       {showLineOfSight && <line x1={x(0)} y1={y(startElev)} x2={x(totalDistanceM)} y2={y(endElev)} stroke="#f59e0b" strokeWidth={1.25} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
       {/* intrusions */}
@@ -230,7 +276,7 @@ export const ElevationProfileChart: React.FC<{
       )}
       </g>
       {hovered && (
-        <text x={Math.min(W - PAD.r - 2, Math.max(PAD.l + 2, x(hovered.distanceM)))} y={PAD.t + 18} fontSize={9} fill="currentColor" textAnchor={x(hovered.distanceM) > W / 2 ? "end" : "start"}>{label && series.length ? `${label} ` : ""}{Math.round(hovered.elevation as number)} m{series.map((s) => { const e = hoverIdx !== null ? s.points[hoverIdx]?.elevation : null; return e == null ? "" : ` · ${s.label} ${Math.round(e)} m` }).join("")} · {fmt(hovered.distanceM)}</text>
+        <text x={Math.min(W - PAD.r - 2, Math.max(PAD.l + 2, x(hovered.distanceM)))} y={PAD.t + 18} fontSize={9} fill="currentColor" textAnchor={x(hovered.distanceM) > W / 2 ? "end" : "start"}>{label && series.length ? `${label} ` : ""}{Math.round(hovered.elevation as number)} m{series.map((s) => { const e = hoverIdx !== null ? s.points[hoverIdx]?.elevation : null; return e == null ? "" : ` · ${s.label} ${Math.round(e)} m` }).join("")}{hoveredGrade != null ? ` · ${hoveredGrade > 0 ? "+" : ""}${hoveredGrade.toFixed(1)} %` : ""} · {fmt(hovered.distanceM)}</text>
       )}
       {/* legend: one coloured letter per view drawn */}
       {label && series.length > 0 && [{ label, color: color ?? "currentColor" }, ...series].map((s, i, all) => (

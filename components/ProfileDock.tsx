@@ -11,8 +11,8 @@ import type React from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { PanelBottomClose } from "lucide-react"
-import { ElevationProfileChart } from "@/components/TerrainControlPanel/elevation-profile-chart"
-import { profileChartAtom, profileDockedAtom, profileHoverIndexAtom } from "@/lib/settings-atoms"
+import { ElevationProfileChart, SlopeLegend } from "@/components/TerrainControlPanel/elevation-profile-chart"
+import { profileChartAtom, profileColorBySlopeAtom, profileDockedAtom, profileHoverIndexAtom } from "@/lib/settings-atoms"
 import { profileDockHeightAtom, bottomSheetBarHeightAtom, BOTTOM_SHEET_STACK_GAP_PX } from "@/lib/layout-constants"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils"
 export const ProfileDock: React.FC<{ isMobile: boolean; rightOffset: string }> = ({ isMobile, rightOffset }) => {
   const [docked, setDocked] = useAtom(profileDockedAtom)
   const chart = useAtomValue(profileChartAtom)
+  const colorBySlope = useAtomValue(profileColorBySlopeAtom)
   const setHover = useSetAtom(profileHoverIndexAtom)
   const setHeight = useSetAtom(profileDockHeightAtom)
   // On a phone in portrait it floats just above the bottom sheet's collapsed
@@ -65,6 +66,7 @@ export const ProfileDock: React.FC<{ isMobile: boolean; rightOffset: string }> =
     >
       <div className="flex items-center justify-between gap-2 pb-0.5">
         <span className="text-[11px] font-medium text-muted-foreground truncate">Elevation profile<span className="hidden sm:inline"> · hover for the point on the map, wheel to zoom, drag to pan</span><span className="sm:hidden"> · drag along it for the point on the map</span></span>
+        {colorBySlope && <SlopeLegend className="ml-auto hidden sm:inline-flex" />}
         <Tooltip>
           <TooltipTrigger render={
             <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground" aria-label="Back to the side panel" onClick={() => setDocked(false)}>
@@ -75,7 +77,7 @@ export const ProfileDock: React.FC<{ isMobile: boolean; rightOffset: string }> =
         </Tooltip>
       </div>
       <div ref={measureChart} className={cn(isMobile ? "h-[110px]" : "h-[130px]", "[&>svg]:h-full")}>
-        <ElevationProfileChart points={chart.points} showLineOfSight={chart.showLineOfSight} label={chart.label} color={chart.color} series={chart.series} poleHeightM={chart.poleHeightM} onHover={setHover} width={chartWidth} height={isMobile ? 110 : 130} />
+        <ElevationProfileChart points={chart.points} showLineOfSight={chart.showLineOfSight} label={chart.label} color={chart.color} series={chart.series} poleHeightM={chart.poleHeightM} colorBySlope={colorBySlope} onHover={setHover} width={chartWidth} height={isMobile ? 110 : 130} />
       </div>
     </div>
   )
