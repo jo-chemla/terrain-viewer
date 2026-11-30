@@ -7,6 +7,10 @@ description: Google Search Console and Bing Webmaster readings for terrain-viewe
 
 How the two sites are found, read from Google Search Console and Bing Webmaster Tools with the two scripts described on [Indexing and SEO](/dev/indexing-and-seo) (`node scripts/search-console.mjs`, `node scripts/bing-webmaster.mjs`, each with `--site` for the historical host). A dated reading goes on top; the older ones stay below for the trend.
 
+## Wayback and Timelapse get user pages, 2026-12-01
+
+Over three months, [the Esri Wayback dev page](/dev/esri-wayback) had 2,921 impressions at position about 7 and a 0.9 % click rate ("esri wayback" 1,288 impressions, then "esri wayback viewer", "wayback esri", "esri world imagery wayback", "arcgis wayback", "wayback map", "esri historical imagery"), and Google Earth Timelapse kept a large share of the historical host's traffic. Both answered those searches from developer pages under /docs/dev/, a user intro on top of protocol internals. Each now has a page for the searcher: [Esri Wayback viewer](/features/esri-wayback) and [Google Earth Timelapse 1984–2022](/features/google-earth-timelapse), with a live map open near the top, famous places to compare, and short answers to what people search (free, which dates, resolution, comparing two dates, the official apps, Google Earth Pro). The dev pages keep their address and the technical part, retitled as "how it works" pages with a pointer to the user page, so they stop competing for the same queries. The Timelapse page is canonical on the historical host like its dev page (`HISTORICAL_HOST_PAGES` in `docs/src/app/[...slug]/page.tsx`). To check in a month: impressions moving from the dev pages to the feature pages, and their click rate.
+
 ## Reading of 2026-11-13 (14 October to 11 November)
 
 | Host | Google clicks | Google impressions | Bing clicks, 40 days |
