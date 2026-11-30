@@ -863,7 +863,8 @@ export const DraftBoundInput: React.FC<{
   placeholder?: string
   className: string
   step?: number
-}> = ({ value, onCommit, placeholder, className, step = 1 }) => {
+  "aria-label"?: string
+}> = ({ value, onCommit, placeholder, className, step = 1, "aria-label": ariaLabel }) => {
   const [draft, setDraft] = useState<string>(value === undefined ? "" : String(value))
 
   // Keep the draft in sync when the bound changes externally (ramp switch, reset button, etc.)
@@ -892,6 +893,7 @@ export const DraftBoundInput: React.FC<{
       type="text"
       inputMode="numeric"
       placeholder={placeholder}
+      aria-label={ariaLabel}
       className={className}
       value={draft}
       onChange={(e) => {

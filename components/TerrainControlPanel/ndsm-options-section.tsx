@@ -15,11 +15,13 @@ import { measureDifference } from "./diff-auto-offset"
 import { colorRampsClassic, extractStops, DEFAULT_SLOPE_CUSTOM_STOPS } from "@/lib/color-ramps"
 import { customTerrainSourcesAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom } from "@/lib/settings-atoms"
 import { findTerrainSource, withWorldwideDefaults } from "@/lib/terrain-catalog"
-import { NDSM_DEADBAND_MAX, NDSM_DEFAULT_LOOK, ndsmRangeForRamp, withNdsmSubtrahend } from "@/lib/ndsm-mode"
+import { NDSM_DEADBAND_MAX, NDSM_DEADBAND_SLIDER_MAX, deadbandFromSlider, deadbandToSlider, NDSM_DEFAULT_LOOK, ndsmRangeForRamp, withNdsmSubtrahend } from "@/lib/ndsm-mode"
 import { activeViews } from "@/lib/grid-layouts"
 import { effectiveGridLayout, parseVizViews, viewDrawsMode } from "@/lib/viz-views"
 import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
 import { Tip } from "@/components/ui/tooltip"
+import type { TerraDraw } from "terra-draw"
+import { NdsmVolumeTool } from "./ndsm-volume-tool"
 
 const DEFAULTS = {
   ...NDSM_DEFAULT_LOOK,
@@ -51,7 +53,9 @@ export const NdsmFields: React.FC<{
   state: any; setState: (updates: any) => void
   advanced: boolean
   mapRef?: React.RefObject<MapRef | null>
-}> = ({ state, setState, advanced, mapRef }) => {
+  /** The app's drawing tool, for the change volume's polygon. */
+  draw?: TerraDraw | null
+}> = ({ state, setState, advanced, mapRef, draw = null }) => {
   const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
   const mapboxKey = useAtomValue(mapboxKeyAtom)
   const maptilerKey = useAtomValue(maptilerKeyAtom)
@@ -117,9 +121,10 @@ export const NdsmFields: React.FC<{
   const sliderMax = Math.max(100, Math.ceil(magnitude))
   const hasOffset = offset !== 0
   const deadband: number = state.ndsmDeadband ?? 0
-  // Off is 0 (absent from the URL); a typed value is kept to the slider's range and step.
+  // Off is 0 (absent from the URL); a typed value is kept exact to the
+  // centimetre (the tiles round to it), the slider moves in its own steps.
   const commitDeadband = (v: number | undefined) =>
-    setState({ ndsmDeadband: v && Number.isFinite(v) && v > 0 ? Math.min(NDSM_DEADBAND_MAX, Math.round(v * 20) / 20) : 0 })
+    setState({ ndsmDeadband: v && Number.isFinite(v) && v > 0 ? Math.min(NDSM_DEADBAND_MAX, Math.round(v * 100) / 100) : 0 })
   const sameAsTerrain = !!subtrahend && subtrahend === terrainId
 
   return (
@@ -254,69 +259,82 @@ export const NdsmFields: React.FC<{
           </div>
         </div>
 
-        {/* The same offset as the difference source's (diff-auto-offset.tsx):
-            typed, or measured from the tiles on screen. */}
-        <div className="flex items-center justify-between gap-2">
-          <Label className="text-sm font-medium">Offset</Label>
-          <div className="flex items-center gap-1.5">
-            <DraftBoundInput
-              value={offset}
-              onCommit={(v) => setState({ ndsmOffset: v && Number.isFinite(v) ? Math.round(v * 10) / 10 : 0 })}
-              placeholder="0"
-              className="h-6 py-1 px-1 w-16 min-w-0 text-xs text-right bg-transparent border rounded tabular-nums"
-              step={0.1}
+        {/* Offset and Min. Change share one grid: label, slider, Σ, value,
+            unit, so the two number inputs sit in the same column. The offset
+            is the difference source's own (diff-auto-offset.tsx): typed, or
+            measured from the tiles on screen. The Min. Change is applied to
+            the tiles' values (after the offset, before the ramp), so any
+            ramp, invert or range works with it; the offset measurement reads
+            the sources, not these tiles. */}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-1.5 gap-y-3 min-w-0">
+          <Label className="text-sm font-medium pr-1">Offset</Label>
+          <span />
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 cursor-pointer" disabled={busy} aria-label={hasOffset ? "Reset the offset" : "Measure the offset"}
+                  onClick={() => (hasOffset ? setState({ ndsmOffset: 0 }) : void measure())}>
+                  {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : hasOffset ? <RotateCcw className="h-3.5 w-3.5" /> : <Sigma className="h-3.5 w-3.5" />}
+                </Button>
+              }
             />
-            <span className="text-xs text-muted-foreground">m</span>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 cursor-pointer" disabled={busy} aria-label={hasOffset ? "Reset the offset" : "Measure the offset"}
-                    onClick={() => (hasOffset ? setState({ ndsmOffset: 0 }) : void measure())}>
-                    {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : hasOffset ? <RotateCcw className="h-3.5 w-3.5" /> : <Sigma className="h-3.5 w-3.5" />}
-                  </Button>
-                }
-              />
-              <TooltipContent>
-                <p className="max-w-[260px] break-words">
-                  {hasOffset
-                    ? "Reset the offset to 0 m. Use this for a true nDSM: zero means bare earth, and the measured constant was the height of what stands on it."
-                    : "Measure the constant between the two sources over the area on screen (interquartile mean) and set the offset so the difference centers on zero: for a datum or co-registration difference, or two dates of the same ground."}
-                </p>
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        </div>
+            <TooltipContent>
+              <p className="max-w-[260px] break-words">
+                {hasOffset
+                  ? "Reset the offset to 0 m. Use this for a true nDSM: zero means bare earth, and the measured constant was the height of what stands on it."
+                  : "Measure the constant between the two sources over the area on screen (interquartile mean) and set the offset so the difference centers on zero: for a datum or co-registration difference, or two dates of the same ground."}
+              </p>
+            </TooltipContent>
+          </Tooltip>
+          <DraftBoundInput
+            value={offset}
+            onCommit={(v) => setState({ ndsmOffset: v && Number.isFinite(v) ? Math.round(v * 10) / 10 : 0 })}
+            placeholder="0"
+            aria-label="Offset (m)"
+            className="h-6 py-1 px-1 w-16 min-w-0 text-xs text-right bg-transparent border rounded tabular-nums"
+            step={0.1}
+          />
+          <span className="text-xs text-muted-foreground">m</span>
 
-        {/* The dead band: applied to the tiles' values (after the offset,
-            before the ramp), so any ramp, invert or range works with it; the
-            offset measurement above reads the sources, not these tiles. */}
-        <div className="space-y-2 min-w-0">
-          <div className="flex items-center justify-between gap-2">
-            <Label className="text-sm font-medium" title="Differences smaller than this, either way, are not drawn: hide changes below the DEMs' own error (their noise floor)">
-              Minimum Change
-            </Label>
-            <div className="flex items-center gap-1.5">
-              <DraftBoundInput
-                value={deadband || undefined}
-                onCommit={commitDeadband}
-                placeholder="off"
-                className="h-6 py-1 px-1 w-16 min-w-0 text-xs text-right bg-transparent border rounded tabular-nums"
-                step={0.05}
-              />
-              <span className="text-xs text-muted-foreground">m</span>
-            </div>
-          </div>
+          <Tip content={`Differences smaller than this, either way, are not drawn: hide changes below the DEMs' own error (their noise floor). Up to ${NDSM_DEADBAND_MAX} m, in finer steps under 2 m`}>
+            <Label className="text-sm font-medium pr-1 whitespace-nowrap">Min. Change</Label>
+          </Tip>
           <MobileSlider
             sliderId="ndsm:deadband"
             min={0}
-            max={NDSM_DEADBAND_MAX}
-            step={0.05}
-            value={deadband}
-            onValueChange={(v) => commitDeadband(v as number)}
-            className="w-full cursor-pointer"
+            max={NDSM_DEADBAND_SLIDER_MAX}
+            step={1}
+            value={deadbandToSlider(deadband)}
+            onValueChange={(v) => commitDeadband(deadbandFromSlider(v as number))}
+            className="w-full min-w-0 cursor-pointer"
+            aria-label="Min. Change"
           />
+          <span className="w-6" />
+          <DraftBoundInput
+            value={deadband || undefined}
+            onCommit={commitDeadband}
+            placeholder="off"
+            aria-label="Min. Change (m)"
+            className="h-6 py-1 px-1 w-16 min-w-0 text-xs text-right bg-transparent border rounded tabular-nums"
+            step={0.05}
+          />
+          <span className="text-xs text-muted-foreground">m</span>
         </div>
       </>)}
+
+      {/* Cut / fill / net over a drawn polygon, from the same difference
+          (offset and Min. Change included, whether Advanced shows them). */}
+      {subtrahend && !sameAsTerrain && (
+        <NdsmVolumeTool
+          draw={draw}
+          mapRef={mapRef}
+          minuend={invert ? opSubtrahend : opTerrain}
+          subtrahend={invert ? opTerrain : opSubtrahend}
+          offsetM={offset}
+          deadbandM={deadband}
+          formula={subtrahendName ? `${invert ? subtrahendName : terrainName} − ${invert ? terrainName : subtrahendName}` : "difference"}
+        />
+      )}
     </div>
   )
 }

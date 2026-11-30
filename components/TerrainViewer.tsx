@@ -761,7 +761,8 @@ export const QUERY_STATE_PARSERS = {
     // keeps its terrain for hillshade and 3D. Off by default: it needs a
     // subtrahend. ndsmInvert swaps the operands (subtrahend minus terrain);
     // ndsmOffset is added to every difference, as the difference source's
-    // own offset is. ndsmDeadband (m, 0 = off, at most NDSM_DEADBAND_MAX):
+    // own offset is. ndsmDeadband, the panel's Min. Change (m, 0 = off, at
+    // most NDSM_DEADBAND_MAX = 15):
     // differences smaller than that either way are not drawn, so changes
     // below the DEMs' own error leave the map underneath visible; applied to
     // the tiles' values (demdiff-protocol.ts), so any ramp, invert, offset or
@@ -772,7 +773,7 @@ export const QUERY_STATE_PARSERS = {
     ndsmSubtrahend: parseAsString.withDefault(""),
     ndsmInvert: parseAsBoolean.withDefault(false),
     ndsmOffset: parseAsFloat.withDefault(0),
-    ndsmDeadband: parseAsFloat.withDefault(0),
+    ndsmDeadband: parseAsFloat.withDefault(0), // Min. Change of the nDSM / Difference mode, in metres (0 = off, up to 15): differences smaller than this either way, offset included, are not drawn and count as no change in the change volume
     ndsmOpacity: parseAsFloat.withDefault(1.0),
     ndsmColorRamp: parseAsString.withDefault("diverging-blue-transparent-red"),
     ndsmMin: parseAsFloat.withDefault(-25),

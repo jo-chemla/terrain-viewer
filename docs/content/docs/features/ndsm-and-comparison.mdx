@@ -25,12 +25,28 @@ There are two ways to subtract one elevation model from another: a **difference 
 - **Invert**: subtracts the other way (subtrahend − terrain), for when the view's terrain is the older date or the bare ground.
 - **Color Ramp** and **Range**: a diverging ramp by default, blue below 0 and red above, symmetric, ±25 m, 0 itself left transparent. It is the right start whatever the two sources are: a DSM minus a DTM can turn up odd things on either side (a DTM above its DSM, a pit, a bad tile), and a signed view shows both. For a true nDSM, pick the **nDSM heights** ramp and a range of 0 to 30 m (the ground left transparent so the hillshade shows through), as the Lyon link above does. Any other ramp, Symmetric Range and Invert Ramp work as for the other modes, and the reset button next to the ramp brings back the default. Picking a diverging ramp while the range does not cross 0 turns **Symmetric Range** on (a diverging ramp spread over 0 to 30 m would put a difference of 0 on its blue end and tint the whole view blue).
 - **Offset**: the vertical offset of the difference source, typed, or measured from the tiles on screen (the Σ button: the interquartile mean of the difference, so it centers on zero). Reset it for a true nDSM, where zero means bare ground.
-- **Minimum Change** (`ndsmDeadband`, off by default, up to 2 m in steps of 0.05 m): a difference smaller than this either way is not drawn, so the hillshade or basemap shows through. Set it to the DEMs' own error, their noise floor (0.5 m for two lidar dates in a glacier-surge study, say), and only changes larger than what the data can tell apart remain. It applies to the difference values after the offset and before the ramp, so it works with any ramp, Invert, Invert Ramp and range; the Σ measurement still reads every difference. While it is on, the layer samples its pixels without smoothing, so a hidden patch gets no outline in the ramp's end color.
+- **Min. Change** (`ndsmDeadband`, off by default, up to 15 m): a difference smaller than this either way is not drawn, so the hillshade or basemap shows through. Set it to the DEMs' own error, their noise floor (0.5 m for two lidar dates in a glacier-surge study, a few metres for two photogrammetric or SRTM-class DEMs), and only changes larger than what the data can tell apart remain. The slider moves in 0.05 m steps up to 2 m and 0.25 m steps above; the number next to it takes any value to the centimetre. It applies to the difference values after the offset and before the ramp, so it works with any ramp, Invert, Invert Ramp and range; the Σ measurement still reads every difference. While it is on, the layer samples its pixels without smoothing, so a hidden patch gets no outline in the ramp's end color. Offset and Min. Change sit on one grid, their numbers in the same column, the Σ button left of the offset's.
+- **Measure change volume** (shown once a subtrahend is chosen): draw a polygon on the map (click its corners, click the first one or double-click to close it) and the panel sums the difference inside it. See [Change volume](#change-volume) below.
 - Its opacity slider, and the per-view buttons of a split, as for every mode: the nDSM on one side, the plain surface on the other.
 
 ![The nDSM / Difference mode over Lyon: IGN Lidar HD DSM as the view's terrain, its DTM subtracted, heights from yellow (2 m) to purple (30 m), the ground left untinted, with the mode's settings open in the Relief Visualization section](/screenshots/ndsm-mode-lyon.jpg)
 
 <p className="text-sm text-fd-muted-foreground italic">The mode over Lyon at 0.5 m: buildings and trees colored by their height above the ground, the street and courtyards left to the hillshade and the imagery.</p>
+
+### Change volume
+
+**Measure change volume** in the mode's settings turns the difference into volumes over an area: a quarry's extraction, a landslide's scar and deposit, a stockpile, a glacier's loss between two lidar dates. Draw a polygon on the map with the button (the app's drawing tool, so the polygon stays on the map and can be edited in **Drawings**; the result follows the edit), and the panel shows:
+
+- **Cut**: the volume of negative change (the first source lower than the subtracted one), m³.
+- **Fill**: the volume of positive change, m³.
+- **Net**: fill minus cut.
+- **Area**: the polygon's ground area, m², and **With data**: the share of it where both sources have a value.
+- **Mean change**: the net volume over the area with data, m.
+- The zoom and pixel size it was read at.
+
+It is the same difference the mode draws: terrain − subtrahend (or the reverse with Invert), plus the offset, with Min. Change applied: a pixel whose difference is under it counts as no change, as it is not drawn. Changing the offset, Min. Change, Invert or either source measures again. Pixels where either source has no data are left out of every figure, and **With data** says how much of the polygon that leaves.
+
+Both sources are read with the mode's own tile reader at the screen's resolution (256 px tiles one level deeper than the map's zoom, at most zoom 18), one level coarser at a time until the polygon fits in 64 tiles; zoom in on a small area and press ↻ for finer pixels. Each pixel inside the polygon (by its center) counts its own ground area: Web Mercator stretches both sides of a pixel by 1/cos(latitude), so a pixel's area is its Mercator area times cos²(latitude) at its row. The copy button puts the figures on the clipboard as text; ✕ removes the polygon and the result.
 
 Which to use:
 
@@ -67,6 +83,8 @@ The result is only as good as the two inputs agree where nothing changed, and th
 - **Co-registration.** A horizontal shift between the two turns every slope into a false change, positive on one side and negative on the other. Nothing in the app corrects that; look for the tell-tale paired stripes along ridges before reading the numbers.
 
 The dialog's **vertical offset** is added to every difference and is meant for the first two problems when they reduce to a constant: sample a stable spot, a road or bare rock, with the elevation picker on both sources and enter the difference to move the zero back. It cannot fix a bias that varies with the terrain, which the resolution problem does. For a quantitative change map prefer a published, corrected product, such as geo-pera's `dh` rasters in the library, which are exactly that.
+
+To put numbers on a change, the mode's [**Measure change volume**](#change-volume) sums cut and fill over a polygon you draw; set **Min. Change** to the pair's noise floor first, so the noise of stable ground does not add up to a volume over a large area.
 
 ## How it is computed
 

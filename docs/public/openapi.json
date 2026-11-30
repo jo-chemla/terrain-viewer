@@ -2465,7 +2465,7 @@
             "name": "ndsmDeadband",
             "in": "query",
             "required": false,
-            "description": "State.",
+            "description": "State. Min.",
             "schema": {
               "type": "number",
               "default": 0
