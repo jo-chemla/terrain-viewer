@@ -79,7 +79,7 @@ repository or installs a plugin. Two cautions:
   custom properties and the profile's data folder still use the
   `terrain_viewer` prefix (the other plugin stores none of these).
 
-**From a zip.** The zips of each version are on a release: [`qgis-plugins-2026-12-01`](https://github.com/Iconem/terrain-viewer/releases/tag/qgis-plugins-2026-12-01)
+**From a zip.** The zips of each version are on a release: [`qgis-plugins-2026-11-30c`](https://github.com/Iconem/terrain-viewer/releases/tag/qgis-plugins-2026-11-30c)
 (Terrain Viewer 0.12.5, `iconem_terrain_viewer-0.12.5.zip`, Send2MapApp 0.5.1, the tile service bundles it pins, and `plugins.xml`). Terrain Viewer is one plain zip,
 pure Python. It needs a tile service: the Terrain Viewer desktop app's (with
 Settings > Desktop: local tile service on, `http://localhost:3400`), a local
