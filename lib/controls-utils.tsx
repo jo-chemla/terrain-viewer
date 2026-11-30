@@ -288,7 +288,7 @@ async function compositeViews(root: HTMLElement, withChrome: boolean, includeTim
     ctx.globalCompositeOperation = canvasBlendOp(paneStyle.mixBlendMode) as GlobalCompositeOperation
     const paneOpacity = parseFloat(paneStyle.opacity)
 
-    // A two-date composite works on a pane before it is blended in (the
+    // A composite works on a pane before it is blended in (the
     // boxes TerrainViewer.tsx lays over it, kept out of the DOM pass, and
     // for the edges the filter on its canvas container): the pane is drawn
     // apart, the same fills go over the part the boxes cover, and that

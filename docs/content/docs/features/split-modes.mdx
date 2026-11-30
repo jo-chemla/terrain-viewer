@@ -83,28 +83,28 @@ Overlay mode's Blend Mode dropdown controls how source A composites over source 
 ## Color Matching (Match Colors)
 
 
-### Two-date composite
+### Change composite [#two-date-composite]
 
-**Two-date composite**, right under the favourites of the Blend Mode list, is the classic two-date color composite. Both views are reduced to grey, each is tinted with its own view color (cyan for A and red for B by default), and the two are added. What did not change between the two dates comes out grey; what is only in one date takes that view's color. It reads at a glance over a whole site, where Difference only says that something changed, not in which date.
+**Change composite**, first in the **Composite** group right under the favourites of the Blend Mode list, is the classic two-date color composite of change detection. Both views are reduced to grey, each is tinted with its own view color (cyan for A and red for B by default), and the two are added. What did not change between the two dates comes out grey; what is only in one date takes that view's color. It reads at a glance over a whole site, where Difference only says that something changed, not in which date.
 
-![Two-date composite of Esri and Bing imagery over Mazar-i-Sharif: grey where the two dates agree, cyan and red where one differs, view A in its own colors left of the wipe](/screenshots/split-modes/blend-red-cyan.jpg)
+![Change composite of Esri and Bing imagery over Mazar-i-Sharif: grey where the two dates agree, cyan and red where one differs, view A in its own colors left of the wipe](/screenshots/split-modes/blend-red-cyan.jpg)
 
 There are two of them:
 
-- **Bright changes**: a bright feature present at one date only takes that date's color (a new roof, a cleared plot, a new white road marking).
-- **Dark changes**: both views are inverted first, so it is the dark features present at one date only that take a color (a looting pit, a new road cut, a burn scar, a shadow-casting wall).
+- **Change composite (bright)**: a bright feature present at one date only takes that date's color (a new roof, a cleared plot, a new white road marking).
+- **Change composite (dark)**: both views are inverted first, so it is the dark features present at one date only that take a color (a looting pit, a new road cut, a burn scar, a shadow-casting wall).
 
-![The dark-changes composite of the same two dates](/screenshots/split-modes/blend-red-cyan-dark.jpg)
+![The dark change composite of the same two dates](/screenshots/split-modes/blend-red-cyan-dark.jpg)
 
 The tints come from the view colors of **Compare and Blend › Advanced** (the same as the borders and the timeline handles), at full strength. View A's tint is its own color. While one of these two composites is on, view B's color is the exact opposite of A's, whatever B's own color is: unchanged ground is then always neutral grey (cyan and red by default; pick purple for A and B turns lime). B's border, its timeline handle and its caption show that color, its swatch in Advanced is hatched and cannot be edited, and a line under the swatches says so. B's own color is kept and returns when the mode is switched off. Left of the wipe, view A keeps its own colors. Turn **Match Colors** on: two dates of different exposure otherwise lean wholly to one color. Imagery taken from different angles shows fringes along every tall building; that is parallax, not change.
 
-<OpenInApp href="/?zoom=16.2&lat=36.7066&lng=67.1100&viewMode=2d&splitStyle=overlay&basemapSourceA=esri&basemapSourceB=bing&splitBlendModeEnabled=true&splitBlendMode=red-cyan&splitRatio=0.2&showRasterBasemap=true&showHillshade=false&matchColorsToA=true">Two-date composite of Esri and Bing imagery over Mazar-i-Sharif</OpenInApp>
+<OpenInApp href="/?zoom=16.2&lat=36.7066&lng=67.1100&viewMode=2d&splitStyle=overlay&basemapSourceA=esri&basemapSourceB=bing&splitBlendModeEnabled=true&splitBlendMode=red-cyan&splitRatio=0.2&showRasterBasemap=true&showHillshade=false&matchColorsToA=true">Change composite of Esri and Bing imagery over Mazar-i-Sharif</OpenInApp>
 
 Soft Light and Hard Light do something else: they use the top image to lighten or darken the bottom one, carrying one date's contrast onto the other's colors. The per-pixel "best of" modes are Lighten and Darken.
 
-### Ratio of the two dates
+### Brightness ratio [#ratio-of-the-two-dates]
 
-**Ratio of the two dates**, in the same **Two dates** group, divides one date by the other instead of subtracting them. Both views are reduced to grey and the result is `1 − A / (2 × B)`: mid grey where the two dates are equally bright, lighter where B is brighter, darker where B is darker. A difference of exposure or illumination that scales the whole picture only moves that grey up or down and draws nothing, where Difference would show the whole scene. The scale is not symmetric: ground half as bright in B is already black, while ground twice as bright is three quarters of the way to white.
+**Brightness ratio**, in the same **Composite** group, divides one date by the other instead of subtracting them. Both views are reduced to grey and the result is `1 − A / (2 × B)`: mid grey where the two dates are equally bright, lighter where B is brighter, darker where B is darker. A difference of exposure or illumination that scales the whole picture only moves that grey up or down and draws nothing, where Difference would show the whole scene. The scale is not symmetric: ground half as bright in B is already black, while ground twice as bright is three quarters of the way to white.
 
 ![Ratio of two Esri Wayback dates over the Benban solar park in Egypt: the desert of 2016 and the panels of 2024, unchanged sand mid grey, the dark panels near black](/screenshots/split-modes/blend-ratio.jpg)
 
@@ -171,6 +171,6 @@ Match Colors makes the panes agree; these make them distinguishable again. Both 
 
 - **Colorize map borders** outlines each active pane in its own side color. Purely cosmetic, and genuinely useful once you are past two panes — in a 2×2 grid, "which one was C?" stops being a question, and it pairs with the view letter each date pill already carries.
 - **Inset** (the default) draws that border 3 px in from the pane edge, so it reads as a frame. Turning it off puts the border flush against the edge and doubles its stroke width, so a flush border does not read as thinner or weaker than an inset one.
-- Each side's color can be **overridden individually**, from the same Advanced block. The override is shared between a pane's border and its timeline pill, so the two never disagree about what color view C is. Under a tinted [two-date composite](#two-date-composite) view B shows the opposite of A's color instead of its own, which is kept for when the mode is off.
+- Each side's color can be **overridden individually**, from the same Advanced block. The override is shared between a pane's border and its timeline pill, so the two never disagree about what color view C is. Under a tinted [change composite](#two-date-composite) view B shows the opposite of A's color instead of its own, which is kept for when the mode is off.
 
 These are local preferences (`colorizeMapBorders`, `colorizeMapBordersInset`, `sideColorOverrides`), not part of the shared link — a link carries what the views *show*, not how you chose to frame them. Like the other pane chrome they are **excluded from [snapshots](/features/export-and-share)**, so a composite never comes out with a stray colored frame around each tile.

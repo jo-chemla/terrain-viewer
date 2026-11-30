@@ -45,9 +45,9 @@ const BLEND_MODE_LABELS: Record<string, string> = {
   "hard-light": "Hard Light", "soft-light": "Soft Light", difference: "Difference", exclusion: "Exclusion",
   hue: "Hue", saturation: "Saturation", color: "Color", luminosity: "Luminosity",
   "plus-darker": "Plus Darker", "plus-lighter": "Plus Lighter",
-  "red-cyan": "Two-date composite (bright changes)",
-  "red-cyan-dark": "Two-date composite (dark changes)",
-  ratio: "Ratio of the two dates",
+  "red-cyan": "Change composite (bright)",
+  "red-cyan-dark": "Change composite (dark)",
+  ratio: "Brightness ratio",
   edges: "Difference of edges",
 }
 // Two flat, `as const` value tuples (not one big tuple-of-tuples) — a
@@ -59,7 +59,7 @@ const BLEND_MODE_LABELS: Record<string, string> = {
 // value a real string-literal member of one shared union throughout.
 const STANDARD_BLEND_MODES = ["normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion"] as const
 const EXTRA_BLEND_MODES = ["hue", "saturation", "color", "luminosity", "plus-darker", "plus-lighter"] as const
-// Not CSS keywords: the two-date composites of the overlay split, drawn
+// Not CSS keywords: the composites of the overlay split (the Composite group), drawn
 // with CSS only (blended boxes over each pane, one SVG filter for the
 // edges) and repeated on a canvas by a snapshot (controls-utils).
 // - "red-cyan", "red-cyan-dark" (names kept from when the tints were
@@ -121,7 +121,7 @@ export function complementColor(hex: string): string {
   const max = Math.max(...rgb), min = Math.min(...rgb)
   return toHex(rgb.map((c) => max + min - c))
 }
-/** Whether the overlay split is showing a tinted two-date composite: then
+/** Whether the overlay split is showing a tinted change composite: then
  *  view B's color is the complement of A's (effectiveSideColor). */
 export function tintedCompositeOn(s: { splitStyle?: string; splitBlendModeEnabled?: boolean; splitBlendMode?: string }): boolean {
   return s.splitStyle === "overlay" && !!s.splitBlendModeEnabled && isTintedComposite(s.splitBlendMode ?? "")
@@ -197,7 +197,7 @@ const FAVOURITE_BLEND_MODES = ["normal", "difference", "color-burn", "hue"] as c
 const isFavourite = (v: string) => (FAVOURITE_BLEND_MODES as readonly string[]).includes(v)
 export const BLEND_MODE_GROUPS: { label: string; items: BlendModeOption[] }[] = [
   { label: "Favourites", items: FAVOURITE_BLEND_MODES.map((value) => ({ value, label: BLEND_MODE_LABELS[value] })) },
-  { label: "Two dates", items: COMPOSITE_BLEND_MODES.map((value) => ({ value, label: BLEND_MODE_LABELS[value] })) },
+  { label: "Composite", items: COMPOSITE_BLEND_MODES.map((value) => ({ value, label: BLEND_MODE_LABELS[value] })) },
   { label: "Standard", items: STANDARD_BLEND_MODES.filter((v) => !isFavourite(v)).map((value) => ({ value, label: BLEND_MODE_LABELS[value] })) },
   { label: "Extra", items: EXTRA_BLEND_MODES.filter((v) => !isFavourite(v)).map((value) => ({ value, label: BLEND_MODE_LABELS[value] })) },
 ]
@@ -343,7 +343,7 @@ export function sourceFieldName(side: ViewId): string {
 // pane's border, so both stay visually consistent. User-overridable via
 // lib/layout-constants.ts's sideColorOverridesAtom.
 export const SIDE_COLORS: Record<ViewId, string> = {
-  // A cyan and B red since 2026-11-26: complementary, so the two-date
+  // A cyan and B red since 2026-11-26: complementary, so the change
   // composite (compositeTint) comes out grey where nothing changed. They
   // were blue and green, now D's and F's.
   A: "#0fbdbd", // cyan (hue 180, the exact opposite of B's red)

@@ -8,10 +8,10 @@ import {
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 
-test("the four composites are valid blend modes, listed under Two dates", () => {
-  const twoDates = BLEND_MODE_GROUPS.find((g) => g.label === "Two dates")!.items.map((i) => i.value)
-  assert.deepEqual(twoDates, ["red-cyan", "red-cyan-dark", "ratio", "edges"])
-  for (const mode of twoDates) assert.ok((BLEND_MODES as readonly string[]).includes(mode))
+test("the four composites are valid blend modes, listed under Composite", () => {
+  const composites = BLEND_MODE_GROUPS.find((g) => g.label === "Composite")!.items.map((i) => i.value)
+  assert.deepEqual(composites, ["red-cyan", "red-cyan-dark", "ratio", "edges"])
+  for (const mode of composites) assert.ok((BLEND_MODES as readonly string[]).includes(mode))
 })
 
 test("each composite's CSS mode, and its canvas name", () => {

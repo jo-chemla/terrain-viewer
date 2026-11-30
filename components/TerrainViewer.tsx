@@ -2701,13 +2701,24 @@ export function TerrainViewer() {
   const reconcileSyncedViews = useCallback(() => {
     if (!isSplit || pointerDownRef.current || isSyncing.current || isPosePlaybackActive()) return
     const preferred = lastInteractedViewRef.current
-    const ZOOM_EPS = 1e-3, DEG_EPS = 1e-6, ANGLE_EPS = 1e-2
-    const differs = (a: ReturnType<typeof getTransform>, b: ReturnType<typeof getTransform>) =>
-      Math.abs(a.zoom - b.zoom) > ZOOM_EPS
-        || Math.abs(a.center.lng - b.center.lng) > DEG_EPS
-        || Math.abs(a.center.lat - b.center.lat) > DEG_EPS
-        || Math.abs(a.bearing - b.bearing) > ANGLE_EPS
-        || Math.abs(a.pitch - b.pitch) > ANGLE_EPS
+    // Tolerances in screen pixels, not degrees. A fixed 1e-6 degree let a
+    // centre offset of about 3 pixels through at zoom 22 (and twice that in
+    // device pixels on a dense screen), which the overlay composites show
+    // plainly: the difference of edges doubles every outline. The zoom
+    // tolerance is a scale error of 0.05 px at the edge of a 2000 px view.
+    const PX_EPS = 0.05, ZOOM_EPS = 5e-5, ANGLE_EPS = 1e-2, ELEVATION_EPS_M = 0.05
+    const differs = (a: ReturnType<typeof getTransform>, b: ReturnType<typeof getTransform>, compareElevation: boolean) => {
+      if (Math.abs(a.zoom - b.zoom) > ZOOM_EPS || Math.abs(a.bearing - b.bearing) > ANGLE_EPS || Math.abs(a.pitch - b.pitch) > ANGLE_EPS) return true
+      const pxPerDegree = (512 * Math.pow(2, a.zoom)) / 360
+      const dLng = Math.abs(((a.center.lng - b.center.lng + 540) % 360) - 180)
+      const dLat = Math.abs(a.center.lat - b.center.lat) / Math.max(0.01, Math.cos((a.center.lat * Math.PI) / 180))
+      if (dLng * pxPerDegree > PX_EPS || dLat * pxPerDegree > PX_EPS) return true
+      // Same centre and zoom but another camera height is another picture
+      // under terrain (the ground's scale differs). Only compared when both
+      // maps leave the height alone: a map still clamping to its own DEM
+      // rewrites it every frame, and pulling it would never settle.
+      return compareElevation && Math.abs(a.elevation - b.elevation) > ELEVATION_EPS_M
+    }
     const pull = (referenceSide: ViewId): ViewId | null => {
       const reference = mapRefs[referenceSide]?.current?.getMap()
       if (!reference) return null
@@ -2716,18 +2727,21 @@ export function TerrainViewer() {
       for (const side of activeViewIds) {
         if (side === referenceSide) continue
         const map = mapRefs[side].current?.getMap()
-        if (!map || !differs(getTransform(map), tr)) continue
+        if (!map) continue
+        const bothTerrain = !!(map.getTerrain() && reference.getTerrain())
+        const compareElevation = bothTerrain && !map.getCenterClampedToGround?.() && !reference.getCenterClampedToGround?.()
+        if (!differs(getTransform(map), tr, compareElevation)) continue
         map.jumpTo({
           center: tr.center,
           zoom: tr.zoom,
           bearing: tr.bearing,
           pitch: tr.pitch,
-          ...(map.getTerrain() && reference.getTerrain() ? { elevation: tr.elevation } : {}),
+          ...(bothTerrain ? { elevation: tr.elevation } : {}),
         })
         // A view that could not land on the reference camera was clamped by
         // its own constrain (a narrower pane under the same fence, say): the
         // reference cannot be right for it, so it becomes the reference.
-        if (differs(getTransform(map), tr) && !clamped) clamped = side
+        if (differs(getTransform(map), tr, false) && !clamped) clamped = side
       }
       return clamped
     }
@@ -3456,10 +3470,18 @@ export function TerrainViewer() {
       // and this ease leave the camera-target elevation resolved against the
       // old viewport.
       resettleTerrainElevation()
+      // handleViewMove ignores every move while the guard is held, so a pan
+      // or a wheel zoom made during the ease (the timeline panel resizing as
+      // it fills, the sidebar sliding) moved one view alone. The idle that
+      // followed it bailed on the same guard, and in 2D nothing else renders
+      // after this point to fire another: the views stayed apart, by a few
+      // pixels or a whole pan, until the next gesture. Overlay shows it as
+      // misaligned composites. Pull them together now.
+      reconcileSyncedViews()
     }, PADDING_EASE_MS + 50)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapPaddingFor, mapLoaded, activeViewIds.join(","), resettleTerrainElevation])
+  }, [mapPaddingFor, mapLoaded, activeViewIds.join(","), resettleTerrainElevation, reconcileSyncedViews])
 
   // Per view: the larger of its custom terrain's and custom basemap's maxzoom
   // (a basemap that can still refine keeps the camera going), plus the
@@ -4722,7 +4744,7 @@ export function TerrainViewer() {
   const overlayBoundaryPct = splitContainerWidth > 0 ? (overlayGutterPx / splitContainerWidth) * 100 : 0
   const grid: ViewId[][] = isSplit ? gridConfig.grid : [["A"]]
   const rows = grid.length
-  // Under a tinted two-date composite B shows the complement of A's color
+  // Under a tinted change composite B shows the complement of A's color
   // (border, tint); its stored color is untouched and returns with the mode.
   const borderColorFor = (side: ViewId) => effectiveSideColor(side, sideColorOverrides, tintedCompositeOn(state))
 
@@ -5043,7 +5065,7 @@ export function TerrainViewer() {
       <div ref={splitContainerRef} data-snapshot-root className="absolute inset-0">
         {paneLayouts.map((pane) => {
           const isBlendedOverlayPane = isOverlaySplit && pane.side === "B"
-          // The two-date composites (grid-layouts' COMPOSITE_BLEND_MODES):
+          // The composites (grid-layouts' COMPOSITE_BLEND_MODES):
           // this view's boxes, over the part of the view the wipe shows
           // blended (all of B's clipped pane; A right of the boundary, so A
           // alone stays in its own colors left of it).
@@ -5076,7 +5098,7 @@ export function TerrainViewer() {
                 mixBlendMode: isBlendedOverlayPane ? ((state.splitBlendModeEnabled ? splitBlendCss(state.splitBlendMode) : "normal") as any) : undefined,
                 opacity: isBlendedOverlayPane ? state.overlayOpacity : undefined,
                 // B on a compositor layer of its own, always. Without it,
-                // switching a two-date composite on while the map is idle
+                // switching a composite on while the map is idle
                 // (blending was off, the boxes and B's blend mode arrive in
                 // one frame) left Chrome blending B against a stale backdrop:
                 // A's boxes were ignored until something else invalidated B
