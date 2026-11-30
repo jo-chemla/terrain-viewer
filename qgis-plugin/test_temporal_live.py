@@ -171,10 +171,9 @@ service = (os.environ.get("TERRAIN_VIEWER_SERVICE") or "").rstrip("/")
 if not service:
     print("  skip Google Earth historical: no tile service (set TERRAIN_VIEWER_SERVICE=http://localhost:3400)")
 else:
-    i_g = hp.source.findData("dated:ge-historical")
     if dock.connected in ("local", "remote"):
         dock.connected = None
-    hp.source.setCurrentIndex(i_g)
+    hp.choose(["ge-historical"])
     spin(300)
     check(hp.needs_backend() and hp.backend_slot.indexOf(dock.backend_box) == 0 and not hp.layers(),
           "Google Earth historical picked: the backend control is on the Historical page, nothing drawn yet")

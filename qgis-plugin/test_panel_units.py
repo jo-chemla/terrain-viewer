@@ -885,21 +885,25 @@ check(slider.maximum() == 8 and len(hp.layers()) == 9 and hp.index == 1, "and ba
 # Another source: EOX's yearly mosaics, no request; then a worldwide default.
 n_asked = len(asked)
 hp.target_ms = None
-hp.source.setCurrentIndex(hp.source.findData("dated:eox-s2"))
+hp.choose(["eox-s2"])
 keys_h = sorted(hp.layers())
 check(len(keys_h) == 10 and keys_h[0] == "eox-s2:2016" and len(asked) == n_asked and hp.current_label.text() == "2025"
       and "EOX" in hp.group().name(), f"EOX Sentinel-2: one layer per year, no request, the Wayback layers gone ({hp.group().name()})")
 r16 = hp.layers()["eox-s2:2016"].temporalProperties().fixedTemporalRange()
 check(iso(r16.begin()) == "2016-01-01T00:00:00Z" and iso(r16.end()) == "2017-01-01T00:00:00Z", "the 2016 mosaic's range is 2016")
-choices_h = [hp.source.itemData(i) for i in range(hp.source.count()) if hp.source.itemData(i)]
-check(choices_h[:6] == ["dated:wayback", "dated:ge-historical", "dated:planet", "dated:planet-quarterly", "dated:hls", "dated:eox-s2"]
-      and "basemap:esri" in choices_h and "basemap:mapbox" not in choices_h,
-      f"the imagery select: the historical sources, then the worldwide defaults ({choices_h})")
-hp.source.setCurrentIndex(hp.source.findData("basemap:esri"))
+choices_h = [hp.sources.item(i).data(Qt.ItemDataRole.UserRole) for i in range(hp.sources.count())]
+basemaps_h = [hp.basemap.itemData(i) for i in range(hp.basemap.count())]
+check(choices_h == ["wayback", "ge-historical", "planet", "planet-quarterly", "hls", "eox-s2"]
+      and all(not hp.sources.item(i).icon().isNull() and hp.sources.item(i).flags() & Qt.ItemFlag.ItemIsUserCheckable
+              for i in range(hp.sources.count()))
+      and basemaps_h[0] is None and "esri" in basemaps_h and "mapbox" not in basemaps_h,
+      f"the imagery: the historical sources as rows to tick, each with its color, then a select of the worldwide defaults "
+      f"({choices_h}, {basemaps_h[1:4]}...)")
+hp.basemap.setCurrentIndex(hp.basemap.findData("esri"))
 bm = dock.stack.find("basemap")
 check(not hp.layers() and bm is not None and bm.name() == "ESRI World Imagery" and dock.basemap_row.row.on("colour")
       and hp.current_label.text() == "No date", "a worldwide default: no dates, the Basemap row draws it")
-hp.source.setCurrentIndex(hp.source.findData("dated:wayback"))
+hp.choose(["wayback"])
 check(len(hp.layers()) == 9 and dock.stack.find("basemap") is None and not dock.basemap_row.row.on("colour"),
       "a historical source again: the dated layers, the Basemap row unchecked (one basemap at a time)")
 dock.zoom_to(PARIS[0] + 0.0002, PARIS[1], PARIS[2])
