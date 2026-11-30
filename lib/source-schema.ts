@@ -239,7 +239,11 @@ export interface RasterSourceEntry extends SourceEntryBase {
  *  they are ("style": OpenFreeMap's Liberty), or one GeoJSON file of a few
  *  megabytes at most ("geojson": no tiles, the whole file is loaded; a `url`
  *  starting with "/" is a file the app serves itself, under public/). */
-export type VectorTransport = "pmtiles" | "mvt" | "tilejson" | "style" | "geojson"
+/** "cityjson": CityJSON or CityJSONSeq buildings (roofer's LoD2.2 output,
+ *  3DBAG), converted in the browser to roof parts with heights
+ *  (lib/cityjson.ts) and drawn as a GeoJSON source: one file, a {z}/{x}/{y}
+ *  template of CityJSON tiles, or a FlatGeobuf index of CityJSON tiles. */
+export type VectorTransport = "pmtiles" | "mvt" | "tilejson" | "style" | "geojson" | "cityjson"
 
 /** One class of a vector source's "color by category". */
 export interface VectorCategory {
@@ -352,6 +356,12 @@ export interface VectorSourceEntry extends SourceEntryBase {
    *  file with short property keys and the values its features share
    *  factored out, put back by expandCompactGeoJSON (lib/vector-sources.ts). */
   format?: "kml" | "gpx" | "compact"
+  /** "cityjson" only: the EPSG code of the coordinates when the files do
+   *  not state it (a tile of Urbs's is Web Mercator, 3857, with no metadata). */
+  crs?: number
+  /** "cityjson" only: the most tiles drawn at once, nearest the center of
+   *  the view first (default 12 for a template, 6 for an index). */
+  maxTiles?: number
   /** Where "Zoom to" goes for a worldwide source: a place that shows it well. */
   sample?: { lng: number; lat: number; zoom: number }
   /** The card of a clicked feature. */
@@ -380,7 +390,7 @@ export interface LibraryBrowseEntry extends Pick<SourceEntryBase, "id" | "name" 
   stac: LibraryStacLink
 }
 
-const VECTOR_ONLY = new Set<string>(["pmtiles", "mvt", "style", "geojson"])
+const VECTOR_ONLY = new Set<string>(["pmtiles", "mvt", "style", "geojson", "cityjson"])
 const TERRAIN_ONLY = new Set<string>(["terrainrgb", "terrarium", "vrt", "stac", "mosaicjson", "wms-raw", "dem-diff", "lerc", "quantized-mesh"])
 
 /** An entry's kind: its own field, else read from its transport ("cog",

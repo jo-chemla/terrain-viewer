@@ -82,6 +82,9 @@ export function vectorStyleOf(entry: VectorSourceEntry, saved?: Partial<VectorOv
   const own = hasCategories(entry) ? ("source" as const) : ("single" as const)
   const style = { ...VECTOR_STYLE_DEFAULT, ...(entry.color ? { color: entry.color } : {}), ...(entry.outline === false ? { outline: false } : {}), colorBy: own, ...saved }
   if (shared?.mode) style.mode = shared.mode
+  // LoD2 buildings are 3D unless this source is set flat on its own: the
+  // shared Flat / 3D choice is about footprints.
+  if (entry.type === "cityjson") style.mode = saved?.mode ?? "3d"
   if (shared?.colorBy) style.colorBy = shared.colorBy === "auto" ? own : shared.colorBy
   if (!entry.heightField) {
     style.mode = "flat"
@@ -155,6 +158,8 @@ export function vectorSourceSpec(entry: VectorSourceEntry, url: string): VectorS
   const common = { minzoom: entry.minzoom, maxzoom: entry.maxzoom, bounds: entry.bounds, attribution: sourceCredit(entry) }
   const clean = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
   if (entry.type === "geojson") return clean({ type: "geojson" as const, data: url, attribution: common.attribution })
+  // The renderer converts the CityJSON and passes the features as `data`.
+  if (entry.type === "cityjson") return clean({ type: "geojson" as const, data: { type: "FeatureCollection", features: [] }, attribution: common.attribution })
   if (entry.type === "tilejson") return clean({ type: "vector" as const, url, attribution: common.attribution })
   const tiles = entry.type === "pmtiles" ? [`pmtiles://${url.replace(/^pmtiles:\/\//, "")}/{z}/{x}/{y}`] : [url]
   return clean({ type: "vector" as const, tiles, ...common })
@@ -292,8 +297,9 @@ export function vectorLayerSpecs(entry: VectorSourceEntry, style: VectorOverlayS
   const geometries = new Set(entry.geometries ?? ["polygon"])
   const lineOpacity = Math.min(1, style.opacity + 0.25)
   // A GeoJSON source has no layers: one nameless one, with no source-layer.
-  const sourceLayers = entry.type === "geojson" ? ["data"] : (entry.sourceLayers ?? [])
-  const sl = (layer: string) => (entry.type === "geojson" ? {} : { "source-layer": layer })
+  const geojson = entry.type === "geojson" || entry.type === "cityjson"
+  const sourceLayers = geojson ? ["data"] : (entry.sourceLayers ?? [])
+  const sl = (layer: string) => (geojson ? {} : { "source-layer": layer })
   for (const layer of sourceLayers) {
     if (geometries.has("polygon")) {
       if (!threeD && filled) {

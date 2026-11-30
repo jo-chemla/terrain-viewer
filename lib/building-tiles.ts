@@ -42,7 +42,7 @@ const CACHE_TILES = 200
 // several megabytes, 200 of them would not fit.
 const CACHE_BYTES = 256 * 1024 * 1024
 
-const holdsPolygons = (e: VectorSourceEntry) => e.type !== "style" && e.type !== "geojson" && !!e.sourceLayers?.length && (e.geometries ?? ["polygon"]).includes("polygon")
+const holdsPolygons = (e: VectorSourceEntry) => e.type !== "style" && e.type !== "geojson" && e.type !== "cityjson" && !!e.sourceLayers?.length && (e.geometries ?? ["polygon"]).includes("polygon")
 
 /** What the shadows read of an entry: its own tiles when they hold polygons,
  *  else its first companion archive that does (a dataset published as points

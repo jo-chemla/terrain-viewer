@@ -35,6 +35,7 @@ export const VectorOverlayLayers = memo(({ ids, opacity = 1 }: { ids: string[]; 
         const style = vectorStyleOf(entry, styles[id], shared)
         const scaled = opacity === 1 ? style : { ...style, opacity: style.opacity * opacity }
         if (entry.type === "style") return <StyleOverlay key={`${id}|${entry.url}`} entry={entry} opacity={scaled.opacity} />
+        if (entry.type === "cityjson") return <CityJsonOverlay key={`${id}|${entry.url}`} entry={entry} style={scaled} />
         // A dataset in several archives (points and shapes): one source each,
         // the companions first so the points draw over the shapes.
         return vectorParts(entry).reverse().map((part) => (
@@ -112,6 +113,49 @@ const TileOverlay: React.FC<{ entry: VectorSourceEntry; style: VectorOverlayStyl
   // new layers instead of retyping one.
   return (
     <Source key={url} id={sourceId} {...(source as SourceSpecification & { type: "vector" })}>
+      {layers.map((l) => (
+        <SpecLayer key={l.id} beforeId={LAYER_SLOTS.VECTOR_OVERLAYS} {...l} source={sourceId} />
+      ))}
+    </Source>
+  )
+}
+
+const EMPTY_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] }
+
+/**
+ * CityJSON buildings (roofer's LoD2.2, 3DBAG): the tiles over the view are
+ * fetched and converted to roof parts with heights by lib/cityjson-loader.ts
+ * (imported on demand, it brings proj4 and the FlatGeobuf reader), after
+ * each move, and drawn as one GeoJSON source with the overlays' layers:
+ * fill-extrusion in 3D, standing on the terrain as the footprints do.
+ */
+const CityJsonOverlay: React.FC<{ entry: VectorSourceEntry; style: VectorOverlayStyle }> = ({ entry, style }) => {
+  const { current: mapRef } = useMap()
+  const [data, setData] = useState<GeoJSON.FeatureCollection>(EMPTY_FC)
+  const sourceId = `vector-overlay-${entry.id}`
+  const url = appFileUrl(entry.url, import.meta.env.BASE_URL)
+  useEffect(() => {
+    const map = mapRef?.getMap()
+    if (!map) return
+    let cancelled = false
+    let detach = () => {}
+    import("@/lib/cityjson-loader").then(({ CityJsonSource }) => {
+      if (cancelled) return
+      const source = new CityJsonSource(entry, url)
+      const update = () => {
+        const b = map.getBounds(), c = map.getCenter()
+        source.view({ bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], center: [c.lng, c.lat], zoom: map.getZoom() }, (fc) => { if (!cancelled) setData(fc) })
+      }
+      update()
+      map.on("moveend", update)
+      detach = () => map.off("moveend", update)
+    }).catch((e) => console.warn(`[cityjson overlay] ${entry.id}: ${e instanceof Error ? e.message : e}`))
+    return () => { cancelled = true; detach() }
+  }, [mapRef, entry, url])
+  const layers = useMemo(() => vectorLayerSpecs(entry, style, sourceId), [entry, style, sourceId])
+  const spec = useMemo(() => vectorSourceSpec(entry, url), [entry, url])
+  return (
+    <Source id={sourceId} type="geojson" data={data} attribution={spec.attribution}>
       {layers.map((l) => (
         <SpecLayer key={l.id} beforeId={LAYER_SLOTS.VECTOR_OVERLAYS} {...l} source={sourceId} />
       ))}

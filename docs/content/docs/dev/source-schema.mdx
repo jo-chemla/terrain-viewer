@@ -120,7 +120,7 @@ A third kind since 2026-11-26: `SourceKind` is `terrain`, `raster` or `vector`, 
 
 | Field | What it holds |
 |---|---|
-| `type` | `pmtiles` (the archive's https address), `mvt` (a `{z}/{x}/{y}` template), `tilejson`, `style` (a whole MapLibre style whose layers are drawn as they are), or `geojson` (one file read whole, 10 MB at most for a user's). A `geojson` `url` starting with `/` is a file the app serves itself (`public/vector/`, see below) |
+| `type` | `pmtiles` (the archive's https address), `mvt` (a `{z}/{x}/{y}` template), `tilejson`, `style` (a whole MapLibre style whose layers are drawn as they are), `geojson` (one file read whole, 10 MB at most for a user's), or `cityjson` (CityJSON buildings converted in the browser to roof parts with a `height` by `lib/cityjson.ts` and drawn as a GeoJSON source: one file, a `{z}/{x}/{y}` template of CityJSON tiles read at `maxzoom`, 16 by default, or a FlatGeobuf tile index such as 3DBAG's, read by `lib/cityjson-loader.ts`, imported on demand; `crs` gives the EPSG code of coordinates the files do not state, `maxTiles` the most tiles drawn at once). A `geojson` `url` starting with `/` is a file the app serves itself (`public/vector/`, see below) |
 | `format` | For `geojson`: `kml` or `gpx`, a file converted in the browser by `parseVector` (`lib/remote-vector.ts`, the drawing tools' reader) before it is drawn; or `compact`, a GeoJSON file with short property keys and shared values said once, put back by `expandCompactGeoJSON` (see Files served by the app) |
 | `resolver`, `fallbackRelease` | An address that rotates: `url` holds `{release}`, and `"overture"` reads the current release from `stac.overturemaps.org/catalog.json` (a release older than about 60 days answers 410 Gone). The fallback is used when the catalog does not answer |
 | `sourceLayers`, `partLayers`, `hasPartsField` | The polygon layers to draw; the layers of building parts, drawn in 3D in place of the buildings marked as having parts |
@@ -135,7 +135,7 @@ A third kind since 2026-11-26: `SourceKind` is `terrain`, `raster` or `vector`, 
 | `popup` | The card of a clicked feature, see below |
 | `styleLayerTypes` | For `style`: which layer types of the style to draw (`["line", "symbol"]` is roads and labels) |
 
-`sourceKind` reads `vector` from the transports that exist nowhere else (`pmtiles`, `mvt`, `style`); a `tilejson` entry states its `kind`.
+`sourceKind` reads `vector` from the transports that exist nowhere else (`pmtiles`, `mvt`, `style`, `geojson`, `cityjson`); a `tilejson` entry states its `kind`.
 
 Where things are:
 

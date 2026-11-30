@@ -35,7 +35,7 @@ test("every library entry is a vector source with a licence and a credit", () =>
     // An address, or a file the app serves itself (public/vector/, pulled from
     // the dataset-indexes release; public/styles/, tracked, for a style).
     assert.ok(/^https:\/\//.test(s.url) || /^\/vector\/[\w-]+\.geojson$/.test(s.url) || (s.type === "style" && /^\/styles\/[\w-]+\.json$/.test(s.url)), s.id)
-    if (s.type !== "style" && s.type !== "geojson") assert.ok(s.sourceLayers?.length, `${s.id}: source layers`)
+    if (s.type !== "style" && s.type !== "geojson" && s.type !== "cityjson") assert.ok(s.sourceLayers?.length, `${s.id}: source layers`)
     for (const c of s.companions ?? []) assert.ok(/^https:\/\//.test(c.url) && c.sourceLayers?.length, `${s.id}: companion`)
     for (const c of s.categories ?? []) assert.ok(/^#[0-9a-f]{6}$/.test(c.color) && c.field && c.label, `${s.id}: category ${c.label}`)
   }
@@ -451,4 +451,20 @@ test("new defaults reach a saved list once: added when first seen, never put bac
   // A default added in a later release.
   assert.deepEqual(mergeNewDefaults(["x"], ["a", "b"], defaults), { list: ["x", "c"], seen: defaults })
   assert.deepEqual(mergeNewDefaults("nonsense", 3, defaults), { list: null, seen: defaults })
+})
+
+test("3DBAG LoD2.2: a CityJSON entry drawn in 3D from a GeoJSON source, valid layers", () => {
+  const bag = findVectorSource("3dbag-lod22")!
+  assert.equal(bag.type, "cityjson")
+  assert.equal(sourceKind({ type: "cityjson" }), "vector")
+  // 3D whatever the shared choice, unless set flat on its own.
+  assert.equal(vectorStyleOf(bag, undefined, { mode: "flat" }).mode, "3d")
+  assert.equal(vectorStyleOf(bag, { mode: "flat" }, { mode: "3d" }).mode, "flat")
+  const spec = vectorSourceSpec(bag, bag.url)
+  assert.equal(spec.type, "geojson")
+  const layers = vectorLayerSpecs(bag, vectorStyleOf(bag), "p")
+  assert.deepEqual(layers.map((l) => l.type), ["fill-extrusion"])
+  assert.equal(layers[0]["source-layer"], undefined)
+  assert.equal(layers[0].minzoom, 15)
+  assert.deepEqual(validateStyleMin({ version: 8, sources: { s: spec }, layers: layers.map((l) => ({ ...l, source: "s" })) }).map((e) => e.message), [])
 })
