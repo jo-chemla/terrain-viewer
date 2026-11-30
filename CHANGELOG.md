@@ -4,7 +4,7 @@
 
 #### TL;DR
 
-- **[LoD2 buildings from CityJSON](/docs/features/vector-overlays)**: roofer roofs as an overlay, 3DBAG (Netherlands) in the library.
+- **[LoD2 buildings from CityJSON](/docs/features/vector-overlays)**: roofer roofs as an overlay, 3DBAG (Netherlands) and Urbs (Lyon area) in the library.
 - **[nDSM change volume](/docs/features/ndsm-and-comparison)**: draw a polygon, read cut, fill and net; Min. Change hides differences below the DEMs' error.
 - **[Dated old maps on the timeline](/docs/features/historical-sources)**: David Rumsey and more catalogs dated, with thumbnails, ticks arriving as they load.
 - **[Profile colored by slope](/docs/features/tools)**, and **[QGIS: several historical sources at once](/docs/dev/qgis-plugin)** on a zoomable time axis.
@@ -21,6 +21,13 @@
 
 - `.env.example` and the local `.env` say that one `ENV_FILE_CONTENT` secret serves both repositories, the opening mode coming from the repository variable `SITE_MODE`; the secret was set on both from the local file without the Planet key.
 - Docs: the Slide Decks page embeds each deck (lazy iframe, Present for full screen); the QGIS plugin page has a descriptive title and a short description, the rule written in Indexing and SEO.
+- nDSM: the ramp swatch shows before its name (long names truncated, in every ramp select), no ramp editing in nDSM, range down to 1 cm (log slider). Change volume: no source line or Copy as text, area in m², ha or km² and volume in m³, thousand or million m³ by size.
+- Drawn polygons, rectangles and circles fill at half opacity.
+- Coverage under the cursor: clicking a thumbnail opens a larger preview with its title and date.
+- Library search: a term matching another tab (Terrain, Basemap or Vector, e.g. "3dbag") points to it, the search carried over.
+- Docs: a per-catalog table of thumbnails, item dates (and their origin) and footprints for the historical overlays, and why Allmaps maps carry no date.
+- Tile service bundles move to their own `tile-service-*` releases; plugin releases reuse the pinned one, so a plugin update no longer downloads the service again.
+- Desktop (Windows): the one-time shortcut fix-up counts "already set" as done (it reran PowerShell at every launch) and retargets taskbar, Start menu and desktop pins still pointing at `cottontail.exe`.
 - Tile service test: the Bhotekoshi COG case is skipped, and said, when its host (Heritage Watch's NextGIS) does not answer.
 
 <!-- released: 2026-11-29T12:00 -->
