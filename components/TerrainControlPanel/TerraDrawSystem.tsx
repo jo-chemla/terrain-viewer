@@ -323,6 +323,9 @@ export function resolveLayer(layers: DrawLayer[], feature: any): DrawLayer {
 // outline). strokeColor is the outline drawn around fill shapes (points,
 // polygons, circles) — lines don't have one. strokeWidth is the thickness of
 // that outline, and doubles as the linestring's own width.
+/** Fill opacity of a drawn area, times the layer's fill alpha. */
+const AREA_FILL_OPACITY = 0.5
+
 function buildModeStyles(layersRef: { current: DrawLayer[] }) {
     // A hidden layer is drawn at zero opacity AND zero width — opacity alone
     // leaves a 1px hairline on some GPUs, width alone leaves polygon fills.
@@ -330,9 +333,11 @@ function buildModeStyles(layersRef: { current: DrawLayer[] }) {
     const SELECT_ACCENT = "#f59e0b" as `#${string}`
     const SELECT_WHITE = "#ffffff" as `#${string}`
     const fillOf = (feature: any): any => splitHexAlpha(resolveLayer(layersRef.current, feature).fillColor).color
-    // `outlineOnly` (the nDSM change volume's polygon, ndsm-volume-tool.tsx):
-    // a faint fill, so the layer it measures shows through.
-    const fillOpacityOf = (feature: any): any => hiddenOf(feature) ? 0 : feature?.properties?.outlineOnly ? 0.05 : splitHexAlpha(resolveLayer(layersRef.current, feature).fillColor).opacity
+    const fillOpacityOf = (feature: any): any => hiddenOf(feature) ? 0 : splitHexAlpha(resolveLayer(layersRef.current, feature).fillColor).opacity
+    // An area's interior (polygon, rectangle, circle, the nDSM change volume's
+    // polygon) is drawn at half the layer's fill alpha, so the map under it
+    // shows through; points, lines and outlines keep the full alpha.
+    const areaFillOpacityOf = (feature: any): any => fillOpacityOf(feature) * AREA_FILL_OPACITY
     const strokeOf = (feature: any): any => splitHexAlpha(resolveLayer(layersRef.current, feature).strokeColor).color
     const strokeOpacityOf = (feature: any): any => hiddenOf(feature) ? 0 : splitHexAlpha(resolveLayer(layersRef.current, feature).strokeColor).opacity
     const strokeWidthOf = (feature: any): any => hiddenOf(feature) ? 0 : resolveLayer(layersRef.current, feature).strokeWidth
@@ -345,15 +350,15 @@ function buildModeStyles(layersRef: { current: DrawLayer[] }) {
         },
         linestring: { lineStringColor: fillOf, lineStringOpacity: fillOpacityOf, lineStringWidth: strokeWidthOf },
         polygon: {
-            fillColor: fillOf, fillOpacity: fillOpacityOf,
+            fillColor: fillOf, fillOpacity: areaFillOpacityOf,
             outlineColor: strokeOf, outlineOpacity: strokeOpacityOf, outlineWidth: strokeWidthOf,
         },
         rectangle: {
-            fillColor: fillOf, fillOpacity: fillOpacityOf,
+            fillColor: fillOf, fillOpacity: areaFillOpacityOf,
             outlineColor: strokeOf, outlineOpacity: strokeOpacityOf, outlineWidth: strokeWidthOf,
         },
         circle: {
-            fillColor: fillOf, fillOpacity: fillOpacityOf,
+            fillColor: fillOf, fillOpacity: areaFillOpacityOf,
             outlineColor: strokeOf, outlineOpacity: strokeOpacityOf, outlineWidth: strokeWidthOf,
         },
         // A selected feature used to be drawn in its own layer colours, so
@@ -364,7 +369,7 @@ function buildModeStyles(layersRef: { current: DrawLayer[] }) {
             selectedPointColor: fillOf, selectedPointOpacity: fillOpacityOf, selectedPointWidth: (f: any) => pointWidthOf(f) + 2,
             selectedPointOutlineColor: SELECT_ACCENT, selectedPointOutlineOpacity: strokeOpacityOf, selectedPointOutlineWidth: (f: any) => strokeWidthOf(f) + 2,
             selectedLineStringColor: SELECT_ACCENT, selectedLineStringOpacity: fillOpacityOf, selectedLineStringWidth: (f: any) => strokeWidthOf(f) + 2,
-            selectedPolygonColor: fillOf, selectedPolygonFillOpacity: fillOpacityOf,
+            selectedPolygonColor: fillOf, selectedPolygonFillOpacity: areaFillOpacityOf,
             selectedPolygonOutlineColor: SELECT_ACCENT, selectedPolygonOutlineOpacity: strokeOpacityOf, selectedPolygonOutlineWidth: (f: any) => strokeWidthOf(f) + 2,
             selectionPointColor: SELECT_WHITE, selectionPointOutlineColor: SELECT_ACCENT, selectionPointWidth: 5, selectionPointOutlineWidth: 2,
             midPointColor: SELECT_ACCENT, midPointOutlineColor: SELECT_WHITE, midPointWidth: 4, midPointOutlineWidth: 1,

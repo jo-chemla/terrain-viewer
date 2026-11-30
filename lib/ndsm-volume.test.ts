@@ -4,7 +4,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  accumulateTileVolume, emptyVolume, finishVolume, formatVolumeReport, lngLatToWorldPx, measureChangeVolume,
+  accumulateTileVolume, emptyVolume, finishVolume, formatArea, formatVolume, lngLatToWorldPx, measureChangeVolume,
   metresPerPixel, ringsAreaM2, tilesForPolygon, worldPxToLat, EARTH_CIRCUMFERENCE_M, type LngLat,
 } from "./ndsm-volume"
 import { deadbandFromSlider, deadbandToSlider, NDSM_DEADBAND_MAX, NDSM_DEADBAND_SLIDER_MAX } from "./ndsm-mode"
@@ -129,9 +129,6 @@ test("end to end through the decoded-tile cache, Invert by operand order", async
   const inv = await measureChangeVolume(poly, Z, B, A)
   assert.ok(Math.abs(inv.cutM3 - 5 * inv.areaM2) / inv.cutM3 < 1e-6)
   assert.ok(Math.abs(r.pixelM - metresPerPixel(0, Z)) < 0.01)
-  const text = formatVolumeReport(r, { z: r.z, pixelM: r.pixelM, formula: "A − B", offsetM: -1, deadbandM: 0 })
-  assert.match(text, /Fill: /)
-  assert.match(text, /zoom 14/)
 })
 
 test("Min. Change slider: fine under 2 m, to 15 m, round trip", () => {
@@ -144,4 +141,22 @@ test("Min. Change slider: fine under 2 m, to 15 m, round trip", () => {
   for (let p = 0; p <= NDSM_DEADBAND_SLIDER_MAX; p++) assert.equal(deadbandToSlider(deadbandFromSlider(p)), p)
   // A typed value between steps sits between positions.
   assert.ok(deadbandToSlider(0.33) > 6 && deadbandToSlider(0.33) < 7)
+})
+
+test("readable units: area in m², ha, km²; volume in m³, thousand, million m³", () => {
+  assert.equal(formatArea(0), "0 m²")
+  assert.equal(formatArea(512.345), "512 m²")
+  assert.equal(formatArea(9999), "9,999 m²")
+  assert.equal(formatArea(10000), "1 ha")
+  assert.equal(formatArea(123456), "12.3 ha")
+  assert.equal(formatArea(999000), "99.9 ha")
+  assert.equal(formatArea(1e6), "1 km²")
+  assert.equal(formatArea(2.5e7), "25 km²")
+  assert.equal(formatVolume(3.456), "3.46 m³")
+  assert.equal(formatVolume(9876), "9,876 m³")
+  assert.equal(formatVolume(12345), "12.3 thousand m³")
+  assert.equal(formatVolume(1.2e6), "1.2 million m³")
+  assert.equal(formatVolume(-4.5e6), "-4.5 million m³")
+  assert.equal(formatVolume(3e9), "3 billion m³")
+  assert.equal(formatVolume(-0.001), "0 m³")
 })

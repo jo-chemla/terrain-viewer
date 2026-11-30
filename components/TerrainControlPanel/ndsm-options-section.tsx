@@ -15,7 +15,7 @@ import { measureDifference } from "./diff-auto-offset"
 import { colorRampsClassic, extractStops, DEFAULT_SLOPE_CUSTOM_STOPS } from "@/lib/color-ramps"
 import { customTerrainSourcesAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom } from "@/lib/settings-atoms"
 import { findTerrainSource, withWorldwideDefaults } from "@/lib/terrain-catalog"
-import { NDSM_DEADBAND_MAX, NDSM_DEADBAND_SLIDER_MAX, deadbandFromSlider, deadbandToSlider, NDSM_DEFAULT_LOOK, ndsmRangeForRamp, withNdsmSubtrahend } from "@/lib/ndsm-mode"
+import { NDSM_DEADBAND_MAX, NDSM_DEADBAND_SLIDER_MAX, deadbandFromSlider, deadbandToSlider, NDSM_DEFAULT_LOOK, NDSM_RANGE_MIN, NDSM_RANGE_SLIDER_STEPS, rangeFromSlider, rangeToSlider, ndsmRangeForRamp, withNdsmSubtrahend } from "@/lib/ndsm-mode"
 import { activeViews } from "@/lib/grid-layouts"
 import { effectiveGridLayout, parseVizViews, viewDrawsMode } from "@/lib/viz-views"
 import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
@@ -173,6 +173,7 @@ export const NdsmFields: React.FC<{
             anchorKey="ndsm-heights"
             customStops={customStops}
             customStopsDiscrete={isDiscrete}
+            sessionEdit={false}
           />
         </div>
 
@@ -190,19 +191,25 @@ export const NdsmFields: React.FC<{
               {symmetric ? (
                 <DraftBoundInput
                   value={magnitude}
-                  onCommit={(v) => setState({ ndsmMin: -Math.abs(v ?? 0), ndsmMax: Math.abs(v ?? 0) })}
+                  onCommit={(v) => {
+                    const m = Math.max(NDSM_RANGE_MIN, Math.round(Math.abs(v ?? 0) * 100) / 100)
+                    setState({ ndsmMin: -m, ndsmMax: m })
+                  }}
+                  step={0.01}
                   className="h-6 py-1 px-1 w-14 text-xs text-right bg-transparent border rounded"
                 />
               ) : (
                 <div className="flex items-center gap-2">
                   <DraftBoundInput
                     value={min}
-                    onCommit={(v) => setState({ ndsmMin: clampMinCommit(v, max) })}
+                    onCommit={(v) => setState({ ndsmMin: clampMinCommit(v, max - NDSM_RANGE_MIN) })}
+                    step={0.01}
                     className="h-6 py-1 px-1 w-12 text-xs text-right bg-transparent border rounded"
                   />
                   <DraftBoundInput
                     value={max}
-                    onCommit={(v) => setState({ ndsmMax: clampMaxCommit(v, min) })}
+                    onCommit={(v) => setState({ ndsmMax: clampMaxCommit(v, min + NDSM_RANGE_MIN) })}
+                    step={0.01}
                     className="h-6 py-1 px-1 w-12 text-xs text-right bg-transparent border rounded"
                   />
                 </div>
@@ -211,11 +218,14 @@ export const NdsmFields: React.FC<{
             {symmetric ? (
               <MobileSlider
                 sliderId="ndsm:range"
-                min={1}
-                max={sliderMax}
+                min={0}
+                max={NDSM_RANGE_SLIDER_STEPS}
                 step={1}
-                value={Math.max(1, magnitude)}
-                onValueChange={(v) => setState({ ndsmMin: -(v as number), ndsmMax: v as number })}
+                value={rangeToSlider(magnitude, sliderMax)}
+                onValueChange={(v) => {
+                  const m = rangeFromSlider(v as number, sliderMax)
+                  setState({ ndsmMin: -m, ndsmMax: m })
+                }}
                 className="w-full cursor-pointer"
               />
             ) : (
@@ -223,7 +233,7 @@ export const NdsmFields: React.FC<{
                 sliderId="ndsm:range"
                 min={-sliderMax}
                 max={sliderMax}
-                step={1}
+                step={NDSM_RANGE_MIN}
                 value={[min, max]}
                 onValueChange={([lo, hi]) => setState({ ndsmMin: Math.min(lo, hi), ndsmMax: Math.max(lo, hi) })}
                 className="w-full cursor-pointer"
@@ -332,7 +342,6 @@ export const NdsmFields: React.FC<{
           subtrahend={invert ? opTerrain : opSubtrahend}
           offsetM={offset}
           deadbandM={deadband}
-          formula={subtrahendName ? `${invert ? subtrahendName : terrainName} − ${invert ? terrainName : subtrahendName}` : "difference"}
         />
       )}
     </div>

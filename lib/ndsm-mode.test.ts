@@ -4,7 +4,7 @@
 // the decoded-tile cache the protocol reads.
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { ndsmTileSpec, ndsmRangeForRamp, NDSM_DEFAULT_LOOK, type NdsmOperand } from "./ndsm-mode"
+import { ndsmTileSpec, ndsmRangeForRamp, NDSM_DEFAULT_LOOK, rangeFromSlider, rangeToSlider, NDSM_RANGE_MIN, NDSM_RANGE_SLIDER_STEPS, type NdsmOperand } from "./ndsm-mode"
 import { demDiffProtocol } from "./demdiff-protocol"
 import { sharedTileCache, type DecodedTile } from "./normal-derived-protocol"
 import { colorRampsClassic, extractStops, remapColorRampStops } from "./color-ramps"
@@ -181,4 +181,12 @@ test("picking a diverging ramp over a range that does not cross 0 makes it symme
   assert.deepEqual(ndsmRangeForRamp(domain("ndsm-heights"), { ndsmMin: -25, ndsmMax: 25 }), {})
   const other = (Object.keys(colorRampsClassic) as (keyof typeof colorRampsClassic)[]).find((k) => k !== "ndsm-heights" && domain(k).min === 0)!
   assert.deepEqual(ndsmRangeForRamp(domain(other), { ndsmMin: 0, ndsmMax: 30 }), {})
+})
+
+test("range slider: log scale from 1 cm to the maximum, round trip", () => {
+  assert.equal(rangeFromSlider(0, 100), NDSM_RANGE_MIN)
+  assert.equal(rangeFromSlider(NDSM_RANGE_SLIDER_STEPS, 100), 100)
+  assert.equal(rangeFromSlider(NDSM_RANGE_SLIDER_STEPS / 2, 100), 1)
+  for (const m of [0.01, 0.05, 0.3, 2, 25, 100]) assert.equal(rangeFromSlider(rangeToSlider(m, 100), 100), m, String(m))
+  assert.equal(rangeToSlider(0, 100), 0, "0 sits at the 1 cm end")
 })

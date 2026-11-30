@@ -158,23 +158,31 @@ export function ringsAreaM2(rings: LngLat[][]): number {
   return rings.reduce((sum, r, i) => sum + (i === 0 ? ringArea(r) : -ringArea(r)), 0)
 }
 
-const fmt = (v: number, unit: string) => {
+/** A number with digits by magnitude: none from 100, one from 10, else two. */
+export function formatAmount(v: number): string {
   const abs = Math.abs(v)
   const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : 2
-  return `${v.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 })} ${unit}`
+  const out = v.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 })
+  return out === "-0" ? "0" : out
 }
 
-/** The result as plain text (the Copy button's). */
-export function formatVolumeReport(r: VolumeResult, info: { z: number; pixelM: number; formula: string; offsetM: number; deadbandM: number }): string {
-  return [
-    `Change volume (${info.formula}${info.offsetM ? `, offset ${info.offsetM > 0 ? "+" : ""}${info.offsetM} m` : ""}${info.deadbandM ? `, min. change ${info.deadbandM} m` : ""})`,
-    `Cut: ${fmt(r.cutM3, "m³")}`,
-    `Fill: ${fmt(r.fillM3, "m³")}`,
-    `Net: ${fmt(r.netM3, "m³")}`,
-    `Area: ${fmt(r.areaM2, "m²")} (with data: ${(r.coverage * 100).toFixed(1)}%)`,
-    `Mean change: ${Number.isFinite(r.meanM) ? fmt(r.meanM, "m") : "n/a"}`,
-    `Sampled at zoom ${info.z}, ${info.pixelM >= 10 ? info.pixelM.toFixed(0) : info.pixelM.toFixed(2)} m pixels`,
-  ].join("\n")
+/** An area in readable units: m² below 1 ha (10 000 m²), ha below 1 km²,
+ *  then km². */
+export function formatArea(m2: number): string {
+  const abs = Math.abs(m2)
+  if (abs < 1e4) return `${formatAmount(m2)} m²`
+  if (abs < 1e6) return `${formatAmount(m2 / 1e4)} ha`
+  return `${formatAmount(m2 / 1e6)} km²`
+}
+
+/** A volume in readable units: m³ below 10 000, then thousand, million and
+ *  billion m³. */
+export function formatVolume(m3: number): string {
+  const abs = Math.abs(m3)
+  if (abs < 1e4) return `${formatAmount(m3)} m³`
+  if (abs < 1e6) return `${formatAmount(m3 / 1e3)} thousand m³`
+  if (abs < 1e9) return `${formatAmount(m3 / 1e6)} million m³`
+  return `${formatAmount(m3 / 1e9)} billion m³`
 }
 
 /** One operand, as the mode's tiles read it. */
