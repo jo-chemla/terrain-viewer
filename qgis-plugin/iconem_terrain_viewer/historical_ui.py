@@ -2,6 +2,13 @@
 picked by source and date, the dates of the map's centre as a list, as ticks
 on a small time axis and as the steps of QGIS's own Temporal Controller.
 
+Several sources can be ticked at once (0.12.3; Esri Wayback and Google Earth
+historical together, say), as the app's timeline shows them: each source
+has its color (the app's), its ticks on the axis and its rows in the list
+carry it, and the dates of all the sources ticked make one series, oldest
+first. A date picked draws its own source's layer. One source ticked is the
+panel as before.
+
 How the dates reach QGIS: every date is one XYZ raster layer of the group
 "Historical imagery", with a fixed temporal range: its true capture date
 until the next capture (a mosaic's month or year). The canvas's temporal
@@ -30,8 +37,9 @@ import threading
 from qgis.PyQt.QtCore import Qt, QTimer, QDateTime, QDate, QTime
 from qgis.PyQt.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QComboBox, QToolButton, QPushButton, QListWidget,
-    QCheckBox, QDockWidget, QSizePolicy, QProgressBar, QLineEdit, QMainWindow, QAction, QFrame,
+    QListWidgetItem, QCheckBox, QDockWidget, QSizePolicy, QProgressBar, QLineEdit, QMainWindow, QAction, QFrame,
 )
+from qgis.PyQt.QtGui import QColor, QIcon, QPixmap, QPainter
 from qgis.core import (
     Qgis, QgsApplication, QgsProject, QgsRasterLayer, QgsLayerTreeGroup, QgsDateTimeRange, QgsInterval,
     QgsTemporalNavigationObject, QgsRasterLayerTemporalProperties, QgsSettings,
@@ -46,6 +54,9 @@ GROUP = "Historical imagery"
 ROOT_PROP = "terrain_viewer/historical_root"
 PROP = "terrain_viewer/historical"  # "<source>:<ref>" (a Wayback release, a year, a mosaic)
 DATE_PROP = "terrain_viewer/historical_date"  # the tick's date, ms
+# The sources ticked, kept in QGIS's settings: a list (0.12.3 on); a single
+# id kept by hand or by an older setup reads as a list of one.
+SOURCES_SETTING = "historicalSources"
 # QGIS's Temporal Controller panel and the action that shows it (the clock of
 # the Map Navigation toolbar, View > Panels): their object names in QgisApp,
 # the same in QGIS 3.44 and 4.2, whatever the language of the interface.
@@ -124,6 +135,18 @@ def floor_ms(step, ms):
     return day
 
 
+def swatch(color, size=12):
+    """A small square of a source's color, for its row and its dates."""
+    pix = QPixmap(size, size)
+    pix.fill(QColor(0, 0, 0, 0))
+    p = QPainter(pix)
+    p.setPen(QColor(color).darker(160))
+    p.setBrush(QColor(color))
+    p.drawRect(0, 0, size - 1, size - 1)
+    p.end()
+    return QIcon(pix)
+
+
 def scale_text(denominator):
     """A map scale as "1:250 000", to two figures."""
     if not denominator or denominator <= 0:
@@ -141,17 +164,18 @@ class _Job:
         self.ticks, self.note, self.version = [], "", 0
         self.dated, self.total = 0, 0
         self.done, self.error, self.cancel = False, None, False
+        self.warning = ""  # some sources listed, not all: those that failed
 
     def report(self, ticks, note, dated=0, total=0):
         with self.lock:
             self.ticks, self.note, self.version = ticks, note, self.version + 1
             self.dated, self.total = dated, total
 
-    def finish(self, ticks=None, error=None):
+    def finish(self, ticks=None, error=None, warning=""):
         with self.lock:
             if ticks is not None:
                 self.ticks = ticks
-            self.error, self.done, self.version = error, True, self.version + 1
+            self.error, self.warning, self.done, self.version = error, warning, True, self.version + 1
 
     def read(self):
         with self.lock:
@@ -163,7 +187,8 @@ class HistoricalPanel(QWidget):
         super().__init__(dock)
         self.dock = dock
         self.fetch = historical.fetch_url  # replaced in the tests
-        self.sid = None  # the dated source drawn
+        self.sids = []  # the dated sources drawn (those ticked that can be used now)
+        self.target_sid = None  # the source of the date asked for (two sources may share a day)
         self.ticks, self.index = [], -1
         self.target_ms = None  # the date asked for (a pick, a link); None: the newest
         self.listed_key = None  # the place the dates are, or are being, listed for
@@ -175,7 +200,8 @@ class HistoricalPanel(QWidget):
         self.temporal_wanted = True  # False once the user turns the Temporal Controller off
         self.active = False
         self.paused = False  # Remove pressed: nothing listed again until asked
-        self.shown_sid = None  # the source whose dates are shown
+        self.shown_sids = None  # the sources whose dates are shown
+        self.missing = ""  # the sources ticked that cannot be used now, and why
         s = QgsSettings()
         step = str(s.value(f"{SETTINGS}/{STEP_SETTING}", DEFAULT_STEP))
         usable = [i for i, _l, unit, _t in STEPS if unit is not None or i == "timestamps"]
@@ -185,18 +211,30 @@ class HistoricalPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout()
-        row.addWidget(QLabel("Imagery"))
-        self.source = QComboBox()
-        self.source.setMinimumWidth(60)
-        self.source.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.source.setMinimumContentsLength(10)
-        self.source.setToolTip("The imagery under the map: a historical source (its dates below), or one of the "
-                               "worldwide default basemaps (one current mosaic, no dates)")
-        row.addWidget(self.source, 1)
+        row.addWidget(QLabel("Imagery"), 1)
         self.opacity = CompactOpacity(1.0)
         self.opacity.opacityChanged.connect(lambda _v: self.apply_opacity())
         row.addWidget(self.opacity)
         lay.addLayout(row)
+        # The historical sources, as many ticked as wanted, each in its
+        # color (the app's timeline's): their dates make one series.
+        self.sources = QListWidget()
+        self.sources.setToolTip("The historical sources whose dates are listed: tick several to see their dates on one "
+                                "axis, each in its color (as the app's timeline); a date picked draws its own source")
+        self.sources.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        lay.addWidget(self.sources)
+        # Or one of the app's worldwide default basemaps: no dates.
+        brow = QHBoxLayout()
+        brow.addWidget(QLabel("or"))
+        self.basemap = QComboBox()
+        self.basemap.setMinimumWidth(60)
+        self.basemap.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.basemap.setMinimumContentsLength(10)
+        self.basemap.setToolTip("One of the worldwide default basemaps instead (one current mosaic, no dates; the Basemap "
+                                "row of the Terrain mode draws it)")
+        brow.addWidget(self.basemap, 1)
+        lay.addLayout(brow)
+        self._ticked = historical.stored_sources(s.value(f"{SETTINGS}/{SOURCES_SETTING}", "wayback"))
         # Where the tiles come from: a source that needs no backend says so;
         # one a tile service draws (Google Earth historical) gets the
         # panel's backend control here, the Terrain page's own (the dock
@@ -333,7 +371,8 @@ class HistoricalPanel(QWidget):
 
         historical.set_store(os.path.join(QgsApplication.qgisSettingsDirPath(), "terrain_viewer", "wayback-dates.json"))
         self.fill_sources()
-        self.source.currentIndexChanged.connect(lambda _i: self.source_changed())
+        self.sources.itemChanged.connect(self._item_changed)
+        self.basemap.currentIndexChanged.connect(lambda _i: self.basemap_changed())
         self.poll = QTimer(self)
         self.poll.setInterval(400)
         self.poll.timeout.connect(self._poll)
@@ -353,8 +392,7 @@ class HistoricalPanel(QWidget):
         for k, e in self.keys.items():
             s.setValue(f"{SETTINGS}/{k}", e.text().strip())
         self.fill_sources()
-        kind, sid = self.current()
-        if self.active and kind == "dated" and (historical.source(sid) or {}).get("key"):
+        if self.active and self.current()[0] == "dated" and any((historical.source(i) or {}).get("key") for i in self.checked()):
             self.refresh()
 
     def service(self):
@@ -365,97 +403,173 @@ class HistoricalPanel(QWidget):
         return None
 
     def needs_backend(self):
-        """Whether the source picked is listed and drawn by a tile service:
+        """Whether a source ticked is listed and drawn by a tile service:
         the page then shows the panel's backend control."""
-        kind, sid = self.current()
-        return kind == "dated" and bool((historical.source(sid) or {}).get("service"))
+        return self.current()[0] == "dated" and any((historical.source(i) or {}).get("service") for i in self.checked())
 
     def backend_changed(self):
         """The dock connected to another backend, or lost it: the sources a
         tile service draws are offered or not, their layers follow its address."""
         self.fill_sources()
-        kind, sid = self.current()
-        if self.active and not self.paused and kind == "dated" and (historical.source(sid) or {}).get("service"):
+        if self.active and not self.paused and self.needs_backend():
             self.refresh()
 
-    # -- the source ------------------------------------------------------------
-    def _header(self, text):
-        if self.source.count():
-            self.source.insertSeparator(self.source.count())
-        self.source.addItem(text, None)
-        self._disable(self.source.count() - 1, bold=True)
+    # -- the sources -------------------------------------------------------------
+    def checked(self):
+        """The ids of the historical sources ticked, in the order of SOURCES."""
+        return list(self._ticked)
 
-    def _disable(self, index, bold=False):
-        item = self.source.model().item(index) if hasattr(self.source.model(), "item") else None
-        if item is not None:
-            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsSelectable & ~Qt.ItemFlag.ItemIsEnabled)
-            if bold:
-                f = item.font()
-                f.setBold(True)
-                item.setFont(f)
+    def usable(self, sids=None):
+        """The sources ticked that can be used now (a key, a tile service)."""
+        keys, service = self.key_values(), self.service()
+        return [i for i in (self.checked() if sids is None else sids) if not historical.unavailable(i, keys, service)]
+
+    def source_item(self, sid):
+        """The row of a historical source in the list, or None."""
+        for r in range(self.sources.count()):
+            if self.sources.item(r).data(Qt.ItemDataRole.UserRole) == sid:
+                return self.sources.item(r)
+        return None
 
     def fill_sources(self):
-        """Two groups: the historical sources (dated; one that cannot be
-        used now is greyed out with its reason), then the app's worldwide
-        default basemaps (the Basemap row's choices, undated)."""
-        current = self.source.currentData()
+        """The historical sources as a list of rows to tick, each with a
+        swatch of its color (one that cannot be used now says why; one that
+        waits for a key is greyed out unless ticked), then the app's
+        worldwide default basemaps in the select under it (the Basemap
+        row's choices, undated)."""
         keys, service = self.key_values(), self.service()
-        self.source.blockSignals(True)
-        self.source.clear()
-        self._header("Historical sources")
+        self.sources.blockSignals(True)
+        self.sources.clear()
         for s in historical.SOURCES:
             why = historical.unavailable(s["id"], keys, service)
             short = "needs a Planet key" if s.get("key") else "needs a tile server backend"
-            self.source.addItem(s["name"] + (f" ({short})" if why else ""), "dated:" + s["id"])
-            self.source.setItemData(self.source.count() - 1, s["about"] + (f" Now: it {why}." if why else ""),
-                                    Qt.ItemDataRole.ToolTipRole)
+            item = QListWidgetItem(swatch(s["color"]), s["name"] + (f" ({short})" if why else ""))
+            item.setData(Qt.ItemDataRole.UserRole, s["id"])
+            item.setToolTip(s["about"] + (f" Now: it {why}." if why else ""))
+            flags = item.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled
+            on = s["id"] in self._ticked
             # A source that waits for a key is greyed out; one that waits
-            # for a tile server can be picked: the backend control then
+            # for a tile server can be ticked: the backend control then
             # shows on this page, to connect one.
-            if why and not s.get("service") and current != "dated:" + s["id"]:
-                self._disable(self.source.count() - 1)
-        self._header("Worldwide defaults (no dates)")
+            if why and not s.get("service") and not on:
+                flags &= ~Qt.ItemFlag.ItemIsEnabled
+            item.setFlags(flags & ~Qt.ItemFlag.ItemIsSelectable)
+            item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
+            self.sources.addItem(item)
+        self.sources.blockSignals(False)
+        rows = self.sources.count()
+        self.sources.setFixedHeight(max(1, self.sources.sizeHintForRow(0)) * rows + 2 * self.sources.frameWidth() + 2)
+        current = self.basemap.currentData()
+        self.basemap.blockSignals(True)
+        self.basemap.clear()
+        self.basemap.addItem("No worldwide default (the dates above)", None)
         for sid, name in links.basemap_choices(self.dock.key_values() if hasattr(self.dock, "keys") else {}):
-            self.source.addItem(name, "basemap:" + sid)
-        i = self.source.findData(current or "dated:wayback")
-        self.source.setCurrentIndex(i if i >= 0 else self.source.findData("dated:wayback"))
-        self.source.blockSignals(False)
+            self.basemap.addItem(name, sid)
+        i = self.basemap.findData(current) if current else 0
+        self.basemap.setCurrentIndex(max(0, i))
+        self.basemap.blockSignals(False)
         self.show_origin()
 
     def show_origin(self):
-        """One quiet line: where the tiles of the source picked come from."""
-        kind, sid = self.current()
-        s = historical.source(sid) if kind == "dated" else None
-        if s is not None and s.get("service"):
-            service = self.service()
-            self.origin.setText(f"Dates and tiles through the tile server backend at {service}, which reads Google "
-                                "Earth and reprojects it to Web Mercator. The backend below is the Terrain mode's." if service else
-                                "Google Earth's tiles are not Web Mercator: a tile server backend lists and "
-                                "reprojects them. Pick Packaged tile server or Remote tile server below and Connect "
-                                "(the same backend as the Terrain mode's; the Python backend does not read Google Earth).")
-        elif kind == "dated":
-            self.origin.setText(f"{s['short'] if s else 'This source'} needs no backend: its tiles are the provider's own "
-                                "XYZ address, read by QGIS itself (not the Python backend, not a tile server).")
-        else:
+        """One quiet line: where the tiles of the sources ticked come from."""
+        kind, _sid = self.current()
+        if kind == "basemap":
             self.origin.setText("No backend needed: the provider's own XYZ tiles, through the Basemap row of the Terrain mode.")
+        else:
+            ticked = [historical.source(i) for i in self.checked()]
+            plain = [s["short"] for s in ticked if not s.get("service")]
+            parts = []
+            if len(plain) == 1:
+                parts.append(f"{plain[0]} needs no backend: its tiles are the provider's own XYZ address, read by QGIS "
+                             "itself (not the Python backend, not a tile server).")
+            elif plain:
+                parts.append(f"{', '.join(plain[:-1])} and {plain[-1]} need no backend: their tiles are the providers' own "
+                             "XYZ addresses, read by QGIS itself (not the Python backend, not a tile server).")
+            if any(s.get("service") for s in ticked):
+                service = self.service()
+                parts.append(f"Google Earth's dates and tiles through the tile server backend at {service}, which reads "
+                             "Google Earth and reprojects it to Web Mercator. The backend below is the Terrain mode's." if service else
+                             "Google Earth's tiles are not Web Mercator: a tile server backend lists and "
+                             "reprojects them. Pick Packaged tile server or Remote tile server below and Connect "
+                             "(the same backend as the Terrain mode's; the Python backend does not read Google Earth).")
+            self.origin.setText(" ".join(parts) or "Tick a source to list its dates.")
         place = getattr(self.dock, "place_backend_box", None)
         if place is not None:
             place()
 
     def current(self):
-        """("dated" or "basemap", id) of the imagery picked."""
-        kind, _, sid = str(self.source.currentData() or "dated:wayback").partition(":")
-        return kind, sid
+        """("basemap", id) when a worldwide default is picked, else ("dated",
+        the first source ticked, or None)."""
+        bm = self.basemap.currentData()
+        if bm:
+            return "basemap", bm
+        ticked = self.checked()
+        return "dated", (ticked[0] if ticked else None)
+
+    @property
+    def sid(self):
+        """The first source drawn (one source ticked: the source)."""
+        return self.sids[0] if self.sids else None
+
+    @sid.setter
+    def sid(self, value):
+        self.sids = [value] if value else []
+
+    def set_sources(self, sids, save=True):
+        """The sources ticked (no listing: choose() lists); a worldwide default
+        left. Unknown ids are dropped; returns False when none is known."""
+        known = [s["id"] for s in historical.SOURCES]
+        sids = [i for i in known if i in set(sids or [])]
+        if not sids:
+            return False
+        self._ticked = sids
+        if save:
+            QgsSettings().setValue(f"{SETTINGS}/{SOURCES_SETTING}", sids)
+        self.basemap.blockSignals(True)
+        self.basemap.setCurrentIndex(0)
+        self.basemap.blockSignals(False)
+        self.fill_sources()
+        return True
 
     def set_source(self, sid, kind="dated"):
-        i = self.source.findData(f"{kind}:{sid}")
-        if i < 0:
+        """One source ticked alone (a link's), or a worldwide default picked."""
+        if kind == "basemap":
+            i = self.basemap.findData(sid)
+            if i < 0:
+                return False
+            self.basemap.blockSignals(True)
+            self.basemap.setCurrentIndex(i)
+            self.basemap.blockSignals(False)
+            self.show_origin()
+            return True
+        return self.set_sources([sid])
+
+    def choose(self, sids):
+        """Sources ticked as the user does it: listed at once."""
+        if not self.set_sources(sids):
             return False
-        self.source.blockSignals(True)
-        self.source.setCurrentIndex(i)
-        self.source.blockSignals(False)
-        self.show_origin()
+        self.source_changed()
         return True
+
+    def _item_changed(self, item):
+        """A row ticked or unticked. The last one cannot be unticked: a
+        worldwide default (the select under the list) is the way to no dates."""
+        sid = item.data(Qt.ItemDataRole.UserRole)
+        on = item.checkState() == Qt.CheckState.Checked
+        ticked = [i for i in self.checked() if i != sid] + ([sid] if on else [])
+        if not ticked:
+            self.sources.blockSignals(True)
+            item.setCheckState(Qt.CheckState.Checked)
+            self.sources.blockSignals(False)
+            self.status.setText("One source at least: pick a worldwide default under the list for no dates")
+            return
+        # QGIS may emit itemChanged from inside the item's own update:
+        # the list is rebuilt once the event is over.
+        QTimer.singleShot(0, lambda: self.choose(ticked))
+
+    def basemap_changed(self):
+        self.show_origin()
+        self.source_changed()
 
     def source_changed(self):
         self.listed_key = None
@@ -475,27 +589,35 @@ class HistoricalPanel(QWidget):
         self.active = False
         self.move_timer.stop()
 
+    def per_place(self):
+        """The sources ticked, usable now, whose dates depend on the place."""
+        return [i for i in self.usable() if historical.source(i)["per_place"]] if self.current()[0] == "dated" else []
+
     def place_now(self):
-        """(lat, lng, zoom) the source picked lists its dates at, or None."""
-        kind, sid = self.current()
-        s = historical.source(sid) if kind == "dated" else None
-        if s is None or not s["per_place"]:
+        """(lat, lng, zoom) the sources ticked list their dates at, or None."""
+        if not self.per_place():
             return None
         return self.dock.place()
 
+    def composite_key(self, sids, lat, lng, zoom):
+        """One key for the dates of several sources at a place."""
+        keys, service = self.key_values(), self.service()
+        return "|".join(historical.place_key(i, lat, lng, zoom, keys, service) for i in sids)
+
     def key_now(self):
-        """The place key of the source picked at the map's centre now."""
-        kind, sid = self.current()
-        if kind != "dated" or historical.source(sid) is None:
+        """The place key of the sources ticked at the map's centre now."""
+        if self.current()[0] != "dated":
+            return None
+        sids = self.usable()
+        if not sids:
             return None
         place = self.place_now() or (0.0, 0.0, 0.0)
-        return historical.place_key(sid, *place, self.key_values(), self.service())
+        return self.composite_key(sids, *place)
 
     def moved(self):
         """The canvas moved (the dock tells): said at once when the dates
         shown are no longer those of the centre, listed again once it settles."""
-        kind, sid = self.current()
-        if not (self.active and kind == "dated" and historical.source(sid)["per_place"]):
+        if not (self.active and self.per_place()):
             return
         self.update_notice()
         if not self.paused and self.follow.isChecked():
@@ -509,67 +631,104 @@ class HistoricalPanel(QWidget):
         self.progress.setVisible(False)
 
     def refresh(self, force=False, wait=False):
-        """The dates of the source picked at the map's centre, listed in a
+        """The dates of the sources ticked at the map's centre, listed in a
         worker thread (`wait`: in this one, for the tests); a worldwide
         default basemap goes to the Basemap row. Returns True when a listing
         was applied or started."""
-        kind, sid = self.current()
+        kind, bm = self.current()
         if kind == "basemap":
-            return self.show_static(sid)
-        s = historical.source(sid)
+            return self.show_static(bm)
         keys, service = self.key_values(), self.service()
-        why = historical.unavailable(sid, keys, service)
-        if why:
+        ticked = self.checked()
+        sids = self.usable(ticked)
+        self.missing = "; ".join(f"{historical.source(i)['name']} {historical.unavailable(i, keys, service)}"
+                                 for i in ticked if i not in sids)
+        if not sids:
             self.cancel_job()
             self.listed_key = None
-            self.sid = sid
+            self.sids = ticked
             self.clear_layers()  # its layers too: a Planet layer holds the key that was removed
-            self.status.setText(f"{s['name']} {why}")
+            self.status.setText(self.missing or "Tick a source to list its dates")
             self.update_notice()
             return False
         lat = lng = zoom = 0.0
-        if s["per_place"]:
+        if any(historical.source(i)["per_place"] for i in sids):
             place = self.dock.place()
             if place is None:
                 self.status.setText("No map to read the place from")
                 return False
             lat, lng, zoom = place
-        key = historical.place_key(sid, lat, lng, zoom, keys, service)
+        key = self.composite_key(sids, lat, lng, zoom)
         if not force and key == self.listed_key:
             self.update_notice()
             return False
         if force:
-            historical.forget(key)
+            for i in sids:
+                historical.forget(historical.place_key(i, lat, lng, zoom, keys, service))
             self.paused = False
         self.cancel_job()
-        self.listed_key, self.sid = key, sid
-        if self.shown_sid != sid:
+        self.listed_key, self.sids = key, sids
+        if self.shown_sids != sids:
             self.shown_key = None
-        known = historical.cached(sid, lat, lng, zoom, keys, service)
-        if known is not None:
-            self.apply(known, True)
+        known = {i: historical.cached(i, lat, lng, zoom, keys, service) for i in sids}
+        if all(v is not None for v in known.values()):
+            self.apply(historical.merge(known), True)
             return True
         args = dict(fetch=self.fetch, keys=keys, service=service, target_ms=self.target_ms)
-        if wait or sid in ("eox-s2", "hls"):  # no request: listed at once
-            try:
-                ticks = historical.list_dates(sid, lat, lng, zoom, **args)
-            except Exception as e:  # noqa: BLE001 - the network, said in the panel
-                self.failed(e)
+        many = len(sids) > 1
+
+        def said(sid, e):
+            text = historical.scrub(e) or type(e).__name__
+            return f"{historical.source(sid)['short']}: {text}" if many else text
+        if wait or all(known[i] is not None or i in ("eox-s2", "hls") for i in sids):  # no request: listed at once
+            lists, errors = {}, []
+            for i in sids:
+                try:
+                    lists[i] = historical.list_dates(i, lat, lng, zoom, **args) or []
+                except Exception as e:  # noqa: BLE001 - the network, said in the panel
+                    errors.append(said(i, e))
+            if not lists:
+                self.failed("; ".join(errors))
                 return False
-            self.apply(ticks or [], True)
+            self.apply(historical.merge(lists), True)
+            if errors:
+                self.partly_failed("; ".join(errors))
             return True
         job = self.job = _Job(key)
         self.job_seen = -1
-        self.status.setText(f"{s['short']}: listing the dates here...")
+        names = " and ".join(historical.source(i)["short"] for i in sids)
+        self.status.setText(f"{names}: listing the dates here...")
         self.progress.setRange(0, 0)  # busy until the releases are known
         self.progress.setVisible(True)
         self.update_notice()
+        # The quick sources first (no request, then one), Esri Wayback last:
+        # its dates come in as they answer, after the others' are shown.
+        quick = ("eox-s2", "hls", "planet", "planet-quarterly", "ge-historical", "wayback")
+        order = sorted(sids, key=lambda i: quick.index(i) if i in quick else len(quick))
 
         def run():
-            try:
-                job.finish(historical.list_dates(sid, lat, lng, zoom, report=job.report, cancelled=lambda: job.cancel, **args))
-            except Exception as e:  # noqa: BLE001 - read by the panel's timer
-                job.finish(error=historical.scrub(e) or type(e).__name__)
+            lists, errors = {}, []
+            for i in order:
+                if job.cancel:
+                    return
+
+                def report(ticks, note, dated=0, total=0, i=i):
+                    job.report(historical.merge(dict(lists, **{i: ticks})), note, dated, total)
+                try:
+                    ticks = historical.list_dates(i, lat, lng, zoom, report=report, cancelled=lambda: job.cancel, **args)
+                except Exception as e:  # noqa: BLE001 - read by the panel's timer
+                    errors.append(said(i, e))
+                    continue
+                if ticks is None:  # cancelled
+                    job.finish()
+                    return
+                lists[i] = ticks
+                if many and len(lists) < len(order):
+                    job.report(historical.merge(lists), f"{historical.source(i)['short']}: {len(ticks)} dates; listing the others...")
+            if not lists:
+                job.finish(error="; ".join(errors))
+            else:
+                job.finish(historical.merge(lists), warning="; ".join(errors))
         threading.Thread(target=run, name="terrain-viewer-historical", daemon=True).start()
         self.poll.start()
         return True
@@ -598,6 +757,8 @@ class HistoricalPanel(QWidget):
             # the layers fill in, the previous place's layers staying until
             # the list is whole.
             self.apply(ticks, done)
+        if done and job.warning:
+            self.partly_failed(job.warning)
         if not done:
             if note:
                 self.status.setText(note)
@@ -610,27 +771,34 @@ class HistoricalPanel(QWidget):
         self.status.setText(f"The dates could not be listed: {error}")
         self.update_notice()
 
+    def partly_failed(self, error):
+        """Some of the sources ticked listed their dates, not all: those
+        shown, the others said."""
+        error = historical.scrub(error)
+        self.dock.warn(f"Historical imagery: some dates could not be listed ({error})")
+        self.status.setText(f"{self.status.text()} Not listed: {error}")
+
     def update_notice(self):
         """The line above the dates: the view too wide for capture dates
         (and the zoom needed), or the dates shown being those of another
         place, or still arriving."""
-        kind, sid = self.current()
-        s = historical.source(sid) if kind == "dated" else None
+        per = self.per_place()
         text = ""
-        if s is not None and s["per_place"] and not historical.unavailable(sid, self.key_values(), self.service()):
+        if per:
             place = self.dock.place()
             job = self.job
             _v, _t, _n, _d, _e, dated, total = job.read() if job is not None else (0, [], "", True, None, 0, 0)
             count = f" ({dated} of {total} releases dated)" if total else ""
-            key = historical.place_key(sid, *place, self.key_values(), self.service()) if place else None
-            if place and historical.too_wide(sid, place[2]):
+            key = self.key_now() if place else None
+            wide = next((i for i in per if place and historical.too_wide(i, place[2])), None)
+            if wide is not None:
                 need = self.dock.canvas.scale() / 2 ** (historical.MIN_PLACE_ZOOM - place[2]) if self.dock.canvas is not None else 0
-                text = (f"Zoom in to see the capture dates. {s['short']} dates a place from zoom "
+                text = (f"Zoom in to see the capture dates. {historical.source(wide)['short']} dates a place from zoom "
                         f"{int(round(historical.MIN_PLACE_ZOOM + 0.5))} on"
                         + (f" (about {scale_text(need)} here)" if need else "")
                         + f"; the map is at zoom {place[2]:.1f}. Until then only the newest release is listed: a wider "
                           "view has no one date.")
-            elif self.ticks and self.shown_sid == sid and self.shown_key and key and self.shown_key != key:
+            elif self.ticks and self.shown_sids == self.usable() and self.shown_key and key and self.shown_key != key:
                 if job is not None:
                     text = f"The map moved: these dates are of the previous place. Updating{count}..."
                 elif self.paused:
@@ -650,11 +818,13 @@ class HistoricalPanel(QWidget):
         """A list of ticks (complete, or what is known so far): its layers,
         the list, the axis, the Temporal Controller; the date shown is the
         one asked for, or the nearest."""
-        self.ticks = list(ticks)
-        self.shown_sid = self.sid
+        # Each tick knows its source ("sid", historical.merge); a list of
+        # one source given as is (the tests, an older caller) is the source drawn's.
+        self.ticks = [t if t.get("sid") else dict(t, sid=self.sid) for t in ticks]
+        self.shown_sids = list(self.sids)
         self.shown_key = self.listed_key
         self.final = final
-        self.index = historical.nearest(self.ticks, self.target_ms)
+        self.index = self.nearest(self.target_ms)
         row = getattr(self.dock, "basemap_row", None)
         # While the layers change, QGIS's Temporal Controller reads the
         # project's ranges again and moves its frame: not a move of the user's.
@@ -669,16 +839,47 @@ class HistoricalPanel(QWidget):
             self._applying = False
         self.drive()
         self.update_notice()
+        if not final:
+            return
+        missing = f" {self.missing}." if self.missing else ""
+        if len(self.sids) > 1:
+            sources = [historical.source(i) for i in self.sids]
+            counts = ", ".join(f"{s['short']} {sum(1 for t in self.ticks if t['sid'] == s['id'])}" for s in sources)
+            unsure = sum(1 for t in self.ticks if not t.get("real", True) and t["sid"] == "wayback")
+            self.status.setText(
+                (f"{len(self.ticks)} dates" + (" here" if any(s["per_place"] for s in sources) else "") + f" ({counts})"
+                 if self.ticks else "No dated imagery listed here")
+                + (f"; {unsure} of Esri Wayback at their release date (the capture date did not answer)" if unsure else "")
+                + (". QGIS's Temporal Controller steps through them." if self.ticks and self.nav() is not None else ".")
+                + missing)
+            return
         s = historical.source(self.sid)
-        if final and any(t.get("wide") for t in self.ticks):
-            self.status.setText(f"{s['short']}: {self.ticks[0]['label']}")
-        elif final:
+        if any(t.get("wide") for t in self.ticks):
+            self.status.setText(f"{s['short']}: {self.ticks[0]['label']}" + missing)
+        else:
             unsure = sum(1 for t in self.ticks if not t.get("real", True))
             self.status.setText(
                 (f"{s['short']}: {len(self.ticks)} dates" + (" here" if s["per_place"] else "") if self.ticks
                  else f"{s['short']}: no dated imagery listed here")
                 + (f" ({unsure} at their release date: the capture date did not answer)" if unsure and self.sid == "wayback" else "")
-                + (". QGIS's Temporal Controller steps through them." if self.ticks and self.nav() is not None else ""))
+                + (". QGIS's Temporal Controller steps through them." if self.ticks and self.nav() is not None else "")
+                + missing)
+
+    def nearest(self, ms):
+        """The index of the tick nearest a date; of two sources' ticks of
+        that day, the one of the source asked for."""
+        i = historical.nearest(self.ticks, ms)
+        if i >= 0 and self.target_sid:
+            day = self.ticks[i]["dateMs"]
+            same = [j for j, t in enumerate(self.ticks) if t["dateMs"] == day and t.get("sid") == self.target_sid]
+            if same:
+                return same[0]
+        return i
+
+    @staticmethod
+    def tick_key(t):
+        """The layer key of a tick: "<source>:<ref>"."""
+        return f"{t['sid']}:{t['ref']}"
 
     def group(self, create=False):
         live = self.dock.stack.root(create=create)
@@ -715,18 +916,17 @@ class HistoricalPanel(QWidget):
         name yet stay, so the imagery on screen does not go and come back."""
         project = QgsProject.instance()
         have = self.layers()
-        wanted = {f"{self.sid}:{t['ref']}" for t in self.ticks}
+        wanted = {self.tick_key(t) for t in self.ticks}
         gone = [layer.id() for key, layer in have.items()
-                if key not in wanted and not (keep_stale and key.startswith(f"{self.sid}:"))]
+                if key not in wanted and not (keep_stale and key.partition(":")[0] in self.sids)]
         if gone:
             self.drop(gone)
         if not self.ticks:
             if not keep_stale:
                 self.dock.stack.prune()
             return
-        s = historical.source(self.sid)
         group = self.group(create=True)
-        group.setName(f"{GROUP} ({s['short']})")
+        group.setName(f"{GROUP} ({' + '.join(historical.source(i)['short'] for i in self.sids)})")
         added = 0
         ranges = qranges(self.ticks)
         # The newest date stays drawn after its span: QGIS counts a month as
@@ -735,8 +935,8 @@ class HistoricalPanel(QWidget):
         # would draw nothing.
         ranges[-1] = QgsDateTimeRange(ranges[-1].begin(), qdatetime(historical.utc_ms(2200)), True, False)
         for t, rng in zip(self.ticks, ranges):
-            key = f"{self.sid}:{t['ref']}"
-            name = f"{t['label']} · {s['short']}"
+            key = self.tick_key(t)
+            name = f"{t['label']} · {historical.source(t['sid'])['short']}"
             uri = xyz_uri(t["url"], t["maxzoom"])
             layer = have.get(key)
             if layer is None:
@@ -814,17 +1014,31 @@ class HistoricalPanel(QWidget):
     def fill_dates(self):
         self.dates.blockSignals(True)
         self.dates.clear()
+        many = len({t.get("sid") for t in self.ticks}) > 1
         for t in reversed(self.ticks):
-            self.dates.addItem(t["label"])
-            self.dates.item(self.dates.count() - 1).setToolTip(t.get("detail", ""))
+            s = historical.source(t.get("sid")) or {}
+            item = QListWidgetItem(self.tick_label(t, many))
+            if s.get("color"):
+                item.setIcon(swatch(s["color"], 10))
+            item.setToolTip(" ".join(x for x in (s.get("name", ""), t.get("detail", "")) if x) if many else t.get("detail", ""))
+            self.dates.addItem(item)
         self.dates.blockSignals(False)
-        self.strip.set_ticks([(t["dateMs"], t["label"], t.get("real", True)) for t in self.ticks], self.index)
+        self.strip.set_ticks([(t["dateMs"], self.tick_label(t, many), t.get("real", True),
+                               (historical.source(t.get("sid")) or {}).get("color") if many else None) for t in self.ticks],
+                             self.index)
         self.show_current()
+
+    def tick_label(self, t, many=None):
+        """A date's label; with several sources shown, its source's name after it."""
+        if many is None:
+            many = len({x.get("sid") for x in self.ticks}) > 1
+        s = historical.source(t.get("sid"))
+        return f"{t['label']} · {s['short']}" if many and s else t["label"]
 
     def show_current(self):
         n, i = len(self.ticks), self.index
         ok = 0 <= i < n
-        self.current_label.setText(self.ticks[i]["label"] if ok else "No date")
+        self.current_label.setText(self.tick_label(self.ticks[i]) if ok else "No date")
         self.detail.setText(self.ticks[i].get("detail", "") if ok else "")
         self.show_frame()
         self.prev_btn.setEnabled(ok and i > 0)
@@ -870,6 +1084,7 @@ class HistoricalPanel(QWidget):
             return False
         self.index = index
         self.target_ms = self.ticks[index]["dateMs"]
+        self.target_sid = self.ticks[index].get("sid")
         self.show_current()
         self.drive()
         return True
@@ -878,7 +1093,7 @@ class HistoricalPanel(QWidget):
         """The date nearest `ms` (a link's), now or once the dates are listed."""
         self.target_ms = ms or None
         if self.ticks:
-            self.pick(historical.nearest(self.ticks, self.target_ms))
+            self.pick(self.nearest(self.target_ms))
 
     # -- QGIS's temporal navigation ----------------------------------------------
     def nav(self):
@@ -965,11 +1180,12 @@ class HistoricalPanel(QWidget):
                         self.frame = (rng.begin().toMSecsSinceEpoch(), rng.end().toMSecsSinceEpoch())
                         drawn = historical.index_in(self.ticks, rng.begin().toMSecsSinceEpoch(), rng.end().toMSecsSinceEpoch())
                         if drawn != self.index and drawn >= 0:
-                            asked = self.ticks[self.index]["label"]
+                            asked = self.tick_label(self.ticks[self.index])
                             self.index = drawn
                             self.target_ms = self.ticks[drawn]["dateMs"]
+                            self.target_sid = self.ticks[drawn].get("sid")
                             self.show_current()
-                            self.status.setText(f"{asked} and {self.ticks[drawn]['label']} fall in the same {self.step} of the "
+                            self.status.setText(f"{asked} and {self.tick_label(self.ticks[drawn])} fall in the same {self.step} of the "
                                                 f"controller: its frame draws the newer. A finer step, or source "
                                                 f"timestamps, shows {asked}.")
             finally:
@@ -986,7 +1202,7 @@ class HistoricalPanel(QWidget):
         if g is None:
             return
         on = self.temporal_on()
-        key = f"{self.sid}:{self.ticks[self.index]['ref']}" if 0 <= self.index < len(self.ticks) else None
+        key = self.tick_key(self.ticks[self.index]) if 0 <= self.index < len(self.ticks) else None
         for node in g.findLayers():
             layer = node.layer()
             want = on or (layer is not None and layer.customProperty(PROP) == key)
@@ -1014,6 +1230,7 @@ class HistoricalPanel(QWidget):
         if i != self.index and i >= 0:
             self.index = i
             self.target_ms = self.ticks[i]["dateMs"]
+            self.target_sid = self.ticks[i].get("sid")
             self.show_current()
         else:
             self.show_frame()
@@ -1089,6 +1306,7 @@ class HistoricalPanel(QWidget):
         except (TypeError, ValueError):
             date = 0
         self.target_ms = date or None
+        self.target_sid = sid
         self.set_source(sid)
         self.listed_key = None
         self.paused = False

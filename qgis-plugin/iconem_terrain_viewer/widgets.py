@@ -430,7 +430,9 @@ class TickStrip(QWidget):
     timeline track): the current one as a handle, a year under each end. A
     click picks the nearest tick, `picked(index)`; hovering names it.
     `set_ticks([(ms, label, sure)], current)`: a tick that is not `sure`
-    (a release date standing in for a capture date) is drawn lighter."""
+    (a release date standing in for a capture date) is drawn lighter. A
+    fourth item, a color ("#rrggbb"), draws the tick in its source's color
+    (several sources on one axis, as the app's timeline)."""
 
     picked = pyqtSignal(int)
     PAD = 9
@@ -493,10 +495,20 @@ class TickStrip(QWidget):
         if not self.ticks:
             p.end()
             return
-        for i, (ms, _label, sure) in enumerate(self.ticks):
+        light = pal.color(QPalette.ColorRole.Window).lightness() > 128
+        for i, t in enumerate(self.ticks):
             if i == self.current:
                 continue
-            p.setPen(QPen(text if sure else faint, 1.6))
+            ms, sure = t[0], t[2]
+            color = t[3] if len(t) > 3 and t[3] else None
+            if color:
+                # The app's pastel colors, darkened on a light panel to be seen.
+                c = QColor(color).darker(150) if light else QColor(color)
+                if not sure:
+                    c.setAlpha(110)
+                p.setPen(QPen(c, 2.0))
+            else:
+                p.setPen(QPen(text if sure else faint, 1.6))
             x = self.x_of(ms)
             p.drawLine(QPointF(x, y - 6), QPointF(x, y + 6))
         if 0 <= self.current < len(self.ticks):

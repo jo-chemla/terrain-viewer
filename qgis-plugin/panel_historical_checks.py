@@ -5,7 +5,7 @@
 # controller's step, the notices (the map moved, the view too wide), the
 # dates kept between sessions, Planet, NASA HLS, Google Earth through a tile
 # service, the second toolbar button, and a QGIS layer's symbology playing no
-# part in the elevation read. No network.
+# part in the elevation read. 0.12.3: several sources ticked at once. No network.
 from urllib.parse import unquote as _unquote  # noqa: E402
 from qgis.PyQt.QtWidgets import QMainWindow, QDockWidget, QAction  # noqa: E402
 from qgis.gui import QgsMapCanvas as _Canvas  # noqa: E402
@@ -249,13 +249,12 @@ check({"wayback", "hls", "ge-historical", "planet", "eox-s2"} <= {s["id"] for s 
 
 # -- Planet in the panel: the key, never shown ----------------------------------------
 KEY = "pl-test-0123456789abcdef"
-i_p, i_q = hp.source.findData("dated:planet"), hp.source.findData("dated:planet-quarterly")
-check(not (hp.source.model().item(i_p).flags() & Qt.ItemFlag.ItemIsEnabled) and "needs a Planet key" in hp.source.itemText(i_p)
+check(not (hp.source_item("planet").flags() & Qt.ItemFlag.ItemIsEnabled) and "needs a Planet key" in hp.source_item("planet").text()
       and "needs a Planet key" in historical.unavailable("planet", {}, None) and not hp.keys_section.is_open(),
-      "Planet without a key: greyed out in the select, with the reason; the key under a folded \"API keys\"")
+      "Planet without a key: greyed out in the list, with the reason; the key under a folded \"API keys\"")
 hp.keys["planetKey"].setText(KEY)
 hp.keys_changed()
-check(bool(hp.source.model().item(i_p).flags() & Qt.ItemFlag.ItemIsEnabled) and hp.source.itemText(i_p) == "Planet monthly basemaps"
+check(bool(hp.source_item("planet").flags() & Qt.ItemFlag.ItemIsEnabled) and hp.source_item("planet").text() == "Planet monthly basemaps"
       and _Settings().value("terrain_viewer/planetKey") == KEY and hp.keys["planetKey"].echoMode() == hp.keys["planetKey"].EchoMode.Password
       and "planetKey" not in dock.keys and "planetKey" not in dock.common_params(),
       "a Planet key typed: kept in QGIS's settings, the source offered; it is no key of the Terrain mode (never sent to a tile service)")
@@ -269,7 +268,7 @@ def planet_fetch(url):
 
 historical.reset_cache()
 hp.fetch = planet_fetch
-hp.source.setCurrentIndex(i_p)
+hp.choose(["planet"])
 settle()
 lay_p = hp.layers()
 first_p = lay_p.get("planet:global_monthly_2020_01_mosaic")
@@ -282,8 +281,8 @@ check(first_p is not None and len(lay_p) == len(historical.planet_ticks("monthly
 check(len(planet_asked) == 1 and planet_asked[0].endswith(f"/gmap/0/0/0.png?api_key={KEY}"),
       "the key is checked with one world tile of the newest mosaic, once a session")
 said = " ".join([hp.status.text(), hp.notice.text(), hp.origin.text(), hp.detail.text(), hp.current_label.text(), hp.group().name()]
-                + dock.warnings + [lyr.name() for lyr in lay_p.values()] + [hp.source.itemText(i) for i in range(hp.source.count())]
-                + [str(hp.source.itemData(i, Qt.ItemDataRole.ToolTipRole)) for i in range(hp.source.count())]
+                + dock.warnings + [lyr.name() for lyr in lay_p.values()] + [hp.sources.item(i).text() for i in range(hp.sources.count())]
+                + [hp.sources.item(i).toolTip() for i in range(hp.sources.count())]
                 + list(lay_p) + [historical.place_key("planet", 0, 0, 0, {"planetKey": KEY})])
 check(KEY not in said and len(said) > 2000, "the key is in no text of the panel, no layer name, no warning, no cache name")
 
@@ -303,7 +302,7 @@ check("Planet refused the key (HTTP 401)" in hp.status.text() and KEY not in hp.
       f"a key Planet refuses: said in the panel, without the key ({hp.status.text()[:70]}...)")
 historical.reset_cache()
 hp.fetch = planet_fetch
-hp.source.setCurrentIndex(i_q)
+hp.choose(["planet-quarterly"])
 settle()
 check(len(hp.layers()) == len(historical.planet_ticks("quarterly", KEY)) > 40 and "planet-quarterly:global_quarterly_2016q1_mosaic" in hp.layers()
       and hp.current_label.text().endswith(("Q1", "Q2", "Q3", "Q4")) and "quarterly" in hp.group().name(),
@@ -317,7 +316,7 @@ _Settings().remove("terrain_viewer/planetKey")
 # -- NASA HLS in the panel ------------------------------------------------------------
 n_asked = len(asked)
 hp.fetch = recorded_fetch
-hp.source.setCurrentIndex(hp.source.findData("dated:hls"))
+hp.choose(["hls"])
 lay_h = hp.layers()
 newest_h = lay_h[max(lay_h)]
 check(len(lay_h) == len(historical.hls_ticks()) > 130 and len(asked) == n_asked and hp.job is None
@@ -341,13 +340,12 @@ check(historical.ge_level(15) == 16 and historical.ge_dates_url("http://tiles.te
       and historical.place_key("ge-historical", *PARIS, service="http://a") != historical.place_key("ge-historical", *PARIS, service="http://b")
       and historical.place_key("ge-historical", *PARIS, service="http://a") != historical.place_key("ge-historical", PARIS[0], PARIS[1], 16, service="http://a"),
       "the dates are asked at the Keyhole level of the tiles QGIS draws (the app's zoom + 1), per node and per service")
-i_g = hp.source.findData("dated:ge-historical")
-check(bool(hp.source.model().item(i_g).flags() & Qt.ItemFlag.ItemIsEnabled) and "needs a tile server backend" in hp.source.itemText(i_g)
-      and "Connect" in str(hp.source.itemData(i_g, Qt.ItemDataRole.ToolTipRole)) and hp.service() is None,
+check(bool(hp.source_item("ge-historical").flags() & Qt.ItemFlag.ItemIsEnabled) and "needs a tile server backend" in hp.source_item("ge-historical").text()
+      and "Connect" in str(hp.source_item("ge-historical").toolTip()) and hp.service() is None,
       "Google Earth historical without a tile server backend: named so, and still to pick (the backend control comes with it)")
 # 0.11.0: the backend control on the Historical page while a source needs it.
 backend_before = dock.backend
-hp.source.setCurrentIndex(i_g)
+hp.choose(["ge-historical"])
 spin(50)
 check(hp.needs_backend() and hp.backend_slot.indexOf(dock.backend_box) == 0 and dock.terrain_layout.indexOf(dock.backend_box) < 0
       and not dock.backend_box.isHidden() and dock.backend_picker.parent() is dock.backend_box and dock.status.parent() is dock.backend_box
@@ -366,12 +364,12 @@ check(dock.terrain_layout.indexOf(dock.backend_box) == 0 and dock.backend_picker
 dock.set_mode("historical")
 spin(20)
 check(hp.backend_slot.indexOf(dock.backend_box) == 0, "and on the Historical page again with Google Earth still picked")
-hp.source.setCurrentIndex(hp.source.findData("dated:eox-s2"))
+hp.choose(["eox-s2"])
 spin(20)
 check(dock.terrain_layout.indexOf(dock.backend_box) == 0 and "EOX Sentinel-2 needs no backend" in hp.origin.text(),
       "a source that needs no backend: the control leaves the page, and the line says so")
 dock.set_backend(backend_before, connect=False)
-hp.source.setCurrentIndex(hp.source.findData("dated:wayback"))
+hp.choose(["wayback"])
 settle()
 ge_asked = []
 
@@ -386,12 +384,12 @@ def ge_fetch(url):
 dock.base = ge["service"]
 dock.connected = "remote"  # a tile service connected (the Terrain mode's Connect)
 spin(80)
-check(bool(hp.source.model().item(i_g).flags() & Qt.ItemFlag.ItemIsEnabled) and hp.source.itemText(i_g) == "Google Earth historical"
+check(bool(hp.source_item("ge-historical").flags() & Qt.ItemFlag.ItemIsEnabled) and hp.source_item("ge-historical").text() == "Google Earth historical"
       and hp.service() == "http://tiles.test", "a tile server backend connected: Google Earth historical is offered")
 historical.reset_cache()
 hp.fetch = ge_fetch
 hp.target_ms = None
-hp.source.setCurrentIndex(i_g)
+hp.choose(["ge-historical"])
 settle()
 lay_g = hp.layers()
 old_g = lay_g.get("ge-historical:1943-12-31")
@@ -401,6 +399,135 @@ check(old_g is not None and len(lay_g) == len(gt) and len(ge_asked) == 1 and old
       and iso(rg.begin()) == "1943-12-31T00:00:00Z" and hp.current_label.text() == gt[-1]["label"]
       and "tile server backend at http://tiles.test" in hp.origin.text(),
       f"Google Earth historical: {len(lay_g)} dated layers, their tiles the tile service's, from one request ({hp.origin.text()[:50]}...)")
+
+# -- 0.12.3: several sources ticked at once, each in its color -------------------------
+# Esri Wayback and Google Earth historical together, as the app's timeline
+# shows them: one series of dates, each tick and row in its source's color,
+# a date picked drawing its own source's layer.
+check(historical.source("wayback")["color"] == "#cbe4bd" and historical.source("ge-historical")["color"] == "#aecbfa"
+      and historical.source("eox-s2")["color"] == "#fca5a5" and all(s.get("color", "").startswith("#") for s in historical.SOURCES),
+      "each source has the color of the app's timeline (BUILTIN_SOURCE_CONFIG)")
+with open(os.path.join(here_dir, "..", "components", "TerrainControlPanel", "historical-timeline-panel.tsx"), encoding="utf-8") as f:
+    app_colors = dict(_re.findall(r'^\s+"?([a-z0-9-]+)"?: \{ label: "[^"]*", fullLabel: "[^"]*", shortLabel: "[^"]*", color: "(#[0-9a-f]{6})"',
+                                  f.read(), _re.M))
+check(app_colors and all(historical.source(i)["color"] == c for i, c in app_colors.items() if historical.source(i)),
+      f"the colors read from the app's timeline match, character for character ({app_colors})")
+check(historical.stored_sources("ge-historical") == ["ge-historical"] and historical.stored_sources("eox-s2,wayback") == ["wayback", "eox-s2"]
+      and historical.stored_sources(["hls", "nope"]) == ["hls"] and historical.stored_sources(None) == ["wayback"]
+      and historical.stored_sources("") == ["wayback"] and historical.stored_sources(["nope"]) == ["wayback"],
+      "the sources kept: a list, or one id as an older setup kept it (a list of one); unknown ids dropped, Esri Wayback by default")
+merged_t = historical.merge({"eox-s2": historical.eox_ticks(), "wayback": ticks})
+check(len(merged_t) == 19 and [t["dateMs"] for t in merged_t] == sorted(t["dateMs"] for t in merged_t)
+      and {t["sid"] for t in merged_t} == {"wayback", "eox-s2"} and "sid" not in ticks[0],
+      "two sources' dates merged: one series oldest first, each tick a copy tagged with its source")
+
+
+def both_fetch(url):
+    return ge_fetch(url) if url.startswith("http://tiles.test") else recorded_fetch(url)
+
+
+historical.reset_cache()
+hp.fetch = both_fetch
+hp.target_ms = None
+hp.choose(["wayback", "ge-historical"])
+settle()
+lay_m = hp.layers()
+n_w = sum(1 for k in lay_m if k.startswith("wayback:"))
+n_g = sum(1 for k in lay_m if k.startswith("ge-historical:"))
+check(hp.checked() == ["wayback", "ge-historical"] and hp.sids == ["wayback", "ge-historical"]
+      and len(hp.ticks) == 9 + len(gt) and n_w == 9 and n_g == len(gt)
+      and [t["dateMs"] for t in hp.ticks] == sorted(t["dateMs"] for t in hp.ticks)
+      and "Esri Wayback + Google Earth" in hp.group().name()
+      and hp.source_item("wayback").checkState() == Qt.CheckState.Checked
+      and hp.source_item("ge-historical").checkState() == Qt.CheckState.Checked
+      and _Settings().value("terrain_viewer/historicalSources") in (["wayback", "ge-historical"], ("wayback", "ge-historical")),
+      f"Esri Wayback and Google Earth ticked: {len(hp.ticks)} dates on one axis ({n_w} Esri, {n_g} Google), one layer each, "
+      f"the choice kept in QGIS's settings ({hp.status.text()[:70]}...)")
+check("Esri Wayback 9" in hp.status.text() and f"Google Earth {len(gt)}" in hp.status.text(),
+      f"the status counts the dates of each source ({hp.status.text()[:80]})")
+colors = {t[3] for t in hp.strip.ticks}
+check(colors == {"#cbe4bd", "#aecbfa"} and len(hp.strip.ticks) == len(hp.ticks) and hp.dates.count() == len(hp.ticks)
+      and all(not hp.dates.item(i).icon().isNull() for i in range(hp.dates.count()))
+      and hp.dates.item(0).text().endswith(" · " + historical.source(hp.ticks[-1]["sid"])["short"]),
+      "each tick on the axis in its source's color, each row of the list with its swatch and its source's name")
+hp.strip.resize(300, 38)
+hp.strip.repaint()  # the colored ticks drawn (Qt 5 and Qt 6)
+i_w = max(i for i, t in enumerate(hp.ticks) if t["sid"] == "wayback" and t["label"] == "2018-09-11")
+i_ge = max(i for i, t in enumerate(hp.ticks) if t["sid"] == "ge-historical")
+hp.set_step("timestamps")
+hp.pick(i_w)
+check(drawn() == ["2018-09-11"] and hp.current_label.text() == "2018-09-11 · Esri Wayback"
+      and [l.name() for l in hp.layers().values() if l.temporalProperties().isVisibleInTemporalRange(canvas.temporalRange())]
+      == ["2018-09-11 · Esri Wayback"] and tnav.totalFrameCount() == len(hp.ticks),
+      f"an Esri date picked: its Wayback layer drawn, one stop per date of both sources ({tnav.totalFrameCount()} stops)")
+hp.pick(i_ge)
+ge_label = hp.ticks[i_ge]["label"]
+check(hp.current_label.text() == f"{ge_label} · Google Earth"
+      and [l.name() for l in hp.layers().values() if l.temporalProperties().isVisibleInTemporalRange(canvas.temporalRange())]
+      == [f"{ge_label} · Google Earth"],
+      f"a Google Earth date picked: its Google Earth layer drawn ({hp.current_label.text()})")
+tnav.setNavigationMode(hui.NAV_OFF)
+hp.pick(i_w)
+check(ticked() == ["2018-09-11"] and [n.layer().customProperty(hui.PROP) for n in hp.group().findLayers() if n.itemVisibilityChecked()]
+      == [f"wayback:{hp.ticks[i_w]['ref']}"], "the controller off: that date's layer alone checked, of its own source")
+tnav.setNavigationMode(hui.NAV_ANIMATED)
+hp.temporal_wanted = True
+# A same-day tick of two sources: the one of the source asked for.
+same_day = [dict(ticks[3], sid="wayback"), dict(gt[5], dateMs=ticks[3]["dateMs"], label=ticks[3]["label"], sid="ge-historical")]
+hp.apply(historical.merge({"wayback": [same_day[0]], "ge-historical": [same_day[1]]}), True)
+hp.target_ms, hp.target_sid = ticks[3]["dateMs"], "ge-historical"
+check(hp.ticks[hp.nearest(hp.target_ms)]["sid"] == "ge-historical", "two sources' dates of one day: the one of the source asked for")
+hp.target_sid = None
+# Unticking in the list, as the user does it: the other source's layers go.
+hp.source_item("ge-historical").setCheckState(Qt.CheckState.Unchecked)
+spin(50)
+settle()
+check(hp.checked() == ["wayback"] and len(hp.ticks) == 9 and all(k.startswith("wayback:") for k in hp.layers())
+      and hp.current_label.text() in [t["label"] for t in ticks] and len({t[3] for t in hp.strip.ticks}) == 1
+      and not hp.needs_backend(),
+      "Google Earth unticked in the list: the Esri dates alone, their labels plain again, no backend needed")
+hp.source_item("wayback").setCheckState(Qt.CheckState.Unchecked)
+spin(50)
+check(hp.checked() == ["wayback"] and hp.source_item("wayback").checkState() == Qt.CheckState.Checked and "One source at least" in hp.status.text(),
+      "the last source cannot be unticked: a worldwide default under the list is the way to no dates")
+# Ticked again with EOX: no request for EOX, the Esri dates from the session.
+n_asked = len(asked)
+hp.source_item("eox-s2").setCheckState(Qt.CheckState.Checked)
+spin(50)
+settle()
+check(hp.checked() == ["wayback", "eox-s2"] and len(hp.ticks) == 19 and len(asked) == n_asked
+      and {k.partition(":")[0] for k in hp.layers()} == {"wayback", "eox-s2"},
+      "EOX ticked beside Esri Wayback: 19 dates, no request (EOX lists none, Esri's from the session)")
+# A source that cannot be used now, ticked with one that can: the other listed, the missing one said.
+dock.connected = None
+spin(20)
+hp.choose(["wayback", "ge-historical"])
+settle()
+check(len(hp.ticks) == 9 and all(k.startswith("wayback:") for k in hp.layers()) and "needs a tile server backend" in hp.status.text()
+      and hp.needs_backend() and hp.backend_slot.indexOf(dock.backend_box) == 0
+      and "Esri Wayback needs no backend" in hp.origin.text() and "Pick Packaged tile server" in hp.origin.text(),
+      f"Google Earth ticked without a tile server: Esri's dates listed, what Google Earth needs said, the backend control at hand "
+      f"({hp.status.text()[-70:]})")
+dock.connected = "remote"
+spin(80)
+historical.reset_cache()
+hp.fetch = ge_fetch
+hp.target_ms, hp.target_sid = None, None
+hp.choose(["ge-historical"])
+settle()
+check(len(hp.ticks) == len(gt) and hp.current_label.text() == gt[-1]["label"], "one source ticked: the panel as before")
+# A stored single value (an older setup's) read by a new panel as a list of one.
+_Settings().setValue("terrain_viewer/historicalSources", "eox-s2")
+hp2 = hui.HistoricalPanel(dock)
+check(hp2.checked() == ["eox-s2"] and hp2.source_item("eox-s2").checkState() == Qt.CheckState.Checked
+      and hp2.source_item("wayback").checkState() == Qt.CheckState.Unchecked,
+      "a single source kept in the settings (an older value) opens as one ticked source")
+hp2.cleanup()
+hp2.setParent(None)
+hp2.deleteLater()
+historical.set_store(None)
+_Settings().setValue("terrain_viewer/historicalSources", ["ge-historical"])
+lay_g = hp.layers()
 
 
 def old_service(url):
@@ -423,9 +550,10 @@ check(not hp.layers() and "needs a tile server backend" in hp.status.text() and 
 dock.base = None
 historical.reset_cache()
 hp.fetch = recorded_fetch
-hp.source.setCurrentIndex(hp.source.findData("dated:wayback"))
+hp.choose(["wayback"])
 settle()
 check(len(hp.layers()) == 9 and all(k.startswith("wayback:") for k in hp.layers()) and not missed, "Esri Wayback again: its nine dates")
+_Settings().remove("terrain_viewer/historicalSources")
 
 # -- a second toolbar button, straight to the Historical mode ---------------------------
 from iconem_terrain_viewer.plugin import TerrainViewerPlugin  # noqa: E402

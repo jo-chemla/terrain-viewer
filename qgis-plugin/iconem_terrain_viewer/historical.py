@@ -83,29 +83,32 @@ EOX_YEARS = (2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025)
 
 # id, name, short name, whether the dates depend on the place, what the dates
 # are; "key": the key the tiles need; "service": listed and drawn by a tile
-# service.
+# service; "color": its color on the timeline, the web app's
+# (BUILTIN_SOURCE_CONFIG in components/TerrainControlPanel/
+# historical-timeline-panel.tsx; Planet quarterly, which the app lists
+# under Planet, a lighter orange of its own).
 SOURCES = (
-    {"id": "wayback", "name": "Esri World Imagery Wayback", "short": "Esri Wayback", "per_place": True,
+    {"id": "wayback", "color": "#cbe4bd", "name": "Esri World Imagery Wayback", "short": "Esri Wayback", "per_place": True,
      "maxzoom": WAYBACK_MAXZOOM,
      "about": "Every archived release of Esri World Imagery since 2014; the dates are the real capture dates at the "
               "map's centre, one per distinct capture."},
-    {"id": "ge-historical", "name": "Google Earth historical", "short": "Google Earth", "per_place": True,
+    {"id": "ge-historical", "color": "#aecbfa", "name": "Google Earth historical", "short": "Google Earth", "per_place": True,
      "maxzoom": GE_MAXZOOM, "service": True,
      "about": "Every dated capture Google Earth holds at the map's centre. Listed and drawn through a tile server "
               "backend, which reads Google Earth's own tiles and reprojects them to Web Mercator."},
-    {"id": "planet", "name": "Planet monthly basemaps", "short": "Planet monthly", "per_place": False,
+    {"id": "planet", "color": "#fdba74", "name": "Planet monthly basemaps", "short": "Planet monthly", "per_place": False,
      "maxzoom": PLANET_MAXZOOM, "key": "planetKey",
      "about": "Planet's global monthly mosaics, from 2020, two months behind; needs a Planet key (every tile counts "
               "against its quota)."},
-    {"id": "planet-quarterly", "name": "Planet quarterly basemaps", "short": "Planet quarterly", "per_place": False,
+    {"id": "planet-quarterly", "color": "#fed7aa", "name": "Planet quarterly basemaps", "short": "Planet quarterly", "per_place": False,
      "maxzoom": PLANET_MAXZOOM, "key": "planetKey",
      "about": "Planet's global quarterly mosaics, from 2016; needs a Planet key whose plan includes them."},
-    {"id": "hls", "name": "NASA Harmonized Landsat Sentinel-2", "short": "NASA HLS", "per_place": False,
+    {"id": "hls", "color": "#f9a8d4", "name": "NASA Harmonized Landsat Sentinel-2", "short": "NASA HLS", "per_place": False,
      "maxzoom": HLS_MAXZOOM,
      "about": "Monthly true-color mosaics of HLS (30 m), each the granules within 15 days of the date, composed on "
               "request by a public demonstration server (slow, sometimes down). A monthly cadence, not captures "
               "found at the place."},
-    {"id": "eox-s2", "name": "EOX Sentinel-2 cloudless", "short": "EOX Sentinel-2", "per_place": False,
+    {"id": "eox-s2", "color": "#fca5a5", "name": "EOX Sentinel-2 cloudless", "short": "EOX Sentinel-2", "per_place": False,
      "maxzoom": EOX_MAXZOOM,
      "about": "EOX's yearly cloudless Sentinel-2 mosaics (10 m), one per published year, the same everywhere."},
 )
@@ -780,6 +783,29 @@ def list_dates(sid, lat, lng, zoom, fetch=fetch_url, report=None, cancelled=None
                 _lists.pop(next(iter(_lists)))
             _lists[key] = ticks
     return ticks
+
+
+def merge(lists):
+    """The ticks of several sources as one list, oldest first: each a copy
+    tagged with its source ("sid"), two of one day in the order of SOURCES.
+    `lists`: {sid: ticks}."""
+    rank = {s["id"]: i for i, s in enumerate(SOURCES)}
+    out = [dict(t, sid=sid) for sid, ticks in lists.items() for t in (ticks or [])]
+    out.sort(key=lambda t: (t["dateMs"], rank.get(t["sid"], len(rank))))
+    return out
+
+
+def stored_sources(value):
+    """The sources kept in QGIS's settings, as a list of known ids: a list
+    (0.12.3 on), or one id or a comma-separated text (a single source, as an
+    older setup kept it). Unknown ids are dropped; nothing known: Esri Wayback."""
+    if isinstance(value, (list, tuple)):
+        items = [str(v) for v in value]
+    else:
+        items = str(value or "").replace(";", ",").split(",")
+    known = [s["id"] for s in SOURCES]
+    out = [i for i in known if i in {x.strip() for x in items}]
+    return out or ["wayback"]
 
 
 def tick_ranges(ticks, now_ms=None):
