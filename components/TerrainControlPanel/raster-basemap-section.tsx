@@ -22,6 +22,7 @@ import { BasemapByodSection } from "./basemap-byod-section"
 import { useBingCaptureDate } from "@/lib/bing"
 import { useEsriLiveCaptureDate } from "@/lib/wayback"
 import { activeViews, viewFieldName, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
+import { Tip } from "@/components/ui/tooltip"
 
 // Kept as the full static list (including key-gated providers) so callers like
 // TerrainViewer's isKnownId check still recognize a persisted "here" selection
@@ -98,7 +99,7 @@ const OsmBuildingsRow: React.FC = () => {
                 </SelectContent>
               </Select>
               {color === "custom" && (
-                <Input type="color" value={style.custom ?? OSM_BUILDINGS_STYLE_DEFAULT.custom} onChange={(e) => patch({ custom: e.target.value })} className="h-8 w-9 p-1 cursor-pointer shrink-0" title="Fill colour" />
+                <Tip content="Fill colour"><Input type="color" value={style.custom ?? OSM_BUILDINGS_STYLE_DEFAULT.custom} onChange={(e) => patch({ custom: e.target.value })} className="h-8 w-9 p-1 cursor-pointer shrink-0" /></Tip>
               )}
             </div>
             <SliderControl label="Opacity" value={Math.round((style.opacity ?? 0.8) * 100)} onChange={(v) => patch({ opacity: v / 100 })} min={0} max={100} step={5} suffix="%" sliderId="osmBuildingsOpacity" />
@@ -210,7 +211,7 @@ export const RasterBasemapSection: React.FC<{
           {perViewEffective ? (
             isSplit ? (
               <div className="space-y-1.5">
-                <GroupHeading>Basemaps</GroupHeading>
+                <GroupHeading>Raster basemaps</GroupHeading>
                 {visibleBuiltinOptions.map(({ value, label }) => {
                   // Terrain mode's own split (Overlay or Side) is always
                   // forced to 2x1 (see TerrainViewer's effectiveGridLayout),
@@ -261,7 +262,7 @@ export const RasterBasemapSection: React.FC<{
               </div>
             ) : (
               <div className="space-y-1">
-                <GroupHeading>Basemaps</GroupHeading>
+                <GroupHeading>Raster basemaps</GroupHeading>
                 {/* py-1: unlike every other RadioGroup list in this app (terrain's
                     rows carry two h-8 icon buttons via SourceDetails/CustomSourceDetails,
                     and this same list's own split-mode rows carry SourceGridToggle's

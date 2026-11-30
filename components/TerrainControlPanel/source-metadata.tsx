@@ -14,6 +14,7 @@ import { isCellRoutedUrl } from "@/lib/vrt-protocol"
 import { getRegisteredLocalFile, isLocalFileUrl, localFileId } from "@/lib/local-file-store"
 import { CiteCopyButton, hasCitation, withLibraryCitation } from "./source-cite"
 import { doiUrl, bareDoi } from "@/lib/source-schema"
+import { Tip } from "@/components/ui/tooltip"
 
 const LABELS: Record<string, string> = {
   name: "Name", type: "Type", url: "URL", description: "Description", role: "Role", stack: "Stack", provider: "Provider",
@@ -170,7 +171,7 @@ export const SourceMetadataDialog: React.FC<{
           {/* A file that cannot be read is said at the top, not only in a
               row below (Jonathan, 2026-10-12: "a red pill next to the
               title"); the row carries the reason. */}
-          {unreadable && <span className="shrink-0 rounded-full bg-destructive/15 text-destructive px-2 py-0.5 text-[11px] font-medium" title={raster.error}>file not readable</span>}
+          {unreadable && <Tip content={raster.error}><span className="shrink-0 rounded-full bg-destructive/15 text-destructive px-2 py-0.5 text-[11px] font-medium">file not readable</span></Tip>}
         </DialogTitle>
         <DialogDescription>Everything this source carries. Switch the sources' edit mode on to change it.</DialogDescription>
       </DialogHeader>

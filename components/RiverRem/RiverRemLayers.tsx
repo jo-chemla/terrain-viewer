@@ -36,6 +36,7 @@ import {
   riverRemStatusAtom, riverRemRiversAtom, riverRemRevisionAtom, riverRemLinesAtom, riverRemInfoAtom,
   riverRemRetryAtom, riverRemDrawnIdAtom, riverRemProgressAtom, riverRemElevRangeAtom, type RiverRemProgress,
 } from "@/lib/river-rem-atoms"
+import { Tip } from "@/components/ui/tooltip"
 
 export const RIVER_REM_SOURCE_ID = "riverRemSource"
 export const RIVER_REM_LAYER_ID = "river-rem-relief"
@@ -112,9 +113,9 @@ function ProgressBody() {
           const fill = i + 1 < progress.step ? 1 : i + 1 > progress.step ? 0 : progress.fraction ?? 1
           const spinning = i + 1 === progress.step && progress.fraction == null
           return (
-            <div key={label} title={label} className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+            <Tip key={label} content={label}><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
               <div className={`h-full rounded-full bg-primary transition-[width] duration-200 ${spinning ? "animate-pulse" : ""}`} style={{ width: `${Math.round(fill * 100)}%` }} />
-            </div>
+            </div></Tip>
           )
         })}
       </div>

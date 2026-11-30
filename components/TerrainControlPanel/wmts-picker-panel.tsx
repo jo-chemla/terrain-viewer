@@ -10,6 +10,7 @@ import { useAtomValue } from "jotai"
 import { sentinelHubInstanceIdAtom } from "@/lib/settings-atoms"
 import { maskKeys, fillKeyPlaceholders, SH_INSTANCE_PLACEHOLDER } from "@/lib/key-placeholders"
 import { fetchWmtsCapabilities, buildWmtsTileSource, usableMatrixSets, unusableReason, type WmtsCapabilities, type WmtsLayer, type WmtsChoice } from "@/lib/wmts-client"
+import { Tip } from "@/components/ui/tooltip"
 
 export interface WmtsPickerSaveParams {
   name: string
@@ -105,11 +106,10 @@ export const WmtsPickerPanel: React.FC<{
       {/* Your own Copernicus Sentinel Hub configuration: the field shows the
           placeholder, filled with the id from Settings when it is fetched. */}
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground min-w-0">
-        <Button size="sm" variant="outline" className="h-7 cursor-pointer text-xs" disabled={isLoading || !shInstanceId.trim()}
-          title={shInstanceId.trim() ? "Lists the layers of your Copernicus Sentinel Hub configuration" : "Set your Copernicus Sentinel Hub instance id in Settings → API Keys first"}
+        <Tip content={shInstanceId.trim() ? "Lists the layers of your Copernicus Sentinel Hub configuration" : "Set your Copernicus Sentinel Hub instance id in Settings → API Keys first"}><Button size="sm" variant="outline" className="h-7 cursor-pointer text-xs" disabled={isLoading || !shInstanceId.trim()}
           onClick={() => { const u = `https://sh.dataspace.copernicus.eu/ogc/wmts/${SH_INSTANCE_PLACEHOLDER}?SERVICE=WMTS&REQUEST=GetCapabilities`; setBaseUrl(u); handleFetch(u) }}>
           Copernicus Sentinel Hub (your configuration)
-        </Button>
+        </Button></Tip>
         {!shInstanceId.trim() && <span className="min-w-0">needs your instance id in Settings → API Keys</span>}
       </div>
       {isLoading && <p className="text-xs text-muted-foreground">Reading the capabilities (some services, NASA GIBS for one, send several megabytes)…</p>}
@@ -132,11 +132,9 @@ export const WmtsPickerPanel: React.FC<{
             {shown.map(({ layer, sets }) => {
               const ok = sets.length > 0
               return (
-                <button
-                  key={layer.identifier}
+                <Tip key={layer.identifier} content={ok ? `${layer.identifier}\nz${sets[0].minzoom}-${sets[0].maxzoom} · ${sets.map((s) => s.set).join(", ")}` : unusableReason(caps, layer)}><button
                   type="button"
                   onClick={() => setPicked(layer)}
-                  title={ok ? `${layer.identifier}\nz${sets[0].minzoom}-${sets[0].maxzoom} · ${sets.map((s) => s.set).join(", ")}` : unusableReason(caps, layer)}
                   className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md p-2 text-left cursor-pointer hover:bg-muted/60 ${ok ? "" : "opacity-60"}`}
                 >
                   <span className="min-w-0">
@@ -146,7 +144,7 @@ export const WmtsPickerPanel: React.FC<{
                   <span className="shrink-0 text-[10px] text-muted-foreground">
                     {ok ? `z${sets[0].minzoom}–${sets[0].maxzoom}${layer.dimensions.length ? ` · ${layer.dimensions.map((d) => d.identifier).join(", ")}` : ""}` : "other CRS"}
                   </span>
-                </button>
+                </button></Tip>
               )
             })}
             {shown.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No layers match "{filter}"</p>}
@@ -214,9 +212,9 @@ const WmtsLayerForm: React.FC<{
     <div className="space-y-3 w-full min-w-0">
       <div className="flex items-start gap-2 min-w-0">
         {onBack && (
-          <Button size="sm" variant="ghost" className="h-7 px-1.5 shrink-0 cursor-pointer" onClick={onBack} title="Back to the layer list">
+          <Tip content="Back to the layer list"><Button aria-label="Back to the layer list" size="sm" variant="ghost" className="h-7 px-1.5 shrink-0 cursor-pointer" onClick={onBack}>
             <ChevronLeft className="h-4 w-4" />
-          </Button>
+          </Button></Tip>
         )}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium break-words">{layer.title}</p>
@@ -264,7 +262,7 @@ const WmtsLayerForm: React.FC<{
                 onChange={(e) => setChoice((c) => ({ ...c, dimensions: { ...c.dimensions, [d.identifier]: e.target.value } }))}
                 className="cursor-text h-8"
               />
-              {d.values.length > 0 && <p className="text-[10px] text-muted-foreground break-all" title={d.values.join("\n")}>Available: {d.values.length > 3 ? `${d.values.slice(0, 2).join(", ")} … ${d.values.at(-1)}` : d.values.join(", ")}</p>}
+              {d.values.length > 0 && <Tip content={d.values.join("\n")}><p className="text-[10px] text-muted-foreground break-all">Available: {d.values.length > 3 ? `${d.values.slice(0, 2).join(", ")} … ${d.values.at(-1)}` : d.values.join(", ")}</p></Tip>}
             </div>
           )}
         </Row>

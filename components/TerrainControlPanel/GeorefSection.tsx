@@ -32,6 +32,7 @@ import { pushToast } from "@/components/ui/toast"
 import { activeDrawModeAtom } from "./TerraDrawSystem"
 import { GEOREF_TYPES, fitGeoref, fitBounds, gcpsFromParam, gcpsToParam, minPointsFor, worldFile, type GeorefGcp, type GeorefType } from "@/lib/georef"
 import { track } from "@/lib/analytics"
+import { Tip } from "@/components/ui/tooltip"
 
 const MARKER_COLOR = "#f59e0b"
 const WKT_4326 = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]'
@@ -396,12 +397,12 @@ export const GeorefSection: React.FC<{
                   const ip = imagePts[i], mp = mapPts[i]
                   const isSel = selected === i
                   return (
-                    <li key={i} className={`flex cursor-pointer items-center gap-2 rounded px-1 ${isSel ? "bg-muted" : "hover:bg-muted/50"}`} onClick={() => setSelected(isSel ? null : i)} title="Click to highlight this point on the image and the map">
+                    <Tip key={i} content="Click to highlight this point on the image and the map"><li className={`flex cursor-pointer items-center gap-2 rounded px-1 ${isSel ? "bg-muted" : "hover:bg-muted/50"}`} onClick={() => setSelected(isSel ? null : i)}>
                       <span className={`w-5 shrink-0 text-right font-mono text-xs ${ip && mp ? "" : "text-muted-foreground"}`}>{i + 1}</span>
                       <span className="truncate font-mono text-xs text-muted-foreground">{ip ? `${Math.round(ip.px)},${Math.round(ip.py)}` : "image?"} → {mp ? `${mp.lat.toFixed(5)}, ${mp.lng.toFixed(5)}` : "map?"}</span>
                       <span className="ml-auto font-mono text-xs tabular-nums">{fit && i < fit.residualsM.length ? fmtM(fit.residualsM[i]) : ""}</span>
-                      <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground" title="Remove this pair" onClick={(e) => { e.stopPropagation(); removePair(i) }}>×</button>
-                    </li>
+                      <Tip content="Remove this pair"><button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); removePair(i) }}>×</button></Tip>
+                    </li></Tip>
                   )
                 })}
               </ul>
@@ -422,7 +423,7 @@ export const GeorefSection: React.FC<{
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" size="sm" className="w-full cursor-pointer" onClick={zoomToImage}>Zoom to image</Button>
-                <Button variant="outline" size="sm" className="w-full cursor-pointer" onClick={downloadWorldFile} title="ESRI world file (lng/lat, WGS 84) plus .prj: drop next to the image for QGIS">World file</Button>
+                <Tip content="ESRI world file (lng/lat, WGS 84) plus .prj: drop next to the image for QGIS"><Button variant="outline" size="sm" className="w-full cursor-pointer" onClick={downloadWorldFile}>World file</Button></Tip>
               </div>
               <Button size="sm" className="w-full cursor-pointer" onClick={saveAsOverlay}>{editingId ? "Update the overlay" : "Save as basemap overlay"}</Button>
               {image.fromDisk && <p className="text-xs text-muted-foreground">The image stays in this browser session; the points are in the URL. Load it from a URL to share the whole result.</p>}
@@ -558,13 +559,11 @@ const GeorefImagePane: React.FC<{
       {view.scale > 0 && points.map((m, i) => {
         const size = selected === i ? 28 : 18
         return (
-          <div
-            key={i}
+          <Tip key={i} content={`Point ${i + 1}: drag to move, click to select`}><div
             className="absolute flex -translate-x-1/2 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-full border-2 border-white font-bold leading-none text-black shadow"
             style={{ left: m.px * view.scale + view.tx, top: m.py * view.scale + view.ty, width: size, height: size, fontSize: selected === i ? 14 : 11, background: i < mapCount ? MARKER_COLOR : "rgba(245,158,11,.35)", opacity: dragging === i ? 0 : 1 }}
-            title={`Point ${i + 1}: drag to move, click to select`}
             onPointerDown={(e) => { e.stopPropagation(); markDragRef.current = { i, moved: false }; (paneRef.current as HTMLElement).setPointerCapture(e.pointerId) }}
-          >{i + 1}</div>
+          >{i + 1}</div></Tip>
         )
       })}
     </div>
@@ -620,9 +619,9 @@ const GeorefImageWindow: React.FC<{ title: string; aspect: number; onClose: () =
         <span className="truncate font-medium">{title}</span>
         <span className="ml-auto hidden text-muted-foreground sm:inline">wheel: zoom · drag: pan · click: point · drag a point to move it</span>
         {onFit && (
-          <button type="button" className="ml-1 inline-flex cursor-pointer items-center gap-1 rounded border bg-background/80 px-1.5 py-0.5 text-[10px] hover:bg-muted" onPointerDown={(e) => e.stopPropagation()} onClick={onFit} title="Fit the whole image in the window">
+          <Tip content="Fit the whole image in the window"><button type="button" className="ml-1 inline-flex cursor-pointer items-center gap-1 rounded border bg-background/80 px-1.5 py-0.5 text-[10px] hover:bg-muted" onPointerDown={(e) => e.stopPropagation()} onClick={onFit}>
             <Maximize2 className="h-3 w-3" /> Fit
-          </button>
+          </button></Tip>
         )}
         <button type="button" className="ml-1 cursor-pointer rounded p-0.5 hover:bg-muted" onPointerDown={(e) => e.stopPropagation()} onClick={onClose} aria-label="Close the image window"><X className="h-3.5 w-3.5" /></button>
       </div>

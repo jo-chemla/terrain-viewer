@@ -54,6 +54,7 @@ import { GLIHT_DEFAULT_BASE } from "@/lib/gliht-kmz"
 import { isDesktopApp } from "@/lib/desktop-bridge"
 import { DesktopTileServiceSettings } from "./desktop-tile-service-section"
 import vizModesDescriptionRaw from "@/docs/content/docs/features/visualization-modes-description.mdx?raw"
+import { Tip } from "@/components/ui/tooltip"
 
 // Single source of truth for these 4 sections lives in docs/content/docs/
 // (rendered as real Fumadocs pages there too) — see lib/shared-docs.ts.
@@ -247,8 +248,7 @@ const ChangelogTable: React.FC<{ node?: any }> = ({ node }) => {
       {rows.map(({ label, before, now }, i) => {
         const gain = formatGain(before / Math.max(now, 1e-9))
         return (
-          <div key={i} role="row" className="grid grid-cols-[minmax(0,10.5rem)_minmax(1.5rem,1fr)_auto_2.5rem] items-center gap-2"
-            title={`${label}: ${before} ${unit} before, ${now} ${unit} now (${gain} faster)`}>
+          <Tip key={i} content={`${label}: ${before} ${unit} before, ${now} ${unit} now (${gain} faster)`}><div role="row" className="grid grid-cols-[minmax(0,10.5rem)_minmax(1.5rem,1fr)_auto_2.5rem] items-center gap-2">
             <span role="cell" className="truncate">{label}</span>
             <span role="presentation" className="h-2 rounded-sm bg-muted-foreground/25 overflow-hidden">
               <span className="block h-full rounded-sm bg-primary" style={{ width: `${Math.max(2, Math.min(100, (now / before) * 100))}%` }} />
@@ -257,7 +257,7 @@ const ChangelogTable: React.FC<{ node?: any }> = ({ node }) => {
               {before} <span aria-hidden>/</span> <span className="font-semibold text-foreground">{now}</span>
             </span>
             <span role="cell" className="tabular-nums whitespace-nowrap text-right font-semibold text-foreground">{gain}</span>
-          </div>
+          </div></Tip>
         )
       })}
     </div>
@@ -1294,15 +1294,14 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   <TooltipIconButton icon={RotateCcw} tooltip={`Back to the default, ${GLIHT_DEFAULT_BASE}`} onClick={() => setGlihtBaseUrl(GLIHT_DEFAULT_BASE)} className="h-6 w-6" />
                 )}
               </div>
-              <Input
+              <Tip content={glihtHelp}><Input
                 id="gliht-base-url"
                 type="text"
                 className="cursor-text"
                 placeholder="empty: https://glihtdata.gsfc.nasa.gov directly"
-                title={glihtHelp}
                 value={glihtBaseUrl}
                 onChange={(e) => setGlihtBaseUrl(e.target.value.trim())}
-              />
+              /></Tip>
             </div>
           </CollapsibleSection>
           <Separator />

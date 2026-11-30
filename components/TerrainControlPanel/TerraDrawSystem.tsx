@@ -46,6 +46,7 @@ import * as toGeoJSON from '@tmcw/togeojson'
 import { Geometry } from 'wkx'
 import { Buffer } from 'buffer'
 import proj4 from 'proj4'
+import { Tip } from "@/components/ui/tooltip"
 
 
 // import { load } from '@loaders.gl/core';
@@ -1129,9 +1130,9 @@ function TerraDrawControls({ draw, mapRef }: { draw: TerraDraw | null; mapRef: R
     if (!draw) return (
         <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Initializing drawing tools...
-            <Button variant="outline" size="sm" className="cursor-pointer ml-auto" title="Start the drawing tools again on the current map" onClick={() => setInitNonce((n) => n + 1)}>
+            <Tip content="Start the drawing tools again on the current map"><Button variant="outline" size="sm" className="cursor-pointer ml-auto" onClick={() => setInitNonce((n) => n + 1)}>
                 <RefreshCw className="h-3.5 w-3.5 mr-1" /> Retry
-            </Button>
+            </Button></Tip>
         </div>
     )
 
@@ -1149,18 +1150,16 @@ function TerraDrawControls({ draw, mapRef }: { draw: TerraDraw | null; mapRef: R
             <GroupHeading>Mode</GroupHeading>
             <div className="grid grid-cols-3 gap-2">
                 {modes.map(({ id, label, icon: Icon }) => (
-                    <Button
-                        key={id}
+                    <Tip key={id} content={id !== 'select' && drawBlockedReason ? drawBlockedReason : undefined}><Button
                         variant={activeDrawMode === id ? 'default' : 'outline'}
                         size="sm"
                         onClick={() => { draw.setMode(id); setActiveDrawMode(id); if (id !== "select") track("tools-drawing", { action: "mode", mode: id }) }}
                         disabled={id !== 'select' && !!drawBlockedReason}
-                        title={id !== 'select' && drawBlockedReason ? drawBlockedReason : undefined}
                         className="cursor-pointer"
                     >
                         <Icon className="h-4 w-4 mr-1" />
                         {label}
-                    </Button>
+                    </Button></Tip>
                 ))}
             </div>
         </div>
@@ -1719,11 +1718,11 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
                             </div>
                         ))}
                         {loadingRows.map((url) => (
-                            <div key={url} className="flex items-center gap-2 min-w-0 text-sm text-muted-foreground" title={url}>
+                            <Tip key={url} content={url}><div className="flex items-center gap-2 min-w-0 text-sm text-muted-foreground">
                                 <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                                 <span className="min-w-0 flex-1 truncate">{nameFromUrl(url)}</span>
                                 <span className="shrink-0 text-xs">Loading</span>
-                            </div>
+                            </div></Tip>
                         ))}
                     </div>
 

@@ -36,6 +36,7 @@ import { atomWithStorage } from "jotai/utils"
 import { useAtom, useAtomValue } from "jotai"
 import { track } from "@/lib/analytics"
 import { orbitRequestAtom } from "@/lib/settings-atoms"
+import { Tip } from "@/components/ui/tooltip"
 
 // import { type AppSnapshot, type CameraPose, encodeSnapshot, decodeSnapshot } from "@/lib/pose-codec"
 // import { animEngine, spinEngine, fovEngine } from "@/lib/animation-engine"
@@ -1142,8 +1143,8 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
       {/* Pose debug */}
       {(pose1 || pose2) && (
         <div className="text-xs text-muted-foreground mt-1 grid grid-cols-2 gap-x-2">
-          {pose1 && <span title={JSON.stringify(pose1.pose, null, 2)}>z{pose1.pose.zoom.toFixed(1)} {pose1.pose.lng.toFixed(2)}°/{pose1.pose.lat.toFixed(2)}°</span>}
-          {pose2 && <span title={JSON.stringify(pose2.pose, null, 2)} className="text-right">z{pose2.pose.zoom.toFixed(1)} {pose2.pose.lng.toFixed(2)}°/{pose2.pose.lat.toFixed(2)}°</span>}
+          {pose1 && <Tip content={JSON.stringify(pose1.pose, null, 2)}><span>z{pose1.pose.zoom.toFixed(1)} {pose1.pose.lng.toFixed(2)}°/{pose1.pose.lat.toFixed(2)}°</span></Tip>}
+          {pose2 && <Tip content={JSON.stringify(pose2.pose, null, 2)}><span className="text-right">z{pose2.pose.zoom.toFixed(1)} {pose2.pose.lng.toFixed(2)}°/{pose2.pose.lat.toFixed(2)}°</span></Tip>}
         </div>
       )}
 

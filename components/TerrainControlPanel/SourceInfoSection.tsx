@@ -43,6 +43,7 @@ import customSources from "@/lib/custom-sources.json"
 import { SourceCite, hasCitation } from "./source-cite"
 import { findDatedImagery } from "@/lib/dated-imagery"
 import { BUILTIN_TERRAIN_SOURCES } from "@/lib/terrain-sources"
+import { Tip } from "@/components/ui/tooltip"
 
 const SAMPLE_TERRAIN_BY_ID: Record<string, CustomTerrainSource> = Object.fromEntries(
   (customSources.SAMPLE_TERRAIN_SOURCES as CustomTerrainSource[]).map((s) => [s.id, s]),
@@ -443,10 +444,10 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
                     <Label htmlFor={`cov-${l.id}`} className="text-xs cursor-pointer truncate shrink-0 max-w-full" title={l.label}>{l.label}</Label>
                     {l.detail && <span className="text-[10px] text-muted-foreground truncate min-w-0" title={l.detail}>{l.detail}</span>}
                     {l.bounds && (
-                      <button type="button" className="cursor-pointer ml-auto shrink-0 text-muted-foreground hover:text-foreground" title="Zoom to its extent"
+                      <Tip content="Zoom to its extent"><button aria-label="Zoom to its extent" type="button" className="cursor-pointer ml-auto shrink-0 text-muted-foreground hover:text-foreground"
                         onClick={() => { const b = l.bounds!; mapRef.current?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }) }}>
                         <Maximize2 className="h-3 w-3" />
-                      </button>
+                      </button></Tip>
                     )}
                   </div>
                 ))}
@@ -658,7 +659,7 @@ const CatalogTextSearch: React.FC<{ state: any; result: TextSearchResult | null;
         <TooltipContent className="max-w-80"><p>Searches the catalogs checked in the tree by name, outside the view too: Map Warper and Wikimaps titles, David Rumsey's catalog (the maps georeferenced in Allmaps), ArcGIS Online, NextGIS QMS, the USGS quads, IGN and the national catalogs' layers. Enter to search; the hits replace the view's rows below until cleared.</p></TooltipContent>
       </Tooltip>
       {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground shrink-0" /> : result ? (
-        <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground shrink-0" title="Clear the search: back to what is in view" onClick={clear}><X className="h-3.5 w-3.5" /></button>
+        <Tip content="Clear the search: back to what is in view"><button aria-label="Clear the search: back to what is in view" type="button" className="cursor-pointer text-muted-foreground hover:text-foreground shrink-0" onClick={clear}><X className="h-3.5 w-3.5" /></button></Tip>
       ) : null}
     </form>
   )
@@ -791,17 +792,16 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
                           <div className="text-[10px] text-muted-foreground truncate" title={it.detail}>{[it.stats ? overlapLabel(it.stats) : null, it.detail].filter(Boolean).join(" · ")}</div>
                         </div>
                         {it.bounds && (
-                          <button type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-foreground" title="Frame its extent" onClick={() => fit(it.bounds!)}><Maximize2 className="h-3 w-3" /></button>
+                          <Tip content="Frame its extent"><button aria-label="Frame its extent" type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-foreground" onClick={() => fit(it.bounds!)}><Maximize2 className="h-3 w-3" /></button></Tip>
                         )}
                         {splitGrid && it.useOn && it.isOn ? (
-                          <span className="shrink-0" title={it.useLabel}>
+                          <Tip content={it.useLabel}><span className="shrink-0">
                             <SourceGridToggle gridLayout={splitGrid} isActive={it.isOn} onSelect={it.useOn} allowUnpress={picksKeep} />
-                          </span>
+                          </span></Tip>
                         ) : it.use && (
-                          <Button size="sm" variant="outline" className="h-6 px-1.5 text-[10px] cursor-pointer shrink-0" disabled={it.needsKey}
-                            title={it.needsKey ? "Needs an API key: add it from the Editor Layer Index search" : it.useLabel} onClick={it.use}>
+                          <Tip content={it.needsKey ? "Needs an API key: add it from the Editor Layer Index search" : it.useLabel}><Button size="sm" variant="outline" className="h-6 px-1.5 text-[10px] cursor-pointer shrink-0" disabled={it.needsKey} onClick={it.use}>
                             Use
-                          </Button>
+                          </Button></Tip>
                         )}
                       </li>
                     ))}

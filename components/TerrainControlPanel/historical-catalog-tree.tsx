@@ -38,6 +38,7 @@ import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENT
 import { coverageOverlaysAtom } from "@/lib/coverage-overlays"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom } from "@/lib/settings-atoms"
 import { AddTimelineCatalogDialog } from "./add-timeline-catalog-dialog"
+import { Tip } from "@/components/ui/tooltip"
 
 const SwitchRow: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label: string; tip: string }> = ({ checked, onChange, label, tip }) => (
   <Tooltip>
@@ -186,7 +187,7 @@ export const HistoricalCatalogTree: React.FC<{
         {loadingHere(cats) && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />}
         <Label htmlFor={`tlcat-g-${key}`} className={cn("cursor-pointer flex-1 tracking-wide text-muted-foreground", depth === 0 ? "uppercase text-[11px] font-semibold text-foreground/80" : depth === 1 ? "uppercase text-[10px]" : "text-[10px]")}>{label}</Label>
         {on > 0 && <span className="text-[10px] text-muted-foreground tabular-nums">{on} on</span>}
-        {regional && here > 0 && <span className="text-[10px] text-muted-foreground tabular-nums" title="Sources covering the view centre">{here} here</span>}
+        {regional && here > 0 && <Tip content="Sources covering the view centre"><span className="text-[10px] text-muted-foreground tabular-nums">{here} here</span></Tip>}
       </div>
     )
   }
@@ -205,17 +206,17 @@ export const HistoricalCatalogTree: React.FC<{
         {on && !c.coverageOnly && (loading[c.id]
           ? <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
           : errors[c.id]
-          ? <span className="text-[10px] text-destructive" title={errors[c.id]}>error</span>
+          ? <Tip content={errors[c.id]}><span className="text-[10px] text-destructive">error</span></Tip>
           : <span className="text-[10px] text-muted-foreground tabular-nums">{counts[c.id] ?? 0}</span>)}
         {c.unlisted && (
-          <button type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-foreground p-0.5" aria-label={`Keep ${c.label} in My STAC catalogs`} title="From the link you opened: keep it in My STAC catalogs" onClick={() => keepCustom(c)}>
+          <Tip content="From the link you opened: keep it in My STAC catalogs"><button type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-foreground p-0.5" aria-label={`Keep ${c.label} in My STAC catalogs`} onClick={() => keepCustom(c)}>
             <BookmarkPlus className="h-3 w-3" />
-          </button>
+          </button></Tip>
         )}
         {c.custom && (
-          <button type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-destructive p-0.5" aria-label={`Remove ${c.label} from My STAC catalogs`} title={c.unlisted ? "Drop it from the timeline" : "Remove from My STAC catalogs"} onClick={() => removeCustom(c.id)}>
+          <Tip content={c.unlisted ? "Drop it from the timeline" : "Remove from My STAC catalogs"}><button type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-destructive p-0.5" aria-label={`Remove ${c.label} from My STAC catalogs`} onClick={() => removeCustom(c.id)}>
             <X className="h-3 w-3" />
-          </button>
+          </button></Tip>
         )}
       </div>
     )

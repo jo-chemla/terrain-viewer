@@ -7,6 +7,7 @@
 import type React from "react"
 import { useRef, useState } from "react"
 import { cn } from "@/lib/utils"
+import { Tip } from "./tooltip"
 
 const TRACK = 100
 
@@ -29,7 +30,7 @@ export const OpacityPill: React.FC<{
   const open = gutterTop !== null
   return (
     <span className={cn("relative inline-flex shrink-0", className)}>
-      <button type="button" title={title ?? "Opacity: press and drag up or down"}
+      <Tip content={open ? undefined : title ?? "Opacity: press and drag up or down"}><button type="button"
         className={cn("cursor-ns-resize rounded-full border h-7 w-11 inline-flex items-center justify-center text-[10px] leading-none tabular-nums text-muted-foreground hover:bg-accent hover:text-accent-foreground touch-none select-none", open && "invisible")}
         onPointerDown={(e) => {
           e.preventDefault()
@@ -42,7 +43,7 @@ export const OpacityPill: React.FC<{
         onPointerUp={(e) => { e.currentTarget.releasePointerCapture(e.pointerId); setGutterTop(null) }}
         onPointerCancel={() => setGutterTop(null)}>
         {pct}%
-      </button>
+      </button></Tip>
       {open && (
         <div ref={trackRef} className="pointer-events-none absolute left-1/2 z-50 -translate-x-1/2 w-6 rounded-full border bg-popover shadow-md select-none"
           style={{ height: TRACK, top: `calc(50% + ${gutterTop}px)` }}>

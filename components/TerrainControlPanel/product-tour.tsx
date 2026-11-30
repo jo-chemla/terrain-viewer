@@ -15,6 +15,7 @@ import { coverageOverlaysAtom } from "@/lib/coverage-overlays"
 import customSources from "@/lib/custom-sources.json"
 import { isSidebarOpenAtom, sectionOpenAtom, macroGroupOpenAtom } from "./TerrainControlPanel"
 import { colorizeMapBordersAtom, isComparisonMixAdvancedOpenAtom } from "@/lib/layout-constants"
+import { Tip } from "@/components/ui/tooltip"
 
 // ─── Step model ─────────────────────────────────────────────────────────────
 //
@@ -2137,15 +2138,13 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
                       <div className="flex flex-col gap-1 pt-1 border-t">
                         <p className="text-[11px] text-muted-foreground pt-1">Go deeper on one thing:</p>
                         {LEVEL2_TOURS.map((t) => (
-                          <button
-                            key={t.key}
+                          <Tip key={t.key} content={t.blurb}><button
                             type="button"
-                            title={t.blurb}
                             onClick={() => chooseBranch(t.key)}
                             className={cn(buttonVariants({ variant: "outline", size: "sm" }), buttonBase, "w-full h-auto whitespace-normal py-1.5 text-left leading-snug justify-start")}
                           >
                             {tourProgress[t.key] ? "✓ " : ""}{t.label} →
-                          </button>
+                          </button></Tip>
                         ))}
                       </div>
                     )}

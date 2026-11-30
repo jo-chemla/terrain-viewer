@@ -19,6 +19,7 @@ import { NDSM_DEFAULT_LOOK, ndsmRangeForRamp, withNdsmSubtrahend } from "@/lib/n
 import { activeViews } from "@/lib/grid-layouts"
 import { effectiveGridLayout, parseVizViews, viewDrawsMode } from "@/lib/viz-views"
 import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
+import { Tip } from "@/components/ui/tooltip"
 
 const DEFAULTS = {
   ...NDSM_DEFAULT_LOOK,
@@ -125,9 +126,9 @@ export const NdsmFields: React.FC<{
         {sameAsTerrain ? (
           <p className="text-xs text-destructive break-words">This is view {side}'s own terrain: the difference would be 0 everywhere. Pick another source.</p>
         ) : subtrahendName ? (
-          <p className="text-xs text-muted-foreground break-words" title="What the layer shows, in meters">
+          <Tip content="What the layer shows, in meters"><p className="text-xs text-muted-foreground break-words">
             = {invert ? subtrahendName : terrainName} − {invert ? terrainName : subtrahendName}
-          </p>
+          </p></Tip>
         ) : (
           <p className="text-xs text-muted-foreground break-words">
             {subtrahend ? "This source is not in your list: add it from the terrain library." : "The layer shows this view's terrain minus the source chosen here. The view keeps its own terrain for hillshade and 3D."}
@@ -150,9 +151,9 @@ export const NdsmFields: React.FC<{
         <div className="space-y-2 min-w-0">
           <div className="flex items-center justify-between gap-2 min-w-0">
             <Label className="text-sm font-medium">Color Ramp</Label>
-            <Button variant="ghost" size="sm" className="h-6 px-2 shrink-0 cursor-pointer" title="Reset the ramp and range (diverging, symmetric, ±25 m)" aria-label="Reset the ramp and range" onClick={() => setState(DEFAULTS)}>
+            <Tip content="Reset the ramp and range (diverging, symmetric, ±25 m)"><Button variant="ghost" size="sm" className="h-6 px-2 shrink-0 cursor-pointer" aria-label="Reset the ramp and range" onClick={() => setState(DEFAULTS)}>
               <RotateCcw className="h-3 w-3" />
-            </Button>
+            </Button></Tip>
           </div>
           <ColorRampSelectWithCustom
             ramps={colorRampsClassic}

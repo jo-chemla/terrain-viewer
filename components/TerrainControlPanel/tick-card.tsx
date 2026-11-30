@@ -16,6 +16,7 @@ import type { TickMeta } from "@/lib/timeline-catalogs"
 import { gsdLabel } from "@/lib/gsd"
 import { formatAtOffset, hasUtcTime } from "@/lib/date-input"
 import { utcOffsetHoursAt } from "@/lib/timezone"
+import { Tip } from "@/components/ui/tooltip"
 
 export const TickCard: React.FC<{
   tick: { source: string; dateMs: number; label: string; ref?: string; meta?: TickMeta }
@@ -81,9 +82,9 @@ export const TickCard: React.FC<{
             )}
           </div>
           <div className="flex gap-1">
-            <Button size="sm" variant="outline" className="h-6 flex-1 cursor-pointer text-[11px]" disabled={!bounds || !onFit} title="Frame its extent" onClick={onFit}>
+            <Tip content="Frame its extent"><Button size="sm" variant="outline" className="h-6 flex-1 cursor-pointer text-[11px]" disabled={!bounds || !onFit} onClick={onFit}>
               <Maximize2 className="h-3 w-3 mr-1" />Fit
-            </Button>
+            </Button></Tip>
             {/* Keep: the item joins the sources, and goes on the view if it is on none. */}
             <Button size="sm" variant={kept ? "outline" : "default"} className="h-6 flex-1 cursor-pointer text-[11px]" disabled={kept} onClick={onKeep}>
               {kept ? "In your sources" : "Keep in my sources"}
