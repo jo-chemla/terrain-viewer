@@ -1,7 +1,7 @@
 import { memo, useMemo, useState, useEffect, useRef } from "react"
 import { VectorBasemapLayer, OsmBuildingsLayer } from "./VectorBasemapLayer"
 import { Source, useMap } from "react-map-gl/maplibre"
-import { setStatedCredit } from "@/components/MapControls/AttributionControlCollapsed"
+import { setStatedCredit } from "@/lib/stated-credit"
 import { useAtom, useAtomValue } from "jotai"
 import { findTerrainSource } from "@/lib/terrain-catalog"
 import { builtinBasemap } from "@/lib/basemap-sources"
