@@ -39,10 +39,13 @@ export const ColorRampSelectWithCustom: React.FC<{
   anchorKey: string
   customStops: CustomRampStop[]
   customStopsDiscrete: boolean
-}> = ({ ramps, value, onValueChange, anchorKey, customStops, customStopsDiscrete }) => {
+  /** Show the pencil that live-edits a named ramp's stops for the session
+   *  (default true). */
+  sessionEdit?: boolean
+}> = ({ ramps, value, onValueChange, anchorKey, customStops, customStopsDiscrete, sessionEdit = true }) => {
   const activeRamp = value !== "custom" ? ramps[value] : undefined
   return (
-  <div className="flex items-center gap-1.5">
+  <div className="flex items-center gap-1.5 min-w-0">
   <Select
     value={value}
     onValueChange={(v) => v && onValueChange(v)}
@@ -61,24 +64,24 @@ export const ColorRampSelectWithCustom: React.FC<{
         {(v: string) => {
           if (v === "custom") {
             return (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <div
-                  className="w-12 h-4 rounded-sm"
+                  className="w-12 h-4 rounded-sm shrink-0"
                   style={{ background: `linear-gradient(to right, ${getGradientColors(buildCustomRampColors(customStops, customStopsDiscrete))})` }}
                 />
-                <span>-- Custom Colorramp Stops --</span>
+                <span className="truncate">-- Custom Colorramp Stops --</span>
               </div>
             )
           }
           const ramp = ramps[v]
           if (!ramp) return v
           return (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <div
-                className="w-12 h-4 rounded-sm"
+                className="w-12 h-4 rounded-sm shrink-0"
                 style={{ background: `linear-gradient(to right, ${getGradientColors(ramp.colors)})` }}
               />
-              <span>{ramp.name}</span>
+              <span className="truncate">{ramp.name}</span>
             </div>
           )
         }}
@@ -88,22 +91,22 @@ export const ColorRampSelectWithCustom: React.FC<{
       {Object.entries(ramps).map(([key, ramp]) => (
         <Fragment key={key}>
           <SelectItem value={key}>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <div
-                className="w-12 h-4 rounded-sm"
+                className="w-12 h-4 rounded-sm shrink-0"
                 style={{ background: `linear-gradient(to right, ${getGradientColors(ramp.colors)})` }}
               />
-              <span>{ramp.name}</span>
+              <span className="truncate">{ramp.name}</span>
             </div>
           </SelectItem>
           {key === anchorKey && (
             <SelectItem value="custom">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <div
-                  className="w-12 h-4 rounded-sm"
+                  className="w-12 h-4 rounded-sm shrink-0"
                   style={{ background: `linear-gradient(to right, ${getGradientColors(buildCustomRampColors(customStops, customStopsDiscrete))})` }}
                 />
-                <span>-- Custom Colorramp Stops --</span>
+                <span className="truncate">-- Custom Colorramp Stops --</span>
               </div>
             </SelectItem>
           )}
@@ -111,7 +114,7 @@ export const ColorRampSelectWithCustom: React.FC<{
       ))}
     </SelectContent>
   </Select>
-  {activeRamp && <RampSessionEditButton rampKey={value} baseColors={activeRamp.colors} />}
+  {sessionEdit && activeRamp && <RampSessionEditButton rampKey={value} baseColors={activeRamp.colors} />}
   </div>
   )
 }

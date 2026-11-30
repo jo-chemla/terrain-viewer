@@ -99,6 +99,34 @@ export function deadbandToSlider(m: number): number {
   return Math.round(p * 1e6) / 1e6
 }
 
+/** The narrowest range the ramp can be spread over: 1 cm either way, for
+ *  the change between two dates of the same ground. */
+export const NDSM_RANGE_MIN = 0.01
+/** Positions of the symmetric range slider (log scale from NDSM_RANGE_MIN to
+ *  its maximum, so 1 cm and 100 m are both within reach of a drag). */
+export const NDSM_RANGE_SLIDER_STEPS = 1000
+
+/** Round a range bound to what the slider shows: 2 significant digits, never
+ *  finer than 1 cm. */
+function roundRange(m: number): number {
+  const digits = Math.max(0, Math.min(2, 1 - Math.floor(Math.log10(m))))
+  const f = 10 ** digits
+  return Math.round(m * f) / f
+}
+/** The magnitude, in metres, at a symmetric range slider position. */
+export function rangeFromSlider(pos: number, maxM: number): number {
+  const p = Math.max(0, Math.min(NDSM_RANGE_SLIDER_STEPS, pos)) / NDSM_RANGE_SLIDER_STEPS
+  const top = Math.max(NDSM_RANGE_MIN, maxM)
+  return Math.max(NDSM_RANGE_MIN, Math.min(top, roundRange(NDSM_RANGE_MIN * (top / NDSM_RANGE_MIN) ** p)))
+}
+/** The symmetric range slider position of a magnitude in metres. */
+export function rangeToSlider(m: number, maxM: number): number {
+  const top = Math.max(NDSM_RANGE_MIN, maxM)
+  const v = Math.max(NDSM_RANGE_MIN, Math.min(top, m || 0))
+  if (top <= NDSM_RANGE_MIN) return 0
+  return (Math.log(v / NDSM_RANGE_MIN) / Math.log(top / NDSM_RANGE_MIN)) * NDSM_RANGE_SLIDER_STEPS
+}
+
 /** The mode's look, and the Reset button's: a diverging ramp, blue lower and
  *  red higher, symmetric around 0, ±25 m, 0 itself transparent. Always the
  *  start, for a DSM minus a DTM as for two dates: the difference can turn up

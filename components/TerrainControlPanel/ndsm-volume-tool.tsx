@@ -1,14 +1,14 @@
 import type React from "react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { atom, useAtom, useAtomValue } from "jotai"
-import { Copy, Loader2, Pentagon, RefreshCw, X } from "lucide-react"
+import { Loader2, Pentagon, RefreshCw, X } from "lucide-react"
 import type { TerraDraw } from "terra-draw"
 import type { MapRef } from "react-map-gl/maplibre"
 import { Button } from "@/components/ui/button"
 import { Tip } from "@/components/ui/tooltip"
 import { pushToast } from "@/components/ui/toast"
 import { activeDrawModeAtom, drawingFeaturesAtom } from "./TerraDrawSystem"
-import { formatVolumeReport, measureChangeVolume, type LngLat, type VolumeOperand, type VolumeResult } from "@/lib/ndsm-volume"
+import { formatAmount, formatArea, formatVolume, measureChangeVolume, type LngLat, type VolumeOperand, type VolumeResult } from "@/lib/ndsm-volume"
 
 type Measured = VolumeResult & { z: number; tiles: number; pixelM: number }
 
@@ -21,12 +21,6 @@ const volumeResultAtom = atom<Measured | null>(null)
 /** The polygon is read one level coarser at a time until it fits in this
  *  many tiles (lib/ndsm-volume.ts tilesForPolygon). */
 const MAX_TILES = 64
-
-const num = (v: number, digits?: number) => {
-  const abs = Math.abs(v)
-  const d = digits ?? (abs >= 100 ? 0 : abs >= 10 ? 1 : 2)
-  return v.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: 0 })
-}
 
 /**
  * Measure change volume: the user draws a polygon (the app's terra-draw), and
@@ -43,9 +37,7 @@ export const NdsmVolumeTool: React.FC<{
   subtrahend: VolumeOperand | null
   offsetM: number
   deadbandM: number
-  /** "DSM − DTM": the report's first line. */
-  formula: string
-}> = ({ draw, mapRef, minuend, subtrahend, offsetM, deadbandM, formula }) => {
+}> = ({ draw, mapRef, minuend, subtrahend, offsetM, deadbandM }) => {
   const [polygonId, setPolygonId] = useAtom(volumePolygonIdAtom)
   const [result, setResult] = useAtom(volumeResultAtom)
   const [activeDrawMode, setActiveDrawMode] = useAtom(activeDrawModeAtom)
@@ -111,9 +103,9 @@ export const NdsmVolumeTool: React.FC<{
       setDrawing(false)
       setPolygonId(String(id))
       try {
-        // Outline only (TerraDrawSystem's styles), so the difference shows
-        // through; named for the Drawings list.
-        draw.updateFeatureProperties(id, { outlineOnly: true, name: "Change volume" })
+        // Named for the Drawings list; drawn half transparent like every
+        // area (TerraDrawSystem's styles), so the difference shows through.
+        draw.updateFeatureProperties(id, { name: "Change volume" })
         draw.setMode("select"); setActiveDrawMode("select")
       } catch { /* stopped */ }
     }
@@ -136,24 +128,13 @@ export const NdsmVolumeTool: React.FC<{
     setDrawing(false)
   }
 
-  const copy = async () => {
-    if (!result) return
-    const text = formatVolumeReport(result, { z: result.z, pixelM: result.pixelM, formula, offsetM, deadbandM })
-    try {
-      await navigator.clipboard.writeText(text)
-      pushToast({ key: "ndsm-volume", title: "Change volume copied" })
-    } catch {
-      pushToast({ key: "ndsm-volume", tone: "alert", title: "Could not copy to the clipboard", body: text, duration: 20000 })
-    }
-  }
-
   const rows: [string, string, string?][] = result ? [
-    ["Cut", `${num(result.cutM3)} m³`, "Volume of negative change: where the first source is lower than the subtracted one"],
-    ["Fill", `${num(result.fillM3)} m³`, "Volume of positive change: where the first source is higher"],
-    ["Net", `${result.netM3 > 0 ? "+" : ""}${num(result.netM3)} m³`, "Fill minus cut"],
-    ["Area", `${num(result.areaM2)} m²`, "Ground area of the polygon (pixels whose centers are inside it)"],
-    ["With data", `${num(result.coverage * 100, 1)} %`, "Share of the area where both sources have a value; pixels without one are left out of every figure"],
-    ["Mean change", Number.isFinite(result.meanM) ? `${result.meanM > 0 ? "+" : ""}${num(result.meanM)} m` : "n/a", "Net volume over the area with data"],
+    ["Cut", formatVolume(result.cutM3), "Volume of negative change: where the first source is lower than the subtracted one"],
+    ["Fill", formatVolume(result.fillM3), "Volume of positive change: where the first source is higher"],
+    ["Net", `${result.netM3 > 0 ? "+" : ""}${formatVolume(result.netM3)}`, "Fill minus cut"],
+    ["Area", formatArea(result.areaM2), "Ground area of the polygon (pixels whose centers are inside it)"],
+    ["With data", `${(result.coverage * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })} %`, "Share of the area where both sources have a value; pixels without one are left out of every figure"],
+    ["Mean change", Number.isFinite(result.meanM) ? `${result.meanM > 0 ? "+" : ""}${formatAmount(result.meanM)} m` : "n/a", "Net volume over the area with data"],
   ] : []
 
   return (
@@ -174,9 +155,6 @@ export const NdsmVolumeTool: React.FC<{
           <Tip content="Measure again (at the current zoom)"><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Measure again" disabled={busy || !rings} onClick={() => rings && void compute(rings)}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
           </Button></Tip>
-          <Tip content="Copy the result as text"><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Copy the result" disabled={!result} onClick={() => void copy()}>
-            <Copy className="h-3.5 w-3.5" />
-          </Button></Tip>
           <Tip content="Remove the polygon and the result"><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Clear the volume measurement" onClick={removePolygon}>
             <X className="h-3.5 w-3.5" />
           </Button></Tip>
@@ -194,9 +172,6 @@ export const NdsmVolumeTool: React.FC<{
               </div>
             ))}
           </dl>
-          <p className="text-[11px] text-muted-foreground break-words">
-            {formula}{offsetM ? `, offset ${offsetM > 0 ? "+" : ""}${offsetM} m` : ""}{deadbandM ? `, changes under ${deadbandM} m counted as none` : ""}. Read at zoom {result.z} ({result.pixelM >= 10 ? Math.round(result.pixelM) : result.pixelM.toFixed(2)} m pixels, {result.tiles} tile{result.tiles === 1 ? "" : "s"}); zoom in and measure again for finer pixels.
-          </p>
         </div>
       )}
     </div>
