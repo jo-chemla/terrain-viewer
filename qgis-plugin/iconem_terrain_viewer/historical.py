@@ -23,13 +23,21 @@ the providers' own XYZ addresses, read by QGIS under every backend.
          "startMs"?, "endMs"?}
 
 Every request goes through `fetch(url) -> bytes` (urllib by default), called
-from worker threads, never from the UI thread. A key (Planet's) is never
-put in a message: scrub() takes it out of anything shown."""
+from worker threads, never from the UI thread. A listing the panel no longer
+wants (the map moved, a source unticked, the panel closed) is stopped with
+its Abort (0.12.4): the requests it has in flight are cut, their sockets
+shut, so they do not hold Esri's metadata service for the next listing. A
+key (Planet's) is never put in a message: scrub() takes it out of anything
+shown."""
 import hashlib
+import http.client
+import inspect
 import json
 import math
 import os
 import re
+import socket
+import _socket as _socket_c
 import threading
 import time
 import urllib.request
@@ -46,7 +54,18 @@ WAYBACK_SERVICE = "https://wayback.maptiles.arcgis.com/arcgis/rest/services/Worl
 WAYBACK_MAXZOOM = 19
 # The walk starts this many chains across the catalog (lib/wayback.ts).
 WALK_CHAINS = 8
+# Esri's metadata service is slow and uneven: measured 2026-11-30 on twelve
+# releases at a fresh place each time, a query took 18 to 58 s (median),
+# whether one or six were open at once; twelve queries took 575 s one at a
+# time, 96 s four at a time, 70 s six at a time, 96 s eight at a time (the
+# queries slowed down, median 49 s). Six at a time, then, but shared by
+# every listing: up to 0.12.3 each listing had its own six, and a listing
+# replaced (a pan) kept its queries going beside the new one's.
 META_WORKERS = 6
+_meta_slots = threading.BoundedSemaphore(META_WORKERS)
+# A metadata query given up after this long (the app's 60 s): the service
+# does answer past 40 s on a bad day, and an answer cut there was asked again.
+META_TIMEOUT = 60
 # The metadata layers: one per level, 23 (layer 0) down to 10 (layer 13).
 META_MAX_LEVEL, META_MIN_LEVEL = 23, 10
 # Wayback's capture dates are read at the map's centre from this zoom on (the
@@ -147,10 +166,123 @@ def unavailable(sid, keys=None, service=None):
     return None
 
 
-def fetch_url(url, timeout=40):
+class Cancelled(HistoricalError):
+    """A request cut, or not made, because its listing was aborted."""
+
+
+class Abort:
+    """The stop of one listing: `abort()` sets it and shuts the sockets of
+    its requests in flight (fetch_url with `abort=`), so a request waiting
+    on a slow server ends at once instead of at its timeout. Called, it
+    says whether it was aborted (a `cancelled` callable)."""
+
+    def __init__(self):
+        self.aborted = False
+        self._lock = threading.Lock()
+        self._conns = set()
+
+    def __call__(self):
+        return self.aborted
+
+    def add(self, conn):
+        with self._lock:
+            if self.aborted:
+                raise Cancelled("cancelled")
+            self._conns.add(conn)
+
+    def discard(self, conn):
+        with self._lock:
+            self._conns.discard(conn)
+
+    def abort(self):
+        with self._lock:
+            self.aborted = True
+            conns, self._conns = list(self._conns), set()
+        for c in conns:
+            sock = getattr(c, "sock", None)
+            if sock is None:
+                continue
+            try:
+                sock.shutdown(socket.SHUT_RDWR)  # POSIX: the thread blocked on it wakes with an error
+            except OSError:
+                pass
+            if os.name == "nt":
+                # Windows: a shutdown does not wake a blocked recv, closing
+                # the handle does. The C-level close: socket.close() waits
+                # for the response's file object, which holds it.
+                try:
+                    _socket_c.socket.close(sock)
+                except OSError:
+                    pass
+
+
+def _opener(abort):
+    """urllib's opener with connections that register with an Abort (the
+    redirects, proxies and TLS of urlopen kept)."""
+    def watched(base):
+        class Conn(base):
+            def connect(self):
+                abort.add(self)
+                super().connect()
+
+            def close(self):
+                abort.discard(self)
+                super().close()
+        return Conn
+
+    class Http(urllib.request.HTTPHandler):
+        def http_open(self, req):
+            return self.do_open(watched(http.client.HTTPConnection), req)
+
+    class Https(urllib.request.HTTPSHandler):
+        def https_open(self, req):
+            kw = {"context": getattr(self, "_context", None)}
+            if hasattr(self, "_check_hostname"):  # Python before 3.12
+                kw["check_hostname"] = self._check_hostname
+            return self.do_open(watched(http.client.HTTPSConnection), req, **kw)
+    return urllib.request.build_opener(Http, Https)
+
+
+def fetch_url(url, timeout=40, abort=None):
+    """The bytes at an address. With `abort` (an Abort) the request is cut
+    when it is aborted, and Cancelled raised."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+    if abort is None:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read()
+    if abort.aborted:
+        raise Cancelled("cancelled")
+    try:
+        with _opener(abort).open(req, timeout=timeout) as r:
+            return r.read()
+    except Exception as e:  # noqa: BLE001 - a socket shut by abort() fails in several ways
+        if abort.aborted:
+            raise Cancelled("cancelled") from e
+        raise
+
+
+def abortable(fetch, abort):
+    """`fetch` bound to an Abort: fetch_url's requests are cut by it; any
+    other fetch (the tests') is only kept from starting once aborted."""
+    if fetch is fetch_url:
+        return lambda url, timeout=40: fetch_url(url, timeout, abort)
+
+    timed = _takes_timeout(fetch)
+
+    def guarded(url, timeout=40):
+        if abort.aborted:
+            raise Cancelled("cancelled")
+        return fetch(url, timeout) if timed else fetch(url)
+    return guarded
+
+
+def _takes_timeout(fetch):
+    """Whether a fetch takes a timeout after the address (fetch_url does; a
+    fetch(url) of the tests does not)."""
+    try:
+        return len(inspect.signature(fetch).parameters) > 1
+    except (TypeError, ValueError):
+        return False
 
 
 def utc_ms(year, month=1, day=1):
@@ -451,11 +583,19 @@ def wayback_meta_url(item, lat, lng, level):
     return f"{item['metadataLayerUrl']}/{layer}/query?{query}"
 
 
-def wayback_meta(item, lat, lng, zoom, fetch=fetch_url):
+def _meta_fetch(fetch, url):
+    """A metadata query in one of the places every listing shares, with the
+    longer timeout when the fetch takes one."""
+    with _meta_slots:
+        return fetch(url, META_TIMEOUT) if _takes_timeout(fetch) else fetch(url)
+
+
+def wayback_meta(item, lat, lng, zoom, fetch=fetch_url, cancelled=None):
     """What a release shows at a point: {"dateMs", "provider", "source",
     "resolution"}, or None. The metadata layers have holes (a record with no
     date at one level, a dated one a level finer): up to three finer levels
-    are asked, as the app does."""
+    are asked, as the app does. Once `cancelled()`, no further level is
+    asked (Cancelled raised)."""
     best = None
     levels = []
     for up in range(4):
@@ -463,7 +603,9 @@ def wayback_meta(item, lat, lng, zoom, fetch=fetch_url):
         if lv not in levels:
             levels.append(lv)
     for lv in levels:
-        j = json.loads(fetch(wayback_meta_url(item, lat, lng, lv)).decode("utf-8"))
+        if cancelled is not None and cancelled():
+            raise Cancelled("cancelled")
+        j = json.loads(_meta_fetch(fetch, wayback_meta_url(item, lat, lng, lv)).decode("utf-8"))
         if j.get("error"):
             raise HistoricalError(str(j["error"].get("message") or j["error"]))
         feature = (j.get("features") or [None])[0]
@@ -567,9 +709,11 @@ def list_wayback(lat, lng, zoom, fetch=fetch_url, report=None, cancelled=None, t
             if stop():
                 return
             try:
-                meta = wayback_meta(item, qlat, qlng, level, fetch)
+                meta = wayback_meta(item, qlat, qlng, level, fetch, stop)
                 answered = True
                 break
+            except Cancelled:
+                return
             except Exception:  # noqa: BLE001 - twice: the release stands at its release date
                 continue
         with lock:
@@ -626,6 +770,8 @@ def list_ge(lat, lng, zoom, service, fetch=fetch_url):
     service = service.rstrip("/")
     try:
         data = fetch(ge_dates_url(service, lat, lng, ge_level(zoom)))
+    except Cancelled:
+        raise
     except Exception as e:  # noqa: BLE001 - said in the panel
         code = getattr(e, "code", None)
         if code == 404:

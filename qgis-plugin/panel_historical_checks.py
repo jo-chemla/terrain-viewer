@@ -5,7 +5,8 @@
 # controller's step, the notices (the map moved, the view too wide), the
 # dates kept between sessions, Planet, NASA HLS, Google Earth through a tile
 # service, the second toolbar button, and a QGIS layer's symbology playing no
-# part in the elevation read. 0.12.3: several sources ticked at once. No network.
+# part in the elevation read. 0.12.3: several sources ticked at once. 0.12.4: a source
+# unticked mid-listing, listings stopped and their requests cut, the axis zoomed. No network.
 from urllib.parse import unquote as _unquote  # noqa: E402
 from qgis.PyQt.QtWidgets import QMainWindow, QDockWidget, QAction  # noqa: E402
 from qgis.gui import QgsMapCanvas as _Canvas  # noqa: E402
@@ -553,6 +554,165 @@ hp.fetch = recorded_fetch
 hp.choose(["wayback"])
 settle()
 check(len(hp.layers()) == 9 and all(k.startswith("wayback:") for k in hp.layers()) and not missed, "Esri Wayback again: its nine dates")
+
+# -- 0.12.4: a source unticked while another's dates are still listed --------------------
+# The bug of 0.12.3: Esri Wayback and Google Earth ticked, Google Earth
+# unticked while Esri's listing was still running (slow, as Esri's metadata
+# service is): Google Earth's dates stayed on the axis and in the list until
+# Esri's first dates answered, minutes later.
+import socket as _socket  # noqa: E402
+import threading as _threading  # noqa: E402
+import time as _time  # noqa: E402
+from qgis.PyQt.QtCore import QPoint as _QPoint, QPointF  # noqa: E402
+from qgis.PyQt.QtCore import QEvent  # noqa: E402
+from qgis.PyQt.QtGui import QWheelEvent as _QWheelEvent, QMouseEvent as _QMouseEvent  # noqa: E402
+from qgis.PyQt.QtTest import QTest as _QTest  # noqa: E402
+
+gate = _threading.Event()
+slow_asked = []
+
+
+def slow_fetch(url):
+    """Esri's answers held until the gate opens; Google Earth's at once."""
+    if url.startswith("http://tiles.test"):
+        return ge_fetch(url)
+    slow_asked.append(url)
+    gate.wait(30)
+    return recorded_fetch(url)
+
+
+dock.base = ge["service"]
+dock.connected = "remote"
+spin(80)
+historical.reset_cache()
+hp.fetch = both_fetch
+hp.target_ms, hp.target_sid = None, None
+hp.choose(["wayback", "ge-historical"])
+settle()
+check(len(hp.ticks) == 9 + len(gt) and {t["sid"] for t in hp.ticks} == {"wayback", "ge-historical"},
+      "Esri Wayback and Google Earth ticked: both listed")
+historical.reset_cache()  # Esri's dates to be listed again (the session's lists forgotten)
+hp.fetch = slow_fetch
+hp.source_item("ge-historical").setCheckState(Qt.CheckState.Unchecked)
+spin(60)
+check(hp.job is not None and hp.checked() == ["wayback"] and len(hp.ticks) == 9 and all(t["sid"] == "wayback" for t in hp.ticks)
+      and all(k.startswith("wayback:") for k in hp.layers()) and hp.dates.count() == 9 and len(hp.strip.ticks) == 9
+      and not any("Google" in hp.dates.item(i).text() for i in range(hp.dates.count())),
+      f"Google Earth unticked while Esri's dates are being listed again: its {len(gt)} dates and layers gone at once, "
+      "Esri's still shown until its listing answers")
+# The listing answers; nothing of Google Earth comes back.
+gate.set()
+check(settle() and len(hp.ticks) == 9 and all(t["sid"] == "wayback" for t in hp.ticks)
+      and all(k.startswith("wayback:") for k in hp.layers()) and "Google" not in hp.status.text(),
+      f"Esri's listing done: its nine dates, nothing of Google Earth ({hp.status.text()[:60]})")
+# A listing for another place than the one now asked: dropped, never shown.
+gate.clear()
+historical.reset_cache()
+hp.refresh(force=True)
+stale = hp.job
+hp.listed_key = "another place"
+spin(500)
+gate.set()
+check(stale is not None and stale.cancel and hp.job is None and len(hp.ticks) == 9,
+      "a listing of a place the panel no longer asks for: stopped and dropped, its answers never shown")
+hp.fetch = recorded_fetch
+hp.listed_key = None
+hp.refresh()
+settle()
+
+# Requests cut: a server that never answers, the listing's Abort set.
+srv = _socket.socket()
+srv.bind(("127.0.0.1", 0))
+srv.listen(4)
+res = {}
+
+
+def hang():
+    t0 = _time.time()
+    try:
+        historical.fetch_url(f"http://127.0.0.1:{srv.getsockname()[1]}/dates", 30, ab)
+        res["r"] = "answered"
+    except historical.Cancelled:
+        res["r"] = "cancelled"
+    except Exception as e:  # noqa: BLE001
+        res["r"] = repr(e)
+    res["s"] = _time.time() - t0
+
+
+ab = historical.Abort()
+th = _threading.Thread(target=hang)
+th.start()
+_time.sleep(0.5)
+ab.abort()
+th.join(10)
+srv.close()
+check(res.get("r") == "cancelled" and res["s"] < 3,
+      f"a request in flight cut by its listing's Abort: it ends at once ({res.get('s', 0):.2f} s), not at its 30 s timeout ({res.get('r')})")
+calls = []
+guarded = historical.abortable(lambda url: calls.append(url) or b"{}", ab)
+try:
+    guarded("http://x")
+    cut = False
+except historical.Cancelled:
+    cut = True
+check(cut and not calls and historical.META_WORKERS == 6 and historical.META_TIMEOUT == 60,
+      "once aborted no request starts; Esri's metadata queries share six places, cut at 60 s")
+dock.connected = None
+dock.base = None
+spin(80)
+
+# -- 0.12.4: the axis zooms ------------------------------------------------------------
+st = hp.strip
+hp.strip.setFixedWidth(300)  # the panel's layout leaves it there
+spin(100)
+
+
+def wheel(x, dy, mods=Qt.KeyboardModifier.NoModifier):
+    QgsApplication.sendEvent(st, _QWheelEvent(QPointF(x, 13), QPointF(st.mapToGlobal(_QPoint(int(x), 13))), _QPoint(0, 0),
+                                              _QPoint(0, dy), Qt.MouseButton.NoButton, mods, Qt.ScrollPhase.NoScrollPhase, False))
+
+
+full = st.span()
+check(not st.is_zoomed() and st.beyond() == (0, 0) and hp.all_dates_btn.isHidden(), "the axis shows every date at first")
+wheel(150, 120, Qt.KeyboardModifier.ShiftModifier)
+check(not st.is_zoomed(), "the wheel with Shift held is the panel's (it scrolls), the axis is not zoomed")
+x_new = st.x_of(hp.ticks[-1]["dateMs"])
+wheel(x_new, 3 * 120)
+lo, hi = st.span()
+check(st.is_zoomed() and hi - lo < (full[1] - full[0]) * 0.6 and abs(st.x_of(hp.ticks[-1]["dateMs"]) - x_new) < 1.5
+      and st.beyond()[0] > 0 and st.beyond()[1] == 0 and not hp.all_dates_btn.isHidden(),
+      f"the wheel over the axis zooms around the pointer: the newest date stays under it, {st.beyond()[0]} older dates beyond "
+      f"the left end, the All dates button shown ({(hi - lo) / (full[1] - full[0]):.2f} of the range, "
+      f"{st.x_of(hp.ticks[-1]['dateMs']) - x_new:.1f} px, button hidden: {hp.all_dates_btn.isHidden()})")
+st.repaint()  # the chevrons and their counts drawn (Qt 5 and Qt 6)
+before = st.beyond()[0]
+index_before = hp.index
+_QTest.mouseClick(st, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _QPoint(6, 30))
+check(st.beyond()[0] < before and hp.index == index_before,
+      f"a click on the left end's \"‹ {before}\" pans to the older dates ({st.beyond()[0]} left beyond it), no date picked")
+hp.pick(len(hp.ticks) - 1)
+lo, hi = st.span()
+check(lo <= hp.ticks[-1]["dateMs"] <= hi, "a date picked elsewhere (the list, the arrows): the axis moves to show it")
+lo0 = st.span()[0]
+_QTest.mousePress(st, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _QPoint(150, 13))
+for _x in (190, 220):  # sent: Qt 5's QTest.mouseMove moves the cursor, which an offscreen platform never reports
+    QgsApplication.sendEvent(st, _QMouseEvent(QEvent.Type.MouseMove, QPointF(_x, 13), QPointF(st.mapToGlobal(_QPoint(_x, 13))),
+                                              Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+_QTest.mouseRelease(st, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _QPoint(220, 13))
+check(st.span()[0] < lo0 and hp.index == len(hp.ticks) - 1, "a drag pans the zoomed axis (to older dates), no date picked")
+for _ in range(10):
+    wheel(150, 20 * 120)
+check(st.is_zoomed() and st.span()[1] - st.span()[0] >= st.MIN_SPAN_MS - 1, "zoomed in to three weeks at most")
+wheel(150, -40 * 120)
+check(not st.is_zoomed() and hp.all_dates_btn.isHidden(), "the wheel the other way: back to every date, the button hidden")
+wheel(150, 2 * 120)
+hp.all_dates_btn.click()
+check(not st.is_zoomed(), "the All dates button: every date again")
+wheel(150, 2 * 120)
+_QTest.mouseDClick(st, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _QPoint(150, 13))
+check(not st.is_zoomed(), "a double-click on the axis: every date again")
+st.setMinimumWidth(0)
+st.setMaximumWidth(16777215)
 _Settings().remove("terrain_viewer/historicalSources")
 
 # -- a second toolbar button, straight to the Historical mode ---------------------------
