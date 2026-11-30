@@ -1,18 +1,50 @@
 ---
 title: Slide decks
 icon: Presentation
-description: Five presentations of Terrain Viewer, live with a presenter view, and as PDFs, built from the open-slide decks in the repository
+description: Five presentations of Terrain Viewer, live in the page, with a presenter view, and as PDFs, built from the open-slide decks in the repository
 ---
 
-import { SlideDecksTable, SlideDecksPdfs, SlidesLink } from "@/components/slide-decks";
+import { SlideDecksTable, SlideDecksPdfs, SlideDeckEmbed, SlidesLink } from "@/components/slide-decks";
 
 Five decks, written as React pages with [open-slide](https://open-slide.dev) in the repository's `slides/` workspace. The docs deploy publishes them live, with their transitions, speaker notes and presenter view (<SlidesLink>all decks</SlidesLink>), and as PDFs, below and on the [slide decks release](https://github.com/Iconem/terrain-viewer/releases/tag/slides-2026-10-05). Light docs: ideas, bullets, screenshots, the numbers.
 
 <SlideDecksTable />
 
+Each deck is also live below, in the page, as open-slide shows it: the pages down the side, the current one large, and **Present** at the top to play it full screen. Click a deck to give it the keys, then the arrows move through it. A deck loads only when you scroll near it.
+
+## Terrain Viewer
+
+What it is, the sources, the visualization modes, split and compare, export.
+
+<SlideDeckEmbed id="terrain-viewer" />
+
+## Historical imagery
+
+The timeline, the providers, the catalogs (open data after a disaster, national archives, old maps), coverage.
+
+<SlideDeckEmbed id="historical" />
+
+## Tools
+
+Elevation picker and profiles, plane slicer, drawing, georeferencer, sun shadows, iso-lines, bookmarks.
+
+<SlideDeckEmbed id="tools" />
+
+## Research themes
+
+Landscape archaeology and earth processes: what the modes show and the papers behind them, cited on each slide with a references page.
+
+<SlideDeckEmbed id="research" />
+
+## Under the hood
+
+The equations, the client-side tile protocols, the registry, what runs where.
+
+<SlideDeckEmbed id="under-the-hood" />
+
 ## Presenting
 
-Open a deck, then **F** for full screen and **P** for the presenter window: the current slide, the next one, the speaker notes, a timer and a page jump, kept in step with the audience window (both in the same browser). Arrows, Space or Page Down move on; **O** shows every page, **B** and **W** blank the screen, **L** is a laser pointer, **?** lists the keys. The PDF, PowerPoint and HTML exports are in the deck's toolbar too.
+Open a deck (in the page above, or alone), then **F** for full screen and **P** for the presenter window: the current slide, the next one, the speaker notes, a timer and a page jump, kept in step with the audience window (both in the same browser). Arrows, Space or Page Down move on; **O** shows every page, **B** and **W** blank the screen, **L** is a laser pointer, **?** lists the keys. The PDF, PowerPoint and HTML exports are in the deck's toolbar too.
 
 The online decks are read-only: the inspector, its comments and the inline text edits write back to the slide sources, so they only run with `pnpm slides` on a checkout.
 
