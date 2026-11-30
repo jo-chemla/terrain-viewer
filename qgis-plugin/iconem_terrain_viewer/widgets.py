@@ -2,9 +2,10 @@
 direction pad, selects with ramp and matcap previews, a foldable section and
 radio buttons in a row. Qt 5 and Qt 6 alike (qgis.PyQt, scoped enums)."""
 import math
+from datetime import datetime, timedelta
 
 from qgis.PyQt.QtCore import Qt, QPointF, QRectF, QSize, QObject, QEvent, pyqtSignal
-from qgis.PyQt.QtGui import QColor, QPainter, QPen, QBrush, QPalette
+from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen, QBrush, QPalette
 from qgis.PyQt.QtWidgets import (
     QWidget, QHBoxLayout, QVBoxLayout, QSlider, QDoubleSpinBox, QSpinBox, QComboBox, QToolButton, QButtonGroup,
     QSizePolicy, QFrame, QRadioButton, QLabel,
@@ -427,19 +428,35 @@ class ModeSwitch(QWidget):
 
 class TickStrip(QWidget):
     """Dates as ticks on a time axis, each at its place in time (the app's
-    timeline track): the current one as a handle, a year under each end. A
-    click picks the nearest tick, `picked(index)`; hovering names it.
-    `set_ticks([(ms, label, sure)], current)`: a tick that is not `sure`
-    (a release date standing in for a capture date) is drawn lighter. A
-    fourth item, a color ("#rrggbb"), draws the tick in its source's color
-    (several sources on one axis, as the app's timeline)."""
+    timeline track): the current one as a handle, the dates of its two ends
+    under it. A click picks the nearest tick, `picked(index)`; hovering
+    names it. `set_ticks([(ms, label, sure)], current)`: a tick that is not
+    `sure` (a release date standing in for a capture date) is drawn
+    lighter. A fourth item, a color ("#rrggbb"), draws the tick in its
+    source's color (several sources on one axis, as the app's timeline).
+
+    Zoom (0.12.4): the mouse wheel over the axis, with no modifier key,
+    narrows or widens the dates shown around the pointer; a drag pans them;
+    a double-click shows them all again. Zoomed, each end that has dates
+    beyond it shows a chevron and their count, "‹ 3" and "5 ›": a click on
+    it pans that way. The wheel with Shift, Ctrl or Alt held is left to the
+    panel, which scrolls (the axis sits in the panel's scroll area); with
+    no modifier it is the axis's, even at the full range."""
 
     picked = pyqtSignal(int)
+    zoomed = pyqtSignal(bool)  # whether a part of the dates is shown
     PAD = 9
+    Y = 13.0  # the axis's line
+    MIN_SPAN_MS = 86400000.0 * 21  # zoomed in to three weeks at most
+    DRAG_PX = 4  # a press that moves further is a pan, not a pick
+    MORE_W = 30  # the width of an end's "‹ 3"
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.ticks, self.current = [], -1
+        self.view = None  # (first, last) ms shown when zoomed; None: every date
+        self._press = None  # (x, the view at the press, the end pressed: -1, 1 or 0)
+        self._dragged = False
         self.setMinimumHeight(38)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setMouseTracking(True)
@@ -450,37 +467,218 @@ class TickStrip(QWidget):
 
     def set_ticks(self, ticks, current=-1):
         self.ticks, self.current = list(ticks), current
+        was = self.view is not None
+        self.view = self.clamp(*self.view) if self.view is not None and self.ticks else None
+        self._follow()
+        if was and self.view is None:
+            self.zoomed.emit(False)
         self.update()
 
     def set_current(self, index):
         self.current = index
+        self._follow()
         self.update()
 
-    def span(self):
-        """(first, last) of the axis in milliseconds, a little past the
+    def _follow(self):
+        """Zoomed, the current date kept in view: the view moves to centre it
+        (a date picked in the list, the arrows, the Temporal Controller)."""
+        if self.view is None or not 0 <= self.current < len(self.ticks):
+            return
+        ms = self.ticks[self.current][0]
+        lo, hi = self.view
+        if not lo <= ms <= hi:
+            w = hi - lo
+            self.view = self.clamp(ms - w / 2, ms + w / 2)
+
+    # -- the range shown ---------------------------------------------------------
+    def full_span(self):
+        """(first, last) of every date in milliseconds, a little past the
         oldest and the newest tick so neither sits on the edge."""
         ms = [t[0] for t in self.ticks]
         lo, hi = min(ms), max(ms)
         pad = max((hi - lo) * 0.04, 86400000.0 * 30)
         return lo - pad, hi + pad
 
+    def span(self):
+        """(first, last) of the axis as shown: the zoomed range, or all."""
+        return self.view if self.view is not None else self.full_span()
+
+    def is_zoomed(self):
+        return self.view is not None
+
+    def clamp(self, lo, hi):
+        """A range kept within every date and no narrower than
+        MIN_SPAN_MS; None when it holds them all (not zoomed)."""
+        if not self.ticks:
+            return None
+        flo, fhi = self.full_span()
+        w = max(hi - lo, min(self.MIN_SPAN_MS, fhi - flo))
+        if w >= fhi - flo:
+            return None
+        mid = (lo + hi) / 2
+        lo, hi = mid - w / 2, mid + w / 2
+        if lo < flo:
+            lo, hi = flo, flo + w
+        if hi > fhi:
+            lo, hi = fhi - w, fhi
+        return lo, hi
+
+    def set_view(self, view):
+        """The range shown, clamped (None: every date)."""
+        was = self.view is not None
+        self.view = self.clamp(*view) if view is not None else None
+        if was != (self.view is not None):
+            self.zoomed.emit(self.view is not None)
+        self.update()
+
+    def width_px(self):
+        return max(1, self.width() - 2 * self.PAD)
+
     def x_of(self, ms):
         lo, hi = self.span()
-        return self.PAD + (ms - lo) / (hi - lo) * max(1, self.width() - 2 * self.PAD)
+        return self.PAD + (ms - lo) / (hi - lo) * self.width_px()
+
+    def ms_of(self, x):
+        lo, hi = self.span()
+        return lo + (x - self.PAD) / self.width_px() * (hi - lo)
+
+    def zoom_at(self, x, factor):
+        """The range shown narrowed (factor < 1) or widened around the date
+        under `x`, which stays under it."""
+        if not self.ticks:
+            return
+        at = self.ms_of(x)
+        lo, hi = self.span()
+        if factor < 1 and hi - lo <= self.MIN_SPAN_MS:
+            return
+        self.set_view((at - (at - lo) * factor, at + (hi - at) * factor))
+
+    def pan_by(self, ms):
+        if self.view is not None:
+            lo, hi = self.view
+            self.set_view((lo + ms, hi + ms))
+
+    def beyond(self):
+        """(dates before the range shown, dates after it)."""
+        if self.view is None:
+            return 0, 0
+        lo, hi = self.view
+        return sum(1 for t in self.ticks if t[0] < lo), sum(1 for t in self.ticks if t[0] > hi)
+
+    def pan_to(self, side):
+        """Zoomed, the range moved toward the dates beyond one end (-1 the
+        older, 1 the newer): most of a width, and at least far enough for
+        the nearest of them to show."""
+        if self.view is None:
+            return
+        lo, hi = self.view
+        w = hi - lo
+        if side < 0:
+            out = [t[0] for t in self.ticks if t[0] < lo]
+            if out:
+                self.pan_by(-max(w * 0.8, lo - max(out) + w * 0.1))
+        else:
+            out = [t[0] for t in self.ticks if t[0] > hi]
+            if out:
+                self.pan_by(max(w * 0.8, min(out) - hi + w * 0.1))
+
+    def more_rect(self, side):
+        """Where an end's "‹ 3" is drawn and clicked: under the axis's end."""
+        top = self.Y + 8
+        if side < 0:
+            return QRectF(0, top, self.MORE_W, self.height() - top)
+        return QRectF(self.width() - self.MORE_W, top, self.MORE_W, self.height() - top)
+
+    def end_at(self, x, y):
+        """-1 or 1 when (x, y) is on an end's "‹ 3" that has dates, else 0."""
+        before, after = self.beyond()
+        for side, n in ((-1, before), (1, after)):
+            if n and self.more_rect(side).contains(QPointF(x, y)):
+                return side
+        return 0
 
     def index_at(self, x):
+        """The tick shown nearest x, or -1."""
         if not self.ticks:
             return -1
-        return min(range(len(self.ticks)), key=lambda i: abs(self.x_of(self.ticks[i][0]) - x))
+        lo, hi = self.span()
+        shown = [i for i, t in enumerate(self.ticks) if lo <= t[0] <= hi]
+        if not shown:
+            return -1
+        return min(shown, key=lambda i: abs(self.x_of(self.ticks[i][0]) - x))
+
+    # -- the mouse ---------------------------------------------------------------
+    @staticmethod
+    def _xy(e):
+        if hasattr(e, "position"):
+            return e.position().x(), e.position().y()
+        return e.x(), e.y()
+
+    def wheelEvent(self, e):
+        if e.modifiers() != Qt.KeyboardModifier.NoModifier or not self.ticks:
+            e.ignore()  # the panel scrolls
+            return
+        d = e.angleDelta()
+        x, _y = self._xy(e)
+        if d.y():
+            self.zoom_at(x, 0.8 ** (d.y() / 120.0))
+        elif d.x() and self.view is not None:  # a sideways wheel or swipe pans
+            self.pan_by(-d.x() / 120.0 * (self.view[1] - self.view[0]) * 0.1)
+        e.accept()
 
     def mousePressEvent(self, e):
-        i = self.index_at(e.position().x() if hasattr(e, "position") else e.x())
+        if e.button() != Qt.MouseButton.LeftButton:
+            return
+        x, y = self._xy(e)
+        side = self.end_at(x, y)
+        self._press, self._dragged = (x, self.view, side), False
+        if side:
+            self.pan_to(side)
+
+    def mouseMoveEvent(self, e):
+        x, y = self._xy(e)
+        if self._press is not None and not self._press[2]:
+            x0, view0, _side = self._press
+            if not self._dragged and abs(x - x0) > self.DRAG_PX and view0 is not None:
+                self._dragged = True
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            if self._dragged:
+                lo, hi = view0
+                ms = (x - x0) / self.width_px() * (hi - lo)
+                self.set_view((lo - ms, hi - ms))
+            return
+        side = self.end_at(x, y)
+        if side:
+            n = self.beyond()[0 if side < 0 else 1]
+            which = "older" if side < 0 else "newer"
+            self.setToolTip(f"{n} {which} date{'s' if n != 1 else ''} beyond this end: click to pan there")
+            return
+        i = self.index_at(x)
+        hint = ("Wheel: zoom the dates; drag: pan; double-click: every date" if self.view is not None
+                else "Wheel: zoom the dates (Shift + wheel scrolls the panel)")
+        self.setToolTip((self.ticks[i][1] + "\n" if i >= 0 else "") + hint)
+
+    def mouseReleaseEvent(self, e):
+        press, dragged = self._press, self._dragged
+        self._press, self._dragged = None, False
+        if dragged:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+        if press is None or dragged or press[2]:
+            return
+        i = self.index_at(self._xy(e)[0])
         if i >= 0:
             self.picked.emit(i)
 
-    def mouseMoveEvent(self, e):
-        i = self.index_at(e.position().x() if hasattr(e, "position") else e.x())
-        self.setToolTip(self.ticks[i][1] if i >= 0 else "")
+    def mouseDoubleClickEvent(self, e):
+        if self.view is not None and not self.end_at(*self._xy(e)):
+            self.set_view(None)
+
+    # -- drawing -----------------------------------------------------------------
+    def end_label(self, ms):
+        """An end's date: its year; its month too when less than three years show."""
+        lo, hi = self.span()
+        d = datetime(1970, 1, 1) + timedelta(milliseconds=ms)
+        return f"{d.year}-{d.month:02d}" if self.view is not None and hi - lo < 86400000.0 * 365 * 3 else str(d.year)
 
     def paintEvent(self, _e):
         p = QPainter(self)
@@ -489,15 +687,16 @@ class TickStrip(QWidget):
         text, accent = pal.color(QPalette.ColorRole.WindowText), pal.color(QPalette.ColorRole.Highlight)
         faint = QColor(text)
         faint.setAlpha(90)
-        y = 13.0
+        y = self.Y
         p.setPen(QPen(faint, 1))
         p.drawLine(QPointF(self.PAD, y), QPointF(self.width() - self.PAD, y))
         if not self.ticks:
             p.end()
             return
+        lo, hi = self.span()
         light = pal.color(QPalette.ColorRole.Window).lightness() > 128
         for i, t in enumerate(self.ticks):
-            if i == self.current:
+            if i == self.current or not lo <= t[0] <= hi:
                 continue
             ms, sure = t[0], t[2]
             color = t[3] if len(t) > 3 and t[3] else None
@@ -511,23 +710,42 @@ class TickStrip(QWidget):
                 p.setPen(QPen(text if sure else faint, 1.6))
             x = self.x_of(ms)
             p.drawLine(QPointF(x, y - 6), QPointF(x, y + 6))
-        if 0 <= self.current < len(self.ticks):
+        if 0 <= self.current < len(self.ticks) and lo <= self.ticks[self.current][0] <= hi:
             x = self.x_of(self.ticks[self.current][0])
             p.setPen(QPen(accent, 2.4))
             p.drawLine(QPointF(x, y - 9), QPointF(x, y + 9))
             p.setBrush(QBrush(accent))
             p.drawEllipse(QPointF(x, y), 4.0, 4.0)
-        lo, hi = self.span()
-        p.setPen(QPen(faint, 1))
         f = p.font()
         f.setPointSizeF(max(6.0, f.pointSizeF() * 0.85))
         p.setFont(f)
-        year = lambda ms: str(1970 + int(ms // (86400000.0 * 365.2425)))  # noqa: E731
 
         def flags(f):  # an int for drawText, Qt 5 and Qt 6
             return f.value if hasattr(f, "value") else int(f)
-        left, right = QRectF(self.PAD, y + 9, 60, 14), QRectF(self.width() - self.PAD - 60, y + 9, 60, 14)
-        p.drawText(left, flags(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), year(self.ticks[0][0]))
-        if year(self.ticks[-1][0]) != year(self.ticks[0][0]):
-            p.drawText(right, flags(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop), year(self.ticks[-1][0]))
+        top, left_flag, right_flag = Qt.AlignmentFlag.AlignTop, Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignRight
+        before, after = self.beyond()
+        # The dates beyond each end, a chevron and their count in the
+        # highlight color: a click pans there.
+        if before or after:
+            bold = QFont(f)
+            bold.setBold(True)
+            p.setFont(bold)
+            p.setPen(QPen(accent, 1))
+            if before:
+                p.drawText(self.more_rect(-1), flags(left_flag | top), f"‹ {before}")
+            if after:
+                p.drawText(self.more_rect(1), flags(right_flag | top), f"{after} ›")
+            p.setFont(f)
+        p.setPen(QPen(faint, 1))
+        lpad = self.MORE_W if before else self.PAD
+        rpad = self.MORE_W if after else self.PAD
+        left = QRectF(lpad, y + 9, 70, 14)
+        right = QRectF(self.width() - rpad - 70, y + 9, 70, 14)
+        if self.view is not None:
+            a, b = self.end_label(lo), self.end_label(hi)
+        else:
+            a, b = self.end_label(self.ticks[0][0]), self.end_label(self.ticks[-1][0])
+        p.drawText(left, flags(left_flag | top), a)
+        if b != a:
+            p.drawText(right, flags(right_flag | top), b)
         p.end()

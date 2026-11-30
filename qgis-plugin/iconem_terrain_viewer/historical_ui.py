@@ -158,13 +158,26 @@ def scale_text(denominator):
 class _Job:
     """One listing running in a worker thread; the panel reads it from a timer."""
 
-    def __init__(self, key):
-        self.key = key
+    def __init__(self, key, sids=()):
+        self.key, self.sids = key, list(sids)
         self.lock = threading.Lock()
         self.ticks, self.note, self.version = [], "", 0
         self.dated, self.total = 0, 0
-        self.done, self.error, self.cancel = False, None, False
+        self.done, self.error = False, None
         self.warning = ""  # some sources listed, not all: those that failed
+        # Its stop: set, its requests in flight are cut (0.12.4; before, a
+        # listing replaced kept asking Esri until each request ended, and
+        # the next listing's queries waited behind them).
+        self.abort = historical.Abort()
+
+    @property
+    def cancel(self):
+        return self.abort.aborted
+
+    @cancel.setter
+    def cancel(self, value):
+        if value:
+            self.abort.abort()
 
     def report(self, ticks, note, dated=0, total=0):
         with self.lock:
@@ -291,8 +304,19 @@ class HistoricalPanel(QWidget):
         nav.addWidget(self.refresh_btn)
         lay.addLayout(nav)
 
+        # The axis zooms (0.12.4): the wheel over it, a drag pans, a
+        # double-click or this button shows every date again.
         self.strip = TickStrip()
         self.strip.picked.connect(self.pick)
+        self.strip.setToolTip("Wheel: zoom the dates (Shift + wheel scrolls the panel)")
+        self.all_dates_btn = QToolButton()
+        self.all_dates_btn.setText("All dates")
+        self.all_dates_btn.setAutoRaise(True)
+        self.all_dates_btn.setToolTip("Show every date on the axis again (or double-click the axis)")
+        self.all_dates_btn.setVisible(False)
+        self.all_dates_btn.clicked.connect(lambda _c=False: self.strip.set_view(None))
+        self.strip.zoomed.connect(self.all_dates_btn.setVisible)
+        nav.insertWidget(nav.indexOf(self.refresh_btn), self.all_dates_btn)
         lay.addWidget(self.strip)
         self.dates = QListWidget()
         self.dates.setMaximumHeight(170)
@@ -367,7 +391,8 @@ class HistoricalPanel(QWidget):
         self.status.setWordWrap(True)
         lay.addWidget(self.status)
         lay.addStretch(1)
-        hand(self.prev_btn, self.next_btn, self.refresh_btn, self.follow, self.temporal_btn, self.remove_btn)
+        hand(self.prev_btn, self.next_btn, self.refresh_btn, self.follow, self.temporal_btn, self.remove_btn,
+             self.all_dates_btn)
 
         historical.set_store(os.path.join(QgsApplication.qgisSettingsDirPath(), "terrain_viewer", "wayback-dates.json"))
         self.fill_sources()
@@ -556,16 +581,21 @@ class HistoricalPanel(QWidget):
         worldwide default (the select under the list) is the way to no dates."""
         sid = item.data(Qt.ItemDataRole.UserRole)
         on = item.checkState() == Qt.CheckState.Checked
-        ticked = [i for i in self.checked() if i != sid] + ([sid] if on else [])
+        known = [x["id"] for x in historical.SOURCES]
+        ticked = [i for i in known if i in set(self.checked()) - {sid} | ({sid} if on else set())]
         if not ticked:
             self.sources.blockSignals(True)
             item.setCheckState(Qt.CheckState.Checked)
             self.sources.blockSignals(False)
             self.status.setText("One source at least: pick a worldwide default under the list for no dates")
             return
+        # Kept at once, so a second row changed before the list is rebuilt
+        # counts from this one (it used to count from the sources before,
+        # and could tick an unticked source back).
+        self._ticked = ticked
         # QGIS may emit itemChanged from inside the item's own update:
         # the list is rebuilt once the event is over.
-        QTimer.singleShot(0, lambda: self.choose(ticked))
+        QTimer.singleShot(0, lambda: self.choose(self.checked()))
 
     def basemap_changed(self):
         self.show_origin()
@@ -619,6 +649,10 @@ class HistoricalPanel(QWidget):
         shown are no longer those of the centre, listed again once it settles."""
         if not (self.active and self.per_place()):
             return
+        # A listing of a place the map has left is stopped now, its
+        # requests cut, not when the map settles.
+        if self.job is not None and self.job.key != self.key_now():
+            self.cancel_job()
         self.update_notice()
         if not self.paused and self.follow.isChecked():
             self.move_timer.start()
@@ -670,11 +704,12 @@ class HistoricalPanel(QWidget):
         self.listed_key, self.sids = key, sids
         if self.shown_sids != sids:
             self.shown_key = None
+        self.keep_ticked()
         known = {i: historical.cached(i, lat, lng, zoom, keys, service) for i in sids}
         if all(v is not None for v in known.values()):
             self.apply(historical.merge(known), True)
             return True
-        args = dict(fetch=self.fetch, keys=keys, service=service, target_ms=self.target_ms)
+        args = dict(keys=keys, service=service, target_ms=self.target_ms)
         many = len(sids) > 1
 
         def said(sid, e):
@@ -684,7 +719,7 @@ class HistoricalPanel(QWidget):
             lists, errors = {}, []
             for i in sids:
                 try:
-                    lists[i] = historical.list_dates(i, lat, lng, zoom, **args) or []
+                    lists[i] = historical.list_dates(i, lat, lng, zoom, fetch=self.fetch, **args) or []
                 except Exception as e:  # noqa: BLE001 - the network, said in the panel
                     errors.append(said(i, e))
             if not lists:
@@ -694,7 +729,8 @@ class HistoricalPanel(QWidget):
             if errors:
                 self.partly_failed("; ".join(errors))
             return True
-        job = self.job = _Job(key)
+        job = self.job = _Job(key, sids)
+        fetch = historical.abortable(self.fetch, job.abort)  # its requests cut when the job is
         self.job_seen = -1
         names = " and ".join(historical.source(i)["short"] for i in sids)
         self.status.setText(f"{names}: listing the dates here...")
@@ -715,7 +751,9 @@ class HistoricalPanel(QWidget):
                 def report(ticks, note, dated=0, total=0, i=i):
                     job.report(historical.merge(dict(lists, **{i: ticks})), note, dated, total)
                 try:
-                    ticks = historical.list_dates(i, lat, lng, zoom, report=report, cancelled=lambda: job.cancel, **args)
+                    ticks = historical.list_dates(i, lat, lng, zoom, fetch=fetch, report=report, cancelled=job.abort, **args)
+                except historical.Cancelled:
+                    return
                 except Exception as e:  # noqa: BLE001 - read by the panel's timer
                     errors.append(said(i, e))
                     continue
@@ -737,6 +775,10 @@ class HistoricalPanel(QWidget):
         job = self.job
         if job is None:
             self.poll.stop()
+            return
+        if job.key != self.listed_key or job.sids != self.sids:
+            # A listing of another place or of other sources: never shown.
+            self.cancel_job()
             return
         version, ticks, note, done, error, dated, total = job.read()
         if version == self.job_seen:
@@ -819,8 +861,11 @@ class HistoricalPanel(QWidget):
         the list, the axis, the Temporal Controller; the date shown is the
         one asked for, or the nearest."""
         # Each tick knows its source ("sid", historical.merge); a list of
-        # one source given as is (the tests, an older caller) is the source drawn's.
+        # one source given as is (the tests, an older caller) is the source
+        # drawn's. Only the sources ticked are shown, whatever answered.
         self.ticks = [t if t.get("sid") else dict(t, sid=self.sid) for t in ticks]
+        if self.sids:
+            self.ticks = [t for t in self.ticks if t["sid"] in self.sids]
         self.shown_sids = list(self.sids)
         self.shown_key = self.listed_key
         self.final = final
@@ -864,6 +909,27 @@ class HistoricalPanel(QWidget):
                 + (f" ({unsure} at their release date: the capture date did not answer)" if unsure and self.sid == "wayback" else "")
                 + (". QGIS's Temporal Controller steps through them." if self.ticks and self.nav() is not None else "")
                 + missing)
+
+    def keep_ticked(self):
+        """The dates shown cut to the sources ticked: a source unticked
+        takes its dates, its ticks and its layers away at once, while the
+        sources still ticked keep theirs until their listing answers. (Up
+        to 0.12.3 they stayed until the new listing's first dates arrived:
+        minutes when Esri Wayback was the source left.)"""
+        if not any(t.get("sid") not in self.sids for t in self.ticks):
+            return
+        self.ticks = [t for t in self.ticks if t.get("sid") in self.sids]
+        self.shown_sids = [i for i in (self.shown_sids or []) if i in self.sids]
+        if self.target_sid not in self.sids:
+            self.target_sid = None
+        self.index = self.nearest(self.target_ms)
+        self._applying = True
+        try:
+            self.sync_layers(keep_stale=True)
+            self.fill_dates()
+        finally:
+            self._applying = False
+        self.drive()
 
     def nearest(self, ms):
         """The index of the tick nearest a date; of two sources' ticks of
