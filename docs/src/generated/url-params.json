@@ -4475,6 +4475,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "profileColorBySlope",
+      "default": "false",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "titilerEndpoint",
       "default": "\"https://titiler.xyz\"",
       "note": ""
