@@ -204,6 +204,13 @@ function assertStacItem(item) {
     ["custom-ch-swisstopo-terrain3d-qm", /^quantized-mesh:\/\//],
     ["custom-global-smartmaps-gel", /^pmtiles:\/\//],
   ]) {
+    // The one Web Mercator COG read directly sits on an outside host
+    // (Heritage Watch's NextGIS): when that host does not answer, the case is
+    // skipped and said, not failed; it is not this code's fault.
+    if (id === "custom-np-bhotekoshi-dsm-rasuwagadhi") {
+      const up = await fetch("https://nextgis-web.prod.heritagewatch.ai/api/resource/2570/cog", { headers: { Range: "bytes=0-1023" }, signal: AbortSignal.timeout(10000) }).then((r) => r.ok, () => false)
+      if (!up) { console.log(`# skipped ${id}: its host does not answer`); continue }
+    }
     const how = await plan({ terrainSource: id, modes: ["hillshade"] }, new URLSearchParams())
     assert.equal(how.engine, "direct", `${id}: ${how.why}`)
     assert.match(how.dem.tiles, scheme, id)
