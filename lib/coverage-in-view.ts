@@ -52,6 +52,8 @@ export interface CoverageInViewItem {
   overlay?: string
   useAs?: "terrain" | "basemap" | "overlay"
   needsKey?: boolean
+  /** A picture of the item (an Allmaps map's IIIF thumbnail). */
+  thumb?: string
   gsdM: number
   stats: OverlapStats
 }

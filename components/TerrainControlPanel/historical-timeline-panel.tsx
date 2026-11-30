@@ -659,6 +659,15 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     let cancelled = false
     const ctrl = new AbortController()
     let timer: ReturnType<typeof setTimeout>
+    const pending: Record<string, TimelineTick[]> = {}
+    let flushTimer: ReturnType<typeof setTimeout> | undefined
+    const flush = () => {
+      flushTimer = undefined
+      if (cancelled) return
+      const batch = { ...pending }
+      for (const k of Object.keys(pending)) delete pending[k]
+      if (Object.keys(batch).length) setCatalogTicks((prev) => ({ ...prev, ...batch }))
+    }
     const run = () => {
       const map = mapRef.current?.getMap()
       if (!map) { timer = setTimeout(run, 500); return }
@@ -672,14 +681,24 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
       const bbox: [number, number, number, number] = [Math.max(-180, w), Math.max(-85, s), Math.min(180, e), Math.min(85, n)]
       for (const id of catalogsToLoad) {
         setCatalogLoading((prev) => ({ ...prev, [id]: true }))
-        loadCatalogTicks(id, bbox, ctrl.signal, windowRange)
-          .then((ticks) => { if (!cancelled) { setCatalogTicks((prev) => ({ ...prev, [id]: ticks })); setCatalogErrors((prev) => { const n = { ...prev }; delete n[id]; return n }) } })
+        // A catalog reading one record per item (Allmaps and Rumsey
+        // manifests, ArcGIS Online services) hands its ticks over as they
+        // come: the latest list per catalog, flushed at most every 100 ms so
+        // the axis does not re-render per manifest. A move aborts the loads
+        // (cleanup) and `cancelled` drops whatever the old view still sends.
+        const onPartial = (ticks: TimelineTick[]) => {
+          if (cancelled) return
+          pending[id] = ticks
+          flushTimer ??= setTimeout(flush, 100)
+        }
+        loadCatalogTicks(id, bbox, ctrl.signal, windowRange, onPartial)
+          .then((ticks) => { if (!cancelled) { delete pending[id]; setCatalogTicks((prev) => ({ ...prev, [id]: ticks })); setCatalogErrors((prev) => { const n = { ...prev }; delete n[id]; return n }) } })
           .catch((e) => { if (!cancelled && !ctrl.signal.aborted) setCatalogErrors((prev) => ({ ...prev, [id]: String(e?.message ?? e) })) })
           .finally(() => { if (!cancelled) setCatalogLoading((prev) => ({ ...prev, [id]: false })) })
       }
     }
     timer = setTimeout(run, 500)
-    return () => { cancelled = true; ctrl.abort(); clearTimeout(timer) }
+    return () => { cancelled = true; ctrl.abort(); clearTimeout(timer); clearTimeout(flushTimer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // Follow the view off: the ticks stay as they are while the map moves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -699,7 +718,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     const features = catalogItems.map((it) => {
       const b = it.bounds
       const detail = [SOURCE_CONFIG[it.source]?.label ?? it.source, it.meta?.date, it.meta?.gsd ? `${it.meta.gsd < 1 ? `${Math.round(it.meta.gsd * 100)} cm` : `${+it.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · ")
-      return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: { type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } }
+      return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, thumb: it.meta?.thumb ?? "", b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: { type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } }
     })
     setFootprints({ type: "FeatureCollection", features })
   }, [footprintsOn, catalogItems, setFootprints])

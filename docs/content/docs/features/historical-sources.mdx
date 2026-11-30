@@ -95,16 +95,19 @@ Every archive sits under its continent, then its country with the ISO alpha-3 co
 
 | Catalog | What it holds | Dates |
 |---|---|---|
-| [Allmaps](https://allmaps.org/) and [David Rumsey Map Collection](https://www.davidrumsey.com/) | Footprint-only rows: the outlines of every georeferenced map in view (see [Coverage Overlays](/features/coverage-overlays#what-is-offered)). | None in the annotations |
+| [Allmaps](https://allmaps.org/) and [David Rumsey Map Collection](https://www.davidrumsey.com/) | Footprint-only rows: the outlines of every georeferenced map in view (see [Coverage Overlays](/features/coverage-overlays#what-is-offered)), each with its IIIF thumbnail in the lists. | None in the annotations |
 | **Allmaps, dated maps in view** | The same Allmaps maps, dated by the archive's own record. A picked map is draped as an overlay by Allmaps' warped layer. | See below |
+| **David Rumsey, dated maps in view** | David Rumsey's maps in Allmaps only, dated by Rumsey's catalog, with a thumbnail; same drape. | The "Date" of the map's LUNA IIIF manifest |
 | [CORONA Atlas](https://corona.cast.uark.edu/) | The 279 georeferenced KH-4 mosaics of the CORONA Atlas of the Middle East (CAST, University of Arkansas), over the Middle East, North Africa and Central Asia, from CAST's GeoServer; the block index is baked in, as CAST's own list sends no CORS header. | 1963-1972 |
-| [Map Warper](https://mapwarper.net/) | Maps rectified by volunteers on mapwarper.net, searched with the view's bbox. | Only maps with a year in their depicted date (1400 to today) get a tick, at 1 January |
-| [Wikimaps Warper](https://warper.wmflabs.org/) | Maps from Wikimedia Commons georeferenced on warper.wmflabs.org (180 maps over Paris), same search. | Same year rule |
+| [Map Warper](https://mapwarper.net/) | Maps rectified by volunteers on mapwarper.net, searched with the view's bbox. | The depicted date a volunteer entered, else a year in the title (marked c.); at 1 January |
+| [Wikimaps Warper](https://warper.wmflabs.org/) | Maps from Wikimedia Commons georeferenced on warper.wmflabs.org (180 maps over Paris), same search. | Its maps have no depicted date: the Commons file's own date (its information template, read 50 files per call from the Commons API), else a year in the title (c.) |
 | [SLUB Kartenforum](https://kartenforum.slub-dresden.de/) | About 9,000 old maps of Germany georeferenced by the SLUB Dresden Virtuelles Kartenforum (Messtischblätter, topographic maps, city plans), searched for the view through its open search index, sized like Map Warper. | Publication year |
 | [USGS historical topo maps](https://ngmdb.usgs.gov/topoview/) | US only: every edition of every USGS topographic quad under the view's centre since 1884, from Esri's historical topo image service, each edition drawn on its own. The scans keep their white margins. | Imprint year; photorevised reprints of an older survey say so in their tooltip |
 | [Old Maps Online](https://www.oldmapsonline.org/) | Klokan's search engine over library map collections. Listed greyed: see [below](#what-can-be-added-and-what-cannot). | |
 
-**Allmaps, dated maps in view**: the Allmaps annotations carry no date of the map itself, only of the georeferencing, which is never used. The catalog reads the archive's own record: the IIIF manifest the map belongs to (BnF's "Date", Rumsey's "Pub Date", a `navDate`; one read per map in view, up to 40, cached, the earliest year named), else a year in the title when it is plainly historical (before 1950). Maps with neither get no tick.
+**Allmaps and David Rumsey, dated maps in view**: the Allmaps annotations carry no date of the map itself, only of the georeferencing, which is never used. The catalogs read the archive's own record: the IIIF manifest the map belongs to, linked from the annotation or, when it is not (David Rumsey's maps, some Gallica and CONTENTdm ones), derived from the image address (`…/luna/servlet/iiif/m/RUMSEY~…/manifest`). The date is read from the manifest's metadata and from its first canvas's, where Rumsey puts his "Date" and "Pub Date": BnF's "Date", Leiden's "Published", UvA's "Publication year", VU Amsterdam's "Jaar van uitgave", a `navDate`. The digital copy's dates are skipped ("Date de mise en ligne", "Date issued", "addeddate"). When several fields are dated, the earliest year wins. Failing a manifest date, a year in the title before 1950 is used. One read per map, cached for the session, at most 40 new ones per view, six at a time. The ticks appear on the timeline as each read lands, not after the slowest archive; moving the map aborts the reads and drops what the old view still sends. Maps with no date get no tick.
+
+**Approximate dates** read **c.** on the tick and the card: a bracketed or questioned date ("[1739?]"), "circa", a decade (BnF's "179.", Commons' "1790s"), a text naming several years ("published in 1657, depicts Paris after 1638", where the earliest is used), and every year read from a title. The card says where a date was read (hover the Date line). ArcGIS Online's years come from the title, so they are all approximate.
 
 The paper of these scanned maps can be made transparent: see [Remove paper](/features/basemaps#remove-paper).
 
@@ -135,13 +138,14 @@ The tick card and the lists show what exists. Dates are in UTC, with the time of
 | OpenAerialMap, Maxar, Vantor, NOAA (HOT STAC) | gsd | yes | collection's | item | yes |
 | Planet disaster data | often | yes | CC BY-NC | item | yes |
 | SLUB Kartenforum | scale | yes | no | yes | yes |
-| Map Warper, Wikimaps Warper | no (no scale field in the API) | year | no | yes | yes |
+| Map Warper, Wikimaps Warper | no (no scale field in the API) | year: depicted date (Map Warper), Commons file date (Wikimaps), else title (c.) | no | yes | yes |
 | USGS historical topo | scale | yes | public domain | generic | no |
-| ArcGIS Online | from the tile cache's finest level or the image's pixel size | title year | item's licence text | yes | no |
+| ArcGIS Online | from the tile cache's finest level or the image's pixel size | title year (c.) | item's licence text | yes | yes |
 | OSM Editor Layer Index | from the max zoom (equator) | yes | licence URL | yes | no |
 | National and regional archives | parsed from the label where stated; exact flight dates for NRW, Bavaria, Tyrol | yes | per source | source page | no |
 | IGN, swisstopo, Kartverket, CORONA | layer-level | yes | yes | source page | no |
-| Allmaps, QMS | no | none in the annotations; the **Allmaps, dated maps in view** catalog reads a year from the map's title or its IIIF manifest (one read per undated map in view, up to 40) | no | yes | derivable (IIIF) |
+| Allmaps, David Rumsey | from the control points | none in the annotations; the **dated maps in view** catalogs read the IIIF manifest (Rumsey's derived from the image address), else a title year before 1950 (c.) | no | yes | yes (IIIF image, 256 px) |
+| QMS | no | none | no | yes | no |
 
 ## What can be added, and what cannot
 

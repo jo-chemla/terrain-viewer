@@ -1,4 +1,5 @@
 import { gsdFromGcps } from "./allmaps-gsd"
+import { derivedManifestUrl, iiifThumbUrl } from "./iiif-date"
 import { atom } from "jotai"
 import { createParser } from "nuqs"
 import type { FeatureCollection, Feature, Polygon } from "geojson"
@@ -153,12 +154,15 @@ function allmapsLikeOf(p: Record<string, any>): AllmapsLike {
   const canvas = p.resource?.partOf?.[0]
   const manifestEntry = canvas?.type === "Manifest" ? canvas : canvas?.partOf?.find?.((x: any) => x?.type === "Manifest")
   const title = firstLabel(canvas?.label) ?? firstLabel(manifestEntry?.label)
-  const manifest: string | undefined = manifestEntry?.id
+  // Not linked in the record (David Rumsey's maps, some Gallica and
+  // CONTENTdm ones): derived from the image address when the archive's
+  // pattern is fixed (lib/iiif-date.ts).
+  const manifest: string | undefined = manifestEntry?.id ?? (resourceId ? derivedManifestUrl(resourceId) : undefined)
   const now = new Date().getUTCFullYear()
   const ym = title ? /\b(1[4-9]\d\d|20\d\d)\b/.exec(title) : null
   const year = ym && Number(ym[1]) <= now ? Number(ym[1]) : undefined
-  // The sheet, 200 px: IIIF Image API 2 and 3 both take `!w,h`.
-  const thumb = resourceId ? `${resourceId.replace(/\/info\.json$/, "").replace(/\/+$/, "")}/full/!200,200/0/default.jpg` : undefined
+  // The sheet, 256 px: IIIF Image API 2 and 3 both take `!w,h`.
+  const thumb = resourceId ? iiifThumbUrl(resourceId) : undefined
   return { id, label: title ? (providerLabel ? `${providerLabel} · ${title}` : title) : label, detail, annotationUrl, pageUrl, title, manifest, providerLabel, year, gsd, thumb }
 }
 /** Every map outline in the view, as coverage features. The area window
@@ -193,7 +197,7 @@ export async function loadAllmapsCoverage(leafId: string, bounds: { getWest(): n
       // Outlines only: a city has hundreds of overlapping maps, and filled
       // they stacked into one opaque sheet hiding the map underneath.
       overlay: `allmaps:${meta.id}`, color: OVERLAY_COLORS.allmaps, hollow: true, noFill: true, lineWidth: 1, lineOpacity: 0.45,
-      label: meta.label, detail: `${meta.detail} · Allmaps`, url: meta.pageUrl, role: "overlay",
+      label: meta.label, detail: `${meta.detail} · Allmaps`, url: meta.pageUrl, role: "overlay", ...(meta.thumb ? { thumb: meta.thumb } : {}),
     } })
   }
   return { type: "FeatureCollection", features }

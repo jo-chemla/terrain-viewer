@@ -715,7 +715,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     const ref = h.ref ?? (h.use?.startsWith("catalog-basemap:") ? h.use.slice("catalog-basemap:".length) : undefined)
     const overlay = ref ? (asOverlay ? `catalog-overlay:${ref}` : (h.ref ? `catalog:${ref}` : `catalog-basemap:${ref}`)) : h.use
     push({ key: `search:${h.catalog}`, label, color: cfg?.color ?? (h.catalog === "qmsAll" ? "#0891b2" : h.catalog === "cat-allmaps" ? "#d946ef" : "#888") }, {
-      key: `${h.ref ?? h.use ?? h.label}`, label: h.label, detail: h.detail, url: h.url, bounds: h.bounds, thumb: h.ref ? catalogTick(h.ref)?.meta?.thumb : undefined,
+      key: `${h.ref ?? h.use ?? h.label}`, label: h.label, detail: h.detail, url: h.url, bounds: h.bounds, thumb: h.thumb ?? (h.ref ? catalogTick(h.ref)?.meta?.thumb : undefined),
       use: overlay ? () => { requestUse({ overlay, nonce: Date.now() }); if (h.bounds) fit(h.bounds) } : undefined,
       useLabel: overlay?.startsWith("catalog-overlay:") ? "Add as an overlay on the basemap" : "Use as the view's basemap",
       useOn: overlay && ref ? (side) => { requestUse({ overlay, nonce: Date.now(), side }); if (h.bounds) fit(h.bounds) } : undefined,
@@ -723,7 +723,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     })
   }
   for (const it of (search ? [] : centreOnly ? (inView?.items ?? []).filter((i) => i.stats.atCentre) : inView?.items ?? [])) {
-    push(coverageGroupOfLeaf(it.leaf), { key: `${it.leaf}|${it.label}|${it.detail}`, label: it.label, detail: it.detail, url: it.url, stats: it.stats, needsKey: it.needsKey,
+    push(coverageGroupOfLeaf(it.leaf), { key: `${it.leaf}|${it.label}|${it.detail}`, label: it.label, detail: it.detail, url: it.url, thumb: it.thumb, stats: it.stats, needsKey: it.needsKey,
       use: it.overlay && it.useAs ? () => requestUse({ overlay: it.overlay!, nonce: Date.now() }) : undefined, useLabel: it.useAs ? `Use as ${it.useAs}` : undefined })
   }
   for (const { item, stats } of (search ? [] : catalogRows)) {

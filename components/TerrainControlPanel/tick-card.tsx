@@ -60,13 +60,13 @@ export const TickCard: React.FC<{
       {m && (m.gsd || m.licence || m.provider || m.date) && (
         <div className="text-[10px] text-muted-foreground mt-0.5 space-y-0.5">
           {m.gsd ? <div><span className="font-medium text-foreground/80">GSD:</span> {gsdLabel(m.gsd)}/px</div> : null}
-          {m.date ? <div><span className="font-medium text-foreground/80">Date:</span> {m.date}</div> : null}
+          {m.date ? <div title={m.dateSource ? `Read from ${m.dateSource}` : undefined}><span className="font-medium text-foreground/80">Date:</span> {m.date}{m.approximate ? <span className="italic"> (approximate{m.dateSource === "title" ? ", year in the title" : ""})</span> : null}</div> : null}
           {m.date && localTime ? <div><span className="font-medium text-foreground/80">Local:</span> {localTime}</div> : null}
           {m.provider ? <div><span className="font-medium text-foreground/80">Source:</span> {m.provider}</div> : null}
           {m.licence ? <div><span className="font-medium text-foreground/80">Licence:</span> {m.licence}</div> : null}
         </div>
       )}
-      {m?.thumb && <img src={m.thumb} alt="" className="mt-1 max-h-24 w-auto rounded border object-contain" loading="lazy" />}
+      {m?.thumb && <img src={m.thumb} alt="" className="mt-1 max-h-24 w-auto rounded border object-contain" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = "none" }} />}
       {m?.url && <a href={m.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] underline text-muted-foreground hover:text-foreground">item page <ExternalLink className="h-2.5 w-2.5" /></a>}
       {activeSides.length > 0 && <div className="text-[10px] text-muted-foreground">On map {activeSides.join(", ")}</div>}
       {catalogItem && (

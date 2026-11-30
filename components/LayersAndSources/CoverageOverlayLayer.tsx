@@ -27,7 +27,7 @@ const MH_SOURCE_ID = "mapterhorn-coverage"
 const MH_FILL_ID = "mapterhorn-coverage-fill"
 const MH_LINE_ID = "mapterhorn-coverage-line"
 
-type Hit = { gsdM: number; label: string; detail: string; url?: string; overlay?: string; useAs?: "terrain" | "basemap" | "overlay"; needsKey?: boolean; stats?: OverlapStats | null; bounds?: [number, number, number, number] }
+type Hit = { gsdM: number; label: string; detail: string; url?: string; overlay?: string; useAs?: "terrain" | "basemap" | "overlay"; needsKey?: boolean; stats?: OverlapStats | null; bounds?: [number, number, number, number]; thumb?: string }
 
 const viewOf = (m: maplibregl.Map): { bbox: ViewBbox; centre: [number, number] } => {
   const b = m.getBounds(), c = m.getCenter()
@@ -231,7 +231,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
           ? mapterhornHit(String(p.source), e.lngLat.lat)
           : f.layer.id === CATALOG_FOOTPRINTS_FILL_ID
           ? { gsdM: Number.isFinite(Number(p.gsd)) && Number(p.gsd) > 0 ? Number(p.gsd) : Infinity, label: p.label, detail: p.detail ?? "", url: p.url || undefined, overlay: `catalog:${p.ref}`, useAs: "basemap",
-              bounds: [Number(p.b0), Number(p.b1), Number(p.b2), Number(p.b3)] }
+              bounds: [Number(p.b0), Number(p.b1), Number(p.b2), Number(p.b3)], thumb: p.thumb || undefined }
           : { gsdM: coverageGsdMeters(p, e.lngLat.lat) ?? Infinity, label: `${coverageSourcePrefix(p.overlay, String(p.label ?? ""))}${p.label}`, detail: gsd ? `${gsd} · ${p.detail}` : p.detail,
               url: p.urlTemplate
                 ? fillViewport(p.urlTemplate, e.lngLat.lng, e.lngLat.lat, m.getZoom(), m.getBearing(), m.getPitch(), {
@@ -240,7 +240,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
                     groundM: (m.queryTerrainElevation(e.lngLat) ?? 0) / (m.getTerrain()?.exaggeration || 1),
                   })
                 : p.url || undefined, overlay: p.overlay,
-              useAs: p.role === "overlay" ? "overlay" : coverageUseKind(p.overlay) ?? undefined, needsKey: p.needsKey === true || p.needsKey === "true" }
+              useAs: p.role === "overlay" ? "overlay" : coverageUseKind(p.overlay) ?? undefined, needsKey: p.needsKey === true || p.needsKey === "true", thumb: p.thumb || undefined }
         const k = `${hit.label}|${hit.detail}`
         if (seen.has(k)) continue
         seen.add(k)
@@ -309,7 +309,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
           const gsd = coverageGsd(p, lat)
           items.push({ leaf: id, label: `${coverageSourcePrefix(p.overlay, String(p.label ?? ""))}${p.label}`, detail: gsd ? `${gsd} · ${p.detail}` : p.detail, url: p.urlTemplate ? undefined : p.url || undefined,
             overlay: p.overlay, useAs: p.role === "overlay" ? "overlay" : coverageUseKind(p.overlay) ?? undefined,
-            needsKey: p.needsKey === true || p.needsKey === "true", gsdM: coverageGsdMeters(p, lat) ?? Infinity, stats })
+            needsKey: p.needsKey === true || p.needsKey === "true", gsdM: coverageGsdMeters(p, lat) ?? Infinity, stats, thumb: p.thumb || undefined })
         }
       }
       if (showMapterhorn) {
@@ -389,6 +389,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
             {shown?.length === 0 && <li className="text-xs text-muted-foreground">Nothing matches.</li>}
             {shown?.map((h, i) => (
               <li key={i} className="flex items-center gap-3">
+                {/* Lazy: only the rows scrolled into the list fetch their picture. */}
+                {h.thumb && <img src={h.thumb} alt="" loading="lazy" decoding="async" className="h-10 w-10 shrink-0 rounded border object-contain bg-muted" onError={(e) => { e.currentTarget.style.display = "none" }} />}
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{h.url ? <a href={h.url} target="_blank" rel="noopener noreferrer" className="underline">{h.label}</a> : h.label}</div>
                   <div className="text-xs text-muted-foreground">{h.detail}</div>
