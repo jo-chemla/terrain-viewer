@@ -38,6 +38,8 @@ Overture publishes a new archive every month and removes the old ones after abou
 
 <OpenInApp href="/?zoom=16.5&lat=52.3728&lng=4.8952&pitch=60&vectorOverlayIds=3dbag-lod22">3DBAG over the center of Amsterdam</OpenInApp>
 
+<AppEmbed href="/?zoom=16.5&lat=52.3728&lng=4.8952&pitch=60&vectorOverlayIds=3dbag-lod22" title="3DBAG's LoD2.2 buildings with their roofs, Amsterdam" />
+
 **3DBAG LoD2.2 buildings with roofs (Netherlands)** draws every building of the Netherlands with the shape of its roof, as [3DBAG](https://3dbag.nl/) reconstructs it with [roofer](https://github.com/3DBAG/roofer) from the AHN LiDAR and the BAG footprints. CC BY 4.0, by the 3D geoinformation group of TU Delft and 3DGI.
 
 3DBAG publishes its buildings as CityJSON tiles listed in a tile index (`tile_index.fgb`, 3.3 MB, read once). From zoom 15 the app fetches the six tiles nearest the center of the view (one to a few megabytes each, all levels of detail), keeps the finest (LoD2.2), and turns each **roof surface** into a polygon seen from above, raised from the ground to the height of that surface. Extruded together, the roof parts tile the footprint and stand as the building: a flat roof is exact, a sloped face becomes a step at its mean height. The heights are measured from the building's own ground surface, so the buildings stand on whatever terrain is shown, at any exaggeration, in Mercator and on the globe, and the vertical datum of the file (NAP here) does not matter. A click on a roof part gives its height, slope, the direction it faces, the roof type and the year of construction.

@@ -6,9 +6,11 @@ description: The historical imagery mode, its timeline panel, the Catalogs picke
 
 <OpenInApp href="/?appMode=historical&viewMode=2d&lat=48.8584&lng=2.2945&zoom=15">Open the historical imagery timeline</OpenInApp>
 
+<AppEmbed href="/?appMode=historical&viewMode=2d&lat=48.8584&lng=2.2945&zoom=15" title="The historical timeline over the Eiffel Tower" image="/screenshots/historical-timeline.jpg" caption="Click a tick on the timeline to change the date." />
+
 ## Historical Imagery mode
 
-"Historical Imagery" is a single combined basemap entry. Behind it are the timeline's own providers (ESRI Wayback, Google Earth Historical, Bing, Planet, NASA HLS, EOX Sentinel-2) and, through the **Catalogs** picker, a few hundred dated archives: post-crisis open data, the OSM Editor Layer Index, about seventy national and regional mapping agencies, and digitised old maps. Each of them, with its years and its link, is listed on **[Historical Sources](/features/historical-sources)**, along with the services that could not be added and why.
+"Historical Imagery" is a single combined basemap entry. Behind it are the timeline's own providers ([ESRI Wayback](/features/esri-wayback), Google Earth Historical, Bing, Planet, NASA HLS, EOX Sentinel-2) and, through the **Catalogs** picker, a few hundred dated archives: post-crisis open data, the OSM Editor Layer Index, about seventy national and regional mapping agencies, and digitised old maps. Each of them, with its years and its link, is listed on **[Historical Sources](/features/historical-sources)**, along with the services that could not be added and why.
 
 Which source renders for a given view and date is chosen on the timeline panel at the bottom of the map, not in the sidebar.
 
@@ -20,7 +22,7 @@ Which source renders for a given view and date is chosen on the timeline panel a
 
 - Each active view gets a draggable handle on the timeline, positioned at its currently selected capture date.
 - Source pills toggle which providers contribute ticks to the shared timeline. Every pill can be off (`timelineSources=none`), leaving the catalogs alone on the track.
-- Resolution pills: unset means **VHR** only; the medium-resolution series (NASA HLS, Sentinel-2, Planet monthly, and the Google Earth Timelapse, Planetary Computer Landsat and Sentinel-2, and Landsat WELD catalogs) need **Medium res** on.
+- Resolution pills: unset means **VHR** only; the medium-resolution series (NASA HLS, Sentinel-2, Planet monthly, and the [Google Earth Timelapse](/features/google-earth-timelapse), Planetary Computer Landsat and Sentinel-2, and Landsat WELD catalogs) need **Medium res** on.
 - Hovering a tick names it: the source and its date first ("ELI 2020", "OAM 2023-04-18"), then the item ("UrbIS-Ortho 2020"), then its catalog. The caption under a 2×1 split shows the item's name too.
 - **Zoom**: mouse wheel zooms the timeline in/out around the cursor; a trackpad two-finger swipe pans. The zoom-out limit extends slightly (10% per side) past the oldest/newest real tick, so those extreme marks always have breathing room instead of sitting flush against the track's edge.
 - **Pan gutter**: when zoomed in, a small gutter below the track shows where the current window sits within the full range — drag it, or click it, to jump.

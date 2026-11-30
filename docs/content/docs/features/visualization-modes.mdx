@@ -10,6 +10,8 @@ import { VizModeGrid } from "@/components/viz-mode-grid";
 
 <OpenInApp href="/?openDialog=dataLayers">Open every visualization mode, with a picture</OpenInApp>
 
+<AppEmbed href="/?viewMode=3d&zoom=12.6&lat=45.9763&lng=7.6586&pitch=0&bearing=0&showHillshade=true&hillshadeOpacity=0.5&exaggeration=1&showReliefVisualization=true&showLrm=false&showSvf=true" title="The Matterhorn in sky-view factor, with the sidebar to switch modes" sidebar caption="Turn modes on and off in the sidebar to compare them on the same mountain." />
+
 Most of these are inspired by `gdaldem` and the [RVT (Relief Visualization Toolbox)](https://github.com/EarthObservation/RVT) QGIS plugin. "Neighborhood" usually means a 3×3 kernel centered on the pixel. Every mode stacks over the terrain/basemap and over each other — for the terrain-analysis, relief, and light rows below, all share the same viewport (Matterhorn massif, Switzerland/Italy) and a 20% Hillshade backdrop (except where Hillshade would be redundant), so the underlying terrain is directly comparable mode to mode:
 
 <VizModeGrid

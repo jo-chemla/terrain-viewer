@@ -73,7 +73,7 @@ export async function generateStaticParams() {
 // both copies name the same address, and no per-repository setting exists.
 // Listed here: pages Google ranks on the historical host for what people
 // search there (Search Console, 2026-11: "google earth timelapse").
-const HISTORICAL_HOST_PAGES = new Set(['dev/google-timelapse']);
+const HISTORICAL_HOST_PAGES = new Set(['dev/google-timelapse', 'features/google-earth-timelapse']);
 
 export async function generateMetadata(props: PageProps<'/[...slug]'>): Promise<Metadata> {
   const params = await props.params;
