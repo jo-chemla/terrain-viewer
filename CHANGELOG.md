@@ -4,10 +4,10 @@
 
 #### TL;DR
 
-- **[QGIS: several historical sources at once](/docs/dev/qgis-plugin)**, each in its color, on a zoomable time axis.
-- **[nDSM Min. Change](/docs/features/ndsm-and-comparison)**: hide differences below the DEMs' own error.
-- **[GEM-15 as Terrarium PMTiles](/docs/features/terrain-sources)**: the Barcelona demo from Source Cooperative, instant tiles.
-- **[Slide decks inside the docs](/docs/features/slide-decks)**: each deck embedded, playable full screen.
+- **[LoD2 buildings from CityJSON](/docs/features/vector-overlays)**: roofer roofs as an overlay, 3DBAG (Netherlands) in the library.
+- **[nDSM change volume](/docs/features/ndsm-and-comparison)**: draw a polygon, read cut, fill and net; Min. Change hides differences below the DEMs' error.
+- **[Dated old maps on the timeline](/docs/features/historical-sources)**: David Rumsey and more catalogs dated, with thumbnails, ticks arriving as they load.
+- **[Profile colored by slope](/docs/features/tools)**, and **[QGIS: several historical sources at once](/docs/dev/qgis-plugin)** on a zoomable time axis.
 
 #### Details
 
@@ -15,6 +15,7 @@
 
 - 0.12.3 on `qgis-plugins-2026-11-30`: ticked sources kept in `terrain_viewer/historicalSources` (a stored single value reads as one source); worldwide basemaps in a select under the list; the last tick cannot be cleared; a share link ticks its one source; same-day dates keep the source last picked. Headless checks (440) and the in-app tests (12) pass on QGIS 3.44.11 and 4.2.0; installed in both profiles.
 - 0.12.4 on `qgis-plugins-2026-11-30b`: wheel over the time axis zooms around the pointer (down to three weeks; Shift, Ctrl or Alt + wheel still scrolls the panel), drag pans, double-click or All dates resets, "‹ n" and "n ›" count and reach the dates beyond each end; unticking drops that source's dates and layers at once and results for another place or set of sources are discarded; every listing is stopped with its requests when the map leaves its place, on a tick change, on Remove and on close; Esri date queries share 6 slots with a 60 s timeout (Esri's metadata service itself takes 18 to 58 s a query). 456 headless checks pass on 3.44.11 and 4.2.0.
+- 0.12.5 on `qgis-plugins-2026-11-30c`: Google Earth historical ticked under the Python backend shows a banner with a one-click switch (or install) to the packaged tile server; the row says it needs the tile server.
 
 ##### App, docs
 
