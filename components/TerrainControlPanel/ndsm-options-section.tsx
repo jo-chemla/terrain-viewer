@@ -15,7 +15,7 @@ import { measureDifference } from "./diff-auto-offset"
 import { colorRampsClassic, extractStops, DEFAULT_SLOPE_CUSTOM_STOPS } from "@/lib/color-ramps"
 import { customTerrainSourcesAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom } from "@/lib/settings-atoms"
 import { findTerrainSource, withWorldwideDefaults } from "@/lib/terrain-catalog"
-import { NDSM_DEFAULT_LOOK, ndsmRangeForRamp, withNdsmSubtrahend } from "@/lib/ndsm-mode"
+import { NDSM_DEADBAND_MAX, NDSM_DEFAULT_LOOK, ndsmRangeForRamp, withNdsmSubtrahend } from "@/lib/ndsm-mode"
 import { activeViews } from "@/lib/grid-layouts"
 import { effectiveGridLayout, parseVizViews, viewDrawsMode } from "@/lib/viz-views"
 import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
@@ -115,6 +115,10 @@ export const NdsmFields: React.FC<{
   const magnitude = Math.max(Math.abs(min), Math.abs(max))
   const sliderMax = Math.max(100, Math.ceil(magnitude))
   const hasOffset = offset !== 0
+  const deadband: number = state.ndsmDeadband ?? 0
+  // Off is 0 (absent from the URL); a typed value is kept to the slider's range and step.
+  const commitDeadband = (v: number | undefined) =>
+    setState({ ndsmDeadband: v && Number.isFinite(v) && v > 0 ? Math.min(NDSM_DEADBAND_MAX, Math.round(v * 20) / 20) : 0 })
   const sameAsTerrain = !!subtrahend && subtrahend === terrainId
 
   return (
@@ -280,6 +284,36 @@ export const NdsmFields: React.FC<{
               </TooltipContent>
             </Tooltip>
           </div>
+        </div>
+
+        {/* The dead band: applied to the tiles' values (after the offset,
+            before the ramp), so any ramp, invert or range works with it; the
+            offset measurement above reads the sources, not these tiles. */}
+        <div className="space-y-2 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-sm font-medium" title="Differences smaller than this, either way, are not drawn: hide changes below the DEMs' own error (their noise floor)">
+              Minimum Change
+            </Label>
+            <div className="flex items-center gap-1.5">
+              <DraftBoundInput
+                value={deadband || undefined}
+                onCommit={commitDeadband}
+                placeholder="off"
+                className="h-6 py-1 px-1 w-16 min-w-0 text-xs text-right bg-transparent border rounded tabular-nums"
+                step={0.05}
+              />
+              <span className="text-xs text-muted-foreground">m</span>
+            </div>
+          </div>
+          <MobileSlider
+            sliderId="ndsm:deadband"
+            min={0}
+            max={NDSM_DEADBAND_MAX}
+            step={0.05}
+            value={deadband}
+            onValueChange={(v) => commitDeadband(v as number)}
+            className="w-full cursor-pointer"
+          />
         </div>
       </>)}
     </div>

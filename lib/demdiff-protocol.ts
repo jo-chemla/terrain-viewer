@@ -37,7 +37,14 @@ import { toTileImage, type TileImage } from "./tile-image"
 // no tile at z18, and without this every tile first asked the coarse source
 // for z18, z17 ... down to z12, one failed request after another, before
 // reaching the tile that exists; past 6 levels it gave up (2026-11-17).
-const DEMDIFF_URL_RE = /^demdiff:\/\/(terrarium|mapbox)\/(terrarium|mapbox)\/(\d+)(?:~(\d+)~(\d+)(?:~(\d*)~(\d*))?)?\/(-?[\d.]+)\/([^/]+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
+//
+// The offset segment may carry a dead band, "0~0.5": a difference smaller
+// than that many metres either way is written as the Terrain-RGB floor
+// (-10000 m) with alpha 0, i.e. not drawn. For the nDSM mode only (its
+// color-relief paints the floor transparent, the tile service reads alpha 0
+// as no data): changes below the DEMs' own error stay off the map. The
+// difference *source* never sets it, its tiles are a terrain.
+const DEMDIFF_URL_RE = /^demdiff:\/\/(terrarium|mapbox)\/(terrarium|mapbox)\/(\d+)(?:~(\d+)~(\d+)(?:~(\d*)~(\d*))?)?\/(-?[\d.]+)(?:~([\d.]+))?\/([^/]+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
 
 export function buildDemDiffUrl(
   minuend: { template: string; encoding: UpstreamEncoding; tileSize?: number; maxzoom?: number },
@@ -45,6 +52,9 @@ export function buildDemDiffUrl(
   tileSize: number,
   /** Metres added to every difference (see CustomTerrainSource.diffOffsetM). */
   offsetM = 0,
+  /** Differences with |value| below this many metres (offset included) are
+   *  not drawn; 0 = off. */
+  deadbandM = 0,
 ): string {
   // Embedded templates keep their own {z}/{x}/{y} percent-encoded so
   // maplibre's literal placeholder substitution only touches the trailing ones.
@@ -53,7 +63,8 @@ export function buildDemDiffUrl(
   const max = (op: { maxzoom?: number }) => (typeof op.maxzoom === "number" && Number.isFinite(op.maxzoom) ? String(Math.round(op.maxzoom)) : "")
   const mA = max(minuend), mB = max(subtrahend)
   const size = mA || mB ? `${tileSize}~${dA}~${dB}~${mA}~${mB}` : dA || dB ? `${tileSize}~${dA}~${dB}` : `${tileSize}`
-  return `demdiff://${minuend.encoding}/${subtrahend.encoding}/${size}/${offsetM}/${encodeURIComponent(minuend.template)}/${encodeURIComponent(subtrahend.template)}/{z}/{x}/{y}`
+  const band = Number.isFinite(deadbandM) && deadbandM > 0 ? `~${deadbandM}` : ""
+  return `demdiff://${minuend.encoding}/${subtrahend.encoding}/${size}/${offsetM}${band}/${encodeURIComponent(minuend.template)}/${encodeURIComponent(subtrahend.template)}/{z}/{x}/{y}`
 }
 
 export const fillTileTemplate = (u: string, z: number, x: number, y: number) => u.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y))
@@ -183,7 +194,7 @@ export async function demDiffProtocol(
 ): Promise<{ data: TileImage }> {
   const m = params.url.match(DEMDIFF_URL_RE)
   if (!m) throw new Error(`Invalid demdiff protocol URL: ${params.url}`)
-  const [, encA, encB, sizeStr, dAStr, dBStr, mAStr, mBStr, offsetStr, tplA, tplB, zS, xS, yS] = m
+  const [, encA, encB, sizeStr, dAStr, dBStr, mAStr, mBStr, offsetStr, deadbandStr, tplA, tplB, zS, xS, yS] = m
   const z = parseInt(zS, 10), x = parseInt(xS, 10), y = parseInt(yS, 10)
   // Start depth: the tile-size shift, or deeper when the operand is known to
   // stop above the zoom that shift would ask for.
@@ -194,6 +205,7 @@ export async function demDiffProtocol(
   const dA = depth(dAStr, mAStr), dB = depth(dBStr, mBStr)
   const n = parseInt(sizeStr, 10)
   const offset = parseFloat(offsetStr) || 0
+  const deadband = deadbandStr ? parseFloat(deadbandStr) || 0 : 0
   const [a, b] = await Promise.all([
     fetchOperand(decodeURIComponent(tplA), encA as UpstreamEncoding, z, x, y, abortController.signal, dA),
     fetchOperand(decodeURIComponent(tplB), encB as UpstreamEncoding, z, x, y, abortController.signal, dB),
@@ -211,7 +223,11 @@ export async function demDiffProtocol(
     // still see the cell as invalid - the same convention as the in-browser
     // COG reader's own tiles (makeElevationColorFunction in MapSources.tsx).
     const hole = !(Number.isFinite(va) && Number.isFinite(vb))
-    writeTerrainrgbPx(out, out32, p, hole ? 0 : va - vb + offset, hole ? 254 : 255)
+    if (hole) { writeTerrainrgbPx(out, out32, p, 0, 254); continue }
+    const d = va - vb + offset
+    // Inside the dead band: the floor, transparent (see the URL note above).
+    if (deadband > 0 && Math.abs(d) < deadband) writeTerrainrgbPx(out, out32, p, -10000, 0)
+    else writeTerrainrgbPx(out, out32, p, d, 255)
   }
   return { data: await toTileImage(out, n, n) }
 }

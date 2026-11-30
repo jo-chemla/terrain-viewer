@@ -574,6 +574,10 @@ function assertStacItem(item) {
     // Invert flips the sign, the offset is added.
     const inv = await valuesOf(await plan({ terrainSource: DSM, modes: ["ndsm"] }, new URLSearchParams(`ndsmSubtrahend=${encodeURIComponent(DTM)}&ndsmInvert=true&ndsmOffset=1.5`)), "ndsm", rect)
     assert.ok(Math.abs(at(inv, 128, 128) - -18.5) < 0.11, `-20 + 1.5 m inverted (${at(inv, 128, 128)})`)
+    // A dead band: the ground's 0 m is no data, the block's 20 m stays.
+    const band = await valuesOf(await plan({ terrainSource: DSM, modes: ["ndsm"] }, new URLSearchParams(`ndsmSubtrahend=${encodeURIComponent(DTM)}&ndsmDeadband=0.5`)), "ndsm", rect)
+    assert.ok(Number.isNaN(at(band, 10, 10)), `0 m inside a 0.5 m dead band is no data (${at(band, 10, 10)})`)
+    assert.ok(Math.abs(at(band, 128, 128) - 20) < 0.11, `20 m outside it (${at(band, 128, 128)})`)
     // Drawn with the ndsm-heights ramp over 0 to 30 m (the mode's default is
     // a diverging ramp, ±25 m): the ground transparent, the block at 20 m the
     // ramp's dark red.

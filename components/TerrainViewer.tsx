@@ -761,13 +761,18 @@ export const QUERY_STATE_PARSERS = {
     // keeps its terrain for hillshade and 3D. Off by default: it needs a
     // subtrahend. ndsmInvert swaps the operands (subtrahend minus terrain);
     // ndsmOffset is added to every difference, as the difference source's
-    // own offset is. Defaults are lib/ndsm-mode.ts NDSM_DEFAULT_LOOK: a
+    // own offset is. ndsmDeadband (m, 0 = off, at most NDSM_DEADBAND_MAX):
+    // differences smaller than that either way are not drawn, so changes
+    // below the DEMs' own error leave the map underneath visible; applied to
+    // the tiles' values (demdiff-protocol.ts), so any ramp, invert, offset or
+    // range works with it. Defaults are lib/ndsm-mode.ts NDSM_DEFAULT_LOOK: a
     // diverging ramp, symmetric around 0, ±25 m, always the start (the
     // difference can find odd things on either side).
     showNdsm: parseAsBoolean.withDefault(false),
     ndsmSubtrahend: parseAsString.withDefault(""),
     ndsmInvert: parseAsBoolean.withDefault(false),
     ndsmOffset: parseAsFloat.withDefault(0),
+    ndsmDeadband: parseAsFloat.withDefault(0),
     ndsmOpacity: parseAsFloat.withDefault(1.0),
     ndsmColorRamp: parseAsString.withDefault("diverging-blue-transparent-red"),
     ndsmMin: parseAsFloat.withDefault(-25),
@@ -4173,6 +4178,7 @@ export function TerrainViewer() {
             subtrahend={state.ndsmSubtrahend}
             invert={state.ndsmInvert}
             offsetM={state.ndsmOffset}
+            deadbandM={state.ndsmDeadband}
             terrainSource={source}
             customTerrainSources={customTerrainSources}
             mapboxKey={mapboxKey}
@@ -4404,7 +4410,7 @@ export function TerrainViewer() {
           <CurvatureReliefLayer enabled={state.showTerrainAnalysis && !isHistoricalMode && vm("showTerrainAnalysis")} showCurvature={state.showCurvature && vm("showCurvature")} curvatureReliefPaint={curvatureReliefPaint} />
           <TpiReliefLayer enabled={state.showTerrainAnalysis && !isHistoricalMode && vm("showTerrainAnalysis")} showTpi={state.showTpi && vm("showTpi")} tpiReliefPaint={tpiReliefPaint} />
           <LrmReliefLayer enabled={state.showReliefVisualization && !isHistoricalMode && vm("showReliefVisualization")} showLrm={state.showLrm && vm("showLrm")} lrmReliefPaint={lrmReliefPaint} />
-          <NdsmReliefLayer enabled={state.showReliefVisualization && !isHistoricalMode && vm("showReliefVisualization") && state.showNdsm && vm("showNdsm") && !!state.ndsmSubtrahend} ndsmReliefPaint={ndsmReliefPaint} />
+          <NdsmReliefLayer enabled={state.showReliefVisualization && !isHistoricalMode && vm("showReliefVisualization") && state.showNdsm && vm("showNdsm") && !!state.ndsmSubtrahend} ndsmReliefPaint={ndsmReliefPaint} nearest={state.ndsmDeadband > 0} />
           {/* River REM mode: view A's engine, and its tiles on every view (from view A's terrain source). */}
           <RiverRemLayers enabled={state.appMode === "rem"} primary={isPrimary} state={state} setState={setState} terrainSource={state.sourceA} mapLoaded={!!mapLoaded[side]} theme={theme} />
           <RoughnessReliefLayer enabled={state.showTerrainAnalysis && !isHistoricalMode && vm("showTerrainAnalysis")} showRoughness={state.showRoughness && vm("showRoughness")} roughnessReliefPaint={roughnessReliefPaint} />
@@ -4628,7 +4634,7 @@ export function TerrainViewer() {
       shadowLive, state.illuminationDir, state.illuminationAlt,
       state.showColorRelief, state.showTerrainAnalysis, state.showReliefVisualization, state.showSlope, state.slopeSourceMode, state.showContours, state.showContoursAndGraticules, state.showContourLabels,
       state.showAspect, state.showTri, state.showCurvature, state.curvatureMode, state.showTpi, state.showLrm, state.lrmRadius, state.showRoughness,
-      state.showNdsm, state.ndsmSubtrahend, state.ndsmInvert, state.ndsmOffset, ndsmReliefPaint,
+      state.showNdsm, state.ndsmSubtrahend, state.ndsmInvert, state.ndsmOffset, state.ndsmDeadband, ndsmReliefPaint,
       state.showShapeIndex, state.showBlobness, state.showEigenRatio, state.showOrientation,
       state.showSvf, state.svfRadius, state.svfPrecision, state.showOpenness, state.opennessRadius, state.opennessMode, state.opennessPrecision,
       state.showLocalDominance, state.localDominanceMinRadius, state.localDominanceMaxRadius,

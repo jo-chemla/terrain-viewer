@@ -97,6 +97,34 @@ test("where either side has no data the pixel is a hole: 0 m, alpha 254", async 
   assert.deepEqual([t.values[5000], t.holes[5000]], [15, 0])
 })
 
+test("the dead band: a difference smaller than it either way is the floor, alpha 0; larger ones and holes are untouched", async () => {
+  const left = new Float32Array(256 * 256).fill(100.3) // +0.3 m
+  for (let i = 0; i < 256; i++) left[256 * 10 + i] = 99.25 // -0.75 m (exact in float32 and in Terrain-RGB's 0.1 m steps: 99.2 would read -0.9)
+  for (let i = 0; i < 256; i++) left[256 * 20 + i] = 101.5 // +1.5 m
+  const valid = new Uint8Array(256 * 256).fill(1); valid[0] = 0
+  put(DSM, 9, 7, 7, { data: left, width: 256, height: 256 }); put(DTM, 9, 7, 7, flat(100, 256, valid))
+  const raw = async (spec: { template: string }) => {
+    const url = spec.template.replace("{z}", "9").replace("{x}", "7").replace("{y}", "7")
+    return ((await demDiffProtocol({ url }, new AbortController())) as unknown as { data: { data: Uint8ClampedArray } }).data.data
+  }
+  // Off: the address is the old one, every value drawn.
+  assert.equal(ndsmTileSpec(DSM, DTM, { deadbandM: 0 }).template, ndsmTileSpec(DSM, DTM).template)
+  const spec = ndsmTileSpec(DSM, DTM, { deadbandM: 0.5 })
+  assert.match(spec.template, /\/256~0~0~14~12\/0~0\.5\//, "the dead band rides in the address: a new cache key")
+  const px = await raw(spec), t = await tile(spec, 9, 7, 7)
+  const at = (row: number) => 256 * row + 100
+  assert.deepEqual([...px.subarray(at(5) * 4, at(5) * 4 + 4)], [0, 0, 0, 0], "+0.3 m: the -10000 m floor, alpha 0")
+  assert.deepEqual([t.values[at(10)], px[at(10) * 4 + 3]], [-0.8, 255])
+  assert.deepEqual([t.values[at(20)], px[at(20) * 4 + 3]], [1.5, 255])
+  assert.deepEqual([t.values[0], t.holes[0]], [0, 1], "a hole stays a hole")
+  // After the offset: with -0.5 m and a 1 m band, +0.3 becomes -0.2 (hidden), -0.75 becomes -1.25 and +1.5 becomes +1.0 (drawn: the band is strict).
+  const off = await raw(ndsmTileSpec(DSM, DTM, { deadbandM: 1, offsetM: -0.5 }))
+  assert.deepEqual([px[at(5) * 4 + 3], off[at(5) * 4 + 3], off[at(10) * 4 + 3], off[at(20) * 4 + 3]], [0, 0, 255, 255])
+  // Invert: |value| is what counts, so the same pixels hide.
+  const inv = await raw(ndsmTileSpec(DSM, DTM, { deadbandM: 0.5, invert: true }))
+  assert.deepEqual([inv[at(5) * 4 + 3], inv[at(10) * 4 + 3]], [0, 255])
+})
+
 test("the default look names a ramp that exists; the heights ramp, still listed, leaves the ground untinted", () => {
   assert.ok(NDSM_DEFAULT_LOOK.ndsmColorRamp in colorRampsClassic, NDSM_DEFAULT_LOOK.ndsmColorRamp)
   const stops = colorRampsClassic["ndsm-heights"].colors.slice(3)

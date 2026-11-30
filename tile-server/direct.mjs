@@ -379,7 +379,7 @@ function protocolOf(A, layer, dem, s, base) {
       const sub = s.ndsmDem
       if (!sub) throw Object.assign(new Error("The ndsm mode needs ndsmSubtrahend: the terrain source to subtract"), { status: 400 })
       const op = (d) => ({ template: d.tiles, encoding: d.encoding, tileSize: d.tileSize, minzoom: d.minzoom, maxzoom: d.maxzoom })
-      return { url: A.ndsmTileSpec(op(dem), op(sub), { invert: s.ndsmInvert, offsetM: s.ndsmOffset }).template, run: A.demDiffProtocol, enc: "mapbox", holes: true }
+      return { url: A.ndsmTileSpec(op(dem), op(sub), { invert: s.ndsmInvert, offsetM: s.ndsmOffset, deadbandM: s.ndsmDeadband }).template, run: A.demDiffProtocol, enc: "mapbox", holes: true }
     }
     case "svf": return { url: A.buildSvfProtocolUrl(t, e, n, s.svfRadius, s.svfPrecision), run: A.svfProtocol }
     case "openness": return { url: A.buildOpennessProtocolUrl(t, e, n, s.opennessRadius, s.opennessMode, s.opennessPrecision), run: A.opennessProtocol }
@@ -557,7 +557,7 @@ export const VALUE_MODES = {
   eigenRatio: { unit: "1", description: "Eigenvalue ratio λmin/λmax of the gradient structure tensor, 0 (linear: slope, ridge, valley) to 1 (isotropic: peak, pit, saddle); the app's ramp reads it as a percentage", to: () => ({ a: 1 / 100, b: 0 }) },
   orientation: { unit: "degree", description: "Direction a ridge or valley runs (the dominant gradient axis turned by 90 degrees), clockwise from north, 0 to 180" },
   lrm: { unit: "m", description: "Local Relief Model: elevation minus its low-pass trend (lrmRadius)" },
-  ndsm: { unit: "m", description: "nDSM / DEM difference: the terrain source minus ndsmSubtrahend (another terrain source), or the reverse with ndsmInvert, plus ndsmOffset; building and canopy heights for a DSM minus a DTM" },
+  ndsm: { unit: "m", description: "nDSM / DEM difference: the terrain source minus ndsmSubtrahend (another terrain source), or the reverse with ndsmInvert, plus ndsmOffset (differences smaller than ndsmDeadband either way are no data); building and canopy heights for a DSM minus a DTM" },
   svf: { unit: "1", description: "Sky View Factor, the visible share of the sky, 0 to 1 (1: flat open ground); the app's ramp reads it as a percentage", to: () => ({ a: 1 / 100, b: 0 }) },
   openness: { unit: "degree", description: "Openness (opennessMode positive or negative): mean zenith angle to the horizon, 90 on flat ground, more on summits (positive) or in valleys (negative); the app's ramp reads it minus 90", to: () => ({ a: 1, b: 90 }) },
   localDominance: { unit: "degree", description: "Local Dominance: mean angle down from an observer to the surrounding terrain, high on mounds, low in hollows" },
