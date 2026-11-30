@@ -1000,6 +1000,7 @@ export function TerrainControlPanel({
                 onOpenChange={toggle("reliefVisualization")}
                 terrainTileSize={getSourceConfig(state.sourceA)?.tileSize ?? 256}
                 mapRef={mapRef}
+                draw={draw}
               />
             )}
             {!hiddenSections.includes("terrainAnalysis") && (

@@ -4,6 +4,7 @@ import { useAtom } from "jotai"
 import { Section, CheckboxWithSlider, AdvancedModeToggle } from "./controls-components"
 import { reliefVisualizationAdvancedAtom } from "@/lib/settings-atoms"
 import type { MapRef } from "react-map-gl/maplibre"
+import type { TerraDraw } from "terra-draw"
 import { LrmFields } from "./lrm-options-section"
 import { NdsmFields } from "./ndsm-options-section"
 import { SvfFields } from "./svf-options-section"
@@ -26,7 +27,9 @@ export const ReliefVisualizationOptionsSection: React.FC<{
   terrainTileSize: number
   /** The primary map, for the nDSM mode's offset measurement (its viewport). */
   mapRef?: React.RefObject<MapRef | null>
-}> = ({ state, setState, isOpen, onOpenChange, terrainTileSize, mapRef }) => {
+  /** The drawing tool, for the nDSM mode's change volume polygon. */
+  draw?: TerraDraw | null
+}> = ({ state, setState, isOpen, onOpenChange, terrainTileSize, mapRef, draw }) => {
   const perViewFor = perViewProps(state, setState)
   const [advanced, setAdvanced] = useAtom(reliefVisualizationAdvancedAtom)
   if (!state.showReliefVisualization) return null
@@ -68,7 +71,7 @@ export const ReliefVisualizationOptionsSection: React.FC<{
             sliderValue={state.ndsmOpacity}
             onSliderChange={(value) => setState({ ndsmOpacity: value })}
           />
-          {modeOnVisibleView(state, "showNdsm") && <NdsmFields state={state} setState={setState} advanced={advanced} mapRef={mapRef} />}
+          {modeOnVisibleView(state, "showNdsm") && <NdsmFields state={state} setState={setState} advanced={advanced} mapRef={mapRef} draw={draw} />}
         </div>
 
         {/* Visibility-analysis modes: Sky View Factor, Openness — both built on the

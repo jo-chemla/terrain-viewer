@@ -75,9 +75,29 @@ export function ndsmTileSpec(terrain: NdsmOperand, subtrahend: NdsmOperand, opts
   }
 }
 
-/** The dead band slider's ceiling, in metres: past it the setting would hide
- *  real change rather than DEM noise. */
-export const NDSM_DEADBAND_MAX = 2
+/** The Minimum Change ceiling, in metres: a lidar pair's noise is a few
+ *  decimetres, a photogrammetric or SRTM-class pair's several metres. */
+export const NDSM_DEADBAND_MAX = 15
+
+// The slider is in steps, finer where the values that matter are: 0.05 m up
+// to 2 m (40 steps), then 0.25 m up to 15 m (52 steps). The number input
+// next to it stays exact (centimetres).
+const DEADBAND_FINE_MAX = 2, DEADBAND_FINE_STEP = 0.05, DEADBAND_COARSE_STEP = 0.25
+const DEADBAND_FINE_STEPS = DEADBAND_FINE_MAX / DEADBAND_FINE_STEP
+/** The slider's last position. */
+export const NDSM_DEADBAND_SLIDER_MAX = DEADBAND_FINE_STEPS + (NDSM_DEADBAND_MAX - DEADBAND_FINE_MAX) / DEADBAND_COARSE_STEP
+/** Metres at a slider position. */
+export function deadbandFromSlider(pos: number): number {
+  const p = Math.max(0, Math.min(NDSM_DEADBAND_SLIDER_MAX, pos))
+  const m = p <= DEADBAND_FINE_STEPS ? p * DEADBAND_FINE_STEP : DEADBAND_FINE_MAX + (p - DEADBAND_FINE_STEPS) * DEADBAND_COARSE_STEP
+  return Math.round(m * 100) / 100
+}
+/** The slider position of a value in metres (fractional between steps). */
+export function deadbandToSlider(m: number): number {
+  const v = Math.max(0, Math.min(NDSM_DEADBAND_MAX, m || 0))
+  const p = v <= DEADBAND_FINE_MAX ? v / DEADBAND_FINE_STEP : DEADBAND_FINE_STEPS + (v - DEADBAND_FINE_MAX) / DEADBAND_COARSE_STEP
+  return Math.round(p * 1e6) / 1e6
+}
 
 /** The mode's look, and the Reset button's: a diverging ramp, blue lower and
  *  red higher, symmetric around 0, ±25 m, 0 itself transparent. Always the

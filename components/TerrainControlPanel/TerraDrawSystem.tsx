@@ -330,7 +330,9 @@ function buildModeStyles(layersRef: { current: DrawLayer[] }) {
     const SELECT_ACCENT = "#f59e0b" as `#${string}`
     const SELECT_WHITE = "#ffffff" as `#${string}`
     const fillOf = (feature: any): any => splitHexAlpha(resolveLayer(layersRef.current, feature).fillColor).color
-    const fillOpacityOf = (feature: any): any => hiddenOf(feature) ? 0 : splitHexAlpha(resolveLayer(layersRef.current, feature).fillColor).opacity
+    // `outlineOnly` (the nDSM change volume's polygon, ndsm-volume-tool.tsx):
+    // a faint fill, so the layer it measures shows through.
+    const fillOpacityOf = (feature: any): any => hiddenOf(feature) ? 0 : feature?.properties?.outlineOnly ? 0.05 : splitHexAlpha(resolveLayer(layersRef.current, feature).fillColor).opacity
     const strokeOf = (feature: any): any => splitHexAlpha(resolveLayer(layersRef.current, feature).strokeColor).color
     const strokeOpacityOf = (feature: any): any => hiddenOf(feature) ? 0 : splitHexAlpha(resolveLayer(layersRef.current, feature).strokeColor).opacity
     const strokeWidthOf = (feature: any): any => hiddenOf(feature) ? 0 : resolveLayer(layersRef.current, feature).strokeWidth

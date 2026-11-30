@@ -2066,7 +2066,7 @@
       "enum": null,
       "default": 0,
       "defaultSource": "0",
-      "note": ""
+      "note": "Min."
     },
     {
       "key": "ndsmOpacity",
