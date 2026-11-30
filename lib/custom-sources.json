@@ -560,6 +560,25 @@
             "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1"
         },
         {
+            "id": "custom-es-gem15-dsm-terrarium-barcelona",
+            "name": "ESP - Google GEM-15 DSM 15m, Barcelona demo (Portolan Mirrors) - Terrarium PMTiles",
+            "url": "pmtiles://https://data.source.coop/portolan-mirrors/gem-15-catalog/gem-15/terrain/gem-15-dsm-terrarium-demo-barcelona.pmtiles/{z}/{x}/{y}",
+            "type": "terrarium",
+            "loadWithSamples": false,
+            "minzoom": 0,
+            "maxzoom": 14,
+            "tileSize": 256,
+            "resolutionM": 15,
+            "bounds": [
+                1,
+                40,
+                4,
+                42
+            ],
+            "description": "The GEM-15 surface model as a pre-tiled Terrarium pyramid: the Barcelona demo of Portolan Mirrors' GEM-15 catalog on Source Cooperative (1-4 E, 40-42 N, z0-14, 256 px lossless WebP, heights above EGM96, voids filled from Copernicus GLO-30, sea at 0 m). One archive read by range requests, so a tile comes at once where the COG cells above take about a second. The catalog lists a worldwide archive at the same path without -demo-barcelona, not published yet; it will replace this entry when it is. CC BY 4.0: produced by Google; Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018.",
+            "infoUrl": "https://source.coop/portolan-mirrors/gem-15-catalog"
+        },
+        {
             "id": "custom-global-gem15-dsm-minus-dtm",
             "name": "Global - Google GEM-15 nDSM 15m: DSM minus DTM (canopy and building height) - derived",
             "url": "diff://custom-global-gem15-dsm-custom-global-gem15-dtm",
