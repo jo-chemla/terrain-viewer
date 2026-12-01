@@ -12,6 +12,7 @@ import { useAtom, useSetAtom, useAtomValue } from "jotai"
 import { atomWithStorage } from "jotai/utils"
 import { ChevronDown, ChevronLeft, ChevronRight, Link2, Settings2, Loader2, TriangleAlert, ArrowDownNarrowWide, History, Columns2, Layers2 } from "lucide-react"
 import type { MapRef } from "react-map-gl/maplibre"
+import { ScrollFadeRow } from "./scroll-fade-row"
 import { cn } from "@/lib/utils"
 import { formatUtcDate, hasUtcTime } from "@/lib/date-input"
 import { track } from "@/lib/analytics"
@@ -233,14 +234,10 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   const setActiveView = useSetAtom(activeViewAtom)
   const [syncEnabled, setSyncEnabled] = useAtom(historicalTimelineSyncAtom)
   const [sideColorOverrides] = useAtom(sideColorOverridesAtom)
-  const [colorizeMapBordersStored] = useAtom(colorizeMapBordersAtom)
-  // Colored map borders are historical-mode-only (TerrainViewer.tsx forces
-  // them off for terrain mode's own Overlay/Side split) — this panel needs
-  // the same override on its own read of the atom, or a preference set
-  // while in historical mode would keep coloring these handles/captions
-  // after switching to terrain, even though the actual map borders they're
-  // supposed to match are already gone.
-  const colorizeMapBorders = colorizeMapBordersStored && state.appMode === "historical"
+  // A plain user setting in every app mode (URL field colorizeMapBorders,
+  // mirrored by the atom in TerrainViewer.tsx): the handles and captions
+  // take the same per-view colors as the map borders, or none when off.
+  const [colorizeMapBorders] = useAtom(colorizeMapBordersAtom)
   // Per-side identity colors are meaningless once the map borders they're
   // meant to match are off — undefined here signals every caller (handle
   // chips, side-picker buttons, A/B captions) to fall back to a plain
@@ -2005,15 +2002,17 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
           {/* Hidden on mobile — with the title and wrap-mode pills both
               present, a phone-width header wrapped the pill row into 6+
               stacked lines and the panel ballooned to half the screen (the
-              reported mobile overflow). Mobile keeps every pill reachable in
-              a single horizontally-scrollable line instead, and so does a
-              phone in landscape (wider than sm, but about 400 px high: the
-              sm-tall variant, src/index.css; Jonathan, 2026-10-12). */}
+              reported mobile overflow). Every size keeps the pills in one
+              horizontally scrolling line (ScrollFadeRow below). */}
           <div className="flex items-center gap-1.5 shrink-0">
             <h2 className="hidden sm:block text-sm font-semibold shrink-0">Historical Timeline</h2>
             {compareButton}
           </div>
-          <div className="flex items-center gap-1.5 min-w-0 flex-nowrap overflow-x-auto justify-start sm-tall:flex-wrap sm-tall:overflow-x-visible sm-tall:justify-end">
+          {/* One scrolling row at every size (it used to wrap from sm-tall
+              up, which stacked the pills one per line in a narrow docs
+              embed): ScrollFadeRow hides the scrollbar, maps the wheel to
+              sideways scrolling and fades the edge that hides more pills. */}
+          <ScrollFadeRow className="flex-1" innerClassName="gap-1.5 py-0.5">
             {visibleSourceIds.map((id) => {
               const active = timelineSourcesForPills.includes(id)
               const cfg = SOURCE_CONFIG[id]
@@ -2091,7 +2090,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
                 </button>
               )
             })}
-          </div>
+          </ScrollFadeRow>
           {/* Grouped into one flex item (not separate siblings of the header's
               own justify-between) so the sync toggle always sits immediately
               left of the collapse button regardless of how much space the
