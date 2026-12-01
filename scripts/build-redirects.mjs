@@ -86,9 +86,8 @@ for (const [file, from, to, isDocs] of jobs) {
   }
   const html = stub(to)
   if (check) {
-    if (!existsSync(file) || readFileSync(file, 'utf8').replace(/
-/g, '
-') !== html) {
+    // A Windows checkout (core.autocrlf) has the pages with CRLF endings.
+    if (!existsSync(file) || readFileSync(file, 'utf8').replace(/\r\n/g, '\n') !== html) {
       console.error(`stale or missing: ${file}`)
       bad++
     }
