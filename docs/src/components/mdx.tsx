@@ -47,26 +47,40 @@ export function getMDXComponents(components?: MDXComponents) {
     // basePath goes in here, since next/image leaves a plain string src
     // alone. A src already under /docs/ is kept.
     //
-    // Each one carries a small muted "Screenshot" tag in its corner, so a
+    // Each one carries a small muted "Screenshot" tab on its top edge, so a
     // still picture is never mistaken for a live <AppEmbed> map (which has
-    // a primary-colored frame and a "Live map" tab). The wrapper is a span
-    // (it sits in remark's <p>) and takes the image's vertical margin, so
-    // the tag stays on the picture's corner; lightbox.tsx finds the caption
-    // after the <p> through [data-screenshot].
-    img: ({ src, ...props }: any) => (
-      <span data-screenshot="" className="relative my-6 block w-fit max-w-full">
-        <DefaultImg
-          {...props}
-          src={typeof src === 'string' && src.startsWith('/') && !src.startsWith('/docs/') ? `/docs${src}` : src}
-          data-lightbox=""
-          className={[props.className, 'cursor-zoom-in !my-0'].filter(Boolean).join(' ')}
-        />
-        {typeof src === 'string' && src.includes('/screenshots/') ? <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-fd-background/80 px-2 py-0.5 text-[11px] font-medium leading-4 text-fd-muted-foreground shadow-sm backdrop-blur-sm">
-          <Camera className="size-3" aria-hidden />
-          Screenshot
-        </span> : null}
-      </span>
-    ),
+    // a primary-colored frame and a "Live map" tab). The tab sits outside
+    // the picture, above its top-left corner: inside it, it covered the
+    // app's geocoder in most screenshots. The wrapper is a span (it sits in
+    // remark's <p>) and takes the image's vertical margin, plus the tab's
+    // height above; lightbox.tsx finds the caption after the <p> through
+    // [data-screenshot].
+    //
+    // decoding="auto": next/image defaults to decoding="async", and Chrome
+    // paints an async-decoded image only once it is complete, so a 2 MB
+    // screenshot stayed blank until the last byte (the lightbox's plain
+    // <img> drew it progressively). The width and height remark-image
+    // reads from the file reserve the box; a JPEG gets a muted background
+    // while its first rows arrive (not a PNG, which may be transparent).
+    img: ({ src, ...props }: any) => {
+      const shot = typeof src === 'string' && src.includes('/screenshots/');
+      const jpeg = typeof src === 'string' && /\.jpe?g$/i.test(src);
+      return (
+        <span data-screenshot="" className={`relative mb-6 block w-fit max-w-full ${shot ? 'mt-10' : 'mt-6'}`}>
+          <DefaultImg
+            decoding="auto"
+            {...props}
+            src={typeof src === 'string' && src.startsWith('/') && !src.startsWith('/docs/') ? `/docs${src}` : src}
+            data-lightbox=""
+            className={[props.className, 'cursor-zoom-in !my-0', jpeg ? 'bg-fd-muted' : ''].filter(Boolean).join(' ')}
+          />
+          {shot ? <span className="pointer-events-none absolute bottom-full left-3 inline-flex items-center gap-1 rounded-t-md border border-b-0 bg-fd-background px-2 py-0.5 text-[11px] font-medium leading-4 text-fd-muted-foreground">
+            <Camera className="size-3" aria-hidden />
+            Screenshot
+          </span> : null}
+        </span>
+      );
+    },
     Mermaid,
     OpenInApp,
     AppEmbed,

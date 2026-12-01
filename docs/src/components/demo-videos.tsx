@@ -77,7 +77,7 @@ function Player({ v }: { v: Video }) {
     <div className="not-prose my-4">
       <div className="relative aspect-video overflow-hidden rounded-lg border bg-black">
         {on ? (
-          <video className="h-full w-full" src={RELEASE + v.file} poster={poster} controls autoPlay playsInline preload="none" />
+          <video className="h-full w-full" src={RELEASE + v.file} poster={poster} controls autoPlay playsInline preload="metadata" />
         ) : (
           <button type="button" onClick={() => setOn(true)} className="group block h-full w-full cursor-pointer" aria-label={`Play ${v.title}`}>
             <img src={poster} alt={v.title} className="h-full w-full object-cover" loading="lazy" />

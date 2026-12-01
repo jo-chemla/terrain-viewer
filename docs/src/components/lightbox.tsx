@@ -215,6 +215,7 @@ export function LightboxProvider({ children }: { children: ReactNode }) {
                   muted
                   playsInline
                   controls
+                  preload="metadata"
                   onClick={stop}
                   className="max-h-full max-w-full rounded-lg object-contain"
                 />
