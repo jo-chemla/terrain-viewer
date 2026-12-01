@@ -189,4 +189,30 @@ applied only when the pixel window is smaller than the output (upsampling); same
 ````
 
 </Accordion>
+<Accordion title="Esri Community: Wayback releases on a timeline, built on wayback-core">
+
+For the [ArcGIS Living Atlas board](https://community.esri.com/en/categories/arcgis-living-atlas-of-the-world) of Esri Community. Drafted 2026-12-01, not posted.
+
+````md
+Title: An open-source viewer for World Imagery Wayback, built on @esri/wayback-core
+
+Hi all, sharing a free, open-source (MIT) viewer we built at Iconem around World Imagery Wayback, in case it helps others who use the archive to date changes on the ground.
+
+https://historical-satellite.iconem.com (docs: https://historical-satellite.iconem.com/docs/features/esri-wayback/)
+
+What it does with Wayback:
+- Lists the releases that actually changed at the place you look at, as ticks on a timeline, with their capture dates, using Esri's own `@esri/wayback-core` (the SDK behind the Wayback app). Thank you for publishing it.
+- Compares two releases side by side, with a swipe, or overlaid with blend modes (difference, ratio, two-date color composites) and color matching, to see what changed.
+- Puts Wayback next to other dated sources on the same timeline (Sentinel-2 cloudless, NASA HLS, your own imagery), over 3D terrain if you want.
+
+Outside the browser:
+- A desktop app runs a local tile service, so the same Wayback releases can be served as XYZ tiles to QGIS, Blender or CesiumJS.
+- A QGIS plugin (QGIS 3 and 4) lists the Wayback capture dates at the map center and steps through them with QGIS's Temporal Controller.
+
+It runs in the browser, needs no account, and uses the public World Imagery Wayback services under their terms. Feedback is welcome, especially on how we read release and capture dates: the metadata service is sometimes slow (18 to 58 s a query in our tests), and we cache what we can.
+
+Source: https://github.com/Iconem/terrain-viewer
+````
+
+</Accordion>
 </Accordions>
