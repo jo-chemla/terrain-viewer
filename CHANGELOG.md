@@ -4,8 +4,7 @@
 
 #### TL;DR
 
-- **[Esri Wayback](/docs/features/esri-wayback) and [Google Earth Timelapse](/docs/features/google-earth-timelapse)** pages: what each is and how to compare dates, with a live map.
-- **Live maps in the docs**: a folded map on the visual pages, loaded on click.
+- **Large previews under the cursor**: a coverage thumbnail opens a movable, resizable preview with zoom and pan.
 
 #### Details
 
@@ -15,6 +14,7 @@
 
 ##### App, docs
 
+- Docs: [Esri Wayback](/docs/features/esri-wayback) and [Google Earth Timelapse](/docs/features/google-earth-timelapse) pages (what each is, how to compare dates), and live maps on the visual pages.
 - `<AppEmbed>` in the docs: folded card, the app in an iframe only once opened, a full-screen link. One per page on visualization modes, River REM, nDSM, sun position, terrain sources, national datasets, historical imagery, split and compare, vector overlays. The Wayback and Timelapse dev pages become "how it works" pages pointing to the new ones.
 - Docs maps load with the page (folded mode kept as an option), each stating its app mode, several opening the sidebar on their section (`scrollTo=lightDirection` unfolds the light pad); app links in tables and plain markdown open the app at the site root instead of under /docs/. Historical imagery's map shows the timeline, vector overlays' map OSM buildings (3DBAG stays a button).
 - `colorizeMapBorders` is a URL field. Inside an iframe, it and the sidebar state stay in memory, so an embed no longer changes the reader's own settings.
@@ -111,6 +111,7 @@
 - **[Vector overlays](/docs/features/vector-overlays)**: Heritage Watch AI's Wikidata and OpenStreetMap heritage layers are listed by default, Wikidata colored by heritage class; a point size per overlay; a source added from the Library is switched on; Zoom to on terrain and basemap Library entries too.
 - **[QGIS plugin 0.12.1](/docs/dev/qgis-plugin)**: Freeze keeps a working setup with its parameters; Save setup writes it to a folder (the link, a layer definition, GeoTIFFs of the view) and Load setup reads it back. The Vector library adds buildings, heritage and land use as native QGIS layers. The plugin is no longer experimental, and installing from the plugin repository comes first in the docs. Its folder is now `iconem_terrain_viewer`: coming from 0.12.0 or earlier, uninstall, then install (settings are kept).
 - **Credits**: the credit line names the sources of every visible view of a split (it named one view's), and the building shadows' source.
+- **[Saved views on your own account](/docs/features/saved-views)** (beta): sign in with Bluesky or any AT Protocol handle, save a view with its picture to your own server, and share a link anyone can open.
 
 #### Details
 
@@ -146,6 +147,7 @@
   ![Overture Maps buildings over Midtown Manhattan, extruded and colored by height](/docs/screenshots/vector-overlays-overture-nyc-3d.jpg)
 - **[QGIS plugin 0.11.0: a Historical mode](/docs/dev/qgis-plugin)**: a Terrain / Historical switch (and a clock button in the toolbar). Historical lists the real capture dates at the map's centre for Esri Wayback and Google Earth, with EOX Sentinel-2, NASA HLS and Planet (key); QGIS's own Temporal Controller steps through them by the week, each frame showing the latest capture before it. Building shadows read any building source with heights, or a polygon layer of your project.
 - **[Two-date composites](/docs/features/split-modes#two-date-composite)**: four new blend modes of the Overlay split to see what changed between two dates. Both dates in grey, each tinted with a complementary color (bright changes, or dark ones); the ratio of the two dates, which ignores exposure; and the difference of their edges.
+- **[Building shadows from any source](/docs/features/vector-overlays)**: Overture Maps, OpenStreetMap or your own buildings with heights.
 - **Also**: blobness orientation gives the direction a feature runs (a north-south ridge reads 0°); new in the Library, the Holmul lidar DEM (Guatemala), Pennsylvania's PAMAP hillshade and Sardinia's 1 m and 10 m hillshades.
 
 #### Details
@@ -371,9 +373,9 @@
 
 #### TL;DR
 
+- **[Terrain Viewer for QGIS](/docs/dev/qgis-plugin)**: the first release of the QGIS plugins (Terrain Viewer and Send2MapApp, QGIS 3 and 4). The app's terrain modes become QGIS layers, and the plugin has since grown into the full offering: every terrain mode with the app's color ramps and light pad, a Historical mode with Esri Wayback, Google Earth and more on a time axis, and three backends to pick from: plain Python inside QGIS, the packaged tile service started for you, or a remote one.
 - **[Pre-rendered relief](/docs/features/basemaps#pre-rendered-relief) in the basemap Library**: 76 relief maps rendered by their publishers in about 30 countries (national lidar hillshades, Japan's red relief map, Maya lidar), each with its credit. Handy for archaeology.
 - **[Library](/docs/features/national-datasets) in one dialog**: Terrain and Basemap tabs, one filter beside them, and a search that finds little in one tab points to the other.
-- **[QGIS plugins](/docs/dev/qgis-plugin)**: Terrain Viewer and Send2MapApp for QGIS 3 and 4, installed from ZIP.
 
 #### Details
 
@@ -465,13 +467,12 @@
 
 - **[Tile service](/docs/dev/tile-service)**: what the app draws, as XYZ tiles, pictures of a viewport and vector tiles of the overlays, from a Docker image (`ghcr.io/iconem/terrain-viewer-tiles`). Every 2D terrain mode, and the overlays (contours with their labels, the iso-line, the mound detector, the plane slicer, the graticule, the dark theme), is computed in the server by the app's own code in a fraction of a second, from every kind of source the app reads, matching the app's tiles within a level or two out of 255; 3D, imagery and split views are drawn by the app in a headless browser. `/sources`, `/colorramps` and `/algorithms` name what can be asked for, titiler's addresses work, and a Scalar page tries it all.
 - **[Terrain Viewer in Claude](/docs/features/mcp-server)**: the MCP server shows the app itself in the conversation, interactive with every mode asked for, and a picture of the exact view when the host will not run it. It installs from a Claude Code prompt, with or without Docker (`ghcr.io/iconem/terrain-viewer-mcp`), and its elevations and pictures of flat views need no browser.
-- **Maya lowlands lidar renders in the Library**: Tikal, Holmul, La Corona (PACUNAM Lidar Initiative, 1 m) and Chactun (0.5 m), each as a multi-direction hillshade, a sky view factor and a local dominance overlay, from the public tiles of the Middle American Research Institute GIS Lab (MARI-GISLAB) at Tulane University, credited as each item states (Estrada-Belli et al. 2023, the La Corona and Holmul projects, Ivan Šprajc / ZRC SAZU for Chactun), CC BY-NC-SA 4.0; used in Estrada-Belli, Canuto, Šprajc and Fernandez-Diaz (2025), doi:10.1016/j.jasrep.2025.105288. Renders only: the elevation itself is not shared. `?project=maya-lidar` opens all twelve at once as overlays over Tikal. A link or project that names overlays (`overlayBasemapIds`) now loads them from the Library for a visitor who has never added them.
 - **Land cover in the Library**: ESA WorldCover, Esri 10 m, MODIS, Corine 2018, NLCD 2021, IGN OCS GE (cover and use) and CoSIA, Copernicus 100 m (2015, 2019) and the Copernicus 10 m LCM-10 map of 2020. A Library search ignores hyphens and spaces and tolerates typos ("landcover", "land-use").
-- **New terrain**: Meta/WRI canopy height v2 (1 m, global), and Google GEM-15 DTM as the last of the Worldwide Defaults.
-- **Copy snapshot** copies the link of the view first, then the picture, so a clipboard history holds both.
-
 #### Details
 
+- Former TL;DR: **Maya lowlands lidar renders in the Library**: Tikal, Holmul, La Corona (PACUNAM Lidar Initiative, 1 m) and Chactun (0.5 m), each as a multi-direction hillshade, a sky view factor and a local dominance overlay, from the public tiles of the Middle American Research Institute GIS Lab (MARI-GISLAB) at Tulane University, credited as each item states (Estrada-Belli et al. 2023, the La Corona and Holmul projects, Ivan Šprajc / ZRC SAZU for Chactun), CC BY-NC-SA 4.0; used in Estrada-Belli, Canuto, Šprajc and Fernandez-Diaz (2025), doi:10.1016/j.jasrep.2025.105288. Renders only: the elevation itself is not shared. `?project=maya-lidar` opens all twelve at once as overlays over Tikal. A link or project that names overlays (`overlayBasemapIds`) now loads them from the Library for a visitor who has never added them.
+- New terrain: Meta/WRI canopy height v2 (1 m, global), and Google GEM-15 DTM as the last of the Worldwide Defaults.
+- Copy snapshot copies the link of the view first, then the picture, so a clipboard history holds both.
 - Tile service: the QGIS project and the plugin's share links put a mode's opacity times its panel group's (Terrain Analysis, Relief Visualization, Lighting Effects) on the QGIS layer and ask its tiles opaque. The group's opacity stayed in every tile address and was drawn into the pixels, so a Relief Visualization at 60 % gave sky view factor tiles 60 % transparent behind a QGIS layer at 100 %; shading layers counted their opacity twice. In the API reference, several `modes` are sent comma-separated (Scalar sent `modes=a&modes=b` and only the first was drawn). The docs list what a public deployment needs in front of the service (rate and concurrency limits, an allow list or sign-in, a cache).
 - Tile service: the direct engine rebuilds the map's layer stack from the app's URL parameters and computes each layer with the app's protocols and paint functions (moved to `lib/layer-paints.ts` and `lib/mode-relief.ts` so the map and the server share them); the hillshade is MapLibre's shader rewritten in JavaScript. `node tile-server/compare-engines.mjs` compares the two engines tile by tile.
 - Tile service: a source can be named by id or given whole as a JSON configuration; `x-tv-engine` and `x-tv-engine-why` say which engine drew an answer and why not the direct one.
