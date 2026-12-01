@@ -4840,7 +4840,7 @@
     {
       "file": "lib/layout-constants.ts",
       "key": "colorizeMapBorders",
-      "default": "false, embedSafeStorage<boolean>()",
+      "default": "false",
       "note": "Outlines each active map pane in its resolved side color (SIDE_COLORS, overridden by sideColorOverridesAtom) — purely cosmetic, off by default so it doesn't surprise anyone not using the comparison/g…"
     },
     {
@@ -4858,7 +4858,7 @@
     {
       "file": "components/TerrainControlPanel/TerrainControlPanel.tsx",
       "key": "isSidebarOpen",
-      "default": "true, embedSafeStorage<boolean>()",
+      "default": "true",
       "note": "--- Persisted state ---"
     },
     {

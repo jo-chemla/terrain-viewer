@@ -108,7 +108,7 @@ for (const file of atomFiles) {
   let src; try { src = read(file); } catch { continue; }
   const lines = src.split("\n");
   lines.forEach((raw, i) => {
-    const m = /atomWithStorage(?:<[^>]*>)?\(\s*["']([A-Za-z0-9_-]+)["']\s*,\s*(.*?)(?:,\s*undefined.*)?\)\s*$/.exec(raw.trim());
+    const m = /atomWithStorage(?:<[^>]*>)?\(\s*["']([A-Za-z0-9_-]+)["']\s*,\s*(.*?)(?:,\s*(?:undefined|embedSafeStorage|createJSONStorage).*)?\)\s*$/.exec(raw.trim());
     if (!m) return;
     const notes = [];
     for (let j = i - 1; j >= 0 && lines[j].trim().startsWith("//"); j--) notes.unshift(lines[j].trim().replace(/^\/\/\s?/, ""));
