@@ -5,6 +5,7 @@
 #### TL;DR
 
 - **[Copy tile URLs of the view](/docs/dev/tile-service)** (beta): Settings > Tile service lists XYZ templates of every active mode, the blend, the quantized mesh and the basemap or old map, served by the tile service, for QGIS, Cesium or Blender.
+- **[Bookmarks, local and remote](/docs/features/bookmarks)**: the Bookmarks section folds into Local (this browser) and Remote (your saved views on Bluesky, Dropbox or Google Drive, with the saved-views beta), with the same rows; a local bookmark can be saved to a remote, and the gallery shows All, Local or Remote.
 - **Large previews under the cursor**: a coverage thumbnail opens a movable, resizable preview with zoom and pan.
 
 #### Details
@@ -26,6 +27,7 @@
 - Historical timeline: the source pills stay on one row, scrolled sideways (wheel too) with a fade on the hidden side.
 - Colorize Map Borders is a plain toggle in every app mode (the timeline turned its colors off outside historical mode).
 - Settings > Tile service (`betaEnabledAtom.tileUrls`): the tile service address (`tileServerUrl`, moved from Streaming) and the rows `/view` returns for the app's link, each with copy and a one-tile Test; Allmaps maps also as `allmaps.xyz` templates. Tile service `/view`: the basemap template carries `basemapSource`, `overlayBasemapIds` and the historical source and date (it took the terrain's parameters), and is returned as `basemap`.
+- Bookmarks: one row component (`view-row.tsx`) for local and remote rows, `remote-bookmarks.tsx` loaded only when shown, `lib/cloud-storage/remote-views-store.ts` shared by the sidebar, the gallery and the Share dialog; gallery switch kept in `bookmarksGallerySource`; `openSections`/`scrollTo` values `savedViews`, `remoteBookmarks`, `cloudStorage` open the Remote group. No storage key changed. The URL reference read `"false, embedSafeStorage<boolean>()"` as a default; fixed in its generator.
 
 <!-- released: 2026-11-30T12:00 -->
 
