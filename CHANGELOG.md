@@ -28,6 +28,13 @@
 - Colorize Map Borders is a plain toggle in every app mode (the timeline turned its colors off outside historical mode).
 - Settings > Tile service (`betaEnabledAtom.tileUrls`): the tile service address (`tileServerUrl`, moved from Streaming) and the rows `/view` returns for the app's link, each with copy and a one-tile Test; Allmaps maps also as `allmaps.xyz` templates. Tile service `/view`: the basemap template carries `basemapSource`, `overlayBasemapIds` and the historical source and date (it took the terrain's parameters), and is returned as `basemap`.
 - Bookmarks: one row component (`view-row.tsx`) for local and remote rows, `remote-bookmarks.tsx` loaded only when shown, `lib/cloud-storage/remote-views-store.ts` shared by the sidebar, the gallery and the Share dialog; gallery switch kept in `bookmarksGallerySource`; `openSections`/`scrollTo` values `savedViews`, `remoteBookmarks`, `cloudStorage` open the Remote group. No storage key changed. The URL reference read `"false, embedSafeStorage<boolean>()"` as a default; fixed in its generator.
+- Bookmarks, second pass: counts on every group (Featured, Local, Remote, each provider), provider groups fold, rows show Open and Copy link (Rename and Delete in Edit mode; Post and Open in Bluesky removed from rows), rename in place on all three providers keeping the link, and a remote view opens without reloading the page.
+- Settings > Tile service: rows ordered Terrain, quantized mesh, all modes blended, then each mode; overlays of every view (view B's Allmaps map was missing); a QGIS row per source the service does not retile (GDAL `/vsicurl/` for COG and VRT, WMS/WMTS, WCS, ArcGIS REST, PMTiles). Every button shows the pointer.
+- `colorizeMapBorders` lives in the link only, never in local storage.
+- Timeline: under 560 px the source pills fold into a Sources (n) button.
+- Embeds: an Open in new tab button under the fullscreen control (in an iframe only); `scrollTo` scrolls the sidebar, never the page around the iframe, holds the target for 6 s while sections grow, and waits for the sidebar to open when `sidebarCollapsed=true`.
+- Docs: the Overview and Feature Overview open on a live map; new framings for terrain sources, River REM, building shadows (Midtown, 14:45 on April 12), Benban and the split-modes intro (Compare and Blend open); the Screenshot tab sits above pictures; pictures fill in as they arrive; videos show their controls before play; slide deck covers open the deck in a new tab.
+- The app's What's new and the docs changelog now list every day under a heading (they showed only the first day's TL;DR of each heading).
 
 <!-- released: 2026-11-30T12:00 -->
 
