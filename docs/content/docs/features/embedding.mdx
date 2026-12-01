@@ -78,7 +78,7 @@ These are read once on load and are never written by the app. They stay in the U
 | `bookmarksUrl=<url>` | A bookmarks JSON (the Bookmarks section's export format) fetched and merged into the visitor's bookmarks: a curated selection handed out by link. Pair with `bookmarksGallery=true`, or `openSections=bookmarks` / `scrollTo=bookmarks`, to land on it. |
 | `addSources`, `addTerrainUrl`, `addBasemapUrl`, `addOverlayUrl`, `drawingUrl`, `viaTitiler`, `terrainType`, `basemapType` | See above. |
 
-The side panel and the timeline are ordinary state: `sidebarCollapsed=true` and `historicalTimelineCollapsed=true`. So is `colorizeMapBorders=true` (Split and compare › Colorize Map Borders, off by default), stored in the browser like the panel and stated by a link only when it should override the visitor's own choice. Which sections are folded, and the panel's scroll position, are not in the URL beyond `openSections` / `closeSections` / `scrollTo`: they change constantly in a session and would churn the address bar.
+The side panel and the timeline are ordinary state: `sidebarCollapsed=true` and `historicalTimelineCollapsed=true`. So is `colorizeMapBorders=true` (Split and compare › Colorize Map Borders, off by default), which lives only in the URL: it is never stored in the browser, so a page without it shows plain borders. Which sections are folded, and the panel's scroll position, are not in the URL beyond `openSections` / `closeSections` / `scrollTo`: they change constantly in a session and would churn the address bar.
 
 Everything else in the URL is state: `lat`, `lng`, `zoom`, `pitch`, `bearing`, `viewMode` (`2d`/`3d`/`globe`), `appMode` (`terrain`/`historical`/`rem`), `splitStyle` (`off`/`overlay`/`side-by-side`), `gridLayout`, `showHillshade`, `showRasterBasemap`, `date`/`dateA`…, and so on. The quickest way to learn a parameter's name is to set it in the sidebar and read the address bar.
 
@@ -117,7 +117,7 @@ Everything else in the URL is state: `lat`, `lng`, `zoom`, `pitch`, `bearing`, `
 | `initialSidebarOpen` | Whether the sidebar starts open. |
 | `hideSourcePanels` | Hides the terrain and basemap source pickers, for embeds that pin their sources. |
 | `hiddenSections` | Sidebar sections removed entirely (`contour`, `background`, `drawing`, `bookmarks`, `sourceInfo`, `openIn`, `projectImportExport`, `hillshadeAdvanced`, `shadows`, `tellsDetector`, …). |
-| `hideMapControls` | Any of `geocoder`, `zoom`, `geolocate`, `fullscreen`, `minimap`, `scale`. The fullscreen button (under geolocate) is there mainly for embeds. |
+| `hideMapControls` | Any of `geocoder`, `zoom`, `geolocate`, `fullscreen`, `minimap`, `scale`. The fullscreen button (under geolocate) is there mainly for embeds. Inside an iframe an **Open in a new tab** button sits under it: it opens the app's current state (the iframe's address, every change included) in a new tab, with `noopener`. It is never shown outside an iframe. |
 | `initialSections` | Sections expanded or collapsed on load. |
 | `initialState` | Any state parameter, applied only where the URL does not already say otherwise. |
 | `customTerrainSources`, `customBasemapSources` | Sources merged by id into the visitor's lists. Same fields as a BYOD source: `url`, `type`, `maxzoom`, `bounds`, `cogViaTitiler`, `nodataFloor`, `role`, `opacity`, … |

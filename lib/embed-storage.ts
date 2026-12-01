@@ -1,10 +1,9 @@
 import { createJSONStorage } from "jotai/utils"
 
 // Inside an iframe (a docs page or a site embedding the app) settings that a
-// URL field mirrors (sidebarCollapsed, colorizeMapBorders) live in memory
-// only: the iframe shares localStorage with the app on the same host, so an
-// embed saying colorizeMapBorders=false would otherwise change the reader's
-// own app tabs.
+// URL field mirrors (sidebarCollapsed) live in memory only: the iframe shares
+// localStorage with the app on the same host, so an embed saying
+// sidebarCollapsed=true would otherwise change the reader's own app tabs.
 const inIframe = (() => {
   try {
     return typeof window !== "undefined" && window.self !== window.top

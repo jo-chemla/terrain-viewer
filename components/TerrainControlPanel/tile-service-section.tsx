@@ -6,11 +6,14 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { pushToast } from "@/components/ui/toast"
-import { customBasemapSourcesAtom, customTerrainSourcesAtom, tileServerUrlAtom, tileUrlsBetaEnabledAtom } from "@/lib/settings-atoms"
+import { customBasemapSourcesAtom, customTerrainSourcesAtom, customVectorSourcesAtom, tileServerUrlAtom, tileUrlsBetaEnabledAtom } from "@/lib/settings-atoms"
 import { makePortableShareUrl } from "@/lib/portable-share-url"
 import { catalogBasemap, isCatalogBasemapId } from "@/lib/timeline-catalogs"
-import { fillTemplate, tileAt, tileServiceRows, type TileServiceRow, type TileServiceView } from "@/lib/tile-service-urls"
-import type { RasterSourceEntry } from "@/lib/source-schema"
+import { fillTemplate, tileAt, tileServiceRows, type MapSourceRef, type TileServiceRow, type TileServiceView } from "@/lib/tile-service-urls"
+import { builtinBasemap } from "@/lib/basemap-sources"
+import { findTerrainSource } from "@/lib/terrain-catalog"
+import { findVectorSource } from "@/lib/vector-sources"
+import { GRID_LAYOUTS, sourceFieldName, viewFieldName, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
 import { cn } from "@/lib/utils"
 
 /** The address used when the field is empty: the tile service on this
@@ -53,6 +56,7 @@ export const TileServiceSettings: React.FC<{ state: any }> = ({ state }) => {
 const TileUrlList: React.FC<{ base: string; state: any }> = ({ base, state }) => {
   const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
   const customBasemapSources = useAtomValue(customBasemapSourcesAtom)
+  const customVectorSources = useAtomValue(customVectorSourcesAtom)
   const [view, setView] = useState<TileServiceView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -90,19 +94,46 @@ const TileUrlList: React.FC<{ base: string; state: any }> = ({ base, state }) =>
     return () => { cancelled = true; clearTimeout(timer); controller.abort() }
   }, [base, link])
 
-  // The old maps on the map: the basemap and the overlays that are scanned
-  // maps or Allmaps maps, from the user's list or the session's catalog.
-  const oldMaps = useMemo(() => {
-    const ids = [state?.basemapSource, ...((state?.overlayBasemapIds as string[] | undefined) ?? [])].filter((x): x is string => typeof x === "string" && !!x)
-    const find = (id: string): RasterSourceEntry | undefined => customBasemapSources.find((s) => s.id === id) ?? (isCatalogBasemapId(id) ? catalogBasemap(id) : undefined)
-    return ids.map(find).filter((s): s is RasterSourceEntry => !!s && (!!s.oldMap || s.type === "iiif" || s.provider === "allmaps"))
-  }, [state?.basemapSource, state?.overlayBasemapIds, customBasemapSources])
+  // The sources on the map, view by view (a split's views B-H have their
+  // own basemap and overlays with basemapPerView on): the terrain, the
+  // basemap, the raster overlays, the vector overlays. Old maps get their
+  // own tile server's address, the rest the address QGIS opens directly
+  // when it has a provider for it. One row per source, labeled with the
+  // first view it is in.
+  const mapSources = useMemo((): MapSourceRef[] => {
+    if (!state) return []
+    const split = !!state.splitStyle && state.splitStyle !== "off"
+    const layout = (state.splitStyle === "overlay" ? "2x1" : state.gridLayout) as GridLayoutId
+    const views: ViewId[] = split ? (GRID_LAYOUTS[layout] ?? GRID_LAYOUTS["2x1"]).grid.flat() : ["A"]
+    const perView = state.basemapPerView !== false
+    const findRaster = (id: string) => customBasemapSources.find((s) => s.id === id) ?? (isCatalogBasemapId(id) ? catalogBasemap(id) : undefined) ?? builtinBasemap(id)
+    const seen = new Set<string>()
+    const out: MapSourceRef[] = []
+    const add = (kind: MapSourceRef["kind"], source: MapSourceRef["source"] | undefined, where: string, v: ViewId) => {
+      if (!source || seen.has(`${kind}:${source.id}`)) return
+      seen.add(`${kind}:${source.id}`)
+      const prefix = split ? `View ${v} ${where}` : where.charAt(0).toUpperCase() + where.slice(1)
+      out.push({ kind, source, prefix })
+    }
+    for (const v of views) add("terrain", findTerrainSource(state[sourceFieldName(v)] ?? state.sourceA, customTerrainSources), "terrain", v)
+    for (const v of views) {
+      if (state.showRasterBasemap !== false) {
+        const id = state[viewFieldName(v, "basemapSource", perView)] ?? state.basemapSource
+        if (typeof id === "string" && id) add("raster", findRaster(id), "basemap", v)
+      }
+      const overlayIds: string[] = (perView && v !== "A" ? state[`overlayBasemapIds${v}`] : state.overlayBasemapIds) ?? []
+      for (const id of overlayIds) add("raster", findRaster(id), "overlay", v)
+      const vectorIds: string[] = (perView && v !== "A" ? state[`vectorOverlayIds${v}`] : state.vectorOverlayIds) ?? []
+      for (const id of vectorIds) add("vector", findVectorSource(id, customVectorSources), "vector overlay", v)
+    }
+    return out
+  }, [state, customBasemapSources, customTerrainSources, customVectorSources])
 
-  const rows = useMemo(() => (view ? tileServiceRows(base, view, oldMaps) : []), [base, view, oldMaps])
+  const rows = useMemo(() => (view ? tileServiceRows(base, view, mapSources) : []), [base, view, mapSources])
 
   const testAll = useCallback(async () => {
     const t = tileAt(Number(state?.lat) || 0, Number(state?.lng) || 0, Number(state?.zoom) || 2)
-    const testable = rows.filter((r) => r.template)
+    const testable = rows.filter((r) => r.template && r.kind !== "native")
     setTests(Object.fromEntries(testable.map((r) => [r.id, { status: "testing" } as TestState])))
     await Promise.all(testable.map(async (r) => {
       const url = r.kind === "qm" ? r.template! : fillTemplate(r.template!, t)
@@ -125,10 +156,10 @@ const TileUrlList: React.FC<{ base: string; state: any }> = ({ base, state }) =>
     <div className="space-y-2 min-w-0">
       <div className="flex items-center gap-2 min-w-0">
         <h4 className="text-sm font-semibold flex-1 min-w-0 break-words">Tile addresses of this view</h4>
-        <Button variant="outline" size="sm" className="h-7 text-xs shrink-0" disabled={loading} onClick={() => setNonce((n) => n + 1)} title="Read the view again">
+        <Button variant="outline" size="sm" className="h-7 text-xs shrink-0 cursor-pointer" disabled={loading} onClick={() => setNonce((n) => n + 1)} title="Read the view again">
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
         </Button>
-        <Button variant="outline" size="sm" className="h-7 text-xs shrink-0" disabled={loading || !rows.some((r) => r.template)} onClick={testAll} title="Fetch one tile of each address at the center of the view">
+        <Button variant="outline" size="sm" className="h-7 text-xs shrink-0 cursor-pointer" disabled={loading || !rows.some((r) => r.template)} onClick={testAll} title="Fetch one tile of each address at the center of the view">
           Test
         </Button>
       </div>
@@ -145,12 +176,18 @@ const TileUrlList: React.FC<{ base: string; state: any }> = ({ base, state }) =>
         <p className="text-xs text-muted-foreground">No terrain mode is on: only the terrain and the imagery are listed.</p>
       )}
       <ul className="space-y-1.5 min-w-0">
-        {rows.map((r) => <UrlRow key={r.id} row={r} test={tests[r.id]} />)}
+        {rows.map((r) => (
+          <li key={r.id} className="min-w-0 space-y-1.5">
+            {r.separatorBefore && <div role="separator" className="border-t border-border mt-2.5 mb-2" />}
+            <UrlRow row={r} test={tests[r.id]} />
+          </li>
+        ))}
       </ul>
       {view && (
         <p className="text-[11px] text-muted-foreground break-words">
           Raster rows are 256 px XYZ tiles ({"{y}"}@2x for 512). Each address keeps the view's settings; API keys are never
-          part of them. Flat, north-up tiles only: 3D, tilted and split views are not tiles.
+          part of them. Flat, north-up tiles only: 3D, tilted and split views are not tiles. A row tagged QGIS is the
+          source's own address, for QGIS to open with that layer type rather than through the tile service.
         </p>
       )}
     </div>
@@ -170,9 +207,14 @@ const UrlRow: React.FC<{ row: TileServiceRow; test?: TestState }> = ({ row, test
     }
   }
   return (
-    <li className="min-w-0 space-y-0.5">
+    <div className="min-w-0 space-y-0.5">
       <div className="flex items-center gap-2 min-w-0">
         <span className="text-xs font-medium flex-1 min-w-0 truncate" title={row.label}>{row.label}</span>
+        {row.qgis && (
+          <span className="text-[10px] shrink-0 max-w-[50%] truncate rounded bg-muted px-1.5 py-0.5 text-muted-foreground" title={`Open in QGIS as: ${row.qgis}`}>
+            QGIS: {row.qgis}
+          </span>
+        )}
         {test && (
           <span
             className={cn("text-[10px] shrink-0 max-w-[45%] truncate", test.status === "ok" ? "text-green-600 dark:text-green-400" : test.status === "error" ? "text-destructive" : "text-muted-foreground")}
@@ -191,7 +233,7 @@ const UrlRow: React.FC<{ row: TileServiceRow; test?: TestState }> = ({ row, test
             onFocus={(e) => e.currentTarget.select()}
             className="flex-1 min-w-0 h-7 rounded-md border border-border bg-muted/30 px-2 font-mono text-[11px] truncate cursor-text"
           />
-          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 shrink-0" onClick={copy} title="Copy" aria-label={`Copy ${row.label}`}>
+          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 shrink-0 cursor-pointer" onClick={copy} title="Copy" aria-label={`Copy ${row.label}`}>
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
           </Button>
         </div>
@@ -199,6 +241,6 @@ const UrlRow: React.FC<{ row: TileServiceRow; test?: TestState }> = ({ row, test
         <p className="text-[11px] text-muted-foreground italic break-words">Not served by the tile service{row.note ? `: ${row.note}` : ""}</p>
       )}
       {row.template && row.note && <p className="text-[10px] text-muted-foreground break-words">{row.note}</p>}
-    </li>
+    </div>
   )
 }

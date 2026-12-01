@@ -6,7 +6,6 @@
 // the sidebar Card's own Tailwind classes (w-80 / sm:right-4 sm:w-96).
 import { atom } from "jotai"
 import { atomWithStorage } from "jotai/utils"
-import { embedSafeStorage } from "./embed-storage"
 import type { ViewId } from "./grid-layouts"
 
 export const SIDEBAR_WIDTH_MOBILE = 320 // w-80
@@ -83,7 +82,19 @@ export const sideColorOverridesAtom = atomWithStorage<Partial<Record<ViewId, str
 // Outlines each active map pane in its resolved side color (SIDE_COLORS,
 // overridden by sideColorOverridesAtom) — purely cosmetic, off by default so
 // it doesn't surprise anyone not using the comparison/grid features.
-export const colorizeMapBordersAtom = atomWithStorage("colorizeMapBorders", false, embedSafeStorage<boolean>())
+// URL state only (the nuqs field colorizeMapBorders, TerrainViewer.tsx syncs
+// the two both ways): never read from or written to localStorage. This atom
+// is just an in-memory handle for the panels, seeded from the address bar so
+// the first render already matches it.
+const initialColorizeMapBorders = (() => {
+  try {
+    const v = new URLSearchParams(window.location.search).get("colorizeMapBorders")
+    return v === "true"
+  } catch {
+    return false
+  }
+})()
+export const colorizeMapBordersAtom = atom(initialColorizeMapBorders)
 
 // Whether that border sits inset 3px from the pane edge (default, reads as a
 // frame) or flush against it — dropping the inset doubles the stroke width

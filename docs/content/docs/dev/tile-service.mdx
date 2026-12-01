@@ -194,14 +194,35 @@ The app's **Settings > Tile service** holds the service's address (empty: `http:
 
 | Row | Address |
 |---|---|
+| Terrain | `tiles.terrain` with `modes=elevation&encoding=terrarium`: the heights packed as Terrarium PNG (`.tif` without `encoding` for Float32 GeoTIFF tiles) |
+| Quantized mesh (Cesium layer.json) | `/quantized-mesh/{source}/layer.json` (a library id), or `/quantized-mesh/custom/layer.json?terrainSource=…` |
+| All modes, blended (two or more on) | `tiles.terrain` as it is: the modes stacked as the map stacks them, each with its opacity |
+| *(a separator line)* | |
 | One per active mode (Hillshade, Slope…) | `tiles.terrain` with `modes=` that mode only |
 | Contours, iso-line, mound candidates, graticule, as vector tiles | the same address as `.pbf` |
-| All modes, blended (two or more on) | `tiles.terrain` as it is: the modes stacked as the map stacks them, each with its opacity |
-| Terrain, quantized mesh | `/quantized-mesh/{source}/layer.json` (a library id), or `/quantized-mesh/custom/layer.json?terrainSource=…` |
-| Basemap and overlays | `tiles.basemap`: the basemap's own parameters (`basemapSource`, `overlayBasemapIds`, the dated imagery and its date), drawn by the browser engine |
-| An old map on the map | its own tiles, not the service's: Allmaps' tile server (`allmaps.xyz/{z}/{x}/{y}.png?url=<annotation>`) for an Allmaps map, the map's XYZ address for a Map Warper or other XYZ map; anything else is *not served as a template* |
+| Basemap and overlays | `tiles.basemap`: view A's basemap with its own parameters (`basemapSource`, `overlayBasemapIds`, the dated imagery and its date), drawn by the browser engine |
+| An old map on the map | its own tiles, not the service's: Allmaps' tile server (`allmaps.xyz/{z}/{x}/{y}.png?url=<annotation>`) for an Allmaps map, the map's XYZ address for a Map Warper or other XYZ map |
+| A source QGIS opens itself (tagged *QGIS: …*) | the source's own address and the QGIS layer type that opens it, below |
 
-Each row has the template in a monospace field (the full address on hover) and a copy button. **Test** fetches one 256 px tile of each row at the center of the view (the `layer.json` as is) and shows OK with the time and engine, or the error. When the service does not answer, the section says so.
+The rows after the basemap go view by view: in a split, each view's terrain, basemap, overlays (`overlayBasemapIdsB`… with one basemap per view on) and vector overlays, labeled *View B overlay: …*, *View A terrain: …*; a source in several views is listed once, under the first. Before 2026-12-01 the list read view A's overlays only, so an Allmaps map in view B (the Mississippi REM preset) had no row.
+
+**QGIS rows.** For a source the tile service does not hand out as its own address, the list gives the address QGIS opens with its own GDAL or OGC providers, and which layer type to add:
+
+| Source type | QGIS layer | Address given |
+|---|---|---|
+| COG, VRT (terrain or imagery) | Raster layer (GDAL) | `/vsicurl/https://…` (Add Raster Layer, pasted as the source) |
+| WMS, raw WMS (`wms-raw`), WMTS | WMS/WMTS layer | the service's URL, and the layer from its `LAYERS` (a new WMS/WMTS connection) |
+| WCS (`wms-raw` with `SERVICE=WCS`) | WCS layer | the service's URL, and the coverage |
+| ArcGIS exportImage, MapServer | ArcGIS REST Server layer | the URL down to `…/ImageServer` or `…/MapServer` |
+| PMTiles | Vector tiles (PMTiles), QGIS 3.32 or later; a raster PMTiles as Raster layer (GDAL) | the archive's https address (`/vsicurl/` for a raster one) |
+| XYZ imagery | XYZ Tiles | the template (`{-y}` for a TMS grid) |
+| Vector XYZ tiles, GeoJSON overlays | Vector tiles (XYZ), Vector layer (OGR) | the template, the URL |
+
+No row for a file picked in the browser (`local://`), an address under one of the app's own prefixes (`gem15://`, `epsg3395://`…), a TileJSON or a Terrarium or Terrain-RGB pyramid (its colors are packed heights; the Terrain row is the same data decoded by the service).
+
+**What the service itself retiles.** Every terrain source type the app reads is read by the direct engine (COG, VRT, raw WMS, WCS and ArcGIS `exportImage`, PMTiles, LERC, quantized mesh, Terrarium and Terrain-RGB pyramids, differences; see [Sources](#sources)), so the Terrain, quantized-mesh and mode rows already cover a COG, VRT or WMS elevation: its QGIS row is only the raw source, for when you want GDAL to read it directly. Imagery (basemap and raster overlays of any type, COG and WMS included) is drawn by the browser engine in the basemap row, for view A only. Vector overlays (PMTiles, GeoJSON, MVT) have no row of the service's own: QGIS opens them from their QGIS row. Not read in the server, hence not retiled: a file picked in the browser, STAC and MosaicJSON entries, a source whose address is not https.
+
+Each row has the template in a monospace field (the full address on hover) and a copy button. **Test** fetches one 256 px tile of each row at the center of the view (the `layer.json` as is; the QGIS rows are not fetched) and shows OK with the time and engine, or the error. When the service does not answer, the section says so.
 
 Old maps through the service itself: an Allmaps map, a David Rumsey sheet or a Map Warper map named by its catalog id (`custom-basemap-allmaps-…`, `custom-basemap-cat-…`) is rebuilt from the id by the app the browser engine opens, so the basemap row draws it among the overlays. A map the user added by hand lives in that browser's storage only: the link carries it by URL when its type allows (an XYZ map), otherwise the service cannot draw it.
 

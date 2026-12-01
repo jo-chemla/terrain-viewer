@@ -18,6 +18,7 @@ import GeocoderControl from "./MapControls/GeocoderControl"
 import NavigationControlThemed from "./MapControls/NavigationControlThemed"
 import AttributionControlCollapsed from "./MapControls/AttributionControlCollapsed"
 import FullscreenControlThemed from "./MapControls/FullscreenControlThemed"
+import OpenInNewTabControl, { isInIframe } from "./MapControls/OpenInNewTabControl"
 import GeolocateControlThemed from "./MapControls/GeolocateControlThemed"
 import { GEOREF_TYPE_IDS } from "@/lib/georef"
 import { parseVizViews, viewDrawsMode, distinctModeLabels, allModeLabels } from "@/lib/viz-views"
@@ -495,9 +496,8 @@ export const QUERY_STATE_PARSERS = {
     // visit still remembers the visitor's own choice.
     sidebarCollapsed: parseAsBoolean.withDefault(false),
     // Split and compare -> Colorize Map Borders: each view of a split framed
-    // in its color. Mirrors colorizeMapBordersAtom (localStorage) both ways,
-    // like sidebarCollapsed, so a docs embed can state it (an iframe shares
-    // the app's origin, hence the visitor's own choice).
+    // in its color. URL state only (never localStorage); mirrored into the
+    // in-memory colorizeMapBordersAtom both ways for the panels that read it.
     colorizeMapBorders: parseAsBoolean.withDefault(false),
     // Coverage footprints drawn on the map (Source Info -> Coverage
     // overlays). Mirrored into coverageOverlaysAtom by TerrainControlPanel,
@@ -1287,16 +1287,6 @@ export function TerrainViewer() {
     if (state.sidebarCollapsed !== !isSidebarOpen) setState({ sidebarCollapsed: !isSidebarOpen })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSidebarOpen])
-  // colorizeMapBorders <-> colorizeMapBordersAtom, the same two effects.
-  const [colorizeMapBordersStored, setColorizeMapBordersStored] = useAtom(colorizeMapBordersAtom)
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).has("colorizeMapBorders")) setColorizeMapBordersStored(state.colorizeMapBorders)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  useEffect(() => {
-    if (state.colorizeMapBorders !== colorizeMapBordersStored) setState({ colorizeMapBorders: colorizeMapBordersStored })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [colorizeMapBordersStored])
   const historicalTimelinePanelHeightPx = useAtomValue(historicalTimelinePanelHeightAtom)
   // The docked elevation profile is the lowest bottom panel: it lifts the
   // timeline and every bottom control by its height (ProfileDock.tsx).
@@ -1366,6 +1356,18 @@ export function TerrainViewer() {
       ? setQueryState((prev) => takeBetas(updates({ ...prev, ...betaRef.current })) as any, options)
       : setQueryState(takeBetas(updates) as any, options)
   }, [setQueryState, setTellsBeta, setGeorefBeta])
+  // colorizeMapBorders <-> colorizeMapBordersAtom (an in-memory atom seeded
+  // from the URL, no localStorage): the URL field is the only state, the atom
+  // follows it and writes back to it when a panel flips it.
+  const [colorizeMapBordersStored, setColorizeMapBordersStored] = useAtom(colorizeMapBordersAtom)
+  useEffect(() => {
+    if (state.colorizeMapBorders !== colorizeMapBordersStored) setColorizeMapBordersStored(state.colorizeMapBorders)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.colorizeMapBorders])
+  useEffect(() => {
+    if (state.colorizeMapBorders !== colorizeMapBordersStored) setState({ colorizeMapBorders: colorizeMapBordersStored })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colorizeMapBordersStored])
   // A link that uses a beta feature switches its flag on, once, on arrival:
   // showTellsDetector=true (mound candidates), georefImage= (the Image
   // Georeferencer), appMode=historical. The flag stays on afterwards, as if
@@ -4634,6 +4636,8 @@ export function TerrainViewer() {
               {!activeProjectConfig?.hideMapControls?.includes("fullscreen") && (
                 <FullscreenControlThemed position="top-left" />
               )}
+              {/* Embeds only: the app's current state in a new tab. */}
+              {isInIframe && <OpenInNewTabControl position="top-left" />}
 
             </>
           )}

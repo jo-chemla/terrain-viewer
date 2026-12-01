@@ -32,6 +32,8 @@ import { GRID_LAYOUTS, viewFieldName, VIEW_IDS, effectiveSideColor, tintedCompos
 import { isSidebarOpenAtom } from "@/components/TerrainControlPanel/TerrainControlPanel"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Tip } from "@/components/ui/tooltip"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Checkbox } from "@/components/ui/checkbox"
 
 // Persisted (not plain local state) — this was the actual cause behind "no
 // matter what I do, dragging one side always drags the other": sync
@@ -108,6 +110,27 @@ const SOURCE_IDS = Object.keys(BUILTIN_SOURCE_CONFIG)
  *  judging by it hid IGN's layers under the VHR pill. */
 const tickResClass = (t: { source: string; meta?: { gsd?: number } }): "vhr" | "medium" | undefined =>
   isStacBackedCatalog(t.source) && typeof t.meta?.gsd === "number" && t.meta.gsd > 0 ? (t.meta.gsd > 1 ? "medium" : "vhr") : SOURCE_CONFIG[t.source]?.resClass
+
+// Under this header width the source pills fold into one "Sources (n)"
+// button and its popover (a narrow docs embed, a phone, a squeezed panel):
+// the scrolling row hid most pills behind its fade there.
+const COMPACT_SOURCES_BELOW_PX = 560
+
+/** Whether an element is narrower than `px`, followed with a
+ *  ResizeObserver (a container query, readable by the render). `el` is the
+ *  element from a callback ref, so it follows a remount. */
+function useNarrowerThan(el: HTMLElement | null, px: number): boolean {
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    if (!el) return
+    const check = () => setNarrow(el.getBoundingClientRect().width < px)
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [el, px])
+  return narrow
+}
 
 const RESOLUTION_CLASSES: { id: "vhr" | "medium"; label: string }[] = [
   { id: "vhr", label: "VHR" },
@@ -796,6 +819,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
 
   // Unset means VHR only: the medium-resolution series (HLS, Sentinel-2,
   // Planet monthly, Landsat) need the Medium res pill.
+  const [timelineHeaderEl, setTimelineHeaderEl] = useState<HTMLDivElement | null>(null)
+  const compactSources = useNarrowerThan(timelineHeaderEl, COMPACT_SOURCES_BELOW_PX)
   const resolutionClasses: string[] = state.resolutionClasses?.length ? state.resolutionClasses : ["vhr"]
   const toggleResolutionClass = useCallback((id: string) => {
     const set = new Set(resolutionClasses)
@@ -1998,7 +2023,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
       }}
     >
       {controlsExpanded ? (
-        <div className="flex items-center justify-between px-4 pt-3 pb-3 border-b gap-3">
+        <div ref={setTimelineHeaderEl} className="flex items-center justify-between px-4 pt-3 pb-3 border-b gap-3">
           {/* Hidden on mobile — with the title and wrap-mode pills both
               present, a phone-width header wrapped the pill row into 6+
               stacked lines and the panel ballooned to half the screen (the
@@ -2012,7 +2037,59 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
               up, which stacked the pills one per line in a narrow docs
               embed): ScrollFadeRow hides the scrollbar, maps the wheel to
               sideways scrolling and fades the edge that hides more pills. */}
-          <ScrollFadeRow className="flex-1" innerClassName="gap-1.5 py-0.5">
+          {compactSources ? (
+            <div className="flex flex-1 min-w-0 items-center justify-end gap-1.5 ml-2">
+              <Popover>
+                <PopoverTrigger render={
+                  <button
+                    type="button"
+                    className="cursor-pointer flex items-center gap-1 min-w-0 whitespace-nowrap rounded-full border border-border transition-colors font-medium px-3 py-1.5 text-xs sm:px-2.5 sm:py-0.5 sm:text-[11px] hover:bg-accent"
+                    aria-label={`Timeline sources, ${timelineSourcesForPills.length} on`}
+                  >
+                    <span className="flex -space-x-1 shrink-0" aria-hidden>
+                      {timelineSourcesForPills.filter((id) => SOURCE_CONFIG[id]).slice(0, 4).map((id) => (
+                        <span key={id} className="h-2.5 w-2.5 rounded-full border border-background" style={{ backgroundColor: SOURCE_CONFIG[id].color }} />
+                      ))}
+                    </span>
+                    <span className="truncate">Sources ({timelineSourcesForPills.length})</span>
+                    {(waybackDatesLoading || geDatesLoading || bingLoading) ? <Loader2 className="h-3 w-3 animate-spin shrink-0" /> : <ChevronDown className="h-3 w-3 shrink-0" />}
+                  </button>
+                } />
+                <PopoverContent align="end" className="w-64 max-w-[calc(100vw-1rem)] p-1.5 max-h-[min(32rem,calc(100vh-7rem))] overflow-y-auto">
+                  <div className="flex flex-col min-w-0">
+                    {visibleSourceIds.map((id) => {
+                      const cfg = SOURCE_CONFIG[id]
+                      const active = timelineSourcesForPills.includes(id)
+                      return (
+                        <label key={id} className="cursor-pointer flex items-center gap-2 min-w-0 rounded-md px-2 py-1.5 text-xs hover:bg-accent" title={cfg.fullLabel}>
+                          <Checkbox checked={active} onCheckedChange={() => toggleSource(id)} />
+                          <span className="h-3 w-3 shrink-0 rounded-sm border border-border/60" style={{ backgroundColor: cfg.color }} aria-hidden />
+                          <span className="flex-1 min-w-0 truncate">{cfg.label}</span>
+                          {id === "wayback" && active && waybackDatesLoading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                          {id === "ge-historical" && geDatesLoading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                          {id === "bing" && bingLoading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                        </label>
+                      )
+                    })}
+                    <div role="separator" className="my-1 border-t border-border" />
+                    {RESOLUTION_CLASSES.map(({ id, label }) => (
+                      <label key={id} className="cursor-pointer flex items-center gap-2 min-w-0 rounded-md px-2 py-1.5 text-xs hover:bg-accent">
+                        <Checkbox checked={resolutionClasses.includes(id)} onCheckedChange={() => toggleResolutionClass(id)} />
+                        <span className="flex-1 min-w-0 truncate">{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
+              <TimelineCatalogPicker
+                selected={selectedCatalogs}
+                onChange={(ids) => setState({ timelineCatalogs: ids })}
+                center={state.lng != null && state.lat != null ? [state.lng, state.lat] : undefined}
+              />
+              {hasPlanetKey && <PlanetTileCounter />}
+            </div>
+          ) : (
+          <ScrollFadeRow className="flex-1 ml-2" innerClassName="gap-1.5 py-0.5">
             {visibleSourceIds.map((id) => {
               const active = timelineSourcesForPills.includes(id)
               const cfg = SOURCE_CONFIG[id]
@@ -2091,6 +2168,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
               )
             })}
           </ScrollFadeRow>
+          )}
           {/* Grouped into one flex item (not separate siblings of the header's
               own justify-between) so the sync toggle always sits immediately
               left of the collapse button regardless of how much space the
