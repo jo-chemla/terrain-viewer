@@ -28,7 +28,7 @@ import {
   isSettingsApiKeysOpenAtom, isSettingsMapBoundsOpenAtom,
   isSettingsSaveProjectOpenAtom, isSettingsResourcesOpenAtom, isSettingsGeomorphometryOpenAtom,
   isSettingsWhatsNewOpenAtom, lastSeenChangelogAtAtom, changelogViewAtom, changelogEntriesOpenAtom,
-  isTourOpenAtom, isSettingsDesktopTileServiceOpenAtom,
+  isTourOpenAtom, isSettingsDesktopTileServiceOpenAtom, isSettingsTileServiceOpenAtom, tileUrlsBetaEnabledAtom,
 } from "@/lib/settings-atoms"
 import { CHANGELOG_ENTRIES, LATEST_CHANGELOG_RELEASED_AT, type ChangelogEntry } from "@/lib/changelog"
 import { MAX_BOUNDS_MODES, type MaxBoundsMode } from "@/lib/max-bounds"
@@ -53,6 +53,7 @@ import { fallbackToOnline } from "@/lib/online-asset-fallback"
 import { GLIHT_DEFAULT_BASE } from "@/lib/gliht-kmz"
 import { isDesktopApp } from "@/lib/desktop-bridge"
 import { DesktopTileServiceSettings } from "./desktop-tile-service-section"
+import { TileServiceSettings } from "./tile-service-section"
 import vizModesDescriptionRaw from "@/docs/content/docs/features/visualization-modes-description.mdx?raw"
 import { Tip } from "@/components/ui/tooltip"
 
@@ -349,15 +350,17 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   // The desktop app's own section counts only where it renders, so on the
   // web a hidden section's stored state never flips the button's label.
   const [isDesktopTileServiceOpen, setIsDesktopTileServiceOpen] = useAtom(isSettingsDesktopTileServiceOpenAtom)
+  const [isTileServiceOpen, setIsTileServiceOpen] = useAtom(isSettingsTileServiceOpenAtom)
+  const [tileUrlsBeta, setTileUrlsBeta] = useAtom(tileUrlsBetaEnabledAtom)
   const settingsSectionOpenStates = [
     isWhatsNewOpen, isAppearanceOpen, isKeyboardShortcutsOpen, isVisualizationModesOpen, isStreamingOpen,
-    isStoragePersistenceOpen, isBetaOpen,
+    isStoragePersistenceOpen, isBetaOpen, isTileServiceOpen,
     isApiKeysOpen, isMapBoundsOpen, isSaveProjectOpen, isResourcesOpen, isGeomorphometryOpen,
     ...(isDesktopApp ? [isDesktopTileServiceOpen] : []),
   ]
   const settingsSectionSetters = [
     setIsWhatsNewOpen, setIsAppearanceOpen, setIsKeyboardShortcutsOpen, setIsVisualizationModesOpen, setIsStreamingOpen,
-    setIsStoragePersistenceOpen, setIsBetaOpen,
+    setIsStoragePersistenceOpen, setIsBetaOpen, setIsTileServiceOpen,
     setIsApiKeysOpen, setIsMapBoundsOpen, setIsSaveProjectOpen, setIsResourcesOpen, setIsGeomorphometryOpen,
     ...(isDesktopApp ? [setIsDesktopTileServiceOpen] : []),
   ]
@@ -410,7 +413,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [cesiumDetailOffset, setCesiumDetailOffset] = useAtom(cesiumDetailOffsetAtom)
   const [googleKey, setGoogleKey] = useAtom(googleKeyAtom)
   const [titilerEndpoint, setTitilerEndpoint] = useAtom(titilerEndpointAtom)
-  const [tileServerUrl, setTileServerUrl] = useAtom(tileServerUrlAtom)
+  const tileServerUrl = useAtomValue(tileServerUrlAtom)
   const [glihtBaseUrl, setGlihtBaseUrl] = useAtom(glihtBaseUrlAtom)
   const glihtHelp = `Where the NASA G-LiHT KMZs are read from. Default: the tile service on this computer, ${GLIHT_DEFAULT_BASE}; when it does not answer, NASA's host is tried directly and a message says so. Empty (clear the field): NASA's host only, which sends no CORS header, so a CORS-unblocking browser extension is needed. Or another tile service (its address followed by /proxy/gliht${tileServerUrl ? `, e.g. ${tileServerUrl.replace(/\/+$/, "")}/proxy/gliht` : ""}), or any CORS proxy written with {url} where the address goes.`
   const [apiKeysViewMode, setApiKeysViewMode] = useState<"individual" | "batch">("individual")
@@ -906,16 +909,6 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
               <Input className="flex-2 min-w-0 cursor-text" id="titiler-endpoint" type="text" placeholder="https://titiler.xyz" value={titilerEndpoint} onChange={(e) => setTitilerEndpoint(e.target.value)} />
             </div>
 
-            <div className="flex flex-col gap-1">
-              <div className="flex gap-2">
-                <Label className="flex-1 min-w-0" htmlFor="tile-server-url">Tile Service</Label>
-                <Input className="flex-2 min-w-0 cursor-text" id="tile-server-url" type="text" placeholder="http://localhost:3400" value={tileServerUrl} onChange={(e) => setTileServerUrl(e.target.value.trim())} />
-              </div>
-              <span className="text-xs text-muted-foreground break-words">
-                A Terrain Viewer tile service (see the docs, Tile service). When it answers, Share offers the view as a QGIS project whose layers it serves.
-              </span>
-            </div>
-
             <div className="space-y-2 pt-1">
               <div className="flex items-center gap-2">
                 <Label className="flex-1 min-w-0" htmlFor="cesium-detail">Cesium terrain detail</Label>
@@ -1128,6 +1121,34 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
               </p>
             </div>
 
+            <Separator />
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold">Tile service URLs</h4>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="tile-urls-beta" className="text-xs font-normal text-muted-foreground">Beta</Label>
+                  <Switch
+                    id="tile-urls-beta"
+                    checked={tileUrlsBeta}
+                    className="cursor-pointer"
+                    onCheckedChange={(checked) => setTileUrlsBeta(checked)}
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Lists, in the <span className="font-semibold text-foreground">Tile service</span> section below,
+                the tile addresses that draw the current view from a Terrain Viewer tile service: each terrain
+                mode, the modes blended, the terrain as quantized mesh (Cesium), the basemap and the old maps,
+                each with a copy button, to paste into QGIS, Cesium or a desktop 3D app.
+              </p>
+            </div>
+
+          </CollapsibleSection>
+
+          <Separator />
+          <CollapsibleSection title="Tile service" openAtom={isSettingsTileServiceOpenAtom}>
+            <TileServiceSettings state={state} />
           </CollapsibleSection>
 
           <Separator />

@@ -570,6 +570,7 @@ interface SettingsSectionsOpenState {
   resources: boolean
   geomorphometry: boolean
   desktopTileService: boolean
+  tileService: boolean
 }
 const settingsSectionsOpenAtom = atomWithStorage<SettingsSectionsOpenState>("settingsSectionsOpen", {
   whatsNew: true,
@@ -585,6 +586,7 @@ const settingsSectionsOpenAtom = atomWithStorage<SettingsSectionsOpenState>("set
   resources: false,
   geomorphometry: false,
   desktopTileService: true,
+  tileService: true,
 }, undefined, { getOnInit: true })
 export const isSettingsAppearanceOpenAtom = booleanField(settingsSectionsOpenAtom, "appearance")
 export const isSettingsKeyboardShortcutsOpenAtom = booleanField(settingsSectionsOpenAtom, "keyboardShortcuts")
@@ -600,6 +602,8 @@ export const isSettingsGeomorphometryOpenAtom = booleanField(settingsSectionsOpe
 export const isSettingsWhatsNewOpenAtom = booleanField(settingsSectionsOpenAtom, "whatsNew")
 // Desktop app only (Settings > Desktop: local tile service).
 export const isSettingsDesktopTileServiceOpenAtom = booleanField(settingsSectionsOpenAtom, "desktopTileService")
+// Settings > Tile service (its address and the view's tile addresses).
+export const isSettingsTileServiceOpenAtom = booleanField(settingsSectionsOpenAtom, "tileService")
 
 // The Share dialog's foldable blocks (ShareSection.tsx; the link and its copy
 // button stay above them, always shown): all open by default. A record
@@ -672,7 +676,7 @@ export const changelogEntriesOpenAtom = atomWithStorage<Record<string, boolean>>
 // above — these are read synchronously in TerrainViewer's first-load
 // stateOverrides effect, which would otherwise see the pre-hydration default
 // instead of the real stored value.
-const betaEnabledAtom = atomWithStorage<{ tells: boolean; georef: boolean; atproto?: boolean }>("betaEnabled", { tells: false, georef: false, atproto: false }, undefined, { getOnInit: true })
+const betaEnabledAtom = atomWithStorage<{ tells: boolean; georef: boolean; atproto?: boolean; tileUrls?: boolean }>("betaEnabled", { tells: false, georef: false, atproto: false }, undefined, { getOnInit: true })
 export const tellsBetaEnabledAtom = booleanField(betaEnabledAtom, "tells")
 // The historical imagery sources left beta on 2026-10-08 (always on; a stored
 // `historical` key from before is ignored).
@@ -685,6 +689,13 @@ export const georefBetaEnabledAtom = booleanField(betaEnabledAtom, "georef")
 export const atprotoBetaEnabledAtom = atom(
   (get) => !!get(betaEnabledAtom).atproto,
   (get, set, on: boolean) => set(betaEnabledAtom, { ...get(betaEnabledAtom), atproto: on }),
+)
+/** Settings > Tile service: the tile addresses (XYZ, vector, quantized
+ *  mesh) that draw the current view from the tile service, to copy. Local
+ *  only; off by default. */
+export const tileUrlsBetaEnabledAtom = atom(
+  (get) => !!get(betaEnabledAtom).tileUrls,
+  (get, set, on: boolean) => set(betaEnabledAtom, { ...get(betaEnabledAtom), tileUrls: on }),
 )
 
 // Bookmarks gallery modal: on (default) flattens every group's cards into one

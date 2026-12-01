@@ -57,8 +57,13 @@ Features that work but are not finished, or are expensive enough to be opt-in:
 |---|---|
 | **Tells (mound candidates) detection** | the `tells` mode, plus Difference-of-Gaussians of the LRM, plan curvature / divergence and det-Hessian |
 | **Image Georeferencer** | the [Image Georeferencer](/features/tools#image-georeferencer) in the Tools group |
+| **Tile service URLs** | the tile addresses of the current view in the **Tile service** section ([below](#tile-service)) |
 
 Defaults are `{ tells: false, georef: false }`. The historical imagery sources left beta on 2026-10-08 and are always on. The flags are this browser's settings only, stored locally: a shared link does not switch them, and the Home button, which clears the view's URL, leaves them as they are. The Sun Shadow Calculator and the STAC catalog search were betas until October 2026 and are now always on.
+
+## Tile service
+
+The address of a [tile service](/dev/tile-service) (the one the desktop app or the QGIS plugin runs on this computer, `http://localhost:3400`, or a remote one). Share's **Export QGIS project** uses it. With the **Tile service URLs** beta on, the section also lists the tile addresses that draw the current view, each with a copy button and a **Test** that fetches one tile at the center of the view: each terrain mode, the modes blended, the terrain as quantized mesh (Cesium `layer.json`), the basemap with its overlays and the old maps. Details on the [tile service page](/dev/tile-service#copy-the-tile-addresses-of-a-view-settings--tile-service).
 
 ## API Keys
 

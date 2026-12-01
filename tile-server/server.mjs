@@ -700,10 +700,13 @@ export function viewTiles(self, read) {
   const byId = src && sources().some((s) => s.id === src)
   const q = new URLSearchParams({ ...(modes.length ? { modes: modes.join(",") } : {}), ...(src && !byId ? { terrainSource: src } : {}), ...params })
   const qs = q.toString().replace(/%2C/g, ",")
-  const bq = new URLSearchParams(params).toString().replace(/%2C/g, ",")
+  // The basemap's own parameters (basemapSource, overlayBasemapIds, dated
+  // imagery...), not the terrain's: the browser engine draws it from them.
+  const bq = new URLSearchParams(read.basemap ?? {}).toString().replace(/%2C/g, ",")
+  const showsBasemap = (read.active ?? []).includes("basemap") || !!read.showBasemap
   return {
     terrain: `${self}/terrain-tiles/${byId ? encodeURIComponent(src) + "/" : ""}{z}/{x}/{y}.png${qs ? "?" + qs : ""}`,
-    ...((read.active ?? []).includes("basemap") ? { basemap: `${self}/basemap-tiles/{z}/{x}/{y}.jpg${bq ? "?" + bq : ""}` } : {}),
+    ...(showsBasemap ? { basemap: `${self}/basemap-tiles/{z}/{x}/{y}.jpg${bq ? "?" + bq : ""}` } : {}),
   }
 }
 

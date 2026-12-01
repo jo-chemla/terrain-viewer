@@ -31,8 +31,10 @@ const removeColorOptions = (o: AllmapsRemoveColor, paper: PaperEstimate | null) 
   return { removeColor: true, removeColorColor: color, removeColorThreshold: threshold, removeColorHardness: o.hardness }
 }
 
-/** Allmaps' tile server: the same map warped server-side, cached, as XYZ. */
-export const allmapsTileUrl = (annotationUrl: string) => `https://allmaps.xyz/{z}/{x}/{y}.png?url=${encodeURIComponent(annotationUrl)}`
+/** Allmaps' tile server: the same map warped server-side, cached, as XYZ
+ *  (also listed in Settings > Tile service). */
+import { allmapsTileUrl } from "@/lib/tile-service-urls"
+export { allmapsTileUrl }
 
 export function AllmapsOverlayLayer({ id, annotationUrl, opacity, beforeId, alwaysTiles = false, bounds }: { id: string; annotationUrl: string; opacity: number; beforeId: string; alwaysTiles?: boolean; bounds?: [number, number, number, number] }) {
   const { current: mapRef } = useMap()

@@ -184,9 +184,26 @@ Like titiler's list of tile matrix sets, three lists give the ids the parameters
 | `/imagery-dates`, `/imagery-dates/{source}?lat=&lng=&zoom=` | The dated sources whose dates at a place can be listed, and those dates, newest first, with the tile template of one ([Google Earth historical](#google-earth-historical-dates-and-web-mercator-tiles-no-browser)) |
 | `/algorithms` | The modes with the engine that draws each |
 | `/processes`, `/processes/{id}` | Each mode as an [OGC API - Processes](#visualization-modes-ogc-api---processes) description: its settings as inputs with their JSON Schema (type, range, values, default), its outputs, its panel group, form, opacity parameters, and the unit and typical range of its values. The [QGIS plugin](/dev/qgis-plugin) builds its panel from it |
-| `/view?url=<a share link>` or `/view?<its query>` | Reads a link of the app: which modes it switches on (`active`), each mode's opacity, the parameters its layers keep, the camera, and `tiles.terrain`, the XYZ template that draws it here. Paste `https://terrain-viewer.iconem.com/?showTerrainAnalysis=true&slopeOpacity=0.5&terrainSourceA=mapterhorn` (URL-encoded) as `url` and the answer has `"active": ["slope", "hillshade"]` and `"tiles": {"terrain": "…/terrain-tiles/mapterhorn/{z}/{x}/{y}.png?modes=slope,hillshade"}`. The QGIS plugin's *Open link* reads it |
+| `/view?url=<a share link>` or `/view?<its query>` | Reads a link of the app: which modes it switches on (`active`), each mode's opacity, the parameters its layers keep, the camera, and `tiles.terrain`, the XYZ template that draws it here (and, when the link shows imagery, `tiles.basemap` with the basemap's own parameters, also listed as `basemap`; until 2026-12-01 that template lacked them). Paste `https://terrain-viewer.iconem.com/?showTerrainAnalysis=true&slopeOpacity=0.5&terrainSourceA=mapterhorn` (URL-encoded) as `url` and the answer has `"active": ["slope", "hillshade"]` and `"tiles": {"terrain": "…/terrain-tiles/mapterhorn/{z}/{x}/{y}.png?modes=slope,hillshade"}`. The QGIS plugin's *Open link* reads it |
 
 A source that is not listed can still be given whole, as its address or as a JSON configuration.
+
+### Copy the tile addresses of a view (Settings > Tile service)
+
+The app's **Settings > Tile service** holds the service's address (empty: `http://localhost:3400`) and, with the **Tile service URLs** beta switched on (Settings > Beta), lists the addresses that draw the current view, to paste into QGIS (XYZ Tiles), Cesium, a desktop 3D app or any XYZ client. The app sends its own link to `/view?url=…` (the user's own sources by URL, as Share's *Sources by URL* link) and lists, from the answer:
+
+| Row | Address |
+|---|---|
+| One per active mode (Hillshade, Slope…) | `tiles.terrain` with `modes=` that mode only |
+| Contours, iso-line, mound candidates, graticule, as vector tiles | the same address as `.pbf` |
+| All modes, blended (two or more on) | `tiles.terrain` as it is: the modes stacked as the map stacks them, each with its opacity |
+| Terrain, quantized mesh | `/quantized-mesh/{source}/layer.json` (a library id), or `/quantized-mesh/custom/layer.json?terrainSource=…` |
+| Basemap and overlays | `tiles.basemap`: the basemap's own parameters (`basemapSource`, `overlayBasemapIds`, the dated imagery and its date), drawn by the browser engine |
+| An old map on the map | its own tiles, not the service's: Allmaps' tile server (`allmaps.xyz/{z}/{x}/{y}.png?url=<annotation>`) for an Allmaps map, the map's XYZ address for a Map Warper or other XYZ map; anything else is *not served as a template* |
+
+Each row has the template in a monospace field (the full address on hover) and a copy button. **Test** fetches one 256 px tile of each row at the center of the view (the `layer.json` as is) and shows OK with the time and engine, or the error. When the service does not answer, the section says so.
+
+Old maps through the service itself: an Allmaps map, a David Rumsey sheet or a Map Warper map named by its catalog id (`custom-basemap-allmaps-…`, `custom-basemap-cat-…`) is rebuilt from the id by the app the browser engine opens, so the basemap row draws it among the overlays. A map the user added by hand lives in that browser's storage only: the link carries it by URL when its type allows (an XYZ map), otherwise the service cannot draw it.
 
 ## Vector tiles
 

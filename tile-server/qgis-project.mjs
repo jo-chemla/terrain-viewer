@@ -315,8 +315,11 @@ export function modesCatalog(params, valueModes = {}) {
  *  the modes it switches on, each one's opacity, the parameters every layer
  *  keeps (the terrain source among them) and the camera. */
 export function viewForPlugin(read) {
-  const { active, keep, opacity, camera } = read
-  return { active: [...active], opacity: Object.fromEntries(Object.entries(opacity).map(([m, o]) => [m, o.value])), params: Object.fromEntries(keep), camera }
+  const { active, keep, basemap, showBasemap, opacity, camera } = read
+  // basemap: the basemap's own parameters (basemapSource, overlayBasemapIds,
+  // imagerySource, imageryDate, imageryUrl...), which params leaves out;
+  // /view's tiles.basemap carries them.
+  return { active: [...active], showBasemap: !!showBasemap, opacity: Object.fromEntries(Object.entries(opacity).map(([m, o]) => [m, o.value])), params: Object.fromEntries(keep), basemap: Object.fromEntries(basemap ?? []), camera }
 }
 
 /** A .qgz: a zip holding the project's .qgs. */

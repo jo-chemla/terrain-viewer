@@ -727,6 +727,12 @@ function assertStacItem(item) {
     assert.ok(byUrl.active.includes("slope")); assert.equal(byUrl.params.terrainSource, "mapterhorn")
     assert.ok(byUrl.tiles.terrain.startsWith(`${base}/terrain-tiles/mapterhorn/{z}/{x}/{y}.png?modes=`) && /modes=[^&]*slope/.test(byUrl.tiles.terrain), byUrl.tiles.terrain)
     assert.match(view.tiles.terrain, /\/terrain-tiles\/\{z\}\/\{x\}\/\{y\}\.png\?.*terrainSource=x/, "an unknown source stays in the query")
+    // A link that shows imagery: tiles.basemap carries the basemap's parameters (an old map among the overlays), not the terrain's.
+    const withBasemap = await json(`/view?showRasterBasemap=true&basemapSource=esri&overlayBasemapIds=custom-basemap-allmaps-0123456789abcdef&terrainSourceA=mapterhorn&showHillshade=true`)
+    assert.match(withBasemap.tiles.basemap, /^.*\/basemap-tiles\/\{z\}\/\{x\}\/\{y\}\.jpg\?.*basemapSource=esri/, withBasemap.tiles.basemap)
+    assert.match(withBasemap.tiles.basemap, /overlayBasemapIds=custom-basemap-allmaps-0123456789abcdef/)
+    assert.doesNotMatch(withBasemap.tiles.basemap, /terrainSource|modes=hillshade/)
+    assert.equal(withBasemap.basemap.basemapSource, "esri")
 
     // A source in the path: the same tile as the query form; unknown ids 404.
     const inPath = await get("/terrain-tiles/mapterhorn/2/2/1.png?modes=slope&background=none")
