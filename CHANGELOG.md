@@ -12,7 +12,8 @@
 
 ##### QGIS Plugins
 
-- No plugin change. The tile service now has its own release, `tile-service-2026-11-30`, pinned in `service_pins.json` and installed in both profiles.
+- **0.12.6** on `qgis-plugins-2026-12-01`, with the tile service on `tile-service-2026-12-01`: every Library terrain source is listed (155, up from 147; `tile-server/build.mjs` kept only ids shaped `custom-<word>`, which dropped GRC Amphipolis, the Dura Synagogue DSMs, the Andalucía COG, the RGE ALTI repack and IDEE Terrain-RGB, and the plugin's `catalog.json` also lacked GEM-15 Barcelona). A source the backend cannot draw (LERC, quantized mesh, differences, the app's mosaics and PMTiles under Python; G-LiHT and local-proxy entries without a browser) is greyed with its reason, still pickable, and picking it shows a banner switching to a backend that can. A tile server older than the plugin lists its missing sources as "not listed by this tile server". Docs: a screenshot of the Historical mode over Paris (Esri Wayback and Google Earth, axis zoomed to 2010-2025) and a table of which backend draws what. Installed in both profiles.
+- The tile service has its own releases: `tile-service-2026-11-30`, then `tile-service-2026-12-01`, pinned in `service_pins.json`.
 
 ##### App, docs
 
