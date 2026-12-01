@@ -2445,15 +2445,43 @@ class TerrainViewerDock(QDockWidget):
             except (TypeError, RuntimeError):
                 pass
         if self.canvas is not None:
-            try:
-                self.canvas.extentsChanged.disconnect(self.extent_changed)
-            except (TypeError, RuntimeError):
-                pass
+            for signal, slot in ((self.canvas.extentsChanged, self.extent_changed),
+                                 (self.canvas.renderStarting, self._canvas_render_starting),
+                                 (self.canvas.mapCanvasRefreshed, self._canvas_refreshed)):
+                try:
+                    signal.disconnect(slot)
+                except (TypeError, RuntimeError):
+                    pass
+        for frame in self.findChildren(buildings_ui.BuildingsFrom):
+            frame.cleanup()
         # Nothing started after this: a prefetch or the view's lines begun
         # while QGIS quits leaves a thread working as it goes.
-        for t in (self.health_timer, self.timer, self.light_timer, self.prefetch_timer, self.vector_timer, self.sun_timer):
+        for t in (self.health_timer, self.timer, self.light_timer, self.light_guard, self.prefetch_timer,
+                  self.vector_timer, self.sun_timer):
             t.stop()
         self.pending.clear()
+        # Nothing answers after this either (2026-12-01): a request still out
+        # (the service's /health, plugins.xml) dropped unanswered, the tile
+        # service's download stopped. Their callbacks are closures, which Qt
+        # keeps connected after the panel is gone; QGIS quitting could run
+        # them after it had put back Python's own excepthook, where an error
+        # in a Qt callback ends QGIS (PyQt6 calls Py_FatalError).
+        for name in ("health_reply", "update_reply"):
+            reply = getattr(self, name)
+            setattr(self, name, None)
+            if reply is not None:
+                try:
+                    reply.finished.disconnect()
+                    reply.abort()
+                    reply.deleteLater()
+                except (TypeError, RuntimeError):
+                    pass
+        task, self.install_task = self.install_task, None
+        if task is not None:
+            try:
+                task.cancel()
+            except RuntimeError:  # already ended and deleted by the task manager
+                pass
         self.historical.cleanup()
 
     def _project_cleared(self):

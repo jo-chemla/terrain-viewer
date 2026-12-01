@@ -46,6 +46,7 @@
     "advanced/desktop",
     "../dev/qgis-plugin",
     "../dev/qgis-live-compute",
+    "../dev/qgis-plugin-internals",
     "../dev/tile-service",
     "[Table2][Tile service API (Scalar)](/api/tile-service/)",
     "---Other---",

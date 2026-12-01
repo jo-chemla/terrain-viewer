@@ -33,25 +33,42 @@ class TerrainViewerPlugin:
         self.iface.addPluginToWebMenu("Terrain Viewer", self.historical_action)
 
     def unload(self):
-        # The local tile service, if this session started it (QGIS calls
-        # unload when it quits, and when the plugin is disabled or updated).
-        local_server.stop_instance()
-        # The local compute's server thread, if it ran (live/ is only
-        # imported when its box was checked).
+        """QGIS calls it when it quits, and when the plugin is disabled,
+        reloaded or updated. Nothing of the plugin runs after it (2026-12-01):
+        the panel first (its listings stopped and their threads waited for,
+        its requests dropped, its signals disconnected), then the local tile
+        service and the Python backend's server, then the buttons. QGIS
+        quitting puts Python's own excepthook back once the plugins are
+        unloaded, and an error in a Qt callback after that is a Python fatal
+        error that ends QGIS (PyQt6), so no callback may outlive this."""
         import sys
-        live = sys.modules.get(__package__ + ".live.server")
-        if live is not None:
-            live.LiveServer.shutdown()
         if self.dock:
+            try:
+                self.dock.visibilityChanged.disconnect(self.action.setChecked)
+            except (TypeError, RuntimeError, AttributeError):
+                pass
             self.dock.cleanup()
             self.iface.removeDockWidget(self.dock)
             self.dock.deleteLater()
             self.dock = None
+        # The local tile service, if this session started it.
+        local_server.stop_instance()
+        # The local compute's server thread, if it ran (live/ is only
+        # imported when its box was checked).
+        live = sys.modules.get(__package__ + ".live.server")
+        if live is not None:
+            live.LiveServer.shutdown()
         for name in ("action", "historical_action"):
             action = getattr(self, name)
             if action:
+                for signal in (action.toggled, action.triggered):
+                    try:
+                        signal.disconnect()
+                    except (TypeError, RuntimeError):
+                        pass
                 self.iface.removePluginWebMenu("Terrain Viewer", action)
                 self.iface.removeWebToolBarIcon(action)
+                action.deleteLater()  # a reload made new ones: these were left in the main window
                 setattr(self, name, None)
 
     def open_mode(self, mode):

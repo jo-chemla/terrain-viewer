@@ -33,6 +33,7 @@ blocks the UI thread, and the list, the axis and the layers fill in as the
 dates answer."""
 import os
 import threading
+import time
 
 from qgis.PyQt.QtCore import Qt, QTimer, QDateTime, QDate, QTime
 from qgis.PyQt.QtWidgets import (
@@ -51,6 +52,9 @@ from .widgets import TickStrip, CompactOpacity, FoldSection, WarningBanner, hand
 
 SETTINGS = "terrain_viewer"  # not the folder name (iconem_terrain_viewer): kept, see SETTINGS in dock.py
 GROUP = "Historical imagery"
+# How long the plugin unloading waits for a stopped listing's threads (their
+# requests are cut by its Abort; one still connecting ends at its timeout).
+STOP_WAIT_S = 3.0
 ROOT_PROP = "terrain_viewer/historical_root"
 PROP = "terrain_viewer/historical"  # "<source>:<ref>" (a Wayback release, a year, a mosaic)
 DATE_PROP = "terrain_viewer/historical_date"  # the tick's date, ms
@@ -208,6 +212,9 @@ class HistoricalPanel(QWidget):
         self.shown_key = None  # the place of the dates shown
         self.final = True  # False while the dates shown are still arriving
         self.job, self.job_seen = None, -1
+        # The listings' threads, the running ones and those of listings
+        # stopped but not yet ended: cleanup() waits for them (2026-12-01).
+        self._workers = []
         self._driving = self._applying = False
         self._nav = None
         self.temporal_wanted = True  # False once the user turns the Temporal Controller off
@@ -819,7 +826,9 @@ class HistoricalPanel(QWidget):
                 job.finish(error="; ".join(errors))
             else:
                 job.finish(historical.merge(lists), warning="; ".join(errors))
-        threading.Thread(target=run, name="terrain-viewer-historical", daemon=True).start()
+        worker = threading.Thread(target=run, name="terrain-viewer-historical", daemon=True)
+        self._workers = [t for t in self._workers if t.is_alive()] + [worker]
+        worker.start()
         self.poll.start()
         return True
 
@@ -1433,8 +1442,23 @@ class HistoricalPanel(QWidget):
             self.dock.warn(f"Historical imagery: {note}; Esri Wayback instead")
         return started
 
+    def join_workers(self, timeout=STOP_WAIT_S):
+        """Waits, `timeout` seconds at most, for the listings' threads (each
+        stopped by cancel_job, its requests cut); returns those still running."""
+        deadline = time.monotonic() + timeout
+        for t in self._workers:
+            t.join(max(0.0, deadline - time.monotonic()))
+        self._workers = [t for t in self._workers if t.is_alive()]
+        return self._workers
+
     def cleanup(self):
+        """The plugin unloading (QGIS quitting, the plugin reloaded or updated):
+        the listing stopped and its threads waited for. (2026-12-01: they were
+        left running; QGIS quitting mid-listing then ran their Python after
+        it had put back Python's own excepthook, while it tore Qt and GDAL
+        down, the context in which QGIS 4.2 ended on a Python fatal error.)"""
         self.cancel_job()
+        self.join_workers()
         self.move_timer.stop()
         self._unwatch()
         historical.save_store()
