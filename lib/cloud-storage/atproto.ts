@@ -57,6 +57,9 @@ export const atproto: CloudProvider = {
     return (await vs.loadView(item.loadParams as vs.ViewRef)).record
   },
   deleteView: (item) => vs.deleteView(item.loadParams as vs.ViewRef),
+  async renameView(item, title) {
+    return { title: await vs.renameView(item.loadParams as vs.ViewRef, title) }
+  },
   async getShareUrl(item) {
     if (item.link) return item.link
     const v = await vs.loadView(item.loadParams as vs.ViewRef)

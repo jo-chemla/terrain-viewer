@@ -423,8 +423,9 @@ export const bookmarksViewModeAtom = atomWithStorage<"list" | "grid">("bookmarks
 /** Whether the Bookmarks section's Featured, Local (`own`, the key kept from
  *  when it was "Your Bookmarks") and Remote folds are open. All open on a
  *  first visit (`remote` absent from older stored values reads as open); a
- *  fold the user closes stays closed. */
-export const bookmarksFoldsOpenAtom = atomWithStorage<{ featured: boolean; own: boolean; remote?: boolean }>("bookmarksFoldsOpen", { featured: true, own: true, remote: true })
+ *  fold the user closes stays closed. `remoteProviders`: each provider's
+ *  subgroup inside Remote (absent: open). */
+export const bookmarksFoldsOpenAtom = atomWithStorage<{ featured: boolean; own: boolean; remote?: boolean; remoteProviders?: Partial<Record<"atproto" | "dropbox" | "gdrive", boolean>> }>("bookmarksFoldsOpen", { featured: true, own: true, remote: true })
 // Gallery MODAL presentation — "grid" (default: the original thumbnail cards)
 // or "list" (compact rows: small thumbnail left, project + view name right).
 // Deliberately its own atom rather than sharing bookmarksViewModeAtom above:

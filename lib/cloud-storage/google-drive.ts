@@ -17,7 +17,7 @@
 import type { ViewRecord } from "../atproto-view"
 import { modePageHref, searchNamingMode } from "../mode-share-url"
 import type { CloudProvider, CloudUser, SavedViewItem, UploadViewInput, UploadViewResult } from "./provider"
-import { THUMBNAIL_EXT, VIEW_FILE_EXT, buildViewFile, cloudViewLink, driveApiKey, parseViewFile, providerUnavailableReason, viewFileBaseName } from "./view-file"
+import { THUMBNAIL_EXT, VIEW_FILE_EXT, baseOfViewFile, buildViewFile, cloudViewLink, driveApiKey, parseViewFile, providerUnavailableReason, renamedBaseName, viewFileBaseName } from "./view-file"
 
 const CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ""
 const PUBLIC_API_KEY: string = driveApiKey(import.meta.env)
@@ -233,6 +233,25 @@ export const googleDrive: CloudProvider = {
       const u = thumbCache.get(thumbId)
       if (u) { URL.revokeObjectURL(u); thumbCache.delete(thumbId) }
     }
+  },
+  async renameView(item, title) {
+    // The record's title, the appProperties title the list reads, and both
+    // file names (time stamp kept), on the same file ids: links stay.
+    const { id, thumbId } = item.loadParams as DriveLoad
+    const record = await this.downloadView(item)
+    const next: ViewRecord = { ...record, title: title.trim().slice(0, 300) || "Untitled view" }
+    const old: DriveFile = await (await drive(`${DRIVE}/files/${encodeURIComponent(id)}?fields=id,name`)).json()
+    const base = renamedBaseName(baseOfViewFile(old.name) ?? "", next.title)
+    const form = new FormData()
+    form.append("metadata", new Blob([JSON.stringify({ name: `${base}${VIEW_FILE_EXT}`, appProperties: { title: shortProp(next.title) } })], { type: "application/json" }))
+    form.append("file", new Blob([`${JSON.stringify(next, null, 2)}\n`], { type: "application/json" }))
+    const file: DriveFile = await (await drive(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=multipart&fields=id,name,createdTime,appProperties`, { method: "PATCH", body: form })).json()
+    if (thumbId) {
+      try {
+        await drive(`${DRIVE}/files/${encodeURIComponent(thumbId)}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: `${base}${THUMBNAIL_EXT}` }) })
+      } catch { /* the picture is found by its id: its name is cosmetic */ }
+    }
+    return { title: itemOf(file).title }
   },
   async getShareUrl(item) {
     if (!PUBLIC_API_KEY) throw new Error("This copy of the app makes no public links to Drive files (no VITE_GOOGLE_DRIVE_API_KEY nor VITE_GOOGLE_API_KEY in its build).")

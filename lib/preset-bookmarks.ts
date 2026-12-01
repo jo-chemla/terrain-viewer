@@ -16,7 +16,7 @@
 // to exclude the sidebar, at each preset's own saved viewport.
 import type React from "react"
 import type { MapRef } from "react-map-gl/maplibre"
-import { parseBookmarkSearch, easeToBookmarkViewport, bookmarkHref, type Bookmark } from "./bookmarks"
+import { applyViewSearch, bookmarkHref, type Bookmark } from "./bookmarks"
 
 /** Builds a bookmark-shaped query string from a sparse set of field
  *  overrides — any field left unspecified resolves to that field's own
@@ -183,8 +183,5 @@ export function restorePreset(
   // A preset that is a whole link (a remote drawing, the iterator started
   // from the link) is opened as that link.
   if (preset.reload) { window.location.assign(bookmarkHref(preset)); return }
-  const patch = parseBookmarkSearch(preset.search)
-  const map = mapRef?.current?.getMap()
-  if (map) easeToBookmarkViewport(map, patch)
-  setState(patch)
+  applyViewSearch(preset.search, setState, mapRef)
 }

@@ -11,7 +11,7 @@
 // carries React and @kepler.gl/types, and its map type (datasets, layer
 // config) is kepler's own. A view here is the app's query string (see
 // lib/atproto-view.ts, ViewRecord).
-import { expandedViewUrl, type ViewRecord } from "../atproto-view"
+import { expandedViewUrl, viewRecordToSearch, type ViewRecord } from "../atproto-view"
 import { modePageHref } from "../mode-share-url"
 import { migrateLegacyUrlKeys } from "../url-keys"
 
@@ -87,10 +87,23 @@ export interface CloudProvider {
   getThumbnail?(item: SavedViewItem): Promise<string | undefined>
   downloadView(item: SavedViewItem): Promise<ViewRecord>
   deleteView(item: SavedViewItem): Promise<void>
+  /** Renames a saved view: its record's title (and its file names, where
+   *  the list reads the title from them). The link stays the same. Returns
+   *  what changed in the list item. Absent where renaming is not supported. */
+  renameView?(item: SavedViewItem, title: string): Promise<Partial<SavedViewItem>>
   /** A link anyone opens: shares the file publicly where it must. */
   getShareUrl(item: SavedViewItem): Promise<string>
   /** The provider's own page of the user's saved files, if any. */
   getManagementUrl(): string | null
+}
+
+/** The query string a view applies in place (the Bookmarks section opens a
+ *  remote view without reloading the page): the record's parameters, old
+ *  key spellings renamed. */
+export function viewSearch(record: Pick<ViewRecord, "params">): string {
+  const params = viewRecordToSearch(record)
+  migrateLegacyUrlKeys(params)
+  return params.toString()
 }
 
 /** The address that opens a view in this app: the page of the view's mode,

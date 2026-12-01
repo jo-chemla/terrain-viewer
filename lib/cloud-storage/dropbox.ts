@@ -17,7 +17,7 @@ import { modePageHref, searchNamingMode } from "../mode-share-url"
 import type { CloudProvider, CloudUser, SavedViewItem, UploadViewInput, UploadViewResult } from "./provider"
 import {
   THUMBNAIL_EXT, VIEW_FILE_EXT, asciiJson, baseOfViewFile, buildViewFile, cloudViewLink, codeChallenge, dropboxSharedLinkToRef, makeCodeVerifier,
-  oauthRedirectUri, parseViewFile, providerUnavailableReason, titleFromBaseName, viewFileBaseName,
+  oauthRedirectUri, parseViewFile, providerUnavailableReason, renamedBaseName, titleFromBaseName, viewFileBaseName,
 } from "./view-file"
 
 const APP_KEY: string = import.meta.env.VITE_DROPBOX_APP_KEY ?? ""
@@ -249,6 +249,36 @@ export const dropbox: CloudProvider = {
       const u = thumbCache.get(thumbPath)
       if (u) { URL.revokeObjectURL(u); thumbCache.delete(thumbPath) }
     }
+  },
+  async renameView(item, title) {
+    // The list reads the title from the file name: the record's title is
+    // rewritten (same file, so its id and shared link stay), then both files
+    // are moved to the new name, the time stamp kept. A shared link follows
+    // the file across a move.
+    const { path, thumbPath } = item.loadParams as DropboxLoad
+    const record = await this.downloadView(item)
+    const next: ViewRecord = { ...record, title: title.trim().slice(0, 300) || "Untitled view" }
+    await content("files/upload", { path, mode: { ".tag": "overwrite" }, mute: true }, `${JSON.stringify(next, null, 2)}\n`)
+    const slash = path.lastIndexOf("/")
+    const dir = path.slice(0, slash)
+    const base = renamedBaseName(baseOfViewFile(path.slice(slash + 1)) ?? "", next.title)
+    let newPath = path
+    let newName = `${base}${VIEW_FILE_EXT}`
+    if (`${dir}/${newName}` !== path) {
+      const moved = await rpc<{ metadata: FileMetadata }>("files/move_v2", { from_path: path, to_path: `${dir}/${newName}`, autorename: true })
+      newPath = moved.metadata.path_lower
+      newName = moved.metadata.name
+    }
+    const newBase = baseOfViewFile(newName) ?? base
+    let newThumb = thumbPath
+    if (thumbPath && thumbPath !== `${dir}/${newBase}${THUMBNAIL_EXT}`.toLowerCase()) {
+      try {
+        newThumb = (await rpc<{ metadata: FileMetadata }>("files/move_v2", { from_path: thumbPath, to_path: `${dir}/${newBase}${THUMBNAIL_EXT}`, autorename: true })).metadata.path_lower
+        const u = thumbCache.get(thumbPath)
+        if (u) { thumbCache.delete(thumbPath); thumbCache.set(newThumb, u) }
+      } catch { /* the picture keeps its old name: the next list shows none */ }
+    }
+    return { title: titleFromBaseName(newBase), loadParams: { path: newPath, thumbPath: newThumb } satisfies DropboxLoad }
   },
   async getShareUrl(item) {
     const { path } = item.loadParams as DropboxLoad

@@ -214,8 +214,10 @@ export const BookmarksGalleryModal: React.FC<{
   setState: (updates: any) => void
   mapRef: React.RefObject<MapRef | null>
   onDelete: (id: string) => void
+  /** Opens a remote view in place (the gallery then closes). */
+  onApplyRemote?: (search: string) => void
   onRename?: (id: string, name: string) => void
-}> = ({ open, onClose, bookmarks, setState, mapRef, onDelete, onRename }) => {
+}> = ({ open, onClose, bookmarks, setState, mapRef, onDelete, onRename, onApplyRemote }) => {
   const [sort, setSort] = useState<Sort>("recent-desc")
   const [editId, setEditId] = useState<string | null>(null)
   const [editName, setEditName] = useState("")
@@ -560,7 +562,7 @@ export const BookmarksGalleryModal: React.FC<{
             )}
             {open && (
               <Suspense fallback={<Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}>
-                <RemoteGallerySection view={galleryView} sort={sort} containerClassName={itemsContainerCls} />
+                <RemoteGallerySection view={galleryView} sort={sort} containerClassName={itemsContainerCls} onApply={onApplyRemote ? (search) => { onApplyRemote(search); onClose() } : undefined} />
               </Suspense>
             )}
           </div>

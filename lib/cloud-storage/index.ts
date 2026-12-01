@@ -20,6 +20,6 @@ export function getCloudProvider(name: CloudProviderName): CloudProvider {
   return p
 }
 
-export { viewOpenUrl } from "./provider"
+export { viewOpenUrl, viewSearch } from "./provider"
 export type { CloudProvider, CloudProviderName, CloudUser, SavedViewItem } from "./provider"
 export { preloadGoogleIdentity } from "./google-drive"

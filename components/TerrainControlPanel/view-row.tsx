@@ -4,7 +4,9 @@
 // project header, child view) and a saved view on a provider
 // (remote-bookmarks.tsx) are the same row with different actions.
 import type React from "react"
+import { useRef } from "react"
 import { ImageOff } from "lucide-react"
+import { Input } from "@/components/ui/input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useIsTruncated } from "@/hooks/use-is-truncated"
 import { cn } from "@/lib/utils"
@@ -31,6 +33,27 @@ export interface ViewRowProps extends Omit<React.HTMLAttributes<HTMLDivElement>,
   leading?: React.ReactNode
   /** The row's buttons, after the name. */
   actions?: React.ReactNode
+}
+
+/** The rename field that replaces a row's name in edit mode: Enter or a
+ *  click elsewhere saves, Escape cancels (and the blur that follows does not
+ *  save). */
+export const RenameField: React.FC<{ value: string; onChange: (v: string) => void; onCommit: () => void; onCancel: () => void; className?: string }> = ({ value, onChange, onCommit, onCancel, className }) => {
+  const cancelled = useRef(false)
+  return (
+    <Input
+      autoFocus
+      value={value}
+      aria-label="New name"
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={() => { if (!cancelled.current) onCommit() }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") (e.target as HTMLInputElement).blur()
+        if (e.key === "Escape") { cancelled.current = true; onCancel() }
+      }}
+      className={className ?? "h-8 flex-1 min-w-0 text-sm"}
+    />
+  )
 }
 
 export const ViewRow: React.FC<ViewRowProps> = ({

@@ -47,9 +47,23 @@ export function parseViewFile(text: string): ViewRecord {
  *  time (UTC), so two views of the same title never collide and a list can
  *  show titles without opening each file (titleFromBaseName). */
 export function viewFileBaseName(title: string, at: Date = new Date()): string {
-  const clean = title.normalize("NFC").replace(/[\\/:*?"<>|#%\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80).trim() || "Untitled view"
+  const clean = cleanFileTitle(title)
   const p = (n: number) => String(n).padStart(2, "0")
   return `${clean} ${at.getUTCFullYear()}${p(at.getUTCMonth() + 1)}${p(at.getUTCDate())}-${p(at.getUTCHours())}${p(at.getUTCMinutes())}${p(at.getUTCSeconds())}`
+}
+
+/** The base name of a view renamed to `title`: the new title, the old time
+ *  stamp kept (the " (1)" of a taken name dropped). A base name with no
+ *  time stamp gets the current time. */
+export function renamedBaseName(oldBase: string, title: string, at: Date = new Date()): string {
+  const stamp = / (\d{8}-\d{6})(?: \(\d+\))?$/.exec(oldBase)?.[1]
+  return stamp ? `${cleanFileTitle(title)} ${stamp}` : viewFileBaseName(title, at)
+}
+
+/** A title as the first part of a file name: the characters that some file
+ *  system or a URL path refuses replaced by spaces, 80 characters at most. */
+function cleanFileTitle(title: string): string {
+  return title.normalize("NFC").replace(/[\\/:*?"<>|#%\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80).trim() || "Untitled view"
 }
 
 /** The title a base name was made from: its time stamp dropped, and the

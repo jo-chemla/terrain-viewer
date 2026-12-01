@@ -290,6 +290,24 @@ export async function deleteView(ref: ViewRef): Promise<void> {
   }
 }
 
+/** Renames one of the signed-in account's saved views (com.atproto.repo.putRecord
+ *  on the same rkey: the short link stays). Returns the title as saved. */
+export async function renameView(ref: ViewRef, title: string): Promise<string> {
+  const s = session()
+  if (!s) throw new Error("Sign in first.")
+  if (ref.repo !== s.did) throw new Error("This view belongs to another account.")
+  const { record } = await loadAtprotoView(ref)
+  const next: ViewRecord = { ...record, title: title.trim().slice(0, 300) || "Untitled view" }
+  const mod = await oauth()
+  try {
+    await mod.putView(s.did, ref.rkey, next)
+  } catch (e) {
+    if (e instanceof mod.SessionExpiredError) remember(null)
+    throw e
+  }
+  return next.title
+}
+
 // ── "Post to Bluesky": opt-in, one more permission asked on the click ─────
 
 /** A view waiting to be posted, kept across the trip to the authorization

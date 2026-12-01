@@ -164,6 +164,20 @@ export function parseBookmarkSearch(search: string): Record<string, unknown> {
  *  call below), so comparing the newly selected bookmark's own family id
  *  (its parentId, or its own id if it has none) against it covers all three
  *  relationships in one check. */
+/** Applies a saved query string in place: the camera eased to its viewport,
+ *  every other field set through nuqs (no page reload). What a Featured
+ *  bookmark and a remote saved view do on a click. */
+export function applyViewSearch(
+  search: string,
+  setState: (updates: Record<string, unknown>) => void,
+  mapRef?: React.RefObject<MapRef | null>,
+) {
+  const patch = parseBookmarkSearch(search)
+  const map = mapRef?.current?.getMap()
+  if (map) easeToBookmarkViewport(map, patch)
+  setState(patch)
+}
+
 /** The link a bookmark stands for: this app with the bookmark's saved query. */
 export function bookmarkHref(b: { search: string }): string {
   const q = b.search.startsWith("?") ? b.search.slice(1) : b.search
