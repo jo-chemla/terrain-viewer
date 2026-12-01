@@ -259,6 +259,16 @@ class BuildingsFrom(QWidget):
         project.layersRemoved.connect(self._layers_changed)
         self._show()
 
+    def cleanup(self):
+        """Disconnected from the project (the plugin unloading)."""
+        self.move_timer.stop()
+        project = QgsProject.instance()
+        for signal in (project.layersAdded, project.layersRemoved):
+            try:
+                signal.disconnect(self._layers_changed)
+            except (TypeError, RuntimeError):
+                pass
+
     # -- the choices -----------------------------------------------------------
     def _header(self, text):
         if self.source.count():

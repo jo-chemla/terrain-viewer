@@ -1115,7 +1115,7 @@ exec(open(os.path.join(here_dir, "panel_buildings_checks.py"), encoding="utf-8")
 exec(open(os.path.join(here_dir, "panel_setup_checks.py"), encoding="utf-8").read())  # 0.12.0: Freeze's parameters, a setup saved and loaded
 exec(open(os.path.join(here_dir, "panel_overlay_checks.py"), encoding="utf-8").read())  # 0.12.0: the app's Vector library as QGIS layers
 exec(open(os.path.join(here_dir, "panel_server_checks.py"), encoding="utf-8").read())  # 0.12.2: the Python backend's server stopped while tiles are answered
-dock.cleanup()
+exec(open(os.path.join(here_dir, "panel_teardown_checks.py"), encoding="utf-8").read())  # 2026-12-01: dock.cleanup() leaves nothing running
 
 print("FAILURES:" if failures else "OK", *failures, sep="\n  ")
 import test_teardown  # noqa: E402 - the widgets deleted, exitQgis, the process ended as QGIS ends
