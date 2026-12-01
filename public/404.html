@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Page not found · Terrain Viewer</title>
+<script>
+  // GitHub Pages serves this file, with a 404 status, for any address it
+  // does not have. Docs addresses written without their /docs prefix
+  // (/features/…, /dev/…, /resources/…, /llms.mdx/…) are sent on to it.
+  // Moved pages have their own redirect pages: scripts/build-redirects.mjs.
+  (function () {
+    var p = location.pathname
+    if (/^\/(features|dev|resources|integrations|overview|changelog|llms\.mdx)(\/|$)/.test(p)) {
+      location.replace('/docs' + p + location.search + location.hash)
+    }
+  })()
+</script>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --fg: #111; --muted: #555; --link: #1a237e }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111; --fg: #eee; --muted: #aaa; --link: #9fa8ff } }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 15vh 16px; text-align: center }
+  p { color: var(--muted) }
+  a { color: var(--link) }
+</style>
+</head>
+<body>
+<h1>Page not found</h1>
+<p>Nothing lives at this address.</p>
+<p><a href="/">Open Terrain Viewer</a> · <a href="/docs/">Read the docs</a></p>
+</body>
+</html>

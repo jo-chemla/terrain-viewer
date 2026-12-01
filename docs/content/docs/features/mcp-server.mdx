@@ -64,7 +64,7 @@ Claude Desktop: Settings, Developer, Edit Config, then restart the app.
 ```json
 {
   "mcpServers": {
-    "terrain-viewer": { "command": "node", "args": ["/path/to/terrain-viewer/mcp/server.mjs", "--stdio"] }
+    "terrain-viewer": { "command": "node", "args": ["<path of the clone>/mcp/server.mjs", "--stdio"] }
   }
 }
 ```
@@ -72,7 +72,7 @@ Claude Desktop: Settings, Developer, Edit Config, then restart the app.
 Claude Code:
 
 ```bash
-claude mcp add terrain-viewer -- node /path/to/terrain-viewer/mcp/server.mjs --stdio
+claude mcp add terrain-viewer -- node <path of the clone>/mcp/server.mjs --stdio
 ```
 
 claude.ai and ChatGPT reach a server by its address, not on your computer: run `pnpm start` in `mcp` (it listens on `http://localhost:3300/mcp`), put it behind a public HTTPS address, and add that address as a custom connector.

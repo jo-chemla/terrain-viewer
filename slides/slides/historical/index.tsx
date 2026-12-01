@@ -672,7 +672,7 @@ const P13Close: Page = () => (
     }
     lines={[
       'historical-satellite.iconem.com',
-      'terrain-viewer.iconem.com/docs/features/basemaps-and-historical',
+      'terrain-viewer.iconem.com/docs/features/historical-imagery',
       'terrain-viewer.iconem.com/docs/features/coverage-overlays',
       'github.com/Iconem/GE_TimeMachine',
     ]}
