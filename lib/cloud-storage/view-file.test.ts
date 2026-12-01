@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { VIEW_COLLECTION, VIEW_SCHEMA_VERSION } from "../atproto-view.ts"
 import {
   asciiJson, baseOfViewFile, buildViewFile, cloudViewDownloadUrl, cloudViewLink, codeChallenge, driveApiKey, dropboxSharedLinkToRef, formatCloudViewRef, loadSharedCloudView,
-  makeCodeVerifier, oauthRedirectUri, parseCloudViewRef, parseViewFile, providerUnavailableReason, titleFromBaseName, viewFileBaseName, ViewFileError, VIEW_FILE_EXT,
+  makeCodeVerifier, oauthRedirectUri, parseCloudViewRef, parseViewFile, providerUnavailableReason, renamedBaseName, titleFromBaseName, viewFileBaseName, ViewFileError, VIEW_FILE_EXT,
 } from "./view-file.ts"
 
 // ── the file ─────────────────────────────────────────────────────────────
@@ -38,6 +38,10 @@ test("file names: the title kept readable, unsafe characters out, a UTC time sta
   assert.equal(viewFileBaseName("x".repeat(200), at).length, 80 + 16)
   assert.equal(titleFromBaseName("Rhône delta 2024 20261129-090507"), "Rhône delta 2024")
   assert.equal(titleFromBaseName("Rhône delta 20261129-090507 (1)"), "Rhône delta")
+  // A rename keeps the time stamp: the list's order and the pair of files stay.
+  assert.equal(renamedBaseName("rhône delta 20261129-090507", "Delta: summer"), "Delta summer 20261129-090507")
+  assert.equal(renamedBaseName("rhône delta 20261129-090507 (1)", "Delta"), "Delta 20261129-090507")
+  assert.equal(renamedBaseName("no stamp", "Delta", at), "Delta 20261129-090507")
   assert.equal(baseOfViewFile(`abc${VIEW_FILE_EXT}`), "abc")
   assert.equal(baseOfViewFile("abc.TVVIEW.JSON"), "abc")
   assert.equal(baseOfViewFile("abc.jpg"), null)

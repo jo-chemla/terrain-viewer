@@ -165,6 +165,17 @@ export async function deleteView(did: string, rkey: string): Promise<void> {
   })
 }
 
+/** Replaces one saved view's record (a rename): same rkey, so its short
+ *  link stays. The record keeps its picture's blob reference. */
+export async function putView(did: string, rkey: string, record: ViewRecord): Promise<void> {
+  const agent = await agentFor(did)
+  await xrpc(agent, "com.atproto.repo.putRecord", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ repo: did, collection: VIEW_COLLECTION, rkey, record }),
+  })
+}
+
 /** Whether the stored session was granted the permission to create a post
  *  (read from the token the server returned, no network). */
 export async function canPost(did: string): Promise<boolean> {

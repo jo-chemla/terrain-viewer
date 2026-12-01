@@ -1,28 +1,29 @@
 // The remote half of the Bookmarks section: the views saved on the
 // providers the user is signed in to (AT Protocol, Dropbox, Google Drive,
 // lib/cloud-storage), as rows of the same shape as the local bookmarks
-// (view-row.tsx) with the buttons the Share dialog's saved views have:
-// open, copy a link, Bluesky, post with preview, delete. Also the gallery's
+// (view-row.tsx): open and copy a link day to day, rename and delete in
+// the section's edit mode (posting to Bluesky is in Share → Save view). Also the gallery's
 // Remote part and the "save to remote" menu of a local bookmark. Loaded on
 // demand (React.lazy in bookmarks-section.tsx and bookmarks-gallery-modal.tsx),
 // with the providers' code, so none of it is in the app's first load.
 import type React from "react"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Check, ExternalLink, FolderOpen, ImageOff, Link, Loader2, LogIn, LogOut, Plus, RefreshCw, Send, Trash2 } from "lucide-react"
+import { useAtom } from "jotai"
+import { Check, ChevronDown, ExternalLink, FolderOpen, ImageOff, Link, Loader2, LogIn, LogOut, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { SiBluesky, SiDropbox, SiGoogledrive } from "react-icons/si"
 import { pushToast } from "@/components/ui/toast"
 import { Tip } from "@/components/ui/tooltip"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { bookmarksFoldsOpenAtom } from "@/lib/settings-atoms"
 import { track } from "@/lib/analytics"
-import { blueskyIntentUrl } from "@/lib/bluesky-intent"
-import { preloadGoogleIdentity, viewOpenUrl, type CloudProvider, type CloudProviderName, type SavedViewItem } from "@/lib/cloud-storage"
+import { preloadGoogleIdentity, viewOpenUrl, viewSearch, type CloudProvider, type CloudProviderName, type SavedViewItem } from "@/lib/cloud-storage"
 import {
   loadRemoteOnce, refreshRemote, removeRemoteItem, setRemoteUser, updateRemoteItem, useRemoteViews, type RemoteProviderState,
 } from "@/lib/cloud-storage/remote-views-store"
 import { toViewThumbnail } from "@/lib/view-thumbnail"
 import { signIn as atprotoSignIn, signInUnavailableReason as atprotoUnavailable } from "@/lib/view-sharing"
 import { cn } from "@/lib/utils"
-import { PostEditor, type Draft } from "./SavedViewPanel"
-import { ViewRow } from "./view-row"
+import { RenameField, ViewRow } from "./view-row"
 
 export const PROVIDER_ICONS: Record<CloudProviderName, React.FC<{ className?: string }>> = { atproto: SiBluesky, dropbox: SiDropbox, gdrive: SiGoogledrive }
 export const PROVIDER_SHORT: Record<CloudProviderName, string> = { atproto: "Bluesky", dropbox: "Dropbox", gdrive: "Drive" }
@@ -85,21 +86,38 @@ export async function uploadToRemote(provider: CloudProvider, view: { title: str
   await refreshRemote(provider.name)
 }
 
+/** Applies a view's query string in place (the Bookmarks section: no page
+ *  reload, the camera eased to the view). */
+export type ApplyView = (search: string) => void
+
 /** One saved view on a provider: the sidebar's row (ViewRow, the same as a
- *  local bookmark's) or the gallery's card, with the saved views' buttons. */
+ *  local bookmark's) or the gallery's card. Two buttons day to day (open,
+ *  copy the link); rename and delete in the Bookmarks section's edit mode. */
 export const RemoteViewItem: React.FC<{
   state: RemoteProviderState
   item: SavedViewItem
   variant?: "row" | "card"
   /** Shows the provider's icon in the second line (the gallery's All). */
   showProvider?: boolean
-  onPost?: (draft: Draft) => void
-}> = ({ state, item, variant = "row", showProvider, onPost }) => {
+  /** Rename and delete instead of open and copy link. */
+  editMode?: boolean
+  /** Every button at once (the gallery, which has no edit mode). */
+  showAll?: boolean
+  /** Opens the view in place; without it a click goes to the view's address. */
+  onApply?: ApplyView
+}> = ({ state, item, variant = "row", showProvider, editMode = false, showAll = false, onApply }) => {
   const { provider } = state
   const thumb = useRemoteThumb(provider, item)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState<null | "delete" | "share">(null)
   const [copied, setCopied] = useState(false)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  // Leaving edit mode closes a rename field and a pending delete.
+  useEffect(() => {
+    if (editMode || showAll) return
+    setRenaming(null)
+    setConfirming((c) => (c === "delete" ? null : c))
+  }, [editMode, showAll])
   const Icon = PROVIDER_ICONS[provider.name]
   const mode = item.appMode ? MODE_LABELS[item.appMode] : undefined
   const subtitle = (
@@ -109,24 +127,28 @@ export const RemoteViewItem: React.FC<{
     </span>
   )
 
+  // A plain click applies the view in place (its record read first: the
+  // AT Protocol one is a public read, a file needs the user's token); a
+  // middle or Ctrl/Cmd/Shift click opens its address in a new tab.
   const open = useCallback(async (newTab = false) => {
-    if (item.link && (newTab || provider.name === "atproto")) {
+    if (newTab && item.link) {
       track("actions-share", { kind: `${provider.name}-open` })
-      if (newTab) window.open(item.link, "_blank", "noopener,noreferrer")
-      else window.location.assign(item.link)
+      window.open(item.link, "_blank", "noopener,noreferrer")
       return
     }
     setBusy(true)
     try {
       const record = await provider.downloadView(item)
       track("actions-share", { kind: `${provider.name}-open` })
-      const href = viewOpenUrl(record, window.location.href)
-      if (newTab) { window.open(href, "_blank", "noopener,noreferrer"); setBusy(false) } else window.location.assign(href)
+      if (newTab) window.open(viewOpenUrl(record, window.location.href), "_blank", "noopener,noreferrer")
+      else if (onApply) onApply(viewSearch(record))
+      else window.location.assign(viewOpenUrl(record, window.location.href))
     } catch (err) {
       fail("The view could not be opened", err)
+    } finally {
       setBusy(false)
     }
-  }, [item, provider])
+  }, [item, provider, onApply])
 
   const share = useCallback(async () => {
     setConfirming(null)
@@ -157,8 +179,26 @@ export const RemoteViewItem: React.FC<{
     }
   }, [item, provider])
 
+  const commitRename = useCallback(async () => {
+    const name = renaming?.trim()
+    setRenaming(null)
+    if (!name || name === item.title || !provider.renameView) return
+    setBusy(true)
+    try {
+      const next = await provider.renameView(item, name)
+      track("actions-share", { kind: `${provider.name}-rename` })
+      updateRemoteItem(provider.name, item.id, next)
+    } catch (err) {
+      fail("The view could not be renamed", err)
+    } finally {
+      setBusy(false)
+    }
+  }, [item, provider, renaming])
+
   const btn = variant === "card" ? smallIconButton : iconButton
   const ico = variant === "card" ? "h-3 w-3" : "h-3.5 w-3.5"
+  const showUse = showAll || !editMode
+  const showEdit = showAll || editMode
   const actions = confirming ? (
     <span className="flex items-center gap-1 shrink-0 text-[10px]">
       <span className="text-muted-foreground">{confirming === "delete" ? "Delete?" : "Make public?"}</span>
@@ -171,12 +211,14 @@ export const RemoteViewItem: React.FC<{
       {/* "Keep private" cancels: nothing is shared, no link copied. */}
       <button onClick={() => setConfirming(null)} disabled={busy} className="rounded px-1.5 py-0.5 border border-border hover:bg-muted/60 cursor-pointer">{confirming === "delete" ? "Keep" : "Keep private"}</button>
     </span>
-  ) : (
+  ) : renaming !== null ? null : (
     <span className="flex items-center shrink-0">
-      <Tip content="Open this view"><button onClick={() => open()} disabled={busy} className={btn} aria-label={`Open ${item.title}`}>
-        {busy ? <Loader2 className={cn(ico, "animate-spin")} /> : <ExternalLink className={ico} />}
-      </button></Tip>
-      {provider.hasSharingUrl() && (
+      {showUse && (
+        <Tip content="Open this view (Ctrl-click: a new tab)"><button onClick={(e) => void open(e.ctrlKey || e.metaKey || e.shiftKey)} disabled={busy} className={btn} aria-label={`Open ${item.title}`}>
+          {busy ? <Loader2 className={cn(ico, "animate-spin")} /> : <ExternalLink className={ico} />}
+        </button></Tip>
+      )}
+      {showUse && provider.hasSharingUrl() && (
         <Tip content={item.link ? "Copy its link" : "Copy a link anyone opens (shares this file publicly)"}><button
           onClick={() => (item.link || !provider.shareMakesPublic ? share() : setConfirming("share"))} disabled={busy}
           className={btn} aria-label={`Copy the link of ${item.title}`}
@@ -184,25 +226,16 @@ export const RemoteViewItem: React.FC<{
           {copied ? <Check className={cn(ico, "text-green-600 dark:text-green-400")} /> : <Link className={ico} />}
         </button></Tip>
       )}
-      {provider.name === "atproto" && item.link && (
-        <Tip content="Open in Bluesky: a new post with the link, the site's generic card (no sign-in needed)"><a
-          href={blueskyIntentUrl(item.title && item.title !== "Untitled view" ? item.title : "", item.link)} target="_blank" rel="noreferrer"
-          className={btn} aria-label={`Share ${item.title} on Bluesky`} onClick={() => track("actions-share", { kind: "atproto-intent" })}
-        >
-          <SiBluesky className={ico} />
-        </a></Tip>
-      )}
-      {provider.name === "atproto" && item.link && onPost && (
-        <Tip content="Post with preview… (the view's own picture as the card; opens an editor, posts nothing by itself)"><button
-          className={btn} aria-label={`Post ${item.title} to Bluesky with its preview`}
-          onClick={() => onPost({ link: item.link!, title: item.title, thumbnail: item.thumbnailRef as Draft["thumbnail"], previewUrl: item.thumbnailUrl })}
-        >
-          <Send className={ico} />
+      {showEdit && provider.renameView && (
+        <Tip content="Rename"><button onClick={() => setRenaming(item.title)} disabled={busy} className={btn} aria-label={`Rename ${item.title}`}>
+          {busy && !showUse ? <Loader2 className={cn(ico, "animate-spin")} /> : <Pencil className={ico} />}
         </button></Tip>
       )}
-      <Tip content="Delete this view"><button onClick={() => setConfirming("delete")} disabled={busy} className={btn} aria-label={`Delete ${item.title}`}>
-        <Trash2 className={ico} />
-      </button></Tip>
+      {showEdit && (
+        <Tip content="Delete this view"><button onClick={() => setConfirming("delete")} disabled={busy} className={btn} aria-label={`Delete ${item.title}`}>
+          <Trash2 className={ico} />
+        </button></Tip>
+      )}
     </span>
   )
 
@@ -212,6 +245,9 @@ export const RemoteViewItem: React.FC<{
     onMouseDown: (e: React.MouseEvent) => { if (e.button === 1) e.preventDefault() },
     disabled: busy,
   }
+  const renameField = renaming !== null
+    ? <RenameField value={renaming} onChange={setRenaming} onCommit={() => void commitRename()} onCancel={() => setRenaming(null)} className={variant === "card" ? "h-6 flex-1 min-w-0 text-xs" : undefined} />
+    : undefined
 
   if (variant === "card") {
     return (
@@ -224,16 +260,18 @@ export const RemoteViewItem: React.FC<{
           </div>
         </button>
         <div className="flex items-center gap-1 px-2 py-1.5 min-w-0">
-          <button type="button" className="min-w-0 flex-1 text-left cursor-pointer" {...openProps} title={item.title}>
-            <div className="truncate text-[10px] leading-tight text-muted-foreground">{subtitle}</div>
-            <div className="truncate text-xs font-medium leading-tight">{item.title}</div>
-          </button>
+          {renameField ?? (
+            <button type="button" className="min-w-0 flex-1 text-left cursor-pointer" {...openProps} title={item.title}>
+              <div className="truncate text-[10px] leading-tight text-muted-foreground">{subtitle}</div>
+              <div className="truncate text-xs font-medium leading-tight">{item.title}</div>
+            </button>
+          )}
           {actions}
         </div>
       </div>
     )
   }
-  return <ViewRow title={item.title} subtitle={subtitle} thumb={thumb} openProps={openProps} openTooltip="Open this view" actions={actions} />
+  return <ViewRow title={item.title} subtitle={subtitle} thumb={thumb} openProps={openProps} openTooltip="Open this view" titleSlot={renameField} actions={actions} />
 }
 
 /** Sign-in buttons for the providers nobody is signed in to. Bluesky's opens
@@ -285,14 +323,20 @@ export const RemoteSignInButtons: React.FC<{ states: RemoteProviderState[] }> = 
   )
 }
 
-/** One signed-in provider in the Remote group: who, its tools, its views. */
+/** One signed-in provider in the Remote group: who, its tools, its views.
+ *  Foldable; the fold is kept with the section's other folds
+ *  (bookmarksFoldsOpenAtom.remoteProviders). */
 const ProviderGroup: React.FC<{
   state: RemoteProviderState
   getCurrentView: () => Promise<{ title: string; search: string; thumb: string | null }>
-}> = ({ state, getCurrentView }) => {
+  editMode: boolean
+  onApply?: ApplyView
+}> = ({ state, getCurrentView, editMode, onApply }) => {
   const { provider, user, items, loading, error } = state
   const [saving, setSaving] = useState(false)
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const [folds, setFolds] = useAtom(bookmarksFoldsOpenAtom)
+  const isOpen = folds.remoteProviders?.[provider.name] ?? true
+  const setOpen = (v: boolean) => setFolds((f) => ({ ...f, remoteProviders: { ...f.remoteProviders, [provider.name]: v } }))
   const Icon = PROVIDER_ICONS[provider.name]
   const manage = provider.getManagementUrl()
 
@@ -307,17 +351,19 @@ const ProviderGroup: React.FC<{
     }
   }
   const signOut = async () => {
-    setDraft(null)
     await provider.logout()
     setRemoteUser(provider.name, null)
   }
 
   return (
-    <div className="space-y-1 min-w-0">
-      <div className="flex items-center gap-1 min-w-0 pl-1">
-        <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <span className="text-xs font-medium shrink-0">{PROVIDER_SHORT[provider.name]}</span>
-        <span className="flex-1 min-w-0 truncate text-[11px] text-muted-foreground" title={user?.email ?? user?.name}>{user?.name}</span>
+    <Collapsible open={isOpen} onOpenChange={setOpen} className="space-y-1 min-w-0">
+      <div className="flex items-center gap-1 min-w-0">
+        <CollapsibleTrigger className="flex flex-1 min-w-0 items-center gap-1 text-left cursor-pointer" aria-label={`${isOpen ? "Fold" : "Unfold"} ${provider.displayName}`}>
+          <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", !isOpen && "-rotate-90")} />
+          <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <span className="text-xs font-medium shrink-0">{PROVIDER_SHORT[provider.name]}{items ? ` (${items.length})` : ""}</span>
+          <span className="flex-1 min-w-0 truncate text-[11px] text-muted-foreground" title={user?.email ?? user?.name}>{user?.name}</span>
+        </CollapsibleTrigger>
         <Tip content={`Save the current view to ${provider.displayName}`}><button onClick={saveCurrent} disabled={saving} className={smallIconButton} aria-label={`Save the current view to ${provider.displayName}`}>
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
         </button></Tip>
@@ -327,26 +373,39 @@ const ProviderGroup: React.FC<{
         {manage && <Tip content={`Open the folder in ${provider.displayName}`}><a href={manage} target="_blank" rel="noreferrer" className={smallIconButton} aria-label={`Open the folder in ${provider.displayName}`}><FolderOpen className="h-3.5 w-3.5" /></a></Tip>}
         <Tip content={`Sign out of ${provider.displayName}`}><button onClick={signOut} className={smallIconButton} aria-label={`Sign out of ${provider.displayName}`}><LogOut className="h-3.5 w-3.5" /></button></Tip>
       </div>
-      {items && items.length === 0 && <p className="px-1 text-[11px] text-muted-foreground">No saved view yet: + saves the current view here.</p>}
-      {items && items.length > 0 && (
-        <div className="space-y-1 min-w-0" aria-label={`Saved views in ${provider.displayName}`}>
-          {items.map((item) => <RemoteViewItem key={item.id} state={state} item={item} onPost={provider.name === "atproto" ? setDraft : undefined} />)}
-        </div>
-      )}
-      {!items && loading && <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Reading the list…</p>}
-      {error && <p className="px-1 text-[11px] text-destructive break-words">{error}</p>}
-      {provider.name === "atproto" && draft && <PostEditor key={draft.link} draft={draft} onClose={() => setDraft(null)} />}
-    </div>
+      <CollapsibleContent className="space-y-1 min-w-0">
+        {items && items.length === 0 && <p className="px-1 text-[11px] text-muted-foreground">No saved view yet: + saves the current view here.</p>}
+        {items && items.length > 0 && (
+          <div className="space-y-1 min-w-0" aria-label={`Saved views in ${provider.displayName}`}>
+            {items.map((item) => <RemoteViewItem key={item.id} state={state} item={item} editMode={editMode} onApply={onApply} />)}
+          </div>
+        )}
+        {!items && loading && <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Reading the list…</p>}
+        {error && <p className="px-1 text-[11px] text-destructive break-words">{error}</p>}
+      </CollapsibleContent>
+    </Collapsible>
   )
+}
+
+/** How many views the signed-in providers hold, null until one list is read. */
+export function remoteViewCount(states: RemoteProviderState[]): number | null {
+  const lists = states.filter((s) => s.user && s.items).map((s) => s.items!.length)
+  return lists.length ? lists.reduce((a, b) => a + b, 0) : null
 }
 
 /** The Bookmarks section's Remote group. */
 const RemoteBookmarksGroup: React.FC<{
   getCurrentView: () => Promise<{ title: string; search: string; thumb: string | null }>
-}> = ({ getCurrentView }) => {
+  editMode: boolean
+  onApply?: ApplyView
+  /** The number of remote views, for the group's header. */
+  onCount?: (n: number | null) => void
+}> = ({ getCurrentView, editMode, onApply, onCount }) => {
   const states = useRemoteViews()
   useEffect(() => { loadRemoteOnce() }, [])
   const signedIn = states.filter((s) => s.user)
+  const count = signedIn.length === 0 ? 0 : remoteViewCount(states)
+  useEffect(() => { onCount?.(count) }, [count, onCount])
   return (
     <div className="space-y-2 min-w-0">
       {signedIn.length === 0 && (
@@ -354,12 +413,12 @@ const RemoteBookmarksGroup: React.FC<{
           Views saved in your own Bluesky account{states.length > 1 ? `, ${states.filter((s) => s.provider.name !== "atproto").map((s) => s.provider.displayName).join(" or ")}` : ""}, behind a link anyone opens. Sign in to list them here:
         </p>
       )}
-      {signedIn.map((s) => <ProviderGroup key={s.provider.name} state={s} getCurrentView={getCurrentView} />)}
+      {signedIn.map((s) => <ProviderGroup key={s.provider.name} state={s} getCurrentView={getCurrentView} editMode={editMode} onApply={onApply} />)}
       {signedIn.length > 0 && signedIn.length < states.length && (
         <p className="flex items-center gap-1 px-1 text-[10px] text-muted-foreground"><LogIn className="h-3 w-3 shrink-0" />Also sign in to</p>
       )}
       <RemoteSignInButtons states={states} />
-      <p className="px-1 text-[10px] text-muted-foreground break-words">Another AT Protocol server, or someone else's views: Share → Save view.</p>
+      <p className="px-1 text-[10px] text-muted-foreground break-words">Another AT Protocol server, someone else's views, or a post to Bluesky: Share → Save view.</p>
     </div>
   )
 }
@@ -368,8 +427,9 @@ export default RemoteBookmarksGroup
 export type RemoteSort = "recent-desc" | "recent-asc" | "name"
 
 /** The gallery's remote views: one heading per signed-in provider, cards or
- *  rows. Signed out everywhere: the sign-in buttons. */
-export const RemoteGallerySection: React.FC<{ view: "grid" | "list"; sort: RemoteSort; containerClassName: string }> = ({ view, sort, containerClassName }) => {
+ *  rows with every button (the gallery has no edit mode). Signed out
+ *  everywhere: the sign-in buttons. */
+export const RemoteGallerySection: React.FC<{ view: "grid" | "list"; sort: RemoteSort; containerClassName: string; onApply?: ApplyView }> = ({ view, sort, containerClassName, onApply }) => {
   const states = useRemoteViews()
   useEffect(() => { loadRemoteOnce() }, [])
   const signedIn = states.filter((s) => s.user)
@@ -394,6 +454,7 @@ export const RemoteGallerySection: React.FC<{ view: "grid" | "list"; sort: Remot
           <div key={s.provider.name}>
             <h3 className="mb-1.5 flex items-center gap-1.5 truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <Icon className="h-3 w-3 shrink-0" />{PROVIDER_SHORT[s.provider.name]}
+              {s.items && <span className="normal-case tracking-normal font-normal shrink-0">({s.items.length})</span>}
               <span className="normal-case tracking-normal font-normal truncate">{s.user?.name}</span>
               {s.loading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
             </h3>
@@ -401,7 +462,7 @@ export const RemoteGallerySection: React.FC<{ view: "grid" | "list"; sort: Remot
             {s.error && <p className="text-sm text-destructive break-words">{s.error}</p>}
             {s.items && s.items.length > 0 && (
               <div className={containerClassName}>
-                {sortItems(s.items).map((item) => <RemoteViewItem key={item.id} state={s} item={item} variant={view === "grid" ? "card" : "row"} />)}
+                {sortItems(s.items).map((item) => <RemoteViewItem key={item.id} state={s} item={item} variant={view === "grid" ? "card" : "row"} showAll onApply={onApply} />)}
               </div>
             )}
           </div>

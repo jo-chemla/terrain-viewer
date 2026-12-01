@@ -12,23 +12,25 @@ A bookmark is a name, a thumbnail, and the full URL query string at the moment i
 
 ## Featured, Local, Remote
 
-The section has three foldable groups, whose rows all have the same shape (thumbnail, name, buttons):
+The section has three foldable groups, each header with its count, whose rows all have the same shape (thumbnail, name, buttons):
 
-- **Featured**: the built-in viewpoints (see [below](#featured-built-in-bookmarks)).
-- **Local**: your bookmarks, kept in this browser (its local storage). They stay on this computer until you export them.
-- **Remote** (shareable): the views you saved in your own Bluesky account, Dropbox or Google Drive, each behind a link anyone opens: the [saved views](/features/saved-views) and [cloud storage](/features/cloud-storage). It shows with the saved views beta on (**Settings → Saved views → Beta**).
+- **Featured** (n): the built-in viewpoints (see [below](#featured-built-in-bookmarks)).
+- **Local** (n): your bookmarks, kept in this browser (its local storage). They stay on this computer until you export them.
+- **Remote** (n shareable): the views you saved in your own Bluesky account, Dropbox or Google Drive, each behind a link anyone opens: the [saved views](/features/saved-views) and [cloud storage](/features/cloud-storage). It shows with the saved views beta on (**Settings → Saved views → Beta**).
 
 ## Projects and views
 
 - **Save View** creates a **project** (the viewport + a first child capturing the current visualization settings).
 - Each project can have multiple **children** — same viewport, different visualization-mode combinations — added via the **+** button on a project row.
+- Every row has **Open** and **Copy link** (the address of that view, on its mode's page, as the Share dialog gives it). A click on the thumbnail or the name opens it too; Ctrl-click or a middle click opens it in a new tab.
+- Opening a bookmark, local or remote, never reloads the page: its settings are applied in place and the camera eases to its viewport.
 - Restoring a child while its parent project is already active leaves the camera alone (only the visualization settings change); restoring a bookmark from a different project eases the camera to its saved viewport.
 
 ## Organizing
 
 - Drag to reorder projects, or reorder/reparent children within their own project.
 - Fold/expand individual projects, or all of them at once.
-- An **Edit** toggle exposes rename/delete on every row (kept out of the way during normal day-to-day use).
+- The **Edit** toggle swaps each row's day-to-day buttons for **Rename** and **Delete** (and, on a local row with the saved views beta on, the cloud button that saves it to a provider). Rename edits the name in place: Enter or a click elsewhere saves, Escape cancels. It works on local and remote rows alike.
 - The **Gallery** view shows every bookmark as a sortable, flattenable grid — useful once the list gets long. With the saved views beta on, a switch at its top picks **All**, **Local** (with Featured) or **Remote** (shareable); the choice is remembered in the browser.
 
 ![The Bookmarks section: Save View, Gallery, and three saved projects (Grand Canyon, Patagonia, Matterhorn) each with multiple visualization-mode views](/screenshots/bookmarks-panel.jpg)
@@ -39,12 +41,17 @@ The section has three foldable groups, whose rows all have the same shape (thumb
 
 Signed in nowhere, the Remote group shows one sign-in button per provider the deployment is registered with: **Bluesky** (a window on Bluesky's own page, nothing to type), **Dropbox**, **Drive**. An account on another AT Protocol server, or someone else's public list, stays in the Share dialog's **Save view** box.
 
-Signed in, each provider has its own subgroup: its name and the account, then **+** (save the current view there, titled with the place and the visualization modes), read the list again, open the provider's folder, sign out. Each row has the buttons of a saved view:
+Signed in, each provider has its own subgroup, foldable (the fold is remembered with the section's other folds): its name, its count and the account, then **+** (save the current view there, titled with the place and the visualization modes), read the list again, open the provider's folder, sign out. Each row has two buttons:
 
-- **Open**: loads the view in this tab (Ctrl-click or middle click: a new tab).
+- **Open**: applies the view in this tab, without reloading the page (Ctrl-click or middle click: a new tab).
 - **Copy link**: its short link. On Dropbox and Drive, the first copy asks **Make public?**, as in the Share dialog.
-- **Bluesky** and **Post with preview** (AT Protocol views): see [Share on Bluesky](/features/saved-views#share-on-bluesky).
+
+In **Edit** mode they become:
+
+- **Rename**: the name, edited in place. On Bluesky the record is rewritten under the same key; on Dropbox and Drive the file's title and the two file names change (the date in the name is kept). The short link stays the same everywhere.
 - **Delete**: asks once, in place.
+
+Posting a view to Bluesky (with its picture as the card) is in the Share dialog's **Save view** box: see [Share on Bluesky](/features/saved-views#share-on-bluesky).
 
 To send a local bookmark to a provider, turn on **Edit** and press the cloud button of its row: the menu lists the providers you are signed in to. A view (child) is saved under its project's name and its own; a project, as the view it restores (its first child). The bookmark itself stays local.
 
