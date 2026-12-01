@@ -58,22 +58,32 @@ function normalizeTldr(tldr: string): string {
 }
 
 export function parseChangelog(text: string): ChangelogEntry[] {
+  // One entry per `<!-- released -->` marker: a "# Changelog — title" heading
+  // groups several days (each its own marker, TL;DR and Details), and the
+  // title is shared by them. A heading with no marker is still one entry,
+  // with an empty releasedAt (the test flags it).
   const headingMatches = [...text.matchAll(HEADING_RE)]
-  return headingMatches.map((match, i) => {
+  const out: ChangelogEntry[] = []
+  headingMatches.forEach((match, i) => {
     const start = match.index ?? 0
     const end = i + 1 < headingMatches.length ? (headingMatches[i + 1].index ?? text.length) : text.length
-    const body = text.slice(start, end)
+    const section = text.slice(start, end)
     const heading = (match[1] ?? "").trim()
-    const releasedMatch = body.match(RELEASED_RE)
-    const tldrMatch = body.match(TLDR_RE)
-    const releasedAt = releasedMatch ? releasedMatch[1] : ""
-    return {
+    const marks = [...section.matchAll(new RegExp(RELEASED_RE.source, "g"))]
+    const parts = marks.length
+      ? marks.map((m, k) => ({ releasedAt: m[1], body: section.slice(m.index ?? 0, k + 1 < marks.length ? (marks[k + 1].index ?? section.length) : section.length) }))
+      : [{ releasedAt: "", body: section }]
+    for (const { releasedAt, body } of parts) {
+      const tldrMatch = body.match(TLDR_RE)
+      out.push({
       heading,
       releasedAt,
       releasedDate: releasedAt.slice(0, 10),
       tldrMarkdown: tldrMatch ? normalizeTldr(tldrMatch[1].trim()) : "",
+      })
     }
   })
+  return out
 }
 
 // An entry without a TL;DR is dev-only (its Details never reach the UI), so it
