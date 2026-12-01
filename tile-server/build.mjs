@@ -72,9 +72,12 @@ const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] != null).ma
 // (lib/source-schema.ts): a source is listed, resolved and keyed the same
 // way whichever it is.
 const { BUILTIN_TERRAIN_SOURCES } = await import(pathToFileURL(here("../lib/terrain-sources.ts")).href)
+// Every entry of the app's terrain Library, whatever its id: until
+// 2026-12-01 ids that were not `custom-<word>` (an entry first saved on one
+// machine, `custom-<timestamp>`, or Iconem's `dura-*`) were left out, so
+// the tile service and the QGIS plugin missed seven sources the app's
+// Library lists (Amphipolis, Dura, the Andalusia COG, IGN RGE ALTI, IDEE).
 const libraryEntries = src.SAMPLE_TERRAIN_SOURCES
-  // Ids made on one machine (custom-<timestamp>) and project-only entries are not library datasets.
-  .filter((s) => /^custom-[a-z]/.test(s.id))
 const terrain = [...BUILTIN_TERRAIN_SOURCES, ...libraryEntries]
   // `citation` and `doi`: the recommended citation of a source with a
   // published dataset DOI or paper (listed by /terrain-sources).

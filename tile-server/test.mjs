@@ -631,6 +631,8 @@ function assertStacItem(item) {
       const ign = ts.sources.find((s) => s.id === "custom-ign-lidarhd-dsm-wms-raw")
       assert.match(ign.address, /^https:\/\/data\.geopf\.fr\/wms-r\?.*\{bbox-epsg-3857\}/)
       assert.equal(ign.tileSize, 1024)
+      // Every Library entry, whatever its id (custom-<timestamp> and dura-* were left out until 2026-12-01).
+      for (const id of ["custom-1763032004272", "dura-w-05mm"]) assert.ok(ts.sources.some((s) => s.id === id), id)
       assert.equal(ts.sources.find((s) => s.id === "mapterhorn").address, undefined, "a pyramid keeps url, no address")
       assert.equal((await json("/terrain-sources/custom-ca-nrcan-mrdem30")).address, mrdem.address)
       for (const old of ["/sources", "/sources/mapterhorn"]) assert.equal((await get(old)).status, 404, old)

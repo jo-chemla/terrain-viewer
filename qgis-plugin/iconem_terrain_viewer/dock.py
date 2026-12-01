@@ -16,7 +16,7 @@ import time
 from urllib.parse import urlsplit, parse_qsl
 
 from qgis.PyQt.QtCore import Qt, QTimer, QUrl, QSize, QDateTime, QDate, QTime
-from qgis.PyQt.QtGui import QColor, QIcon
+from qgis.PyQt.QtGui import QBrush, QColor, QIcon, QPalette
 from qgis.PyQt.QtNetwork import QNetworkRequest, QNetworkReply
 from qgis.PyQt.QtWidgets import (
     QApplication, QDockWidget, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QLineEdit, QPushButton,
@@ -48,7 +48,7 @@ from .settings_ui import (
     LIGHT_KEYS, LIGHT_DEFAULT, LIGHT_MODES, slider_range, symmetric_pairs, is_ramp_key, is_matcap_key, is_color_key,
     clean_enum,
 )
-from .widgets import SliderSpin, LightPad, IconCombo, FoldSection, RadioRow, CompactOpacity, ModeSwitch, hand, hand_title
+from .widgets import SliderSpin, LightPad, IconCombo, FoldSection, RadioRow, CompactOpacity, ModeSwitch, WarningBanner, hand, hand_title
 from . import solar
 from .historical_ui import HistoricalPanel
 from . import buildings_ui
@@ -1086,6 +1086,17 @@ class TerrainViewerDock(QDockWidget):
         hand(self.raw_btn)
         src.addWidget(self.raw_btn)
         outer.addLayout(src)
+        # A library source the backend picked cannot draw is listed anyway,
+        # greyed with its reason (2026-12-01; before, only a warning once
+        # picked); picked, this banner offers the backends that draw it.
+        self.source_banner = WarningBanner("tvSourceBanner")
+        self.source_switch_local = self.source_banner.add_button("Switch to the packaged tile server",
+                                                                 self.switch_source_to_packaged)
+        self.source_switch_remote = self.source_banner.add_button("Switch to a remote tile server",
+                                                                  lambda: self.set_backend("remote"))
+        self.source_switch_python = self.source_banner.add_button("Switch to the Python backend",
+                                                                  lambda: self.set_backend("python"))
+        outer.addWidget(self.source_banner)
 
         # -- the keys, folded behind a key ------------------------------------
         self.keys_section = FoldSection("API keys", _theme_icon("/locked.svg", "/mIconLock.svg", "/mActionLock.svg"))
@@ -1458,6 +1469,8 @@ class TerrainViewerDock(QDockWidget):
             self.connected = None
             self.status.setText("Not connected")
         self.show_backend(backend)
+        if hasattr(self, "source"):
+            self.fill_sources()  # the greyed sources are the backend's
         panel = getattr(self, "historical", None)
         if panel is not None and previous != backend:
             panel.fill_sources()  # 0.12.5: Google Earth's row and banner under the Python backend
@@ -1901,34 +1914,147 @@ class TerrainViewerDock(QDockWidget):
             f.setBold(True)
             item.setFont(f)
 
+    def source_listing(self):
+        """The library as the picker lists it: the catalog's sources (the
+        service's /terrain-sources, or the packaged snapshot), then, under a
+        tile server, the snapshot's sources that server does not list (an
+        older one), marked `_unlisted`, so a source of the app's Library is
+        never missing from the list."""
+        snap = assets.catalog().get("sources", [])
+        if self.catalog is None:
+            return list(snap)
+        sources = list(self.catalog.sources)
+        if not getattr(self.catalog, "snapshot", False):
+            have = {s.get("id") for s in sources}
+            sources += [dict(s, _unlisted=True) for s in snap if s.get("id") not in have]
+        return sources
+
+    def source_why_not(self, entry, backend=None):
+        """None when the backend (the one picked by default) draws this
+        library entry; else why not, in a few words."""
+        backend = backend or self.backend
+        if entry is None:
+            return None
+        if backend == "python":
+            return pyb.python_why_not(entry)
+        if entry.get("_unlisted"):
+            return "this tile server does not list it: it is older than the plugin's list of sources (update it)"
+        return pyb.service_why_not(entry, packaged=backend == "local")
+
+    def _needs(self, entry):
+        """The short note beside a source the backend picked cannot draw."""
+        if self.backend != "python" and entry.get("_unlisted"):
+            return "not listed by this tile server"
+        if pyb.service_why_not(entry, packaged=True) is not None:
+            return "needs a tile service with a browser"
+        return "needs a tile server"
+
     def fill_sources(self):
         """The source list in three groups: the project's plausible elevation
         layers (one band of floats or 16-bit integers, layer:<id>, kept in
         step with the project), the Worldwide defaults, the terrain library
-        (the service's /terrain-sources, or the packaged snapshot). Any of
-        the layers can be the elevation: read by GDAL under the Python
-        backend, registered with a tile service on this machine
-        (local_files.py)."""
+        (source_listing). Any of the layers can be the elevation: read by
+        GDAL under the Python backend, registered with a tile service on
+        this machine (local_files.py). A library source the backend picked
+        cannot draw is greyed, with a note and its reason on hover, and
+        still pickable: the banner under the row then offers a backend that
+        draws it."""
         current = self.current_source()
-        sources = self.catalog.sources if self.catalog is not None else assets.catalog().get("sources", [])
+        sources = self.source_listing()
         snap_defaults = {s["id"] for s in assets.catalog().get("sources", []) if s.get("section") == "defaults"}
+        self._listing = {s["id"]: s for s in sources if s.get("id")}
 
         def default(s):
             return s.get("section") == "defaults" or ("section" not in s and s.get("id") in snap_defaults)
+
+        def entries(pick):
+            out = []
+            for s in sources:
+                if pick(s):
+                    why = self.source_why_not(s)
+                    out.append((self._source_label(s) + (f"  \u2014 {self._needs(s)}" if why else ""), s["id"], why))
+            return out
         self.source.blockSignals(True)
         self.source.clear()
-        layers = pyb.layer_sources(QgsProject.instance())
+        layers = [(label, data, None) for label, data in pyb.layer_sources(QgsProject.instance())]
         groups = ((self.SOURCE_GROUPS[0], layers),
-                  (self.SOURCE_GROUPS[1], [(self._source_label(s), s["id"]) for s in sources if default(s)]),
-                  (self.SOURCE_GROUPS[2], [(self._source_label(s), s["id"]) for s in sources if not default(s)]))
+                  (self.SOURCE_GROUPS[1], entries(default)),
+                  (self.SOURCE_GROUPS[2], entries(lambda s: not default(s))))
+        grey = QBrush(self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text))
         for title, items in groups:
             if not items:
                 continue
             self._source_header(title)
-            for label, data in items:
+            for label, data, why in items:
                 self.source.addItem(label, data)
+                if why:
+                    i = self.source.count() - 1
+                    self.source.setItemData(i, grey, Qt.ItemDataRole.ForegroundRole)
+                    self.source.setItemData(i, f"Not with this backend: {why}", Qt.ItemDataRole.ToolTipRole)
         self.source.blockSignals(False)
         self.set_source(current or "mapterhorn", quiet=True)
+        self.update_source_banner()
+
+    def packaged_switch_label(self):
+        """(text, tooltip, enabled) of a "switch to the packaged tile server"
+        button: installed, installable (with its size), or none for this
+        platform."""
+        if local_server.bundled():
+            return ("Switch to the packaged tile server",
+                    "Pick the packaged tile server as the panel's backend and start it (the Terrain mode's layers "
+                    "follow it)", True)
+        if local_server.installable():
+            size = 0
+            try:
+                from .service_install import asset
+                size = asset()[3]
+            except Exception:  # noqa: BLE001 - nothing pinned for this platform
+                pass
+            return ("Install and switch to the packaged tile server" + (f" ({size / 1e6:.0f} MB)" if size else ""),
+                    "Download the packaged tile server (checked, then unpacked in the QGIS profile), pick it as the "
+                    "panel's backend and start it", True)
+        return ("No packaged tile server for this platform",
+                "Pick Remote tile server and type a tile service's address", False)
+
+    def switch_source_to_packaged(self):
+        """The packaged tile server as the backend, installed first if needed
+        (the dock's own install flow), then started."""
+        self.set_backend("local", connect=False)
+        self.connect_service()
+
+    def update_source_banner(self):
+        """The banner under the source row: shown while the source picked is
+        one the backend picked cannot draw, with a button per backend that
+        can."""
+        if not hasattr(self, "source_banner"):
+            return
+        entry = getattr(self, "_listing", {}).get(self.current_source())
+        why = self.source_why_not(entry) if entry is not None else None
+        if not why:
+            self.source_banner.setVisible(False)
+            return
+        name = entry.get("name") or entry.get("id")
+        if self.backend != "python" and entry.get("_unlisted"):
+            title = f"{name} is not listed by this tile server"
+        elif pyb.service_why_not(entry, packaged=True) is not None:
+            title = f"{name} needs a tile service with a browser engine"
+        else:
+            title = f"{name} needs a tile server"
+        backend_name = {"python": "The Python backend", "local": "The packaged tile server",
+                        "remote": "This tile server"}.get(self.backend, "This backend")
+        self.source_banner.title.setText(title)
+        self.source_banner.text.setText(f"{backend_name} cannot draw it: {why}. Its layers stay empty until a "
+                                        "backend that reads it is picked.")
+        text, tip, enabled = self.packaged_switch_label()
+        self.source_switch_local.setText(text)
+        self.source_switch_local.setToolTip(tip)
+        self.source_switch_local.setEnabled(enabled)
+        self.source_switch_local.setVisible(self.backend != "local" and self.source_why_not(entry, "local") is None
+                                            and not entry.get("_unlisted"))
+        self.source_switch_remote.setToolTip("Pick Remote tile server: the address typed there is connected")
+        self.source_switch_remote.setVisible(self.backend != "remote")
+        self.source_switch_python.setVisible(self.backend != "python" and pyb.python_why_not(entry) is None)
+        self.source_banner.setVisible(True)
 
     @staticmethod
     def _source_label(s):
@@ -2037,6 +2163,7 @@ class TerrainViewerDock(QDockWidget):
 
     def source_changed(self):
         self.refresh_raw_button()
+        self.update_source_banner()
         self._py_sources.clear()
         self._service_sources.clear()
         for row in self.rows.values():

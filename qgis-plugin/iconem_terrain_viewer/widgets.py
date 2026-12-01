@@ -8,7 +8,7 @@ from qgis.PyQt.QtCore import Qt, QPointF, QRectF, QSize, QObject, QEvent, pyqtSi
 from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen, QBrush, QPalette
 from qgis.PyQt.QtWidgets import (
     QWidget, QHBoxLayout, QVBoxLayout, QSlider, QDoubleSpinBox, QSpinBox, QComboBox, QToolButton, QButtonGroup,
-    QSizePolicy, QFrame, QRadioButton, QLabel,
+    QSizePolicy, QFrame, QRadioButton, QLabel, QPushButton,
 )
 
 
@@ -302,6 +302,60 @@ class FoldSection(QWidget):
 
     def is_open(self):
         return self.button.isChecked()
+
+
+class WarningBanner(QFrame):
+    """A warning frame: QGIS's warning icon, a bold title, the reason under
+    it and a row of buttons. Amber border on a translucent amber fill, the
+    text in the palette's own color, so it reads in light and dark themes
+    (0.12.5's Google Earth banner, shared since 2026-12-01 with the terrain
+    source's "needs a tile server" banner). Hidden until shown."""
+
+    def __init__(self, name, title="", text="", parent=None):
+        super().__init__(parent)
+        self.setObjectName(name)
+        self.setStyleSheet(f"QFrame#{name} {{ border: 2px solid #d97706; border-radius: 4px; "
+                           "background-color: rgba(245, 158, 11, 0.18); }"
+                           f"QFrame#{name} QLabel {{ border: none; background: transparent; }}")
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(8, 6, 8, 6)
+        icon = QLabel()
+        try:
+            from qgis.core import QgsApplication
+            warn = QgsApplication.getThemeIcon("/mIconWarning.svg")
+        except Exception:  # noqa: BLE001 - no theme: the character
+            warn = None
+        if warn is not None and not warn.isNull():
+            icon.setPixmap(warn.pixmap(24, 24))
+        else:
+            icon.setText("⚠")
+        icon.setAlignment(Qt.AlignmentFlag.AlignTop)
+        outer.addWidget(icon)
+        col = QVBoxLayout()
+        col.setContentsMargins(0, 0, 0, 0)
+        self.title = QLabel(title)
+        self.title.setWordWrap(True)
+        f = self.title.font()
+        f.setBold(True)
+        f.setPointSizeF(f.pointSizeF() + 1)
+        self.title.setFont(f)
+        col.addWidget(self.title)
+        self.text = QLabel(text)
+        self.text.setWordWrap(True)
+        col.addWidget(self.text)
+        self.buttons = QHBoxLayout()
+        col.addLayout(self.buttons)
+        self.buttons.addStretch(1)
+        outer.addLayout(col, 1)
+        self.setVisible(False)
+
+    def add_button(self, text, slot):
+        """A button of the banner's row (a pointing hand over it)."""
+        b = QPushButton(text)
+        b.clicked.connect(lambda _c=False: slot())
+        self.buttons.insertWidget(self.buttons.count() - 1, b)
+        hand(b)
+        return b
 
 
 def hand(*widgets):

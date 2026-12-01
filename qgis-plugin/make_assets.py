@@ -20,6 +20,7 @@ Needs a running tile service (cd tile-server && pnpm start, or the desktop
 app's) and Pillow:
 
     python make_assets.py [http://localhost:3400]
+    python make_assets.py --sources-only [http://localhost:3400]   # catalog.json's sources alone
 
 Run it when the app's ramps, matcaps, modes or sources change, then commit
 iconem_terrain_viewer/assets/."""
@@ -30,7 +31,6 @@ import re
 import sys
 import urllib.request
 
-from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -97,18 +97,28 @@ def tree_of(groups, modes):
     return out
 
 
+# `engine` and `why`: whether a tile service draws the source without a
+# browser (the packaged one has none), which the panel greys sources by.
+SOURCE_KEEP = ("id", "name", "type", "section", "url", "address", "tileSize", "nodataFloor", "maxzoom", "bounds", "key",
+               "resolutionM", "engine", "why")
+
+
+def terrain_sources(base):
+    return [{k: s[k] for k in SOURCE_KEEP if k in s} for s in get_json(f"{base}/terrain-sources").get("sources", [])]
+
+
 def catalog(base):
     listing = get_json(f"{base}/processes?expand=true")
     modes = {p["id"]: mode_of_process(p) for p in listing.get("processes", [])}
     inputs = sorted({spec.get("x-tv-url-param", k) for p in listing.get("processes", []) for k, spec in (p.get("inputs") or {}).items()})
     ramps = get_json(f"{base}/colorramps").get("colorramps", [])
-    keep = ("id", "name", "type", "section", "url", "address", "tileSize", "nodataFloor", "maxzoom", "bounds", "key", "resolutionM")
-    sources = [{k: s[k] for k in keep if k in s} for s in get_json(f"{base}/terrain-sources").get("sources", [])]
+    sources = terrain_sources(base)
     return {"tree": tree_of(listing.get("x-tv-groups", []), modes), "inputs": inputs,
             "colorramps": [{"id": r["id"], "name": r.get("name", r["id"])} for r in ramps], "sources": sources}, ramps
 
 
 def ramp_sprite(base, ramps):
+    from PIL import Image
     sheet = Image.new("RGBA", (RAMP_W, RAMP_H * len(ramps)), (0, 0, 0, 0))
     ids = []
     for i, r in enumerate(ramps):
@@ -161,6 +171,7 @@ def ramp_stops(base, ramps):
 
 
 def matcap_sprite():
+    from PIL import Image
     ts = open(os.path.join(ROOT, "lib", "matcap-textures.ts"), encoding="utf-8").read()
     base = re.search(r'const BASE_URL = "([^"]+)"', ts).group(1)
     normal = re.search(r'const NORMAL_SPHERE_MATCAP_URL = "([^"]+)"', ts).group(1)
@@ -185,8 +196,20 @@ def matcap_sprite():
 
 
 def main():
-    base = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3400").rstrip("/")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    base = (args[0] if args else "http://localhost:3400").rstrip("/")
     os.makedirs(OUT, exist_ok=True)
+    if "--sources-only" in sys.argv:
+        # Only the sources of catalog.json, its tree and the pictures kept
+        # (no Pillow needed): when the app's Library changed and nothing else.
+        path = os.path.join(OUT, "catalog.json")
+        with open(path, encoding="utf-8") as f:
+            cat = json.load(f)
+        cat["sources"] = terrain_sources(base)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(cat, f, separators=(",", ":"))
+        print(f"{len(cat['sources'])} sources")
+        return
     cat, ramps = catalog(base)
     with open(os.path.join(OUT, "catalog.json"), "w", encoding="utf-8") as f:
         json.dump(cat, f, separators=(",", ":"))
