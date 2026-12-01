@@ -86,7 +86,9 @@ for (const [file, from, to, isDocs] of jobs) {
   }
   const html = stub(to)
   if (check) {
-    if (!existsSync(file) || readFileSync(file, 'utf8') !== html) {
+    if (!existsSync(file) || readFileSync(file, 'utf8').replace(/
+/g, '
+') !== html) {
       console.error(`stale or missing: ${file}`)
       bad++
     }
