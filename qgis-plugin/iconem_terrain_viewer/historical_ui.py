@@ -47,7 +47,7 @@ from qgis.core import (
 
 from . import historical, links
 from .layers import xyz_uri
-from .widgets import TickStrip, CompactOpacity, FoldSection, hand
+from .widgets import TickStrip, CompactOpacity, FoldSection, WarningBanner, hand
 
 SETTINGS = "terrain_viewer"  # not the folder name (iconem_terrain_viewer): kept, see SETTINGS in dock.py
 GROUP = "Historical imagery"
@@ -415,47 +415,13 @@ class HistoricalPanel(QWidget):
 
     # -- Google Earth under the Python backend (0.12.5) ----------------------------
     def _make_ge_banner(self):
-        """A warning frame: amber border on a translucent amber fill, the
-        text in the palette's own color, so it reads in light and dark
-        themes alike."""
-        box = QFrame()
-        box.setObjectName("tvGeBanner")
-        box.setStyleSheet("QFrame#tvGeBanner { border: 2px solid #d97706; border-radius: 4px; "
-                          "background-color: rgba(245, 158, 11, 0.18); }"
-                          "QFrame#tvGeBanner QLabel { border: none; background: transparent; }")
-        outer = QHBoxLayout(box)
-        outer.setContentsMargins(8, 6, 8, 6)
-        icon = QLabel()
-        warn = QgsApplication.getThemeIcon("/mIconWarning.svg")
-        if warn is not None and not warn.isNull():
-            icon.setPixmap(warn.pixmap(24, 24))
-        else:
-            icon.setText("⚠")
-        icon.setAlignment(Qt.AlignmentFlag.AlignTop)
-        outer.addWidget(icon)
-        col = QVBoxLayout()
-        col.setContentsMargins(0, 0, 0, 0)
-        self.ge_banner_title = QLabel("Google Earth historical needs the packaged tile server")
-        self.ge_banner_title.setWordWrap(True)
-        f = self.ge_banner_title.font()
-        f.setBold(True)
-        f.setPointSizeF(f.pointSizeF() + 1)
-        self.ge_banner_title.setFont(f)
-        col.addWidget(self.ge_banner_title)
-        self.ge_banner_text = QLabel(
+        """The banner (widgets.WarningBanner) and its one button."""
+        box = WarningBanner(
+            "tvGeBanner", "Google Earth historical needs the packaged tile server",
             "The Python backend cannot read Google Earth: its tiles are encrypted and not Web Mercator, and only a "
             "tile server decodes and reprojects them. Its dates stay empty until a tile server backend is connected.")
-        self.ge_banner_text.setWordWrap(True)
-        col.addWidget(self.ge_banner_text)
-        self.ge_switch_btn = QPushButton("Switch to the packaged tile server")
-        self.ge_switch_btn.clicked.connect(lambda _c=False: self.switch_to_packaged())
-        brow = QHBoxLayout()
-        brow.addWidget(self.ge_switch_btn)
-        brow.addStretch(1)
-        col.addLayout(brow)
-        outer.addLayout(col, 1)
-        hand(self.ge_switch_btn)
-        box.setVisible(False)
+        self.ge_banner_title, self.ge_banner_text = box.title, box.text
+        self.ge_switch_btn = box.add_button("Switch to the packaged tile server", self.switch_to_packaged)
         return box
 
     def python_backend(self):
@@ -471,28 +437,10 @@ class HistoricalPanel(QWidget):
     def update_ge_banner(self):
         show = self.ge_blocked()
         if show:
-            from . import local_server
-            if local_server.bundled():
-                self.ge_switch_btn.setText("Switch to the packaged tile server")
-                self.ge_switch_btn.setToolTip("Pick the packaged tile server as the panel's backend and start it "
-                                              "(the Terrain mode's layers follow it)")
-                self.ge_switch_btn.setEnabled(True)
-            elif local_server.installable():
-                size = 0
-                try:
-                    from .service_install import asset
-                    size = asset()[3]
-                except Exception:  # noqa: BLE001 - nothing pinned for this platform
-                    pass
-                self.ge_switch_btn.setText("Install and switch to the packaged tile server"
-                                           + (f" ({size / 1e6:.0f} MB)" if size else ""))
-                self.ge_switch_btn.setToolTip("Download the packaged tile server (checked, then unpacked in the QGIS "
-                                              "profile), pick it as the panel's backend and start it")
-                self.ge_switch_btn.setEnabled(True)
-            else:
-                self.ge_switch_btn.setText("No packaged tile server for this platform")
-                self.ge_switch_btn.setToolTip("Pick Remote tile server below and type a tile service's address")
-                self.ge_switch_btn.setEnabled(False)
+            text, tip, enabled = self.dock.packaged_switch_label()
+            self.ge_switch_btn.setText(text)
+            self.ge_switch_btn.setToolTip(tip)
+            self.ge_switch_btn.setEnabled(enabled)
         self.ge_banner.setVisible(show)
 
     def switch_to_packaged(self):

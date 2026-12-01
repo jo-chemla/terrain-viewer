@@ -27,7 +27,7 @@ A dock panel laid out as the app's sidebar. From the top:
 1. **The mode** (0.10.0): **Terrain**, everything below, or **Historical** (a clock), dated imagery on QGIS's Temporal Controller ([the Historical mode](#the-historical-mode)). Since 0.10.1 the Web toolbar has a second button, a clock, that opens the panel straight in the Historical mode.
 2. **The backend**: three radio buttons in a row, as QGIS lays out a choice: **Python backend**, **Packaged tile server**, **Remote tile server** (in that order since 0.9.0), and under them the picked one's options (below).
 3. **The status line**: what is connected, or why not. The backend and its status line are one control: since 0.11.0 it also shows on the Historical page while a source there needs a tile server ([below](#where-the-tiles-come-from-and-the-backend-control)).
-4. **Source**, in three groups (0.9.0): **QGIS elevation layers** (the project's raster layers that can be elevation: one band of floats or 16-bit integers, "QGIS layer: ...", kept in step with the project; a photo or a hillshade picture is left out), **Worldwide defaults** (Mapterhorn, Esri, Mapbox, MapTiler, AWS, Cesium, GEM-15) and the **Terrain library** (the rest of the service's `/terrain-sources`); or a typed id, tile address, file path or GDAL source. Beside it, a **zoom to** button that moves the map canvas to the source's bounds (the whole world for a global source such as Mapterhorn), and an **add raw elevation** button: for a library COG, VRT or raw WMS, its raw elevation as a raster layer of the project, in a **Raw elevation inputs** group kept under the modes (0.9.3), opened by GDAL with the very address the Python backend reads (below).
+4. **Source**, in three groups (0.9.0): **QGIS elevation layers** (the project's raster layers that can be elevation: one band of floats or 16-bit integers, "QGIS layer: ...", kept in step with the project; a photo or a hillshade picture is left out), **Worldwide defaults** (Mapterhorn, Esri, Mapbox, MapTiler, AWS, Cesium, GEM-15) and the **Terrain library** (the rest of the service's `/terrain-sources`: every entry of the app's terrain Library, [below](#every-library-source-and-which-backend-draws-it)); or a typed id, tile address, file path or GDAL source. Beside it, a **zoom to** button that moves the map canvas to the source's bounds (the whole world for a global source such as Mapterhorn), and an **add raw elevation** button: for a library COG, VRT or raw WMS, its raw elevation as a raster layer of the project, in a **Raw elevation inputs** group kept under the modes (0.9.3), opened by GDAL with the very address the Python backend reads (below).
 5. **API keys**, folded behind a key icon: Mapbox, MapTiler, HERE, Google, Cesium ion. They are kept in QGIS's settings (`terrain_viewer/mapboxKey`, `maptilerKey`, `hereKey`, `googleKey`, `cesiumIonKey`). The three a tile service reads (`mapboxKey`, `maptilerKey`, `cesiumIonKey`) go into the address of every layer, so a project saved with a keyed source holds the key; the Python backend uses the Mapbox and MapTiler keys for those two sources. The Mapbox, MapTiler and HERE keys are also those basemaps' (0.9.3): with one set, [the Basemap row](#the-basemap-row) offers that basemap, and the key goes into that layer's address. Google's is kept, sent nowhere yet.
 6. **Open link**: a share link, whole or just its query.
 7. **Freeze**, a button with a menu on its arrow (0.12.0): **Freeze**, **Save setup to folder...**, **Save setup and GeoTIFFs to folder...**, **Load setup...** ([keeping a setup](#keeping-a-setup-freeze-save-to-a-folder-load)).
@@ -133,6 +133,36 @@ Both backends from the same buildings give the same picture: measured on one z16
 - **PMTiles in plain Python** (`live/pmtiles.py`, no dependency): the archive's header and directories once, then one range request a tile; gzip or uncompressed archives (brotli and zstd are refused with a message). Checked against an archive written by the test and against the `pmtiles` package's tile numbering.
 - **Heights**: a feature's height field, else its floors times 3.2 m, else 4 m, as the app (a QGIS layer: the field times **Metres per unit**, else **Height without one**). A raised part's base is read by a tile server (it shades from its base); the Python backend burns it from the ground.
 - **The choice is kept in the project** (`terrain_viewer/buildingsFrom`), and **Open link** reads a link's `buildingShadowSource` (an id or an address) into it.
+
+### Every Library source, and which backend draws it
+
+2026-12-01. Reported: the plugin did not list "GRC Amphipolis" (still in the app's Library, `lib/custom-sources.json`, a 10 cm COG). The cause was the tile service's list, not the plugin: `tile-server/build.mjs` kept only Library ids of the form `custom-<word>`, taking `custom-<timestamp>` for an entry saved on one machine. Seven Library sources have such ids, so `/terrain-sources` missed them, and so did the plugin's snapshot (`assets/catalog.json`, made from that list), which was also older than the GEM-15 Barcelona entry. Both fixed: every `SAMPLE_TERRAIN_SOURCES` entry is listed (6 Worldwide Defaults and 149 Library sources: 155), and `python make_assets.py --sources-only` refreshes the snapshot's sources alone. The packaged tile server gets the seven with the next bundle pinned; until then it does not list them, and the panel says so (below).
+
+| Was missing | Type | Python backend | Packaged tile server |
+| --- | --- | --- | --- |
+| GRC - Amphipolis COG clamped (`custom-1763032004272`) | COG | Yes (`/vsicurl/`) | Yes (direct) |
+| SYR - Dura Synagogue, W-0.5mm and GRID-2mm DSM (`dura-*`) | COG | Yes | Yes |
+| ESP - Andalucía COG 286 GB (`custom-1762932753466`) | COG | Yes | Yes |
+| FRA - RGE ALTI 1m, CQUEST COG repack (VRT) (`custom-1763118373252`) | VRT | Yes | Yes |
+| ESP - IDEE TerrainRGB XYZ (`custom-1762932753467`) | Terrain-RGB | Yes | Yes |
+| FRA - IGN RGE-ALTI Cquest repack, `vrt:///vsicurl/` (`custom-1763115512226`) | COG (a GDAL path) | No | No (the app alone) |
+| ESP - GEM-15 DSM Barcelona, Terrarium PMTiles (stale snapshot) | Terrarium PMTiles | No | Yes |
+
+**A source the backend picked cannot draw is listed anyway, greyed**, with a short note after its name and the reason on hover, and it can still be picked; picked, an amber banner under the source row (the Google Earth banner's look) names it and offers the backends that draw it: **Switch to the packaged tile server** (or **Install and switch**), **Switch to a remote tile server**, or **Switch to the Python backend**. Until 0.12.5 such a source was listed plain and drew nothing, with one warning once picked. Of the 155 (snapshot of 2026-12-01):
+
+| Python backend: greyed "needs a tile server" (50) | Why |
+| --- | --- |
+| Esri World Elevation and 6 other LERC sources (Hong Kong, Hawaii, Klaipėda, Esri Terrain3D) | No LERC decoder in the Python backend |
+| Cesium World Terrain, swisstopo's quantized mesh | Meshes, not rasters |
+| 26 differences (nDSMs, change: `dem-diff`) | The Python backend does not subtract two sources |
+| GEM-15 DTM and DSM, Open Buildings 2016 to 2023, Meta CHM | The app's cell-routed mosaics (`gem15://`, `openbuildings://`, `metachm://`), no address GDAL opens |
+| GEM-15 Barcelona, SmartMaps GEL, the Impasto height, INEGI CEM | PMTiles archives or a custom Terrain-RGB encoding |
+
+| Every backend but a remote one with a browser: greyed "needs a tile service with a browser" (5) | Why |
+| --- | --- |
+| G-LiHT Kiuic 1 to 3 (`gliht://`), the Impasto height through a local proxy, the `vrt:///vsicurl/` RGE ALTI | No https address: only the app (or a tile service with its browser engine) reads them |
+
+Under the packaged tile server these five are the only greyed ones (it has no browser engine); under a remote tile server nothing is greyed by type (it may have a browser), only what that server does not list ("not listed by this tile server", from an older service: the panel adds the snapshot's sources it lacks, and offers the Python backend when that reads them). Not in the plugin at all: the Library's ten **Browse** entries (STAC searches over the view: PGC strips, ...), which only the app runs.
 
 ### Any GDAL source
 
@@ -557,6 +587,7 @@ From the repository:
 ```bash
 cd qgis-plugin
 python make_assets.py [http://localhost:3400]          # iconem_terrain_viewer/assets/: ramp and matcap previews, the catalog snapshot (a tile service running)
+python make_assets.py --sources-only [http://localhost:3400]  # the snapshot's terrain sources alone (the app's Library changed)
 python make_app_defaults.py                            # iconem_terrain_viewer/assets/app_defaults.json: the app's URL parameter defaults and built-in basemaps (Open link)
 python make_zip.py                                     # dist/iconem_terrain_viewer-0.12.2.zip and dist/send2map_app-0.5.1.zip
 python make_zip.py --plugins-xml <release-tag>         # dist/plugins.xml: the QGIS plugin repository of that release (after the zips)

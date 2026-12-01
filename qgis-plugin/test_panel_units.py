@@ -425,6 +425,60 @@ check(texts.index("Worldwide defaults") < texts.index("Mapterhorn - Terrarium") 
       "sources: Worldwide defaults, then the terrain library")
 hdr = dock.source.model().item(texts.index("Terrain library"))
 check(not (hdr.flags() & Qt.ItemFlag.ItemIsSelectable), "a group title cannot be picked")
+# Every source of the app's terrain Library is listed (2026-12-01: ids that
+# were not custom-<word>, Amphipolis's custom-1763032004272 or dura-*, were
+# left out of the tile service's list and so of the plugin's), and one a
+# backend cannot draw is greyed with a note, not hidden.
+import json  # noqa: E402
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib", "custom-sources.json"), encoding="utf-8") as f:
+    library_ids = {e["id"] for e in json.load(f)["SAMPLE_TERRAIN_SOURCES"]}
+snap_ids = {e["id"] for e in cat["sources"]}
+check(library_ids <= snap_ids, f"sources: every Library entry in the packaged snapshot (missing {sorted(library_ids - snap_ids)})")
+check(pyb.python_why_not({"id": "x", "type": "cog", "address": "https://3d.iconem.com/a.tif"}) is None
+      and "LERC" in pyb.python_why_not({"id": "x", "type": "lerc"})
+      and "PMTiles" in pyb.python_why_not({"id": "x", "type": "terrarium"})
+      and "difference" in pyb.python_why_not({"id": "x", "type": "dem-diff"}),
+      "python_why_not: a COG read, LERC, PMTiles and differences said why not")
+from iconem_terrain_viewer.service import Catalog  # noqa: E402
+saved_catalog, saved_backend = dock.catalog, dock.backend
+dock.catalog = Catalog(None, snapshot=assets.catalog())
+dock.set_backend("python", connect=False)
+
+
+def item_of(sid):
+    i = dock.source.findData(sid)
+    return i, dock.source.itemText(i), dock.source.itemData(i, Qt.ItemDataRole.ToolTipRole)
+
+
+i, text, tip = item_of("custom-1763032004272")
+check(i >= 0 and text == "GRC - Amphipolis COG clamped" and not tip,
+      f"sources: Amphipolis listed, read by the Python backend ({text!r})")
+i, text, tip = item_of("esri")
+check(i >= 0 and text.endswith("needs a tile server") and "LERC" in (tip or ""),
+      f"sources: a LERC source greyed under the Python backend, with its reason ({text!r}, {tip!r})")
+dock.set_source("esri")
+check(not dock.source_banner.isHidden() and "needs a tile server" in dock.source_banner.title.text()
+      and not dock.source_switch_local.isHidden() and not dock.source_switch_remote.isHidden()
+      and dock.source_switch_python.isHidden(),
+      f"sources: picked, a banner offers the packaged or a remote tile server ({dock.source_banner.title.text()!r})")
+dock.set_source("custom-1763032004272")
+check(dock.source_banner.isHidden(), "sources: and goes for a source the backend draws")
+# A tile server that does not list a source (an older one): listed anyway, greyed, the Python backend offered.
+older = Catalog(None, snapshot=assets.catalog())
+older.snapshot = False
+older.sources = [e for e in older.sources if e["id"] != "custom-1763032004272"]
+dock.catalog = older
+dock.set_backend("remote", connect=False)
+dock.set_source("custom-1763032004272")
+i, text, tip = item_of("custom-1763032004272")
+check(i >= 0 and text.endswith("not listed by this tile server") and not dock.source_banner.isHidden()
+      and not dock.source_switch_python.isHidden() and dock.source_switch_local.isHidden(),
+      f"sources: one an older tile server lacks is listed, greyed, the Python backend offered ({text!r})")
+i, text, tip = item_of("esri")
+check(not tip, "sources: and a LERC source is the tile server's")
+dock.set_source("mapterhorn")
+dock.catalog = saved_catalog
+dock.set_backend(saved_backend, connect=False)
 # A QGIS layer: plausible elevation only (one band of floats or Int16).
 import tempfile  # noqa: E402
 from osgeo import gdal  # noqa: E402

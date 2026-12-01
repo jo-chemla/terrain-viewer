@@ -430,12 +430,53 @@ def layer_sources(project):
     return sorted(out)
 
 
+PY_WHY = {
+    "lerc": "LERC tiles: the Python backend has no LERC decoder",
+    "quantized-mesh": "a quantized mesh: the Python backend reads rasters only",
+    "dem-diff": "a difference of two sources: the Python backend does not compute it",
+    "tilejson": "a TileJSON source: the Python backend does not read it",
+    "stac": "a STAC search: only the app runs it",
+    "mosaicjson": "a MosaicJSON: only the app reads it",
+}
+
+
+def python_why_not(entry):
+    """None when the Python backend reads this /terrain-sources entry (with
+    a key when it needs one), else why not, in a few words: what the panel
+    shows beside a greyed source under the Python backend."""
+    if not entry:
+        return "not in the catalog"
+    sid, kind = entry.get("id"), entry.get("type")
+    if sid == "mapterhorn" or sid in KEYED:
+        return None
+    if kind in ("terrarium", "terrainrgb"):
+        url = str(entry.get("url") or "")
+        if url.startswith(("http://", "https://")) and "{z}" in url:
+            return None
+        # The service lists `url` only for plain keyless https pyramids.
+        return "not a plain https tile pyramid (a PMTiles archive, a custom encoding or the app's own scheme)"
+    if kind in ("cog", "vrt", "wms-raw"):
+        if str(entry.get("address") or entry.get("url") or "").startswith("https://"):
+            return None
+        return "no https address GDAL opens (one of the app's mosaics, or a GDAL path)"
+    return PY_WHY.get(kind, f"a {kind} source: the Python backend does not read it")
+
+
+def service_why_not(entry, packaged):
+    """None when a tile service draws this entry of its /terrain-sources
+    without a browser; else why not. `packaged`: the packaged tile server,
+    which has no browser engine (a remote one may have it, so its
+    browser-only sources stay offered)."""
+    if not entry or entry.get("engine", "direct") == "direct":
+        return None
+    why = entry.get("why") or "drawn by the browser engine only"
+    return f"{why} (the packaged tile server has no browser engine)" if packaged else None
+
+
 def supported_sources(sources):
     """The ids of `sources` the Python backend reads (with a key when needed)."""
     out = ["mapterhorn"]
     for s in sources or []:
-        if s.get("id") in KEYED or (s.get("type") in ("terrarium", "terrainrgb") and s.get("url") and "{z}" in s["url"]) \
-                or (s.get("type") in ("cog", "vrt", "wms-raw") and str(s.get("address") or s.get("url") or "").startswith("https://")):
-            if s["id"] not in out:
-                out.append(s["id"])
+        if python_why_not(s) is None and s["id"] not in out:
+            out.append(s["id"])
     return out
