@@ -6,7 +6,6 @@
 
 - **[Copy tile URLs of the view](/docs/dev/tile-service)** (beta): Settings > Tile service lists XYZ templates of every active mode, the blend, the quantized mesh and the basemap or old map, served by the tile service, for QGIS, Cesium or Blender.
 - **[Bookmarks, local and remote](/docs/features/bookmarks)**: the Bookmarks section folds into Local (this browser) and Remote (your saved views on Bluesky, Dropbox or Google Drive, with the saved-views beta), with the same rows; a local bookmark can be saved to a remote, and the gallery shows All, Local or Remote.
-- **Large previews under the cursor**: a coverage thumbnail opens a movable, resizable preview with zoom and pan.
 
 #### Details
 
@@ -474,7 +473,7 @@
 #### TL;DR
 
 - **[Tile service](/docs/dev/tile-service)**: what the app draws, as XYZ tiles, pictures of a viewport and vector tiles of the overlays, from a Docker image (`ghcr.io/iconem/terrain-viewer-tiles`). Every 2D terrain mode, and the overlays (contours with their labels, the iso-line, the mound detector, the plane slicer, the graticule, the dark theme), is computed in the server by the app's own code in a fraction of a second, from every kind of source the app reads, matching the app's tiles within a level or two out of 255; 3D, imagery and split views are drawn by the app in a headless browser. `/sources`, `/colorramps` and `/algorithms` name what can be asked for, titiler's addresses work, and a Scalar page tries it all.
-- **[Terrain Viewer in Claude](/docs/features/mcp-server)**: the MCP server shows the app itself in the conversation, interactive with every mode asked for, and a picture of the exact view when the host will not run it. It installs from a Claude Code prompt, with or without Docker (`ghcr.io/iconem/terrain-viewer-mcp`), and its elevations and pictures of flat views need no browser.
+- **[Terrain Viewer in Claude, ChatGPT or any AI app](/docs/features/mcp-server)**: the MCP server shows the app itself in the conversation, interactive with every mode asked for, and a picture of the exact view when the host will not run it. It installs from a Claude Code prompt, with or without Docker (`ghcr.io/iconem/terrain-viewer-mcp`), and its elevations and pictures of flat views need no browser.
 - **Land cover in the Library**: ESA WorldCover, Esri 10 m, MODIS, Corine 2018, NLCD 2021, IGN OCS GE (cover and use) and CoSIA, Copernicus 100 m (2015, 2019) and the Copernicus 10 m LCM-10 map of 2020. A Library search ignores hyphens and spaces and tolerates typos ("landcover", "land-use").
 #### Details
 
