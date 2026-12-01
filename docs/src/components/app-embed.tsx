@@ -65,35 +65,53 @@ export function AppEmbed({
   );
 
   return (
-    <figure className="not-prose my-6">
-      {/* Height: most of a phone screen, capped on a desktop one. */}
-      <div className="relative w-full overflow-hidden rounded-lg border bg-fd-muted" style={{ height: 'clamp(320px, 70vh, 600px)' }}>
-        {loaded ? (
-          <iframe
-            src={src}
-            title={title}
-            allow="fullscreen; clipboard-write; geolocation"
-            allowFullScreen
-            className="absolute inset-0 h-full w-full border-0"
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setLoaded(true)}
-            className="group absolute inset-0 flex h-full w-full cursor-pointer flex-col items-center justify-center gap-3 p-6 text-center"
-            aria-label={`Load the interactive map: ${title}`}
-          >
-            {poster ? (
-              <img src={poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-60 transition-opacity group-hover:opacity-75" />
-            ) : null}
-            <span className="relative max-w-[90%] break-words rounded-md bg-fd-background/85 px-3 py-1.5 text-base font-semibold text-fd-foreground shadow-sm">{title}</span>
-            <span className="relative inline-flex items-center gap-2 rounded-lg bg-fd-primary px-4 py-2.5 text-sm font-semibold text-fd-primary-foreground shadow-sm transition-opacity group-hover:opacity-90">
-              <MapIcon className="size-4" />
-              Load the interactive map
-            </span>
-            <span className="relative rounded bg-fd-background/70 px-2 py-0.5 text-xs text-fd-muted-foreground">Loads the full app in the page</span>
-          </button>
-        )}
+    <figure className="not-prose my-8">
+      {/* A live map must not pass for a screenshot: a primary-colored frame
+          and a "Live map" tab on its top edge (prose screenshots carry a
+          muted "Screenshot" tag instead, see mdx.tsx). The tab straddles
+          the frame's border so it hides almost nothing of the app. */}
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-0 z-10 inline-flex -translate-y-1/2 items-center gap-1.5 rounded-full border border-fd-primary/40 bg-fd-background px-2.5 py-0.5 text-xs font-medium text-fd-foreground shadow-sm">
+          <span className="relative flex size-2">
+            {loaded ? <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-60 motion-safe:animate-ping" /> : null}
+            <span className={`relative inline-flex size-2 rounded-full ${loaded ? 'bg-emerald-500' : 'bg-fd-muted-foreground'}`} />
+          </span>
+          Live map
+          <span className="text-fd-muted-foreground">· {loaded ? 'interactive' : 'loads on click'}</span>
+        </span>
+        {/* Height: most of a phone screen, capped on a desktop one. */}
+        <div
+          className="relative w-full overflow-hidden rounded-lg border border-fd-primary/50 bg-fd-muted shadow-sm ring-4 ring-fd-primary/10"
+          style={{ height: 'clamp(320px, 70vh, 600px)' }}
+        >
+          {loaded ? (
+            <iframe
+              src={src}
+              title={title}
+              loading="lazy"
+              allow="fullscreen; clipboard-write; geolocation"
+              allowFullScreen
+              className="absolute inset-0 h-full w-full border-0"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setLoaded(true)}
+              className="group absolute inset-0 flex h-full w-full cursor-pointer flex-col items-center justify-center gap-3 p-6 text-center"
+              aria-label={`Load the interactive map: ${title}`}
+            >
+              {poster ? (
+                <img src={poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-60 transition-opacity group-hover:opacity-75" />
+              ) : null}
+              <span className="relative max-w-[90%] break-words rounded-md bg-fd-background/85 px-3 py-1.5 text-base font-semibold text-fd-foreground shadow-sm">{title}</span>
+              <span className="relative inline-flex items-center gap-2 rounded-lg bg-fd-primary px-4 py-2.5 text-sm font-semibold text-fd-primary-foreground shadow-sm transition-opacity group-hover:opacity-90">
+                <MapIcon className="size-4" />
+                Load the interactive map
+              </span>
+              <span className="relative rounded bg-fd-background/70 px-2 py-0.5 text-xs text-fd-muted-foreground">Loads the full app in the page</span>
+            </button>
+          )}
+        </div>
       </div>
       <figcaption className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fd-muted-foreground">
         {caption ? <span className="min-w-0 break-words">{caption}</span> : null}

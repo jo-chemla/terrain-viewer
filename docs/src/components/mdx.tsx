@@ -3,6 +3,7 @@ import type { MDXComponents } from 'mdx/types';
 import { Mermaid } from '@/components/mermaid';
 import { LinkButtons, OpenInApp } from '@/components/open-in-app';
 import { AppEmbed } from '@/components/app-embed';
+import { Camera } from 'lucide-react';
 
 // Static asset paths (as opposed to other docs pages) are authored
 // root-relative from the main app's perspective, e.g.
@@ -45,13 +46,26 @@ export function getMDXComponents(components?: MDXComponents) {
     // the remark-image plugin (useImport: false in source.config.ts); the
     // basePath goes in here, since next/image leaves a plain string src
     // alone. A src already under /docs/ is kept.
+    //
+    // Each one carries a small muted "Screenshot" tag in its corner, so a
+    // still picture is never mistaken for a live <AppEmbed> map (which has
+    // a primary-colored frame and a "Live map" tab). The wrapper is a span
+    // (it sits in remark's <p>) and takes the image's vertical margin, so
+    // the tag stays on the picture's corner; lightbox.tsx finds the caption
+    // after the <p> through [data-screenshot].
     img: ({ src, ...props }: any) => (
-      <DefaultImg
-        {...props}
-        src={typeof src === 'string' && src.startsWith('/') && !src.startsWith('/docs/') ? `/docs${src}` : src}
-        data-lightbox=""
-        className={[props.className, 'cursor-zoom-in'].filter(Boolean).join(' ')}
-      />
+      <span data-screenshot="" className="relative my-6 block w-fit max-w-full">
+        <DefaultImg
+          {...props}
+          src={typeof src === 'string' && src.startsWith('/') && !src.startsWith('/docs/') ? `/docs${src}` : src}
+          data-lightbox=""
+          className={[props.className, 'cursor-zoom-in !my-0'].filter(Boolean).join(' ')}
+        />
+        {typeof src === 'string' && src.includes('/screenshots/') ? <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-fd-background/80 px-2 py-0.5 text-[11px] font-medium leading-4 text-fd-muted-foreground shadow-sm backdrop-blur-sm">
+          <Camera className="size-3" aria-hidden />
+          Screenshot
+        </span> : null}
+      </span>
     ),
     Mermaid,
     OpenInApp,
