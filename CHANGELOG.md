@@ -4,6 +4,7 @@
 
 #### TL;DR
 
+- **[Copy tile URLs of the view](/docs/dev/tile-service)** (beta): Settings > Tile service lists XYZ templates of every active mode, the blend, the quantized mesh and the basemap or old map, served by the tile service, for QGIS, Cesium or Blender.
 - **Large previews under the cursor**: a coverage thumbnail opens a movable, resizable preview with zoom and pan.
 
 #### Details
@@ -24,6 +25,7 @@
 - Docs maps: a "Live map · interactive" tab and a colored frame on embeds, a "Screenshot" pill on static pictures; River REM opens on the Mississippi beside Fisk's map and scrolls to REM Symbology (a late `scrollTo` target is retried for 6 s and unfolds its group); nDSM zoomed out; terrain sources without the sidebar, also as the split-modes intro; split-modes' Benban map without the timeline; vector overlays tilted; embeds lazy-loaded.
 - Historical timeline: the source pills stay on one row, scrolled sideways (wheel too) with a fade on the hidden side.
 - Colorize Map Borders is a plain toggle in every app mode (the timeline turned its colors off outside historical mode).
+- Settings > Tile service (`betaEnabledAtom.tileUrls`): the tile service address (`tileServerUrl`, moved from Streaming) and the rows `/view` returns for the app's link, each with copy and a one-tile Test; Allmaps maps also as `allmaps.xyz` templates. Tile service `/view`: the basemap template carries `basemapSource`, `overlayBasemapIds` and the historical source and date (it took the terrain's parameters), and is returned as `basemap`.
 
 <!-- released: 2026-11-30T12:00 -->
 
