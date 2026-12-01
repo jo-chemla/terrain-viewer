@@ -940,3 +940,13 @@
 .vector-feature-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip { border-bottom-color: var(--popover); }
 .vector-feature-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--popover); }
 .vector-feature-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--popover); }
+
+/* A scroll container that keeps scrolling (wheel, touch, keyboard) but draws
+   no scrollbar: the timeline's pill row (ScrollFadeRow) marks hidden content
+   with an edge fade instead. */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
