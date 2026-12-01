@@ -6,6 +6,7 @@
 // the sidebar Card's own Tailwind classes (w-80 / sm:right-4 sm:w-96).
 import { atom } from "jotai"
 import { atomWithStorage } from "jotai/utils"
+import { embedSafeStorage } from "./embed-storage"
 import type { ViewId } from "./grid-layouts"
 
 export const SIDEBAR_WIDTH_MOBILE = 320 // w-80
@@ -82,7 +83,7 @@ export const sideColorOverridesAtom = atomWithStorage<Partial<Record<ViewId, str
 // Outlines each active map pane in its resolved side color (SIDE_COLORS,
 // overridden by sideColorOverridesAtom) — purely cosmetic, off by default so
 // it doesn't surprise anyone not using the comparison/grid features.
-export const colorizeMapBordersAtom = atomWithStorage("colorizeMapBorders", false)
+export const colorizeMapBordersAtom = atomWithStorage("colorizeMapBorders", false, embedSafeStorage<boolean>())
 
 // Whether that border sits inset 3px from the pane edge (default, reads as a
 // frame) or flush against it — dropping the inset doubles the stroke width

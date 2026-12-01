@@ -54,9 +54,10 @@ import { useGeocoderShortcut } from '@/lib/use-geocoder-shortcut'
 import { useBlendToggleShortcut } from "@/lib/use-blend-toggle-shortcut"
 import { useUrlStateHistory } from "@/lib/use-url-state-history"
 import { cn } from "@/lib/utils"
+import { embedSafeStorage } from "@/lib/embed-storage"
 
 // --- Persisted state ---
-export const isSidebarOpenAtom = atomWithStorage("isSidebarOpen", true)
+export const isSidebarOpenAtom = atomWithStorage("isSidebarOpen", true, embedSafeStorage<boolean>())
 
 export const SECTION_KEYS = [
   "general",
