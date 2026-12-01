@@ -108,6 +108,11 @@ export const SCROLL_TARGETS: Record<string, string> = {
   animation: "tour-animation-section",
   comparisonMix: "tour-historical-compare-blend",
   tellsDetector: "tour-tells-detector-section",
+  // The Bookmarks section's Remote group (the saved views, once a section
+  // of their own in name): bookmarks-section.tsx unfolds it.
+  savedViews: "bookmarks-remote",
+  remoteBookmarks: "bookmarks-remote",
+  cloudStorage: "bookmarks-remote",
 }
 
 /** ?scrollTo= targets inside a section, not sections themselves: the
@@ -118,6 +123,9 @@ export const SCROLL_TARGETS: Record<string, string> = {
 export const SCROLL_TARGET_SECTION: Record<string, SectionKey> = {
   lightDirection: "lightingEffects",
   featureIterator: "drawing",
+  savedViews: "bookmarks",
+  remoteBookmarks: "bookmarks",
+  cloudStorage: "bookmarks",
 }
 
 /** Which macro group a reveal target lives under, so revealing it also

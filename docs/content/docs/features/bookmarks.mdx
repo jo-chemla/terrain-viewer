@@ -1,7 +1,7 @@
 ---
 title: Bookmarks
 icon: Bookmark
-description: Saving and organizing views
+description: Saving and organizing views, in this browser (Local) and on Bluesky, Dropbox or Drive (Remote)
 ---
 
 A bookmark is a name, a thumbnail, and the full URL query string at the moment it was saved — since nearly all app state already lives in the URL (see [Setup](/dev/setup)), restoring a bookmark is just re-applying that saved query string.
@@ -9,6 +9,14 @@ A bookmark is a name, a thumbnail, and the full URL query string at the moment i
 ![The Gallery view — Featured strip plus every saved bookmark as thumbnail cards](/screenshots/bookmarks-gallery.jpg)
 
 <p className="text-sm text-fd-muted-foreground italic">Bookmarks Gallery — built-in Featured strip (Matterhorn, Grand Canyon, Paris historical, Iceland overlay) plus this session's own saved views below</p>
+
+## Featured, Local, Remote
+
+The section has three foldable groups, whose rows all have the same shape (thumbnail, name, buttons):
+
+- **Featured**: the built-in viewpoints (see [below](#featured-built-in-bookmarks)).
+- **Local**: your bookmarks, kept in this browser (its local storage). They stay on this computer until you export them.
+- **Remote** (shareable): the views you saved in your own Bluesky account, Dropbox or Google Drive, each behind a link anyone opens: the [saved views](/features/saved-views) and [cloud storage](/features/cloud-storage). It shows with the saved views beta on (**Settings → Saved views → Beta**).
 
 ## Projects and views
 
@@ -21,15 +29,33 @@ A bookmark is a name, a thumbnail, and the full URL query string at the moment i
 - Drag to reorder projects, or reorder/reparent children within their own project.
 - Fold/expand individual projects, or all of them at once.
 - An **Edit** toggle exposes rename/delete on every row (kept out of the way during normal day-to-day use).
-- The **Gallery** view shows every bookmark as a sortable, flattenable grid — useful once the list gets long.
+- The **Gallery** view shows every bookmark as a sortable, flattenable grid — useful once the list gets long. With the saved views beta on, a switch at its top picks **All**, **Local** (with Featured) or **Remote** (shareable); the choice is remembered in the browser.
 
 ![The Bookmarks section: Save View, Gallery, and three saved projects (Grand Canyon, Patagonia, Matterhorn) each with multiple visualization-mode views](/screenshots/bookmarks-panel.jpg)
 
 <p className="text-sm text-fd-muted-foreground italic">Bookmarks panel — three projects (Grand Canyon, Torres del Paine/Patagonia, Matterhorn), each with multiple saved viz-mode views</p>
 
+## Remote bookmarks
+
+Signed in nowhere, the Remote group shows one sign-in button per provider the deployment is registered with: **Bluesky** (a window on Bluesky's own page, nothing to type), **Dropbox**, **Drive**. An account on another AT Protocol server, or someone else's public list, stays in the Share dialog's **Save view** box.
+
+Signed in, each provider has its own subgroup: its name and the account, then **+** (save the current view there, titled with the place and the visualization modes), read the list again, open the provider's folder, sign out. Each row has the buttons of a saved view:
+
+- **Open**: loads the view in this tab (Ctrl-click or middle click: a new tab).
+- **Copy link**: its short link. On Dropbox and Drive, the first copy asks **Make public?**, as in the Share dialog.
+- **Bluesky** and **Post with preview** (AT Protocol views): see [Share on Bluesky](/features/saved-views#share-on-bluesky).
+- **Delete**: asks once, in place.
+
+To send a local bookmark to a provider, turn on **Edit** and press the cloud button of its row: the menu lists the providers you are signed in to. A view (child) is saved under its project's name and its own; a project, as the view it restores (its first child). The bookmark itself stays local.
+
 ## Import / Export
 
-Export the full bookmark list as JSON, or import one — importing merges by id, so re-importing a previously exported file updates existing entries in place rather than duplicating them.
+Export the full local bookmark list as JSON (the buttons are at the bottom of the Local group), or import one — importing merges by id, so re-importing a previously exported file updates existing entries in place rather than duplicating them.
+
+## Links
+
+- `?openSections=bookmarks` opens the section; `?bookmarksGallery=true` opens the gallery; `?bookmarksUrl=<url>` merges a bookmarks JSON into the local list.
+- `?openSections=savedViews` or `?scrollTo=savedViews` (also `remoteBookmarks`, `cloudStorage`) opens the section on its Remote group.
 
 ## Featured (built-in) bookmarks
 

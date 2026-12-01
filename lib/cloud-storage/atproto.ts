@@ -16,6 +16,7 @@ const toItem = (v: vs.SavedViewList["views"][number]): SavedViewItem => ({
   hasThumbnail: !!v.thumbnailUrl,
   link: v.link,
   loadParams: v.ref,
+  thumbnailRef: v.record.thumbnail,
 })
 
 export const atproto: CloudProvider = {

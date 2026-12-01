@@ -143,7 +143,7 @@
             "name": "openSections",
             "in": "query",
             "required": false,
-            "description": "Instruction. Sidebar sections expanded on load (general, terrainSource, hillshade, drawing …).",
+            "description": "Instruction. Sidebar sections expanded on load (general, terrainSource, hillshade, drawing …; savedViews opens Bookmarks on its Remote group).",
             "schema": {
               "type": "array",
               "items": {
@@ -173,7 +173,7 @@
             "name": "scrollTo",
             "in": "query",
             "required": false,
-            "description": "Instruction. Section key (or element id, or lightDirection: the shadows' light pad) the side panel opens and scrolls to.",
+            "description": "Instruction. Section key (or element id, or lightDirection: the shadows' light pad, or savedViews: the Bookmarks Remote group) the side panel opens and scrolls to.",
             "schema": {
               "type": "string"
             }

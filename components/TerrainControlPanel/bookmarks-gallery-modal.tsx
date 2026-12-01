@@ -1,7 +1,7 @@
 import type React from "react"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useAtom } from "jotai"
-import { Trash2, ImageOff, Pencil, Check, List, LayoutGrid, Star } from "lucide-react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useAtom, useAtomValue } from "jotai"
+import { Trash2, ImageOff, Pencil, Check, List, LayoutGrid, Star, Cloud, HardDrive, Loader2 } from "lucide-react"
 import type { MapRef } from "react-map-gl/maplibre"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog"
@@ -14,7 +14,17 @@ import { useIsTruncated } from "@/hooks/use-is-truncated"
 import { cn } from "@/lib/utils"
 import { restoreBookmark, activeBookmarkProjectIdAtom, activeBookmarkIdAtom, type Bookmark, bookmarkClickProps } from "@/lib/bookmarks"
 import { PRESET_BOOKMARKS, restorePreset } from "@/lib/preset-bookmarks"
-import { galleryFlattenGroupsAtom, galleryShowFeaturedAtom, bookmarksGalleryViewModeAtom } from "@/lib/settings-atoms"
+import { galleryFlattenGroupsAtom, galleryShowFeaturedAtom, bookmarksGalleryViewModeAtom, bookmarksGallerySourceAtom, atprotoBetaEnabledAtom } from "@/lib/settings-atoms"
+
+// The remote bookmarks (saved views on Bluesky, Dropbox, Drive) with the
+// providers' code: loaded when the gallery shows them.
+const RemoteGallerySection = lazy(() => import("./remote-bookmarks").then((m) => ({ default: m.RemoteGallerySection })))
+
+const SOURCES = [
+  ["all", "All", "Local and remote bookmarks"],
+  ["local", "Local", "The bookmarks of this browser, with the Featured views"],
+  ["remote", "Remote", "Views saved on Bluesky, Dropbox or Drive: a link anyone opens"],
+] as const
 
 // Fullscreen gallery — the other half of bookmarks-section.tsx's sidebar
 // list. Built on the same Dialog primitives as settings-dialog.tsx (rather
@@ -221,6 +231,13 @@ export const BookmarksGalleryModal: React.FC<{
   // grid/list switch is just which component each section maps items through,
   // plus the container class (3-col grid of cards vs a single stack of rows).
   const ItemComp = galleryView === "grid" ? BookmarkCard : BookmarkListRow
+  // All / Local / Remote (bookmarksGallerySourceAtom). Without the saved
+  // views beta there is nothing remote: the gallery is the local bookmarks.
+  const remoteBeta = useAtomValue(atprotoBetaEnabledAtom)
+  const [sourceChoice, setSource] = useAtom(bookmarksGallerySourceAtom)
+  const source = remoteBeta ? sourceChoice : "local"
+  const showLocal = source !== "remote"
+  const showRemote = source !== "local"
   const itemsContainerCls = galleryView === "grid" ? "grid grid-cols-2 gap-3 sm:grid-cols-3" : "space-y-1"
 
   // Scroll-fade (same pattern as TerrainControlPanel.tsx's sidebar panel):
@@ -244,7 +261,7 @@ export const BookmarksGalleryModal: React.FC<{
     ro.observe(el)
     for (const child of Array.from(el.children)) ro.observe(child)
     return () => ro.disconnect()
-  }, [updateFade, open, bookmarks, flattenGroups, showFeatured, galleryView])
+  }, [updateFade, open, bookmarks, flattenGroups, showFeatured, galleryView, source])
   const scrollMask = `linear-gradient(to bottom, ${fade.top ? "transparent" : "#000"} 0, #000 ${FADE_PX}px, #000 calc(100% - ${FADE_PX}px), ${fade.bottom ? "transparent" : "#000"} 100%)`
 
   const handleRestorePreset = (preset: Bookmark) => {
@@ -338,12 +355,39 @@ export const BookmarksGalleryModal: React.FC<{
              *  mechanisms (absolute top-4 vs. flex items-center against a
              *  taller title block) only approximately lined up in practice. */}
             <div className="flex shrink-0 items-center gap-3">
+              {remoteBeta && (
+                <div role="radiogroup" aria-label="Which bookmarks" className="inline-flex h-8 shrink-0 overflow-hidden rounded-md border">
+                  {SOURCES.map(([v, label, tip]) => (
+                    <Tooltip key={v}>
+                      <TooltipTrigger
+                        delay={0}
+                        render={
+                          <button
+                            role="radio"
+                            aria-checked={source === v}
+                            onClick={() => setSource(v)}
+                            className={cn(
+                              "flex items-center gap-1 px-2 text-xs cursor-pointer transition-colors",
+                              source === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent",
+                            )}
+                          >
+                            {v === "local" && <HardDrive className="h-3 w-3" />}
+                            {v === "remote" && <Cloud className="h-3 w-3" />}
+                            {label}
+                          </button>
+                        }
+                      />
+                      <TooltipContent><p>{tip}</p></TooltipContent>
+                    </Tooltip>
+                  ))}
+                </div>
+              )}
               <Tooltip>
                 <TooltipTrigger
                   render={
                     <div className="flex items-center gap-1.5">
                       <Label htmlFor="gallery-show-featured" className="text-xs text-muted-foreground cursor-pointer">Featured</Label>
-                      <Switch id="gallery-show-featured" checked={showFeatured} onCheckedChange={setShowFeatured} className="cursor-pointer" />
+                      <Switch id="gallery-show-featured" checked={showFeatured} onCheckedChange={setShowFeatured} disabled={!showLocal} className="cursor-pointer" />
                     </div>
                   }
                 />
@@ -358,7 +402,7 @@ export const BookmarksGalleryModal: React.FC<{
                   render={
                     <div className="flex items-center gap-1.5">
                       <Label htmlFor="gallery-flatten" className="text-xs text-muted-foreground cursor-pointer">Flatten</Label>
-                      <Switch id="gallery-flatten" checked={flattenGroups} onCheckedChange={setFlattenGroups} className="cursor-pointer" />
+                      <Switch id="gallery-flatten" checked={flattenGroups} onCheckedChange={setFlattenGroups} disabled={!showLocal} className="cursor-pointer" />
                     </div>
                   }
                 />
@@ -422,7 +466,7 @@ export const BookmarksGalleryModal: React.FC<{
           style={{ maskImage: scrollMask, WebkitMaskImage: scrollMask }}
         >
         <div className="space-y-4">
-        {showFeatured && (
+        {showLocal && showFeatured && (
           <div>
             <h3 className="mb-1.5 flex items-center gap-1.5 truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <Star className="h-3 w-3 shrink-0" />
@@ -447,7 +491,12 @@ export const BookmarksGalleryModal: React.FC<{
             </div>
           </div>
         )}
-        {groups.length === 0 ? (
+        {showLocal && source === "all" && (
+          <h3 className="flex items-center gap-1.5 border-b pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <HardDrive className="h-3 w-3 shrink-0" />Local
+          </h3>
+        )}
+        {!showLocal ? null : groups.length === 0 ? (
           <p className="text-sm text-muted-foreground">No bookmarks yet — save your current view from the Bookmarks panel.</p>
         ) : flattenGroups ? (
           <div className={itemsContainerCls}>
@@ -500,6 +549,20 @@ export const BookmarksGalleryModal: React.FC<{
                 </div>
               </div>
             ))}
+          </div>
+        )}
+        {showRemote && (
+          <div className="space-y-2">
+            {source === "all" && (
+              <h3 className="flex items-center gap-1.5 border-b pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <Cloud className="h-3 w-3 shrink-0" />Remote <span className="normal-case tracking-normal font-normal">(shareable)</span>
+              </h3>
+            )}
+            {open && (
+              <Suspense fallback={<Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}>
+                <RemoteGallerySection view={galleryView} sort={sort} containerClassName={itemsContainerCls} />
+              </Suspense>
+            )}
           </div>
         )}
         </div>

@@ -2260,7 +2260,10 @@ export function TerrainViewer() {
     // defaults above, so an explicit link wins over those.
     {
       const parseSectionKeys = (name: string) => (searchParams.get(name) ?? "").split(",").map((s) => s.trim()).filter(Boolean)
-      const sectionsToOpen = parseSectionKeys("openSections")
+      // savedViews (and its aliases) named the saved views before they
+      // joined Bookmarks as its Remote group: open Bookmarks (the group
+      // unfolds itself, bookmarks-section.tsx's REMOTE_BOOKMARKS_ALIASES).
+      const sectionsToOpen = parseSectionKeys("openSections").map((k) => (["savedViews", "remoteBookmarks", "cloudStorage"].includes(k) ? "bookmarks" : k))
       const sectionsToClose = parseSectionKeys("closeSections")
       if (sectionsToOpen.length || sectionsToClose.length) {
         setSectionOpen((prev) => {

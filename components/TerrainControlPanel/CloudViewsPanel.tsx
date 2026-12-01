@@ -22,6 +22,7 @@ import { toViewThumbnail } from "@/lib/view-thumbnail"
 import { isShareSavedViewsOpenAtom } from "@/lib/settings-atoms"
 import { CollapsibleSection } from "./collapsible-section"
 import { Tip } from "@/components/ui/tooltip"
+import { notifyRemoteChanged } from "@/lib/cloud-storage/remote-views-store"
 
 const SavedViewPanel = lazy(() => import("./SavedViewPanel"))
 
@@ -108,6 +109,7 @@ const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSna
     try {
       track("actions-share", { kind: `${provider.name}-sign-in` })
       setUser(await provider.login()) // Dropbox leaves the page
+      notifyRemoteChanged(provider.name)
     } catch (err) {
       setError(message(err, "Sign-in failed"))
     } finally {
@@ -120,6 +122,7 @@ const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSna
     setItems(null)
     setSavedNote(null)
     await provider.logout()
+    notifyRemoteChanged(provider.name)
   }, [provider])
 
   const save = useCallback(async () => {
@@ -141,6 +144,7 @@ const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSna
       track("actions-share", { kind: `${provider.name}-save` })
       setSavedNote(`Saved "${out.item.title}" to ${provider.displayName}.${out.thumbnailError ? ` Without its picture: ${out.thumbnailError}` : ""}`)
       void refresh()
+      notifyRemoteChanged(provider.name)
     } catch (err) {
       setError(message(err, "The view could not be saved"))
       setUser(provider.getUser())
@@ -185,6 +189,7 @@ const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSna
       await provider.deleteView(item)
       track("actions-share", { kind: `${provider.name}-delete` })
       setItems((list) => list?.filter((x) => x.id !== item.id) ?? list)
+      notifyRemoteChanged(provider.name)
     } catch (err) {
       setError(message(err, "The view could not be deleted"))
     } finally {

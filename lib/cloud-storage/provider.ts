@@ -45,6 +45,9 @@ export interface SavedViewItem {
   link?: string
   /** What the provider needs to find the view again. */
   loadParams: unknown
+  /** The provider's own reference to the picture, where posting needs it
+   *  (the AT Protocol blob of a Bluesky post's card). */
+  thumbnailRef?: unknown
 }
 
 export interface UploadViewInput {
