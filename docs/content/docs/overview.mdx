@@ -8,9 +8,7 @@ import { VizModeGrid } from "@/components/viz-mode-grid";
 
 Terrain Viewer is a browser-based terrain and historical-imagery visualization tool built on [MapLibre GL](https://maplibre.org/maplibre-gl-js/docs/) via [react-map-gl](https://visgl.github.io/react-map-gl/). Every setting lives in the URL query string, so any view is shareable as a plain link.
 
-![Hillshade + Elevation Hypso + Raster Basemap over the Matterhorn (Mont Cervin) massif](/screenshots/overview-hero.jpg)
-
-<p className="text-sm text-fd-muted-foreground italic">Hillshade + Elevation Hypso + Raster Basemap — Matterhorn (Mont Cervin), Alps</p>
+<AppEmbed href="/?appMode=terrain&viewMode=3d&zoom=11.89&lat=46.0052&lng=7.6641&pitch=60.0000&terrainSourceA=mapterhorn&splitStyle=overlay&terrainSourceB=aws&colorizeMapBorders=false&splitRatio=0.449&sidebarCollapsed=true" title="The Matterhorn in 3D: Mapterhorn against AWS Terrain Tiles" caption="The app itself, live: drag to orbit, drag the swipe to compare two elevation models of the Matterhorn." />
 
 **Elevation Terrain Visualizer** is a browser-based terrain visualization/export tool built on MapLibre GL (React + TypeScript + Vite, pnpm).
 

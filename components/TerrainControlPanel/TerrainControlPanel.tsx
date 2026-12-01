@@ -388,6 +388,18 @@ export function TerrainControlPanel({
   // Add scroll position management
   const [scrollPosition, setScrollPosition] = useAtom(sidebarScrollAtom)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
+  // Scroll the sidebar itself to an element (8 px under its top edge), not
+  // el.scrollIntoView: that also scrolls every scrollable ancestor, and in a
+  // docs iframe (same origin) the docs page jumped to the embed.
+  const panelOffset = (el: HTMLElement) => {
+    const panel = scrollContainerRef.current
+    return panel ? el.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8 : 0
+  }
+  const scrollPanelTo = (el: HTMLElement, behavior: ScrollBehavior) => {
+    const panel = scrollContainerRef.current
+    if (!panel) return
+    panel.scrollTo({ top: panel.scrollTop + panelOffset(el), behavior })
+  }
   // Restore scroll position when the sidebar opens — deliberately depends only
   // on isSidebarOpen, not scrollPosition. handleScroll below updates
   // scrollPosition on every scroll event, so including it here would re-run
@@ -475,37 +487,79 @@ export function TerrainControlPanel({
   // tour's own ids (SCROLL_TARGETS), then to any element id.
   const setRiverRemOpenForLink = useSetAtom(riverRemSectionsOpenAtom)
   useEffect(() => {
-    const target = new URLSearchParams(window.location.search).get("scrollTo")
+    const params = new URLSearchParams(window.location.search)
+    const target = params.get("scrollTo")
     if (!target) return
+    // An explicit sidebarCollapsed=true keeps the sidebar folded (a docs
+    // embed showing the map alone): the sections still open, and the panel
+    // lands on the target the first time the reader opens it (below).
+    const keepFolded = params.get("sidebarCollapsed") === "true"
+    const openSidebar = () => { if (!keepFolded) setIsSidebarOpen(true) }
     // A target inside a section (SCROLL_TARGET_SECTION) opens that section;
     // either way its macro group is unfolded too, or the target is hidden.
     const section = SCROLL_TARGET_SECTION[target] ?? target
     if ((SECTION_KEYS as readonly string[]).includes(section)) {
       setSectionOpen((prev) => ({ ...prev, [section]: true }))
       setMacroGroupOpen((prev) => ({ ...prev, [SECTION_MACRO_GROUP[section] ?? "Options"]: true }))
-      setIsSidebarOpen(true)
+      openSidebar()
     }
     // A River REM section (river-rem-display-section, ...): its group and
     // the section itself are folds of their own (riverRemSectionsOpenAtom).
     const remKey = /^river-rem-(\w+)-section$/.exec(target)?.[1]
     if (remKey) {
       setRiverRemOpenForLink((prev) => ({ ...prev, group: true, [remKey]: true }))
-      setIsSidebarOpen(true)
+      openSidebar()
     }
     // The target may mount late (a mode's sections, a slow first load in a
-    // docs iframe): look for it for a few seconds before giving up.
+    // docs iframe): look for it for a few seconds before giving up. Once
+    // found, keep it at the top while the panel settles: sections above it
+    // grow as the map loads (source info, building stats), which left a
+    // one-shot smooth scroll short of the light pad in a real browser. Stops
+    // as soon as the reader touches the panel.
     const id = SCROLL_TARGETS[target] ?? SCROLL_TARGETS[section] ?? target
+    if (keepFolded) { pendingScrollRef.current = id; return }
+    let panel: HTMLDivElement | null = null
     let tries = 0
+    let held = 0
+    let stopped = false
     let t: ReturnType<typeof setTimeout>
+    const stop = () => { stopped = true; clearTimeout(t) }
+    const userEvents = ["wheel", "touchstart", "pointerdown", "keydown"] as const
     const attempt = () => {
+      if (stopped) return
       const el = document.getElementById(id)
-      if (el) { el.scrollIntoView({ block: "start", behavior: "smooth" }); return }
+      if (el && el.getClientRects().length) {
+        // The panel may mount with the sidebar, after this effect.
+        if (!panel && (panel = scrollContainerRef.current)) userEvents.forEach((e) => panel!.addEventListener(e, stop, { passive: true }))
+        // Smooth the first time, then a plain jump if it drifted.
+        if (!held || Math.abs(panelOffset(el)) > 12) scrollPanelTo(el, held ? "auto" : "smooth")
+        if (++held < 10) t = setTimeout(attempt, 600)
+        return
+      }
       if (++tries < 12) t = setTimeout(attempt, 500)
     }
     t = setTimeout(attempt, 900)
-    return () => clearTimeout(t)
+    return () => {
+      stop()
+      userEvents.forEach((e) => panel?.removeEventListener(e, stop))
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // A ?scrollTo= target held back by sidebarCollapsed=true: scrolled to
+  // when the sidebar first opens, after the scroll restore above.
+  const pendingScrollRef = useRef<string | null>(null)
+  useEffect(() => {
+    const id = pendingScrollRef.current
+    if (!isSidebarOpen || !id) return
+    pendingScrollRef.current = null
+    const t = setTimeout(() => {
+      const el = document.getElementById(id)
+      if (el) scrollPanelTo(el, "smooth")
+    }, 350)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSidebarOpen])
 
   const [macroGroupOpen, setMacroGroupOpen] = useAtom(macroGroupOpenAtom)
   // revealSectionAtom: the runtime twin of ?scrollTo=. Opens the section (and
@@ -519,7 +573,8 @@ export function TerrainControlPanel({
     setSectionOpen((prev) => ({ ...prev, [revealSection]: true }))
     const id = SCROLL_TARGETS[revealSection] ?? revealSection
     const t = setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" })
+      const el = document.getElementById(id)
+      if (el) scrollPanelTo(el, "smooth")
       setRevealSection(null)
     }, 120)
     return () => clearTimeout(t)

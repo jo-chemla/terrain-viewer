@@ -51,7 +51,7 @@ export function SlideDecksTable() {
               {/* The deck's title slide, captured from the static site by
                   slides/scripts/title-shots.mjs into docs/public/screenshots/slides/.
                   Relative like the links: this page sits at /docs/features/slide-decks/. */}
-              <td className="py-2 pr-4"><a href={`${SLIDES}s/${d.id}/`}><img src={`../../screenshots/slides/${d.id}-title.jpg`} alt={`${d.title}: title slide`} width={320} height={180} className="rounded border w-[320px] max-w-none" loading="lazy" /></a></td>
+              <td className="py-2 pr-4"><a href={`${SLIDES}s/${d.id}/`} target="_blank" rel="noopener" title={`Open the ${d.title} deck in a new tab`}><img src={`../../screenshots/slides/${d.id}-title.jpg`} alt={`${d.title}: title slide`} width={320} height={180} className="rounded border w-[320px] max-w-none transition-opacity hover:opacity-90" loading="lazy" /></a></td>
               <td className="py-2 pr-4 font-semibold whitespace-nowrap">{d.title}</td>
               <td className="py-2 pr-4">{d.about}</td>
               <td className="py-2 pr-4"><a className={linkClass} href={`${SLIDES}s/${d.id}/`}>present</a>{EDITOR && <> · <a className={linkClass} href={`${EDITOR}s/${d.id}/`} title="open-slide's editor on port 3200 (pnpm slides): comments, inspector, inline edits">edit</a></>}</td>
