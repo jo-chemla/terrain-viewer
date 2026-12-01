@@ -466,7 +466,7 @@
 - Tile loading: MapLibre requests tiles for every source a visible layer uses, whatever the layer's opacity (`StyleLayer.isHidden` reads only zoom range and visibility; `TileManager.update` asks for no tile when the source is unused). Switched off, unchecked, and views outside the layout were already free: a switched-off basemap's layer is `visibility: none`, an unchecked overlay and the overlays of a switched-off basemap are unmounted, and only the views of the current layout are mounted.
 - Open In: Aguacero WX and Senter Farms' CutSheetRX read no location from their URL (saved-item ids, local storage, a preset place), so neither can be a destination; [Related Work](/docs/resources/related-work) says so for each.
 
-# Changelog — Tile Service, Terrain Viewer in Claude, Land Cover
+# Changelog — Tile Service, Terrain Viewer in AI Apps, Land Cover
 
 <!-- released: 2026-11-21 -->
 
