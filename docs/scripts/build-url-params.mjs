@@ -91,7 +91,7 @@ const instructions = [
   { key: "addOverlayUrl", type: "array", items: "string", repeatable: true, note: "URL overlays made available; overlayBasemapIds (state) turns overlays on." },
   { key: "openSections", type: "array", items: "string", note: "Sidebar sections expanded on load (general, terrainSource, hillshade, drawing …)." },
   { key: "closeSections", type: "array", items: "string", note: "Sidebar sections collapsed on load." },
-  { key: "scrollTo", type: "string", note: "Section key (or element id) the side panel opens and scrolls to." },
+  { key: "scrollTo", type: "string", note: "Section key (or element id, or lightDirection: the shadows' light pad) the side panel opens and scrolls to." },
   { key: "startTour", type: "boolean", note: "Starts the product walkthrough." },
   { key: "bookmarksGallery", type: "boolean", note: "Opens the Bookmarks gallery modal on arrival." },
   { key: "openLibrary", type: "string", note: "terrain | basemap - opens that Library modal (the curated dataset list) on arrival." },

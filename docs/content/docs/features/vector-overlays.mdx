@@ -4,7 +4,7 @@ sidebarTitle: Vector Overlays
 description: "Open building footprints (Overture, VIDA, OpenStreetMap), heritage sites and monuments (Heritage Watch AI's OpenStreetMap and Wikidata exports, UNESCO), land use and land cover (Overture, IGN OCS GE), LoD2 buildings with their roofs (3DBAG, Urbs, CityJSON) and your own PMTiles, TileJSON, style, GeoJSON, KML, GPX or CityJSON over any terrain or basemap, flat or in 3D, per view in a split. Click a feature for its card."
 ---
 
-<OpenInApp href="/?zoom=15.2&lat=45.7578&lng=4.8320&vectorOverlayIds=overture-buildings">Overture's buildings over Lyon</OpenInApp>
+<OpenInApp href="/?appMode=terrain&zoom=15.2&lat=45.7578&lng=4.8320&vectorOverlayIds=overture-buildings">Overture's buildings over Lyon</OpenInApp>
 
 ![Overture Maps buildings over Midtown Manhattan, extruded and colored by height over the hillshade](/screenshots/vector-overlays-overture-nyc-3d.jpg)
 
@@ -12,7 +12,7 @@ description: "Open building footprints (Overture, VIDA, OpenStreetMap), heritage
 
 ## The Vector library
 
-<OpenInApp href="/?openLibrary=vector">Open the Vector library</OpenInApp>
+<OpenInApp href="/?appMode=terrain&openLibrary=vector">Open the Vector library</OpenInApp>
 
 ![The Library dialog on its Vector tab: heritage sources with their licence, a link to their page, Zoom to and add or remove buttons](/screenshots/vector-overlays-library-tab.jpg)
 
@@ -28,6 +28,8 @@ Six sources are listed until you choose otherwise: the three building sources, t
 | **VIDA Google + Microsoft + OSM** | 2.7 billion footprints, the widest coverage of Africa, South Asia and Latin America | None | ODbL 1.0 (Google's part also CC BY 4.0) |
 | **OpenStreetMap buildings** (OpenFreeMap) | Where mappers drew them | OpenMapTiles' rendering height, from OSM's height and levels tags | ODbL 1.0 |
 
+<AppEmbed href="/?appMode=terrain&zoom=16&lat=52.3728&lng=4.8952&pitch=0&bearing=0&vectorOverlayIds=osm-buildings-openfreemap" title="OpenStreetMap's buildings over the center of Amsterdam" caption="Click a building for its card. 3DBAG's roofs, heavier, open in the app from their section below." />
+
 ![VIDA footprints over Lagos colored by origin: OpenStreetMap in green, Google in blue, Microsoft in orange-red, over satellite imagery](/screenshots/vector-overlays-vida-lagos.jpg)
 
 Colored by origin, a publisher has the same color on every source: OpenStreetMap green, Google blue, Microsoft orange-red, Esri purple. Microsoft's Global ML Building Footprints have no entry of their own: they are published as files per region, not as tiles, and both Overture and VIDA already carry them.
@@ -36,15 +38,13 @@ Overture publishes a new archive every month and removes the old ones after abou
 
 ## LoD2 buildings with their roofs (CityJSON)
 
-<OpenInApp href="/?zoom=16.5&lat=52.3728&lng=4.8952&pitch=60&vectorOverlayIds=3dbag-lod22">3DBAG over the center of Amsterdam</OpenInApp>
-
-<AppEmbed href="/?zoom=16.5&lat=52.3728&lng=4.8952&pitch=60&vectorOverlayIds=3dbag-lod22" title="3DBAG's LoD2.2 buildings with their roofs, Amsterdam" />
+<OpenInApp href="/?appMode=terrain&zoom=16.5&lat=52.3728&lng=4.8952&pitch=60&vectorOverlayIds=3dbag-lod22">3DBAG over the center of Amsterdam</OpenInApp>
 
 **3DBAG LoD2.2 buildings with roofs (Netherlands)** draws every building of the Netherlands with the shape of its roof, as [3DBAG](https://3dbag.nl/) reconstructs it with [roofer](https://github.com/3DBAG/roofer) from the AHN LiDAR and the BAG footprints. CC BY 4.0, by the 3D geoinformation group of TU Delft and 3DGI.
 
 3DBAG publishes its buildings as CityJSON tiles listed in a tile index (`tile_index.fgb`, 3.3 MB, read once). From zoom 15 the app fetches the six tiles nearest the center of the view (one to a few megabytes each, all levels of detail), keeps the finest (LoD2.2), and turns each **roof surface** into a polygon seen from above, raised from the ground to the height of that surface. Extruded together, the roof parts tile the footprint and stand as the building: a flat roof is exact, a sloped face becomes a step at its mean height. The heights are measured from the building's own ground surface, so the buildings stand on whatever terrain is shown, at any exaggeration, in Mercator and on the globe, and the vertical datum of the file (NAP here) does not matter. A click on a roof part gives its height, slope, the direction it faces, the roof type and the year of construction.
 
-<OpenInApp href="/?zoom=16.5&lat=45.7625&lng=4.8275&pitch=60&vectorOverlayIds=urbs-onb-lod22">Urbs's LoD2.2 buildings over Vieux Lyon</OpenInApp>
+<OpenInApp href="/?appMode=terrain&zoom=16.5&lat=45.7625&lng=4.8275&pitch=60&vectorOverlayIds=urbs-onb-lod22">Urbs's LoD2.2 buildings over Vieux Lyon</OpenInApp>
 
 **Urbs ONB cube LoD2.2 buildings with roofs (Lyon and Loire, France)** reads the same kind of roofer LoD2.2 buildings from [Urbs](https://app.urbs.fr/)'s ONB cube tile server, as a `{z}/{x}/{y}.cityjson` template at zoom 16, open to every site (CORS). Its tiles are Web Mercator (EPSG:3857) and state no CRS, so the entry gives it. In November 2026 they held buildings over the west half of Lyon and the Loire around Saint-Étienne (about 3.95–4.88° E, 45.30–45.80° N), and an empty tile (`{}`) everywhere else, Paris included. Urbs states no licence: the entry credits Urbs and says so; ask them before reusing the data beyond viewing it.
 
@@ -56,7 +56,7 @@ The source is drawn in 3D whatever the shared Footprints / 3D choice (which is a
 
 ## Heritage sites and monuments
 
-<OpenInApp href="/?zoom=11.5&lat=33.51&lng=36.29&showRasterBasemap=true&showHillshade=false&vectorOverlayIds=hwai-heritage-osm,hwai-heritage-osm-condition,unesco-world-heritage">Heritage in OpenStreetMap around Damascus, with what is marked destroyed</OpenInApp>
+<OpenInApp href="/?appMode=terrain&zoom=11.5&lat=33.51&lng=36.29&showRasterBasemap=true&showHillshade=false&vectorOverlayIds=hwai-heritage-osm,hwai-heritage-osm-condition,unesco-world-heritage">Heritage in OpenStreetMap around Damascus, with what is marked destroyed</OpenInApp>
 
 ![Heritage points around Damascus: places of worship in blue, historic features in brown, objects OpenStreetMap marks as destroyed in red](/screenshots/vector-overlays-heritage-damascus.jpg)
 
@@ -81,7 +81,7 @@ UNESCO's two files are compact copies of the open data portal's World Heritage d
 
 ## Land use and land cover
 
-<OpenInApp href="/?zoom=14&lat=48.8566&lng=2.3522&showRasterBasemap=true&showHillshade=false&vectorOverlayIds=overture-land-use">Overture's land use over Paris</OpenInApp>
+<OpenInApp href="/?appMode=terrain&zoom=14&lat=48.8566&lng=2.3522&showRasterBasemap=true&showHillshade=false&vectorOverlayIds=overture-land-use">Overture's land use over Paris</OpenInApp>
 
 ![Overture land use over central Paris, residential in salmon, parks in green, schools in blue, with the card of a clicked school](/screenshots/vector-overlays-land-use-paris.jpg)
 
@@ -131,7 +131,7 @@ Several styles can be on at once, each drawn with its own fonts and its own icon
 
 ## Click a feature
 
-<OpenInApp href="/?zoom=13.6&lat=33.5105&lng=36.3075&showRasterBasemap=true&showHillshade=false&vectorOverlayIds=hwai-heritage-osm,hwai-heritage-wikidata,unesco-world-heritage">Heritage over the old city of Damascus: click a point</OpenInApp>
+<OpenInApp href="/?appMode=terrain&zoom=13.6&lat=33.5105&lng=36.3075&showRasterBasemap=true&showHillshade=false&vectorOverlayIds=hwai-heritage-osm,hwai-heritage-wikidata,unesco-world-heritage">Heritage over the old city of Damascus: click a point</OpenInApp>
 
 ![The card of a clicked Wikidata item over Damascus: its picture, its name in English and Arabic, its designation, Zoom to and a link to Wikidata](/screenshots/vector-overlays-feature-card.jpg)
 
@@ -183,7 +183,7 @@ A source that has a `height` (or `render_height`) property takes part in **3D** 
 
 With per-view basemaps on, each row shows one button per view, as the raster overlays do: VIDA on view A and Overture on view B compares the two over the same place. Views keep their overlays when they are swapped or reordered.
 
-<OpenInApp href="/?zoom=15.5&lat=6.4541&lng=3.3947&splitStyle=side-by-side&gridLayout=2x1&vectorOverlayIds=vida-open-buildings&vectorOverlayIdsB=overture-buildings">VIDA beside Overture over Lagos</OpenInApp>
+<OpenInApp href="/?appMode=terrain&zoom=15.5&lat=6.4541&lng=3.3947&splitStyle=side-by-side&gridLayout=2x1&vectorOverlayIds=vida-open-buildings&vectorOverlayIdsB=overture-buildings">VIDA beside Overture over Lagos</OpenInApp>
 
 ## Credits
 

@@ -5,7 +5,7 @@ description: Subtract a DTM from a DSM for a normalised digital surface model (b
 icon: LayersMinus
 ---
 
-<OpenInApp href="/?viewMode=2d&zoom=16&lat=45.762&lng=4.833&terrainSourceA=custom-fr-ign-lidarhd-nhm&showColorRelief=true&showRasterBasemap=true&splitRatio=0.454&rasterBasemapOpacity=0.2&colorRamp=diverging-blue-white-red&hypsoSliderMinBound=-1&hypsoSliderMaxBound=50&hypsoSymmetric=true&minElevation=-32.2&customHypsoMinMax=true&maxElevation=32.2">Open a height-above-ground model of Lyon: IGN LiDAR HD DSM minus DTM at 0.5 m</OpenInApp>
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16&lat=45.762&lng=4.833&terrainSourceA=custom-fr-ign-lidarhd-nhm&showColorRelief=true&showRasterBasemap=true&splitRatio=0.454&rasterBasemapOpacity=0.2&colorRamp=diverging-blue-white-red&hypsoSliderMinBound=-1&hypsoSliderMaxBound=50&hypsoSymmetric=true&minElevation=-32.2&customHypsoMinMax=true&maxElevation=32.2">Open a height-above-ground model of Lyon: IGN LiDAR HD DSM minus DTM at 0.5 m</OpenInApp>
 
 There are two ways to subtract one elevation model from another: a **difference source**, which replaces the view's terrain by the difference, and the **nDSM / Difference visualization mode**, which keeps the view's terrain and draws the difference over it. [Which one when](#two-ways-a-source-or-a-mode).
 
@@ -17,9 +17,9 @@ There are two ways to subtract one elevation model from another: a **difference 
 
 ## Two ways: a source or a mode
 
-<OpenInApp href="/?viewMode=2d&zoom=16.6&lat=45.7608&lng=4.8575&terrainSourceA=custom-ign-lidarhd-dsm-wms-raw&showReliefVisualization=true&showLrm=false&showNdsm=true&ndsmSubtrahend=custom-ign-lidarhd-dtm-wms-raw&ndsmColorRamp=ndsm-heights&ndsmMin=0&ndsmMax=30&ndsmSymmetric=false&showRasterBasemap=true&rasterBasemapOpacity=0.4">Open the nDSM mode over Lyon: IGN Lidar HD DSM as the terrain, its DTM subtracted, drawn with the heights ramp from 0 to 30 m</OpenInApp>
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.6&lat=45.7608&lng=4.8575&terrainSourceA=custom-ign-lidarhd-dsm-wms-raw&showReliefVisualization=true&showLrm=false&showNdsm=true&ndsmSubtrahend=custom-ign-lidarhd-dtm-wms-raw&ndsmColorRamp=ndsm-heights&ndsmMin=0&ndsmMax=30&ndsmSymmetric=false&showRasterBasemap=true&rasterBasemapOpacity=0.4">Open the nDSM mode over Lyon: IGN Lidar HD DSM as the terrain, its DTM subtracted, drawn with the heights ramp from 0 to 30 m</OpenInApp>
 
-<AppEmbed href="/?viewMode=2d&zoom=16.6&lat=45.7608&lng=4.8575&terrainSourceA=custom-ign-lidarhd-dsm-wms-raw&showReliefVisualization=true&showLrm=false&showNdsm=true&ndsmSubtrahend=custom-ign-lidarhd-dtm-wms-raw&ndsmColorRamp=ndsm-heights&ndsmMin=0&ndsmMax=30&ndsmSymmetric=false&showRasterBasemap=true&rasterBasemapOpacity=0.4" title="Building and tree heights over Lyon (nDSM)" image="/screenshots/ndsm-mode-lyon.jpg" />
+<AppEmbed href="/?appMode=terrain&viewMode=2d&zoom=16.6&lat=45.7608&lng=4.8575&terrainSourceA=custom-ign-lidarhd-dsm-wms-raw&showReliefVisualization=true&showLrm=false&showNdsm=true&ndsmSubtrahend=custom-ign-lidarhd-dtm-wms-raw&ndsmColorRamp=ndsm-heights&ndsmMin=0&ndsmMax=30&ndsmSymmetric=false&showRasterBasemap=true&rasterBasemapOpacity=0.4&scrollTo=reliefVisualization" title="Building and tree heights over Lyon (nDSM)" sidebar image="/screenshots/ndsm-mode-lyon.jpg" />
 
 **Relief Visualization → nDSM / Difference** is the same subtraction as a visualization mode. The view keeps its own terrain source (a DSM, say), so the hillshade, the contours and the 3D relief stay those of the real surface; the mode subtracts a second terrain source chosen in its settings (**Subtract**, the DTM) and draws the result over the view with a color ramp. Its settings:
 

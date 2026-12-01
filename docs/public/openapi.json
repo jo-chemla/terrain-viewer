@@ -173,7 +173,7 @@
             "name": "scrollTo",
             "in": "query",
             "required": false,
-            "description": "Instruction. Section key (or element id) the side panel opens and scrolls to.",
+            "description": "Instruction. Section key (or element id, or lightDirection: the shadows' light pad) the side panel opens and scrolls to.",
             "schema": {
               "type": "string"
             }
@@ -1277,6 +1277,16 @@
             "in": "query",
             "required": false,
             "description": "State. The side panel, folded.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "colorizeMapBorders",
+            "in": "query",
+            "required": false,
+            "description": "State. Split and compare -> Colorize Map Borders: each view of a split framed in its color.",
             "schema": {
               "type": "boolean",
               "default": false

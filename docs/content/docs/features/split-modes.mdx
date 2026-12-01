@@ -7,7 +7,7 @@ description: Off, Overlay, and Side — comparing terrain/basemap sources agains
 import { Gallery } from "@/components/gallery";
 import { Accordions, Accordion } from "fumadocs-ui/components/accordion";
 
-<OpenInApp href="/?splitStyle=side-by-side&gridLayout=2x1&lat=45.9766&lng=7.6585&zoom=12">Open two views side by side</OpenInApp>
+<OpenInApp href="/?appMode=terrain&splitStyle=side-by-side&gridLayout=2x1&lat=45.9766&lng=7.6585&zoom=12">Open two views side by side</OpenInApp>
 
 **Split Mode** (Compare and Blend) controls how many "views" of the map are on screen and how they relate to each other. It's the same three-way choice in both Terrain and Historical Imagery mode, and Side takes any grid up to 4×2 (8 views, labeled A–H) in either.
 
@@ -98,7 +98,7 @@ There are two of them:
 
 The tints come from the view colors of **Compare and Blend › Advanced** (the same as the borders and the timeline handles), at full strength. View A's tint is its own color. While one of these two composites is on, view B's color is the exact opposite of A's, whatever B's own color is: unchanged ground is then always neutral grey (cyan and red by default; pick purple for A and B turns lime). B's border, its timeline handle and its caption show that color, its swatch in Advanced is hatched and cannot be edited, and a line under the swatches says so. B's own color is kept and returns when the mode is switched off. Left of the wipe, view A keeps its own colors. Turn **Match Colors** on: two dates of different exposure otherwise lean wholly to one color. Imagery taken from different angles shows fringes along every tall building; that is parallax, not change.
 
-<OpenInApp href="/?zoom=16.2&lat=36.7066&lng=67.1100&viewMode=2d&splitStyle=overlay&basemapSourceA=esri&basemapSourceB=bing&splitBlendModeEnabled=true&splitBlendMode=red-cyan&splitRatio=0.2&showRasterBasemap=true&showHillshade=false&matchColorsToA=true">Change composite of Esri and Bing imagery over Mazar-i-Sharif</OpenInApp>
+<OpenInApp href="/?appMode=terrain&zoom=16.2&lat=36.7066&lng=67.1100&viewMode=2d&splitStyle=overlay&basemapSourceA=esri&basemapSourceB=bing&splitBlendModeEnabled=true&splitBlendMode=red-cyan&splitRatio=0.2&showRasterBasemap=true&showHillshade=false&matchColorsToA=true">Change composite of Esri and Bing imagery over Mazar-i-Sharif</OpenInApp>
 
 Soft Light and Hard Light do something else: they use the top image to lighten or darken the bottom one, carrying one date's contrast onto the other's colors. The per-pixel "best of" modes are Lighten and Darken.
 
@@ -110,7 +110,7 @@ Soft Light and Hard Light do something else: they use the top image to lighten o
 
 <OpenInApp href="/?appMode=historical&viewMode=2d&zoom=14.6&lat=24.452&lng=32.72&splitStyle=overlay&showHillshade=false&showRasterBasemap=true&showContours=false&timelineSources=wayback&timelineWindow=2014,2026&basemapSourceA=historical&dateA=1464739200000&basemapSourceB=historical&dateB=1717200000000&historicalActiveSourceA=wayback&historicalActiveSourceB=wayback&splitRatio=0.2&splitBlendModeEnabled=true&splitBlendMode=ratio&matchColorsToA=true">Ratio of 2016 and 2024 over the Benban solar park</OpenInApp>
 
-<AppEmbed href="/?appMode=historical&viewMode=2d&zoom=14.6&lat=24.452&lng=32.72&splitStyle=overlay&showHillshade=false&showRasterBasemap=true&showContours=false&timelineSources=wayback&timelineWindow=2014,2026&basemapSourceA=historical&dateA=1464739200000&basemapSourceB=historical&dateB=1717200000000&historicalActiveSourceA=wayback&historicalActiveSourceB=wayback&splitRatio=0.2&splitBlendModeEnabled=true&splitBlendMode=ratio&matchColorsToA=true" title="Brightness ratio of 2016 and 2024 over the Benban solar park" caption="Drag the divider; change the composite in Split and compare." />
+<AppEmbed href="/?appMode=historical&viewMode=2d&zoom=14.6&lat=24.452&lng=32.72&splitStyle=overlay&showHillshade=false&showRasterBasemap=true&showContours=false&timelineSources=wayback&timelineWindow=2014,2026&basemapSourceA=historical&dateA=1464739200000&basemapSourceB=historical&dateB=1717200000000&historicalActiveSourceA=wayback&historicalActiveSourceB=wayback&splitRatio=0.2&splitBlendModeEnabled=true&splitBlendMode=ratio&matchColorsToA=true&scrollTo=comparisonMix" title="Brightness ratio of 2016 and 2024 over the Benban solar park" sidebar caption="Drag the divider; change the composite in Split and compare." />
 
 ### Difference of edges
 

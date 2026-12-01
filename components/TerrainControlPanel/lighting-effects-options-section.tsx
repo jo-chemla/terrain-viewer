@@ -1,6 +1,6 @@
 import type React from "react"
 import { perViewProps, modeOnVisibleView } from "@/lib/viz-views"
-import { useState, useCallback, useMemo } from "react"
+import { useState, useCallback, useMemo, useEffect } from "react"
 import { useAtom, useAtomValue } from "jotai"
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { Label } from "@/components/ui/label"
@@ -16,6 +16,10 @@ import { allVectorSources, DEFAULT_HEIGHT_M } from "@/lib/vector-sources"
 import { MATCAP_TEXTURES } from "@/lib/matcap-textures"
 import { SHADOW_RADIUS_MAX_PX } from "@/lib/shadow-protocol"
 import { Tip } from "@/components/ui/tooltip"
+
+// ?scrollTo=lightDirection lands on the shadows' light pad: open, in
+// advanced mode (where it lives), scrolled to by TerrainControlPanel.
+const linkedToLightPad = () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("scrollTo") === "lightDirection"
 
 // Common width for the Phong toggle groups (see SegmentedToggle in
 // controls-components for the segmented-control styling + why the active pill
@@ -85,13 +89,17 @@ export const LightingEffectsOptionsSection: React.FC<{
   // (AdvancedModeToggle in the header): Basic collapses each sub-mode
   // (Phong/Matcap/Shadows) to just its checkbox + opacity row.
   const [advanced, setAdvanced] = useAtom(lightingEffectsAdvancedAtom)
+  useEffect(() => {
+    if (linkedToLightPad()) setAdvanced(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [isLightDirOpen, setIsLightDirOpen] = useState(true)
   const [isIntensitiesOpen, setIsIntensitiesOpen] = useState(true)
   // Shadows' own copy of the Light Direction fold — the pad edits the SAME
   // shared illuminationDir/illuminationAlt as Phong/Hillshade, it's just
   // surfaced here too so turning Shadows on alone doesn't require opening
   // Phong to move the light. Default closed (Phong's stays the primary).
-  const [isShadowLightDirOpen, setIsShadowLightDirOpen] = useState(false)
+  const [isShadowLightDirOpen, setIsShadowLightDirOpen] = useState(linkedToLightPad)
   const shadowLiveUnsupported = useAtomValue(shadowLiveUnsupportedAtom)
   // Building shadows: the vector sources with a height (the Library's and
   // the user's own), and what the views have loaded of the chosen one.
@@ -408,7 +416,7 @@ export const LightingEffectsOptionsSection: React.FC<{
               for both kinds of shadow, so either works standalone. Debounced
               150 ms: terrain shadows recompute tiles per change. */}
           {(modeOnVisibleView(state, "showShadows") || modeOnVisibleView(state, "showBuildingShadows")) && advanced && (
-            <Collapsible data-slider-group="shadow-light" open={isShadowLightDirOpen} onOpenChange={setIsShadowLightDirOpen}>
+            <Collapsible id="shadow-light-direction" data-slider-group="shadow-light" open={isShadowLightDirOpen} onOpenChange={setIsShadowLightDirOpen}>
               <CollapsibleTrigger className="flex items-center justify-between w-full py-0.5 text-sm font-medium cursor-pointer">
                 Light Direction (shared with Phong/Hillshade)<ChevronDown className={`h-4 w-4 transition-transform ${isShadowLightDirOpen ? "rotate-180" : ""}`} />
               </CollapsibleTrigger>

@@ -4,36 +4,42 @@
 //
 //   <AppEmbed href="/?appMode=historical&lat=25.2&lng=55.27&zoom=10" title="Dubai, 1990 against 2016" />
 //
-// Folded by default: a card with the page's picture (`image`, a
-// /screenshots/... path like a prose image) or just the title, and a
-// button. The iframe is only inserted once the reader asks for it, so a page
-// pays for the app (its bundle, WebGL, the tiles) on demand, never on load;
-// `open` starts it expanded (the map near the top of a page about one
-// source). "Close the map" removes the iframe again and frees its WebGL
-// context.
+// Loaded with the page by default. `folded` shows a card instead (the
+// page's picture, `image`, a /screenshots/... path like a prose image, or
+// just the title, and a button) and only inserts the iframe once the reader
+// asks for it, so the page pays for the app (its bundle, WebGL, the tiles)
+// on demand: for a page with a heavy view, or a second map lower down.
+// "Close the map" removes the iframe again and frees its WebGL context.
 //
 // `href` is root-relative like OpenInApp's: the app is at the root of
 // whichever host serves these docs (terrain-viewer.iconem.com,
 // historical-satellite.iconem.com, or the app's dev server, which proxies
 // /docs), so the same page works on both sites and in development. A plain
-// iframe src is not touched by Next's basePath. The embed hides the app's
-// sidebar (`sidebarCollapsed=true`) unless `sidebar` is set or the link
-// already says; the full-screen link opens the address as written.
+// iframe src is not touched by Next's basePath.
+//
+// The iframe shares the app's origin, so whatever the address leaves out
+// comes from the reader's own last visit (localStorage): every href states
+// its appMode (the historical host otherwise opens in historical mode), and
+// the embed states the sidebar: hidden (`sidebarCollapsed=true`), or shown
+// with `sidebar` (`sidebarCollapsed=false`), unless the link already says.
+// To land on a part of the sidebar, the href carries `openSections=` and
+// `scrollTo=` (see the app's URL reference). The full-screen link opens the
+// address as written.
 import { ArrowUpRight, Map as MapIcon, X } from 'lucide-react';
 import { useState } from 'react';
 
 const linkClass = 'font-medium underline underline-offset-4 decoration-fd-primary/40 hover:decoration-fd-primary text-fd-foreground';
 
 function embedSrc(href: string, sidebar: boolean) {
-  if (sidebar || /[?&]sidebarCollapsed=/.test(href)) return href;
-  return `${href}${href.includes('?') ? '&' : '?'}sidebarCollapsed=true`;
+  if (/[?&]sidebarCollapsed=/.test(href)) return href;
+  return `${href}${href.includes('?') ? '&' : '?'}sidebarCollapsed=${sidebar ? 'false' : 'true'}`;
 }
 
 export function AppEmbed({
   href,
   title,
   image,
-  open = false,
+  folded = false,
   sidebar = false,
   caption,
 }: {
@@ -41,14 +47,14 @@ export function AppEmbed({
   title: string;
   /** A picture of the same view, e.g. "/screenshots/river-rem.jpg" (served under /docs). */
   image?: string;
-  /** Start expanded, the iframe already in place. */
-  open?: boolean;
+  /** Start as a card with a button; the iframe loads on click. */
+  folded?: boolean;
   /** Keep the app's sidebar in the embed (hidden by default). */
   sidebar?: boolean;
   /** One line under the map. */
   caption?: string;
 }) {
-  const [loaded, setLoaded] = useState(open);
+  const [loaded, setLoaded] = useState(!folded);
   const src = embedSrc(href, sidebar);
   const poster = image && image.startsWith('/') && !image.startsWith('/docs/') ? `/docs${image}` : image;
   const fullscreen = (

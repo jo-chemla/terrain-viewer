@@ -905,6 +905,16 @@
       "note": "The side panel, folded."
     },
     {
+      "key": "colorizeMapBorders",
+      "stateKey": "colorizeMapBorders",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "default": false,
+      "defaultSource": "false",
+      "note": "Split and compare -> Colorize Map Borders: each view of a split framed in its color."
+    },
+    {
       "key": "coverageOverlays",
       "stateKey": "coverageOverlays",
       "type": "array",
@@ -4302,7 +4312,7 @@
     {
       "key": "scrollTo",
       "type": "string",
-      "note": "Section key (or element id) the side panel opens and scrolls to."
+      "note": "Section key (or element id, or lightDirection: the shadows' light pad) the side panel opens and scrolls to."
     },
     {
       "key": "startTour",

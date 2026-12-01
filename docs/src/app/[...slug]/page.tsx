@@ -8,7 +8,7 @@ import {
   ViewOptionsPopover,
 } from 'fumadocs-ui/layouts/docs/page';
 import { notFound } from 'next/navigation';
-import { getMDXComponents } from '@/components/mdx';
+import { getMDXComponents, withAppLinks } from '@/components/mdx';
 import { LightboxProvider } from '@/components/lightbox';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
@@ -53,8 +53,9 @@ export default async function Page(props: PageProps<'/[...slug]'>) {
         <LightboxProvider>
           <MDX
             components={getMDXComponents({
-              // this allows you to link to other pages with relative file paths
-              a: createRelativeLink(source, page),
+              // Relative file paths link to other pages; "/?..." links go
+              // to the app at the host's root (withAppLinks, mdx.tsx).
+              a: withAppLinks(createRelativeLink(source, page)),
             })}
           />
         </LightboxProvider>

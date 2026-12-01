@@ -16,21 +16,28 @@ import { AppEmbed } from '@/components/app-embed';
 const STATIC_ASSET_RE = /\.[a-z0-9]+$/i
 
 const DefaultA = defaultMdxComponents.a;
+
+// "/?lat=..." is a link into the app at the host's root, not a docs route:
+// a plain anchor (next/link would send it to /docs/?...), opened in a new
+// tab, and nofollow, since every query string is the same single-page app to
+// a search engine. A static asset path gets a plain anchor too. Wraps
+// whatever `a` a page passes in: [...slug]/page.tsx replaces the default
+// with fumadocs' createRelativeLink, which went through next/link and sent
+// every app link of a markdown table to /docs/?... (2026-12-01), so the page
+// wraps its own `a` with this as well.
+export function withAppLinks(Fallback: any) {
+  return function AppAwareLink({ href, ...props }: any) {
+    if (typeof href === 'string' && href.startsWith('/?')) return <a href={href} target="_blank" rel="noopener nofollow" {...props} />;
+    if (typeof href === 'string' && href.startsWith('/') && STATIC_ASSET_RE.test(href)) return <a href={href} {...props} />;
+    return <Fallback href={href} {...props} />;
+  };
+}
 const DefaultImg = defaultMdxComponents.img;
 
 export function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
-    // "/?lat=..." is a link into the app at the host's root, not a docs
-    // route: a plain anchor too (next/link would send it to /docs/?...),
-    // opened in a new tab, and nofollow, since every query string is the
-    // same single-page app to a search engine.
-    a: ({ href, ...props }: any) =>
-      typeof href === 'string' && href.startsWith('/?')
-        ? <a href={href} target="_blank" rel="noopener nofollow" {...props} />
-        : typeof href === 'string' && href.startsWith('/') && STATIC_ASSET_RE.test(href)
-        ? <a href={href} {...props} />
-        : <DefaultA href={href} {...props} />,
+    a: withAppLinks(DefaultA),
     // Marks every prose image click-to-open in the page's shared
     // LightboxProvider (see [...slug]/page.tsx and lightbox.tsx) — looping
     // left/right arrow-key navigation across all images on the page.

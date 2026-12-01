@@ -88,6 +88,7 @@ export type SectionKey = (typeof SECTION_KEYS)[number]
 /** ?scrollTo= value -> DOM id (the product tour's anchors). */
 export const SCROLL_TARGETS: Record<string, string> = {
   general: "tour-general-settings",
+  lightDirection: "shadow-light-direction",
   terrainSource: "tour-terrain-section",
   rasterBasemap: "tour-basemap-section",
   download: "tour-download-section",
@@ -108,10 +109,25 @@ export const SCROLL_TARGETS: Record<string, string> = {
   tellsDetector: "tour-tells-detector-section",
 }
 
+/** ?scrollTo= targets inside a section, not sections themselves: the
+ *  section each lives in, opened with it. lightDirection is Lighting
+ *  Effects' shared light pad (opened, with the section's advanced mode, by
+ *  lighting-effects-options-section.tsx); featureIterator is the Drawing
+ *  section's iterator, which starts itself (TerraDrawSystem.tsx). */
+export const SCROLL_TARGET_SECTION: Record<string, SectionKey> = {
+  lightDirection: "lightingEffects",
+  featureIterator: "drawing",
+}
+
 /** Which macro group a reveal target lives under, so revealing it also
  *  expands the group it is buried in. Anything unlisted is in Options, which
  *  is where every visualization mode's own section sits. */
 export const SECTION_MACRO_GROUP: Record<string, MacroGroupKey> = {
+  general: "General",
+  visualizationModes: "General",
+  comparisonMix: "General",
+  bookmarks: "General",
+  download: "General",
   terrainSource: "Sources",
   rasterBasemap: "Sources",
   tellsDetector: "Detectors",
@@ -451,15 +467,16 @@ export function TerrainControlPanel({
   useEffect(() => {
     const target = new URLSearchParams(window.location.search).get("scrollTo")
     if (!target) return
-    // featureIterator: the Drawing section, where the iterator starts itself
-    // once the link's layer has loaded (TerraDrawSystem.tsx).
-    const section = target === "featureIterator" ? "drawing" : target
+    // A target inside a section (SCROLL_TARGET_SECTION) opens that section;
+    // either way its macro group is unfolded too, or the target is hidden.
+    const section = SCROLL_TARGET_SECTION[target] ?? target
     if ((SECTION_KEYS as readonly string[]).includes(section)) {
       setSectionOpen((prev) => ({ ...prev, [section]: true }))
+      setMacroGroupOpen((prev) => ({ ...prev, [SECTION_MACRO_GROUP[section] ?? "Options"]: true }))
       setIsSidebarOpen(true)
     }
     const t = setTimeout(() => {
-      const id = SCROLL_TARGETS[section] ?? target
+      const id = SCROLL_TARGETS[target] ?? SCROLL_TARGETS[section] ?? target
       document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" })
     }, 900)
     return () => clearTimeout(t)

@@ -494,6 +494,11 @@ export const QUERY_STATE_PARSERS = {
     // a shared link or an iframe can carry a closed panel while a plain
     // visit still remembers the visitor's own choice.
     sidebarCollapsed: parseAsBoolean.withDefault(false),
+    // Split and compare -> Colorize Map Borders: each view of a split framed
+    // in its color. Mirrors colorizeMapBordersAtom (localStorage) both ways,
+    // like sidebarCollapsed, so a docs embed can state it (an iframe shares
+    // the app's origin, hence the visitor's own choice).
+    colorizeMapBorders: parseAsBoolean.withDefault(false),
     // Coverage footprints drawn on the map (Source Info -> Coverage
     // overlays). Mirrored into coverageOverlaysAtom by TerrainControlPanel,
     // so the picker stays the source of truth in the UI while the selection
@@ -1282,6 +1287,16 @@ export function TerrainViewer() {
     if (state.sidebarCollapsed !== !isSidebarOpen) setState({ sidebarCollapsed: !isSidebarOpen })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSidebarOpen])
+  // colorizeMapBorders <-> colorizeMapBordersAtom, the same two effects.
+  const [colorizeMapBordersStored, setColorizeMapBordersStored] = useAtom(colorizeMapBordersAtom)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("colorizeMapBorders")) setColorizeMapBordersStored(state.colorizeMapBorders)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (state.colorizeMapBorders !== colorizeMapBordersStored) setState({ colorizeMapBorders: colorizeMapBordersStored })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [colorizeMapBordersStored])
   const historicalTimelinePanelHeightPx = useAtomValue(historicalTimelinePanelHeightAtom)
   // The docked elevation profile is the lowest bottom panel: it lifts the
   // timeline and every bottom control by its height (ProfileDock.tsx).
