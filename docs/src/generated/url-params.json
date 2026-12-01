@@ -4301,7 +4301,7 @@
       "key": "openSections",
       "type": "array",
       "items": "string",
-      "note": "Sidebar sections expanded on load (general, terrainSource, hillshade, drawing …)."
+      "note": "Sidebar sections expanded on load (general, terrainSource, hillshade, drawing …; savedViews opens Bookmarks on its Remote group)."
     },
     {
       "key": "closeSections",
@@ -4312,7 +4312,7 @@
     {
       "key": "scrollTo",
       "type": "string",
-      "note": "Section key (or element id, or lightDirection: the shadows' light pad) the side panel opens and scrolls to."
+      "note": "Section key (or element id, or lightDirection: the shadows' light pad, or savedViews: the Bookmarks Remote group) the side panel opens and scrolls to."
     },
     {
       "key": "startTour",
@@ -4732,7 +4732,7 @@
     {
       "file": "lib/settings-atoms.ts",
       "key": "bookmarksFoldsOpen",
-      "default": "{ featured: true, own: true }",
+      "default": "{ featured: true, own: true, remote: true }",
       "note": ""
     },
     {
@@ -4740,6 +4740,12 @@
       "key": "bookmarksGalleryViewMode",
       "default": "\"grid\"",
       "note": "Gallery MODAL presentation — \"grid\" (default: the original thumbnail cards) or \"list\" (compact rows: small thumbnail left, project + view name right)."
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "bookmarksGallerySource",
+      "default": "\"all\"",
+      "note": ""
     },
     {
       "file": "lib/settings-atoms.ts",
@@ -4834,7 +4840,7 @@
     {
       "file": "lib/layout-constants.ts",
       "key": "colorizeMapBorders",
-      "default": "false",
+      "default": "false, embedSafeStorage<boolean>()",
       "note": "Outlines each active map pane in its resolved side color (SIDE_COLORS, overridden by sideColorOverridesAtom) — purely cosmetic, off by default so it doesn't surprise anyone not using the comparison/g…"
     },
     {
@@ -4852,7 +4858,7 @@
     {
       "file": "components/TerrainControlPanel/TerrainControlPanel.tsx",
       "key": "isSidebarOpen",
-      "default": "true",
+      "default": "true, embedSafeStorage<boolean>()",
       "note": "--- Persisted state ---"
     },
     {

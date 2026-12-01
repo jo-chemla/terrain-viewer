@@ -420,9 +420,11 @@ export const collapsedBookmarkGroupsAtom = atomWithStorage<string[]>("collapsedB
 // list/gallery icon-toggle idea as RiverREM_UI's runsView selector, which this
 // whole Bookmarks UI is modeled on.
 export const bookmarksViewModeAtom = atomWithStorage<"list" | "grid">("bookmarksViewMode", "list")
-/** Whether the Bookmarks section's Featured and Your Bookmarks folds are
- *  open. Both open on a first visit; a fold the user closes stays closed. */
-export const bookmarksFoldsOpenAtom = atomWithStorage<{ featured: boolean; own: boolean }>("bookmarksFoldsOpen", { featured: true, own: true })
+/** Whether the Bookmarks section's Featured, Local (`own`, the key kept from
+ *  when it was "Your Bookmarks") and Remote folds are open. All open on a
+ *  first visit (`remote` absent from older stored values reads as open); a
+ *  fold the user closes stays closed. */
+export const bookmarksFoldsOpenAtom = atomWithStorage<{ featured: boolean; own: boolean; remote?: boolean }>("bookmarksFoldsOpen", { featured: true, own: true, remote: true })
 // Gallery MODAL presentation — "grid" (default: the original thumbnail cards)
 // or "list" (compact rows: small thumbnail left, project + view name right).
 // Deliberately its own atom rather than sharing bookmarksViewModeAtom above:
@@ -430,6 +432,11 @@ export const bookmarksFoldsOpenAtom = atomWithStorage<{ featured: boolean; own: 
 // narrow always-on panel vs. a wide overlay), so one's preferred density
 // shouldn't drag the other's along with it.
 export const bookmarksGalleryViewModeAtom = atomWithStorage<"grid" | "list">("bookmarksGalleryViewMode", "grid")
+/** The bookmarks gallery's source switch: every bookmark, the local ones
+ *  (this browser, with the Featured strip) or the remote ones (saved views
+ *  on Bluesky, Dropbox, Drive, shareable). Only shown with the saved views
+ *  beta on; without it the gallery is the local bookmarks. */
+export const bookmarksGallerySourceAtom = atomWithStorage<"all" | "local" | "remote">("bookmarksGallerySource", "all")
 // Pins Visualization Modes open through "Fold all sections" (TerrainControlPanel.tsx)
 // — that's the master on/off switchboard for every viz layer, so folding it away
 // along with everything else hides the controls someone's most likely to want

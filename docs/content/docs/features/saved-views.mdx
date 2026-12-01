@@ -51,7 +51,7 @@ The record keeps the mode it was saved in (Terrain, Historical, River REM), so t
 
 ## List, open, copy, delete
 
-Signed in, the box lists your saved views, newest first, with their picture, title, date and mode.
+Signed in, the box lists your saved views, newest first, with their picture, title, date and mode. The same list, with the same buttons, is the Bluesky part of the [Bookmarks](/features/bookmarks#remote-bookmarks) section's **Remote** group, which also signs in with Bluesky and saves the current view or a local bookmark.
 
 ![The Save view box signed in: a title field, Save view, the picture switch, and a list of three saved views each with open, copy, post and delete buttons](/screenshots/saved-views/saved-views-list.png)
 
@@ -114,7 +114,7 @@ The app signs in from the browser alone, as a "public client". That has costs, s
 
 ## For developers
 
-**Files.** `lib/view-sharing.ts` is the one door the app goes through. `lib/atproto-view.ts` has no dependency: the reference parser, the record builder, the public reads (`getRecord`, `listRecords`, plain `fetch`), the post record, the client's identity. `lib/atproto-oauth.ts` is the only importer of `@atcute/oauth-browser-client` and is loaded on demand. The panel is `components/TerrainControlPanel/SavedViewPanel.tsx`. `lib/bluesky-intent.ts` (no dependency, tested by `node scripts/test-lib.mjs lib/bluesky-intent.test.ts`) builds the compose intent and its 300-grapheme cut, for the panel and for the share buttons. `src/main.tsx` settles a `?view=` link and the sign-in's return before React starts.
+**Files.** `lib/view-sharing.ts` is the one door the app goes through. `lib/atproto-view.ts` has no dependency: the reference parser, the record builder, the public reads (`getRecord`, `listRecords`, plain `fetch`), the post record, the client's identity. `lib/atproto-oauth.ts` is the only importer of `@atcute/oauth-browser-client` and is loaded on demand. The panel is `components/TerrainControlPanel/SavedViewPanel.tsx`; the Bookmarks section's Remote rows are `remote-bookmarks.tsx`, which reuses its post editor. `lib/bluesky-intent.ts` (no dependency, tested by `node scripts/test-lib.mjs lib/bluesky-intent.test.ts`) builds the compose intent and its 300-grapheme cut, for the panel and for the share buttons. `src/main.tsx` settles a `?view=` link and the sign-in's return before React starts.
 
 **Client metadata.** An AT Protocol OAuth client is identified by the `https` address of a JSON file, and its redirect address must be on the same host. So each deployed host has its own static file, `public/atproto/<host>.json`, and the page picks the one named after its hostname. A new host needs a file and an entry in `OAUTH_CLIENT_HOSTS`; a test compares the files with what the code describes. The file's `scope` declares the most the app may ever ask for (saving, plus creating a post); each sign-in requests a subset, and the server grants what was requested. Bluesky's server refuses a scope the file does not declare.
 

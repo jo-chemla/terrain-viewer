@@ -1,10 +1,10 @@
 import type React from "react"
-import { useState, useCallback, useRef, useMemo, useEffect } from "react"
-import { useAtom } from "jotai"
+import { useState, useCallback, useRef, useMemo, useEffect, lazy, Suspense } from "react"
+import { useAtom, useAtomValue } from "jotai"
 import { v4 as uuidv4 } from "uuid"
 import {
   Bookmark as BookmarkIcon, Trash2, Pencil, Images, Upload, Download as DownloadIcon, ImageOff, Plus, ChevronDown,
-  ChevronsDownUp, ChevronsUpDown, Edit, List, LayoutGrid, Star,
+  ChevronsDownUp, ChevronsUpDown, Edit, List, LayoutGrid, Star, HardDrive, Cloud, CloudUpload, Loader2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,15 +15,65 @@ import { track } from "@/lib/analytics"
 import type { MapRef } from "react-map-gl/maplibre"
 import { Section, TooltipButton, TooltipIconButton } from "./controls-components"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { useIsTruncated } from "@/hooks/use-is-truncated"
 import {
   bookmarksAtom, activeBookmarkProjectIdAtom, activeBookmarkIdAtom, restoreBookmark, exportBookmarksJson,
   mergeImportedBookmarks, summarizeActiveVizModes, type Bookmark, bookmarkClickProps } from "@/lib/bookmarks"
-import { bookmarksListHeightAtom, collapsedBookmarkGroupsAtom, bookmarksViewModeAtom, bookmarksFoldsOpenAtom } from "@/lib/settings-atoms"
+import { bookmarksListHeightAtom, collapsedBookmarkGroupsAtom, bookmarksViewModeAtom, bookmarksFoldsOpenAtom, atprotoBetaEnabledAtom } from "@/lib/settings-atoms"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { reverseGeocodeLabel } from "@/lib/geocode"
 import { captureBookmarkThumbnail } from "@/lib/controls-utils"
 import { BookmarksGalleryModal } from "./bookmarks-gallery-modal"
 import { PRESET_BOOKMARKS, restorePreset } from "@/lib/preset-bookmarks"
+import { ViewRow } from "./view-row"
+
+// The Remote group and the save-to-remote menu carry the providers' code
+// (AT Protocol, Dropbox, Google Drive): loaded when first shown.
+const RemoteBookmarksGroup = lazy(() => import("./remote-bookmarks"))
+const SaveToRemoteMenu = lazy(() => import("./remote-bookmarks").then((m) => ({ default: m.SaveToRemoteMenu })))
+
+/** ?openSections= / ?scrollTo= values that named the saved views before
+ *  they joined the Bookmarks section: they open its Remote group. */
+export const REMOTE_BOOKMARKS_ALIASES = ["savedViews", "remoteBookmarks", "cloudStorage"]
+
+// "Save to remote" on a local bookmark (edit mode, saved views beta): a
+// popover listing the providers signed in to. A child is saved under its
+// project's name and its own.
+const SaveToRemoteButton: React.FC<{ bookmark: Bookmark }> = ({ bookmark: b }) => {
+  const beta = useAtomValue(atprotoBetaEnabledAtom)
+  const bookmarks = useAtomValue(bookmarksAtom)
+  const [open, setOpen] = useState(false)
+  if (!beta) return null
+  const parent = b.parentId ? bookmarks.find((x) => x.id === b.parentId) : undefined
+  // A project restores as its first child (handleRestore below): save that.
+  const target = !b.parentId ? (bookmarks.find((x) => x.parentId === b.id) ?? b) : b
+  const title = parent ? `${parent.name} — ${b.name}` : b.name
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tooltip>
+        <TooltipTrigger
+          delay={0}
+          render={
+            <PopoverTrigger
+              render={
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 cursor-pointer" aria-label="Save to remote">
+                  <CloudUpload className="h-4 w-4" />
+                </Button>
+              }
+            />
+          }
+        />
+        <TooltipContent><p>Save to remote (Bluesky, Dropbox, Drive): a link anyone opens</p></TooltipContent>
+      </Tooltip>
+      <PopoverContent align="end" className="w-64">
+        {open && (
+          <Suspense fallback={<Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}>
+            <SaveToRemoteMenu title={title} search={target.search} thumb={target.thumb} onDone={() => setOpen(false)} />
+          </Suspense>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 // A single read-only "starter" viewpoint (see lib/preset-bookmarks.ts) — same
 // thumbnail-left/name-right shape as a real BookmarkRow, minus every
@@ -94,6 +144,52 @@ const BookmarkGridTile: React.FC<{
   </Tooltip>
 )
 
+// The rename field that replaces a row's name while it is edited.
+const RenameField: React.FC<{ value: string; onChange: (v: string) => void; onCommit: () => void; onCancel: () => void }> = ({ value, onChange, onCommit, onCancel }) => (
+  <Input
+    autoFocus
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+    onBlur={onCommit}
+    onKeyDown={(e) => {
+      if (e.key === "Enter") (e.target as HTMLInputElement).blur()
+      if (e.key === "Escape") onCancel()
+    }}
+    className="h-8 flex-1 min-w-0 text-sm"
+  />
+)
+
+// A local bookmark's own buttons: add a child view (projects), then, in
+// edit mode, save to a remote provider, rename and delete.
+const LocalRowActions: React.FC<{
+  bookmark: Bookmark
+  isProject: boolean
+  editMode: boolean
+  isSaving: boolean
+  onSaveChild: (id: string) => void
+  onStartEdit: (b: Bookmark) => void
+  onDelete: (id: string) => void
+}> = ({ bookmark: b, isProject, editMode, isSaving, onSaveChild, onStartEdit, onDelete }) => (
+  <>
+    {isProject && (
+      <TooltipIconButton
+        icon={Plus}
+        tooltip="Save current view as a child of this project"
+        onClick={() => onSaveChild(b.id)}
+        disabled={isSaving}
+        className="h-8 w-8 shrink-0"
+      />
+    )}
+    {editMode && (
+      <>
+        <SaveToRemoteButton bookmark={b} />
+        <TooltipIconButton icon={Pencil} tooltip="Rename" onClick={() => onStartEdit(b)} className="h-8 w-8 shrink-0" />
+        <TooltipIconButton icon={Trash2} tooltip="Delete" onClick={() => onDelete(b.id)} className="h-8 w-8 shrink-0" />
+      </>
+    )}
+  </>
+)
+
 const BookmarkRow: React.FC<{
   bookmark: Bookmark
   isChild: boolean
@@ -122,96 +218,27 @@ const BookmarkRow: React.FC<{
   onRestore, onStartEdit, onEditNameChange, onCommitRename, onCancelEdit, onSaveChild, onDelete,
   onDragStartItem, onDropOnItem, canDropOn, forceShowDropIndicator,
 }) => {
-  const [nameRef, isNameTruncated] = useIsTruncated<HTMLDivElement>()
   const [isDragOver, setIsDragOver] = useState(false)
-
-  const nameButton = (
-    <button className="flex-1 min-w-0 text-left cursor-pointer" {...bookmarkClickProps(b, onRestore)}>
-      <div ref={nameRef} className="text-sm truncate">{b.name}</div>
-    </button>
-  )
-
   return (
-    <div
+    <ViewRow
       draggable
       onDragStart={() => onDragStartItem(b.id)}
       onDragOver={(e) => { if (!canDropOn(b.id)) return; e.preventDefault(); setIsDragOver(true) }}
       onDragLeave={() => setIsDragOver(false)}
       onDrop={(e) => { if (!canDropOn(b.id)) return; e.preventDefault(); setIsDragOver(false); onDropOnItem(b.id) }}
-      className={cn(
-        "relative flex items-center gap-1 min-w-0 rounded-md border-2 border-transparent p-0.5 cursor-grab active:cursor-grabbing",
-        // Exact bookmark last restored, project or child.
-        isActive && "border-primary p-1.5",
-      )}
+      className="cursor-grab active:cursor-grabbing"
+      // Exact bookmark last restored, project or child.
+      isActive={isActive}
+      title={b.name}
+      thumb={b.thumb}
+      openProps={bookmarkClickProps(b, onRestore)}
+      // Same width as BookmarkGroupHeader's collapse chevron button (+ the
+      // row's own gap-1) so a child's thumbnail lines up directly under its
+      // project's thumbnail instead of sitting further right or left of it.
+      leading={isChild ? <span className="h-8 w-6 shrink-0" /> : undefined}
+      titleSlot={editId === b.id ? <RenameField value={editName} onChange={onEditNameChange} onCommit={onCommitRename} onCancel={onCancelEdit} /> : undefined}
+      actions={<LocalRowActions bookmark={b} isProject={!isChild} editMode={editMode} isSaving={isSaving} onSaveChild={onSaveChild} onStartEdit={onStartEdit} onDelete={onDelete} />}
     >
-      {/* Same width as BookmarkGroupHeader's collapse chevron button (+ the
-          row's own gap-1) so a child's thumbnail lines up directly under its
-          project's thumbnail instead of sitting further right or left of it. */}
-      {isChild && <span className="h-8 w-6 shrink-0" />}
-      <Tooltip>
-        <TooltipTrigger
-          delay={0}
-          render={
-            <button
-              className="h-10 w-16 shrink-0 overflow-hidden rounded bg-muted cursor-pointer"
-              {...bookmarkClickProps(b, onRestore)}
-              aria-label="Load this view"
-            >
-              {b.thumb ? (
-                <img src={b.thumb} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                  <ImageOff className="h-3.5 w-3.5" />
-                </div>
-              )}
-            </button>
-          }
-        />
-        <TooltipContent><p>Load this view</p></TooltipContent>
-      </Tooltip>
-      {editId === b.id ? (
-        <Input
-          autoFocus
-          value={editName}
-          onChange={(e) => onEditNameChange(e.target.value)}
-          onBlur={onCommitRename}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur()
-            if (e.key === "Escape") onCancelEdit()
-          }}
-          className="h-8 flex-1 min-w-0 text-sm"
-        />
-      ) : isNameTruncated ? (
-        <Tooltip>
-          <TooltipTrigger render={nameButton} />
-          <TooltipContent><p>{b.name}</p></TooltipContent>
-        </Tooltip>
-      ) : nameButton}
-      {!isChild && (
-        <TooltipIconButton
-          icon={Plus}
-          tooltip="Save current view as a child of this project"
-          onClick={() => onSaveChild(b.id)}
-          disabled={isSaving}
-          className="h-8 w-8 shrink-0"
-        />
-      )}
-      {editMode && (
-        <>
-          <TooltipIconButton
-            icon={Pencil}
-            tooltip="Rename"
-            onClick={() => onStartEdit(b)}
-            className="h-8 w-8 shrink-0"
-          />
-          <TooltipIconButton
-            icon={Trash2}
-            tooltip="Delete"
-            onClick={() => onDelete(b.id)}
-            className="h-8 w-8 shrink-0"
-          />
-        </>
-      )}
       {/* Insertion indicator — a highlighted bar just below the hovered row,
           rather than outlining/circling the row itself (that read as "this
           row is selected", not "drop here"). Same visual regardless of
@@ -219,7 +246,7 @@ const BookmarkRow: React.FC<{
       {(isDragOver || forceShowDropIndicator) && (
         <div className="pointer-events-none absolute inset-x-1 -bottom-0.5 h-0.5 rounded-full bg-primary" />
       )}
-    </div>
+    </ViewRow>
   )
 }
 
@@ -263,25 +290,19 @@ const BookmarkGroupHeader: React.FC<{
   bookmark: b, childCount, thumb, showThumbnail, isCollapsed, onToggleCollapse, isActive, editMode, editId, editName, isSaving,
   onRestore, onStartEdit, onEditNameChange, onCommitRename, onCancelEdit, onSaveChild, onDelete,
   onDragStartItem, showDropIndicator,
-}) => {
-  const [nameRef, isNameTruncated] = useIsTruncated<HTMLDivElement>()
-
-  const nameButton = (
-    <button className="flex-1 min-w-0 text-left cursor-pointer" {...bookmarkClickProps(b, onRestore)}>
-      <div ref={nameRef} className="text-sm font-medium truncate">{b.name}</div>
-      <div className="text-xs text-muted-foreground">{childCount} view{childCount === 1 ? "" : "s"}</div>
-    </button>
-  )
-
-  return (
-    <div
-      draggable
-      onDragStart={() => onDragStartItem(b.id)}
-      className={cn(
-        "relative flex items-center gap-1 min-w-0 rounded-md border-2 border-transparent p-0.5 cursor-grab active:cursor-grabbing",
-        isActive && "border-primary p-1.5",
-      )}
-    >
+}) => (
+  <ViewRow
+    draggable
+    onDragStart={() => onDragStartItem(b.id)}
+    className="cursor-grab active:cursor-grabbing"
+    isActive={isActive}
+    title={b.name}
+    titleClassName="font-medium"
+    subtitle={`${childCount} view${childCount === 1 ? "" : "s"}`}
+    thumb={thumb}
+    showThumb={showThumbnail}
+    openProps={bookmarkClickProps(b, onRestore)}
+    leading={
       <Tooltip>
         {/* Span wrapper keeps the tooltip working when the button is disabled
             (no child views) — that's exactly when the "No child views yet"
@@ -302,74 +323,13 @@ const BookmarkGroupHeader: React.FC<{
         />
         <TooltipContent><p>{childCount === 0 ? "No child views yet" : isCollapsed ? "Expand" : "Collapse"}</p></TooltipContent>
       </Tooltip>
-      {showThumbnail && (
-        <Tooltip>
-          <TooltipTrigger
-            delay={0}
-            render={
-              <button
-                className="h-10 w-16 shrink-0 overflow-hidden rounded bg-muted cursor-pointer"
-                {...bookmarkClickProps(b, onRestore)}
-                aria-label="Load this view"
-              >
-                {thumb ? (
-                  <img src={thumb} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-muted-foreground">
-                    <ImageOff className="h-3.5 w-3.5" />
-                  </div>
-                )}
-              </button>
-            }
-          />
-          <TooltipContent><p>Load this view</p></TooltipContent>
-        </Tooltip>
-      )}
-      {editId === b.id ? (
-        <Input
-          autoFocus
-          value={editName}
-          onChange={(e) => onEditNameChange(e.target.value)}
-          onBlur={onCommitRename}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur()
-            if (e.key === "Escape") onCancelEdit()
-          }}
-          className="h-8 flex-1 min-w-0 text-sm"
-        />
-      ) : isNameTruncated ? (
-        <Tooltip>
-          <TooltipTrigger render={nameButton} />
-          <TooltipContent><p>{b.name}</p></TooltipContent>
-        </Tooltip>
-      ) : nameButton}
-      <TooltipIconButton
-        icon={Plus}
-        tooltip="Save current view as a child of this project"
-        onClick={() => onSaveChild(b.id)}
-        disabled={isSaving}
-        className="h-8 w-8 shrink-0"
-      />
-      {editMode && (
-        <>
-          <TooltipIconButton
-            icon={Pencil}
-            tooltip="Rename"
-            onClick={() => onStartEdit(b)}
-            className="h-8 w-8 shrink-0"
-          />
-          <TooltipIconButton
-            icon={Trash2}
-            tooltip="Delete"
-            onClick={() => onDelete(b.id)}
-            className="h-8 w-8 shrink-0"
-          />
-        </>
-      )}
-      {showDropIndicator && <div className="pointer-events-none absolute inset-x-1 -bottom-0.5 h-0.5 rounded-full bg-primary" />}
-    </div>
-  )
-}
+    }
+    titleSlot={editId === b.id ? <RenameField value={editName} onChange={onEditNameChange} onCommit={onCommitRename} onCancel={onCancelEdit} /> : undefined}
+    actions={<LocalRowActions bookmark={b} isProject editMode={editMode} isSaving={isSaving} onSaveChild={onSaveChild} onStartEdit={onStartEdit} onDelete={onDelete} />}
+  >
+    {showDropIndicator && <div className="pointer-events-none absolute inset-x-1 -bottom-0.5 h-0.5 rounded-full bg-primary" />}
+  </ViewRow>
+)
 
 // Reorders (or reparents) bookmarks by dragging one onto another — `matches`
 // picks out the sibling group both belong to (all roots, or all children of
@@ -430,9 +390,21 @@ export const BookmarksSection: React.FC<{
   // day-to-day use (restore a view, add a new one) isn't cluttered by them.
   const [editMode, setEditMode] = useState(false)
   const [folds, setFolds] = useAtom(bookmarksFoldsOpenAtom)
-  const isFeaturedOpen = folds.featured, isOwnOpen = folds.own
+  const isFeaturedOpen = folds.featured, isOwnOpen = folds.own, isRemoteOpen = folds.remote ?? true
   const setIsFeaturedOpen = (v: boolean) => setFolds({ ...folds, featured: v })
   const setIsOwnOpen = (v: boolean) => setFolds({ ...folds, own: v })
+  const setIsRemoteOpen = (v: boolean) => setFolds({ ...folds, remote: v })
+  // The saved views on Bluesky, Dropbox and Drive are a beta (Settings).
+  const remoteBeta = useAtomValue(atprotoBetaEnabledAtom)
+  // A link that named the old Saved Views (?openSections=savedViews,
+  // ?scrollTo=savedViews) lands on the Remote group: the section opens
+  // (TerrainViewer.tsx, TerrainControlPanel.tsx), the group unfolds here.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const named = [...(params.get("openSections") ?? "").split(","), params.get("scrollTo") ?? ""].map((x) => x.trim())
+    if (named.some((x) => REMOTE_BOOKMARKS_ALIASES.includes(x))) setFolds((f) => ({ ...f, remote: true }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleRestorePreset = useCallback((preset: Bookmark) => {
@@ -609,6 +581,17 @@ export const BookmarksSection: React.FC<{
     }
   }, [mapRef, state, setBookmarks, setActiveProjectId, setActiveBookmarkId])
 
+  // The current view, for the Remote group's "save the current view": the
+  // same query string and picture Save View keeps, the place as its title.
+  const getCurrentView = useCallback(async () => {
+    const thumb = await captureBookmarkThumbnail(mapRef)
+    const searchParams = new URLSearchParams(window.location.search)
+    if (!searchParams.has("appMode")) searchParams.set("appMode", String(state.appMode ?? "terrain"))
+    const place = await reverseGeocodeLabel(state.lat, state.lng)
+    const title = [place, summarizeActiveVizModes(state)].filter(Boolean).join(" — ")
+    return { title, search: searchParams.toString(), thumb }
+  }, [mapRef, state])
+
   // Deleting a project (parent) also deletes its view-mode children — only
   // an orphan whose parent bookmark is missing entirely (e.g. a partial
   // import) floats up to root instead of vanishing (see `roots` above).
@@ -776,10 +759,11 @@ export const BookmarksSection: React.FC<{
 
         {(
           <Collapsible open={isOwnOpen} onOpenChange={setIsOwnOpen}>
-            {/* Same header as Featured above, and foldable the same way. */}
+            {/* Same header as Featured above, and foldable the same way.
+                Local: the bookmarks of this browser (localStorage). */}
             <div className="flex items-center justify-between gap-2 pb-1 pt-0.5">
               <CollapsibleTrigger className="flex-1 min-w-0 text-left cursor-pointer">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide"><BookmarkIcon className="h-3 w-3 shrink-0" />Your Bookmarks <span className="normal-case tracking-normal">({roots.length})</span></span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide"><HardDrive className="h-3 w-3 shrink-0" />Local <span className="normal-case tracking-normal">({roots.length})</span></span>
               </CollapsibleTrigger>
               <CollapsibleTrigger className="cursor-pointer">
                 <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", isOwnOpen && "rotate-180")} />
@@ -897,29 +881,50 @@ export const BookmarksSection: React.FC<{
             </Tooltip>
             </>
             )}
+            <div className="flex gap-2 pt-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ""
+                  if (f) handleImportFile(f)
+                }}
+              />
+              <Button variant="outline" size="sm" className="flex-1 cursor-pointer" onClick={() => fileInputRef.current?.click()}>
+                <Upload className="h-3.5 w-3.5 mr-1" /> Import
+              </Button>
+              <Button variant="outline" size="sm" className="flex-1 cursor-pointer" disabled={bookmarks.length === 0} onClick={handleExport}>
+                <DownloadIcon className="h-3.5 w-3.5 mr-1" /> Export
+              </Button>
+            </div>
             </CollapsibleContent>
           </Collapsible>
         )}
 
-        <div className="flex gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              e.target.value = ""
-              if (f) handleImportFile(f)
-            }}
-          />
-          <Button variant="outline" size="sm" className="flex-1 cursor-pointer" onClick={() => fileInputRef.current?.click()}>
-            <Upload className="h-3.5 w-3.5 mr-1" /> Import
-          </Button>
-          <Button variant="outline" size="sm" className="flex-1 cursor-pointer" disabled={bookmarks.length === 0} onClick={handleExport}>
-            <DownloadIcon className="h-3.5 w-3.5 mr-1" /> Export
-          </Button>
-        </div>
+        {remoteBeta && (
+          <Collapsible open={isRemoteOpen} onOpenChange={setIsRemoteOpen}>
+            {/* Remote: the views saved on Bluesky, Dropbox or Drive, behind
+                a link anyone opens (remote-bookmarks.tsx, loaded when shown). */}
+            <div id="bookmarks-remote" className="flex items-center justify-between gap-2 pb-1 pt-0.5">
+              <CollapsibleTrigger className="flex-1 min-w-0 text-left cursor-pointer">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wide"><Cloud className="h-3 w-3 shrink-0" />Remote <span className="normal-case tracking-normal">(shareable)</span></span>
+              </CollapsibleTrigger>
+              <CollapsibleTrigger className="cursor-pointer">
+                <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", isRemoteOpen && "rotate-180")} />
+              </CollapsibleTrigger>
+            </div>
+            <CollapsibleContent>
+              {isRemoteOpen && (
+                <Suspense fallback={<Loader2 className="mx-auto my-2 h-4 w-4 animate-spin text-muted-foreground" />}>
+                  <RemoteBookmarksGroup getCurrentView={getCurrentView} />
+                </Suspense>
+              )}
+            </CollapsibleContent>
+          </Collapsible>
+        )}
       </div>
 
     </Section>

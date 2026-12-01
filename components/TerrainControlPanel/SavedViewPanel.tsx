@@ -25,6 +25,7 @@ import {
   type PostDraft, type SavedViewList, type ViewSession,
 } from "@/lib/view-sharing"
 import { Tip } from "@/components/ui/tooltip"
+import { notifyRemoteChanged } from "@/lib/cloud-storage/remote-views-store"
 
 const HANDLE_STORAGE_KEY = "tv-atproto-last-handle"
 
@@ -48,7 +49,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-type Draft = Omit<PostDraft, "did">
+export type Draft = Omit<PostDraft, "did">
 
 /** Bluesky's composer, prefilled with the view's title and its short link. */
 function intentUrl(title: string | undefined, link: string): string {
@@ -76,6 +77,7 @@ const ViewList: React.FC<{
       await deleteView({ repo: list.did, rkey })
       track("actions-share", { kind: "atproto-delete" })
       onDeleted(rkey)
+      notifyRemoteChanged("atproto")
     } catch (err) {
       setError((err as Error)?.message ?? "The view could not be deleted")
     } finally {
@@ -147,7 +149,7 @@ const ViewList: React.FC<{
 /** The editor of a post: the text is the user's to change, and nothing is
  *  published before Post is pressed. Where the sign-in does not hold the
  *  permission to post, the button asks the account's server for it first. */
-const PostEditor: React.FC<{ draft: Draft; onClose: () => void }> = ({ draft, onClose }) => {
+export const PostEditor: React.FC<{ draft: Draft; onClose: () => void }> = ({ draft, onClose }) => {
   const [text, setText] = useState(() => `${draft.title && draft.title !== "Untitled view" ? `${draft.title}\n` : ""}${draft.link}`)
   const [allowed, setAllowed] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
@@ -305,6 +307,7 @@ const SavedViewPanel: React.FC<{
       const out = await signIn(who, false, ctrl.signal) // a popup, or this tab leaves when blocked
       if ("session" in out) {
         setAccount(out.session)
+        notifyRemoteChanged("atproto")
         pushToast({ key: "atproto-sign-in", title: `Signed in as ${out.session.handle ? `@${out.session.handle}` : out.session.did}`, duration: 5000 })
       }
     } catch (err) {
@@ -325,6 +328,7 @@ const SavedViewPanel: React.FC<{
     setList(null)
     setDraft(null)
     await signOut()
+    notifyRemoteChanged("atproto")
   }, [])
 
   const search = (() => { try { return new URL(pageUrl).search } catch { return "" } })()
@@ -351,6 +355,7 @@ const SavedViewPanel: React.FC<{
       setSaved({ link: result.link, title: result.title, thumbnail: result.thumbnail, previewUrl: previewUrl.current ?? undefined, thumbnailError: result.thumbnailError })
       track("actions-share", { kind: "atproto-save" })
       void loadList()
+      notifyRemoteChanged("atproto")
     } catch (err) {
       setError((err as Error)?.message ?? "The view could not be saved")
       setAccount(readSession())
