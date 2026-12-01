@@ -1,7 +1,7 @@
 ---
-title: National LiDAR and DEM Data by Country, Free Elevation Services
+title: "Free LiDAR DTM and DEM Data by Country: View and Export"
 sidebarTitle: National Datasets
-description: Free elevation data from national mapping agencies, country by country, LiDAR DTM and DSM at 0.5 m to 30 m (France, the Netherlands, Spain, the UK, the USA, Canada, Japan and fifty more), viewed in the browser as terrain, no download.
+description: "National LiDAR elevation data, country by country: free DTM and DSM at 0.5 m to 30 m from mapping agencies (France, the Netherlands, Spain, the UK, the USA, Canada, Japan and fifty more), with resolution and licence, viewed as 3D terrain in the browser and exported as GeoTIFF."
 ---
 
 import { Trend, NationalDatasetsTable, NationalDatasetsFootnote, NationalCoverageMap, UnusableDatasetsTable, MapterhornSummary, Glo30Table, SubNationalTable, GlobalDatasetsTable, RegionalDocsOnlyTable, SurfaceModelsTable } from "@/components/national-datasets-table";
@@ -9,6 +9,8 @@ import { Trend, NationalDatasetsTable, NationalDatasetsFootnote, NationalCoverag
 <OpenInApp href="/?appMode=terrain&terrainSourceA=custom-nz-linz-dem1&lat=-39.2968&lng=174.0634&zoom=12&viewMode=3d&pitch=55">Open a national LiDAR model: Taranaki on the New Zealand 1 m tiles</OpenInApp>
 
 <AppEmbed href="/?appMode=terrain&terrainSourceA=custom-nz-linz-dem1&lat=-39.2968&lng=174.0634&zoom=12&viewMode=3d&pitch=55" title="Taranaki on New Zealand's 1 m LiDAR model" />
+
+Where to find free LiDAR terrain data for a country: many national mapping agencies publish their LiDAR digital terrain models (DTM) and surface models (DSM) openly, and this page lists them country by country, with resolution, DTM or DSM, and licence. Each one opens in Terrain Viewer as 3D terrain with hillshade, slope and contours, read live from the agency's own service with nothing to download, and the [Download section](/features/export-and-share#dem-geotiff-export) exports the area on screen as a 32-bit GeoTIFF of real elevations.
 
 The built-in sources on [Terrain and Basemap Sources](/features/terrain-sources) are worldwide tilesets. This page covers the other half of the library: **elevation services published directly by national mapping agencies**, at resolutions global tilesets can't match — 0.5 m LiDAR for France and the Netherlands against ~30 m for a global DEM.
 

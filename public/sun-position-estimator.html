@@ -1,17 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<title>Sun Position Calculator: solar azimuth and altitude, analemma, shadow length</title>
+<title>Sun Position Calculator: Solar Azimuth, Altitude, Analemma</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Free sun position calculator: solar azimuth and altitude (elevation) for any latitude, date and time, sunrise and sunset, the analemma, a sun-path chart and a shadow-length solver.">
 <link rel="canonical" href="https://terrain-viewer.iconem.com/sun-position-estimator.html">
-<meta property="og:title" content="Sun Position Calculator: solar azimuth and altitude, analemma, shadow length">
+<meta property="og:title" content="Sun Position Calculator: Solar Azimuth, Altitude, Analemma">
+<meta property="og:description" content="Free sun position calculator: solar azimuth and altitude (elevation) for any latitude, date and time, sunrise and sunset, the analemma, a sun-path chart and a shadow-length solver.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://terrain-viewer.iconem.com/sun-position-estimator.html">
+<meta property="og:site_name" content="Terrain Viewer">
+<meta property="og:image" content="https://terrain-viewer.iconem.com/docs/screenshots/sun-shadow-calculator-reverse.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sun Position Calculator: Solar Azimuth, Altitude, Analemma">
+<meta name="twitter:description" content="Free sun position calculator: solar azimuth and altitude (elevation) for any latitude, date and time, sunrise and sunset, the analemma, a sun-path chart and a shadow-length solver.">
+<meta name="twitter:image" content="https://terrain-viewer.iconem.com/docs/screenshots/sun-shadow-calculator-reverse.png">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebApplication","name":"Sun Position Calculator","url":"https://terrain-viewer.iconem.com/sun-position-estimator.html","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Solar azimuth and altitude angle for any place, date and time, sunrise and sunset, the day and night boundary on a map, the analemma, sun-path charts, and a shadow-length solver.","featureList":["Solar azimuth and altitude","Sunrise and sunset","Analemma","Sun-path chart","Shadow length from object height","Date and time from a measured shadow"],"isPartOf":{"@type":"WebSite","name":"Terrain Viewer","url":"https://terrain-viewer.iconem.com/"},"publisher":{"@type":"Organization","name":"Iconem","url":"https://iconem.com"}}
+{"@context":"https://schema.org","@type":"WebApplication","name":"Sun Position Calculator","url":"https://terrain-viewer.iconem.com/sun-position-estimator.html","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Solar azimuth and altitude angle for any place, date and time, sunrise and sunset, the analemma, sun-path charts, and a shadow-length solver.","featureList":["Solar azimuth and altitude","Sunrise and sunset","Analemma","Sun-path chart","Shadow length from object height","Date and time from a measured shadow"],"isPartOf":{"@type":"WebSite","name":"Terrain Viewer","url":"https://terrain-viewer.iconem.com/"},"publisher":{"@type":"Organization","name":"Iconem","url":"https://iconem.com"}}
 </script>
-<meta name="description" content="Free sun position calculator for any place, date and time: solar azimuth and altitude angle, sunrise and sunset, the day/night boundary on a map, the analemma, sun-path charts, and a shadow-length solver that turns a shadow into a time of day. In the browser, no sign-up.">
 <style>
   :root {
     --bg: #0a0e1a;
@@ -41,7 +48,9 @@
   }
   h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.01em; margin: 0 0 8px; }
   h2 { font-size: 15px; font-weight: 600; margin: 0 0 2px; }
-  .lede { color: var(--muted); font-size: 14.5px; line-height: 1.55; max-width: 640px; margin: 0; }
+  .lede { color: var(--muted); font-size: 14.5px; line-height: 1.55; max-width: 680px; margin: 0; }
+  .lede a { color: var(--accent); }
+  .lede b { color: var(--text); font-weight: 600; }
   .card {
     background: var(--panel); border: 1px solid var(--border);
     border-radius: 14px; padding: 22px 22px 18px; margin-top: 20px;
@@ -90,11 +99,20 @@
 <body>
 <div class="wrap">
   <p class="kicker">Solar geometry · closed-form</p>
-  <h1>Sun position calculator: azimuth, altitude, the analemma and a shadow-length solver</h1>
+  <h1>Sun position calculator: solar azimuth, altitude and the analemma</h1>
   <p class="lede">
-    Declination, equation of time, hour angle — the same closed-form spherical-astronomy identities,
-    forward (date/time → sun position) and inverse (sun position → date/time). Standard/solar time
-    throughout unless noted.
+    Where is the sun at a given place and time? Add a location by latitude and longitude: the charts below
+    give the sun's <b>azimuth</b> (compass bearing, from north, clockwise) and <b>altitude</b>, also called
+    elevation or sun height (the solar zenith angle is 90° minus it), at a chosen clock time on every day of
+    the year as an analemma and a sun-path diagram, sunrise and sunset through the year, and every sun position
+    a latitude can see. The shadow-length solver works backwards: an object's height and its shadow's length and
+    direction give the date and time the shadow was cast.
+  </p>
+  <p class="lede" style="margin-top:8px">
+    For the sun at one date and time over real terrain, with hillshade and cast shadows on a 3D map, use the
+    <a href="/docs/features/sun-position/">Sun Position and shadow calculator</a> in
+    <a href="/?showLightingEffects=true&amp;lightUseDatetime=true">Terrain Viewer</a>.
+    Times here are solar or UTC; the formulas are at the bottom of the page.
   </p>
 
   <!-- Locations -->

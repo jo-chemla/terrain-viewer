@@ -1,12 +1,14 @@
 ---
-title: "Global DEM Tile Sources and Basemaps: Mapterhorn, Mapbox, MapTiler, AWS, Esri"
+title: "Global DEM Tiles in 3D: Mapterhorn, Terrain-RGB, Terrarium, GEM-15"
 sidebarTitle: Terrain and Basemap Sources
-description: The worldwide elevation tile sources behind the viewer (Mapterhorn, Mapbox Terrain-RGB, MapTiler, AWS Terrarium, Esri World Elevation LERC), their resolution and licences, and the satellite and map basemaps.
+description: "The worldwide elevation tiles behind a free 3D terrain viewer: Mapterhorn, Mapbox Terrain-RGB, MapTiler, AWS Terrarium (Mapzen), Google GEM-15 and Esri World Elevation, with resolution, encoding and licence, compared side by side in the browser, plus the satellite and map basemaps draped on them."
 ---
 
 <OpenInApp href="/?appMode=terrain&lat=45.9766&lng=7.6585&zoom=12.5&viewMode=3d&pitch=60&splitStyle=overlay&terrainSourceA=mapterhorn&terrainSourceB=aws">Compare Mapterhorn and AWS Terrain Tiles on the Matterhorn</OpenInApp>
 
 <AppEmbed href="/?appMode=terrain&lat=45.9766&lng=7.6585&zoom=12.5&viewMode=3d&pitch=60&splitStyle=overlay&terrainSourceA=mapterhorn&terrainSourceB=aws&colorizeMapBorders=false&scrollTo=terrainSource" title="Mapterhorn against AWS Terrain Tiles on the Matterhorn" sidebar caption="Drag the swipe to see where the two elevation models differ." />
+
+Terrain Viewer is a free 3D terrain viewer that runs in the browser, and the terrain it draws comes from the tile sources on this page: global digital elevation models cut into web map tiles (Terrarium or Terrain-RGB encoded `raster-dem`, LERC, COG cells). Each section says what a source is built from, its resolution and licence, and how to load it; any two can be compared with the swipe, as in the map above, with satellite imagery or a map draped over the relief.
 
 The **Sources** group in the sidebar covers two independent pickers — **Terrain** (the DEM driving elevation/relief/exaggeration) and **Basemap** (the imagery draped on top, or shown as Raster Basemap) — see [Overview → Sidebar groups](/overview#sidebar-groups) for where this sits relative to the rest of the app. Both accept your own sources too, not just the built-ins below — see [Bring Your Own Data](/features/byod).
 
