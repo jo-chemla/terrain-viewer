@@ -465,6 +465,7 @@ export function TerrainControlPanel({
   // the value is a section key) and scrolls the panel to it, so a link can
   // land on, say, the hillshade light pad. Targets resolve to the product
   // tour's own ids (SCROLL_TARGETS), then to any element id.
+  const setRiverRemOpenForLink = useSetAtom(riverRemSectionsOpenAtom)
   useEffect(() => {
     const target = new URLSearchParams(window.location.search).get("scrollTo")
     if (!target) return
@@ -476,10 +477,24 @@ export function TerrainControlPanel({
       setMacroGroupOpen((prev) => ({ ...prev, [SECTION_MACRO_GROUP[section] ?? "Options"]: true }))
       setIsSidebarOpen(true)
     }
-    const t = setTimeout(() => {
-      const id = SCROLL_TARGETS[target] ?? SCROLL_TARGETS[section] ?? target
-      document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" })
-    }, 900)
+    // A River REM section (river-rem-display-section, ...): its group and
+    // the section itself are folds of their own (riverRemSectionsOpenAtom).
+    const remKey = /^river-rem-(\w+)-section$/.exec(target)?.[1]
+    if (remKey) {
+      setRiverRemOpenForLink((prev) => ({ ...prev, group: true, [remKey]: true }))
+      setIsSidebarOpen(true)
+    }
+    // The target may mount late (a mode's sections, a slow first load in a
+    // docs iframe): look for it for a few seconds before giving up.
+    const id = SCROLL_TARGETS[target] ?? SCROLL_TARGETS[section] ?? target
+    let tries = 0
+    let t: ReturnType<typeof setTimeout>
+    const attempt = () => {
+      const el = document.getElementById(id)
+      if (el) { el.scrollIntoView({ block: "start", behavior: "smooth" }); return }
+      if (++tries < 12) t = setTimeout(attempt, 500)
+    }
+    t = setTimeout(attempt, 900)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

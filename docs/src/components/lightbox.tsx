@@ -41,7 +41,8 @@ function resolveHref(raw: string): string {
  *  image) — it sets data-lightbox-title/-href directly instead, so this is
  *  only ever consulted as a fallback. */
 function readCaptionNodes(img: HTMLImageElement): TitleNode[] {
-  const sibling = img.parentElement?.nextElementSibling;
+  // A prose image sits in mdx.tsx's [data-screenshot] tag wrapper, inside the <p>.
+  const sibling = (img.closest('[data-screenshot]') ?? img).parentElement?.nextElementSibling;
   if (sibling?.tagName !== 'P') return img.alt ? [{ text: img.alt }] : [];
   const nodes: TitleNode[] = [];
   for (const node of Array.from(sibling.childNodes)) {
