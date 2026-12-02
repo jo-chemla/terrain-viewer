@@ -86,6 +86,8 @@ check(_v[5, 5] == 20.0 and _np.isnan(_v[0, 0]) and _np.isnan(_v[0, 1]), "nDSM: t
 _v2 = _modes.values("ndsm", _g, 1.0, {"subtrahend": "s", "invert": True, "offset": 2.0})
 check(_v2[5, 5] == -18.0, "nDSM: inverted, plus the offset (100 - 120 + 2)")
 check(_np.isnan(_modes.values("ndsm", _G(_a), 1.0, {})).all(), "nDSM: nothing without a subtrahend")
+_v3 = _modes.values("ndsm", _g, 1.0, {"subtrahend": "s", "offset": -19.5, "deadband": 1.0})
+check(_np.isnan(_v3[5, 5]), "nDSM: a difference under the Min. change is not drawn (0.5 m < 1 m)")
 _col = _ramps.colour("ndsm", _np.array([[-25.0, 0.0, 25.0, _np.nan]], _np.float32), {})
 check(_col[0, 1, 3] == 0 and _col[0, 3, 3] == 0 and _col[0, 0, 2] > _col[0, 0, 0] and _col[0, 2, 0] > _col[0, 2, 2]
       and _col[0, 0, 3] == 255 and _col[0, 2, 3] == 255,

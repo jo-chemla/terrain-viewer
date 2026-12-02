@@ -366,9 +366,9 @@ MODES = {
     # lib/ndsm-mode.ts, lib/demdiff-protocol.ts: the source minus a second
     # one (`subtrahend`, live/'s id of it, registered by the panel), or the
     # reverse with `invert`, plus `offset` metres; NaN where either has no
-    # data. Both read at the same z/x/y, so the grids line up.
+    # data, or where the difference is under `deadband` metres. Both read at the same z/x/y, so the grids line up.
     "ndsm": {"label": "nDSM / DEM difference", "unit": "m", "kind": "ramp", "ramp": "RdBu", "invert": True,
-             "range": (-25, 25), "defaults": {"subtrahend": "", "invert": False, "offset": 0.0},
+             "range": (-25, 25), "defaults": {"subtrahend": "", "invert": False, "offset": 0.0, "deadband": 0.0},
              "outputs": ("colour", "values"), "service": "ndsm"},
     "svf": {"label": "Sky view factor", "unit": "0-1", "kind": "ramp", "ramp": "Greys", "invert": True, "range": (0.6, 1),
             "defaults": {"radius": 8, "precision": "fast"}, "enums": {"precision": HORIZON_PRECISIONS}, "opacity": 0.8},
@@ -717,6 +717,11 @@ def ndsm(a, subtrahend, opts, n=256, xp=np):
     with np.errstate(invalid="ignore"):
         bad = ~xp.isfinite(a) | ~xp.isfinite(b) | (a < -1000) | (a > 10000) | (b < -1000) | (b > 10000)
         d = (b - a if opts.get("invert") else a - b) + float(opts.get("offset") or 0.0)
+        # The panel's Min. change (ndsmDeadband): differences smaller than
+        # this, either way, are not drawn (lib/demdiff-protocol.ts).
+        band = float(opts.get("deadband") or 0.0)
+        if band > 0:
+            bad = bad | (xp.abs(d) < band)
     return xp.where(bad, xp.nan, d).astype(xp.float32)
 
 
