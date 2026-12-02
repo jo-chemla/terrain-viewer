@@ -19,6 +19,10 @@ const memoryStorage = {
   removeItem: (k: string) => void memory.delete(k),
 }
 
+// No localStorage at all (the tile service runs this module in Node): memory.
+// An atom with getOnInit reads its storage when the module loads.
+const hasLocalStorage = typeof localStorage !== "undefined"
+
 export function embedSafeStorage<T>() {
-  return createJSONStorage<T>(() => (inIframe ? memoryStorage : localStorage))
+  return createJSONStorage<T>(() => (inIframe || !hasLocalStorage ? memoryStorage : localStorage))
 }
