@@ -581,7 +581,7 @@ export const CustomBasemapModal: React.FC<{
                     ]}
                   />
                   <p className="text-xs text-muted-foreground">
-                    In the browser: the sharpest, from the IIIF image itself, flat views only (a tilted view switches to the tile server by itself). Tile server: warped and cached by Allmaps (allmaps.xyz), a plain raster that tilts and drapes on terrain, and much faster when the image server is slow (David Rumsey's).
+                    In the browser: the sharpest, from the IIIF image itself, flat 2D views only (a 3D or tilted view switches to the tile server by itself: the in-browser warp does not drape on terrain). Tile server: warped and cached by Allmaps (allmaps.xyz), a plain raster that tilts and drapes on terrain, and much faster when the image server is slow (David Rumsey's).
                   </p>
                 </div>
               )}

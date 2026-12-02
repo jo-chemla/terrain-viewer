@@ -21,7 +21,9 @@ import { GRID_LAYOUTS, viewFieldName, type GridLayoutId, type ViewId } from "@/l
 import { useAtomValue, useAtom, useSetAtom } from "jotai"
 import { coverageInViewAtom, coverageGroupOfLeaf, overlapLabel, overlapStats, byOverlap, type OverlapStats } from "@/lib/coverage-in-view"
 import { coverageUseRequestAtom } from "@/lib/use-coverage-use-request"
-import { ExternalLink, ChevronDown, Maximize2, Info, ChevronsDownUp, ChevronsUpDown } from "lucide-react"
+import { ExternalLink, ChevronDown, Maximize2, Info, ChevronsDownUp, ChevronsUpDown, Copy, Check } from "lucide-react"
+import { allmapsTileUrl } from "@/lib/tile-service-urls"
+import { pushToast } from "@/components/ui/toast"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { coverageOverlaysAtom, coverageGroups, type EliLike } from "@/lib/coverage-overlays"
@@ -33,7 +35,7 @@ import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { customBasemapSourcesAtom, customTerrainSourcesAtom, type CustomTerrainSource, type CustomBasemapSource } from "@/lib/settings-atoms"
-import { catalogItemsAtom, catalogPickRequestAtom, catalogTick, HISTORICAL_TREE_ROOTS, searchCatalogs, COVERAGE_ONLY_ENTRIES, timelineCatalogsAtom, type CatalogItem, type CatalogSearchResult } from "@/lib/timeline-catalogs"
+import { catalogItemsAtom, catalogPickRequestAtom, catalogTick, catalogBasemap, HISTORICAL_TREE_ROOTS, searchCatalogs, COVERAGE_ONLY_ENTRIES, timelineCatalogsAtom, type CatalogItem, type CatalogSearchResult } from "@/lib/timeline-catalogs"
 import { Input } from "@/components/ui/input"
 import { Search, X, Loader2 } from "lucide-react"
 import { compareWithMapterhorn, formatRes } from "@/lib/mapterhorn-compare"
@@ -55,6 +57,36 @@ const TERRAIN_SERVING: Record<string, string> = {
 }
 const hostOf = (u: string) => u.replace(/^[a-z]+:\/\/\/vsicurl\//i, "").replace(/^WMS:/i, "").replace(/^https?:\/\//, "").split(/[/?]/)[0]
 const PROVIDER_SHORT: Record<string, string> = { qms: "QMS", eli: "ELI", allmaps: "Allmaps" }
+
+/** A catalog row's Allmaps tile URL: a tick or hit whose basemap is a
+ *  georeferenced IIIF map, or an Allmaps footprint ("allmaps:<map id>"). */
+function allmapsRowTileUrl(ref: string | undefined, overlay?: string): string | undefined {
+  const b = ref ? catalogBasemap(ref) : undefined
+  if (b?.type === "iiif" && /^https?:\/\//.test(b.url)) return allmapsTileUrl(b.url)
+  const m = overlay ? /^allmaps:([0-9a-f]{16})$/.exec(overlay) : null
+  return m ? allmapsTileUrl(`https://annotations.allmaps.org/maps/${m[1]}`) : undefined
+}
+
+/** Copies a catalog row's tile URL. */
+const CopyTileUrlButton: React.FC<{ url: string }> = ({ url }) => {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      pushToast({ key: "clipboard", tone: "alert", title: "Could not copy to the clipboard", body: "The browser refused the write. Select the text and copy it by hand." })
+    }
+  }
+  return (
+    <Tip content={copied ? "Copied" : <span className="break-all">Copy the tile URL (Allmaps' tile server): {url}</span>}>
+      <button aria-label="Copy the tile URL" type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-foreground" onClick={copy}>
+        {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+      </button>
+    </Tip>
+  )
+}
 
 /** What we know about a custom terrain source — for the shipped national
  *  datasets that is a lot more than an id: grid, DTM/DSM, how it compares to
@@ -691,7 +723,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     return rows.sort(byOverlap)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogItems, state.lat, state.lng, state.zoom, mapRef])
-  type Row = { key: string; label: string; detail: string; url?: string; thumb?: string; stats?: OverlapStats; bounds?: [number, number, number, number]; use?: () => void; useLabel?: string; needsKey?: boolean
+  type Row = { key: string; label: string; detail: string; url?: string; tileUrl?: string; thumb?: string; stats?: OverlapStats; bounds?: [number, number, number, number]; use?: () => void; useLabel?: string; needsKey?: boolean
     /** Split views: put it on one view from a grid (the row's Use otherwise). */
     useOn?: (side: ViewId) => void; isOn?: (side: ViewId) => boolean }
   const picksKeep = useAtomValue(tickPicksKeepAtom)
@@ -715,7 +747,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     const ref = h.ref ?? (h.use?.startsWith("catalog-basemap:") ? h.use.slice("catalog-basemap:".length) : undefined)
     const overlay = ref ? (asOverlay ? `catalog-overlay:${ref}` : (h.ref ? `catalog:${ref}` : `catalog-basemap:${ref}`)) : h.use
     push({ key: `search:${h.catalog}`, label, color: cfg?.color ?? (h.catalog === "qmsAll" ? "#0891b2" : h.catalog === "cat-allmaps" ? "#d946ef" : "#888") }, {
-      key: `${h.ref ?? h.use ?? h.label}`, label: h.label, detail: h.detail, url: h.url, bounds: h.bounds, thumb: h.thumb ?? (h.ref ? catalogTick(h.ref)?.meta?.thumb : undefined),
+      key: `${h.ref ?? h.use ?? h.label}`, label: h.label, detail: h.detail, url: h.url, tileUrl: allmapsRowTileUrl(ref), bounds: h.bounds, thumb: h.thumb ?? (h.ref ? catalogTick(h.ref)?.meta?.thumb : undefined),
       use: overlay ? () => { requestUse({ overlay, nonce: Date.now() }); if (h.bounds) fit(h.bounds) } : undefined,
       useLabel: overlay?.startsWith("catalog-overlay:") ? "Add as an overlay on the basemap" : "Use as the view's basemap",
       useOn: overlay && ref ? (side) => { requestUse({ overlay, nonce: Date.now(), side }); if (h.bounds) fit(h.bounds) } : undefined,
@@ -723,7 +755,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     })
   }
   for (const it of (search ? [] : centreOnly ? (inView?.items ?? []).filter((i) => i.stats.atCentre) : inView?.items ?? [])) {
-    push(coverageGroupOfLeaf(it.leaf), { key: `${it.leaf}|${it.label}|${it.detail}`, label: it.label, detail: it.detail, url: it.url, thumb: it.thumb, stats: it.stats, needsKey: it.needsKey,
+    push(coverageGroupOfLeaf(it.leaf), { key: `${it.leaf}|${it.label}|${it.detail}`, label: it.label, detail: it.detail, url: it.url, tileUrl: allmapsRowTileUrl(undefined, it.overlay), thumb: it.thumb, stats: it.stats, needsKey: it.needsKey,
       use: it.overlay && it.useAs ? () => requestUse({ overlay: it.overlay!, nonce: Date.now() }) : undefined, useLabel: it.useAs ? `Use as ${it.useAs}` : undefined })
   }
   for (const { item, stats } of (search ? [] : catalogRows)) {
@@ -731,7 +763,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     const cfg = SOURCE_CONFIG[item.source]
     push({ key: `cat:${item.source}`, label: cfg?.label ?? item.source, color: cfg?.color ?? "#888" }, {
       key: item.ref, label: item.label, detail: [item.meta?.date, item.meta?.gsd ? `${item.meta.gsd < 1 ? `${Math.round(item.meta.gsd * 100)} cm` : `${+item.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · "),
-      url: item.meta?.url, thumb: item.meta?.thumb, stats, use: () => requestPick({ ref: item.ref, nonce: Date.now() }), useLabel: picksKeep ? "Add as an overlay on the view" : "Put on the view as its basemap",
+      url: item.meta?.url, tileUrl: allmapsRowTileUrl(item.ref), thumb: item.meta?.thumb, stats, use: () => requestPick({ ref: item.ref, nonce: Date.now() }), useLabel: picksKeep ? "Add as an overlay on the view" : "Put on the view as its basemap",
       useOn: (side) => requestPick({ ref: item.ref, nonce: Date.now(), side }),
       isOn: (side) => (picksKeep ? overlaysOn(side).includes(item.ref) : basemapOn(side) === item.ref),
     })
@@ -791,6 +823,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
                           )}
                           <div className="text-[10px] text-muted-foreground truncate" title={it.detail}>{[it.stats ? overlapLabel(it.stats) : null, it.detail].filter(Boolean).join(" · ")}</div>
                         </div>
+                        {it.tileUrl && <CopyTileUrlButton url={it.tileUrl} />}
                         {it.bounds && (
                           <Tip content="Frame its extent"><button aria-label="Frame its extent" type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-foreground" onClick={() => fit(it.bounds!)}><Maximize2 className="h-3 w-3" /></button></Tip>
                         )}

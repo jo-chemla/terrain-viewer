@@ -524,11 +524,21 @@ async function commonsDates(data: any[], signal?: AbortSignal): Promise<Map<stri
   }
   return commonsDateCache
 }
+/** A Map Warper map's thumbnail from its API record: Wikimaps' Commons
+ *  thumbnail (attributes.thumb_url), else the upload's own thumb
+ *  (links.thumb, "/uploads/<id>/thumb/<file>"). Not /maps/thumb/<id>:
+ *  mapwarper.net sends that to a "verify human" page (checked 2026-12-02). */
+function mapWarperThumb(host: string, r: any): string | undefined {
+  const t = r.attributes?.thumb_url || r.links?.thumb
+  if (typeof t !== "string" || !t) return undefined
+  try { return new URL(t, host).href } catch { return undefined }
+}
 function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated?: CatalogSearchHit[], dates?: Map<string, ItemDate | null>): CatalogTick[] {
   const { host, short } = WARPERS[catalog]
   const ticks: CatalogTick[] = []
   for (const r of data) {
     const a = r.attributes ?? {}
+    const thumb = mapWarperThumb(host, r)
     if (a.status && a.status !== "warped") continue
     const b = String(a.bbox ?? "").split(",").map(Number) as Bbox
     if (b.length !== 4 || b.some((v) => !Number.isFinite(v)) || (bbox && !intersects(b, bbox))) continue
@@ -541,7 +551,7 @@ function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated
       if (undated) {
         const title = String(a.title ?? r.id).replace(/^File:/, "").replace(/\.(jpe?g|png|tiff?|gif)$/i, "")
         const ref = registerUndated(catalog, String(r.id), { name: title, url: `${host}/maps/tile/${r.id}/{z}/{x}/{y}.png`, type: "tms", role: "basemap", bounds: b, description: `${TIMELINE_CATALOG_BY_ID[catalog].label} map ${r.id}, undated`, infoUrl: `${host}/maps/${r.id}`, maxzoom: 20 } as Omit<CustomBasemapSource, "id">)
-        undated.push({ catalog, label: `${short} · ${title}`, detail: "undated · as a basemap, not on the timeline", url: `${host}/maps/${r.id}`, bounds: b, use: `catalog-basemap:${ref}` })
+        undated.push({ catalog, label: `${short} · ${title}`, detail: "undated · as a basemap, not on the timeline", url: `${host}/maps/${r.id}`, bounds: b, use: `catalog-basemap:${ref}`, thumb })
       }
       continue
     }
@@ -551,7 +561,7 @@ function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated
     ticks.push(register(catalog, String(r.id), dateMs, `${short} · ${title} · ${when}`, {
       name: `${title} (${when})`, url: `${host}/maps/tile/${r.id}/{z}/{x}/{y}.png`, type: "tms", role: "basemap", bounds: b,
       description: `${TIMELINE_CATALOG_BY_ID[catalog].label} map ${r.id}, depicting ${when}`, infoUrl: `${host}/maps/${r.id}`, maxzoom: 20,
-    } as Omit<CustomBasemapSource, "id">, { thumb: `${host}/maps/thumb/${r.id}`, url: `${host}/maps/${r.id}`, date: when, approximate: date.approximate, dateSource: date.source, provider: TIMELINE_CATALOG_BY_ID[catalog].label }))
+    } as Omit<CustomBasemapSource, "id">, { thumb, url: `${host}/maps/${r.id}`, date: when, approximate: date.approximate, dateSource: date.source, provider: TIMELINE_CATALOG_BY_ID[catalog].label }))
   }
   return ticks
 }

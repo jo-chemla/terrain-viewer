@@ -6,7 +6,9 @@ import { useEffect, useState } from "react"
 import { useAtomValue } from "jotai"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { MapPin } from "lucide-react"
+import { Check, Copy, MapPin } from "lucide-react"
+import { pushToast } from "@/components/ui/toast"
+import { allmapsTileUrl } from "@/lib/tile-service-urls"
 import { sourceGsd, gsdText } from "@/lib/gsd"
 import { titilerEndpointAtom, useCogProtocolVsTitilerAtom } from "@/lib/settings-atoms"
 import { TITILER_CACHE_KEY } from "@/lib/titiler-health"
@@ -27,6 +29,30 @@ const LABELS: Record<string, string> = {
 // citation and doi are one "Cite" row of their own (SourceCite).
 const SKIP = new Set(["id", "citation", "doi"])
 const isUrl = (v: unknown) => typeof v === "string" && /^https?:\/\//.test(v)
+
+/** A URL to copy: read-only, selectable, with a copy button (the tile
+ *  service's rows look the same). */
+const CopyableUrl: React.FC<{ value: string; label: string }> = ({ value, label }) => {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      pushToast({ key: "clipboard", tone: "alert", title: "Could not copy to the clipboard", body: "The browser refused the write. Select the text and copy it by hand." })
+    }
+  }
+  return (
+    <div className="flex items-center gap-1 min-w-0">
+      <input readOnly value={value} title={value} onFocus={(e) => e.currentTarget.select()}
+        className="flex-1 min-w-0 h-6 rounded-md border border-border bg-muted/30 px-1.5 font-mono text-[11px] truncate cursor-text" />
+      <Tip content={copied ? "Copied" : "Copy"}><Button variant="ghost" size="sm" className="h-6 w-6 p-0 shrink-0 cursor-pointer" onClick={copy} aria-label={`Copy the ${label}`}>
+        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+      </Button></Tip>
+    </div>
+  )
+}
 
 // What the raster file says about itself, beyond the source record: its
 // size in pixels and its CRS (Jonathan, 2026-10-12: "under GSD, the raster
@@ -96,6 +122,11 @@ export const SourceMetadataRows: React.FC<{ source: Record<string, any>; classNa
   const gsd = sourceGsd(source)
   const own = useRasterInfo(given === undefined ? source : {})
   const raster = given === undefined ? own : given
+  // A georeferenced IIIF map (Allmaps): its url is a Georeference
+  // Annotation, and Allmaps' tile server serves the same map warped as XYZ
+  // (allmaps.xyz takes any annotation URL), the address QGIS or another
+  // viewer opens. Both copyable.
+  const annotation = source.type === "iiif" && isUrl(source.url) ? (source.url as string) : null
   return (
     <dl className={className ?? "grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs"}>
       {gsd && (
@@ -134,7 +165,25 @@ export const SourceMetadataRows: React.FC<{ source: Record<string, any>; classNa
           </dd>
         </div>
       )}
-      {keys.map((k) => {
+      {annotation && (
+        <>
+          <div className="contents">
+            <dt className="text-muted-foreground">Tile URL</dt>
+            <dd className="min-w-0 space-y-0.5">
+              <CopyableUrl value={allmapsTileUrl(annotation)} label="tile URL" />
+              <p className="text-[10px] text-muted-foreground break-words">Allmaps' tile server: the map warped and cached as 256 px XYZ tiles (what 3D views drape)</p>
+            </dd>
+          </div>
+          <div className="contents">
+            <dt className="text-muted-foreground">Annotation</dt>
+            <dd className="min-w-0 space-y-0.5">
+              <CopyableUrl value={annotation} label="annotation URL" />
+              <a href={`https://viewer.allmaps.org/?url=${encodeURIComponent(annotation)}`} target="_blank" rel="noopener noreferrer" className="text-[10px] underline">Open in the Allmaps viewer</a>
+            </dd>
+          </div>
+        </>
+      )}
+      {keys.filter((k) => !(annotation && k === "url")).map((k) => {
         const v = source[k]
         const text = Array.isArray(v) ? v.map((x) => (typeof x === "number" ? +x.toFixed(5) : x)).join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v)
         return (
