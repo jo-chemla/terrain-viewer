@@ -5,13 +5,13 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
-  joinWays, clipLineToBbox, mergeWaterways, chooseRiverLines, lineLengthM, resampleLine, resolveSpacingM,
+  joinWays, clipLineToBbox, mergeWaterways, fillNameGaps, chooseRiverLines, lineLengthM, resampleLine, resolveSpacingM,
   cleanProfile, runsUphill, sinuosity, estimateNeighbors, buildTrendGrid, sampleTrend, encodeLines, decodeLines,
-  lngToMercX, latToMercY, mercXToLng, mercYToLat, MERCATOR_HALF, REM_MAX_PTS, type LngLat, type Waterway, type TrendGrid,
+  lngToMercX, latToMercY, mercXToLng, mercYToLat, MERCATOR_HALF, REM_MAX_PTS, type LngLat, type Bbox, type Waterway, type TrendGrid,
 } from "./river-rem"
 import { riverRemKernel, buildRiverRemProtocolUrl } from "./river-rem-protocol"
 import { buildRemColorExpression, remStretchPosition, remStretchInverse } from "./river-rem-style"
-import { overpassQuery, parseOverpassWays } from "./overpass-rivers"
+import { overpassQuery, parseOverpassWays, boxAreaDeg2, boxFitsQuery } from "./overpass-rivers"
 import { pickSampleZoom } from "./river-rem-sample"
 import { terrariumToElevation } from "./elevation-encoding"
 
@@ -272,4 +272,37 @@ test("a long river is sampled at a lower zoom", () => {
   assert.equal(pickSampleZoom(short, source), 15)
   assert.ok(pickSampleZoom(long, source) < 15)
   assert.equal(pickSampleZoom(long, { ...source, minzoom: 14 }), 14)
+})
+
+test("unnamed ways that carry a river on take its name; tributaries and distributaries do not", () => {
+  const way = (id: number, name: string, coords: LngLat[]): Waterway => ({ id, name, kind: "river", coords })
+  // A gap of two unnamed ways, its upstream named way outside the answer.
+  const ways = [
+    way(2, "", [[0, 1], [0, 2]]),
+    way(3, "", [[0, 2], [0, 3]]),
+    way(4, "Red", [[0, 3], [0, 4]]),
+    way(7, "", [[0, 4], [0, 5]]),
+    // flows into the Red's way 4 where an unnamed piece of the Red also ends
+    way(5, "", [[1, 3], [0, 3]]),
+  ]
+  // (0, 3) has two ways ending: no continuation upstream from there.
+  assert.deepEqual(fillNameGaps(ways).map((w) => w.name), ["", "", "Red", "Red", ""])
+  // Without the tributary, the run upstream is the Red.
+  assert.deepEqual(fillNameGaps(ways.slice(0, 4)).map((w) => w.name), ["Red", "Red", "Red", "Red"])
+  const red = mergeWaterways(ways.slice(0, 4)).find((r) => r.name === "Red")!
+  assert.equal(red.lines.length, 1)
+  assert.equal(red.lines[0].length, 5)
+  // A river ending in another (unnamed) river's split node: two ways end there.
+  const mouth = [way(1, "Red", [[0, 0], [0, 1]]), way(2, "", [[1, 1], [0, 1]]), way(3, "", [[0, 1], [-1, 1]])]
+  assert.deepEqual(fillNameGaps(mouth).map((w) => w.name), ["Red", "", ""])
+})
+
+test("query size: equal-area degrees shrink toward the poles", () => {
+  assert.equal(boxAreaDeg2([0, -1, 2, 1]), 4)
+  // The Lena bookmark, zoomed out, on a 2560 x 1440 window: 19.5 plain deg².
+  const lena: Bbox = [121.97, 71.8, 132.77, 73.6]
+  assert.ok(boxAreaDeg2(lena) < 6.5)
+  assert.ok(boxFitsQuery(lena, "river"))
+  assert.ok(!boxFitsQuery(lena, "all"))
+  assert.ok(!boxFitsQuery([0, 0, 3, 3], "river"))
 })

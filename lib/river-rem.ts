@@ -132,12 +132,55 @@ export function clipLineToBbox(line: LngLat[], bbox: Bbox): LngLat[][] {
   return out.filter((l) => l.length >= 2 && lineLengthM(l) > 0)
 }
 
+/** Unnamed river ways that carry a named river on take its name. A way of
+ *  a long river sometimes lacks the name its neighbours carry: in
+ *  OpenStreetMap the Red River of the North through Grand Forks (way
+ *  133674585, 47.67 to 47.95°N) has only `waterway=river`, so "Named river"
+ *  found the reach downstream of the city alone and the trend carried its
+ *  240 m over the reach upstream, 3 to 4 m higher, printing it as high
+ *  ground. The way upstream of it, named, is often outside the searched box,
+ *  so the rule looks at one end: where a river of a name starts (no way of
+ *  that name ends there) and exactly one unnamed river way ends, and no other
+ *  way meets, that way is the same river, and so on upstream; likewise
+ *  downstream from where it ends. A tributary joins a river where one of its
+ *  ways ends and the next starts, a distributary leaves it beside another
+ *  way: neither is taken. At most 50 ways each way. */
+export function fillNameGaps(ways: Waterway[]): Waterway[] {
+  const starting = new Map<string, number[]>(), ending = new Map<string, number[]>()
+  const push = (map: Map<string, number[]>, key: string, i: number) => { const list = map.get(key); if (list) list.push(i); else map.set(key, [i]) }
+  const head = (w: Waterway) => nodeKey(w.coords[0]), tail = (w: Waterway) => nodeKey(w.coords[w.coords.length - 1])
+  ways.forEach((w, i) => { if (w.coords.length >= 2) { push(starting, head(w), i); push(ending, tail(w), i) } })
+  const given = new Map<number, string>()
+  const free = (i: number) => !ways[i].name && ways[i].kind === "river" && !given.has(i)
+  ways.forEach((w, i) => {
+    if (!w.name || w.coords.length < 2) return
+    // Upstream: at each step the node has this river starting alone and one
+    // unnamed river way ending alone.
+    let node = head(w), steps = 0
+    while (steps++ < 50) {
+      const ins = ending.get(node) ?? [], outs = starting.get(node) ?? []
+      if (outs.length !== 1 || ins.length !== 1 || !free(ins[0])) break
+      given.set(ins[0], w.name)
+      node = head(ways[ins[0]])
+    }
+    node = tail(w); steps = 0
+    while (steps++ < 50) {
+      const ins = ending.get(node) ?? [], outs = starting.get(node) ?? []
+      if (ins.length !== 1 || outs.length !== 1 || !free(outs[0])) break
+      given.set(outs[0], w.name)
+      node = tail(ways[outs[0]])
+    }
+  })
+  return given.size ? ways.map((w, i) => (given.has(i) ? { ...w, name: given.get(i)! } : w)) : ways
+}
+
 /** Ways grouped by name and joined into lines, longest river first. Unnamed
  *  ways are one river each (name ""), so "all waterways" can still draw them
- *  and the longest NAMED river is never an anonymous side channel. */
+ *  and the longest NAMED river is never an anonymous side channel. A gap of
+ *  unnamed ways inside a named river is that river (fillNameGaps). */
 export function mergeWaterways(ways: Waterway[], clip?: Bbox): River[] {
   const groups = new Map<string, Waterway[]>()
-  for (const way of ways) {
+  for (const way of fillNameGaps(ways)) {
     const key = way.name ? `n:${way.name}` : `u:${way.id}`
     const list = groups.get(key)
     if (list) list.push(way); else groups.set(key, [way])

@@ -30,9 +30,28 @@ export const OVERPASS_ENDPOINTS = [
 /** "river": waterway=river only. "all": rivers, streams and canals. */
 export type WaterwayKinds = "river" | "all"
 
-/** Largest box asked for, in square degrees: beyond it the answer is slow,
- *  large, and a REM of that extent means little. */
-export const OVERPASS_MAX_AREA_DEG2 = 4
+/** Largest box asked for, in equal-area square degrees (see boxAreaDeg2):
+ *  beyond it the answer is slow, large, and a REM of that extent means
+ *  little. What a query costs follows the ways it returns, so the ground
+ *  covered, not the degrees. Measured on QLever 2026-12-02: rivers only,
+ *  4.2 equal-area deg² in the Alps 5 MB in 9 s, 4 deg² in Louisiana 2 MB in
+ *  1 s, the Lena delta (5.8) 0.7 MB in 0.6 to 4.7 s; rivers, streams and
+ *  canals, 2.8 equal-area deg² in central France 29 MB in 10 s, so that
+ *  kind keeps the old cap. */
+export const OVERPASS_MAX_AREA_DEG2: Record<WaterwayKinds, number> = { river: 7, all: 4 }
+
+/** A box's area in equal-area square degrees: degrees of longitude times
+ *  degrees of latitude, times the cosine of its middle latitude, so a square
+ *  degree near the poles (the Lena delta, 72.7°N: 0.30) counts for the
+ *  ground it covers. At the equator it is the plain area. */
+export function boxAreaDeg2(bbox: Bbox): number {
+  const [w, s, e, n] = bbox
+  const mid = ((s + n) / 2) * (Math.PI / 180)
+  return Math.max(0, e - w) * Math.max(0, n - s) * Math.max(0.05, Math.cos(mid))
+}
+
+/** Whether a box is small enough to be asked for. */
+export const boxFitsQuery = (bbox: Bbox, kinds: WaterwayKinds) => boxAreaDeg2(bbox) <= OVERPASS_MAX_AREA_DEG2[kinds]
 
 export class OverpassError extends Error {
   constructor(public kind: "busy" | "timeout" | "network" | "too-large", message: string) { super(message) }
@@ -253,8 +272,7 @@ function askServers(servers: WaterwayServer[], { signal, hedgeMs = 8000, timeout
 /** The waterways crossing a box. Answers are kept per box and kinds; a
  *  failure (or a cancelled request) is not kept, so Retry asks again. */
 export function fetchWaterways(bbox: Bbox, kinds: WaterwayKinds, options: FetchWaterwaysOptions = {}): Promise<Waterway[]> {
-  const area = (bbox[2] - bbox[0]) * (bbox[3] - bbox[1])
-  if (area > OVERPASS_MAX_AREA_DEG2) return Promise.reject(new OverpassError("too-large", "Zoom in to look for rivers"))
+  if (!boxFitsQuery(bbox, kinds)) return Promise.reject(new OverpassError("too-large", "Zoom in to look for rivers"))
   const key = cacheKey(bbox, kinds)
   const hit = cache.get(key)
   if (hit) return hit

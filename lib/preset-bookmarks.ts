@@ -141,13 +141,16 @@ export const PRESET_BOOKMARKS: PresetBookmark[] = [
     // used ("all"): a delta has no one river, and the main one alone leaves the
     // other arms colored as high ground. The delta stands a few metres above
     // the water, so the range is 0 to 8 m. Rem-glacier is his palette, by eye.
+    // Zoomed out 0.3 on 2026-12-02 (from 7.68) once the river search counted
+    // ground area rather than plain degrees (lib/overpass-rivers.ts): the view
+    // now fills a 2560 x 1440 window.
     id: "preset-lena-delta-rem",
     name: "Lena River Delta, Siberia — River REM after Dan Coe",
     ts: 0,
     thumb: "/bookmark-thumbs/lena-delta-rem.jpg",
     credit: { label: "After Dan Coe, Lena River Delta", href: "https://dancoecarto.com/lena-river-delta" },
     search: presetSearch({
-      appMode: "rem", viewMode: "2d", zoom: 7.68, lat: 72.7341, lng: 127.3735, pitch: 0,
+      appMode: "rem", viewMode: "2d", zoom: 7.38, lat: 72.7341, lng: 127.3735, pitch: 0,
       remRiver: "all", remMax: 8, remColorRamp: "rem-glacier", showHillshade: false,
     }),
   },
