@@ -6,7 +6,7 @@ import { createPortal } from "react-dom"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { Moon, Sun, Settings, ExternalLink, Trash2, ChevronDown, ChevronsDownUp, ChevronsUpDown, Sparkles, Compass, BookOpen, RotateCcw } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import ReactMarkdown from "react-markdown"
+import ReactMarkdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
@@ -66,20 +66,20 @@ const VISUALIZATION_MODES_DESCRIPTION_MARKDOWN = stripFrontmatter(vizModesDescri
 // Renders each shortcut as a plain stacked row (no bullet marker) with every
 // backtick-code key styled as a keycap — matches the look every key already
 // had before this content moved into shared markdown.
-const KEYBOARD_SHORTCUTS_MARKDOWN_COMPONENTS = {
-  ul: ({ children }: any) => <div className="space-y-1.5 text-xs text-muted-foreground">{children}</div>,
-  li: ({ children }: any) => <div>{children}</div>,
-  code: ({ children }: any) => <kbd className="px-1.5 py-0.5 rounded border bg-muted font-mono text-foreground">{children}</kbd>,
+const KEYBOARD_SHORTCUTS_MARKDOWN_COMPONENTS: Components = {
+  ul: ({ children }) => <div className="space-y-1.5 text-xs text-muted-foreground">{children}</div>,
+  li: ({ children }) => <div>{children}</div>,
+  code: ({ children }) => <kbd className="px-1.5 py-0.5 rounded border bg-muted font-mono text-foreground">{children}</kbd>,
   // The shared file groups shortcuts under ### headings and carries the odd
   // connecting sentence — render both at modal scale rather than the
   // browser-default heading/paragraph sizes.
-  h3: ({ children }: any) => <p className="pt-2 text-xs font-semibold text-foreground">{children}</p>,
-  p: ({ children }: any) => <p className="text-xs text-muted-foreground">{children}</p>,
+  h3: ({ children }) => <p className="pt-2 text-xs font-semibold text-foreground">{children}</p>,
+  p: ({ children }) => <p className="text-xs text-muted-foreground">{children}</p>,
   // Docs-root-relative links (e.g. /features/tools) point at the co-deployed
   // docs site — prefix with "docs" and keep it relative so it resolves under
   // whatever domain/subpath the app is served from (same reasoning as the
   // BookOpen "Open Documentation" button below).
-  a: ({ href, children }: any) => (
+  a: ({ href, children }) => (
     <a
       href={typeof href === "string" && href.startsWith("/") ? `docs${href}` : href}
       target="_blank"
@@ -96,10 +96,10 @@ const KEYBOARD_SHORTCUTS_MARKDOWN_COMPONENTS = {
 // fits documents that are a flat one-link-per-bullet list (Resources), not
 // credits.mdx's multi-link bullets (Codetard, Mike Jenkin) — those need
 // CREDITS_MARKDOWN_COMPONENTS's plain inline-link treatment instead.
-const RESOURCE_LINKS_MARKDOWN_COMPONENTS = {
-  ul: ({ children }: any) => <div className="space-y-2 text-sm">{children}</div>,
-  li: ({ children }: any) => <>{children}</>,
-  a: ({ href, children }: any) => (
+const RESOURCE_LINKS_MARKDOWN_COMPONENTS: Components = {
+  ul: ({ children }) => <div className="space-y-2 text-sm">{children}</div>,
+  li: ({ children }) => <>{children}</>,
+  a: ({ href, children }) => (
     <a href={href} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between p-2 rounded hover:bg-muted cursor-pointer">
       <span>{children}</span><ExternalLink className="h-4 w-4 ml-auto shrink-0" />
     </a>
@@ -109,10 +109,10 @@ const RESOURCE_LINKS_MARKDOWN_COMPONENTS = {
 // footer-section.tsx's "Made by / Also see / Inspired by" credits — plain
 // underlined inline links (a bullet can hold several) instead of the
 // one-icon-per-row treatment above.
-export const CREDITS_MARKDOWN_COMPONENTS = {
-  h3: ({ children }: any) => <p className="pt-1">{children}:</p>,
-  ul: ({ children }: any) => <ul className="list-disc pl-6 space-y-0.5">{children}</ul>,
-  a: ({ href, children }: any) => /^https:\/\/github\.com\/iconem\/terrain-viewer\/?$/i.test(href ?? "")
+export const CREDITS_MARKDOWN_COMPONENTS: Components = {
+  h3: ({ children }) => <p className="pt-1">{children}:</p>,
+  ul: ({ children }) => <ul className="list-disc pl-6 space-y-0.5">{children}</ul>,
+  a: ({ href, children }) => /^https:\/\/github\.com\/iconem\/terrain-viewer\/?$/i.test(href ?? "")
     // The app's own repo ("see repo"): underlined, with the GitHub mark after it.
     ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline cursor-pointer">{children}<GitHubMark className="h-3 w-3 shrink-0" /></a>
     : <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline cursor-pointer">{children}</a>,
@@ -129,14 +129,14 @@ const GitHubMark: React.FC<{ className?: string }> = ({ className }) => (
 // look (uppercase-tracking-wide mini group headers, bold term + muted
 // definition rows) closely enough that this markdown source is a drop-in
 // replacement, not just a same-wording approximation.
-const VIZ_MODES_DESCRIPTION_MARKDOWN_COMPONENTS = {
-  h3: ({ children }: any) => <div className="pt-2 text-xs font-semibold text-foreground">{children}</div>,
-  h4: ({ children }: any) => <div className="pt-2 text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">{children}</div>,
-  p: ({ children }: any) => <p className="text-xs text-muted-foreground">{children}</p>,
-  ul: ({ children }: any) => <ul className="list-disc pl-5 space-y-1.5 text-xs text-muted-foreground">{children}</ul>,
-  em: ({ children }: any) => <em className="italic">{children}</em>,
-  code: ({ children }: any) => <code className="bg-muted px-1 rounded text-xs">{children}</code>,
-  strong: ({ children }: any) => <strong className="font-semibold text-foreground">{children}</strong>,
+const VIZ_MODES_DESCRIPTION_MARKDOWN_COMPONENTS: Components = {
+  h3: ({ children }) => <div className="pt-2 text-xs font-semibold text-foreground">{children}</div>,
+  h4: ({ children }) => <div className="pt-2 text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">{children}</div>,
+  p: ({ children }) => <p className="text-xs text-muted-foreground">{children}</p>,
+  ul: ({ children }) => <ul className="list-disc pl-5 space-y-1.5 text-xs text-muted-foreground">{children}</ul>,
+  em: ({ children }) => <em className="italic">{children}</em>,
+  code: ({ children }) => <code className="bg-muted px-1 rounded text-xs">{children}</code>,
+  strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
 }
 
 // Built once at module scope (sortedThemes never changes at runtime) — the
@@ -264,20 +264,20 @@ const ChangelogTable: React.FC<{ node?: any }> = ({ node }) => {
 }
 
 
-function changelogMarkdownComponents(onImageClick: (src: string, alt?: string) => void) {
+function changelogMarkdownComponents(onImageClick: (src: string, alt?: string) => void): Components {
   return {
     table: ChangelogTable,
-    ul: ({ children }: any) => <ul className="list-disc pl-4 space-y-1.5 text-sm text-muted-foreground">{children}</ul>,
-    strong: ({ children }: any) => <strong className="font-semibold text-foreground">{children}</strong>,
-    code: ({ children }: any) => <code className="bg-muted px-1 rounded text-xs">{children}</code>,
-    a: ({ href, children }: any) => <a href={href} target="_blank" rel="noopener noreferrer" className="underline">{children}</a>,
-    img: ({ src, alt }: any) => (
+    ul: ({ children }) => <ul className="list-disc pl-4 space-y-1.5 text-sm text-muted-foreground">{children}</ul>,
+    strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
+    code: ({ children }) => <code className="bg-muted px-1 rounded text-xs">{children}</code>,
+    a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="underline">{children}</a>,
+    img: ({ src, alt }) => (
       <img
         src={src}
         alt={alt}
         className="rounded border max-w-full my-2 cursor-zoom-in hover:opacity-90 transition-opacity"
         onError={fallbackToOnline}
-        onClick={() => onImageClick(src, alt)}
+        onClick={() => { if (src) onImageClick(src, alt) }}
       />
     ),
   }
@@ -1198,7 +1198,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   <PasswordInput
                     id="mapbox-key"
                     value={mapboxKey}
-                    onChange={(e: any) => setMapboxKey(e.target.value)}
+                    onChange={(e) => setMapboxKey(e.target.value)}
                     className="cursor-text"
                   />
                 </div>
@@ -1213,7 +1213,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   <PasswordInput
                     id="maptiler-key"
                     value={maptilerKey}
-                    onChange={(e: any) => setMaptilerKey(e.target.value)}
+                    onChange={(e) => setMaptilerKey(e.target.value)}
                     className="cursor-text"
                   />
                 </div>
@@ -1224,7 +1224,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   <PasswordInput
                     id="here-key"
                     value={hereKey}
-                    onChange={(e: any) => setHereKey(e.target.value)}
+                    onChange={(e) => setHereKey(e.target.value)}
                     className="cursor-text"
                   />
                   <p className="text-xs text-muted-foreground">
@@ -1237,7 +1237,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   <PasswordInput
                     id="protomaps-key"
                     value={protomapsKey}
-                    onChange={(e: any) => setProtomapsKey(e.target.value)}
+                    onChange={(e) => setProtomapsKey(e.target.value)}
                     className="cursor-text"
                   />
                   <p className="text-xs text-muted-foreground">
@@ -1252,7 +1252,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   <PasswordInput
                     id="cesium-ion-key"
                     value={cesiumIonKey}
-                    onChange={(e: any) => setCesiumIonKey(e.target.value)}
+                    onChange={(e) => setCesiumIonKey(e.target.value)}
                     className="cursor-text"
                   />
                   <p className="text-xs text-muted-foreground">
@@ -1267,7 +1267,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   <PasswordInput
                     id="sh-instance-id"
                     value={shInstanceId}
-                    onChange={(e: any) => setShInstanceId(e.target.value)}
+                    onChange={(e) => setShInstanceId(e.target.value)}
                     className="cursor-text"
                   />
                   <p className="text-xs text-muted-foreground">
@@ -1283,7 +1283,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   <PasswordInput
                     id="planet-key"
                     value={planetKey}
-                    onChange={(e: any) => setPlanetKey(e.target.value)}
+                    onChange={(e) => setPlanetKey(e.target.value)}
                     className="cursor-text"
                   />
                   <p className="text-xs text-muted-foreground">
@@ -1296,7 +1296,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   <PasswordInput
                     id="planet-access-token"
                     value={planetAccessToken}
-                    onChange={(e: any) => setPlanetAccessToken(e.target.value)}
+                    onChange={(e) => setPlanetAccessToken(e.target.value)}
                     className="cursor-text"
                   />
                   <p className="text-xs text-muted-foreground">
@@ -1311,7 +1311,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   <PasswordInput
                     id="google-key"
                     value={googleKey}
-                    onChange={(e: any) => setGoogleKey(e.target.value)}
+                    onChange={(e) => setGoogleKey(e.target.value)}
                     className="cursor-text"
                   />
                   <p className="text-xs text-muted-foreground">

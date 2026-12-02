@@ -186,7 +186,7 @@ export const MobileSlider = MobileSliderInner as <Value extends number | readonl
 
 // ─── PasswordInput ────────────────────────────────────────────────────────────
 
-export const PasswordInput = forwardRef<HTMLInputElement, any>(({ className, ...props }, ref) => {
+export const PasswordInput = forwardRef<HTMLInputElement, React.ComponentProps<"input">>(({ className, ...props }, ref) => {
   const [showPassword, setShowPassword] = useState(false)
 
   return (
