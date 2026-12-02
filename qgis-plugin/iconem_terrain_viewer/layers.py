@@ -141,6 +141,12 @@ class LayerStack:
     def __init__(self, project=None):
         self.project = project or QgsProject.instance()
         self.ranks = {}
+        # The ids this stack removes itself (an address rewrite that changes
+        # the layer's kind, a form unchecked): the panel shares the set, so
+        # none of them reads as a layer removed by hand (which unchecks its
+        # form; 0.12.8: switching back from the Python backend unticked the
+        # vector forms, whose memory layers make way for vector tiles).
+        self.removing = set()
         # Called before a layer joins the project (the panel keeps the
         # canvas where it is, keep_extent).
         self.before_insert = None
@@ -291,6 +297,7 @@ class LayerStack:
         Returns the ids removed."""
         ids = [layer.id() for layer in self.find_all(key)]
         if ids:
+            self.removing.update(ids)
             self.project.removeMapLayers(ids)
         if prune:
             self.prune()

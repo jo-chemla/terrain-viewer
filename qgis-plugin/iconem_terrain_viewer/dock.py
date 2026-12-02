@@ -48,7 +48,8 @@ from .settings_ui import (
     LIGHT_KEYS, LIGHT_DEFAULT, LIGHT_MODES, slider_range, symmetric_pairs, is_ramp_key, is_matcap_key, is_color_key,
     clean_enum,
 )
-from .widgets import SliderSpin, LightPad, IconCombo, FoldSection, RadioRow, CompactOpacity, ModeSwitch, WarningBanner, hand, hand_title
+from .widgets import (SliderSpin, LightPad, IconCombo, FoldSection, RadioRow, CompactOpacity, ModeSwitch, WarningBanner, hand,
+                      hand_title, filterable)
 from . import solar
 from .historical_ui import HistoricalPanel
 from . import buildings_ui
@@ -155,6 +156,37 @@ def _theme_icon(*names):
     return None
 
 
+def combo_value(combo):
+    """An editable combo's value: the item's data when the text is the
+    item's, else what was typed (an id, a name, an address), looked up by
+    data then by text."""
+    text = combo.currentText().strip()
+    i = combo.currentIndex()
+    if i >= 0 and combo.itemText(i) == text:
+        return combo.itemData(i) or text
+    if not text:
+        return None
+    j = combo.findData(text)
+    if j < 0:
+        j = combo.findText(text)
+    return combo.itemData(j) if j >= 0 else text
+
+
+def pick_value(combo, value):
+    """An editable combo set to `value`: its item, or the text as typed."""
+    value = "" if value is None else str(value)
+    combo.blockSignals(True)
+    try:
+        i = combo.findData(value) if value else -1
+        if i >= 0:
+            combo.setCurrentIndex(i)
+        else:
+            combo.setCurrentIndex(0 if value == "" and combo.count() and combo.itemData(0) == "" else -1)
+            combo.setEditText(value)
+    finally:
+        combo.blockSignals(False)
+
+
 class SettingWidget:
     """One setting: a widget chosen by its type and name (a slider with its
     number box, a ramp or matcap select with previews, a color button),
@@ -172,6 +204,19 @@ class SettingWidget:
             w.setChecked(bool(d))
             w.toggled.connect(on_change)
             self.get, self.set = w.isChecked, lambda v: w.setChecked(str(v).lower() in ("1", "true", "yes"))
+        elif key == "ndsmSubtrahend":
+            # 0.12.8: the source list of the panel's Source row (its groups,
+            # greyed entries and notes), filtered by typing; a typed id or
+            # address is kept as typed.
+            w = QComboBox()
+            filterable(w, "Type to filter, or a source id")
+            w.setToolTip("The source subtracted from the terrain source: pick one of the list (type to filter) or "
+                         "type an id or address")
+            dock.copy_sources(w, d or "")
+            w.currentIndexChanged.connect(lambda _i: on_change())
+            w.lineEdit().editingFinished.connect(on_change)
+            dock.subtrahend_combos.append(w)
+            self.get, self.set = (lambda: combo_value(w) or ""), (lambda v: pick_value(w, v))
         elif is_ramp_key(key):
             w = IconCombo(dock.ramp_items(), d)
             w.currentIndexChanged.connect(on_change)
@@ -475,6 +520,7 @@ class ModeRow:
         # (a Library source, an address, a polygon layer of the project).
         self.buildings = None
         self._buildings_said = None
+        self._ndsm_said = None
         if mode["id"] == "buildingShadows":
             self.buildings = buildings_ui.BuildingsFrom(dock, self.changed)
             form.addRow("Buildings from", self.buildings)
@@ -581,6 +627,8 @@ class ModeRow:
     def urls(self):
         base, common = self.dock.service_url(), self.dock.common_params(self.mode["id"])
         values = self.values()
+        if values.get("ndsmSubtrahend"):  # a QGIS layer or a file, registered with the service as the source is
+            values["ndsmSubtrahend"] = self.dock.service_source(values["ndsmSubtrahend"])
         if self.buildings is not None:
             common = {k: v for k, v in common.items() if k not in buildings_ui.PARAMS}
             if self.row.on("colour"):
@@ -660,6 +708,20 @@ class ModeRow:
             self.say_buildings(why)
             if bkey:
                 opts["buildings"] = bkey
+        if py == "ndsm":
+            # The subtrahend is a source id of the panel's list: live/'s id
+            # of it (registered as the source picked is). None drawn without
+            # one, as the tile service draws nothing (direct.mjs).
+            sub = str(values.get("ndsmSubtrahend") or "").strip()
+            sub_sid = dock.python_source_of(sub, quiet=True) if sub else None
+            if sub_sid is None:
+                if sub and self._ndsm_said != sub:
+                    dock.warn(f"nDSM: the Python backend cannot read the subtrahend {sub}: pick another, or a tile server")
+                self._ndsm_said = sub
+                for key in keys.values():
+                    dock.remove_layers(key)
+                return
+            opts["subtrahend"] = sub_sid
         if py == "elevation" and values.get("hypsoAutoRange") in (True, "true"):
             # The range follows the view (the app's hypsoAutoRange): its 2nd
             # to 98th percentile; otherwise the ramp settings as the service.
@@ -939,14 +1001,27 @@ class TerrainViewerDock(QDockWidget):
         self.vector_timer.setSingleShot(True)
         self.vector_timer.setInterval(400)
         self.vector_timer.timeout.connect(self.refresh_vectors)
+        self.overlay_list_timer = QTimer(self)
+        self.overlay_list_timer.setSingleShot(True)
+        self.overlay_list_timer.setInterval(0)
+        self.overlay_list_timer.timeout.connect(self.refresh_overlay_list)
         if canvas is not None:
             canvas.extentsChanged.connect(self.extent_changed)
         # Layers this panel removes itself; any other removal (by hand in the
-        # layer tree, a new project) unchecks the form it drew.
-        self.removing = set()
+        # layer tree, a new project) unchecks the form it drew. The stack's
+        # own set: its removals are the panel's.
+        self.removing = self.stack.removing
+        self.subtrahend_combos = []  # the nDSM's subtrahend selects, refilled with the source list
         QgsProject.instance().layersWillBeRemoved.connect(self.layers_removed)
         QgsProject.instance().layersAdded.connect(self.refresh_layer_sources)
         QgsProject.instance().layersRemoved.connect(self.refresh_layer_sources)
+        self._tree_root = QgsProject.instance().layerTreeRoot()
+        # The Vector library's list follows the layer tree: an entry added,
+        # removed or hidden there, or here.
+        self._tree_signals = (self._tree_root.visibilityChanged, self._tree_root.addedChildren,
+                              self._tree_root.removedChildren)
+        for signal in self._tree_signals:
+            signal.connect(self._overlay_list_later)
         self.install_task = None
 
         s = QgsSettings()
@@ -1057,12 +1132,18 @@ class TerrainViewerDock(QDockWidget):
         src = QHBoxLayout()
         src.addWidget(QLabel("Source"))
         self.source = QComboBox()
-        self.source.setEditable(True)
         self.source.setMinimumWidth(60)
         self.source.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.source.setMinimumContentsLength(10)
-        self.source.setToolTip("An id from the service's /terrain-sources, or the address of Terrarium tiles, a COG or a VRT")
-        self.source.currentTextChanged.connect(lambda _t: self.source_changed())
+        self.source.setToolTip("Pick a source, or type to filter the list (any part of a name). A text that is no item "
+                               "is taken as typed on Enter: an id from the service's /terrain-sources, or the address "
+                               "of Terrarium tiles, a COG or a VRT")
+        # 0.12.8: typing filters the list; the source changes when an item
+        # is picked or the typing ends (Enter, focus out), not at each key.
+        filterable(self.source, "Type to filter, or an id or address")
+        self._applied_source = None
+        self.source.currentIndexChanged.connect(lambda _i: self._source_maybe_changed())
+        self.source.lineEdit().editingFinished.connect(self._source_typed)
         src.addWidget(self.source, 1)
         self.zoom_btn = QToolButton()
         icon = _theme_icon("/mActionZoomToLayer.svg", "/mActionZoomFullExtent.svg")
@@ -1200,6 +1281,15 @@ class TerrainViewerDock(QDockWidget):
         orow.addWidget(self.overlay_pick, 1)
         orow.addWidget(self.overlay_add)
         self.overlays_section.body_layout.addLayout(orow)
+        # 0.12.8: the entries added, each a checkbox that shows or hides its
+        # layers in the layer tree (the layers stay in the project) and a
+        # button that removes them; kept in step with the layer tree.
+        self.overlay_list = QVBoxLayout()
+        self.overlay_list.setContentsMargins(0, 2, 0, 0)
+        self.overlay_list.setSpacing(0)
+        self.overlays_section.body_layout.addLayout(self.overlay_list)
+        self.overlay_rows = {}
+        self._overlay_list_later()  # a project that has some already
         outer.addWidget(self.overlays_section)
 
         # -- the light, shared by the shaded modes ----------------------------
@@ -1721,7 +1811,12 @@ class TerrainViewerDock(QDockWidget):
         warning) when live/ cannot read it: the Python backend then draws
         nothing, never another source in its place (0.8.0 drew Mapterhorn,
         so a COG it refused showed the whole world's hillshade)."""
-        src = self.current_source() or "mapterhorn"
+        return self.python_source_of(self.current_source() or "mapterhorn")
+
+    def python_source_of(self, src, quiet=False):
+        """live/'s id of any source (the source picked, the nDSM's
+        subtrahend), registered; None (and one warning unless quiet) when
+        live/ cannot read it."""
         keys = self.key_values()
         cache_key = (src, tuple(sorted(keys.items())))
         if cache_key not in self._py_sources:
@@ -1733,7 +1828,7 @@ class TerrainViewerDock(QDockWidget):
             if listed is not None and listed.get("type") in ("cog", "vrt", "wms-raw") and not listed.get("address"):
                 sources = snap
             sid, why = pyb.source_spec(src, sources, keys)
-            if sid is None:
+            if sid is None and not quiet:
                 self.warn(f"{why}. The Python backend draws nothing from it: pick another source, or a tile server.")
             self._py_sources[cache_key] = sid
         return self._py_sources[cache_key]
@@ -1898,6 +1993,7 @@ class TerrainViewerDock(QDockWidget):
         self.source.setCurrentIndex(i)
         if quiet:
             self.source.blockSignals(False)
+            self._applied_source = self.current_source()
         self.refresh_raw_button()
 
     SOURCE_GROUPS = ("QGIS elevation layers", "Worldwide defaults", "Terrain library")
@@ -1994,6 +2090,38 @@ class TerrainViewerDock(QDockWidget):
         self.source.blockSignals(False)
         self.set_source(current or "mapterhorn", quiet=True)
         self.update_source_banner()
+        for combo in list(self.subtrahend_combos):
+            try:
+                self.copy_sources(combo, combo_value(combo) or "")
+            except RuntimeError:  # deleted with its row (a rebuild)
+                self.subtrahend_combos.remove(combo)
+
+    def copy_sources(self, combo, value=""):
+        """The Source row's list copied into another select (the nDSM's
+        subtrahend): its groups as titles, its greyed entries with their
+        notes, a "none" item first; `value` picked again."""
+        combo.blockSignals(True)
+        try:
+            combo.clear()
+            combo.addItem("(none)", "")
+            src_model, model = self.source.model(), combo.model()
+            for i in range(self.source.count()):
+                data = self.source.itemData(i)
+                text = self.source.itemText(i)
+                if not text and data is None:
+                    combo.insertSeparator(combo.count())
+                    continue
+                combo.addItem(text, data)
+                j = combo.count() - 1
+                for role in (Qt.ItemDataRole.ForegroundRole, Qt.ItemDataRole.ToolTipRole, Qt.ItemDataRole.FontRole):
+                    v = self.source.itemData(i, role)
+                    if v is not None:
+                        combo.setItemData(j, v, role)
+                if hasattr(src_model, "item") and hasattr(model, "item"):
+                    model.item(j).setFlags(src_model.item(i).flags())
+        finally:
+            combo.blockSignals(False)
+        pick_value(combo, value)
 
     def packaged_switch_label(self):
         """(text, tooltip, enabled) of a "switch to the packaged tile server"
@@ -2161,7 +2289,36 @@ class TerrainViewerDock(QDockWidget):
         root.removeChildNode(raw)
         return True
 
+    def _source_typed(self):
+        """The typing in the source box ended (Enter, focus out). A text that
+        is an item's, or an id of the list, picks it; a filter that leaves
+        one item picks that one; an address (it has a / or a .) is taken as
+        typed; any other text (a filter left half typed) goes back to the
+        source picked before."""
+        text = self.source.currentText().strip()
+        if text and self.source.findText(text) < 0 and self.source.findData(text) < 0 and not any(c in text for c in "/."):
+            low = text.lower()
+            model = self.source.model()
+            hits = [i for i in range(self.source.count())
+                    if low in self.source.itemText(i).lower() and self.source.itemData(i)
+                    and model.flags(model.index(i, 0)) & Qt.ItemFlag.ItemIsSelectable]
+            if len(hits) == 1:
+                self.source.setCurrentIndex(hits[0])
+                self.source.setEditText(self.source.itemText(hits[0]))
+            else:
+                i = self.source.findData(self._applied_source) if self._applied_source else -1
+                self.source.setEditText(self.source.itemText(i) if i >= 0 else (self._applied_source or ""))
+        elif text and self.source.findText(text) < 0 and self.source.findData(text) >= 0:
+            self.source.setCurrentIndex(self.source.findData(text))
+        self._source_maybe_changed()
+
+    def _source_maybe_changed(self):
+        cur = self.current_source()
+        if cur != self._applied_source:
+            self.source_changed()
+
     def source_changed(self):
+        self._applied_source = self.current_source()
         self.refresh_raw_button()
         self.update_source_banner()
         self._py_sources.clear()
@@ -2438,6 +2595,7 @@ class TerrainViewerDock(QDockWidget):
         for signal, slot in ((QgsProject.instance().layersWillBeRemoved, self.layers_removed),
                              (QgsProject.instance().layersAdded, self.refresh_layer_sources),
                              (QgsProject.instance().layersRemoved, self.refresh_layer_sources),
+                             *((sig, self._overlay_list_later) for sig in self._tree_signals),
                              (QgsProject.instance().cleared, self._project_cleared),
                              (QgsProject.instance().readProject, self._project_read)):
             try:
@@ -2457,7 +2615,7 @@ class TerrainViewerDock(QDockWidget):
         # Nothing started after this: a prefetch or the view's lines begun
         # while QGIS quits leaves a thread working as it goes.
         for t in (self.health_timer, self.timer, self.light_timer, self.light_guard, self.prefetch_timer,
-                  self.vector_timer, self.sun_timer):
+                  self.vector_timer, self.sun_timer, self.overlay_list_timer):
             t.stop()
         self.pending.clear()
         # Nothing answers after this either (2026-12-01): a request still out
@@ -2847,6 +3005,85 @@ class TerrainViewerDock(QDockWidget):
                                 f"\"{vector_library.GROUP}\"" + (f", drawn from zoom {z} on" if z else "")
                                 + f". {entry.get('shortAttribution') or entry.get('attribution') or ''}")
         return layers
+
+    def overlay_layers(self):
+        """The Vector library's layers in the project, by entry id, in the
+        layer tree's order."""
+        out = {}
+        project = QgsProject.instance()
+        for node in project.layerTreeRoot().findLayers():
+            layer = node.layer()
+            eid = layer.customProperty(vector_library.PROP) if layer is not None else None
+            if eid:
+                out.setdefault(eid, []).append(node)
+        return out
+
+    def _overlay_list_later(self, *_):
+        self.overlay_list_timer.start()
+
+    def refresh_overlay_list(self, *_):
+        """The list under the Vector library's picker: one row per entry in
+        the project, its box ticked while its layers are visible."""
+        lay = getattr(self, "overlay_list", None)
+        if lay is None:
+            return
+        try:
+            nodes = self.overlay_layers()
+        except RuntimeError:  # the project is going away
+            return
+        names = {e["id"]: vector_library.label(e) for e in vector_library.entries()}
+        for eid in [k for k in self.overlay_rows if k not in nodes]:
+            w = self.overlay_rows.pop(eid)
+            lay.removeWidget(w)
+            w.deleteLater()
+        for i, (eid, ns) in enumerate(nodes.items()):
+            row = self.overlay_rows.get(eid)
+            if row is None:
+                row = QWidget()
+                h = QHBoxLayout(row)
+                h.setContentsMargins(0, 0, 0, 0)
+                row.check = QCheckBox(names.get(eid) or ns[0].layer().name())
+                row.check.setMinimumWidth(40)
+                row.check.setToolTip("Shown on the map (unticked: hidden, the layers stay in the project)")
+                row.check.toggled.connect(lambda on, eid=eid: self.set_overlay_visible(eid, on))
+                hand(row.check)
+                rm = QToolButton()
+                rm.setText("✕")
+                rm.setAutoRaise(True)
+                rm.setToolTip("Remove its layers from the project")
+                rm.clicked.connect(lambda _c=False, eid=eid: self.remove_overlay(eid))
+                hand(rm)
+                h.addWidget(row.check, 1)
+                h.addWidget(rm)
+                self.overlay_rows[eid] = row
+            if lay.indexOf(row) != i:
+                lay.removeWidget(row)
+                lay.insertWidget(i, row)
+            row.check.blockSignals(True)
+            row.check.setChecked(any(n.isVisible() for n in ns))
+            row.check.blockSignals(False)
+
+    def set_overlay_visible(self, entry_id, on):
+        """An entry's layers shown (their groups too) or hidden, in the
+        layer tree; nothing removed."""
+        for node in self.overlay_layers().get(entry_id, []):
+            node.setItemVisibilityChecked(on)
+            if on:
+                parent = node.parent()
+                while parent is not None and hasattr(parent, "setItemVisibilityChecked"):
+                    parent.setItemVisibilityChecked(True)
+                    parent = parent.parent()
+
+    def remove_overlay(self, entry_id):
+        """An entry's layers removed from the project (and its group, left
+        empty)."""
+        project = QgsProject.instance()
+        ids = [n.layerId() for n in self.overlay_layers().get(entry_id, [])]
+        project.removeMapLayers(ids)
+        root = project.layerTreeRoot()
+        group = root.findGroup(vector_library.GROUP)
+        if group is not None and not group.children():
+            root.removeChildNode(group)
 
     def load_setup(self, path=None):
         """A setup.json (or its folder) read back into the panel. Returns

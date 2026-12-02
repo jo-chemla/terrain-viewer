@@ -41,7 +41,7 @@ CURVATURE_ENCODE_SCALE = 1000.0
 # service's mode id: (ramp, custom stops, discrete, min, max, invert, shift)
 # and their defaults (docs/src/generated/url-params.json).
 _DERIVED = ("slope", "aspect", "tri", "curvature", "tpi", "lrm", "roughness", "shapeIndex", "blobness", "eigenRatio",
-            "orientation", "svf", "openness", "localDominance")
+            "orientation", "svf", "openness", "localDominance", "ndsm")
 DEFAULTS = {
     "colorRelief": {"colorRamp": "mby", "customHypsoMinMax": False, "minElevation": 0.0, "maxElevation": 8100.0,
                     "invertColorRamp": False},
@@ -62,6 +62,8 @@ DEFAULTS = {
     "openness": {"opennessColorRamp": "openness-default", "opennessMin": -15.0, "opennessMax": 15.0},
     "localDominance": {"localDominanceColorRamp": "local-dominance-default", "localDominanceMin": -5.0,
                        "localDominanceMax": 15.0},
+    # lib/ndsm-mode.ts NDSM_DEFAULT_LOOK: blue lower, red higher, 0 clear.
+    "ndsm": {"ndsmColorRamp": "diverging-blue-transparent-red", "ndsmMin": -25.0, "ndsmMax": 25.0},
 }
 for _m in _DERIVED:
     DEFAULTS[_m].setdefault(f"{_m}InvertColorRamp", False)
@@ -314,7 +316,8 @@ def wire_of(service_mode, curvature_mode="combined"):
         return a, 0.0, "terrarium"
     return {"shapeIndex": (1 / 1000, 0.0, "terrarium"), "blobness": (0.01, 0.0, "terrarium"),
             "eigenRatio": (0.01, 0.0, "terrarium"), "svf": (0.01, 0.0, "terrarium"),
-            "openness": (1.0, 90.0, "terrarium"), "slope": (1.0, 0.0, "mapbox")}.get(service_mode, (1.0, 0.0, "terrarium"))
+            "openness": (1.0, 90.0, "terrarium"), "slope": (1.0, 0.0, "mapbox"),
+            "ndsm": (1.0, 0.0, "mapbox")}.get(service_mode, (1.0, 0.0, "terrarium"))
 
 
 def to_wire(v, service_mode, curvature_mode="combined", quantise=True, xp=np):

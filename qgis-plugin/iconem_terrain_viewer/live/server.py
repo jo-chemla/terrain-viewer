@@ -314,6 +314,9 @@ class LiveServer:
         dem = self.dem(source)
         t0 = time.perf_counter()
         grid = dem.grid(z, x, y)
+        if mode == "ndsm" and opts.get("subtrahend") in SOURCES:
+            # The second source at the same tile (modes.ndsm).
+            grid.subtrahend = self.dem(opts["subtrahend"]).grid(z, x, y)
         # Fetch first, outside the compute slots: a slow network must not
         # hold a core.
         if picture and modes.MODES[mode].get("picture"):
