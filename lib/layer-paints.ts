@@ -196,7 +196,7 @@ export const computeColorReliefPaint = ({
  *  position: the top class drew transparent (shape index's domes, any value
  *  past a discrete ramp's last stop). One more stop with the last colour,
  *  beyond the coarsest step, keeps the last pair apart. */
-function withTopStop(colors: any[]): any[] {
+function withTopStop(colors: unknown[]): unknown[] {
   if (!Array.isArray(colors) || colors[0] !== "interpolate" || colors.length < 7) return colors
   const last = colors[colors.length - 2], before = colors[colors.length - 4]
   if (typeof last !== "number" || typeof before !== "number" || last - before >= 0.25) return colors
@@ -212,7 +212,7 @@ export const DEM_HOLE_M = -10000
  *  hypsometric tint instead of the ramp's lowest colour: two stops are
  *  prepended (hole, then the same colour as the first real stop just above
  *  it) when the ramp does not already reach down there. */
-function withHoleStop(colors: any[]): any[] {
+function withHoleStop(colors: unknown[]): unknown[] {
   if (!Array.isArray(colors) || colors[0] !== "interpolate" || colors.length < 7) return colors
   const firstValue = colors[3]
   if (typeof firstValue !== "number" || firstValue <= DEM_HOLE_M + 1) return colors

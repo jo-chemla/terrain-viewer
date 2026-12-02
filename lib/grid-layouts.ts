@@ -271,7 +271,7 @@ const PER_VIEW_BASES: PerViewBase[] = ["basemapSource", "date", "historicalActiv
  *  sources quartet - the quartet only while basemapPerView is on, since
  *  otherwise every view shares view A's unsuffixed fields and there is
  *  nothing per-view to move. Everything is read before anything is written. */
-export function permuteViewsUpdates(state: Record<string, any>, from: ViewId[], to: ViewId[]): Record<string, unknown> {
+export function permuteViewsUpdates(state: Record<string, unknown>, from: ViewId[], to: ViewId[]): Record<string, unknown> {
   const perView = !!state.basemapPerView
   const overlayField = (side: ViewId) => (side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`)
   const vectorField = (side: ViewId) => (side === "A" ? "vectorOverlayIds" : `vectorOverlayIds${side}`)
@@ -309,7 +309,7 @@ export function permuteViewsUpdates(state: Record<string, any>, from: ViewId[], 
  *  source. A patch with sourceA fans out to sourceA..H; one with
  *  basemapSource / basemapSourceA fans out to the single field and every
  *  per-view field. In a split the patch is left alone. */
-export function fanOutWhenSingle(state: Record<string, any>, patch: Record<string, any>): Record<string, any> {
+export function fanOutWhenSingle(state: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
   if (state.splitStyle && state.splitStyle !== "off") return patch
   const out = { ...patch }
   if ("sourceA" in patch) for (const side of VIEW_IDS) out[sourceFieldName(side)] = patch.sourceA

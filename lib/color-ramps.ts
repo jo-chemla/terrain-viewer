@@ -8,11 +8,11 @@ import { atom } from "jotai"
 // import { parsePalette, colorRampCanvas } from 'cpt2js';
 import {parsePalette} from './cpt-city/cpt2js-stops';
 
-export function extractStops(colors: any[]): number[] {
-  const stops = []
+export function extractStops(colors: unknown[]): number[] {
+  const stops: number[] = []
   // Extract stops at indices 3 += 2
   for (let i = 3; i < colors.length; i += 2) {
-    stops.push(colors[i])
+    stops.push(colors[i] as number)
   }
   return stops
 }
@@ -105,13 +105,13 @@ export const DEFAULT_SHAPE_INDEX_CUSTOM_STOPS: CustomRampStop[] = [
 // file already has — so it flows through computeColorReliefPaint,
 // remapColorRampStops (invert), extractStops, and the ramp-picker's own
 // gradient-swatch preview unchanged, no special-casing needed downstream.
-export function buildCustomRampColors(stops: CustomRampStop[], discrete = false): any[] {
+export function buildCustomRampColors(stops: CustomRampStop[], discrete = false): unknown[] {
   const sorted = [...stops].sort((a, b) => a.value - b.value)
   // An interpolate expression needs at least 2 (strictly ascending) stops —
   // fall back to the default bands rather than let maplibre's style
   // validator reject a degenerate one-stop (or empty) custom ramp.
   const usable = sorted.length >= 2 ? sorted : DEFAULT_SLOPE_CUSTOM_STOPS
-  const colors: any[] = ["interpolate", ["linear"], ["elevation"]]
+  const colors: unknown[] = ["interpolate", ["linear"], ["elevation"]]
   if (discrete) {
     // Hard bands: each stop's color holds flat until the next stop's value.
     // color-relief-color only ever evaluates through maplibre's interpolate
@@ -161,10 +161,10 @@ export const rampSessionOverridesAtom = atom<Record<string, RampOverride>>({})
  *  hand-built or cpt-city-derived, a handful of stops or a few hundred —
  *  loads into the exact same CustomRampStopsEditor a mode's own persisted
  *  custom-stops option already uses. */
-export function colorsToCustomRampStops(colors: any[]): CustomRampStop[] {
+export function colorsToCustomRampStops(colors: unknown[]): CustomRampStop[] {
   const stops: CustomRampStop[] = []
   for (let i = 3; i < colors.length; i += 2) {
-    stops.push({ value: colors[i], color: colors[i + 1] })
+    stops.push({ value: colors[i] as number, color: colors[i + 1] as string })
   }
   return stops
 }
@@ -187,11 +187,12 @@ function isNearBlackOrWhite(color: string): boolean {
  *  expression to fully transparent, keeping every other stop untouched.
  *  No-op if the ramp has neither — matches the toggle's "always shown,
  *  no-op if irrelevant" design (see RampOverride.transparentBlackWhite). */
-export function applyBlackWhiteTransparent(colors: any[]): any[] {
+export function applyBlackWhiteTransparent(colors: unknown[]): unknown[] {
   const next = [...colors]
   for (let i = 4; i < next.length; i += 2) {
-    if (typeof next[i] === "string" && isNearBlackOrWhite(next[i])) {
-      const [r, g, b] = chroma(next[i]).rgb()
+    const c = next[i]
+    if (typeof c === "string" && isNearBlackOrWhite(c)) {
+      const [r, g, b] = chroma(c).rgb()
       next[i] = `rgba(${r}, ${g}, ${b}, 0)`
     }
   }
@@ -217,7 +218,7 @@ export const parseAsCustomRampStops = createParser({
 
 // Utility: Remap stops to custom min/max
 export function remapColorRampStops(
-  colors: any[], 
+  colors: unknown[], 
   customMin: number | undefined, 
   customMax: number | undefined, 
   invertColorRamp: boolean = false
@@ -288,7 +289,7 @@ function lerpRgbColor(c1: number[], c2: number[], t: number): number[] {
 // Used for Aspect's shift control (see aspect-options-section.tsx): a shift of k°
 // rotates which compass direction gets which hue, wrapping seamlessly at the seam.
 export function shiftCyclicRampStops(
-  colors: any[],
+  colors: unknown[],
   shiftAmount: number,
   domainMin: number = 0,
   domainMax: number = 360,
@@ -296,7 +297,7 @@ export function shiftCyclicRampStops(
   const period = domainMax - domainMin
   if (!period || !shiftAmount) return colors
   const stops = extractStops(colors)
-  const cols = stops.map((_, i) => parseRgbColor(colors[4 + i * 2]))
+  const cols = stops.map((_, i) => parseRgbColor(colors[4 + i * 2] as string))
   const n = stops.length
   if (n < 2) return colors
 
@@ -337,7 +338,7 @@ export function shiftCyclicRampStops(
     return true
   })
 
-  const newColors: any[] = ["interpolate", ["linear"], ["elevation"]]
+  const newColors: unknown[] = ["interpolate", ["linear"], ["elevation"]]
   for (const p of deduped) newColors.push(p.pos, formatRgbColor(p.color))
   return newColors
 }
@@ -394,9 +395,9 @@ function isPaletteContinuous(paletteScale: Scale): boolean {
   return discreteRatio < 0.3
 }
 
-function extendCptCity(arr: any[]) {
+function extendCptCity(arr: { name: string; content: string }[]) {
   return arr.map(
-    (cpt: any) => {
+    (cpt) => {
       const palette = parsePalette(cpt.content)
       const domain = palette.domain()
       const domainFixed = fixDomain(domain)
@@ -407,7 +408,7 @@ function extendCptCity(arr: any[]) {
   )
 }
 
-function cptToObject(cptArray: any[]): Record<string, { name: string; colors: any[]; continuous: boolean }> {
+function cptToObject(cptArray: ReturnType<typeof extendCptCity>): Record<string, { name: string; colors: unknown[]; continuous: boolean }> {
   // Sort: continuous first, then discrete; alphabetically within each group
   const sorted = cptArray.sort((a, b) => {
     // First sort by continuous (true before false)
@@ -1233,8 +1234,8 @@ export function computePropertyRampExpression(
   max: number | undefined,
   invertColorRamp: boolean,
   property: string,
-): any[] | undefined {
-  const ramp = colorRamp ? (colorRampsFlat as Record<string, { colors: any[] }>)[colorRamp] : undefined
+): unknown[] | undefined {
+  const ramp = colorRamp ? (colorRampsFlat as Record<string, { colors: unknown[] }>)[colorRamp] : undefined
   if (!ramp) return undefined
   const expr = [...remapColorRampStops(ramp.colors, min, max, invertColorRamp)]
   if (expr[0] === "interpolate") expr[2] = ["get", property]

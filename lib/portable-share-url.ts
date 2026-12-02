@@ -17,8 +17,9 @@ import type { CustomTerrainSource, CustomBasemapSource } from "@/lib/settings-at
 import customSourcesData from "@/lib/custom-sources.json"
 import { catalogBasemap, isCatalogBasemapId, isRebuildableCatalogId } from "@/lib/timeline-catalogs"
 
-const LIBRARY_TERRAIN_IDS = new Set(((customSourcesData as any)["SAMPLE_TERRAIN_SOURCES"] as { id: string }[]).map((s) => s.id))
-const LIBRARY_BASEMAP_IDS = new Set(((customSourcesData as any)["SAMPLE_BASEMAPS_SOURCES"] as { id: string }[]).map((s) => s.id))
+const librarySources = customSourcesData as unknown as Record<string, { id: string }[]>
+const LIBRARY_TERRAIN_IDS = new Set(librarySources["SAMPLE_TERRAIN_SOURCES"].map((s) => s.id))
+const LIBRARY_BASEMAP_IDS = new Set(librarySources["SAMPLE_BASEMAPS_SOURCES"].map((s) => s.id))
 
 const isRemote = (url: string | undefined): url is string => !!url && /^https?:\/\//i.test(url)
 // The terrain state fields (sourceA..H) travel as terrainSourceA..H in the
@@ -101,20 +102,21 @@ export function makePortableShareUrl(href: string, terrainSources: CustomTerrain
     const t = s.type as string
     if (t === "cog-local" || t === "image-local" || !isRemote(s.url)) { kept.set(s.name, "local file"); return null }
     if (t === "image") { kept.set(s.name, "georeferenced image"); return null }
-    const extras = (kind === "terrain" ? TERRAIN_EXTRAS : BASEMAP_EXTRAS).filter((k) => (s as any)[k] !== undefined && (s as any)[k] !== null)
+    const fields = s as unknown as Record<string, unknown>
+    const extras = (kind === "terrain" ? TERRAIN_EXTRAS : BASEMAP_EXTRAS).filter((k) => fields[k] !== undefined && fields[k] !== null)
     if (extras.length) { kept.set(s.name, `needs ${extras.join(", ")}`); return null }
     const inferred = kind === "terrain" ? inferredTerrainType(s.url) : inferredBasemapType(s.url)
     let meta: SourceMeta | undefined
     if (kind === "basemap") {
       const m: SourceMeta = {}
-      for (const k of BASEMAP_META) if (k !== "type" && (s as any)[k] !== undefined && (s as any)[k] !== null) (m as any)[k] = (s as any)[k]
+      for (const k of BASEMAP_META) if (k !== "type" && fields[k] !== undefined && fields[k] !== null) (m as Record<string, unknown>)[k] = fields[k]
       if (t !== inferred) m.type = t as CustomBasemapSource["type"]
       if (Object.keys(m).length) meta = m
     }
     // A Planet tile URL saved with a key in it travels with the placeholder:
     // the recipient's own key fills it (lib/key-placeholders.ts).
     const shared = maskKeys(/^https:\/\/tiles\d?\.planet\.com\//.test(s.url) ? s.url.replace(/([?&]api_key=)[^&]+/, "$1{planetKey}") : s.url)
-    return { url: shared, name: s.name, type: t, inferred, viaTitiler: !!(s as any).cogViaTitiler, meta }
+    return { url: shared, name: s.name, type: t, inferred, viaTitiler: !!fields.cogViaTitiler, meta }
   }
 
   const terrainFields: [string, Candidate | null][] = []

@@ -1,4 +1,4 @@
-import type { FeatureCollection } from "geojson"
+import type { Feature, FeatureCollection } from "geojson"
 import * as toGeoJSON from "@tmcw/togeojson"
 
 /**
@@ -72,7 +72,7 @@ export function csvToPoints(text: string): FeatureCollection {
   const header = splitCsvLine(lines[0] ?? "", d).map((h) => h.trim())
   const cols = csvPointColumns(header)
   if (!cols) throw new Error("CSV has no latitude and longitude columns (lat / latitude / y and lon / lng / longitude / x expected in the header row)")
-  const features: any[] = []
+  const features: Feature[] = []
   for (let r = 1; r < lines.length; r++) {
     if (!lines[r].trim()) continue
     const cells = splitCsvLine(lines[r], d)
@@ -89,11 +89,12 @@ export function csvToPoints(text: string): FeatureCollection {
   return { type: "FeatureCollection", features }
 }
 
-const asCollection = (v: any): FeatureCollection => {
-  if (v?.type === "FeatureCollection") return v
-  if (v?.type === "Feature") return { type: "FeatureCollection", features: [v] }
-  if (Array.isArray(v?.features)) return { type: "FeatureCollection", features: v.features }
-  if (Array.isArray(v)) return { type: "FeatureCollection", features: v }
+const asCollection = (v: unknown): FeatureCollection => {
+  const o = v as { type?: string; features?: unknown } | null | undefined
+  if (o?.type === "FeatureCollection") return o as FeatureCollection
+  if (o?.type === "Feature") return { type: "FeatureCollection", features: [o as Feature] }
+  if (Array.isArray(o?.features)) return { type: "FeatureCollection", features: o.features as Feature[] }
+  if (Array.isArray(v)) return { type: "FeatureCollection", features: v as Feature[] }
   throw new Error("not GeoJSON (expected a Feature or FeatureCollection)")
 }
 

@@ -33,15 +33,15 @@ export const VIZ_MODE_LABELS: Record<string, string> = {
 
 /** The modes `side` draws that some other active view does not. */
 /** Every mode and submode a view draws (the pill in "always" mode). */
-export function allModeLabels(state: Record<string, any>, side: ViewId): string[] {
-  const v = parseVizViews(state.vizViews || "")
+export function allModeLabels(state: Record<string, unknown>, side: ViewId): string[] {
+  const v = parseVizViews(String(state.vizViews || ""))
   return Object.entries(VIZ_MODE_LABELS)
     .filter(([key]) => !!state[key] && viewDrawsMode(v, key, side) && (!VIZ_GROUP_OF[key] || (state[VIZ_GROUP_OF[key]] && viewDrawsMode(v, VIZ_GROUP_OF[key], side))))
     .map(([, label]) => label)
 }
 
-export function distinctModeLabels(state: Record<string, any>, side: ViewId, views: ViewId[]): string[] {
-  const v = parseVizViews(state.vizViews || "")
+export function distinctModeLabels(state: Record<string, unknown>, side: ViewId, views: ViewId[]): string[] {
+  const v = parseVizViews(String(state.vizViews || ""))
   const drawn = (key: string, s: ViewId) => {
     if (!state[key]) return false
     const group = VIZ_GROUP_OF[key]
@@ -77,10 +77,10 @@ export function viewDrawsMode(v: VizViews, key: string, side: ViewId): boolean {
 /** The mode is on AND drawn by at least one view of the current grid: the
  *  gate for a sub-mode's options, so a mode kept on a view outside a smaller
  *  grid (matcap on D in a 2x1) does not open its options. */
-export function modeOnVisibleView(state: Record<string, any>, key: string): boolean {
+export function modeOnVisibleView(state: Record<string, unknown>, key: string): boolean {
   if (!state[key]) return false
   if (state.splitStyle === "off" || state.vizSync !== false) return true
-  const v = parseVizViews(state.vizViews || "")
+  const v = parseVizViews(String(state.vizViews || ""))
   return activeViews(effectiveGridLayout(state)).some((s) => viewDrawsMode(v, key, s))
 }
 
@@ -92,13 +92,13 @@ export function effectiveGridLayout(state: { splitStyle?: string; gridLayout?: G
 /** What a view-grid cell click does for one mode: toggles that view in the
  *  mode's list. The mode's own switch follows: on when any view is listed,
  *  off when none. Unlisted (everywhere) starts from the active views. */
-export function toggleModeView(state: Record<string, any>, key: string, side: ViewId): Record<string, any> {
-  const v = parseVizViews(state.vizViews || "")
+export function toggleModeView(state: Record<string, unknown>, key: string, side: ViewId): Record<string, unknown> {
+  const v = parseVizViews(String(state.vizViews || ""))
   const all = activeViews(effectiveGridLayout(state))
   const current: ViewId[] = state[key] ? (v[key] ?? all) : []
   const turningOn = !current.includes(side)
   const next = turningOn ? [...current, side] : current.filter((s) => s !== side)
-  const patch: Record<string, any> = {}
+  const patch: Record<string, unknown> = {}
   if (next.length === 0) { delete v[key]; patch[key] = false }
   else if (all.every((s) => next.includes(s))) { delete v[key]; patch[key] = true }
   else { v[key] = all.filter((s) => next.includes(s)); patch[key] = true }
@@ -118,13 +118,13 @@ export function toggleModeView(state: Record<string, any>, key: string, side: Vi
 
 /** The label click: the mode on every view (the group too, for a submode);
  *  when it already is on every active view, off everywhere instead. */
-export function modeOnAllViews(state: Record<string, any>, key: string): Record<string, any> {
-  const v = parseVizViews(state.vizViews || "")
+export function modeOnAllViews(state: Record<string, unknown>, key: string): Record<string, unknown> {
+  const v = parseVizViews(String(state.vizViews || ""))
   const all = activeViews(effectiveGridLayout(state))
   const everywhere = !!state[key] && all.every((s) => viewDrawsMode(v, key, s))
   delete v[key]
   if (everywhere) return { [key]: false, vizViews: serializeVizViews(v) }
-  const patch: Record<string, any> = { [key]: true }
+  const patch: Record<string, unknown> = { [key]: true }
   const group = VIZ_GROUP_OF[key]
   if (group) { delete v[group]; patch[group] = true }
   patch.vizViews = serializeVizViews(v)
@@ -133,10 +133,10 @@ export function modeOnAllViews(state: Record<string, any>, key: string): Record<
 
 /** Builds the `perView` prop for CheckboxWithSlider rows, or undefined when
  *  checkboxes should stay (sync on, or no split). */
-export function perViewProps(state: Record<string, any>, setState: (u: Record<string, any>) => void) {
+export function perViewProps(state: Record<string, unknown>, setState: (u: Record<string, unknown>) => void) {
   const split = state.splitStyle && state.splitStyle !== "off"
   if (state.vizSync !== false || !split) return (_key: string) => undefined
-  const v = parseVizViews(state.vizViews || "")
+  const v = parseVizViews(String(state.vizViews || ""))
   const gridLayout = effectiveGridLayout(state)
   return (key: string) => ({
     gridLayout,

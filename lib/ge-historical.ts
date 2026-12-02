@@ -26,6 +26,9 @@ let geInstance: ReturnType<typeof registerGEHistorical> | null = null
 /** Registers the `gehist://` MapLibre protocol exactly once, module-wide —
  *  mirrors the other in-house protocols' single addProtocol registration
  *  (see TerrainViewer.tsx), just lazily on first use instead of on mount. */
+/** A date record of ge-historical.js's getDatesForPath (packed 0: no history). */
+type GeDate = { year: number; month: number; day: number; packed: number }
+
 function getGe() {
   if (!geInstance) {
     // The library registers its scheme by calling `addProtocol` on the object
@@ -120,18 +123,18 @@ export function useGeHistoricalDates(latitudeRaw: number, longitudeRaw: number, 
         if (cancelled) return
         // packed === 0 is the "current default imagery, no history" sentinel
         // (see ge-historical.js's _computeDatesForPath) — not a real date.
-        const mapped = dated
-          .filter((d: any) => d.packed)
-          .map((d: any) => ({
+        const mapped = (dated as GeDate[])
+          .filter((d) => d.packed)
+          .map((d) => ({
             dateMs: Date.UTC(d.year, d.month - 1, d.day),
             label: `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`,
           }))
-          .sort((a: any, b: any) => a.dateMs - b.dateMs)
+          .sort((a, b) => a.dateMs - b.dateMs)
         const own = new Set(mapped.map((d: { dateMs: number }) => d.dateMs))
         const above = new Set<number>()
         for (let up = 1; path.length - up >= 2; up++) {
           const anc = await ge.getDatesForPath(path.slice(0, path.length - up))
-          for (const d of anc as any[]) {
+          for (const d of anc as GeDate[]) {
             if (!d.packed) continue
             const ms = Date.UTC(d.year, d.month - 1, d.day)
             if (!own.has(ms)) above.add(ms)
@@ -167,9 +170,9 @@ export async function listGeHistoricalTicksInRange(
   const level = Math.max(1, Math.min(23, Math.round(zoom)))
   const { path } = ge.keyholePathAtLngLat(longitude, latitude, level)
   const dated = await ge.getDatesForPath(path)
-  return dated
-    .filter((d: any) => d.packed)
-    .map((d: any) => ({
+  return (dated as GeDate[])
+    .filter((d) => d.packed)
+    .map((d) => ({
       dateMs: Date.UTC(d.year, d.month - 1, d.day),
       label: `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`,
     }))
