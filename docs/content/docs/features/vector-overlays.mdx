@@ -201,6 +201,29 @@ Each overlay that is switched on adds its short credit to the map's attribution 
 
 The [building shadows](/features/sun-position#building-shadows) read one source for every view (Lighting Effects, Buildings (Vector shadows), **Buildings from**). Only sources with heights on polygons are offered: OpenFreeMap's OSM tiles, Overture's buildings, Heritage Watch AI's OSM export (through its footprints archive, where a few percent of the features state a height and about a quarter their floors) and its export of OSM's destroyed and disappeared features, plus a source of your own with a height field. A source of points is not offered, whatever its fields.
 
+## Landmarks: 3D models, roofs and trees
+
+<OpenInApp href="/?appMode=terrain&viewMode=3d&zoom=16.5&lat=48.8583&lng=2.2939&pitch=70&bearing=-20&showLandmarks=true">The Eiffel Tower and the roofs of Paris</OpenInApp>
+
+**Landmarks**, right under the vector overlays in **Bring Your Own Data**, draws three 3D layers of the [maplibre-landmarks](https://github.com/am2222/maplibre-landmarks) library (MIT, experimental), which renders with three.js in the map's own WebGL context. Its switch turns them on; three.js and the library (about 260 KB compressed) are fetched the first time, never before.
+
+- **Landmark models**: the [Open Landmarks](https://open-landmarks.benmaps.fr/) catalog, about 90 hand-made or scripted glTF models of famous buildings, mostly in Paris, San Francisco and London (CC BY 4.0 with OpenStreetMap data under ODbL; the credit joins the attribution line). From zoom 15, with a detailed version closer in. Each model hides the Overture walls under its footprint.
+- **Roofs (Overture buildings)**: Overture's buildings extruded by their height (and floors), with their roof shape (gabled, hipped, mansard, dome, onion …) and roof color or material where Overture has one; **Facade colors** paints the walls in Overture's facade color, toned down. From zoom 15. Roof tags are dense in parts of Europe and North America and missing elsewhere: those buildings keep a flat top.
+- **Trees**: the trees mapped in OpenStreetMap, plus trees scattered in parks and woods where few are mapped, from zoom 16. They read [Protomaps](https://protomaps.com) tiles, which need a free API key (asked for under the switch, also in Settings, API keys). **Season** follows the day of year of the light (Light Direction, date and time) by default, or today's date, or a fixed season: leaves turn in autumn and fall in winter, evergreens get snow. **Tree density** is the share of trees drawn.
+- **Lights**: day, dawn, dusk or night, for the three layers (not the terrain).
+
+They follow 3D terrain: models, roofs and trees stand on the surface. Below zoom 15 nothing is drawn.
+
+**Limits.** Each view of a split draws its own (one three.js renderer per view). The library is young and changes often. The walls are Overture's buildings again: switching on the Overture vector overlay in 3D as well draws them twice. Weather, fog, water, power lines and street furniture of the library are left out. Models stop at the catalog's cities; for other places see [the related work](#related-work-3d-buildings-roofs-and-landmarks-in-maplibre) below.
+
+| Parameter | Value |
+|---|---|
+| `showLandmarks` | `true` turns the group on |
+| `landmarksModels` · `landmarksRoofs` · `landmarksFacades` · `landmarksTrees` | Each layer (models and roofs on by default) |
+| `landmarksSeason` | `sun` (default), `today`, `spring`, `summer`, `autumn`, `winter` |
+| `landmarksTreeDensity` | 0 to 1 (0.6) |
+| `landmarksTheme` | `day` (default), `dawn`, `dusk`, `night` |
+
 ## Related work: 3D buildings, roofs and landmarks in MapLibre
 
 MapLibre's own work on immersive 3D, which our building shadows and LoD2 roofs do ahead of the style spec (links checked 2026-12-02):
@@ -209,7 +232,7 @@ MapLibre's own work on immersive 3D, which our building shadows and LoD2 roofs d
 - Style-spec design proposals: [#1797, shadows for fill-extrusion](https://github.com/maplibre/maplibre-style-spec/issues/1797) (`fill-extrusion-shadow-opacity` and `-color`, the sun from `light.position`, ground shadows only), [#1796, ambient occlusion for fill-extrusion](https://github.com/maplibre/maplibre-style-spec/issues/1796) (wall and ground intensity and radius) and [#2013, roof properties](https://github.com/maplibre/maplibre-style-spec/issues/2013) (`fill-extrusion-roof-shape` with OSM's flat, gabled, hipped, dome and others, `-roof-direction`, `-roof-height`, `-roof-color`).
 - **[The MapLibre newsletter's call for submissions](https://github.com/maplibre/maplibre.github.io/issues/946)** and its [Web section](https://github.com/maplibre/maplibre.github.io/issues/946#issuecomment-7311059142): immersive 3D is where the design work is, with these proposals open for input.
 - **[wallabyway/maplibre-building-shadows](https://github.com/wallabyway/maplibre-building-shadows)**: a custom layer that adds ambient occlusion (a signed distance field by jump flooding) and blurred footprint shadows to fill-extrusion buildings, with no shadow map. Ours sweeps footprints away from the sun into a mask instead, and drapes it over terrain ([Sun Position, building shadows](/features/sun-position#building-shadows)).
-- **[am2222/maplibre-landmarks](https://github.com/am2222/maplibre-landmarks)** ([demo](https://am2222.github.io/maplibre-landmarks/demo/), MIT, experimental): a three.js layer with [Open Landmarks](https://open-landmarks.benmaps.fr/) models (hand-made or scripted glTF of famous buildings, CC BY 4.0, served by a keyless API), roof shapes from Overture, trees with seasons, water, power lines, street furniture and weather.
+- **[am2222/maplibre-landmarks](https://github.com/am2222/maplibre-landmarks)** ([demo](https://am2222.github.io/maplibre-landmarks/demo/), MIT, experimental; its models, roofs and trees are [Landmarks](#landmarks-3d-models-roofs-and-trees) here): a three.js layer with [Open Landmarks](https://open-landmarks.benmaps.fr/) models (hand-made or scripted glTF of famous buildings, CC BY 4.0, served by a keyless API), roof shapes from Overture, trees with seasons, water, power lines, street furniture and weather.
 - **[OSM2World](https://osm2world.org/)**: an open-source converter from OpenStreetMap to 3D models (glTF, OBJ), roofs, trees and street furniture included.
 
 ## Not yet

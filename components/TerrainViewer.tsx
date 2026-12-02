@@ -1,6 +1,7 @@
 "use client"
 
 import { BuildingShadowLayer } from "@/components/LayersAndSources/BuildingShadowLayer"
+import { LandmarksLayers } from "@/components/LayersAndSources/LandmarksLayers"
 import { CatalogFootprintsLayer } from "@/components/LayersAndSources/CatalogFootprintsLayer"
 import { solarPosition } from "@/lib/solar-position"
 import { utcOffsetHoursAt, utcInstantForDayOfYear } from "@/lib/timezone"
@@ -421,6 +422,18 @@ export const QUERY_STATE_PARSERS = {
     vectorOverlayIdsF: parseAsArrayOf(parseAsString).withDefault([]),
     vectorOverlayIdsG: parseAsArrayOf(parseAsString).withDefault([]),
     vectorOverlayIdsH: parseAsArrayOf(parseAsString).withDefault([]),
+    // Landmarks (components/LayersAndSources/LandmarksLayers.tsx, the
+    // maplibre-landmarks library, three.js loaded only when this is on):
+    // Open Landmarks 3D models, Overture roofs on extruded Overture walls,
+    // and trees from Protomaps tiles. Bring Your Own Data, Landmarks.
+    showLandmarks: parseAsBoolean.withDefault(false),
+    landmarksModels: parseAsBoolean.withDefault(true), // Open Landmarks models (Paris, San Francisco, London …)
+    landmarksRoofs: parseAsBoolean.withDefault(true), // Overture buildings extruded, with their roof shapes and roof colors
+    landmarksFacades: parseAsBoolean.withDefault(false), // Overture facade colors on the walls
+    landmarksTrees: parseAsBoolean.withDefault(false), // Trees from Protomaps tiles (needs a Protomaps key)
+    landmarksSeason: parseAsStringLiteral(["sun", "today", "spring", "summer", "autumn", "winter"] as const).withDefault("sun"), // Tree season; sun follows the light's day of year
+    landmarksTreeDensity: parseAsFloat.withDefault(0.6), // Share of trees drawn, 0 to 1
+    landmarksTheme: parseAsStringLiteral(["day", "dawn", "dusk", "night"] as const).withDefault("day"), // Lights and palettes of the 3D layers
     // The ONE scrubbed date (epoch ms) for whichever concrete historical
     // source is active on this side (historicalActiveSource(A/B) below) —
     // Wayback/HLS/GE-Historical/Planet/EOX-S2/Bing all share this single
@@ -4511,6 +4524,17 @@ export function TerrainViewer() {
             sunAzimuth={shadowLightDir}
             sunAltitude={shadowLightAlt}
             sourceId={state.buildingShadowSource}
+          />
+          <LandmarksLayers
+            enabled={state.showLandmarks}
+            models={state.landmarksModels}
+            roofs={state.landmarksRoofs}
+            facades={state.landmarksFacades}
+            trees={state.landmarksTrees}
+            season={state.landmarksSeason}
+            dayOfYear={state.lightDayOfYear}
+            treeDensity={state.landmarksTreeDensity}
+            theme={state.landmarksTheme}
           />
           <HillshadeLayer
             showHillshade={state.showHillshade && !isHistoricalMode && vm("showHillshade")}

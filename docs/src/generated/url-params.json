@@ -569,6 +569,98 @@
       "note": ""
     },
     {
+      "key": "showLandmarks",
+      "stateKey": "showLandmarks",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "default": false,
+      "defaultSource": "false",
+      "note": "Landmarks (components/LayersAndSources/LandmarksLayers.tsx, the maplibre-landmarks library, three.js loaded only when this is on): Open Landmarks 3D models, Overture roofs on extruded Overture walls,…"
+    },
+    {
+      "key": "landmarksModels",
+      "stateKey": "landmarksModels",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "default": true,
+      "defaultSource": "true",
+      "note": "Open Landmarks models (Paris, San Francisco, London …)"
+    },
+    {
+      "key": "landmarksRoofs",
+      "stateKey": "landmarksRoofs",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "default": true,
+      "defaultSource": "true",
+      "note": "Overture buildings extruded, with their roof shapes and roof colors"
+    },
+    {
+      "key": "landmarksFacades",
+      "stateKey": "landmarksFacades",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "default": false,
+      "defaultSource": "false",
+      "note": "Overture facade colors on the walls"
+    },
+    {
+      "key": "landmarksTrees",
+      "stateKey": "landmarksTrees",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "default": false,
+      "defaultSource": "false",
+      "note": "Trees from Protomaps tiles (needs a Protomaps key)"
+    },
+    {
+      "key": "landmarksSeason",
+      "stateKey": "landmarksSeason",
+      "type": "enum",
+      "items": null,
+      "enum": [
+        "sun",
+        "today",
+        "spring",
+        "summer",
+        "autumn",
+        "winter"
+      ],
+      "default": "sun",
+      "defaultSource": "\"sun\"",
+      "note": "Tree season; sun follows the light's day of year"
+    },
+    {
+      "key": "landmarksTreeDensity",
+      "stateKey": "landmarksTreeDensity",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 0.6,
+      "defaultSource": "0.6",
+      "note": "Share of trees drawn, 0 to 1"
+    },
+    {
+      "key": "landmarksTheme",
+      "stateKey": "landmarksTheme",
+      "type": "enum",
+      "items": null,
+      "enum": [
+        "day",
+        "dawn",
+        "dusk",
+        "night"
+      ],
+      "default": "day",
+      "defaultSource": "\"day\"",
+      "note": "Lights and palettes of the 3D layers"
+    },
+    {
       "key": "date",
       "stateKey": "date",
       "type": "integer",
@@ -4376,6 +4468,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "protomapsKey",
+      "default": "import.meta.env.VITE_PROTOMAPS_KEY ?? \"\"",
+      "note": "Protomaps API key (free at protomaps.com/account): the Landmarks trees read Protomaps-schema tiles (mapped trees and green landuse)."
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "planetAccessToken",
       "default": "\"\"",
       "note": ""
@@ -4676,6 +4774,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "byodLandmarksOpen",
+      "default": "true",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "vectorOverlayShared",
       "default": "{ mode: \"flat\", colorBy: \"auto\" }",
       "note": ""
@@ -4715,6 +4819,12 @@
       "key": "bookmarksViewMode",
       "default": "\"list\"",
       "note": "Sidebar bookmarks list presentation — \"list\" (default: the original tree of project rows with children indented beneath) or \"grid\" (flattened thumbnail tiles, a compact in-panel cousin of the gallery…"
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "bookmarksFoldsOpen",
+      "default": "{ featured: true, own: true, remote: true }",
+      "note": ""
     },
     {
       "file": "lib/settings-atoms.ts",
