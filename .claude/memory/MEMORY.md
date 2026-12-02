@@ -87,3 +87,4 @@
 - [OpenTopography VRTs slow; credit stated from the record](opentopography-vrt-slow-credit-stated.md) — COP30 is HTTP/1.1 + 0.9 MB blocks (40 s cold view), not CORS; the attribution line gets a source's credit and DOI before its <Source> mounts
 - [Cloud storage providers](cloud-storage-providers.md) — Dropbox / Google Drive saved views beside AT Protocol: kepler.gl-shaped interface (ported, not imported), PKCE to the site root, Drive public links need an API key, never run against a real registration
 - [River REM server TODO](river-rem-server-todo.md) — later: REM in the tile service (POST centerline or settings) and the QGIS Python backend
+- [Tip trigger composition](tip-trigger-composition.md) — Tip forwards props/ref so a Base UI trigger can render it (the vector legend/credit popover was dead); flex-wrap overflow boxes need padding-free lines

@@ -165,8 +165,8 @@ export const NdsmVolumeTool: React.FC<{
         <div className={`rounded-md border p-2 space-y-1 min-w-0 ${busy ? "opacity-60" : ""}`}>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
             {rows.map(([k, v, hint]) => (
-              <div key={k} className="contents" title={hint}>
-                <dt className="text-muted-foreground">{k}</dt>
+              <div key={k} className="contents">
+                <Tip content={hint}><dt className="text-muted-foreground">{k}</dt></Tip>
                 <dd className="text-right tabular-nums truncate">{v}</dd>
               </div>
             ))}

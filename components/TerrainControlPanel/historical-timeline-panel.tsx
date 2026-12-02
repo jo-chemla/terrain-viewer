@@ -10,9 +10,8 @@ import type React from "react"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAtom, useSetAtom, useAtomValue } from "jotai"
 import { atomWithStorage } from "jotai/utils"
-import { ChevronDown, ChevronLeft, ChevronRight, Link2, Settings2, Loader2, TriangleAlert, ArrowDownNarrowWide, History, Columns2, Layers2 } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, Link2, Settings2, Loader2, TriangleAlert, ArrowDownNarrowWide, History, Columns2, Layers2, Plus, X } from "lucide-react"
 import type { MapRef } from "react-map-gl/maplibre"
-import { ScrollFadeRow } from "./scroll-fade-row"
 import { cn } from "@/lib/utils"
 import { formatUtcDate, hasUtcTime } from "@/lib/date-input"
 import { track } from "@/lib/analytics"
@@ -111,12 +110,10 @@ const SOURCE_IDS = Object.keys(BUILTIN_SOURCE_CONFIG)
 const tickResClass = (t: { source: string; meta?: { gsd?: number } }): "vhr" | "medium" | undefined =>
   isStacBackedCatalog(t.source) && typeof t.meta?.gsd === "number" && t.meta.gsd > 0 ? (t.meta.gsd > 1 ? "medium" : "vhr") : SOURCE_CONFIG[t.source]?.resClass
 
-// Under this header width the source pills fold into one "Sources (n)"
-// button and its popover (a narrow docs embed, a phone, a squeezed panel):
-// the scrolling row hid most pills behind its fade there. One of exactly two
-// header layouts: wide (title + one scrolling pill row) and this narrow one
-// (no title, Sources button, icon-only Catalogs). A phone (below `sm:`) is
-// always narrow; there is no third, larger-pill phone layout any more.
+// Under this header width (a narrow docs embed, a phone, a squeezed panel)
+// the "Historical Timeline" title is hidden so the Sources select and the
+// Catalogs button keep the room. Both are the same at every width; only how
+// much of them shows changes. A phone (below `sm:`) is always narrow.
 const COMPACT_SOURCES_BELOW_PX = 560
 
 /** Whether an element is narrower than `px`, followed with a
@@ -2035,140 +2032,90 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
             {!compactSources && <h2 className="text-sm font-semibold shrink-0">Historical Timeline</h2>}
             {compareButton}
           </div>
-          {/* One scrolling row at every size (it used to wrap from sm-tall
-              up, which stacked the pills one per line in a narrow docs
-              embed): ScrollFadeRow hides the scrollbar, maps the wheel to
-              sideways scrolling and fades the edge that hides more pills. */}
-          {compactSources ? (
-            <div className="flex flex-1 min-w-0 items-center justify-start gap-1.5">
-              <Popover>
-                <PopoverTrigger render={
-                  <button
-                    type="button"
-                    className="cursor-pointer flex items-center gap-1 min-w-0 whitespace-nowrap rounded-full border border-border transition-colors font-medium px-2.5 py-1 text-[11px] hover:bg-accent"
-                    aria-label={`Timeline sources, ${timelineSourcesForPills.length} on`}
-                  >
-                    <span className="flex -space-x-1 shrink-0" aria-hidden>
-                      {timelineSourcesForPills.filter((id) => SOURCE_CONFIG[id]).slice(0, 4).map((id) => (
-                        <span key={id} className="h-2.5 w-2.5 rounded-full border border-background" style={{ backgroundColor: SOURCE_CONFIG[id].color }} />
-                      ))}
-                    </span>
-                    <span className="truncate">Sources ({timelineSourcesForPills.length})</span>
-                    {(waybackDatesLoading || geDatesLoading || bingLoading) ? <Loader2 className="h-3 w-3 animate-spin shrink-0" /> : <ChevronDown className="h-3 w-3 shrink-0" />}
-                  </button>
-                } />
-                <PopoverContent align="end" className="w-64 max-w-[calc(100vw-1rem)] p-1.5 max-h-[min(32rem,calc(100vh-7rem))] overflow-y-auto">
-                  <div className="flex flex-col min-w-0">
-                    {visibleSourceIds.map((id) => {
+          {/* One layout at every width: the Sources select (the sources on as
+              colored pills in its trigger, the others in its popover) and the
+              Catalogs button. Narrower, the pills that do not fit drop out of
+              sight, then the chevron, then the Catalogs word (its icon stays). */}
+          <div className="flex flex-1 min-w-0 items-center justify-start gap-1.5">
+            <Popover>
+              <PopoverTrigger nativeButton={false} render={
+                <div
+                  onKeyDown={(e) => {
+                    // Backspace takes the last pill off, as in a combobox of tags.
+                    if (e.key === "Backspace" && timelineSourcesForPills.length) { e.preventDefault(); toggleSource(timelineSourcesForPills[timelineSourcesForPills.length - 1]) }
+                  }}
+                  className={cn(
+                    // flex-wrap at a fixed height, overflow hidden: whatever
+                    // does not fit on the first line (the pills past the
+                    // width, then the chevron) goes to a second line, out of
+                    // sight, never clipped halfway. No vertical padding: each
+                    // line is the full 24 px inside the border, so a wrapped
+                    // line cannot peek through the padding (the chevron used
+                    // to show clipped at the bottom edge when narrow).
+                    "cursor-pointer flex flex-[1_1_0%] min-w-16 flex-wrap items-start content-start gap-x-1 h-[26px] overflow-hidden rounded-full border border-border px-1 text-[11px] font-medium transition-colors hover:bg-accent",
+                  )}
+                  aria-label={`Timeline sources, ${timelineSourcesForPills.length} on: ${timelineSourcesForPills.map((id) => SOURCE_CONFIG[id]?.label ?? id).join(", ") || "none"}`}
+                >
+                  <span className="flex basis-0 grow min-w-0 flex-wrap content-start gap-x-1 gap-y-3 h-6 pt-[3px] overflow-hidden">
+                    {timelineSourcesForPills.filter((id) => SOURCE_CONFIG[id]).map((id) => {
                       const cfg = SOURCE_CONFIG[id]
-                      const active = timelineSourcesForPills.includes(id)
+                      const loadingHere = (id === "wayback" && waybackDatesLoading) || (id === "ge-historical" && geDatesLoading) || (id === "bing" && bingLoading)
                       return (
-                        <label key={id} className="cursor-pointer flex items-center gap-2 min-w-0 rounded-md px-2 py-1.5 text-xs hover:bg-accent" title={cfg.fullLabel}>
-                          <Checkbox checked={active} onCheckedChange={() => toggleSource(id)} />
-                          <span className="h-3 w-3 shrink-0 rounded-sm border border-border/60" style={{ backgroundColor: cfg.color }} aria-hidden />
-                          <span className="flex-1 min-w-0 truncate">{cfg.label}</span>
-                          {id === "wayback" && active && waybackDatesLoading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
-                          {id === "ge-historical" && geDatesLoading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
-                          {id === "bing" && bingLoading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
-                        </label>
+                        <Tip key={id} content={`${cfg.fullLabel}: click to take it off`}>
+                          <span
+                            // A click on a pill takes the source off and does
+                            // not open the popover.
+                            onClick={(e) => { e.stopPropagation(); e.preventDefault(); toggleSource(id) }}
+                            className="group/pill inline-flex items-center gap-0.5 shrink-0 max-w-full whitespace-nowrap rounded-full px-2 h-[18px] leading-[18px] text-slate-900 hover:brightness-95"
+                            style={{ backgroundColor: cfg.color }}
+                          >
+                            <span className="truncate">{cfg.label}</span>
+                            {loadingHere
+                              ? <Loader2 className="h-3 w-3 animate-spin shrink-0" />
+                              : <X className="h-2.5 w-2.5 shrink-0 opacity-50 group-hover/pill:opacity-100" aria-hidden />}
+                          </span>
+                        </Tip>
                       )
                     })}
-                    <div role="separator" className="my-1 border-t border-border" />
-                    {RESOLUTION_CLASSES.map(({ id, label }) => (
-                      <label key={id} className="cursor-pointer flex items-center gap-2 min-w-0 rounded-md px-2 py-1.5 text-xs hover:bg-accent">
-                        <Checkbox checked={resolutionClasses.includes(id)} onCheckedChange={() => toggleResolutionClass(id)} />
-                        <span className="flex-1 min-w-0 truncate">{label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </PopoverContent>
-              </Popover>
-              <TimelineCatalogPicker
-                iconOnly
-                selected={selectedCatalogs}
-                onChange={(ids) => setState({ timelineCatalogs: ids })}
-                center={state.lng != null && state.lat != null ? [state.lng, state.lat] : undefined}
-              />
-              {hasPlanetKey && <PlanetTileCounter />}
-            </div>
-          ) : (
-          <ScrollFadeRow className="flex-1 ml-2" innerClassName="gap-1.5 py-0.5">
-            {visibleSourceIds.map((id) => {
-              const active = timelineSourcesForPills.includes(id)
-              const cfg = SOURCE_CONFIG[id]
-              return (
-                <Tooltip key={id}>
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="button"
-                        onClick={() => toggleSource(id)}
-                        className={cn(
-                          // shrink-0 + whitespace-nowrap: in the
-                          // nowrap/scroll pill row, flex would otherwise
-                          // crush each pill and wrap its label text. One
-                          // size: a phone gets the narrow layout (Sources
-                          // popover), never this row.
-                          "cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap rounded-full border transition-colors font-medium",
-                          "px-2.5 py-0.5 text-[11px]",
-                          // Active pills keep their original dark-slate text at
-                          // rest (readable against the pastel background) —
-                          // only switching to text-primary-foreground on hover,
-                          // to signal "hovering this will toggle it off"
-                          // without changing the resting appearance.
-                          active ? "text-slate-900 border-transparent hover:text-primary-foreground" : "text-muted-foreground border-border hover:bg-primary hover:text-primary-foreground hover:border-transparent",
-                        )}
-                        style={active ? { backgroundColor: cfg.color } : undefined}
-                      >
-                        {cfg.label}
-                        {/* Real per-tile imagery date (vs. release/layer date) is
-                            still being computed for every candidate release — its
-                            ticks aren't drawn yet either (see waybackDatesLoading
-                            above), so this spinner is the only visible sign
-                            anything's happening. Same idea for Google Earth
-                            (fetching its own per-tile IMAGERY_HISTORY dates) and
-                            Bing (fetching the current tile's capture-date-range
-                            header) — both a real network round-trip per
-                            location, not instant. */}
-                        {id === "wayback" && active && waybackDatesLoading && <Loader2 className="h-3 w-3 animate-spin" />}
-                        {id === "ge-historical" && geDatesLoading && <Loader2 className="h-3 w-3 animate-spin" />}
-                        {id === "bing" && bingLoading && <Loader2 className="h-3 w-3 animate-spin" />}
+                    {timelineSourcesForPills.length === 0 && <span className="px-1.5 leading-[18px] text-muted-foreground whitespace-nowrap">Sources</span>}
+                  </span>
+                  <span className="flex h-6 items-center shrink-0 mx-0.5" aria-hidden><ChevronDown className="h-3 w-3 text-muted-foreground" /></span>
+                </div>
+              } />
+              <PopoverContent align="start" className="w-64 max-w-[calc(100vw-1rem)] p-1.5 max-h-[min(32rem,calc(100vh-7rem))] overflow-y-auto">
+                <div className="flex flex-col min-w-0">
+                  {visibleSourceIds.filter((id) => !timelineSourcesForPills.includes(id)).map((id) => {
+                    const cfg = SOURCE_CONFIG[id]
+                    return (
+                      <button key={id} type="button" onClick={() => toggleSource(id)} className="cursor-pointer flex items-center gap-2 min-w-0 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent">
+                        <Plus className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+                        <span className="h-3 w-3 shrink-0 rounded-sm border border-border/60" style={{ backgroundColor: cfg.color }} aria-hidden />
+                        <span className="flex-1 min-w-0 truncate" title={cfg.fullLabel}>{cfg.label}</span>
+                        {id === "ge-historical" && geDatesLoading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                        {id === "bing" && bingLoading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
                       </button>
-                    }
-                  />
-                  <TooltipContent>{cfg.fullLabel}</TooltipContent>
-                </Tooltip>
-              )
-            })}
-            {hasPlanetKey && <PlanetTileCounter />}
+                    )
+                  })}
+                  {visibleSourceIds.every((id) => timelineSourcesForPills.includes(id)) && (
+                    <p className="px-2 py-1.5 text-xs text-muted-foreground">Every source is on. Click a pill to take it off.</p>
+                  )}
+                  <div role="separator" className="my-1 border-t border-border" />
+                  {RESOLUTION_CLASSES.map(({ id, label }) => (
+                    <label key={id} className="cursor-pointer flex items-center gap-2 min-w-0 rounded-md px-2 py-1.5 text-xs hover:bg-accent">
+                      <Checkbox checked={resolutionClasses.includes(id)} onCheckedChange={() => toggleResolutionClass(id)} />
+                      <span className="flex-1 min-w-0 truncate">{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
             <TimelineCatalogPicker
               selected={selectedCatalogs}
               onChange={(ids) => setState({ timelineCatalogs: ids })}
               center={state.lng != null && state.lat != null ? [state.lng, state.lat] : undefined}
             />
-            <div className="w-px shrink-0 self-stretch bg-border mx-0.5" />
-            {RESOLUTION_CLASSES.map(({ id, label }) => {
-              const active = resolutionClasses.includes(id)
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => toggleResolutionClass(id)}
-                  className={cn(
-                    // rounded-full to match the source pills immediately to
-                    // its left (px-2 not px-2.5 — no colored dot/loader to
-                    // balance, so it reads fine slightly narrower).
-                    "cursor-pointer shrink-0 whitespace-nowrap rounded-full border transition-colors font-medium",
-                    "px-2 py-0.5 text-[11px]",
-                    active ? "bg-accent text-accent-foreground border-border" : "text-muted-foreground border-border/60 hover:bg-accent",
-                  )}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </ScrollFadeRow>
-          )}
+            {hasPlanetKey && <PlanetTileCounter />}
+          </div>
           {/* Grouped into one flex item (not separate siblings of the header's
               own justify-between) so the sync toggle always sits immediately
               left of the collapse button regardless of how much space the

@@ -103,16 +103,10 @@ test("the sources with a height can cast shadows, the default is OpenFreeMap", (
   assert.equal(buildingSourceEntry("vec-mine", [mine]), mine)
 })
 
-test("only sources with heights on polygons are listed: a points archive is read through its shapes companion, a points-only source is left out", () => {
+test("only building polygons with heights are listed: Heritage Watch's OSM exports and points-only sources are left out", () => {
   const listed = VECTOR_LIBRARY.filter(isBuildingSource).map((s) => s.id)
-  assert.deepEqual(listed, ["overture-buildings", "osm-buildings-openfreemap", "hwai-heritage-osm", "hwai-heritage-osm-condition"])
-  // Heritage Watch's OSM export: points in the entry's archive, footprints
-  // (with height and levels) in its companion, which is what gets read.
-  const heritage = buildingSourceEntry("hwai-heritage-osm")
-  assert.equal(heritage.id, "hwai-heritage-osm")
-  assert.match(heritage.url, /osm-heritage-planet-shapes\.pmtiles$/)
-  assert.deepEqual(heritage.sourceLayers, ["shapes"])
-  assert.equal(heritage.heightField, "height")
+  assert.deepEqual(listed, ["overture-buildings", "osm-buildings-openfreemap"])
+  for (const id of ["hwai-heritage-osm", "hwai-heritage-osm-condition"]) assert.equal(buildingSourceEntry(id).id, osm.id, id)
   for (const id of ["hwai-heritage-wikidata", "unesco-world-heritage", "hwai-heritage-inventories", "overture-land-use"]) assert.ok(!isBuildingSource(findVectorSource(id)), id)
   const points = { id: "vec-pts", name: "Points", kind: "vector", type: "pmtiles", url: "https://example.org/p.pmtiles", sourceLayers: ["p"], geometries: ["point"], heightField: "height", section: "custom" } as VectorSourceEntry
   assert.ok(!isBuildingSource(points), "a height on points casts no shadow")

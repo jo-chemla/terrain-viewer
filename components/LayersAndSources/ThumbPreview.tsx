@@ -5,6 +5,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { ResizeCorners, ZoomPanImage, useResizableBox } from "@/components/ui/resizable-box"
 import { largerThumbUrl } from "@/lib/iiif-date"
 import { cn } from "@/lib/utils"
+import { Tip } from "@/components/ui/tooltip"
 
 /** The preview's rendition of an IIIF image: the whole picture at most
  *  2048 px on its long side (one request, no tiles). */
@@ -27,13 +28,15 @@ export function ThumbPreview({ thumb, title, detail, url, className }: { thumb: 
   if (failed) return null
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger
-        render={<button type="button" aria-label={`Preview ${title}`} title="Click to enlarge" className={cn("shrink-0 cursor-zoom-in rounded border bg-muted p-0 overflow-hidden", className)} />}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Lazy: only the rows scrolled into the list fetch their picture. */}
-        <img src={thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" onError={() => setFailed(true)} />
-      </DialogTrigger>
+      <Tip content="Click to enlarge">
+        <DialogTrigger
+          render={<button type="button" aria-label={`Preview ${title}`} className={cn("shrink-0 cursor-zoom-in rounded border bg-muted p-0 overflow-hidden", className)} />}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Lazy: only the rows scrolled into the list fetch their picture. */}
+          <img src={thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" onError={() => setFailed(true)} />
+        </DialogTrigger>
+      </Tip>
       {open && <PreviewWindow thumb={thumb} title={title} detail={detail} url={url} />}
     </Dialog>
   )
@@ -79,10 +82,10 @@ function PreviewWindow({ thumb, title, detail, url }: { thumb: string; title: st
             <ExternalLink className="h-3 w-3" /> Source
           </a>
         )}
-        <button type="button" onPointerDown={stop} onClick={() => fitRef.current?.()} title="Fit the whole image in the window"
+        <Tip content="Fit the whole image in the window"><button type="button" onPointerDown={stop} onClick={() => fitRef.current?.()}
           className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border bg-background/80 px-1.5 py-0.5 text-xs hover:bg-muted">
           <Maximize2 className="h-3 w-3" /> Fit
-        </button>
+        </button></Tip>
         <DialogClose onPointerDown={stop} aria-label="Close the preview" className="shrink-0 cursor-pointer rounded p-0.5 hover:bg-muted">
           <X className="h-4 w-4" />
         </DialogClose>

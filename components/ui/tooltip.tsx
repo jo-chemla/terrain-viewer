@@ -67,16 +67,23 @@ function Tip({
   children,
   side,
   delay,
+  ref,
+  ...triggerProps
 }: {
   content: React.ReactNode
   children: React.ReactElement
   side?: React.ComponentProps<typeof TooltipContent>['side']
   delay?: number
-}) {
+  ref?: React.Ref<HTMLElement>
+} & Omit<React.HTMLAttributes<HTMLElement>, 'content' | 'children'>) {
   const empty = content == null || content === false || content === ''
+  // Props and ref given to the Tip itself (an outer Base UI trigger that
+  // renders it, as in `<PopoverTrigger render={<Tip …><Button/></Tip>} />`)
+  // are passed on to the element, merged with the tooltip's own: dropping them
+  // left that popover or dialog unable to open.
   return (
     <Tooltip disabled={empty}>
-      <TooltipTrigger delay={delay} render={children} />
+      <TooltipTrigger delay={delay} ref={ref as React.Ref<HTMLButtonElement>} {...(triggerProps as React.ComponentProps<typeof TooltipTrigger>)} render={children} />
       {!empty && (
         <TooltipContent side={side}>
           <p className="whitespace-pre-line">{content}</p>
