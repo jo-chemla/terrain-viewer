@@ -1,48 +1,54 @@
 // Contour lines made by maplibre-contour, the library the app's contour
 // layer runs, with the app's options (components/LayersAndSources/
 // ContoursLayer.tsx): layer `contours`, `ele` and `level`, extent 4096,
-// buffer 1, overzoom 1, major lines alone below zoom 6. In Node it needs an
-// image decoder (sharp) in place of the browser's, and, for elevation on one
-// of the app's own schemes (the local relief model's lrm://, an iso-line's
-// slope://), the app's protocol in place of fetch.
+// buffer 1, overzoom 1, major lines alone below zoom 6.
+//
+// The elevation comes from dem.mjs's loadTile, the reader and cache the
+// raster modes use (and, in the direct engine's workers, the server's one
+// cache of fetched source tiles): a hillshade drawn first makes the contours
+// of the same place fast, and the other way round. Until 2026-12-02 the
+// library fetched and decoded its own copy of every tile (its own fetch for
+// https pyramids, the app's registry for its schemes), so contours over the
+// IGN WMS asked each GetMap again, 9 to 22 s for a QGIS view.
 import mlcontour from "maplibre-contour"
 import { VectorTile } from "@mapbox/vector-tile"
 import { PbfReader } from "pbf"
-import sharp from "sharp"
-import { pixelsOf } from "./browser-shim.mjs"
+import { loadTile } from "./dem.mjs"
 import { symbolAnchors } from "./symbols.mjs"
-
-const CUSTOM = /^(?!https?:)[a-z][a-z0-9+.-]*:\/\//i
 
 const managers = new Map()
 function manager(dem) {
-  let m = managers.get(dem.tiles)
+  const key = `${dem.tiles}|${dem.encoding}|${dem.tileSize}|${dem.maxzoom}`
+  let m = managers.get(key)
   if (!m) {
-    const encoding = dem.encoding === "mapbox" ? "mapbox" : "terrarium"
-    const custom = CUSTOM.test(dem.tiles)
     m = new mlcontour.LocalDemManager({
-      demUrlPattern: dem.tiles, cacheSize: 128, encoding, maxzoom: dem.maxzoom, timeoutMs: 60000,
-      ...(custom ? {
-        // As buildRegistryDemSource in ContoursLayer.tsx: the tile through the
-        // app's registry, its pixels handed straight to the decoder.
-        getTile: async (url) => {
-          const A = await import("./generated/app-render.mjs")
-          A.registerDerivedProtocols()
-          return { data: await pixelsOf(await A.dispatchAppTile(url)) }
-        },
-        decodeImage: async (px, enc) => mlcontour.decodeParsedImage(px.width, px.height, enc, new Uint8ClampedArray(px.data.buffer, px.data.byteOffset, px.data.byteLength)),
-      } : {
-        decodeImage: async (blob, enc) => {
-          const { data, info } = await sharp(Buffer.from(await blob.arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-          return mlcontour.decodeParsedImage(info.width, info.height, enc, new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength))
-        },
-      }),
+      // Only z/x/y matter: getTile reads them back and asks dem.mjs.
+      demUrlPattern: "{z}/{x}/{y}", cacheSize: 128, encoding: dem.encoding === "mapbox" ? "mapbox" : "terrarium", maxzoom: dem.maxzoom, timeoutMs: 60000,
+      getTile: async (url) => {
+        const [z, x, y] = url.split("/").map(Number)
+        const t = await loadTile(dem, z, x, y)
+        // No tile (outside the data, a hole): no data, not an error, so the
+        // contours of the tiles around still close.
+        const side = t?.side ?? dem.tileSize ?? 512
+        return { data: t ?? { side, data: new Float32Array(side * side).fill(NaN) } }
+      },
+      // Already elevations (NaN where there is none).
+      decodeImage: async (t) => ({ width: t.side, height: t.side, data: t.data }),
     })
-    managers.set(dem.tiles, m)
+    managers.set(key, m)
     if (managers.size > 16) managers.delete(managers.keys().next().value)
   }
   return m
 }
+
+/** Zoom levels the contours read the elevation above the app's one
+ *  (overzoom 1): one per doubling of the source's tiles past 512 px, so a
+ *  1024 px source (IGN's WMS) is read at the zoom a 256 px raster tile of
+ *  the same place reads it (draw() in direct.mjs) and the two share their
+ *  tiles. Still 512 elevation pixels per vector tile, as a 512 px source
+ *  gives; the app's own contours read such a source one level deeper, four
+ *  times the GetMaps for lines no one can tell apart. */
+export const contourExtraOverzoom = (dem) => Math.max(0, Math.round(Math.log2((dem.tileSize ?? 512) / 512)))
 
 /** The app's contour levels at a vector tile zoom (buildThresholds). */
 export function levelsAt(z, minor, major) {
@@ -58,7 +64,7 @@ export const contourMaxzoom = (dem) => Math.max(15, dem.maxzoom)
 export async function contourVectorTile(dem, { minor, major }, z, x, y) {
   const tile = await manager(dem).fetchContourTile(z, x, y, {
     levels: levelsAt(z, minor, major), multiplier: 1,
-    contourLayer: "contours", elevationKey: "ele", levelKey: "level", extent: 4096, buffer: 1, overzoom: 1,
+    contourLayer: "contours", elevationKey: "ele", levelKey: "level", extent: 4096, buffer: 1, overzoom: 1 + contourExtraOverzoom(dem),
   }, new AbortController())
   return Buffer.from(tile.arrayBuffer)
 }

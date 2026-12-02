@@ -18,10 +18,10 @@ import { plan, draw, drawViewport, vectorTile, valueTile, quantizedMeshTile } fr
 import { fetchTileBytes } from "./dem.mjs"
 
 // Fetched tile bytes (compressed PNG or WebP, 50 to 500 kB), most recent
-// last, at most 96 MB; a failed fetch is not kept.
+// last, at most 128 MB (a 1026 px Float32 GetMap is 4 MB); a failed fetch is not kept.
 const fetched = new Map()
 let fetchedBytes = 0
-const FETCHED_MAX = 96 * 1024 * 1024
+const FETCHED_MAX = 128 * 1024 * 1024
 function sharedFetch(url) {
   const have = fetched.get(url)
   if (have) { fetched.delete(url); fetched.set(url, have); return have.promise }
