@@ -21,14 +21,12 @@ import { pushToast, dismissToastByKey } from "@/components/ui/toast"
 import { colorRampsFlat } from "@/lib/color-ramps"
 import { yieldToMainThread } from "@/lib/normal-derived-protocol"
 import {
-  mergeWaterways, chooseRiverLines, decodeLines, encodeLines, lineLengthM, resampleLine, resolveSpacingM,
-  cleanProfile, rampProfile, smoothProfile, medianFilter, runsUphill, sinuosity, estimateNeighbors, createTrendGrid, fillTrendRows,
-  burnCenterline, labelNearestSeed, refineNearest, refineReach, blendTrendByDistance, subSamplePoints, reduceStations,
+  mergeWaterways, chooseRiverLines, decodeLines, encodeLines, createTrendGrid,
   lngToMercX, latToMercY, mercYToLat, MERCATOR_HALF, REM_GRID_SIZE,
   type Bbox, type LngLat, type Waterway, type MonotoneMode, type RiverChoice, type TrendMethod,
 } from "@/lib/river-rem"
+import { sampleRiverLines, riverTrendPoints, trendPointsExtent, fillRiverTrend, type RiverSamples } from "@/lib/river-rem-pipeline"
 import { fetchWaterways, OverpassError, OVERPASS_MAX_AREA_DEG2, type WaterwayKinds } from "@/lib/overpass-rivers"
-import { sampleRiverElevations, pickSampleZoom, samplePixelM } from "@/lib/river-rem-sample"
 import { jumpFloodLabels } from "@/lib/river-rem-gpu"
 import { buildRiverRemProtocolUrl, setRiverRemTrend, onRiverRemTile, riverRemElevationRange } from "@/lib/river-rem-protocol"
 import { buildRemColorExpression, type RemStretch } from "@/lib/river-rem-style"
@@ -58,21 +56,8 @@ function pad(b: Bbox, share: number): Bbox {
   return [b[0] - dx, Math.max(-85, b[1] - dy), b[2] + dx, Math.min(85, b[3] + dy)]
 }
 
-interface Samples {
-  key: string; perLine: LngLat[][]; elevations: Float64Array; zoom: number; spacingM: number; lengthM: number; lines: LngLat[][]; label: string; banks: number
-  /** Readings of the terrain behind each height, and the pixel they were read at (m). */
-  perStation: number; pixelM: number
-  /** Terrain tiles read for it, and how long the reading took. */
-  tiles: number; sampleMs: number
-}
+interface Samples extends RiverSamples { key: string; label: string }
 
-/** Most readings of the terrain per height along the river. */
-const MAX_READINGS_PER_HEIGHT = 8
-/** How far into a long flat reach (a reservoir) the ramp of a step may run. */
-const RAMP_REACH_M = 5000
-/** Half width of each of the two box passes that follow the ramps: a lone
- *  step is spread over four times this. */
-const SMOOTH_RADIUS_M = 300
 /** The trend grid of the distance-transform and jump-flood methods: one cell
  *  for this many screen pixels, between these sizes. */
 const TREND_PX_PER_CELL = 2
@@ -84,10 +69,6 @@ const METHOD_LABEL: Record<TrendMethod, string> = {
   edt: "Nearest point of the centerline, by a distance transform",
   jfa: "Nearest point of the centerline, by a jump flood on the GPU",
 }
-
-/** Above this share of heights read from a bank (no height on the water), the
- *  profile is median-filtered before it is cleaned. */
-const BANK_SHARE_FOR_MEDIAN = 0.2
 
 // ─── The progress toast ─────────────────────────────────────────────────────
 
@@ -279,30 +260,13 @@ function RiverRemEngine({ state, setState, upstream }: { state: any; setState: (
     setSampleProgress(null)
     const timer = setTimeout(async () => {
       try {
-        const lengthM = choice.lines.reduce((sum, l) => sum + lineLengthM(l), 0)
-        const spacingM = resolveSpacingM(lengthM, spacingSetting)
-        const perLine = choice.lines.map((l) => resampleLine(l, spacingM))
-        const points = perLine.flat()
-        // The zoom is the finest the tile budget allows; the terrain is then
-        // read about once a pixel along the line (several readings per
-        // height, a low quantile of them kept) rather than once per spacing:
-        // a bar the centerline cuts across, a bridge or one pit no longer
-        // decide a height on their own.
         const source = { template, encoding, tileSize, minzoom, maxzoom }
-        const zoom = pickSampleZoom(points, source)
-        const pixelM = samplePixelM(zoom, points[0]?.[1] ?? 0, tileSize)
-        const perStation = Math.max(1, Math.min(MAX_READINGS_PER_HEIGHT, Math.round(spacingM / pixelM)))
-        const readings = perLine.flatMap((l) => subSamplePoints(l, perStation))
-        const started = performance.now()
-        const read = await sampleRiverElevations(readings, source, controller.signal,
-          (done, total) => setSampleProgress({ done, total, points: points.length }), zoom)
+        const read = await sampleRiverLines(choice.lines, source, spacingSetting, controller.signal,
+          (done, total, points) => setSampleProgress({ done, total, points }))
         if (controller.signal.aborted) return
         // Dev-only: every reading's cost (the panel shows the last one, which is a cached re-read when the lines were found twice).
-        if (import.meta.env.DEV) ((window as any).__tvRemSampleRuns ??= []).push({ zoom, tiles: read.tiles, ms: Math.round(performance.now() - started), readings: readings.length })
-        setSamples({
-          key, perLine, elevations: reduceStations(read.elevations, perStation), zoom, spacingM, lengthM, lines: choice.lines, label: choice.label,
-          banks: Math.round(read.banks / perStation), perStation, pixelM, tiles: read.tiles, sampleMs: Math.round(performance.now() - started),
-        })
+        if (import.meta.env.DEV) ((window as any).__tvRemSampleRuns ??= []).push({ zoom: read.zoom, tiles: read.tiles, ms: read.sampleMs, readings: read.elevations.length * read.perStation })
+        setSamples({ ...read, key, label: choice.label })
       } catch {
         if (controller.signal.aborted) return
         setSamples(null)
@@ -335,58 +299,18 @@ function RiverRemEngine({ state, setState, upstream }: { state: any; setState: (
     setBuilding(true)
     setBuildFraction(0)
     const timer = setTimeout(async () => {
-      const xs: number[] = [], ys: number[] = [], zs: number[] = [], starts: number[] = []
-      let offset = 0, corrected = 0, levelHigh = -Infinity, levelLow = Infinity, maxStep = 0
-      const rampReach = Math.max(2, Math.round(RAMP_REACH_M / samples.spacingM))
-      const smoothRadius = Math.max(1, Math.round(SMOOTH_RADIUS_M / samples.spacingM))
-      // A DEM with no heights on water was read from the banks: noisy, with
-      // pits a running minimum would latch onto (GEM-15 on the Mississippi:
-      // bank readings from -29 to 36 m around a river at 30 m). A long
-      // running median, then the monotone fit instead of the minimum.
-      const despike = samples.banks > BANK_SHARE_FOR_MEDIAN * samples.elevations.length
-      const cleaning: MonotoneMode = despike && monotone === "min" ? "fit" : monotone
-      for (const line of samples.perLine) {
-        const read = samples.elevations.subarray(offset, offset + line.length)
-        const raw = despike ? medianFilter(read, 31) : read
-        offset += line.length
-        // OpenStreetMap draws a waterway the way it flows; a hand-drawn line
-        // can go either way, so it is read from its higher end.
-        const reversed = drawn && runsUphill(raw)
-        const ordered = reversed ? Float64Array.from(raw).reverse() : raw
-        const cleaned = cleanProfile(ordered, cleaning)
-        // The staircase left by rounded heights, survey seams and the
-        // running minimum, read as ramps: each step would otherwise be
-        // printed across the floodplain as a straight line.
-        const levels = smooth ? smoothProfile(rampProfile(cleaned, rampReach), smoothRadius) : cleaned
-        let first = true, previous = NaN
-        for (let i = 0; i < line.length; i++) {
-          const level = levels[i]
-          if (!Number.isFinite(level)) continue
-          const point = line[reversed ? line.length - 1 - i : i]
-          xs.push(lngToMercX(point[0])); ys.push(latToMercY(point[1])); zs.push(level); starts.push(first ? 1 : 0)
-          first = false
-          if (Math.abs(previous - level) > maxStep) maxStep = Math.abs(previous - level)
-          previous = level
-          if (Math.abs(cleaned[i] - ordered[i]) > 0.1) corrected++
-          if (level > levelHigh) levelHigh = level
-          if (level < levelLow) levelLow = level
-        }
-      }
-      if (xs.length < 2) {
+      const profile = riverTrendPoints(samples, { monotone, smooth, drawn })
+      if (!profile) {
         setBuilding(false)
         setTrendProblem("The terrain source has no heights along this river.")
         return
       }
+      const { points, levelHigh, levelLow, corrected, maxStep } = profile
       // Dev-only: the profile in use, for a console or an automated browser.
-      if (import.meta.env.DEV) (window as any).__tvRemProfile = { read: Array.from(samples.elevations), levels: zs.slice(), starts: starts.slice(), spacingM: samples.spacingM }
-      const riverSinuosity = sinuosity(samples.lines)
-      const neighbors = neighborsSetting > 0 ? Math.min(neighborsSetting, xs.length) : estimateNeighbors(xs.length, riverSinuosity)
+      if (import.meta.env.DEV) (window as any).__tvRemProfile = { read: Array.from(samples.elevations), levels: profile.levels.slice(), starts: profile.starts.slice(), spacingM: samples.spacingM }
       // The grid covers the samples with a margin, the searched box and what
       // is on screen now; beyond it the tiles read its edge.
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-      for (let i = 0; i < xs.length; i++) { x0 = Math.min(x0, xs[i]); x1 = Math.max(x1, xs[i]); y0 = Math.min(y0, ys[i]); y1 = Math.max(y1, ys[i]) }
-      const margin = Math.max(3000, 0.3 * Math.max(x1 - x0, y1 - y0))
-      x0 -= margin; y0 -= margin; x1 += margin; y1 += margin
+      let { x0, y0, x1, y1 } = trendPointsExtent(points)
       const include = (b: Bbox | null | undefined) => {
         if (!b) return
         x0 = Math.min(x0, lngToMercX(b[0])); y0 = Math.min(y0, latToMercY(b[1])); x1 = Math.max(x1, lngToMercX(b[2])); y1 = Math.max(y1, latToMercY(b[3]))
@@ -395,7 +319,6 @@ function RiverRemEngine({ state, setState, upstream }: { state: any; setState: (
       const view = mapRef?.getMap()?.getBounds()
       if (view && (view.getEast() - view.getWest()) * (view.getNorth() - view.getSouth()) <= OVERPASS_MAX_AREA_DEG2) include([view.getWest(), view.getSouth(), view.getEast(), view.getNorth()])
 
-      const points = { x: Float64Array.from(xs), y: Float64Array.from(ys), z: Float64Array.from(zs), starts: Uint8Array.from(starts) }
       // IDW and the scanned nearest cost cells x samples and stay on 256
       // cells. The distance transform and the jump flood cost cells alone and
       // follow the screen: one cell for two pixels of the view the trend is
@@ -410,49 +333,22 @@ function RiverRemEngine({ state, setState, upstream }: { state: any; setState: (
           : Math.min(TREND_GRID_MAX, Math.max(TREND_GRID_MIN, Math.ceil(pixels / TREND_PX_PER_CELL / 64) * 64))
       }
       const grid = createTrendGrid({ x0, y0, x1, y1 }, size)
-      // Only the computing is timed: the yields between chunks are the page's.
-      let fillMs = 0, blendMs = 0
-      let gpu: boolean | undefined
-      const step = async (fraction: number, run: () => void) => {
-        const t0 = performance.now()
-        run()
-        fillMs += performance.now() - t0
-        setBuildFraction(Math.min(1, fraction))
-        await yieldToMainThread()
-        return !cancelled
-      }
-      if (transform) {
-        let seeds!: Int32Array, labels: Int32Array | null = null
-        if (!(await step(0.05, () => { seeds = burnCenterline(grid, points) }))) return
-        if (!(await step(0.3, () => {
-          // The same labels by either road; the GPU's when it can.
-          if (method === "jfa") { labels = jumpFloodLabels(seeds, grid.w, grid.h)?.labels ?? null; gpu = labels !== null }
-          labels ??= labelNearestSeed(seeds, grid.w, grid.h)
-        }))) return
-        const reach = refineReach(grid, points)
-        const chunk = Math.max(16, Math.round(120000 / grid.w))
-        for (let row = 0; row < grid.h; row += chunk) {
-          if (!(await step(0.3 + (0.5 * (row + chunk)) / grid.h, () => refineNearest(grid, points, labels!, row, Math.min(grid.h, row + chunk), reach)))) return
-        }
-      } else {
-        if (method === "nearest") grid.dist = new Float32Array(grid.w * grid.h)
-        const options = { power, neighbors, method }
-        for (let row = 0; row < grid.h; row += 16) {
-          if (!(await step(((blend > 0 ? 0.8 : 1) * (row + 16)) / grid.h, () => fillTrendRows(grid, points, options, row, Math.min(grid.h, row + 16))))) return
-        }
-      }
-      const cell = Math.max((grid.x1 - grid.x0) / (grid.w - 1), (grid.y1 - grid.y0) / (grid.h - 1))
-      if (blend > 0 && grid.dist) {
-        const before = fillMs
-        if (!(await step(1, () => blendTrendByDistance(grid.data, grid.dist!, grid.w, grid.h, cell, blend)))) return
-        blendMs = fillMs - before
-      }
-      // Only the blending reads the distances: 16 MB at 2048 cells.
-      grid.dist = undefined
+      const filled = await fillRiverTrend(grid, points, {
+        method, power, neighborsSetting, blend, lines: samples.lines,
+        gpuLabels: (seeds, w, h) => jumpFloodLabels(seeds, w, h)?.labels ?? null,
+        step: async (fraction, run) => {
+          run()
+          setBuildFraction(Math.min(1, fraction))
+          await yieldToMainThread()
+          return !cancelled
+        },
+      })
+      if (!filled) return
+      const { neighbors, sinuosity: riverSinuosity, fillMs, blendMs, gpu, cellM: cell } = filled
       setRendering({ since: performance.now(), tiles: 0 })
       setRevision(setRiverRemTrend(grid))
       setInfo({
-        riverLabel: samples.label, lengthM: samples.lengthM, points: xs.length, spacingM: samples.spacingM, sampleZoom: samples.zoom,
+        riverLabel: samples.label, lengthM: samples.lengthM, points: points.x.length, spacingM: samples.spacingM, sampleZoom: samples.zoom,
         neighbors, sinuosity: riverSinuosity, levelHigh, levelLow, corrected, buildMs: Math.round(fillMs), gridW: grid.w, gridH: grid.h, method, banks: samples.banks,
         blendMs: Math.round(blendMs), cellM: cell * Math.cos((mercYToLat((y0 + y1) / 2) * Math.PI) / 180), gpu,
         perStation: samples.perStation, pixelM: samples.pixelM, maxStep, sampleTiles: samples.tiles, sampleMs: samples.sampleMs,
