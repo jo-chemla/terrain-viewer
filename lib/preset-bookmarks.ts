@@ -135,19 +135,19 @@ export const PRESET_BOOKMARKS: PresetBookmark[] = [
     }),
   },
   {
-    // After Dan Coe's Lena River Delta (https://dancoecarto.com/lena-river-delta,
-    // the second, "detail" image: the eastern delta's channels fanning out
-    // toward the Laptev Sea, white water on blue). Every channel is used
-    // ("all"): a delta has no one river, and the main one alone leaves the
+    // After Dan Coe's Lena River Delta (https://dancoecarto.com/lena-river-delta):
+    // the whole delta, its channels fanning out toward the Laptev Sea, white
+    // water on blue (the view Jonathan picked, 2026-12-02). Every channel is
+    // used ("all"): a delta has no one river, and the main one alone leaves the
     // other arms colored as high ground. The delta stands a few metres above
     // the water, so the range is 0 to 8 m. Rem-glacier is his palette, by eye.
     id: "preset-lena-delta-rem",
     name: "Lena River Delta, Siberia — River REM after Dan Coe",
     ts: 0,
-    thumb: null,
+    thumb: "/bookmark-thumbs/lena-delta-rem.jpg",
     credit: { label: "After Dan Coe, Lena River Delta", href: "https://dancoecarto.com/lena-river-delta" },
     search: presetSearch({
-      appMode: "rem", viewMode: "2d", zoom: 9.6, lat: 72.55, lng: 128.3, pitch: 0,
+      appMode: "rem", viewMode: "2d", zoom: 7.68, lat: 72.7341, lng: 127.3735, pitch: 0,
       remRiver: "all", remMax: 8, remColorRamp: "rem-glacier", showHillshade: false,
     }),
   },
@@ -156,14 +156,15 @@ export const PRESET_BOOKMARKS: PresetBookmark[] = [
     // (https://dancoecarto.com/ivalo-river-geomorphology): the Ivalojoki's
     // meanders and scroll bars in northern Finland, pale blue on plum over
     // the hillshade (kept on, as in his picture). Named as OpenStreetMap
-    // names it, in Finnish.
+    // names it, in Finnish. Framed on the meander belt upstream of Ivalo (the
+    // view Jonathan picked, 2026-12-02).
     id: "preset-ivalo-rem",
     name: "Ivalo River, Finnish Lapland — River REM after Dan Coe",
     ts: 0,
-    thumb: null,
+    thumb: "/bookmark-thumbs/ivalo-rem.jpg",
     credit: { label: "After Dan Coe, Ivalo River Geomorphology", href: "https://dancoecarto.com/ivalo-river-geomorphology" },
     search: presetSearch({
-      appMode: "rem", viewMode: "2d", zoom: 12.2, lat: 68.64, lng: 27.38, pitch: 0,
+      appMode: "rem", viewMode: "2d", zoom: 11.44, lat: 68.6381, lng: 27.5015, pitch: 0,
       remRiver: "named", remRiverName: "Ivalojoki", remMax: 12, remColorRamp: "rem-lavender",
     }),
   },
