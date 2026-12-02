@@ -106,6 +106,34 @@ def run():
     spin(200)
     check(tdock.isVisible(), "closed by hand, shown again by the button")
     hp.remove()
+    # 0.12.9: the Terrain Viewer button opens the Terrain page, raised; the
+    # clock the Historical page, raised from a tab behind another panel.
+    hp.paused = True
+    plug.action.trigger()
+    spin(200)
+    check(plug.dock.mode == "terrain" and plug.dock.isVisible() and plug.dock.terrain_page.isVisible()
+          and not hp.isVisible() and plug.action.isChecked(),
+          "the Terrain Viewer button, the panel on its Historical page: the Terrain page, open")
+    window.tabifyDockWidget(plug.dock, tdock)
+    tdock.show()
+    tdock.raise_()
+    spin(200)
+    behind = not plug.panel_shown()
+    plug.historical_action.trigger()
+    hp.paused = True
+    spin(300)
+    check(behind and plug.panel_shown() and plug.dock.mode == "historical" and hp.isVisible(),
+          f"a tab behind QGIS's Temporal Controller (behind: {behind}): the clock raises it on its Historical page")
+    tdock.raise_()
+    spin(200)
+    behind = not plug.panel_shown()
+    plug.action.trigger()
+    spin(300)
+    check(behind and plug.panel_shown() and plug.dock.mode == "terrain",
+          f"and behind it again (behind: {behind}): the Terrain Viewer button raises it on its Terrain page")
+    plug.action.trigger()
+    spin(200)
+    check(not plug.dock.isVisible() and not plug.action.isChecked(), "the Terrain page on screen: a click closes the panel")
     plug.unload()
     check(plug.dock is None and plug.action is None and plug.historical_action is None, "unloaded: the panel and both buttons gone")
 

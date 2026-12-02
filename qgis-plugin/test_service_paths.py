@@ -158,7 +158,7 @@ if external:
     QgsSettings().setValue("terrain_viewer/service", external)
 # 0.7.0: a backend picked at the top of the panel; the remote one first.
 QgsSettings().setValue("terrain_viewer/backend", "remote" if external else "local")
-plugin.action.setChecked(True)
+plugin.toggle(True)  # 0.12.9: the button is handled by triggered (plugin.action.trigger() opens on the Terrain page)
 dock = plugin.dock
 check(not local_server.instance().running(), "the panel opening starts no service")
 if offered:

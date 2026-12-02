@@ -813,6 +813,29 @@ tools[1].trigger()
 plug.dock.historical.paused = True
 spin(100)
 check(plug.dock.mode == "historical" and not plug.dock.isHidden(), "and again when the panel was closed in the Terrain mode")
+# 0.12.9: the Terrain Viewer button opens the Terrain page (it toggled the
+# panel: open on its Historical page, a click closed it).
+tools[0].trigger()
+spin(50)
+check(plug.dock.mode == "terrain" and not plug.dock.isHidden() and plug.dock.historical.isHidden()
+      and not plug.dock.terrain_page.isHidden() and plug.action.isChecked(),
+      "the Terrain Viewer button, the panel on its Historical page: the Terrain page, panel kept open")
+_shown = plug.panel_shown()
+tools[0].trigger()
+spin(50)
+check(not _shown or (plug.dock.isHidden() and not plug.action.isChecked()),
+      f"a second click, the Terrain page on screen: the panel closed (on screen: {_shown})")
+plug.dock.historical.paused = True
+plug.dock.set_mode("historical")
+plug.dock.hide()
+spin(50)
+tools[0].trigger()
+spin(50)
+check(plug.dock.mode == "terrain" and not plug.dock.isHidden() and plug.action.isChecked(),
+      "closed on its Historical page: the Terrain Viewer button opens it on the Terrain page")
+tools[1].trigger()
+spin(50)
+check(plug.dock.mode == "historical" and not plug.dock.isHidden(), "open on Terrain: the clock turns it to Historical")
 plug.unload()
 check(not tools and not menus and plug.dock is None, "unloading the plugin removes both buttons")
 _Settings().remove("terrain_viewer/checkUpdates")

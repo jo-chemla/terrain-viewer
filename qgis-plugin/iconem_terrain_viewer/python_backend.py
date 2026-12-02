@@ -396,6 +396,57 @@ def raw_input_address(entry):
     return library_address(entry or {})
 
 
+def raw_input_layer(entry):
+    """The first of raw_input_candidates(entry), or None."""
+    found = raw_input_candidates(entry)
+    return found[0] if found else None
+
+
+def raw_input_candidates(entry):
+    """[(address, QGIS provider, values) of a library source's raw input as
+    a native QGIS layer, or None (a tile pyramid, a keyed or a missing
+    address). 0.12.9, measured in QGIS 4.2 and 3.44:
+    - a COG or VRT: GDAL over /vsicurl/ ("gdal"), Float32 values;
+    - a raw WMS GetMap: GDAL's WMS driver on a description of it ("gdal"),
+      Float32 values (QGIS's own wms provider reads pictures only);
+    - a WCS GetCoverage, 1.0 or 2.0: GDAL's WCS driver ("gdal",
+      WCS:<address>?version=&coverage=), Float32 values in the coverage's
+      own CRS (QGIS's wcs provider describes no WCS 2.0 coverage); then
+      QGIS's wcs provider, for a server GDAL's driver fails on (Digital
+      Earth Africa's 2.1: "Can't handle coverages of type RectifiedGrid");
+    - an ArcGIS ImageServer exportImage: QGIS's arcgismapserver provider on
+      the ImageServer, the server's own rendering (a picture, ARGB: GDAL
+      has no driver for exportImage, and the panel's backends read the
+      values themselves); values False.
+    In the order to try them; [] when there is none."""
+    entry = entry or {}
+    address = raw_input_address(entry)
+    if address is not None:
+        return [(address, "gdal", True)]
+    raw = str(entry.get("address") or "")
+    if entry.get("type") != "wms-raw" or not raw.startswith("https://"):
+        return []
+    from .live.gdal_source import _query
+    base, q = _query(raw)
+    base = base.rstrip("?")
+    if q.get("service", ("", ""))[1].upper() == "WCS" and q.get("request", ("", ""))[1].lower() == "getcoverage":
+        coverage = (q.get("coverageid") or q.get("coverage") or ("", ""))[1]
+        version = q.get("version", ("", "1.0.0"))[1]
+        if not coverage:
+            return []
+        from qgis.core import QgsDataSourceUri
+        uri = QgsDataSourceUri()
+        for k, v in (("url", base), ("identifier", coverage), ("crs", "EPSG:3857"), ("format", "GeoTIFF"),
+                     ("cache", "PreferNetwork")):
+            uri.setParam(k, v)
+        return [(f"WCS:{base}?version={version}&coverage={coverage}", "gdal", True),
+                (bytes(uri.encodedUri()).decode(), "wcs", True)]
+    if base.lower().endswith("/imageserver/exportimage"):
+        server = base[: -len("/exportImage")]
+        return [(f"crs='EPSG:3857' format='tiff' layer='' url='{server}'", "arcgismapserver", False)]
+    return []
+
+
 def plausible_elevation(layer):
     """A raster layer that can be elevation: one band of floats or 16-bit
     integers (a picture, RGB or a palette, is not)."""

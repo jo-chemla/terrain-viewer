@@ -372,7 +372,7 @@ How to use a raster of your own as the elevation:
 1. **A file or a service QGIS opens**: add it to the project (Layer > Add Raster Layer, or drag it in); it is listed under **QGIS elevation layers** as `QGIS layer: <name>`; pick it.
 2. **A COG or VRT on the web**: type its address (`https://.../dem.tif`, or `/vsicurl/https://...`) in the source box and press Enter.
 3. **A WMS or WCS GDAL describes**: type its GDAL string (`WCS:https://...`, `<GDAL_WMS>...</GDAL_WMS>`), or add it as a QGIS layer and pick that.
-4. **A library COG, VRT or raw WMS, seen as raw values**: pick it, press the **add raw elevation** button beside the source: the same GDAL address becomes a layer in **Raw elevation inputs** (Identify reads its metres, QGIS styles it), and the Python backend reads it the same way whether it is picked by its library name or as that layer. Since 0.9.3 the group stays right under **Terrain Viewer (live)**, and the layer's grey is stretched to what the canvas shows ([what is read](#what-the-python-backend-reads-and-at-what-resolution)).
+4. **A library COG, VRT, raw WMS or WCS, seen as raw values**: pick it, press the **add raw elevation** button beside the source: it becomes a native QGIS layer in **Raw elevation inputs** (Identify reads its metres, QGIS styles it), and the Python backend reads it the same way whether it is picked by its library name or as that layer. Since 0.12.9 every raw service of the library opens natively (see [which QGIS layer each source becomes](#which-qgis-layer-each-source-becomes)); an ArcGIS image service is added as the server renders it (a picture: Identify gives colors, not heights). Since 0.9.3 the group stays right under **Terrain Viewer (live)**, and the layer's grey is stretched to what the canvas shows ([what is read](#what-the-python-backend-reads-and-at-what-resolution)).
 
 Why a button, not a layer added on every pick: a raw input layer is drawn by QGIS like any other, so every pan asks its service again (an IGN WMS, an 84 GB COG); added only when asked, it costs nothing otherwise, and the Python backend never needs it (it reads the address itself).
 
@@ -397,13 +397,33 @@ Measured on Canada's NRCan MRDEM (one 84 GB COG in EPSG:3979, 185220 x 166668 px
 A tile service reads the same way, tile by tile, in its own reader.
 
 
+### Which QGIS layer each source becomes
+
+What the plugin adds when you pick a source from its lists (0.12.9, measured in QGIS 4.2 and 3.44): a native QGIS layer wherever QGIS or GDAL reads the source itself, a backend only where none does.
+
+| Picked from | Source | The QGIS layer |
+|---|---|---|
+| Basemap row | The app's built-in basemaps (XYZ templates) | An XYZ raster layer (QGIS's `wms` provider, `type=xyz`), read from the provider's own address |
+| Basemap row | A link's dated basemap (Wayback, Planet...) | An XYZ layer on the tile service's `/basemap-tiles` (it picks the date's tiles) |
+| Historical mode | Esri Wayback, Planet, NASA HLS, EOX | An XYZ layer per date, from the provider's own address |
+| Historical mode | Google Earth historical | An XYZ layer on the tile service (encrypted plate carrée tiles that only it decodes and reprojects) |
+| Raw (beside the source) | Library COG or VRT | GDAL over `/vsicurl/`, Float32 values |
+| Raw | Library raw WMS (GetMap of a Float32 GeoTIFF) | GDAL's WMS driver on a description of it, Float32 values (QGIS's own `wms` provider reads pictures only) |
+| Raw | Library WCS (1.0, 2.0) | GDAL's WCS driver (`WCS:<address>?version=&coverage=`), Float32 values in the coverage's CRS; QGIS's `wcs` provider when GDAL's driver fails on the server (Digital Earth Africa's WCS 2.1) |
+| Raw | Library ArcGIS ImageServer (`exportImage`) | QGIS's `arcgismapserver` provider on the ImageServer: the server's own rendering, ARGB (GDAL has no driver for `exportImage`; the backends read its heights themselves) |
+| Vector library | `{z}/{x}/{y}` template, TileJSON, MapLibre style | A vector tile layer (`xyzvectortiles`) |
+| Vector library | GeoJSON | A vector layer of GDAL (`ogr`) |
+| Vector library | PMTiles | GDAL's PMTiles driver over `/vsicurl/` (`ogr`, GDAL 3.8 or later); the plugin's own 127.0.0.1 server only where GDAL cannot read the archive (Overture's host, or GDAL before 3.8): QGIS's vector tile layer has no PMTiles provider |
+
+The modes themselves (slope, hillshade, contours...) are always a backend's: their pixels are computed, not read.
+
 ### The Basemap row
 
 A row of the modes tree, under Elevation Hypso (the app's stack: the basemap at the bottom, [layer order](/dev/layer-order)), for every backend:
 
 - **Its checkbox** adds or removes one XYZ layer, at the bottom of **Terrain Viewer (live)**: under every mode and group, whatever is checked later. Removing the layer by hand unchecks the row.
 - **Its opacity**, in the row as for the modes.
-- **Source**, under the cog: the app's built-in basemaps (`lib/basemap-sources.ts`, carried by `assets/app_defaults.json`, which `make_app_defaults.py` writes): Google Hybrid, Bing Aerial, ESRI World Imagery (the default, as in the app), Google Satellite, and Mapbox Satellite, MapTiler Satellite and HERE Satellite once their key is set under **API keys** (a keyed basemap whose key the panel does not hold is not offered). Picking another re-points the same layer and renames it.
+- **Source**, under the cog (open by default since 0.12.9): the app's built-in basemaps (`lib/basemap-sources.ts`, carried by `assets/app_defaults.json`, which `make_app_defaults.py` writes): Google Hybrid, Bing Aerial, ESRI World Imagery (the default, as in the app), Google Satellite, and Mapbox Satellite, MapTiler Satellite and HERE Satellite once their key is set under **API keys** (a keyed basemap whose key the panel does not hold is not offered). Picking another re-points the same layer and renames it.
 - **Open link** drives the same row (`showRasterBasemap`, `basemapSourceA` or `basemapSource`, `rasterBasemapOpacity`). A link's basemap that is none of the choices is added to the select: an XYZ address (`basemapUrl`), or a dated source (Wayback, Planet, ...), which a tile service draws through its `/basemap-tiles` with the link's date; under the Python backend ESRI World Imagery stands in for it, said once.
 - A built-in basemap is read from its own address, with no backend in between; a saved project's basemap layer is read back into the row.
 

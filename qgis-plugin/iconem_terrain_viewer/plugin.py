@@ -19,7 +19,13 @@ class TerrainViewerPlugin:
         icon = QIcon(os.path.join(os.path.dirname(__file__), "icon.svg"))
         self.action = QAction(icon, "Terrain Viewer", self.iface.mainWindow())
         self.action.setCheckable(True)
-        self.action.toggled.connect(self.toggle)
+        self.action.setObjectName("terrainViewerTerrain")
+        self.action.setToolTip("Terrain Viewer: the panel in its Terrain mode (a click while it shows closes it)")
+        # 0.12.9: a click opens the panel on its Terrain page, raised. It only
+        # toggled the panel (toggled -> setVisible): open on its Historical
+        # page, a click closed it, and a panel tabbed behind another stayed
+        # behind. The check mark follows the panel (visibilityChanged).
+        self.action.triggered.connect(lambda _checked=False: self.terrain_clicked())
         self.iface.addWebToolBarIcon(self.action)
         self.iface.addPluginToWebMenu("Terrain Viewer", self.action)
         # A second button, straight to the panel's Historical mode.
@@ -71,19 +77,29 @@ class TerrainViewerPlugin:
                 action.deleteLater()  # a reload made new ones: these were left in the main window
                 setattr(self, name, None)
 
+    def panel_shown(self):
+        """The panel on screen: open, and not a tab behind another panel."""
+        return self.dock is not None and self.dock.isVisible() and not self.dock.visibleRegion().isEmpty()
+
+    def terrain_clicked(self):
+        """The Terrain Viewer button: the panel opened (or raised) on its
+        Terrain page; a click while that page is on screen closes it."""
+        if self.panel_shown() and self.dock.mode == "terrain":
+            self.toggle(False)
+        else:
+            self.open_mode("terrain")
+
     def open_mode(self, mode):
         """The panel shown in one of the app's modes ("terrain",
-        "historical"): opened if it was not, raised if it was behind
-        another panel."""
-        if self.dock is None or not self.dock.isVisible():
-            self.action.setChecked(True)  # toggle(True): makes the dock, shows it
-            if self.dock is not None and not self.dock.isVisible():
-                self.dock.setVisible(True)
-        if self.dock is not None:
-            self.dock.set_mode(mode)
-            self.dock.raise_()
+        "historical"): made if it was not, shown, raised if it was a tab
+        behind another panel, on that mode's page."""
+        self.toggle(True)
+        self.dock.set_mode(mode)
+        self.dock.raise_()
 
     def toggle(self, on):
+        """The panel shown (made the first time) or hidden; the button's
+        check mark follows it."""
         if self.dock is None:
             bridge = self.iface.layerTreeCanvasBridge() if hasattr(self.iface, "layerTreeCanvasBridge") else None
             self.dock = TerrainViewerDock(self.iface.mapCanvas(), self.iface.mainWindow(), self.iface.messageBar(), bridge)
@@ -94,3 +110,4 @@ class TerrainViewerPlugin:
             # Connect does.
             self.dock.connect_service(start_bundled=False)
         self.dock.setVisible(on)
+        self.action.setChecked(on)
