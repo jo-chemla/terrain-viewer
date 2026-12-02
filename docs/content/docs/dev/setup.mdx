@@ -19,7 +19,10 @@ cd terrain-viewer
 pnpm install
 pnpm run dev      # http://localhost:5173
 pnpm run build    # bundles to dist/
+pnpm lint         # ESLint over components, lib, hooks and src (eslint.config.js)
 ```
+
+`pnpm lint` runs typescript-eslint's recommended rules and the React hooks rules. Only `rules-of-hooks` is an error (a hook after an early return is a real bug); everything else, `no-explicit-any` and `exhaustive-deps` included, is a warning, so the command reports without failing. It is not in CI. `pnpm exec tsc --noEmit` stays the type check.
 
 ## The URL as app state
 

@@ -87,7 +87,20 @@ export const ElevationProfileChart: React.FC<{
   const dragRef = useRef<{ x: number; win: [number, number] } | null>(null)
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const valid = points.filter((p) => p.elevation !== null)
-  if (valid.length < 2) {
+  const drawable = valid.length >= 2
+  // React's wheel listener is passive, so preventDefault there cannot keep
+  // the sidebar from scrolling: a native, non-passive one on the SVG does.
+  // Above the early return (hooks run in the same order every render), and
+  // re-run when the SVG appears: it is not rendered while there is too
+  // little data to draw.
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const stop = (e: WheelEvent) => { e.preventDefault(); e.stopPropagation() }
+    svg.addEventListener("wheel", stop, { passive: false })
+    return () => svg.removeEventListener("wheel", stop)
+  }, [drawable])
+  if (!drawable) {
     return <p className="text-xs text-muted-foreground">Not enough terrain data along this line to draw a profile.</p>
   }
 
@@ -144,15 +157,6 @@ export const ElevationProfileChart: React.FC<{
     }
     setHover(nearestIndex(distanceAt(e.clientX)))
   }
-  // React's wheel listener is passive, so preventDefault there cannot keep
-  // the sidebar from scrolling: a native, non-passive one on the SVG does.
-  useEffect(() => {
-    const svg = svgRef.current
-    if (!svg) return
-    const stop = (e: WheelEvent) => { e.preventDefault(); e.stopPropagation() }
-    svg.addEventListener("wheel", stop, { passive: false })
-    return () => svg.removeEventListener("wheel", stop)
-  }, [])
   const onWheel = (e: React.WheelEvent<SVGSVGElement>) => {
     const d = distanceAt(e.clientX) / (fullDistanceM || 1)
     const factor = e.deltaY > 0 ? 1.25 : 0.8
