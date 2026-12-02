@@ -618,6 +618,28 @@ The direct engine computes the tile in the server, with no browser. It opens not
 
 The layers stack in the map's order (the relief and lighting layers, then iso-line and graticule, mound markers, plane slicer, and the contours on top) over its white or black background, each composited with the app's opacity for it, so any combination of modes is drawn as the map draws it. A color ramp is read as MapLibre reads it: the stops rounded to the elevation encoding's step and the colors taken from an 8-bit texture. Every URL parameter the app reads for these layers applies: ramps, ranges, inversion, custom ramp stops, radii, light direction, exaggeration, opacities.
 
+### River REM (`modes=rem`)
+
+The app's [River REM](/features/river-rem) (`appMode=rem`, metres above the river), drawn by the direct engine (`tile-server/rem.mjs`) with the app's own steps bundled: the waterways from OpenStreetMap (`lib/overpass-rivers.ts`: QLever, then the Overpass mirrors), the heights along them and the trend (`lib/river-rem-pipeline.ts`, the code the map runs), the `riverrem://` kernel, and the REM ramps spread with their stretch (`lib/river-rem-style.ts`). The elevation is read through the shared decoded-tile cache, as every mode.
+
+```bash
+# Colored with rem-magma over 0 to 5 m above the river (every river of the region)
+curl "http://localhost:3400/terrain-tiles/13/4171/2895.png?modes=rem&remColorRamp=rem-magma&remMax=5"
+# Metres above the Allier alone, Float32
+curl "http://localhost:3400/terrain-tiles/13/4171/2895.tif?modes=rem&remRiver=named&remRiverName=Allier"
+```
+
+| Parameter | Read here |
+|---|---|
+| `remRiver` | `all` (default here), `named`, `drawn`; the app's `main` and `longest` read as `all` |
+| `remRiverName`, `remLine` | The river's OpenStreetMap name; the drawn line (encoded polylines, as in the app's links) |
+| `remWaterways` | `river` (default) or `all` (streams and canals too) |
+| `remSpacing`, `remMonotone`, `remSmooth`, `remInterp` (`edt`, `nearest`, `idw`), `remPower`, `remNeighbors`, `remBlend`, `remGrid` | As in the app; `remGrid` 0 is 1024 cells on the region's grown box |
+| `remColorRamp`, `remMin`, `remMax`, `remStretch`, `remGamma`, `remInvertColorRamp`, `remOpacity` | The colors, as the map draws them (any ramp, the REM ramps `rem-mako`, `rem-blues`, `rem-magma`, `rem-glacier`, `rem-lavender`, `rem-copper` among them) |
+| `remShow=elevation`, `remElevMin`, `remElevMax` | The terrain's own heights over a fixed range |
+
+A tile belongs to a **region**, its ancestor at zoom 10 (the tile itself at zoom 8 and 9; below 8 nothing is drawn and the values answer 404). The rivers are asked for the region grown by a quarter on each side, the trend grid covers that grown box, and the region's trend is kept per worker (`TV_REM_CACHE_MB`, 64 MB: 16 regions at 1024 cells). The workers' OpenStreetMap queries go through the server's thread, so the tiles of a region drawn by several workers ask once. A region with no river of the kind asked is empty (the values answer 404); busy OpenStreetMap servers answer 503, and nothing is kept. Timings on the Allier at Moulins (Mapterhorn): the first tile of a region 3 to 6 s (the river search, 68 source tiles read along 32 lines, a 1024-cell trend in 1.3 s), its neighbours 30 to 200 ms. Why regions, and what differs from the map: [River REM in QGIS and through the tile service](/features/river-rem#in-qgis-and-through-the-tile-service).
+
 ### Sources
 
 The direct engine reads every source type the app reads, with the app's own readers. What a source's elevation tiles are (template, RGB packing, tile size, zoom range) comes from the function the map uses for its own decoders, `terrainTileSpec` in `lib/terrain-tile-spec.ts`, with the app's default settings (the in-browser COG reader on, Terrarium tiles, titiler at `titiler.xyz`). The readers are the app's protocols, registered in Node through the app's registry (`lib/protocol-registry.ts`) by `tile-server/app-sources.ts`:
