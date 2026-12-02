@@ -24,7 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { reverseGeocodeLabel } from "@/lib/geocode"
 import { captureBookmarkThumbnail } from "@/lib/controls-utils"
 import { BookmarksGalleryModal } from "./bookmarks-gallery-modal"
-import { PRESET_BOOKMARKS, restorePreset } from "@/lib/preset-bookmarks"
+import { PRESET_BOOKMARKS, restorePreset, type PresetBookmark } from "@/lib/preset-bookmarks"
 import { RenameField, ViewRow } from "./view-row"
 
 // The Remote group and the save-to-remote menu carry the providers' code
@@ -79,25 +79,47 @@ const SaveToRemoteButton: React.FC<{ bookmark: Bookmark }> = ({ bookmark: b }) =
 // A single read-only "starter" viewpoint (see lib/preset-bookmarks.ts) — same
 // thumbnail-left/name-right shape as a real BookmarkRow, minus every
 // editing/dragging affordance, since these aren't part of the user's own
-// bookmarksAtom list.
-const PresetBookmarkRow: React.FC<{ preset: Bookmark; onRestore: (b: Bookmark) => void }> = ({ preset, onRestore }) => (
-  <Tooltip>
-    <TooltipTrigger
-      delay={0}
-      render={
-        <button
-          {...bookmarkClickProps(preset, onRestore)}
-          className="flex w-full items-center gap-2 min-w-0 rounded-md p-0.5 text-left cursor-pointer hover:bg-muted/50"
-        >
-          <span className="h-10 w-16 shrink-0 overflow-hidden rounded bg-muted flex items-center justify-center text-muted-foreground">
-            {preset.thumb ? <img src={preset.thumb} alt="" className="h-full w-full object-cover" /> : <ImageOff className="h-3.5 w-3.5" />}
-          </span>
-          <span className="flex-1 min-w-0 truncate text-sm">{preset.name}</span>
-        </button>
-      }
-    />
-    <TooltipContent><p>{`Load "${preset.name}"`}</p></TooltipContent>
-  </Tooltip>
+// bookmarksAtom list. A preset made after someone's work (credit) carries a
+// small link to the original at the right, outside the restore button.
+const PresetBookmarkRow: React.FC<{ preset: PresetBookmark; onRestore: (b: Bookmark) => void }> = ({ preset, onRestore }) => (
+  <div className="flex w-full items-center gap-1 min-w-0 rounded-md hover:bg-muted/50">
+    <Tooltip>
+      <TooltipTrigger
+        delay={0}
+        render={
+          <button
+            {...bookmarkClickProps(preset, onRestore)}
+            className="flex flex-1 items-center gap-2 min-w-0 rounded-md p-0.5 text-left cursor-pointer"
+          >
+            <span className="h-10 w-16 shrink-0 overflow-hidden rounded bg-muted flex items-center justify-center text-muted-foreground">
+              {preset.thumb ? <img src={preset.thumb} alt="" className="h-full w-full object-cover" /> : <ImageOff className="h-3.5 w-3.5" />}
+            </span>
+            <span className="flex-1 min-w-0 truncate text-sm">{preset.name}</span>
+          </button>
+        }
+      />
+      <TooltipContent><p>{`Load "${preset.name}"`}</p>{preset.credit && <p className="opacity-80">{preset.credit.label}</p>}</TooltipContent>
+    </Tooltip>
+    {preset.credit && (
+      <Tooltip>
+        <TooltipTrigger
+          delay={0}
+          render={
+            <a
+              href={preset.credit.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={preset.credit.label}
+              className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          }
+        />
+        <TooltipContent><p>{preset.credit.label}</p></TooltipContent>
+      </Tooltip>
+    )}
+  </div>
 )
 
 // One tile of the sidebar's GRID view (bookmarksViewModeAtom = "grid") — the

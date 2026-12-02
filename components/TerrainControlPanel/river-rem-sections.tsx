@@ -84,7 +84,7 @@ const DETAIL_OPTIONS = [
 // The REM ramps first, then every other single-registry ramp.
 const REM_RAMPS: Record<string, { name: string; colors: any[] }> = (() => {
   const all = colorRampsClassic as Record<string, { name: string; colors: any[] }>
-  const first = ["rem-mako", "rem-blues"]
+  const first = ["rem-mako", "rem-blues", "rem-magma", "rem-glacier", "rem-lavender", "rem-copper"]
   return Object.fromEntries([...first.map((k) => [k, all[k]] as const), ...Object.entries(all).filter(([k]) => !first.includes(k))])
 })()
 

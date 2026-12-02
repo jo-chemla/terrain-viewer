@@ -28,7 +28,13 @@ function presetSearch(overrides: Record<string, string | number | boolean>): str
   return params.toString()
 }
 
-export const PRESET_BOOKMARKS: (Bookmark & { reload?: boolean })[] = [
+/** A featured view made after someone's work: shown under the bookmark's
+ *  name, linked to the original. */
+export interface PresetCredit { label: string; href: string }
+
+export type PresetBookmark = Bookmark & { reload?: boolean; credit?: PresetCredit }
+
+export const PRESET_BOOKMARKS: PresetBookmark[] = [
   {
     id: "preset-matterhorn",
     name: "Matterhorn, Alps — Custom Hypsometric Relief",
@@ -129,6 +135,39 @@ export const PRESET_BOOKMARKS: (Bookmark & { reload?: boolean })[] = [
     }),
   },
   {
+    // After Dan Coe's Lena River Delta (https://dancoecarto.com/lena-river-delta,
+    // the second, "detail" image: the eastern delta's channels fanning out
+    // toward the Laptev Sea, white water on blue). Every channel is used
+    // ("all"): a delta has no one river, and the main one alone leaves the
+    // other arms colored as high ground. The delta stands a few metres above
+    // the water, so the range is 0 to 8 m. Rem-glacier is his palette, by eye.
+    id: "preset-lena-delta-rem",
+    name: "Lena River Delta, Siberia — River REM after Dan Coe",
+    ts: 0,
+    thumb: null,
+    credit: { label: "After Dan Coe, Lena River Delta", href: "https://dancoecarto.com/lena-river-delta" },
+    search: presetSearch({
+      appMode: "rem", viewMode: "2d", zoom: 9.6, lat: 72.55, lng: 128.3, pitch: 0,
+      remRiver: "all", remMax: 8, remColorRamp: "rem-glacier", showHillshade: false,
+    }),
+  },
+  {
+    // After Dan Coe's Ivalo River Geomorphology
+    // (https://dancoecarto.com/ivalo-river-geomorphology): the Ivalojoki's
+    // meanders and scroll bars in northern Finland, pale blue on plum over
+    // the hillshade (kept on, as in his picture). Named as OpenStreetMap
+    // names it, in Finnish.
+    id: "preset-ivalo-rem",
+    name: "Ivalo River, Finnish Lapland — River REM after Dan Coe",
+    ts: 0,
+    thumb: null,
+    credit: { label: "After Dan Coe, Ivalo River Geomorphology", href: "https://dancoecarto.com/ivalo-river-geomorphology" },
+    search: presetSearch({
+      appMode: "rem", viewMode: "2d", zoom: 12.2, lat: 68.64, lng: 27.38, pitch: 0,
+      remRiver: "named", remRiverName: "Ivalojoki", remMax: 12, remColorRamp: "rem-lavender",
+    }),
+  },
+  {
     id: "preset-willamette",
     name: "Willamette River, Oregon — Deep Hypso",
     ts: 0,
@@ -176,7 +215,7 @@ export const PRESET_BOOKMARKS: (Bookmark & { reload?: boolean })[] = [
  *  two cases apart) — always moves the camera there and applies every other
  *  field via setState, same mechanism as a real bookmark restore. */
 export function restorePreset(
-  preset: Bookmark & { reload?: boolean },
+  preset: PresetBookmark,
   setState: (updates: Record<string, unknown>) => void,
   mapRef?: React.RefObject<MapRef | null>,
 ) {
