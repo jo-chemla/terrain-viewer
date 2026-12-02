@@ -1,3 +1,4 @@
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback, useMemo, useState } from "react"
 import { useAtomValue } from "jotai"
@@ -50,7 +51,7 @@ function firstNdsmView(state: Record<string, any>): string {
 // nothing without a subtrahend); the ramp, the range and the offset are the
 // section's advanced settings, as for its neighbors.
 export const NdsmFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   advanced: boolean
   mapRef?: React.RefObject<MapRef | null>
   /** The app's drawing tool, for the change volume's polygon. */
@@ -63,7 +64,7 @@ export const NdsmFields: React.FC<{
 
   const subtrahend: string = state.ndsmSubtrahend ?? ""
   const side = firstNdsmView(state)
-  const terrainId: string = state[`source${side}`] ?? state.sourceA
+  const terrainId: string = stateField<string>(state, `source${side}`) ?? state.sourceA
   // Every terrain source but differences (one level, as for the difference
   // source), plus the current subtrahend when a link named a library entry
   // the user has not added.

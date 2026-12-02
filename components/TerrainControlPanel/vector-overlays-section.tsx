@@ -6,6 +6,7 @@
 // in a split), its opacity, a Zoom to button and a settings popover (color
 // with transparency, point size, outlines, legend, credit, and Remove for
 // your own).
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState } from "react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
@@ -32,7 +33,7 @@ import { Slider } from "@/components/ui/slider"
 import { vectorOverlayField as fieldOf, zoomToVectorSource } from "./vector-library-panel"
 import { Tip } from "@/components/ui/tooltip"
 
-export const VectorOverlaysSection: React.FC<{ state: any; setState: (updates: any) => void; mapRef?: React.RefObject<MapRef | null> }> = ({ state, setState, mapRef }) => {
+export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetAppState; mapRef?: React.RefObject<MapRef | null> }> = ({ state, setState, mapRef }) => {
   const [open, setOpen] = useAtom(byodVectorOverlaysOpenAtom)
   const [styles, setStyles] = useAtom(vectorOverlayStylesAtom)
   const [customs, setCustoms] = useAtom(customVectorSourcesAtom)
@@ -42,7 +43,7 @@ export const VectorOverlaysSection: React.FC<{ state: any; setState: (updates: a
   const libraryIds = useAtomValue(vectorLibraryIdsAtom)
   const everySource = allVectorSources(customs)
   const perView = !!state.basemapPerView && state.splitStyle !== "off"
-  const idsOf = (side: ViewId): string[] => state[fieldOf(side)] || []
+  const idsOf = (side: ViewId): string[] => stateField<string[]>(state, fieldOf(side)) || []
   const toggle = (side: ViewId, id: string) => {
     const current = idsOf(side)
     setState({ [fieldOf(side)]: current.includes(id) ? current.filter((x) => x !== id) : [...current, id] })

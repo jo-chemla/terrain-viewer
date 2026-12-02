@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo } from "react"
 import { RotateCcw } from "lucide-react"
@@ -24,7 +25,7 @@ const DEFAULTS = {
 // own independent toggle reading a fixed mode off the same blobness://
 // structure-tensor protocol, not a shared mode selector.
 export const BlobnessFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
 }> = ({ state, setState }) => {
   const isCustom = state.blobnessColorRamp === "custom"
   const isDiscrete = state.blobnessCustomStopsDiscrete ?? false

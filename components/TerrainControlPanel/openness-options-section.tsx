@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo } from "react"
 import { RotateCcw } from "lucide-react"
@@ -34,7 +35,7 @@ const DEFAULTS = {
 // Curvature-style mode selector, since Openness combines both: a configurable search
 // radius like LRM, and a positive/negative formula variant like Curvature's modes.
 export const OpennessFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   tileSize?: number
 }> = ({ state, setState, tileSize = 256 }) => {
   const isCustom = state.opennessColorRamp === "custom"

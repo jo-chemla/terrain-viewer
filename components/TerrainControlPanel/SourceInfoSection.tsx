@@ -1,3 +1,4 @@
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { SourceGridToggle } from "./controls-components"
 import type React from "react"
 import { useState, useCallback, useRef, useEffect, useMemo } from "react"
@@ -149,7 +150,7 @@ const MOVE_DEBOUNCE_MS = 400
 // active in EITHER (it's just the only thing historical mode shows), so
 // this renders whenever state.showRasterBasemap is on, alongside the
 // terrain-provenance block above rather than instead of it.
-const BasemapAttributionList: React.FC<{ state: any; mapRef: React.RefObject<MapRef | null> }> = ({ state, mapRef }) => {
+const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObject<MapRef | null> }> = ({ state, mapRef }) => {
   const customBasemaps = useAtomValue(customBasemapSourcesAtom)
   const customBasemapById = (id: string): CustomBasemapSource | undefined => customBasemaps.find((b) => b.id === id)
   const info = useSourceInfoDialog()
@@ -161,10 +162,10 @@ const BasemapAttributionList: React.FC<{ state: any; mapRef: React.RefObject<Map
   const activeViews: ViewId[] = state.splitStyle !== "off" ? GRID_LAYOUTS[effectiveGridLayout].grid.flat() : ["A"]
 
   const activeSourceFor = (side: ViewId) => resolveActiveHistoricalSource(
-    state[viewFieldName(side, "basemapSource", state.basemapPerView)],
-    state[viewFieldName(side, "historicalActiveSource", state.basemapPerView)],
+    stateField<string>(state, viewFieldName(side, "basemapSource", state.basemapPerView))!,
+    stateField<string>(state, viewFieldName(side, "historicalActiveSource", state.basemapPerView))!,
   )
-  const dateFor = (side: ViewId) => state[viewFieldName(side, "date", state.basemapPerView)]
+  const dateFor = (side: ViewId) => stateField<number>(state, viewFieldName(side, "date", state.basemapPerView))!
 
   // Fixed eight calls (rules of hooks forbid a variable count) — cheap/
   // debounced regardless of which sides are actually active, same "call
@@ -342,7 +343,7 @@ const BasemapAttributionList: React.FC<{ state: any; mapRef: React.RefObject<Map
  *  tolerated, exact matches first across the whole list): while it holds
  *  text the groups with a match are open and the rest hidden. */
 type CoverageGroupT = ReturnType<typeof coverageGroups>[number]
-const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; state: any; setState?: (u: any) => void }> = ({ mapRef, state, setState }) => {
+const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; state: AppState; setState?: SetAppState }> = ({ mapRef, state, setState }) => {
   const [selected, setSelected] = useAtom(coverageOverlaysAtom)
   const [visible, setVisible] = useAtom(coverageVisibleAtom)
   const [outlineOnly, setOutlineOnly] = useAtom(coverageOutlineOnlyAtom)
@@ -364,12 +365,12 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
     if (!activeExtents) return [] as string[]
     const ids = new Set<string>()
     for (const side of activeViews) {
-      const t = terrains.find((x) => x.id === state[sourceFieldName(side)])
+      const t = terrains.find((x) => x.id === stateField(state, sourceFieldName(side)))
       if (t?.bounds) ids.add(`terrain:${t.id}`)
-      const bid = resolveActiveHistoricalSource(state[viewFieldName(side, "basemapSource", state.basemapPerView)], state[viewFieldName(side, "historicalActiveSource", state.basemapPerView)])
+      const bid = resolveActiveHistoricalSource(stateField<string>(state, viewFieldName(side, "basemapSource", state.basemapPerView))!, stateField<string>(state, viewFieldName(side, "historicalActiveSource", state.basemapPerView))!)
       const b = basemaps.find((x) => x.id === bid)
       if (b?.bounds) ids.add(`basemap:${b.id}`)
-      for (const oid of (state[side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`] as string[] | undefined) ?? []) {
+      for (const oid of stateField<string[]>(state, side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`) ?? []) {
         const o = basemaps.find((x) => x.id === oid)
         if (o?.bounds) ids.add(`basemap:${o.id}`)
       }
@@ -653,7 +654,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
  *  the Cassini sheets outside the view. The field only; the hits are listed
  *  by CoverageInViewList in place of the view's rows. */
 type TextSearchResult = CatalogSearchResult & { query: string }
-const CatalogTextSearch: React.FC<{ state: any; result: TextSearchResult | null; onResult: (r: TextSearchResult | null) => void }> = ({ state, result, onResult }) => {
+const CatalogTextSearch: React.FC<{ state: AppState; result: TextSearchResult | null; onResult: (r: TextSearchResult | null) => void }> = ({ state, result, onResult }) => {
   const coverage = useAtomValue(coverageOverlaysAtom)
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
@@ -688,7 +689,7 @@ const CatalogTextSearch: React.FC<{ state: any; result: TextSearchResult | null;
   )
 }
 
-const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; state: any }> = ({ mapRef, state }) => {
+const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; state: AppState }> = ({ mapRef, state }) => {
   const inView = useAtomValue(coverageInViewAtom)
   const catalogItems = useAtomValue(catalogItemsAtom)
   const requestUse = useSetAtom(coverageUseRequestAtom)
@@ -719,8 +720,8 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     useOn?: (side: ViewId) => void; isOn?: (side: ViewId) => boolean }
   const picksKeep = useAtomValue(tickPicksKeepAtom)
   const splitGrid: GridLayoutId | null = state.splitStyle && state.splitStyle !== "off" ? (state.splitStyle === "overlay" ? "2x1" : (state.gridLayout ?? "2x1")) : null
-  const overlaysOn = (side: ViewId): string[] => (state[side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`] as string[] | undefined) ?? []
-  const basemapOn = (side: ViewId) => state[viewFieldName(side, "basemapSource", true)] ?? state.basemapSource
+  const overlaysOn = (side: ViewId): string[] => stateField<string[]>(state, side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`) ?? []
+  const basemapOn = (side: ViewId) => stateField<string>(state, viewFieldName(side, "basemapSource", true)) ?? state.basemapSource
   const groups: { key: string; label: string; color: string; rows: Row[] }[] = []
   const push = (g: { key: string; label: string; color: string }, r: Row) => {
     let entry = groups.find((x) => x.key === g.key)
@@ -842,7 +843,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
 }
 
 export const SourceInfoSection: React.FC<{
-  state: any
+  state: AppState
   setState?: (updates: any) => void
   mapRef: React.RefObject<MapRef | null>
   historicalMode?: boolean

@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo } from "react"
 import { RotateCcw } from "lucide-react"
@@ -40,7 +41,7 @@ const octaveOf = (px: number) => Math.min(OCTAVE_MAX, Math.max(OCTAVE_MIN, Math.
 // takes two radii rather than SVF/Openness's single search radius) — see
 // lib/local-dominance-protocol.ts.
 export const LocalDominanceFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   tileSize?: number
 }> = ({ state, setState, tileSize = 256 }) => {
   const isCustom = state.localDominanceColorRamp === "custom"

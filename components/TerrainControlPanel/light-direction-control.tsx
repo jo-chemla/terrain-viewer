@@ -1,3 +1,4 @@
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback, useContext, useEffect, useMemo, useState } from "react"
 import { useAtom } from "jotai"
@@ -94,7 +95,7 @@ const LightSlider: React.FC<{
 // fields, so whichever control the user touches last is the one "driving" —
 // there's no separate read-only/write-only state to reconcile.
 export const LightDirectionControl: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   sliderId: string
   debounceMs?: number
   padWidth?: number; padHeight?: number
@@ -283,7 +284,7 @@ export const LightDirectionControl: React.FC<{
             <Label className="text-sm font-medium">Lights</Label>
             <div className="flex items-center gap-1.5">
               {[1, 2, 3].slice(0, Math.min(3, Math.max(1, state.phongLightCount ?? 1))).map((i) => (
-                <ColorAlphaSwatch key={i} color={state[`phongLight${i}Color`] ?? "#ffffff"} onChange={(hex) => setState({ [`phongLight${i}Color`]: hex })} title={`Light ${i} colour`} size="h-6 w-6" />
+                <ColorAlphaSwatch key={i} color={stateField<string>(state, `phongLight${i}Color`) ?? "#ffffff"} onChange={(hex) => setState({ [`phongLight${i}Color`]: hex })} title={`Light ${i} colour`} size="h-6 w-6" />
               ))}
             </div>
             <SegmentedToggle
@@ -479,9 +480,9 @@ export const LightDirectionControl: React.FC<{
             // A white light keeps the default stroke (foreground), a coloured one its colour.
             pillColor={multiLight && (state.phongLightCount ?? 1) > 1 && !/^#f{6}$/i.test(state.phongLight1Color ?? "") ? state.phongLight1Color : undefined}
             extraPoints={multiLight && !useDatetime ? [2, 3].slice(0, Math.max(0, Math.min(3, state.phongLightCount ?? 1) - 1)).map((i) => ({
-              azimuthDeg: state[`phongLight${i}Dir`] ?? 45,
-              elevationDeg: state[`phongLight${i}Alt`] ?? 35,
-              color: state[`phongLight${i}Color`] ?? "#4a90d9",
+              azimuthDeg: stateField<number>(state, `phongLight${i}Dir`) ?? 45,
+              elevationDeg: stateField<number>(state, `phongLight${i}Alt`) ?? 35,
+              color: stateField<string>(state, `phongLight${i}Color`) ?? "#4a90d9",
               onChange: (v: { azimuthDeg: number; elevationDeg: number }) => setState({ [`phongLight${i}Dir`]: Math.round(v.azimuthDeg * 10) / 10, [`phongLight${i}Alt`]: Math.round(v.elevationDeg * 10) / 10 }),
             })) : undefined}
           />

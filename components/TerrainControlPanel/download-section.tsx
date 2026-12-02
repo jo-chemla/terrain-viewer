@@ -1,3 +1,4 @@
+import type { AppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useRef, useEffect, useCallback } from "react"
 import { useAtom } from "jotai"
@@ -49,7 +50,7 @@ function isAbortError(error: unknown): boolean {
 export const DownloadSection: React.FC<{
   /** For the export dialog's "Switch to 2D, north up". */
   setState?: (updates: Record<string, unknown>) => void
-  state: any
+  state: AppState
   getMapBounds: () => { west: number; south: number; east: number; north: number }
   getSourceConfig: (key: string) => SourceConfig | null
   mapRef: React.RefObject<MapRef | null>

@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { perViewProps, modeOnVisibleView } from "@/lib/viz-views"
 import { useAtom } from "jotai"
@@ -17,7 +18,7 @@ import { LocalDominanceFields } from "./local-dominance-options-section"
 // neighborhood-statistic modes. Same master-checkbox-gates-this-whole-section
 // pattern as every other options panel here.
 export const ReliefVisualizationOptionsSection: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   // Actual tile grid size of the active terrain source (256/512, from its

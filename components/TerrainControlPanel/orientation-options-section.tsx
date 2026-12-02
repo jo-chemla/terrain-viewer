@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo } from "react"
 import { RotateCcw } from "lucide-react"
@@ -22,7 +23,7 @@ const DEFAULTS = {
 // block underneath it. See blobness-options-section.tsx's header for why this
 // is a standalone sibling rather than a shared mode selector.
 export const OrientationFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
 }> = ({ state, setState }) => {
   const isCustom = state.orientationColorRamp === "custom"
   const isDiscrete = state.orientationCustomStopsDiscrete ?? false

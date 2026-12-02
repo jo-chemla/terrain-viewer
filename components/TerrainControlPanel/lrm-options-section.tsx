@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo } from "react"
 import { RotateCcw } from "lucide-react"
@@ -29,7 +30,7 @@ const DEFAULTS = {
 // which owns the "Local Relief Model" checkbox that conditionally renders this block
 // underneath it.
 export const LrmFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   // Actual tile grid size (256/512) of the active terrain source's maplibre
   // source config — the LRM protocol fetches tiles at this size, so it's the
   // correct divisor for turning a pixel radius into a real-world distance.

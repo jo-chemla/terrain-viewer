@@ -1,3 +1,4 @@
+import type { AppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback, useEffect, useState } from "react"
 import { useAtom } from "jotai"
@@ -299,7 +300,7 @@ const AddCustomDestinationModal: React.FC<{
 }
 
 export const OpenInLinksButton: React.FC<{
-  state: any
+  state: AppState
   mapRef: React.RefObject<MapRef | null>
   /** e.g. "w-full" when this is the only control on its row (sidebar usage)
    *  instead of paired against a Label in a justify-between row (its

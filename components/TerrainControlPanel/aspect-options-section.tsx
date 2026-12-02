@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { RotateCcw } from "lucide-react"
 import { Label } from "@/components/ui/label"
@@ -20,7 +21,7 @@ const DEFAULTS = {
 // Fields-only (no Section wrapper/gate) — embedded inside TerrainAnalysisOptionsSection,
 // which owns the "Aspect" checkbox that conditionally renders this block underneath it.
 export const AspectFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
 }> = ({ state, setState }) => {
   const shiftDegrees = state.aspectShiftDegrees ?? 0
   const isCustom = state.aspectColorRamp === "custom"

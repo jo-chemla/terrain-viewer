@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo } from "react"
 import { RotateCcw } from "lucide-react"
@@ -20,7 +21,7 @@ const DEFAULTS = {
 // Fields-only (no Section wrapper/gate) — embedded inside TerrainAnalysisOptionsSection,
 // which owns the "Slope" checkbox that conditionally renders this block underneath it.
 export const SlopeFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
 }> = ({ state, setState }) => {
   const isCustom = state.slopeColorRamp === "custom"
   const isDiscrete = state.slopeCustomStopsDiscrete ?? false

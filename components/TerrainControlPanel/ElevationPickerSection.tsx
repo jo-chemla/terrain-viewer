@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useCallback, useRef, useEffect } from "react"
 import { useViewMaps } from "@/lib/use-view-maps"
@@ -92,8 +93,8 @@ function toLrmClientSource(source: ClientExportSource, lrmRadius: number): Clien
 }
 
 export const ElevationPickerSection: React.FC<{
-  state: any
-  setState: (updates: any) => void
+  state: AppState
+  setState: SetAppState
   mapRef: React.RefObject<MapRef | null>
   /** Every view's map ref (A..H): clicks are taken, and the markers and the
    *  line drawn, on all the views on screen. A point's elevation is sampled

@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo } from "react"
 import { RotateCcw } from "lucide-react"
@@ -21,7 +22,7 @@ const DEFAULTS = {
 // which owns the "Roughness" checkbox that conditionally renders this block
 // underneath it.
 export const RoughnessFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
 }> = ({ state, setState }) => {
   const isCustom = state.roughnessColorRamp === "custom"
   const isDiscrete = state.roughnessCustomStopsDiscrete ?? false

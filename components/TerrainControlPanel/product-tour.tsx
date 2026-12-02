@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAtom, useSetAtom } from "jotai"
@@ -43,8 +44,8 @@ const PORTAL_CONTENT_SELECTOR = '[data-slot="select-content"], [data-slot="popov
 type TourBranch = "terrain" | "historical" | "tools" | "byod" | "ndsm" | null
 
 type TourActions = {
-  state: any
-  setState: (updates: any) => void
+  state: AppState
+  setState: SetAppState
   switchAppMode: (mode: AppMode) => void
   sectionOpen: any
   setSectionOpen: (updater: (prev: any) => any) => void
@@ -1359,8 +1360,8 @@ function scrollTargetIntoView(domId: string, block: ScrollLogicalPosition = "cen
 }
 
 interface ProductTourProps {
-  state: any
-  setState: (updates: any) => void
+  state: AppState
+  setState: SetAppState
   switchAppMode: (mode: AppMode) => void
   mapRef: React.RefObject<MapRef | null>
 }

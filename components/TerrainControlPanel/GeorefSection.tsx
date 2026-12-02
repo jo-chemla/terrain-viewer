@@ -8,6 +8,7 @@
 // is in georefImageAtom, and in the URL too (georefImage) when it came from
 // a URL rather than from disk. "Save as basemap overlay" keeps the result
 // as a custom basemap of type image / image-local (settings-atoms.ts).
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
@@ -77,8 +78,8 @@ function GeorefTypeIcon({ type }: { type: GeorefType }) {
 }
 
 export const GeorefSection: React.FC<{
-  state: any
-  setState: (updates: any) => void
+  state: AppState
+  setState: SetAppState
   mapRef: React.RefObject<MapRef | null>
   isOpen: boolean
   onOpenChange: (open: boolean) => void

@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback } from "react"
 import type { MapRef } from "react-map-gl/maplibre"
@@ -26,7 +27,7 @@ const TELLS_STYLE_KEYS = TELLS_STYLE_OPTIONS.map(({ value }) => value)
 // so a project/embed URL can turn it on directly) — renders nothing at all
 // unless that beta flag is on.
 export const DetectorMoundsSection: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   // Actual tile grid size of the active terrain source (256/512, from its
@@ -40,7 +41,7 @@ export const DetectorMoundsSection: React.FC<{
   const cycleTellsStyle = useCallback((direction: number) => {
     const currentIndex = TELLS_STYLE_KEYS.indexOf(state.tellsStyle)
     const newIndex = (currentIndex + direction + TELLS_STYLE_KEYS.length) % TELLS_STYLE_KEYS.length
-    setState({ tellsStyle: TELLS_STYLE_KEYS[newIndex] })
+    setState({ tellsStyle: TELLS_STYLE_KEYS[newIndex] as AppState["tellsStyle"] })
   }, [state.tellsStyle, setState])
 
   if (!state.tellsBeta) return null
@@ -96,7 +97,7 @@ export const DetectorMoundsSection: React.FC<{
         <CycleButtonGroup
           value={state.tellsStyle}
           options={TELLS_STYLE_OPTIONS}
-          onChange={(v) => setState({ tellsStyle: v })}
+          onChange={(v) => setState({ tellsStyle: v as AppState["tellsStyle"] })}
           onCycle={cycleTellsStyle}
           middle={state.tellsStyle === "outline" ? (
             <div className="flex items-center gap-1">

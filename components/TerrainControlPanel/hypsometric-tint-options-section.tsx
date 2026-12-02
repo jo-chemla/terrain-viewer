@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo, useCallback, useRef, useContext } from "react"
 import { useAtom } from "jotai"
@@ -38,7 +39,7 @@ const RAMP_TAB_LABELS: Record<(typeof RAMP_TAB_CATEGORIES)[number], string> = {
 }
 
 export const HypsometricTintOptionsSection: React.FC<{
-  state: any; setState: (updates: any) => void;
+  state: AppState; setState: SetAppState;
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   mapRef: React.RefObject<MapRef | null>
@@ -853,8 +854,8 @@ const HypsoDoubleRangeSlider: React.FC<{
   sliderBounds: { min: number; max: number };
   sliderValues: number[];
   handleSliderChange: (values: number[]) => void;
-  state: any;
-  setState: (updates: any) => void;
+  state: AppState;
+  setState: SetAppState;
 }> = ({ sliderBounds, sliderValues, handleSliderChange, state, setState }) => {
   const sectionId = useContext(SectionIdContext)
   const hypsoSliderId = `${sectionId}:hypso-range`

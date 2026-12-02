@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useAtom } from "jotai"
 import { Globe, RotateCcw, Home } from "lucide-react"
@@ -9,7 +10,7 @@ import { activeProjectConfigAtom } from "@/lib/settings-atoms"
 import { ImportExportProjectDialog } from "./import-export-project-dialog"
 
 export const GeneralSettings: React.FC<{
-  state: any; setState: (updates: any) => void;
+  state: AppState; setState: SetAppState;
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   // Historical mode is 2D-only by construction (see TerrainControlPanel's
@@ -45,7 +46,7 @@ export const GeneralSettings: React.FC<{
           <SegmentedToggle
             className="w-[140px]"
             value={state.viewMode}
-            onChange={(value) => setState({ viewMode: value })}
+            onChange={(value) => setState({ viewMode: value as AppState["viewMode"] })}
             options={[
               !disabledViewModes.includes("2d") && { value: "2d", label: "2D" },
               !disabledViewModes.includes("globe") && { value: "globe", label: <Globe className="h-4 w-4 mx-auto" strokeWidth={state.viewMode === "globe" ? 2 : 1.5} /> },

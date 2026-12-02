@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { bookmarksAtom } from "@/lib/bookmarks"
 import { useState, useCallback, useEffect, useMemo, useRef } from "react"
@@ -323,7 +324,7 @@ const ChangelogEntryList: React.FC<{ entries: ChangelogEntry[]; onImageClick: (s
 // The project-config export leaves these state keys out (see handleCopyProject).
 const EXCLUDED_STATE_KEYS = ["project", "terrainUrl", "basemapUrl"]
 
-export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: boolean) => void; state: any, setState: any; historicalMode?: boolean }> = ({ isOpen, onOpenChange, state, setState, historicalMode = false }) => {
+export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: boolean) => void; state: AppState, setState: SetAppState; historicalMode?: boolean }> = ({ isOpen, onOpenChange, state, setState, historicalMode = false }) => {
   const { theme, toggleTheme, setTheme: setAppTheme } = useTheme()
   const { setTheme: setColorTheme } = useColorTheme()
   const [showThemeEditor, setShowThemeEditor] = useState(false)

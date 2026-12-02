@@ -1,3 +1,4 @@
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { BUILTIN_BASEMAP_SOURCES } from "@/lib/basemap-sources"
 import { hasEntryKey, type SourceApiKey } from "@/lib/source-schema"
@@ -116,7 +117,7 @@ const OsmBuildingsRow: React.FC = () => {
 }
 
 export const RasterBasemapSection: React.FC<{
-  state: any; setState: (updates: any) => void; mapRef: React.RefObject<MapRef | null>;
+  state: AppState; setState: SetAppState; mapRef: React.RefObject<MapRef | null>;
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   withSeparator?: boolean
@@ -233,7 +234,7 @@ export const RasterBasemapSection: React.FC<{
                         // isSplit always means per-view basemap fields, even if
                         // basemapPerView's own persisted value happens to be
                         // false — see perViewEffective's header comment above.
-                        isActive={(side: ViewId) => state[viewFieldName(side, "basemapSource", true)] === value}
+                        isActive={(side: ViewId) => stateField(state, viewFieldName(side, "basemapSource", true)) === value}
                         onSelect={(side: ViewId) => setState({ [viewFieldName(side, "basemapSource", true)]: value })}
                       />
                       <Tooltip>

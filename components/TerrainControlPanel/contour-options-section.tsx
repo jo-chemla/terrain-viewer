@@ -1,3 +1,4 @@
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import type { MapRef } from "react-map-gl/maplibre"
 import { Info, RotateCcw } from "lucide-react"
@@ -33,8 +34,8 @@ function nearestIndex(arr: number[], target: number) {
 }
 
 export const ContourOptionsSection: React.FC<{
-  state: any
-  setState: (updates: any) => void
+  state: AppState
+  setState: SetAppState
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   mapRef?: React.RefObject<MapRef | null>
@@ -56,7 +57,7 @@ export const ContourOptionsSection: React.FC<{
     <div className="flex items-center justify-between">
       <Label className="text-sm">{label}</Label>
       <div className="flex items-center gap-1">
-        {state[stateKey] && (
+        {!!stateField(state, stateKey) && (
           <Tooltip>
             <TooltipTrigger
               render={
@@ -76,7 +77,7 @@ export const ContourOptionsSection: React.FC<{
         )}
         <ColorAlphaSwatch
           title={label}
-          color={state[stateKey] || autoHex}
+          color={stateField<string>(state, stateKey) || autoHex}
           onChange={(hex) => setState({ [stateKey]: hex })}
           className="rounded"
         />

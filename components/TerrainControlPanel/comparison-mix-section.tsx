@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState } from "react"
 import { useAtom } from "jotai"
@@ -109,7 +110,7 @@ const GridLayoutPicker: React.FC<{ value: GridLayoutId; onChange: (id: GridLayou
 // grid picker included - Capture Date too, since a terrain view can carry a
 // historical basemap.
 export const ComparisonMixSection: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   historicalMode?: boolean

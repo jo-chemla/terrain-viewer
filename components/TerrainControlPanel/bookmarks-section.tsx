@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useCallback, useRef, useMemo, useEffect, lazy, Suspense } from "react"
 import { useAtom, useAtomValue } from "jotai"
@@ -399,8 +400,8 @@ function moveWithinGroup(list: Bookmark[], matches: (b: Bookmark) => boolean, fr
 // camera alone (lib/bookmarks.ts's restoreBookmark) — whichever exact
 // bookmark was last restored gets a solid border (+ a touch more padding).
 export const BookmarksSection: React.FC<{
-  state: any
-  setState: (updates: any) => void
+  state: AppState
+  setState: SetAppState
   mapRef: React.RefObject<MapRef | null>
   isOpen: boolean
   onOpenChange: (open: boolean) => void

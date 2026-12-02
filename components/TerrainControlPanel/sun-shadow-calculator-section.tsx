@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useCallback, useEffect, useRef } from "react"
 import { useViewMaps } from "@/lib/use-view-maps"
@@ -57,8 +58,8 @@ function distanceAndBearing(from: PickedPoint, to: PickedPoint): { distanceM: nu
 }
 
 export const SunShadowCalculatorSection: React.FC<{
-  state: any
-  setState: (updates: any) => void
+  state: AppState
+  setState: SetAppState
   mapRef: React.RefObject<MapRef | null>
   /** Every view's map ref (A..H): clicks are taken, and the markers and the
    *  shadow line drawn, on all the views on screen. */

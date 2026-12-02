@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -6,7 +7,7 @@ import { Section, SliderControl } from "./controls-components"
 import { ColorAlphaSwatch } from "./color-picker"
 
 export const BackgroundOptionsSection: React.FC<{
-  state: any; setState: (updates: any) => void; theme?: 'light' | 'dark';
+  state: AppState; setState: SetAppState; theme?: 'light' | 'dark';
   isOpen: boolean
   onOpenChange: (open: boolean) => void
 }> = ({ state, setState, isOpen, onOpenChange }) => {

@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo } from "react"
 import { RotateCcw } from "lucide-react"
@@ -29,7 +30,7 @@ const DEFAULTS = {
 // which owns the "Sky View Factor" checkbox that conditionally renders this block
 // underneath it.
 export const SvfFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   // Actual tile grid size (256/512) of the active terrain source's maplibre
   // source config — used to display an accurate meters-equivalent for the
   // search radius, same reasoning as LrmFields.

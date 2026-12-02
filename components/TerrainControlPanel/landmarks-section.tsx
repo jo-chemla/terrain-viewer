@@ -4,6 +4,7 @@
 // A sibling of the vector overlays because it is vector data drawn over the
 // map (Open Landmarks, Overture, Protomaps), not a shading of the terrain
 // like the Lighting Effects. Every setting is in the URL.
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { ChevronDown, Landmark } from "lucide-react"
@@ -34,7 +35,7 @@ type OtherBuildings = { key: string; name: string; off?: () => void }
 /** The other 3D buildings of every view, by what draws them: a vector overlay (its source is
  *  vector-overlay-<id>, a companion part ends in --<n>), OSM 3D buildings (ofm-liberty-), or
  *  any other extrusion layer, named by its id and with no switch. */
-function useOtherBuildings(state: any, setState: (updates: any) => void): OtherBuildings[] {
+function useOtherBuildings(state: AppState, setState: SetAppState): OtherBuildings[] {
   const perView = useAtomValue(landmarksOtherBuildingsAtom)
   const customs = useAtomValue(customVectorSourcesAtom)
   const setOsm3d = useSetAtom(osmBuildings3dAtom)
@@ -47,7 +48,7 @@ function useOtherBuildings(state: any, setState: (updates: any) => void): OtherB
         const updates: Record<string, string[]> = {}
         for (const v of VIEW_IDS) {
           const field = v === "A" ? "vectorOverlayIds" : `vectorOverlayIds${v}`
-          const ids: string[] = state[field] ?? []
+          const ids: string[] = stateField<string[]>(state, field) ?? []
           if (ids.includes(overlay)) updates[field] = ids.filter((x) => x !== overlay)
         }
         setState(updates)
@@ -64,8 +65,8 @@ function useOtherBuildings(state: any, setState: (updates: any) => void): OtherB
 
 /** The switched-on overlay whose layer ids start with vector-overlay-<id>- (a style overlay
  *  names its own sources). */
-function findOverlayByLayer(layer: string, state: any): string | undefined {
-  const ids = new Set<string>(VIEW_IDS.flatMap((v) => (state[v === "A" ? "vectorOverlayIds" : `vectorOverlayIds${v}`] ?? []) as string[]))
+function findOverlayByLayer(layer: string, state: AppState): string | undefined {
+  const ids = new Set<string>(VIEW_IDS.flatMap((v) => stateField<string[]>(state, v === "A" ? "vectorOverlayIds" : `vectorOverlayIds${v}`) ?? []))
   return [...ids].sort((a, b) => b.length - a.length).find((id) => layer.startsWith(`vector-overlay-${id}-`))
 }
 
@@ -76,7 +77,7 @@ const Row: React.FC<{ id: string; label: string; tip: string; checked: boolean; 
   </div>
 )
 
-export const LandmarksSection: React.FC<{ state: any; setState: (updates: any) => void }> = ({ state, setState }) => {
+export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState }> = ({ state, setState }) => {
   const [open, setOpen] = useAtom(byodLandmarksOpenAtom)
   const [protomapsKey, setProtomapsKey] = useAtom(protomapsKeyAtom)
   const perView = useAtomValue(landmarkModelsAtom)

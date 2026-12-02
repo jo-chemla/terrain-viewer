@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo } from "react"
 import { RotateCcw } from "lucide-react"
@@ -21,7 +22,7 @@ const DEFAULTS = {
 // Fields-only (no Section wrapper/gate) — embedded inside TerrainAnalysisOptionsSection,
 // which owns the "TPI" checkbox that conditionally renders this block underneath it.
 export const TpiFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
 }> = ({ state, setState }) => {
   const isCustom = state.tpiColorRamp === "custom"
   const isDiscrete = state.tpiCustomStopsDiscrete ?? false

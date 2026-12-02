@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { perViewProps, modeOnVisibleView } from "@/lib/viz-views"
 import { useAtom } from "jotai"
@@ -40,7 +41,7 @@ import { OrientationFields } from "./orientation-options-section"
 // whole section; each sub-mode here has its own checkbox, and checking one appends
 // its options block directly beneath it. Slope is the only sub-mode on by default.
 export const TerrainAnalysisOptionsSection: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   withSeparator?: boolean

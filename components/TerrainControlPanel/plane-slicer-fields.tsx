@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useContext } from "react"
 import { Label } from "@/components/ui/label"
@@ -22,7 +23,7 @@ const TOGGLE_ITEM_CLASS = "flex-1 cursor-pointer text-muted-foreground font-norm
 // since color-relief-color only ever evaluates through maplibre's
 // interpolate path (a "step" expression there silently renders transparent).
 export const PlaneSlicerFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
 }> = ({ state, setState }) => {
   const isLrm = state.planeSlicerReferenceMode === "lrm"
 
@@ -107,7 +108,7 @@ export const PlaneSlicerFields: React.FC<{
             <Label className="text-sm font-medium">Paint Side</Label>
             <ToggleGroup
               value={[state.planeSlicerSide]}
-              onValueChange={([value]) => value && setState({ planeSlicerSide: value })}
+              onValueChange={([value]) => value && setState({ planeSlicerSide: value as AppState["planeSlicerSide"] })}
               className="border rounded-md w-[180px]"
             >
               {/* render={<ToggleGroupItem/>} keeps the items direct children

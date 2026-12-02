@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { perViewProps } from "@/lib/viz-views"
 import { useState } from "react"
@@ -11,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Separator } from "@/components/ui/separator"
 
 export const VisualizationModesSection: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
   isOpen: boolean
   onOpenChange: (open: boolean) => void
 }> = ({ state, setState, isOpen, onOpenChange }) => {
@@ -138,7 +139,7 @@ export const VisualizationModesSection: React.FC<{
           (and was rendering a dead control) in flat 2D — but lives last in this
           list whenever it does apply. */}
       {(state.viewMode === "3d" || state.viewMode === "globe") && (
-        <CheckboxWithSlider perView={perViewFor("showBackground")} id="background" gotoSection="background" checked={state.showBackground} onCheckedChange={(checked) => setState({ showBackground: checked })} label="Background + Fog/Sky" sliderValue={state.backgroundOpacity} onSliderChange={(value) => setState({ backgroundOpacity: value })} hideSlider />
+        <CheckboxWithSlider perView={perViewFor("showBackground")} id="background" gotoSection="background" checked={state.showBackground} onCheckedChange={(checked) => setState({ showBackground: checked })} label="Background + Fog/Sky" hideSlider />
       )}
       {state.tellsBeta && !hideTellsDetector && (
         <>

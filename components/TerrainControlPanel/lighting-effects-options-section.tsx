@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { perViewProps, modeOnVisibleView } from "@/lib/viz-views"
 import { useState, useCallback, useMemo, useEffect } from "react"
@@ -71,7 +72,7 @@ function BuildingHeightsLine({ heights, hasFloors, derived }: { heights: { build
 // `type: "hillshade"` paint property (a pure GPU uniform update), every
 // change here re-fetches/recomputes a raster tile.
 export const LightingEffectsOptionsSection: React.FC<{
-  state: any; setState: (updates: any) => void;
+  state: AppState; setState: SetAppState;
   isOpen: boolean
   onOpenChange: (open: boolean) => void
 }> = ({

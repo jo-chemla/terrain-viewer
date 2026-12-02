@@ -1,3 +1,4 @@
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { Check, Layers, ArrowRight } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { fallbackToOnline } from "@/lib/online-asset-fallback"
@@ -147,8 +148,8 @@ const thumbUrl = (image: string) => `${IMAGE_BASE}thumbs/${image.replace(/\.[^.]
 export function DataLayersModal({ open, onOpenChange, state, setState }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  state: any
-  setState: (updates: any) => void
+  state: AppState
+  setState: SetAppState
 }) {
   const reveal = useSetAtom(revealSectionAtom)
   const goToGroup = (g: Group) => {
@@ -177,7 +178,7 @@ export function DataLayersModal({ open, onOpenChange, state, setState }: {
   }, [open, updateFade])
   const FADE = 44
   const mask = `linear-gradient(to bottom, ${fade.top ? `transparent 0, black ${FADE}px` : "black 0"}, ${fade.bottom ? `black calc(100% - ${FADE}px), transparent 100%` : "black 100%"})`
-  const isOn = (m: Mode) => !m.section && !!state[m.key] && (!m.master || !!state[m.master])
+  const isOn = (m: Mode) => !m.section && !!stateField(state, m.key) && (!m.master || !!stateField(state, m.master))
   const activate = (m: Mode) => {
     if (m.section) {
       if (m.enable) setState(m.enable)
@@ -192,12 +193,12 @@ export function DataLayersModal({ open, onOpenChange, state, setState }: {
     // so turning the section on for Aspect used to bring Slope back with it.
     if (next) {
       if (!m.master) { setState({ [m.key]: true }); return }
-      const siblingsOff = state[m.master] ? {} : Object.fromEntries((MASTER_MEMBERS[m.master] ?? []).filter((k) => k !== m.key).map((k) => [k, false]))
+      const siblingsOff = stateField(state, m.master) ? {} : Object.fromEntries((MASTER_MEMBERS[m.master] ?? []).filter((k) => k !== m.key).map((k) => [k, false]))
       setState({ ...siblingsOff, [m.key]: true, [m.master]: true })
       return
     }
     // The last one OFF takes the master down with it.
-    const othersOn = !!m.master && (MASTER_MEMBERS[m.master] ?? []).some((k) => k !== m.key && !!state[k])
+    const othersOn = !!m.master && (MASTER_MEMBERS[m.master] ?? []).some((k) => k !== m.key && !!stateField(state, k))
     setState(m.master && !othersOn ? { [m.key]: false, [m.master]: false } : { [m.key]: false })
   }
   const onCount = GROUPS.reduce((n, g) => n + g.modes.filter(isOn).length, 0)

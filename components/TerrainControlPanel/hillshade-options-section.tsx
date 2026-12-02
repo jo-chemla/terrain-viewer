@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo, useCallback, useState } from "react"
 import { ChevronDown } from "lucide-react"
@@ -20,7 +21,7 @@ import { ColorAlphaSwatch } from "./color-picker"
 // algorithm, useful for spotting subtle relief regardless of its orientation
 // without hunting for one "correct" light angle.
 export const HillshadeOptionsSection: React.FC<{
-  state: any; setState: (updates: any) => void;
+  state: AppState; setState: SetAppState;
   isOpen: boolean
   onOpenChange: (open: boolean) => void
 }> = ({
@@ -59,7 +60,7 @@ export const HillshadeOptionsSection: React.FC<{
   const cycleHillshadeMethod = useCallback((direction: number) => {
     const currentIndex = hillshadeMethodKeys.indexOf(state.hillshadeMethod)
     const newIndex = (currentIndex + direction + hillshadeMethodKeys.length) % hillshadeMethodKeys.length
-    setState({ hillshadeMethod: hillshadeMethodKeys[newIndex] })
+    setState({ hillshadeMethod: hillshadeMethodKeys[newIndex] as AppState["hillshadeMethod"] })
   }, [state.hillshadeMethod, hillshadeMethodKeys, setState])
 
   if (!state.showHillshade) return null
@@ -68,7 +69,7 @@ export const HillshadeOptionsSection: React.FC<{
     <Section id="tour-hillshade-section" title="Hillshade" isOpen={isOpen} onOpenChange={onOpenChange} pulseKey="showHillshade">
       <div className="space-y-2">
         <Label className="text-sm font-medium">Hillshade Method</Label>
-        <CycleButtonGroup value={state.hillshadeMethod} options={hillshadeMethodOptions} onChange={(v) => setState({ hillshadeMethod: v })} onCycle={cycleHillshadeMethod} />
+        <CycleButtonGroup value={state.hillshadeMethod} options={hillshadeMethodOptions} onChange={(v) => setState({ hillshadeMethod: v as AppState["hillshadeMethod"] })} onCycle={cycleHillshadeMethod} />
       </div>
       {/* XY Pad for illumination azimuth and/or elevation */}
       {(supportsIlluminationDirection || supportsIlluminationAltitude) && (

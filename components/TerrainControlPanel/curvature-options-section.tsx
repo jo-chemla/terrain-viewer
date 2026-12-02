@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback, useMemo } from "react"
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react"
@@ -82,7 +83,7 @@ const CURVATURE_MODE_OPTIONS: { value: CurvatureMode; label: string; tooltip: st
 // Fields-only (no Section wrapper/gate) — embedded inside TerrainAnalysisOptionsSection,
 // which owns the "Curvature" checkbox that conditionally renders this block underneath it.
 export const CurvatureFields: React.FC<{
-  state: any; setState: (updates: any) => void
+  state: AppState; setState: SetAppState
 }> = ({ state, setState }) => {
   const isCustom = state.curvatureColorRamp === "custom"
   const isDiscrete = state.curvatureCustomStopsDiscrete ?? false
@@ -115,7 +116,7 @@ export const CurvatureFields: React.FC<{
   const applyMode = useCallback((value: string) => {
     const opt = CURVATURE_MODE_OPTIONS.find((o) => o.value === value)
     setState({
-      curvatureMode: value,
+      curvatureMode: value as AppState["curvatureMode"],
       curvatureMin: opt ? -opt.defaultMagnitude : undefined,
       curvatureMax: opt ? opt.defaultMagnitude : undefined,
       curvatureSymmetric: opt ? opt.defaultSymmetric : true,

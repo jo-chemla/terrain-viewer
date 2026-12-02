@@ -1,3 +1,4 @@
+import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useEffect, useRef, useState, useCallback } from "react"
 import { useAtom } from "jotai"
@@ -51,8 +52,8 @@ function lightToXY(azimuthDeg: number, elevationDeg: number) {
 // map. Experimental — only wired to the primary map (mapRef), not
 // split-screen's second view.
 export const LightControlOverlay: React.FC<{
-  state: any
-  setState: (updates: any) => void
+  state: AppState
+  setState: SetAppState
   mapRef: React.RefObject<MapRef | null>
 }> = ({ state, setState, mapRef }) => {
   const [active, setActive] = useState(false)
