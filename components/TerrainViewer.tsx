@@ -23,7 +23,7 @@ import OpenInNewTabControl, { isInIframe } from "./MapControls/OpenInNewTabContr
 import GeolocateControlThemed from "./MapControls/GeolocateControlThemed"
 import { GEOREF_TYPE_IDS } from "@/lib/georef"
 import { parseVizViews, viewDrawsMode, distinctModeLabels, allModeLabels } from "@/lib/viz-views"
-import { COLOR_RAMP_IDS, computePropertyRampExpression, parseAsCustomRampStops, DEFAULT_SLOPE_CUSTOM_STOPS, DEFAULT_SHAPE_INDEX_CUSTOM_STOPS, rampSessionOverridesAtom, type CustomRampStop } from "@/lib/color-ramps"
+import { COLOR_RAMP_IDS, computePropertyRampExpression, parseAsCustomRampStops, DEFAULT_SLOPE_CUSTOM_STOPS, DEFAULT_SHAPE_INDEX_CUSTOM_STOPS, rampSessionOverridesAtom } from "@/lib/color-ramps"
 import {HILLSHADE_METHODS, type TerrainSource } from "@/lib/terrain-types"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import {
@@ -68,7 +68,7 @@ import { ArrowLeftRight, X } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { URL_KEYS, getUrlParam } from "@/lib/url-keys"
 import { bookmarksAtom, mergeImportedBookmarks, type Bookmark } from "@/lib/bookmarks"
-import { coverageOverlaysAtom, coverageGroups, parseAsCoverageOverlays } from "@/lib/coverage-overlays"
+import { coverageGroups, parseAsCoverageOverlays } from "@/lib/coverage-overlays"
 import { GRID_LAYOUTS, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, sourceFieldName, permuteViewsUpdates, bottomRightView, rightmostViewsPerRow, SPLIT_STYLES, splitBlendCss, compositeSteps, compositeUsesEdges, effectiveSideColor, tintedCompositeOn, edgeFilterPrimitives, EDGE_FILTER_ID, EDGE_FILTER_A_ID, BLEND_MODES, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
 import { cn } from "@/lib/utils"
 
@@ -91,7 +91,7 @@ import { quantizedMeshProtocol, setCesiumIonToken, setQuantizedMeshDetailOffset 
 import { sharedPmtilesProtocol } from '@/lib/pmtiles-readers'
 import { aspectProtocol } from '@/lib/aspect-protocol'
 import { triProtocol } from '@/lib/tri-protocol'
-import { curvatureProtocol, CURVATURE_ENCODE_SCALE } from '@/lib/curvature-protocol'
+import { curvatureProtocol } from '@/lib/curvature-protocol'
 import { tpiProtocol } from '@/lib/tpi-protocol'
 import { roughnessProtocol } from '@/lib/roughness-protocol'
 import { lrmProtocol } from '@/lib/lrm-protocol'
@@ -3286,7 +3286,6 @@ export function TerrainViewer() {
   const { dateMs: esriLiveDateMs } = useEsriLiveCaptureDate(state.lat, state.lng, state.zoom, shownSources.has("esri"))
   const { dateMs: bingLiveDateMs } = useBingCaptureDate(state.lat, state.lng, state.zoom, shownSources.has("bing"))
   const activeBasemapSourceA = perViewResolved.A.basemapSource
-  const activeBasemapSourceB = perViewResolved.B.basemapSource
   // Drives the minimap's bottom offset below — the timeline panel docks to
   // the same bottom-left area the minimap (a MapLibre IControl, only ever
   // mounted on the primary/map-a pane) would otherwise occupy.

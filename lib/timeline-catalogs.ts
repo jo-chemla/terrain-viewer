@@ -991,7 +991,7 @@ function manifestInfo(url: string, signal?: AbortSignal): Promise<ManifestInfo> 
 }
 // A canvas label that says nothing ("NP", "image 9", "f. 12", "Recto"):
 // the manifest's own title instead.
-const VAGUE_LABEL = /^(np|n\.?p\.?|recto|verso|front|back|image|img|page|p\.?|f\.?|folio|sheet|blad|vue|view|carte|map|plan)?\s*[\divxlc.\-]*$/i
+const VAGUE_LABEL = /^(np|n\.?p\.?|recto|verso|front|back|image|img|page|p\.?|f\.?|folio|sheet|blad|vue|view|carte|map|plan)?\s*[\divxlc.-]*$/i
 const betterTitle = (canvas: string | undefined, manifest: string | undefined): string | undefined =>
   canvas && !VAGUE_LABEL.test(canvas.trim()) ? canvas : manifest ?? canvas
 const MANIFEST_READS_PER_LOAD = 40

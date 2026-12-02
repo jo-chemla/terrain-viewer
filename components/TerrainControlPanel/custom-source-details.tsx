@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { registerLocalFileAtom, resolveLocalFileUrl, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { sourcesEditModeAtom, viewportCenterAtom, customBasemapSourcesAtom } from "@/lib/settings-atoms"
-import { sourceGsd, gsdLabel, gsdText } from "@/lib/gsd"
+import { sourceGsd, gsdLabel } from "@/lib/gsd"
 import { Tip } from "@/components/ui/tooltip"
 
 const providerName = (p?: string) => (p === "qms" ? "NextGIS QMS" : p === "eli" ? "OSM Editor Layer Index" : p === "allmaps" ? "Allmaps" : p || null)

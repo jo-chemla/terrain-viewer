@@ -1,8 +1,7 @@
 import type React from "react"
-import { useState, useCallback, useRef, useEffect, useMemo, Fragment } from "react"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { ChevronDown, Plus, Edit, Library, RotateCcw, Lightbulb, Braces, ExternalLink } from "lucide-react"
-import { Label } from "@/components/ui/label"
+import { useState, useCallback, useRef, useEffect, useMemo } from "react"
+import { useAtom, useSetAtom } from "jotai"
+import { ChevronDown, Plus, Edit, Library, Lightbulb, Braces } from "lucide-react"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Button } from "@/components/ui/button"
 import { pushToast } from "@/components/ui/toast"
@@ -10,7 +9,7 @@ import { getRegisteredLocalFile, validateLocalCogFile } from "@/lib/local-file-s
 import { cn } from "@/lib/utils"
 import { SourceMetadataDialog, useSourceInfoDialog } from "./source-metadata"
 import { sourcesEditModeAtom, addTerrainSourceOpenAtom } from "@/lib/settings-atoms"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogClose } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
   isByodOpenAtom, customTerrainSourcesAtom, customBasemapSourcesAtom,
@@ -21,7 +20,6 @@ import { resolveLocalFileUrl, localFileId } from "@/lib/local-file-store"
 import { deletePersistedCogFile } from "@/lib/opfs-file-store"
 import { getCogMetadata } from '@geomatico/maplibre-cog-protocol'
 import type { MapRef } from "react-map-gl/maplibre"
-import saveAs from "file-saver"
 import { Section, SourceGridToggle, GroupHeading, ByodFilter, matchesByodQuery, BYOD_FILTER_MIN } from "./controls-components"
 import { type Bounds, templateLink, shouldZoomToTerrainBounds } from "@/lib/controls-utils"
 import { resolveLinkedBasemapId } from "@/lib/linked-sources"
@@ -48,7 +46,7 @@ export const TerrainSourceSection: React.FC<{
   state: any; setState: (updates: any) => void; getTilesUrl: (key: string) => string; getMapBounds: () => Bounds; mapRef: React.RefObject<MapRef | null>;
   isOpen: boolean
   onOpenChange: (open: boolean) => void
-}> = ({ state, setState, getTilesUrl, getMapBounds, mapRef, isOpen, onOpenChange }) => {
+}> = ({ state, setState, getMapBounds, mapRef, isOpen, onOpenChange }) => {
   const [isByodOpen, setIsByodOpen] = useAtom(isByodOpenAtom)
   const [isWorldwideOpen, setIsWorldwideOpen] = useState(true)
   const [customTerrainSources, setCustomTerrainSources] = useAtom(customTerrainSourcesAtom)
@@ -76,7 +74,6 @@ export const TerrainSourceSection: React.FC<{
   }, [pendingStacBrowse, isSampleModalOpen])
   const [batchEditJson, setBatchEditJson] = useState("")
   const [batchEditError, setBatchEditError] = useState("")
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const [useCogProtocolVsTitiler] = useAtom(useCogProtocolVsTitilerAtom)
   const [mapboxKey] = useAtom(mapboxKeyAtom)
   const [cesiumIonKey] = useAtom(cesiumIonKeyAtom)
@@ -497,7 +494,7 @@ export const TerrainSourceSection: React.FC<{
                   ) : (
                     <RadioGroupItem value={source.id} id={`source-${source.id}`} className="cursor-pointer shrink-0" />
                   )}
-                  <CustomSourceDetails onInfo={openInfo} liveSourceIds={liveTerrainSourceIds} libraryIds={libraryTerrainIds} onLoadFromLibrary={loadLibrarySourcesById} {...{ source, handleFitToBounds, handleEditSource: (id: string) => { setEditingSource(source); setIsAddSourceModalOpen(true) }, handleDeleteCustomSource, onSelect: isSplit ? selectTerrainAll : selectTerrainA, linkedSourceName: linkedBasemapName(source) }} />
+                  <CustomSourceDetails onInfo={openInfo} liveSourceIds={liveTerrainSourceIds} libraryIds={libraryTerrainIds} onLoadFromLibrary={loadLibrarySourcesById} {...{ source, handleFitToBounds, handleEditSource: () => { setEditingSource(source); setIsAddSourceModalOpen(true) }, handleDeleteCustomSource, onSelect: isSplit ? selectTerrainAll : selectTerrainA, linkedSourceName: linkedBasemapName(source) }} />
                 </div>
               )
               const body = (

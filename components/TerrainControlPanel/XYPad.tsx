@@ -68,7 +68,7 @@ export function SphericalXYPad({
   pillColor,
   holdWholeSection = false,
 }: SphericalXYPadProps) {
-  const [transparentUi, setTransparentUi] = useAtom(transparentUiAtom)
+  const [transparentUi] = useAtom(transparentUiAtom)
   
   const [, setActiveSlider] = useAtom(activeSliderAtom)
   const sectionId = useContext(SectionIdContext)
@@ -327,7 +327,7 @@ export function SphericalXYPad({
         releaseHold()
         if (transparentUi) setActiveSlider(null)
       }}
-      onPointerCancel={(e) => {
+      onPointerCancel={() => {
         releaseHold()
         if (transparentUi) setActiveSlider(null)
       }}

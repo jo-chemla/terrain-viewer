@@ -8,7 +8,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { MobileSlider, DraftBoundInput, SectionIdContext } from "./controls-components"
 import { ElevationReferenceToggle } from "./elevation-reference-toggle"
 import { ColorAlphaSwatch } from "./color-picker"
-import { cn } from "@/lib/utils"
 
 const TOGGLE_ITEM_CLASS = "flex-1 cursor-pointer text-muted-foreground font-normal data-pressed:bg-white data-pressed:font-bold data-pressed:text-foreground"
 

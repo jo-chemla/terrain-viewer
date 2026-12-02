@@ -1,6 +1,5 @@
 import { customScheme, dispatchTile, toBitmap } from "./protocol-registry"
 import { terrariumTile } from "./elevation-encoding"
-import { cogProtocol } from "@geomatico/maplibre-cog-protocol"
 import { PMTiles } from "pmtiles"
 import { float32demProtocol, fetchFloat32Raster } from "./float32dem-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
@@ -150,15 +149,6 @@ export async function loadTileBitmap(url: string, signal: AbortSignal): Promise<
   if (!response.ok) return null
   const blob = await response.blob()
   return createImageBitmap(blob)
-}
-
-/** A protocol result is a bitmap already (the normal path, see tile-image.ts)
- *  or PNG bytes from the no-createImageBitmap fallback. */
-async function asBitmap(result: { data: Uint8Array | ImageBitmap }): Promise<ImageBitmap> {
-  if (result.data instanceof Uint8Array) {
-    return createImageBitmap(new Blob([result.data.buffer as ArrayBuffer], { type: "image/png" }))
-  }
-  return result.data
 }
 
 export async function fetchDecodedTile(

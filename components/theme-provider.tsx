@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect } from "react";
 import { useQueryState, parseAsString } from "nuqs";
 import { useAtomValue } from "jotai";
-import { allThemeValues, DEFAULT_THEME, themeNames, themes } from "@/lib/themes-config";
+import { DEFAULT_THEME, themeNames, themes } from "@/lib/themes-config";
 import { useTheme as useAppTheme } from "@/lib/controls-utils";
 import { customThemesAtom } from "@/lib/settings-atoms";
 

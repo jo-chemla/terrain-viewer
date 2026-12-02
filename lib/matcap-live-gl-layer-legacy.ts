@@ -291,8 +291,8 @@ interface TextureEntry {
 
 export class MatcapLiveLayer implements CustomLayerInterface {
   id: string
-  type: "custom" = "custom"
-  renderingMode: "2d" = "2d"
+  type = "custom" as const
+  renderingMode = "2d" as const
   options: MatcapLiveOptions
 
   private map: MapLibreMap | null = null

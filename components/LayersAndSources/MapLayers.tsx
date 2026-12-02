@@ -1,5 +1,5 @@
 import { setHoverCursor, releaseHoverCursor } from "@/lib/map-cursor"
-import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { memo, useEffect, useMemo, useState, type RefObject } from "react"
 import { AllmapsOverlayLayer } from "./AllmapsOverlayLayer"
 import { Layer, Source, type MapRef } from "react-map-gl/maplibre"
 import * as maplibregl from "maplibre-gl"
@@ -8,7 +8,6 @@ import { useAtom } from "jotai"
 import { highResTerrainAtom, georefImageAtom } from "@/lib/settings-atoms"
 import { fitGeoref, gcpsFromParam, isBendingType, type GeorefType } from "@/lib/georef"
 import { warpGeorefImage, type WarpedImage } from "@/lib/georef-warp"
-import { colorRampsFlat, remapColorRampStops, shiftCyclicRampStops, buildCustomRampColors, extractStops, applyBlackWhiteTransparent, DEFAULT_SLOPE_CUSTOM_STOPS, type CustomRampStop, type RampOverride } from "@/lib/color-ramps"
 
 export const LAYER_SLOTS = {
   BACKGROUND: "slot-background",
@@ -172,15 +171,7 @@ OverlayBasemapLayers.displayName = "OverlayBasemapLayers"
 
 // Background Layer
 export const BackgroundLayer = memo(
-  ({ theme, mapRef }: { theme: "light" | "dark"; mapRef: React.RefObject<MapRef | null> }) => {
-    const getBeforeId = () => {
-      for (const layerId of ["raster-basemap", "color-relief", "hillshade"]) {
-        if (mapRef?.current?.getLayer(layerId)) {
-          return layerId
-        }
-      }
-      return undefined
-    }
+  ({ theme }: { theme: "light" | "dark"; mapRef: React.RefObject<MapRef | null> }) => {
 
     return (
       <Layer

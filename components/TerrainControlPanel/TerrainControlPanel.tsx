@@ -3,7 +3,7 @@ import { useState, useMemo, useCallback, useEffect, useRef  } from "react"
 import { useQueryStates } from "nuqs"
 import { useAtom, useSetAtom } from "jotai"
 import { atomWithStorage } from "jotai/utils"
-import { PanelRightOpen, PanelRightClose, PanelBottomOpen, PanelBottomClose, ChevronsDownUp, ChevronsUpDown, Home, ArrowLeftRight, Layers, BookOpen } from "lucide-react"
+import { PanelRightOpen, PanelRightClose, PanelBottomOpen, PanelBottomClose, ChevronsDownUp, ChevronsUpDown, ArrowLeftRight, Layers, BookOpen } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
@@ -383,7 +383,7 @@ export function TerrainControlPanel({
     }
   }, !historicalMode)
   const [activeSlider] = useAtom(activeSliderAtom)
-  const [transparentUi, setTransparentUi] = useAtom(transparentUiAtom)
+  const [transparentUi] = useAtom(transparentUiAtom)
 
   // Add scroll position management
   const [scrollPosition, setScrollPosition] = useAtom(sidebarScrollAtom)

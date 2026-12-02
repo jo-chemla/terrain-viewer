@@ -10,14 +10,6 @@ import { useIsMobile } from '@/hooks/use-mobile'
 
 import * as turf from '@turf/turf';
 
-// At the top of your file, define EPSG:3857 bounds
-const EPSG3857_BOUNDS = {
-  west: -180,
-  south: -85.051129, // Web Mercator max latitude
-  east: 180,
-  north: 85.051129
-};
-
 interface MinimapControlProps {
   parentMap?: MapLibreMap;
   position?: ControlPosition;
@@ -286,7 +278,7 @@ export function MinimapInternal({
       if (isValidPolygon(frustumCoords)) {
         console.log('✨ Using normal frustum trapezoid');
         
-        let frustumPolygon = turf.polygon([frustumCoords]);
+        const frustumPolygon = turf.polygon([frustumCoords]);
           setFrustumData(frustumPolygon as GeoJSON.Feature);
 
       } else {
@@ -571,7 +563,7 @@ class MinimapControlImpl implements IControl {
     this._onRemove = onRemove;
   }
 
-  onAdd(map: MapLibreMap) {
+  onAdd(_map: MapLibreMap) {
     this._container = document.createElement('div');
     this._container.className = 'maplibregl-ctrl !border-none !bg-transparent !shadow-none';
     this._onAdd(this._container);

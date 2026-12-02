@@ -20,19 +20,11 @@
 // the column axis (increasing eastward, standard XYZ tile scheme), ny follows
 // the row axis (increasing southward) — i.e. (x=east, y=south, z=up), which
 // matcap-protocol.ts/phong-protocol.ts both rely on directly.
-import {
-  sharedTileCache, fetchPaddedElevationGrid, tileRowToLatRad, groundResolutionM, RAD_TO_DEG,
-  buildProtocolUrl, yieldToMainThread, YIELD_EVERY_ROWS,
-  type UpstreamEncoding, type PaddedElevationGrid,
-} from "./normal-derived-protocol"
+import { sharedTileCache, fetchPaddedElevationGrid, tileRowToLatRad, groundResolutionM, RAD_TO_DEG, yieldToMainThread, YIELD_EVERY_ROWS, type UpstreamEncoding, type PaddedElevationGrid } from "./normal-derived-protocol"
 import { computeNormalPixelsGPU } from "./gpu-normal-compute"
 import { toTileImage, type TileImage } from "./tile-image"
 
 const NORMALS_URL_RE = /^normals:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
-
-function buildNormalsProtocolUrl(upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number): string {
-  return buildProtocolUrl("normals", upstreamTileTemplate, encoding, tileSize)
-}
 
 async function computeNormalPixelsUncached(
   upstreamTemplate: string, encoding: UpstreamEncoding, z: number, x: number, y: number, n: number, signal: AbortSignal,

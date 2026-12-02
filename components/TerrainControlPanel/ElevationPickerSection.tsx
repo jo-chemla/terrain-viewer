@@ -102,7 +102,7 @@ export const ElevationPickerSection: React.FC<{
   draw: TerraDraw | null
   isOpen: boolean
   onOpenChange: (open: boolean) => void
-}> = ({ state, setState, mapRef, viewMapRefs, draw, isOpen, onOpenChange }) => {
+}> = ({ state, setState, mapRef, viewMapRefs, isOpen, onOpenChange }) => {
   const maps = useViewMaps(mapRef, viewMapRefs)
   const [isActive, setIsActive] = useAtom(elevationPickerActiveAtom)
   // Lifted to an atom so the walkthrough can place a worked pair (see

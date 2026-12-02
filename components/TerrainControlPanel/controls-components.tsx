@@ -16,7 +16,7 @@ import { Marker, MarkerContent } from "@/components/ui/marker"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useToast } from "@/components/ui/toast"
 import type { LucideIcon } from "lucide-react"
-import { atom, useAtom, useSetAtom } from "jotai"
+import { useAtom, useSetAtom } from "jotai"
 import { cn } from "@/lib/utils"
 import { activeSliderAtom, transparentUiAtom, vizActivationAtom, revealSectionAtom , activeViewAtom } from "@/lib/settings-atoms"
 import { GRID_LAYOUTS, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
@@ -96,7 +96,7 @@ const MobileSliderInner = forwardRef<
   HTMLDivElement,
   SliderPrimitive.Root.Props & { sliderId?: string }
 >(({ sliderId, className, onPointerDown, onPointerUp, onPointerCancel, value, onValueChange, min = 0, max = 100, ...props }, ref) => {
-  const [transparentUi, setTransparentUi] = useAtom(transparentUiAtom)
+  const [transparentUi] = useAtom(transparentUiAtom)
 
   // A value outside [min, max] (typed into a bound field, or left behind by a
   // bounds change) used to put its thumb off the end of the track, where it

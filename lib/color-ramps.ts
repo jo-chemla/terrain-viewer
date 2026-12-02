@@ -396,7 +396,7 @@ function isPaletteContinuous(paletteScale: Scale): boolean {
 
 function extendCptCity(arr: any[]) {
   return arr.map(
-    (cpt: any, idx: number) => {
+    (cpt: any) => {
       const palette = parsePalette(cpt.content)
       const domain = palette.domain()
       const domainFixed = fixDomain(domain)
@@ -1197,20 +1197,6 @@ export const colorRampsClassic = {
   // None
 }
 
-// Sort colorRampsClassic: continuous first, discrete last
-const sortedClassicEntries = Object.entries(colorRampsClassic).sort((a, b) => {
-  const [, aRamp] = a
-  const [, bRamp] = b
-  // First sort by continuous (true before false)
-  if (aRamp.continuous !== bRamp.continuous) {
-    return aRamp.continuous ? -1 : 1
-  }
-  // Then alphabetically
-  return aRamp.name.toLowerCase().localeCompare(bRamp.name.toLowerCase())
-})
-
-const colorRampsClassicSorted = Object.fromEntries(sortedClassicEntries)
-
 const colorRamps = Object.fromEntries(
   Object.entries(cpt_city_views).map(
     ([key, value]) => {
@@ -1235,7 +1221,6 @@ export const colorRampsFlat = Object.assign({}, ...Object.values(colorRamps));
 // console.log({cpt, palette, domain, colors})
 
 export const COLOR_RAMP_IDS = Object.keys(colorRampsFlat)
-type ColorRampId = keyof typeof colorRampsFlat
 
 /** Data-driven (feature-property) variant of the color-relief ramp remap: the
  *  same ramp/min/max/invert treatment computeColorReliefPaint applies, but with

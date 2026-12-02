@@ -389,7 +389,6 @@ export function ContoursLayer({
     // The client upstream (a VRT's index, a difference's operands) resolves
     // after the first init, and the client-COG toggle swaps the whole path:
     // both need the init to run again from scratch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceId, localFileVersion, referenceMode, lrmRadius, demTemplate, clientUpstreamTemplate, useCogClient])
 
   // ── Init: register DemSource (or the cog-local path) + add contour-source ──

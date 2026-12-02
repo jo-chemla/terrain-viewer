@@ -30,8 +30,6 @@ import { encodeVectorTile, GeomType } from "./mvt-encode"
 
 const { HeightTile, generateIsolines, decodeParsedImage } = mlcontour as any
 
-const TILE_SIZE = 256
-
 export interface CogContourRequest {
   id: number
   cogUrl: string
