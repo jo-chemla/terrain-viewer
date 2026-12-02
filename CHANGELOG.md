@@ -1,10 +1,9 @@
-# Changelog — GPU Terrain Shadows, Quantized Mesh, Tile Service on the Desktop
+# Changelog — Bookmarks Local and Remote, QGIS Plugin 0.12.7
 
 <!-- released: 2026-12-01T12:00 -->
 
 #### TL;DR
 
-- **[Copy tile URLs of the view](/docs/dev/tile-service)** (beta): Settings > Tile service lists XYZ templates of every active mode, the blend, the quantized mesh and the basemap or old map, served by the tile service, for QGIS, Cesium or Blender.
 - **[Bookmarks, local and remote](/docs/features/bookmarks)**: the Bookmarks section folds into Local (this browser) and Remote (your saved views on Bluesky, Dropbox or Google Drive, with the saved-views beta), with the same rows; a local bookmark can be saved to a remote, and the gallery shows All, Local or Remote.
 
 #### Details
@@ -37,6 +36,8 @@
 - Docs: the Overview and Feature Overview open on a live map; new framings for terrain sources, River REM, building shadows (Midtown, 14:45 on April 12), Benban and the split-modes intro (Compare and Blend open); the Screenshot tab sits above pictures; pictures fill in as they arrive; videos show their controls before play; slide deck covers open the deck in a new tab.
 - The app's What's new and the docs changelog now list every day under a heading (they showed only the first day's TL;DR of each heading).
 
+# Changelog — LoD2 Buildings, nDSM Change Volume, Dated Old Maps
+
 <!-- released: 2026-11-30T12:00 -->
 
 #### TL;DR
@@ -67,15 +68,13 @@
 - Desktop (Windows): the one-time shortcut fix-up counts "already set" as done (it reran PowerShell at every launch) and retargets taskbar, Start menu and desktop pins still pointing at `cottontail.exe`.
 - Tile service test: the Bhotekoshi COG case is skipped, and said, when its host (Heritage Watch's NextGIS) does not answer.
 
+# Changelog — Saved Views on Dropbox and Google Drive
+
 <!-- released: 2026-11-29T12:00 -->
 
 #### TL;DR
 
-- **[nDSM opens signed](/docs/features/ndsm-and-comparison)**: always a diverging ramp, symmetric, ±25 m, so "no change" is the ramp's middle and oddities in either surface show; picking a diverging ramp on a range that does not cross 0 turns Symmetric on. The Heights/Change presets are gone; the nDSM heights ramp stays in the list.
-- **Cite a source**: 48 sources carry a checked DOI and their recommended citation, shown as a Cite line with a copy button in the source info, details and overlay popovers, and listed by the tile service; the map's credit line names the source and its DOI from the record, before its tiles load.
-- **[Open in Bluesky, sign in without typing](/docs/features/saved-views)**: share a view through Bluesky's composer with no sign-in; "Sign in with Bluesky" opens Bluesky's own account picker in a popup and leaves the app tab where it was (another server or handle in a second field).
 - **[Save views to Dropbox or Google Drive](/docs/features/cloud-storage)** (beta, next to AT Protocol): the view as JSON plus its picture in your own storage, listed, opened, shared by link; on once the app keys are registered.
-- **A tidier Share dialog**: Save view, Share on a platform and Embed fold in matching cards and remember it, Copy URL with the screenshot and panel-state copies on top, Embed open by default; the Dropbox and Drive tabs only appear in a build that has their keys; map styles sharing OpenFreeMap's sprite keep their icons when stacked, gpx.studio and Carte Facile credited on the map.
 
 #### Details
 
@@ -95,14 +94,13 @@
 - Share dialog: `CollapsibleSection` shared (`collapsible-section.tsx`, `card` prop for the bordered look), open state in `shareSectionsOpen` (Embed open by default). Cloud tabs hidden without `VITE_DROPBOX_APP_KEY` / `VITE_GOOGLE_CLIENT_ID`, no tab bar when only AT Protocol remains; Drive public reads fall back to `VITE_GOOGLE_API_KEY` and a 403 names the missing Drive API permission.
 - Stale beta wording removed (Sun/Shadow in the tour, the STAC search panel). Only the mound detector, georeferencing and AT Protocol saved views remain behind Settings → Beta.
 
+# Changelog — nDSM as a Visualization Mode
+
 <!-- released: 2026-11-28T12:00 -->
 
 #### TL;DR
 
 - **[nDSM / Difference as a visualization mode](/docs/features/ndsm-and-comparison)**: in Relief Visualization after LRM, on one view of a split or all, the view's terrain minus a subtrahend drawn over it with its own ramp (Heights 0 to 30 m, or Change, diverging), Invert and the measured offset; the view keeps its hillshade and 3D. The difference source stays for relief of the heights. The tile service serves it (`modes=ndsm&ndsmSubtrahend=…`).
-- **[Map styles from gpx.studio, IGN and swisstopo](/docs/features/vector-overlays)** in the Vector library: gpx.studio's Liberty Satellite, Liberty Topo and OSM copied with credit and pointed at OpenFreeMap; IGN's Carte Facile and swisstopo's labels in their own fonts.
-- **[QGIS plugin 0.12.2](/docs/dev/qgis-plugin)**: UNESCO components keep their categories, OpenFreeMap's Dark and Fiord styles draw (QGIS's style import emptied their geometry filters), the nDSM mode and the new map styles are in its lists, and the docs say what Save setup keeps: GeoTIFFs as drawn (RGBA, or Float32 values), readable with no server.
-- **A link that keeps its mode**: every shared link names its mode, so it opens the same way for everyone whatever they used last.
 
 #### Details
 
@@ -115,6 +113,8 @@
 - nDSM mode (`lib/ndsm-mode.ts`): a `demdiff://` address over the view's terrain, so grid, upsampling, holes and offset behave as the difference source; the offset measurement shared (`measureDifference`). Parameters `showNdsm`, `ndsmSubtrahend`, `ndsmInvert`, `ndsmOffset`, `ndsmOpacity`, `ndsmColorRamp`, `ndsmMin`, `ndsmMax`, `ndsmSymmetric`, `ndsmInvertColorRamp`, custom stops. Export as Float32 values or colored. Checked: GEM-15 DSM minus DTM over Lyon (median 4.6 m, buildings to 44 m), IGN Lidar HD at Part-Dieu 115.7 m for the 115 m Tour Oxygène; the subtrahend is read only while the mode is on. The tile service refuses a difference as subtrahend.
 - Vector library: gpx.studio's styles (Liberty Satellite, Liberty Topo, OSM; MIT and OpenMapTiles' BSD / CC BY, credited) copied under `public/styles/` and pointed at OpenFreeMap, MapTiler's imagery and gpx.studio's own contour tiles dropped; IGN's Carte Facile and swisstopo's labels, possible now that a font router (`tvglyphs://`, `lib/style-overlay.ts`) sends each font to its own server and each style keeps its own sprite.
 
+# Changelog — River REM Beside Fisk's Map, Saved Views on Bluesky
+
 <!-- released: 2026-11-27T23:00 -->
 
 #### TL;DR
@@ -122,11 +122,9 @@
 - **[River REM beside Fisk's 1944 map](/docs/features/river-rem)**: the Mississippi bookmark, second in Featured, opens the REM beside Harold Fisk's meander map; the Amazon bookmark is now a River REM of the Rio Purus. That picture is the app's link preview.
 
   ![The River REM of the lower Mississippi beside Harold Fisk's 1944 meander map](/docs/screenshots/river-rem-mode-fisk.jpg)
-- **A link preview per mode**: a link starting with `/rem/` or `/historical/` shows that mode's own title and picture when shared, and opens the app in that mode. The Share dialog hands out that address when the app is in one of these modes.
 - **[Vector overlays](/docs/features/vector-overlays)**: Heritage Watch AI's Wikidata and OpenStreetMap heritage layers are listed by default, Wikidata colored by heritage class; a point size per overlay; a source added from the Library is switched on; Zoom to on terrain and basemap Library entries too.
 - **[QGIS plugin 0.12.1](/docs/dev/qgis-plugin)**: Freeze keeps a working setup with its parameters; Save setup writes it to a folder (the link, a layer definition, GeoTIFFs of the view) and Load setup reads it back. The Vector library adds buildings, heritage and land use as native QGIS layers. The plugin is no longer experimental, and installing from the plugin repository comes first in the docs. Its folder is now `iconem_terrain_viewer`: coming from 0.12.0 or earlier, uninstall, then install (settings are kept).
-- **Credits**: the credit line names the sources of every visible view of a split (it named one view's), and the building shadows' source.
-- **[Saved views on your own account](/docs/features/saved-views)** (beta): sign in with Bluesky or any AT Protocol handle, save a view with its picture to your own server, and share a link anyone can open.
+- **[Save shareable views to your Bluesky AT Protocol storage](/docs/features/saved-views)** (beta): sign in with Bluesky or any AT Protocol handle, save a view with its picture to your own server, and share a link anyone can open.
 
 #### Details
 
@@ -150,6 +148,8 @@
 - Credits: vector overlays show their short credit linked to the licence (escaped; it was raw text).
 - Docs: the changelog is in Introduction, River REM under Historical sources, Vector overlays after Basemaps, nDSM in Tools, and the group is Apps and Integrations. A colon in the QGIS page's description had failed three deploys on 2026-11-26; quoted.
 
+# Changelog — River REM, Vector Overlays, Historical Mode in QGIS
+
 <!-- released: 2026-11-26T23:55 -->
 
 #### TL;DR
@@ -163,7 +163,6 @@
 - **[QGIS plugin 0.11.0: a Historical mode](/docs/dev/qgis-plugin)**: a Terrain / Historical switch (and a clock button in the toolbar). Historical lists the real capture dates at the map's centre for Esri Wayback and Google Earth, with EOX Sentinel-2, NASA HLS and Planet (key); QGIS's own Temporal Controller steps through them by the week, each frame showing the latest capture before it. Building shadows read any building source with heights, or a polygon layer of your project.
 - **[Two-date composites](/docs/features/split-modes#two-date-composite)**: four new blend modes of the Overlay split to see what changed between two dates. Both dates in grey, each tinted with a complementary color (bright changes, or dark ones); the ratio of the two dates, which ignores exposure; and the difference of their edges.
 - **[Building shadows from any source](/docs/features/vector-overlays)**: Overture Maps, OpenStreetMap or your own buildings with heights.
-- **Also**: blobness orientation gives the direction a feature runs (a north-south ridge reads 0°); new in the Library, the Holmul lidar DEM (Guatemala), Pennsylvania's PAMAP hillshade and Sardinia's 1 m and 10 m hillshades.
 
 #### Details
 
@@ -202,6 +201,7 @@
 - Tools & Integrations is a section of Features, between Tools and Other (`5601d7f`); the QGIS screenshots retaken on 0.9.1: slope with contours, then sky view factor and curvature with their settings open (`633922a`).
 - MapLibre: ten more W3C blend modes (difference, exclusion, soft-light, hard-light, darken, lighten, color-dodge, color-burn, hue, saturation) for `fill-`, `line-` and `raster-layer-blend`, proposed upstream in [maplibre-style-spec#2017](https://github.com/maplibre/maplibre-style-spec/pull/2017) and [maplibre-gl-js#9143](https://github.com/maplibre/maplibre-gl-js/pull/9143) (render tests for all three layer types).
 
+# Changelog — GPU Terrain Shadows, Quantized Mesh, Tile Service on the Desktop
 
 <!-- released: 2026-11-25T23:55 -->
 
