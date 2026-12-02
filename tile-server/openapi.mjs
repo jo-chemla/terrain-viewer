@@ -129,7 +129,7 @@ export async function sourceIds() {
   return {
     terrain: lib.terrain.map((s) => s.id),
     basemap: [...new Set([...IMAGERY_SOURCES, ...BUILTIN_BASEMAP_SOURCES.map((s) => s.id)])],
-    raster: (lib.raster ?? []).filter((s) => s.type !== "iiif").map((s) => s.id),
+    raster: (lib.raster ?? []).map((s) => s.id),
   }
 }
 
@@ -245,7 +245,7 @@ export function openapi(server = "http://localhost:3400", ids = {}) {
         },
       },
       "/raster-sources": {
-        get: { tags: ["Raster tiles"], operationId: "rasterSources", summary: "The Library's rasters, by id", description: "What `/raster-tiles/{source}/...` takes by id: the app's Library of basemaps and overlays, each with its transport as the service reads it (`cog`, `vrt`, `wms`, `wcs`, `arcgis`, `wmts`, `xyz`, `pmtiles`, `tilejson`), its zoom range and extent, and `direct: false` with `why` for the few it cannot retile (IIIF maps, the app's own schemes).", responses: { 200: { description: "The list", content: { "application/json": { schema: { type: "object" } } } } } },
+        get: { tags: ["Raster tiles"], operationId: "rasterSources", summary: "The Library's rasters, by id", description: "What `/raster-tiles/{source}/...` takes by id: the app's Library of basemaps and overlays, each with its transport as the service reads it (`cog`, `vrt`, `wms`, `wcs`, `arcgis`, `wmts`, `xyz`, `pmtiles`, `tilejson`, `iiif`), its zoom range and extent, and `direct: false` with `why` for the few it cannot retile (a local file, a source that needs a key).", responses: { 200: { description: "The list", content: { "application/json": { schema: { type: "object" } } } } } },
       },
       "/raster-sources/{id}": {
         get: { tags: ["Raster tiles"], operationId: "rasterSource", summary: "One raster source", description: "One entry of `/raster-sources`, with its address and its `/raster-tiles` template.", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" }, example: "custom-basemap-ign-ortho" }], responses: { 200: { description: "The source", content: { "application/json": { schema: { type: "object" } } } }, 404: { description: "No such source" } } },
@@ -258,7 +258,7 @@ export function openapi(server = "http://localhost:3400", ids = {}) {
             sourceParam(ids.raster, "custom-basemap-ign-ortho", "An id from `/raster-sources`, or `custom` with `url` in the query. The list offers the ids; any other text is sent as written."),
             ...tileXYZ(15, 16597, 11273), { ...FORMAT, schema: { type: "string", enum: ["png", "jpg", "webp"], default: "png" } },
             q("url", { type: "string" }, "With `custom`: the source's address. A COG or VRT (`.tif`, `.vrt`), a WMS / WCS / ArcGIS request (`{bbox-epsg-3857}` or a BBOX in the CRS its CRS, SRS or bboxSR names; the app's `__wcs2subset` marker for WCS 2.0), a WMTS GetTile template or capabilities address (LAYER and TILEMATRIXSET pick the layer and matrix set), an XYZ template, a PMTiles archive, a TileJSON.", { example: "https://data.source.coop/cboettig/land-cover/cgls-lc100-2019-cog.tif" }),
-            q("type", { type: "string", enum: ["cog", "vrt", "wms", "wcs", "arcgis", "wmts", "xyz", "tms", "pmtiles", "tilejson"] }, "With `custom`: the transport; guessed from the address when left out."),
+            q("type", { type: "string", enum: ["cog", "vrt", "wms", "wcs", "arcgis", "wmts", "xyz", "tms", "pmtiles", "tilejson", "iiif", "allmaps"] }, "With `custom`: the transport; guessed from the address when left out. `iiif` (or `allmaps`): `url` is a Georeference Annotation (an Allmaps annotation, or an Allmaps Viewer link), its IIIF image warped by the annotation's transformation and clipped to its mask."),
             q("scheme", { type: "string", enum: ["xyz", "tms"] }, "With `custom`: `tms` for rows counted from the bottom."),
             q("minzoom", { type: "integer" }, "With `custom`, a tile template: its first zoom."),
             q("maxzoom", { type: "integer" }, "With `custom`, a tile template: its last zoom (deeper tiles are cut from it)."),

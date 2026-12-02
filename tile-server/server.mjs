@@ -634,7 +634,8 @@ async function geHistoricalTile(z, x, y, dateText, size, ext) {
 /** The source of a /raster-tiles address: a Library id (/raster-sources),
  *  or `custom` with the address in the query (`url`, or the basemap
  *  parameter `imageryUrl`) and `type` (cog, vrt, wms, wcs, arcgis, wmts,
- *  xyz, tms, pmtiles, tilejson; guessed from the address when left out),
+ *  xyz, tms, pmtiles, tilejson, iiif or allmaps: a Georeference Annotation;
+ *  guessed from the address when left out),
  *  `scheme=tms`, `minzoom`, `maxzoom`, `tileSize`, `bounds` (w,s,e,n). */
 export function rasterSourceOf(id, q) {
   if (id !== "custom") {
@@ -648,7 +649,7 @@ export function rasterSourceOf(id, q) {
   const bounds = q.get("bounds")?.split(",").map(Number)
   if (bounds && (bounds.length !== 4 || !bounds.every(Number.isFinite))) throw status(400, "bounds is west,south,east,north in degrees")
   const type = q.get("type") ?? q.get("imageryType") ?? undefined
-  if (type && !RASTER_TYPES.includes(type)) throw status(400, `type is one of ${RASTER_TYPES.join(", ")}`)
+  if (type && !RASTER_TYPES.includes(type) && type !== "allmaps") throw status(400, `type is one of ${RASTER_TYPES.join(", ")} (allmaps: the same as iiif)`)
   const s = { id: "custom", url, type, ...(q.get("scheme") === "tms" ? { scheme: "tms" } : {}), minzoom: num("minzoom"), maxzoom: num("maxzoom"), tileSize: num("tileSize"), ...(bounds ? { bounds } : {}) }
   for (const k of Object.keys(s)) if (s[k] === undefined) delete s[k]
   return s
@@ -873,7 +874,7 @@ async function handle(req, res) {
       }
       // One raster source retiled in Web Mercator (raster.mjs): COG, VRT,
       // WMS / WCS / ArcGIS exports, WMTS in any matrix set, XYZ, PMTiles.
-      if (u.pathname === "/raster-sources") return send(200, "application/json", JSON.stringify({ sources: rasterSources().map((r) => [r, rasterTypeOf(r) ?? r.type]).map(([{ id, name, role, retile, minzoom, maxzoom, bounds }, type]) => ({ id, name, type, ...(role ? { role } : {}), ...(minzoom != null ? { minzoom } : {}), ...(maxzoom != null ? { maxzoom } : {}), ...(bounds ? { bounds } : {}), direct: !retile, ...(retile ? { why: retile } : {}) })), note: "The Library's basemaps and overlays, each retiled as Web Mercator XYZ tiles: /raster-tiles/{id}/{z}/{x}/{y}.png|jpg|webp (also /basemap-tiles/{id}/...). Any other address: /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=cog|vrt|wms|wcs|arcgis|wmts|xyz|tms|pmtiles|tilejson." }, null, 2))
+      if (u.pathname === "/raster-sources") return send(200, "application/json", JSON.stringify({ sources: rasterSources().map((r) => [r, rasterTypeOf(r) ?? r.type]).map(([{ id, name, role, retile, minzoom, maxzoom, bounds }, type]) => ({ id, name, type, ...(role ? { role } : {}), ...(minzoom != null ? { minzoom } : {}), ...(maxzoom != null ? { maxzoom } : {}), ...(bounds ? { bounds } : {}), direct: !retile, ...(retile ? { why: retile } : {}) })), note: "The Library's basemaps and overlays, each retiled as Web Mercator XYZ tiles: /raster-tiles/{id}/{z}/{x}/{y}.png|jpg|webp (also /basemap-tiles/{id}/...). Any other address: /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=cog|vrt|wms|wcs|arcgis|wmts|xyz|tms|pmtiles|tilejson|iiif (a Georeference Annotation)." }, null, 2))
       const rs = u.pathname.match(/^\/raster-sources\/([^/]+)$/)
       if (rs) {
         const found = rasterSources().find((x) => x.id === decodeURIComponent(rs[1]))

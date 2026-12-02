@@ -37,3 +37,6 @@ export * from "./app-overlays"
 export { default as proj4 } from "proj4"
 export { resolveSrs } from "../lib/vrt-protocol"
 export { parseWmtsCapabilities, wmtsCapabilitiesUrl, crsCode } from "../lib/wmts-client"
+// Georeferenced IIIF maps (iiif.mjs): Allmaps' own fit, from the
+// annotation's control points to Web Mercator.
+export { GeneralGcpTransformer } from "@allmaps/transform"

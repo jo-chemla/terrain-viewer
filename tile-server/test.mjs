@@ -754,9 +754,10 @@ function assertStacItem(item) {
       const list = await json("/raster-sources")
       assert.ok(list.sources.length > 100 && list.sources.filter((x) => x.direct).length > 100, "the Library's rasters, retiled")
       assert.ok(list.sources.some((x) => x.type === "wmts") && list.sources.some((x) => x.type === "arcgis") && list.sources.some((x) => x.type === "cog"))
-      assert.match(list.sources.find((x) => x.type === "iiif").why, /Allmaps/)
+      const iiif = list.sources.find((x) => x.type === "iiif")
+      assert.ok(iiif.direct, "a IIIF map: warped here (iiif.mjs)")
       assert.equal((await get("/raster-tiles/no-such/1/0/0.png")).status, 404)
-      assert.equal((await get(`/raster-tiles/${list.sources.find((x) => x.type === "iiif").id}/1/0/0.png`)).status, 400, "a IIIF map: refused, Allmaps named")
+      assert.ok([404, 502].includes((await get(`/raster-tiles/${iiif.id}/1/1/1.png`)).status), "a IIIF map: nothing far from it (502 offline)")
       assert.equal((await get("/raster-tiles/custom/1/0/0.png")).status, 400, "custom without url")
       assert.equal((await get("/raster-tiles/custom/1/0/0.png?url=https://x/a.tif&type=nope")).status, 400, "an unknown type")
       assert.equal((await get("/raster-tiles/custom/1/0/0.png?url=ftp://x/a.tif")).status, 400, "not http(s)")
@@ -1240,7 +1241,7 @@ function assertStacItem(item) {
   assert.equal(R.guessType("https://x/{z}/{x}/{y}.png"), "xyz")
   assert.equal(R.typeOf({ type: "wms", url: "https://x/ImageServer/exportImage?bbox={bbox-epsg-3857}" }), "arcgis", "a Library wms that is an ArcGIS export")
   assert.equal(R.typeOf({ type: "tms", url: "pmtiles://https://x/a.pmtiles/{z}/{x}/{y}" }), "pmtiles")
-  assert.equal(R.whyNotRetile({ type: "tms", url: "gliht://a/{z}/{x}/{y}" }), "the address is not http(s)")
+  assert.equal(R.whyNotRetile({ type: "tms", url: "localfoo://a/{z}/{x}/{y}" }), "the address is not http(s)")
   assert.equal(R.whyNotRetile({ type: "wms", url: "data.example.org/wms?SERVICE=WMS&REQUEST=GetMap&CRS=EPSG:3857&BBOX={bbox-epsg-3857}" }), null, "https:// left out, as the Library's WMS entries do")
   const color = async (r, g, b, size = 256) => sharp({ create: { width: size, height: size, channels: 3, background: { r, g, b } } }).png().toBuffer()
   const asked = []
@@ -1281,6 +1282,45 @@ function assertStacItem(item) {
     asked.length = 0
     assert.equal(await R.rasterTile({ type: "xyz", url: "https://t.test/{z}/{x}/{y}.png", bounds: [0, 0, 1, 1] }, { z: 3, x: 0, y: 0 }), null)
     assert.equal(asked.length, 0)
+    // A georeferenced IIIF map (iiif.mjs): a 1024 px image over the box
+    // lng 0..1, lat 0..1 (three control points, first order), masked to its
+    // left half; the annotation and info.json by fetch, the tiles by the
+    // shared fetcher.
+    assert.equal(R.guessType("https://annotations.allmaps.org/maps/abc"), "iiif")
+    assert.equal(R.typeOf({ type: "allmaps", url: "https://x/a.json" }), "iiif")
+    assert.equal(R.whyNotRetile({ type: "iiif", url: "https://annotations.allmaps.org/maps/abc" }), null)
+    const { annotationUrlOf, mapsOf } = await import("./iiif.mjs")
+    assert.equal(annotationUrlOf("https://viewer.allmaps.org/?url=https%3A%2F%2Fannotations.allmaps.org%2Fmaps%2Fabc"), "https://annotations.allmaps.org/maps/abc")
+    const ann = {
+      type: "Annotation", motivation: "georeferencing",
+      target: { type: "SpecificResource", source: { id: "https://i.test/iiif/img", type: "ImageService2", width: 1024, height: 1024 }, selector: { type: "SvgSelector", value: '<svg><polygon points="0,0 512,0 512,1024 0,1024" /></svg>' } },
+      body: { type: "FeatureCollection", transformation: { type: "polynomial", options: { order: 1 } }, features: [[0, 0, 0, 1], [1024, 0, 1, 1], [0, 1024, 0, 0]].map(([px, py, lng, lat]) => ({ type: "Feature", properties: { resourceCoords: [px, py] }, geometry: { type: "Point", coordinates: [lng, lat] } })) },
+    }
+    assert.equal(mapsOf(ann)[0].type, "polynomial"); assert.equal(mapsOf(ann)[0].mask.length, 4)
+    const info = { "@context": "http://iiif.io/api/image/2/context.json", "@id": "https://i.test/iiif/img", width: 1024, height: 1024, tiles: [{ width: 256, scaleFactors: [1, 2, 4] }] }
+    const realFetch = globalThis.fetch
+    globalThis.fetch = async (u) => {
+      const s = String(u)
+      if (s === "https://a.test/ann.json") return new Response(JSON.stringify(ann))
+      if (s === "https://i.test/iiif/img/info.json") return new Response(JSON.stringify(info))
+      return realFetch(u)
+    }
+    asked.length = 0
+    dem.setTileFetcher(async (url) => { asked.push(url); return { status: 200, bytes: new Uint8Array(answer) } })
+    try {
+      // z9 tile 256/255: lng 0..0.703, lat 0..0.703: the left part masked in.
+      t = await R.rasterTile({ type: "iiif", url: "https://a.test/ann.json" }, { z: 9, x: 256, y: 255 })
+      assert.ok(asked.length > 0 && asked.every((u) => /^https:\/\/i\.test\/iiif\/img\/\d+,\d+,\d+,\d+\/\d+,\/0\/default\.jpg$/.test(u)), asked.join(" "))
+      const q = await px(t)
+      const at = (i, j) => [...q.data.subarray((j * 256 + i) * 4, (j * 256 + i) * 4 + 4)]
+      assert.deepEqual(at(20, 128), [200, 100, 50, 255], "inside the mask: the image")
+      // lng 0.5 is pixel 182 of 256 here: past it, outside the mask.
+      assert.equal(at(230, 128)[3], 0, "outside the mask: transparent")
+      // Far away: nothing asked.
+      asked.length = 0
+      assert.equal(await R.rasterTile({ type: "iiif", url: "https://a.test/ann.json" }, { z: 9, x: 10, y: 10 }), null)
+      assert.equal(asked.length, 0)
+    } finally { globalThis.fetch = realFetch }
     // An error page is no tile.
     dem.setTileFetcher(async () => ({ status: 200, bytes: new TextEncoder().encode("<ServiceException/>") }))
     assert.equal(await R.rasterTile({ type: "xyz", url: "https://t.test/e/{z}/{x}/{y}.png" }, { z: 1, x: 0, y: 0 }), null)
