@@ -401,7 +401,7 @@ export const LightingEffectsOptionsSection: React.FC<{
           {modeOnVisibleView(state, "showBuildingShadows") && (
             <div className="space-y-1 pl-1">
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <Tip content="The vector source the footprints and heights are read from: any source of the Library or of your own (Bring Your Own Data, Vector overlays) that has a height field. The overlay itself need not be on."><Label className="text-sm font-medium shrink-0">Buildings from</Label></Tip>
+                <Tip content="The vector source the footprints and heights are read from: a building source of the Library, or one of your own (Bring Your Own Data, Vector overlays) with building polygons and a height field. The overlay itself need not be on."><Label className="text-sm font-medium shrink-0">Buildings from</Label></Tip>
                 <Select value={buildingSource.id} onValueChange={(value) => value && setState({ buildingShadowSource: value })} items={buildingSourceItems}>
                   <SelectTrigger id="lighting-building-shadow-source" className="h-8 text-xs flex-1 min-w-0 cursor-pointer"><SelectValue /></SelectTrigger>
                   <SelectContent>

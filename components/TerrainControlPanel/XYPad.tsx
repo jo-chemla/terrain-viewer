@@ -459,7 +459,6 @@ export function SphericalXYPad({
             key={i}
             className="absolute rounded-full bg-background border-2 shadow-sm pointer-events-none"
             style={{ width: pillRadius * 2, height: pillRadius * 2, left: `${qx}px`, top: `${qy}px`, transform: "translate(-50%, -50%)", borderColor: p.color }}
-            title={`Light ${i + 2}`}
           />
         );
       })}

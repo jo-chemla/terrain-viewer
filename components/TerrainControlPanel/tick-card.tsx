@@ -60,7 +60,7 @@ export const TickCard: React.FC<{
       {m && (m.gsd || m.licence || m.provider || m.date) && (
         <div className="text-[10px] text-muted-foreground mt-0.5 space-y-0.5">
           {m.gsd ? <div><span className="font-medium text-foreground/80">GSD:</span> {gsdLabel(m.gsd)}/px</div> : null}
-          {m.date ? <div title={m.dateSource ? `Read from ${m.dateSource}` : undefined}><span className="font-medium text-foreground/80">Date:</span> {m.date}{m.approximate ? <span className="italic"> (approximate{m.dateSource === "title" ? ", year in the title" : ""})</span> : null}</div> : null}
+          {m.date ? <Tip content={m.dateSource ? `Read from ${m.dateSource}` : undefined}><div><span className="font-medium text-foreground/80">Date:</span> {m.date}{m.approximate ? <span className="italic"> (approximate{m.dateSource === "title" ? ", year in the title" : ""})</span> : null}</div></Tip> : null}
           {m.date && localTime ? <div><span className="font-medium text-foreground/80">Local:</span> {localTime}</div> : null}
           {m.provider ? <div><span className="font-medium text-foreground/80">Source:</span> {m.provider}</div> : null}
           {m.licence ? <div><span className="font-medium text-foreground/80">Licence:</span> {m.licence}</div> : null}

@@ -1,16 +1,17 @@
 import type React from "react"
 import { useEffect, useRef, useState } from "react"
 import type { ProfilePoint } from "@/lib/elevation-query"
+import { Tip } from "@/components/ui/tooltip"
 import { profileSlopes, slopeClassIndex, SLOPE_CLASSES } from "@/lib/profile-slope"
 
 /** The slope bands' key, shown next to a chart drawn with colorBySlope. */
 export const SlopeLegend: React.FC<{ className?: string }> = ({ className }) => (
-  <span className={`inline-flex items-center gap-1.5 text-[10px] text-muted-foreground whitespace-nowrap ${className ?? ""}`} title="Grade along the line, up or down, smoothed over a window set by the sample spacing and the DEM's resolution">
+  <Tip content="Grade along the line, up or down, smoothed over a window set by the sample spacing and the DEM's resolution"><span className={`inline-flex items-center gap-1.5 text-[10px] text-muted-foreground whitespace-nowrap ${className ?? ""}`}>
     <span>Slope ±%</span>
     {SLOPE_CLASSES.map((c) => (
       <span key={c.label} className="inline-flex items-center gap-0.5"><span className="inline-block h-2 w-2.5 rounded-[2px]" style={{ background: c.color }} />{c.label}</span>
     ))}
-  </span>
+  </span></Tip>
 )
 
 // Straight line-of-sight between the two endpoints, optionally raised by an equal

@@ -486,12 +486,16 @@ export const SourceGridToggle: React.FC<{
    *  one button, so the mode is switched for it alone. */
   onlySide?: ViewId | null
 }> = ({ gridLayout, isActive, onSelect, disabled, allowUnpress, onlySide }) => onlySide ? (
-  <Tip content={`View ${onlySide} only (selected through its pill)`}><Toggle
+  // Dashed border: this is not the layout's grid but one view of it, while
+  // that view is selected (its pill on the map, or its handle on the
+  // historical timeline). Without the cue it read as the other views' buttons
+  // having gone missing.
+  <Tip content={`View ${onlySide} only: view ${onlySide} is selected (its pill on the map, or its handle on the timeline), so this acts on it alone. Press Esc, or click its pill again, to show every view's button.`}><Toggle
     pressed={isActive(onlySide)}
     onPressedChange={(pressed) => { if (pressed || allowUnpress) onSelect(onlySide) }}
     disabled={disabled}
     // 26 px: a one-row grid is 24 px of cells inside a 1 px border.
-    className="h-[26px] min-w-[26px] px-1.5 rounded-md border text-[10px] leading-none cursor-pointer data-pressed:font-bold"
+    className="h-[26px] min-w-[26px] px-1.5 rounded-md border border-dashed border-foreground/40 text-[10px] leading-none cursor-pointer data-pressed:font-bold"
   >
     {onlySide}
   </Toggle></Tip>

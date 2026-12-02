@@ -88,3 +88,4 @@
 - [Cloud storage providers](cloud-storage-providers.md) — Dropbox / Google Drive saved views beside AT Protocol: kepler.gl-shaped interface (ported, not imported), PKCE to the site root, Drive public links need an API key, never run against a real registration
 - [River REM server TODO](river-rem-server-todo.md) — later: REM in the tile service (POST centerline or settings) and the QGIS Python backend
 - [Mound detector DoG TODO](mound-detector-dog-todo.md) — later: megalith-lidar-style DoG mode with user params, or their U-Net weights on our DoG tiles
+- [Tip trigger composition](tip-trigger-composition.md) — Tip forwards props/ref so a Base UI trigger can render it (the vector legend/credit popover was dead); flex-wrap overflow boxes need padding-free lines

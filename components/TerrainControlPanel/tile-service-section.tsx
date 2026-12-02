@@ -15,6 +15,7 @@ import { findTerrainSource } from "@/lib/terrain-catalog"
 import { findVectorSource } from "@/lib/vector-sources"
 import { GRID_LAYOUTS, sourceFieldName, viewFieldName, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
 import { cn } from "@/lib/utils"
+import { Tip } from "@/components/ui/tooltip"
 
 /** The address used when the field is empty: the tile service on this
  *  computer (the desktop app's or the QGIS plugin's). */
@@ -165,12 +166,12 @@ const TileUrlList: React.FC<{ base: string; state: any }> = ({ base, state }) =>
     <div className="space-y-2 min-w-0">
       <div className="flex items-center gap-2 min-w-0">
         <h4 className="text-sm font-semibold flex-1 min-w-0 break-words">Tile addresses of this view</h4>
-        <Button variant="outline" size="sm" className="h-7 text-xs shrink-0 cursor-pointer" disabled={loading} onClick={() => setNonce((n) => n + 1)} title="Read the view again">
+        <Tip content="Read the view again"><Button variant="outline" size="sm" className="h-7 text-xs shrink-0 cursor-pointer" disabled={loading} onClick={() => setNonce((n) => n + 1)} aria-label="Read the view again">
           <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-        </Button>
-        <Button variant="outline" size="sm" className="h-7 text-xs shrink-0 cursor-pointer" disabled={loading || !rows.some((r) => r.template)} onClick={testAll} title="Fetch one tile of each address at the center of the view">
+        </Button></Tip>
+        <Tip content="Fetch one tile of each address at the center of the view"><Button variant="outline" size="sm" className="h-7 text-xs shrink-0 cursor-pointer" disabled={loading || !rows.some((r) => r.template)} onClick={testAll}>
           Test
-        </Button>
+        </Button></Tip>
       </div>
       {error && (
         <p className="text-xs text-destructive break-words">
@@ -242,9 +243,9 @@ const UrlRow: React.FC<{ row: TileServiceRow; test?: TestState }> = ({ row, test
             onFocus={(e) => e.currentTarget.select()}
             className="flex-1 min-w-0 h-7 rounded-md border border-border bg-muted/30 px-2 font-mono text-[11px] truncate cursor-text"
           />
-          <Button variant="ghost" size="sm" className="h-7 w-7 p-0 shrink-0 cursor-pointer" onClick={copy} title="Copy" aria-label={`Copy ${row.label}`}>
+          <Tip content={copied ? "Copied" : "Copy"}><Button variant="ghost" size="sm" className="h-7 w-7 p-0 shrink-0 cursor-pointer" onClick={copy} aria-label={`Copy ${row.label}`}>
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-          </Button>
+          </Button></Tip>
         </div>
       ) : (
         <p className="text-[11px] text-muted-foreground italic break-words">Not served by the tile service{row.note ? `: ${row.note}` : ""}</p>

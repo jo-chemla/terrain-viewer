@@ -3,15 +3,17 @@
 // The demo videos, served from the demo-takes GitHub release (an MP4 is 30 to
 // 100 MB, too heavy for the docs deploy): the narrated cut first, then the raw
 // takes it was cut from. One entry per take family and one per cut.
-// A video is mounted with preload="none" behind its poster, so the page costs
-// nothing until a play button is pressed; the browser then streams the asset
-// by byte ranges (the release host accepts them). The release keeps only the
-// current cut and takes; a superseded recording is deleted when a new one lands.
+// A video is a plain <video controls preload="metadata"> behind its poster:
+// the browser reads only the file's index (a byte range; the release host
+// accepts them) until play, and having read it, Chrome draws its full-screen
+// button from page load (it hid it until the metadata was in, so a player
+// mounted only on a first click had none before playing). The release keeps
+// only the current cut and takes; a superseded recording is deleted when a
+// new one lands. Keep the MP4s faststart (index first: ffmpeg -c copy
+// -movflags +faststart), or the metadata read is a second range at the end.
 //
 // The posters are frames of the videos, written by video/scripts/posters.sh
 // into docs/public/screenshots/videos/.
-import { useState } from "react";
-import { FullscreenVideo } from "./fullscreen-video";
 
 const RELEASE = "https://github.com/Iconem/terrain-viewer/releases/download/demo-takes/";
 const TAKES = "https://github.com/Iconem/terrain-viewer/tree/main/video/takes/";
@@ -71,24 +73,12 @@ const linkClass = "font-medium underline underline-offset-4 decoration-fd-primar
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 function Player({ v }: { v: Video }) {
-  const [on, setOn] = useState(false);
   // Absolute with the /docs basePath by hand (a plain <img src> never gets it from Next): the player is on the home page too, where a page-relative path would miss.
   const poster = `/docs/screenshots/videos/${v.id}.jpg`;
   return (
     <div className="not-prose my-4">
       <div className="relative aspect-video overflow-hidden rounded-lg border bg-black">
-        {on ? (
-          <FullscreenVideo wrapperClassName="h-full w-full" className="h-full w-full" src={RELEASE + v.file} poster={poster} controls autoPlay playsInline preload="metadata" />
-        ) : (
-          <button type="button" onClick={() => setOn(true)} className="group block h-full w-full cursor-pointer" aria-label={`Play ${v.title}`}>
-            <img src={poster} alt={v.title} className="h-full w-full object-cover" loading="lazy" />
-            <span className="absolute inset-0 flex items-center justify-center">
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/90 text-black shadow transition group-hover:scale-105">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-              </span>
-            </span>
-          </button>
-        )}
+        <video className="h-full w-full" src={RELEASE + v.file} poster={poster} controls playsInline preload="metadata" aria-label={v.title} />
       </div>
       <p className="mt-2 text-sm text-fd-muted-foreground">
         {v.title} · {mmss(v.seconds)} · 1920 × 1080, 30 fps · recorded {v.recorded} ·{" "}

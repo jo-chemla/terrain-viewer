@@ -4,7 +4,6 @@ import { Mermaid } from '@/components/mermaid';
 import { LinkButtons, OpenInApp } from '@/components/open-in-app';
 import { AppEmbed } from '@/components/app-embed';
 import { Camera } from 'lucide-react';
-import { FullscreenVideo } from '@/components/fullscreen-video';
 
 // Static asset paths (as opposed to other docs pages) are authored
 // root-relative from the main app's perspective, e.g.
@@ -83,9 +82,12 @@ export function getMDXComponents(components?: MDXComponents) {
         </span>
       );
     },
-    // <video> tags in MDX get a full-screen button of their own (see
-    // fullscreen-video.tsx: the native one waits for the metadata).
-    video: (props: any) => <FullscreenVideo {...props} wrapperClassName="my-6 w-fit max-w-full [&>video]:my-0 [&>video]:max-w-full" />,
+    // <video> tags in MDX: the native controls, with preload="metadata"
+    // unless the tag says otherwise. Chrome draws its full-screen button
+    // once it has read the video's metadata, so the button is there from
+    // page load rather than after a first play (as on the Blender 3D Tiles
+    // guide's videos page).
+    video: ({ className, preload, ...props }: any) => <video preload={preload ?? 'metadata'} {...props} className={`my-6 max-w-full ${className ?? ''}`} />,
     Mermaid,
     OpenInApp,
     AppEmbed,
