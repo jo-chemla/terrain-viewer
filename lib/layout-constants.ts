@@ -6,6 +6,7 @@
 // the sidebar Card's own Tailwind classes (w-80 / sm:right-4 sm:w-96).
 import { atom } from "jotai"
 import { atomWithStorage } from "jotai/utils"
+import { embedSafeStorage } from "./embed-storage"
 import type { ViewId } from "./grid-layouts"
 
 export const SIDEBAR_WIDTH_MOBILE = 320 // w-80
@@ -106,7 +107,10 @@ export const colorizeMapBordersInsetAtom = atomWithStorage("colorizeMapBordersIn
 // borders / side colors) collapsible — persisted like every other
 // section-local collapse toggle (isBasemapByodOpenAtom etc. in
 // settings-atoms.ts) so it doesn't silently re-collapse on every reload.
-export const isComparisonMixAdvancedOpenAtom = atomWithStorage("isComparisonMixAdvancedOpen", false)
+// Embed-safe (lib/embed-storage.ts): inside an iframe (a docs embed opening
+// on Compare and Blend) it starts folded, whatever the reader left open in
+// their own app tabs, which share localStorage on the same host.
+export const isComparisonMixAdvancedOpenAtom = atomWithStorage("isComparisonMixAdvancedOpen", false, embedSafeStorage<boolean>(), { getOnInit: true })
 
 // The historical timeline panel's own measured height (its outer bordered
 // box, via ResizeObserver — see historical-timeline-panel.tsx), so

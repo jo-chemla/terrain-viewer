@@ -666,6 +666,11 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
         className="sm:max-w-2xl max-h-[80vh] overflow-y-auto"
         showCloseButton={false}
       >
+        {/* Sticky band: the title and its buttons stay in view while the
+            sections scroll (the dialog box is the scroll container). The
+            negative margins span the box's p-6 so the band is opaque edge to
+            edge; pt-6 replaces the padding it covers. */}
+        <div className="sticky -top-6 z-20 -mx-6 -mt-6 px-6 pt-6 pb-3 bg-background border-b border-border/60">
         <div className="absolute top-4 right-4 flex items-center gap-1">
           <TooltipIconButton
             icon={Compass}
@@ -691,10 +696,11 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
           />
           <DialogClose className="cursor-pointer rounded-sm opacity-70 transition-opacity hover:opacity-100">✕</DialogClose>
         </div>
-        <DialogHeader>
+        <DialogHeader className="pr-36">
           <DialogTitle>Settings & Resources</DialogTitle>
           <DialogDescription>Configure API keys, application settings, and explore related resources</DialogDescription>
         </DialogHeader>
+        </div>
         <div className="space-y-6">
           <CollapsibleSection
             title="What's New - Changelog"

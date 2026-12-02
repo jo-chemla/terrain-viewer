@@ -4,6 +4,7 @@ import { Mermaid } from '@/components/mermaid';
 import { LinkButtons, OpenInApp } from '@/components/open-in-app';
 import { AppEmbed } from '@/components/app-embed';
 import { Camera } from 'lucide-react';
+import { FullscreenVideo } from '@/components/fullscreen-video';
 
 // Static asset paths (as opposed to other docs pages) are authored
 // root-relative from the main app's perspective, e.g.
@@ -49,11 +50,12 @@ export function getMDXComponents(components?: MDXComponents) {
     //
     // Each one carries a small muted "Screenshot" tab on its top edge, so a
     // still picture is never mistaken for a live <AppEmbed> map (which has
-    // a primary-colored frame and a "Live map" tab). The tab sits outside
-    // the picture, above its top-left corner: inside it, it covered the
-    // app's geocoder in most screenshots. The wrapper is a span (it sits in
-    // remark's <p>) and takes the image's vertical margin, plus the tab's
-    // height above; lightbox.tsx finds the caption after the <p> through
+    // a primary-colored frame and a "Live map" tab). The tab is styled and
+    // placed exactly as the "Live map" one (app-embed.tsx): a rounded-full
+    // pill straddling the picture's top edge near its left corner, so it
+    // hides little of the app's geocoder. The wrapper is a span (it sits in
+    // remark's <p>) and takes the image's vertical margin, plus the half
+    // pill above; lightbox.tsx finds the caption after the <p> through
     // [data-screenshot].
     //
     // decoding="auto": next/image defaults to decoding="async", and Chrome
@@ -66,7 +68,7 @@ export function getMDXComponents(components?: MDXComponents) {
       const shot = typeof src === 'string' && src.includes('/screenshots/');
       const jpeg = typeof src === 'string' && /\.jpe?g$/i.test(src);
       return (
-        <span data-screenshot="" className={`relative mb-6 block w-fit max-w-full ${shot ? 'mt-10' : 'mt-6'}`}>
+        <span data-screenshot="" className={`relative mb-6 block w-fit max-w-full ${shot ? 'mt-8' : 'mt-6'}`}>
           <DefaultImg
             decoding="auto"
             {...props}
@@ -74,13 +76,16 @@ export function getMDXComponents(components?: MDXComponents) {
             data-lightbox=""
             className={[props.className, 'cursor-zoom-in !my-0', jpeg ? 'bg-fd-muted' : ''].filter(Boolean).join(' ')}
           />
-          {shot ? <span className="pointer-events-none absolute bottom-full left-3 inline-flex items-center gap-1 rounded-t-md border border-b-0 bg-fd-background px-2 py-0.5 text-[11px] font-medium leading-4 text-fd-muted-foreground">
-            <Camera className="size-3" aria-hidden />
+          {shot ? <span className="pointer-events-none absolute left-3 top-0 z-10 inline-flex -translate-y-1/2 items-center gap-1.5 rounded-full border border-fd-primary/40 bg-fd-background px-2.5 py-0.5 text-xs font-medium text-fd-foreground shadow-sm">
+            <Camera className="size-3 text-fd-muted-foreground" aria-hidden />
             Screenshot
           </span> : null}
         </span>
       );
     },
+    // <video> tags in MDX get a full-screen button of their own (see
+    // fullscreen-video.tsx: the native one waits for the metadata).
+    video: (props: any) => <FullscreenVideo {...props} wrapperClassName="my-6 w-fit max-w-full [&>video]:my-0 [&>video]:max-w-full" />,
     Mermaid,
     OpenInApp,
     AppEmbed,

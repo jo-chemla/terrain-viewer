@@ -2,6 +2,7 @@ import { atomWithStorage } from "jotai/utils"
 import type { TerrainSourceEntry, RasterSourceEntry } from "./source-schema"
 import { atom } from "jotai"
 import { applyNewDefaults } from "./default-list"
+import { embedSafeStorage } from "./embed-storage"
 import { GLIHT_DEFAULT_BASE } from "./gliht-kmz"
 import type { ViewId } from "./grid-layouts"
 import type { ProjectConfig } from "./project-config"
@@ -424,8 +425,13 @@ export const bookmarksViewModeAtom = atomWithStorage<"list" | "grid">("bookmarks
  *  when it was "Your Bookmarks") and Remote folds are open. All open on a
  *  first visit (`remote` absent from older stored values reads as open); a
  *  fold the user closes stays closed. `remoteProviders`: each provider's
- *  subgroup inside Remote (absent: open). */
-export const bookmarksFoldsOpenAtom = atomWithStorage<{ featured: boolean; own: boolean; remote?: boolean; remoteProviders?: Partial<Record<"atproto" | "dropbox" | "gdrive", boolean>> }>("bookmarksFoldsOpen", { featured: true, own: true, remote: true })
+ *  subgroup inside Remote (absent: open).
+ *  Embed-safe (lib/embed-storage.ts): inside an iframe (a docs page) the
+ *  folds live in memory, so folding a group there never changes the reader's
+ *  own app tabs, which share localStorage on the same host. getOnInit: the
+ *  stored folds on the first render, no open-then-fold flash. */
+type BookmarksFoldsOpen = { featured: boolean; own: boolean; remote?: boolean; remoteProviders?: Partial<Record<"atproto" | "dropbox" | "gdrive", boolean>> }
+export const bookmarksFoldsOpenAtom = atomWithStorage<BookmarksFoldsOpen>("bookmarksFoldsOpen", { featured: true, own: true, remote: true }, embedSafeStorage<BookmarksFoldsOpen>(), { getOnInit: true })
 // Gallery MODAL presentation — "grid" (default: the original thumbnail cards)
 // or "list" (compact rows: small thumbnail left, project + view name right).
 // Deliberately its own atom rather than sharing bookmarksViewModeAtom above:

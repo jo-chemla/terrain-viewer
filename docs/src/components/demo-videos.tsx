@@ -11,6 +11,7 @@
 // The posters are frames of the videos, written by video/scripts/posters.sh
 // into docs/public/screenshots/videos/.
 import { useState } from "react";
+import { FullscreenVideo } from "./fullscreen-video";
 
 const RELEASE = "https://github.com/Iconem/terrain-viewer/releases/download/demo-takes/";
 const TAKES = "https://github.com/Iconem/terrain-viewer/tree/main/video/takes/";
@@ -77,7 +78,7 @@ function Player({ v }: { v: Video }) {
     <div className="not-prose my-4">
       <div className="relative aspect-video overflow-hidden rounded-lg border bg-black">
         {on ? (
-          <video className="h-full w-full" src={RELEASE + v.file} poster={poster} controls autoPlay playsInline preload="metadata" />
+          <FullscreenVideo wrapperClassName="h-full w-full" className="h-full w-full" src={RELEASE + v.file} poster={poster} controls autoPlay playsInline preload="metadata" />
         ) : (
           <button type="button" onClick={() => setOn(true)} className="group block h-full w-full cursor-pointer" aria-label={`Play ${v.title}`}>
             <img src={poster} alt={v.title} className="h-full w-full object-cover" loading="lazy" />
