@@ -30,9 +30,6 @@
 
 const PC_DATA_API = "https://planetarycomputer.microsoft.com/api/data/v1"
 
-export const PC_MOSAIC_TILE_SIZE = 256
-export const PC_MOSAIC_ATTRIBUTION = "Microsoft Planetary Computer"
-
 const CLOUD_COVER_STRICT = 10
 const CLOUD_COVER_LOOSE = 60
 
@@ -65,8 +62,6 @@ export const PC_COLLECTIONS: Record<string, PcCollection> = {
 
 /** Landsat 4 TM's first scene in the collection. */
 export const PC_LANDSAT_START = Date.UTC(1982, 7, 22)
-/** Sentinel-2A's first full year; Level-2A is in the catalog from here. */
-export const PC_SENTINEL2_START = Date.UTC(2016, 0, 1)
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 

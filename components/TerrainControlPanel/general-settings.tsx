@@ -21,7 +21,7 @@ export const GeneralSettings: React.FC<{
    *  in the panel's title bar, where it sat next to Fold-all and Close and
    *  read as a panel command rather than a view one. */
   onGoHome?: () => void
-}> = ({ state, setState, isOpen, onOpenChange, historicalMode = false, mapRef, onGoHome }) => {
+}> = ({ state, setState, isOpen, onOpenChange, historicalMode = false, onGoHome }) => {
   const [activeProjectConfig] = useAtom(activeProjectConfigAtom)
   const disabledViewModes = activeProjectConfig?.disableViewModes ?? []
   const hideProjectImportExport = activeProjectConfig?.hiddenSections?.includes("projectImportExport") ?? false

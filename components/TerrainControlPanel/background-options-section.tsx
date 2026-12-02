@@ -9,7 +9,7 @@ export const BackgroundOptionsSection: React.FC<{
   state: any; setState: (updates: any) => void; theme?: 'light' | 'dark';
   isOpen: boolean
   onOpenChange: (open: boolean) => void
-}> = ({ state, setState, theme = 'light', isOpen, onOpenChange }) => {
+}> = ({ state, setState, isOpen, onOpenChange }) => {
   if (!state.showBackground) return null
 
   // Only flips the flag — never overwrites skyColor/horizonColor/fogColor, so the

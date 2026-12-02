@@ -735,7 +735,7 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
   const [resolutionKey, setResolutionKey] = useAtom(resolutionKeyAtom)
   const [renderQuality, setRenderQuality] = useAtom(renderQualityAtom)
   const [fps, setFps] = useAtom(fpsAtom)
-  const [targetSizeMB, setTargetSizeMB] = useAtom(targetSizeMBAtom)
+  const [targetSizeMB] = useAtom(targetSizeMBAtom)
 
   // ═══ Local state (component-only) ═════════════════════════════════════════
   const [progress, setProgress] = useState(0)

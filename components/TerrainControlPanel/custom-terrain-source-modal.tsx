@@ -120,12 +120,6 @@ export const CustomTerrainSourceModal: React.FC<{
       </Tooltip>
     )
   }
-  // The trigger shows the label from `items`; a 90-character library name
-  // there widened the whole dialog past its max width (the value span does
-  // not shrink inside Base UI's trigger), so the trigger gets a clipped label
-  // and the list keeps the full one.
-  const shortLabel = (n: string) => (n.length > 48 ? n.slice(0, 47) + "…" : n)
-  const diffItems = Object.fromEntries([["none", "Choose…"], ...diffOperands.map((o) => [o.id, shortLabel(o.name)])])
   // [west, south, east, north] as free-text draft strings — mirrors
   // CustomTerrainSource.bounds, manually settable for sources (e.g. WMS) whose
   // extent can't be auto-detected the way COG metadata is.

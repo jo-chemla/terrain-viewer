@@ -221,19 +221,6 @@ export function formatDayOfYear(dayOfYear: number, year = 2026): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" })
 }
 
-/** "YYYY-MM-DD" → day-of-year (1–365); ignores the year (month/day only).
- *  Returns null for an unparseable string. */
-function dateStrToDayOfYear(str: string, year = 2026): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str)
-  if (!m) return null
-  const month = Number(m[2]), day = Number(m[3])
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null
-  const d = new Date(year, month - 1, day)
-  const jan1 = new Date(year, 0, 1)
-  const doy = Math.round((d.getTime() - jan1.getTime()) / 86400000) + 1
-  return Math.min(365, Math.max(1, doy))
-}
-
 /** Date → day-of-year (1–365); month/day only, year ignored. */
 export function dayOfYearFromDate(d: Date, year = 2026): number {
   const jan1 = new Date(year, 0, 1)

@@ -12,7 +12,7 @@ import { Progress } from "@/components/ui/progress"
 import { exportElevationClientSide, describeRegionRead, tileCountFor, readRgbaRegion } from "@/lib/client-export"
 import { encodeFloat32GeoTiff, encodeRgbaGeoTiff, encodeImageWithWorldFile, toMercatorBbox, type GeoBbox } from "@/lib/float-geotiff"
 import { compileRamp, colorize } from "@/lib/color-ramp-eval"
-import { renderLayers, renderExportBlocker, displayedTileZoom, exportOutputSize, MAX_EXPORT_EDGE, tileCount } from "@/lib/map-render-export"
+import { renderLayers, renderExportBlocker, displayedTileZoom, exportOutputSize, MAX_EXPORT_EDGE } from "@/lib/map-render-export"
 import { pickZoomForResolution } from "@/lib/tile-mosaic"
 import type { ClientExportSource } from "@/lib/client-export"
 import { exportResolutionModeAtom, exportValueFormatAtom, exportImageFormatAtom, exportZipAtom, maxResolutionAtom, modeColorRampsAtom, exportCrsAtom } from "@/lib/settings-atoms"
@@ -172,7 +172,7 @@ export const ExportLayersDialog: React.FC<{
   demSource: ClientExportSource | null
   /** Lighting tile settings, and which effects are on. */
   lighting: { params: LightingParams; shown: Record<"matcap" | "phong" | "shadow", boolean> }
-}> = ({ open, onOpenChange, mapRef, getMapBounds, maxResolution, contoursVisible, tellsVisible, onExportContours, onExportDem, upstream, derivedParams, onMakeFlat, demSource, lighting }) => {
+}> = ({ open, onOpenChange, mapRef, getMapBounds, contoursVisible, tellsVisible, onExportContours, onExportDem, upstream, derivedParams, onMakeFlat, demSource, lighting }) => {
   const [branches, setBranches] = useState<Branch[]>([])
   const groups = branches.flatMap((b) => b.groups)
   const [canvasSize, setCanvasSize] = useState<string>("")

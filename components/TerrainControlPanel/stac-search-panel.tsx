@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DateField } from "@/components/ui/date-field"
 import { SegmentedToggle } from "./controls-components"
 import { stacWmtsRefs, resolveStacWmts, type StacWmtsRef } from "@/lib/wmts-client"
@@ -516,10 +516,6 @@ export const StacSearchPanel: React.FC<{
   const collectionItems = useMemo(() => Object.fromEntries([["__all__", allLabel], ...collections.map((c) => [c.id, c.title || c.id])]), [collections, allLabel])
   const browserUrl = catalog.url ? `https://radiantearth.github.io/stac-browser/#/external/${catalog.url.replace(/^https?:\/\//, "")}` : ""
   const stacMapUrl = catalog.url ? `https://developmentseed.org/stac-map/?href=${encodeURIComponent(catalog.url)}` : ""
-  // "Yours" first - a catalog you saved yourself is the one you are most
-  // likely reaching for, and leaving it out of this list (as the first version
-  // did) filtered saved catalogs out of the picker entirely.
-  const groups = ["Yours", "Elevation", "Mixed", "Imagery", "Registries"] as const
 
   return (
     <div className="space-y-3 min-w-0">

@@ -38,7 +38,7 @@ export const ContourOptionsSection: React.FC<{
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   mapRef?: React.RefObject<MapRef | null>
-}> = ({ state, setState, isOpen, onOpenChange, mapRef }) => {
+}> = ({ state, setState, isOpen, onOpenChange }) => {
   // Both colors are theme-adaptive by default (empty state value). The picker
   // shows that effective default and, once changed, stores an explicit hex that
   // overrides the theme. autoHex mirrors the layers' own auto fallback (contour

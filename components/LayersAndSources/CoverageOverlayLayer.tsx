@@ -207,7 +207,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     }
     return bySource
   }
-  const mapterhornHit = (src: string, lat: number): Hit => {
+  const mapterhornHit = (src: string, _lat: number): Hit => {
     const meta = mhMeta?.[src]
     const mhRes = src === "glo30" ? 30 : Number(meta?.resolution)
     return { gsdM: Number.isFinite(mhRes) ? mhRes : Infinity, useAs: "terrain", label: "Mapterhorn",

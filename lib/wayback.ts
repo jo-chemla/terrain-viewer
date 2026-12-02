@@ -584,7 +584,6 @@ export function useResolvedWaybackRelease(latitude: number, longitude: number, z
     for (const it of asc.slice(Math.max(0, from - 1), from + 3)) {
       fetchWaybackCaptureMeta(q.latitude, q.longitude, q.zoom, it.releaseNum, true)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, targetDateMs, q.latitude, q.longitude, q.zoom])
   // And if no release near the date has its real date after 12 s, the view
   // shows the nearest by release date rather than staying blank; the real

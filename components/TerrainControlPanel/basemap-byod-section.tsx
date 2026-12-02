@@ -1,5 +1,5 @@
 import type React from "react"
-import { useState, useCallback, useRef, useEffect, useSyncExternalStore } from "react"
+import { useState, useCallback, useEffect, useSyncExternalStore } from "react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { ChevronDown, Plus, Edit, Library, Crosshair, Braces, GripVertical } from "lucide-react"
 import { SourceMetadataDialog, useSourceInfoDialog } from "./source-metadata"

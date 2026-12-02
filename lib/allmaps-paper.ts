@@ -144,7 +144,6 @@ export function estimateFromPixels(data: Uint8ClampedArray): PaperEstimate | nul
   const bright: number[] = [], dark: number[] = []
   for (let i = 0; i < n; i++) (lum[i] >= splitLum ? bright : dark).push(i)
   const paper = dark.length > 2 * bright.length ? dark : bright
-  const ink = paper === bright ? dark : bright
   const median = (arr: number[], ch: number[]) => { const v = arr.map((i) => ch[i]).sort((a, b) => a - b); return v[Math.floor(v.length / 2)] ?? 0 }
   const pr = median(paper, rs), pg = median(paper, gs), pb = median(paper, bs)
   const dist = (i: number) => Math.hypot(rs[i] - pr, gs[i] - pg, bs[i] - pb) / 255

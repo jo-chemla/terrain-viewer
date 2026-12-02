@@ -6,19 +6,13 @@
 import { atproto } from "./atproto"
 import { dropbox } from "./dropbox"
 import { googleDrive } from "./google-drive"
-import type { CloudProvider, CloudProviderName } from "./provider"
+import type { CloudProvider } from "./provider"
 
 export const CLOUD_PROVIDERS: CloudProvider[] = [atproto, dropbox, googleDrive]
 
 /** The providers this build can sign in to: AT Protocol always, Dropbox
  *  and Drive only with their public ids. */
 export const CONFIGURED_CLOUD_PROVIDERS: CloudProvider[] = CLOUD_PROVIDERS.filter((p) => p.name === "atproto" || !p.unavailableReason())
-
-export function getCloudProvider(name: CloudProviderName): CloudProvider {
-  const p = CLOUD_PROVIDERS.find((x) => x.name === name)
-  if (!p) throw new Error(`Unknown storage: ${name}`)
-  return p
-}
 
 export { viewOpenUrl, viewSearch } from "./provider"
 export type { CloudProvider, CloudProviderName, CloudUser, SavedViewItem } from "./provider"

@@ -99,7 +99,8 @@ test("the smoothing turns a staircase into a ramp and never leaves the half step
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { truth[y * w + x] = x / 40; rounded[y * w + x] = Math.round(x / 40) }
   const smooth = Float32Array.from(rounded)
   dequantizeDem(smooth, w, h, 1)
-  let worstBefore = 0, worstAfter = 0, sumBefore = 0, sumAfter = 0, levels = new Set<number>()
+  let worstBefore = 0, worstAfter = 0, sumBefore = 0, sumAfter = 0
+  const levels = new Set<number>()
   for (let i = 0; i < w * h; i++) {
     assert.ok(Math.abs(smooth[i] - rounded[i]) <= 0.5 + 1e-6)
     const before = Math.abs(rounded[i] - truth[i]), after = Math.abs(smooth[i] - truth[i])

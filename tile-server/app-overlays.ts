@@ -21,7 +21,7 @@ import { localDominanceProtocol } from "../lib/local-dominance-protocol"
 import { matcapProtocol } from "../lib/matcap-protocol"
 import { phongProtocol } from "../lib/phong-protocol"
 import { shadowProtocol } from "../lib/shadow-protocol"
-import { thresholdProtocol, lumaProtocol } from "../lib/threshold-protocol"
+import { lumaProtocol } from "../lib/luma-protocol"
 import { isobandProtocol } from "../lib/isoband-protocol"
 import { tellsProtocol } from "../lib/tells-protocol"
 
@@ -36,7 +36,7 @@ export function registerDerivedProtocols(): void {
     ["tpi", tpiProtocol], ["roughness", roughnessProtocol], ["blobness", blobnessProtocol], ["lrm", lrmProtocol],
     ["svf", svfProtocol], ["openness", opennessProtocol], ["local-dominance", localDominanceProtocol],
     ["matcap", matcapProtocol], ["phong", phongProtocol], ["shadow", shadowProtocol],
-    ["threshold", thresholdProtocol], ["luma", lumaProtocol], ["isoband", isobandProtocol], ["tells", tellsProtocol],
+    ["luma", lumaProtocol], ["isoband", isobandProtocol], ["tells", tellsProtocol],
   ]
   for (const [scheme, handler] of all) registerProtocol(scheme, handler)
 }

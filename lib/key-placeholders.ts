@@ -24,9 +24,3 @@ export function fillKeyPlaceholders(url: string): string {
 export function maskKeys(url: string): string {
   return url.replace(SH_OGC_RE, `$1${SH_INSTANCE_PLACEHOLDER}`)
 }
-
-/** The visitor's own Sentinel Hub WMTS capabilities URL, or null without an id. */
-export function sentinelHubWmtsCapabilities(): string | null {
-  const id = getDefaultStore().get(sentinelHubInstanceIdAtom).trim()
-  return id ? `https://sh.dataspace.copernicus.eu/ogc/wmts/${encodeURIComponent(id)}?SERVICE=WMTS&REQUEST=GetCapabilities` : null
-}

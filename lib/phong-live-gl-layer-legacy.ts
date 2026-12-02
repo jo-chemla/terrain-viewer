@@ -533,12 +533,12 @@ interface TextureEntry {
 
 export class PhongLiveLayer implements CustomLayerInterface {
   id: string
-  type: "custom" = "custom"
+  type = "custom" as const
   // "2d": hidden-surface resolution happens entirely in this layer's OWN
   // offscreen shade buffer (which has its own depth attachment) — the
   // shared map depth buffer is never needed. An interim "3d" + shared-depth
   // prepass z-fought MapLibre's terrain mesh into blocky speckle.
-  renderingMode: "2d" = "2d"
+  renderingMode = "2d" as const
   options: PhongLiveOptions
 
   private map: MapLibreMap | null = null

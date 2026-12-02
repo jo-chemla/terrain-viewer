@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogClose } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { SegmentedToggle } from "./controls-components"
@@ -129,7 +128,6 @@ export const CustomBasemapModal: React.FC<{
     const range = await probeWmsZoomRange(url, c.lng, c.lat).catch(() => null)
     if (range) { setMinzoom(String(range[0])); setMaxzoom(String(range[1])); setWmsZoomProbe("done") }
     else setWmsZoomProbe("none")
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, mapRef])
   useEffect(() => {
     if (!isOpen || editingSource || type !== "wms" || minzoom !== "" || maxzoom !== "" || !/\{bbox-epsg-3857\}/.test(url)) return

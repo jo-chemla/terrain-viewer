@@ -1392,7 +1392,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
   const setSunShadowHeight = useSetAtom(sunShadowHeightAtom)
   const setOrbit = useSetAtom(orbitRequestAtom)
   const setHypsoAutoRangeRequest = useSetAtom(hypsoAutoRangeRequestAtom)
-  const [customTerrainSources, setCustomTerrainSources] = useAtom(customTerrainSourcesAtom)
+  const [, setCustomTerrainSources] = useAtom(customTerrainSourcesAtom)
 
   // Ids this run ADDED to the visitor's terrain sources, so close can remove
   // exactly those and leave anything they already had alone.

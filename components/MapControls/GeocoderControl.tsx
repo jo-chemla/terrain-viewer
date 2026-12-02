@@ -27,7 +27,6 @@ type GeocoderControlProps = Omit<MaplibreGeocoderOptions, 'maplibregl' | 'marker
   onError?: (e: object) => void;
 };
 
-/* eslint-disable camelcase */
 // Recognizes a typed "lat, lng" (or "lng, lat") pair and turns it straight
 // into a point feature instead of sending it to Photon as a place-name
 // search, which would find nothing useful for raw coordinates. Ported from
@@ -223,7 +222,7 @@ const geocoderApi: MaplibreGeocoderApi = {
         features.push(point);
       }
     } catch (e) {
-      console.error(`Failed to forwardGeocode with error: ${e}`); // eslint-disable-line
+      console.error(`Failed to forwardGeocode with error: ${e}`);
     }
 
     return {

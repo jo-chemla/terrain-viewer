@@ -91,7 +91,7 @@ function parsePaletteArray(paletteArray: PaletteArray, { bounds = [0, 1], mode =
   const colors: (object | string)[] = [];
   const domain: number[] = [];
   let nodata;
-  for (let [value, color] of paletteArray) {
+  for (const [value, color] of paletteArray) {
     const parsedValue = parseValue(value, bounds);
     const parsedColor = parseColor(color, mode);
 
@@ -137,7 +137,7 @@ type PaletteEntry = [string | number, PaletteColor];
 type PaletteArray = PaletteEntry[];
 
 const LINE_SEPARATOR_REGEX = /[ ,\t:]+/g;
-const COLOR_SEPARATOR_REGEX = /[\-\/]/g;
+const COLOR_SEPARATOR_REGEX = /[-/]/g;
 
 function isLineComment(line: string): boolean {
   return line.startsWith('#');
@@ -157,7 +157,7 @@ function isGmt4Text(lines: string[]): boolean {
 function isGmt5Text(lines: string[]): boolean {
   return lines.some(line => {
     if (!isLineComment(line)) {
-      if (line.match(/\d+\-\d+\-\d+/) || line.match(/\d+\/\d+\/\d+/)) {
+      if (line.match(/\d+-\d+-\d+/) || line.match(/\d+\/\d+\/\d+/)) {
         return true;
       }
     }
@@ -190,7 +190,7 @@ function parsePaletteTextInternal(paletteText: string): { paletteArray: PaletteA
 
   const paletteLines = lines.filter(x => !!x && !x.startsWith('#'))
   const paletteArray: PaletteArray = [];
-  for (let paletteLine of paletteLines) {
+  for (const paletteLine of paletteLines) {
     const fields = paletteLine.split(LINE_SEPARATOR_REGEX);
     if (isGmt4) {
       if (fields.length === 8 || fields.length === 9) {

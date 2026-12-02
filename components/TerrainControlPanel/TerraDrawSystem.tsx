@@ -19,7 +19,6 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Toggle } from '@/components/ui/toggle'
-import { Switch } from '@/components/ui/switch'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -35,7 +34,6 @@ import { downloadGeoJSON, downloadGeoJSONByLayer } from "@/lib/download-geojson"
 import { track } from "@/lib/analytics"
 import { persistVectorLayerFeatures, readPersistedVectorLayerFeatures, deletePersistedVectorLayer } from "@/lib/opfs-vector-store"
 
-import * as toGeoJSON from '@tmcw/togeojson'
 // import { load } from '@loaders.gl/core'
 // import { GeoPackageLoader } from '@loaders.gl/geopackage'
 // import sqlInit from 'sql.js/dist/sql-wasm-browser.js'
@@ -43,30 +41,12 @@ import * as toGeoJSON from '@tmcw/togeojson'
 // import { Geometry } from 'wkx'
 // const wkbToGeoJSON = (buf: Uint8Array) =>
 //     Geometry.parse(Buffer.from(buf)).toGeoJSON() as any
-import { Geometry } from 'wkx'
-import { Buffer } from 'buffer'
-import proj4 from 'proj4'
 import { Tip } from "@/components/ui/tooltip"
 
 
 // import { load } from '@loaders.gl/core';
 // import { GeoPackageLoader } from '@loaders.gl/geopackage';
 // import { transformGeoJsonCoords } from '@loaders.gl/gis';
-
-
-const wkbToGeoJSON = (buf: Uint8Array) =>
-    Geometry.parse(Buffer.from(buf)).toGeoJSON() as any
-
-function loadSqlJs(): Promise<any> {
-    return new Promise((resolve, reject) => {
-        if ((window as any).initSqlJs) return resolve((window as any).initSqlJs)
-        const script = document.createElement('script')
-        script.src = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.min.js'
-        script.onload = () => resolve((window as any).initSqlJs)
-        script.onerror = () => reject(new Error('Failed to load sql.js'))
-        document.head.appendChild(script)
-    })
-}
 
 
 // --- TYPES & ATOM ---
@@ -276,30 +256,6 @@ function parseFeatures(rawFeatures: any[], resolveLayerId: (fileLayerId: unknown
 // view. Module-level so the panel's show checkbox, opacity slider and import
 // reach all the views without each holding a list of maps.
 let drawAdapter: TerraDrawMultiMapAdapter | null = null
-
-async function getProj4String(srsId: number): Promise<string | null> {
-    if (srsId === 4326) return null // already WGS84
-    try {
-        const res = await fetch(`https://epsg.io/${srsId}.proj4`)
-        if (!res.ok) throw new Error(`No proj4 string for EPSG:${srsId}`)
-        return await res.text()
-    } catch (err) {
-        console.error('[gpkg] failed to fetch proj4 string:', err)
-        return null
-    }
-}
-
-function reprojectCoords(coords: any, fromProj: string): any {
-    if (typeof coords[0] === 'number') {
-        const [x, y] = proj4(fromProj, 'WGS84', [coords[0], coords[1]])
-        return [x, y]
-    }
-    return coords.map((c: any) => reprojectCoords(c, fromProj))
-}
-
-function reprojectGeometry(geometry: any, fromProj: string): any {
-    return { ...geometry, coordinates: reprojectCoords(geometry.coordinates, fromProj) }
-}
 
 // --- LAYER STYLING HELPERS ---
 
@@ -1439,7 +1395,6 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
         }
         draw.on('select', handleSelect)
         return () => { try { draw.off('select', handleSelect) } catch { } }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [draw, iteratorLayerId, iteratorFeatures])
 
     const deleteIteratorFeature = () => {
@@ -1928,9 +1883,9 @@ function flattenFeatures(features: any[]): any[] {
 }
 
 function TerraDrawActions({ draw, mapRef }: { draw: TerraDraw | null; mapRef: RefObject<MapRef | null> }) {
-    const [features, setFeatures] = useAtom(drawingFeaturesAtom)
-    const [layers, setLayers] = useAtom(drawingLayersAtom)
-    const [activeLayerId, setActiveLayerId] = useAtom(activeLayerIdAtom)
+    const [features] = useAtom(drawingFeaturesAtom)
+    const [layers] = useAtom(drawingLayersAtom)
+    const [activeLayerId] = useAtom(activeLayerIdAtom)
     const [exportPerLayerLegacy] = useAtom(drawingExportPerLayerAtom)
     const [exportScopeStored, setExportScope] = useAtom(drawingExportScopeAtom)
     const exportScope: DrawingExportScope = exportScopeStored ?? (exportPerLayerLegacy ? "perLayer" : "flat")
@@ -2027,11 +1982,6 @@ function TerraDrawActions({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Re
         } finally {
             setIsImportingUrl(false)
         }
-    }
-
-    const clearDrawings = () => {
-        draw?.clear()
-        setFeatures([])
     }
 
     return (

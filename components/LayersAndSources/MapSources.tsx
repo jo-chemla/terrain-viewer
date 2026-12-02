@@ -45,7 +45,7 @@ import { isTitilerTemplate, probeMaxZoomAt, probeWorthwhile } from "@/lib/tile-m
 import { pushToast } from "@/components/ui/toast"
 import type { RasterDEMSourceSpecification } from 'maplibre-gl'
 import { setColorFunction } from '@geomatico/maplibre-cog-protocol'
-import { useCogMetadata, zoomRangeFromMetadata, cogSourceMaxzoomCap, type CogMetadata } from "@/lib/cog-metadata"
+import { useCogMetadata, zoomRangeFromMetadata, cogSourceMaxzoomCap } from "@/lib/cog-metadata"
 import { writeTerrainrgb, writeTerrarium, resolveCustomEncoding } from "@/lib/elevation-encoding"
 import { resolveNodata } from "@/lib/nodata"
 import { buildRasterTileSource } from "@/lib/source-builder"
@@ -71,7 +71,6 @@ import { buildMatcapProtocolUrl } from "@/lib/matcap-protocol"
 import { buildPhongProtocolUrl } from "@/lib/phong-protocol"
 import { buildShadowProtocolUrl } from "@/lib/shadow-protocol"
 import { useResolvedWaybackRelease } from "@/lib/wayback"
-import { HISTORICAL_BASEMAP_IDS } from "@/lib/historical-sources"
 import { STATIC_BASEMAP_ATTRIBUTIONS } from "@/lib/basemap-attribution"
 import { sourceCredit } from "@/lib/source-credit"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"

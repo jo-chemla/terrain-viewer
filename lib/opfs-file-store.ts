@@ -339,8 +339,6 @@ export function createBlobStore(dirName: string, lruKey: string, maxTotalBytes =
 const COG_MAX_TOTAL_BYTES = 8 * 1024 * 1024 * 1024 // 8 GB
 const cogStore = createBlobStore("local-cogs", "opfsCogLru", COG_MAX_TOTAL_BYTES)
 
-type PersistedCogEntry = PersistedBlobEntry
-
 export const persistCogFile = cogStore.persist
 export const readPersistedCogFile = cogStore.read
 export const deletePersistedCogFile = cogStore.delete

@@ -33,7 +33,6 @@ export const TIMELAPSE_LAST_YEAR = 2022
 export const TIMELAPSE_YEARS: number[] = Array.from({ length: TIMELAPSE_LAST_YEAR - TIMELAPSE_FIRST_YEAR + 1 }, (_, i) => TIMELAPSE_FIRST_YEAR + i)
 /** The source's maxzoom for 256 px tiles: the finest video level plus one. */
 export const TIMELAPSE_MAXZOOM = 13
-export const TIMELAPSE_ATTRIBUTION = "Google Earth Timelapse (Google, Landsat, Copernicus)"
 
 const ROOT = "https://storage.googleapis.com/earthengine-timelapse/2023/earth/20230206"
 const VIDEO_MAXZOOM = 12

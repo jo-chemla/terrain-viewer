@@ -1,10 +1,9 @@
 "use client"
 
-import { useEffect, useRef, useCallback } from "react"
+import { useEffect, useRef } from "react"
 import { useMap, Layer } from "react-map-gl/maplibre"
 import type { LayerSpecification } from "react-map-gl/maplibre"
-import * as maplibregl from "maplibre-gl"
-import mlcontour from "maplibre-contour"
+import type * as maplibregl from "maplibre-gl"
 import { findTerrainSource } from "@/lib/terrain-catalog"
 import { entryUrl } from "@/lib/source-schema"
 import { pyramidTileSize } from "@/lib/terrain-tile-spec"
@@ -12,11 +11,10 @@ import type { CustomTerrainSource } from "@/lib/settings-atoms"
 import { resolveLocalFileUrl, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { buildCogContourUrl } from "@/lib/cog-contour-protocol"
 import { buildLrmProtocolUrl } from "@/lib/lrm-protocol"
-import { loadTileBitmap, type UpstreamEncoding } from "@/lib/normal-derived-protocol"
+import type { UpstreamEncoding } from "@/lib/normal-derived-protocol"
 import { useAtomValue } from "jotai"
 import { useCogProtocolVsTitilerAtom } from "@/lib/settings-atoms"
 import { configureContourWorker, workerContourUrl } from "@/lib/contour-worker-client"
-import { customScheme } from "@/lib/protocol-registry"
 import { useClientDemUpstream, type ClientDemUpstream } from "./MapSources"
 import {LAYER_SLOTS} from "./MapLayers"
 
@@ -172,80 +170,6 @@ function buildTileUrl(
   return null
 }
 
-// ─── LRM-mode DEM source (Contours in a Worker off) ──────────────────────
-//
-// The DEM is an `lrm://` template: resolved on the main thread like any
-// other custom scheme, see buildRegistryDemSource below.
-function buildLrmDemSource(
-  DemSourceClass: any,
-  LocalDemManagerClass: any,
-  decodeParsedImage: (width: number, height: number, encoding: string, input: Uint8ClampedArray) => unknown,
-  resolved: { tileUrl: string; encoding: string; maxzoom: number; tileSize: number },
-  lrmRadius: number,
-): any {
-  // lrmProtocol returns a bitmap, not PNG bytes (lib/tile-image.ts), and always
-  // Terrarium-encoded: the same bitmap route as any custom scheme. (Until
-  // 2026-11-18 this wrapped the bitmap in a Blob, which decodes to nothing:
-  // LRM contours were empty with Contours in a Worker off.)
-  return buildRegistryDemSource(DemSourceClass, LocalDemManagerClass, decodeParsedImage, {
-    ...resolved,
-    tileUrl: buildLrmProtocolUrl(resolved.tileUrl, resolved.encoding as UpstreamEncoding, resolved.tileSize, lrmRadius),
-    encoding: "terrarium",
-  })
-}
-
-// ─── Custom-scheme DEM source ─────────────────────────────────────────────
-//
-// Same construction as buildLrmDemSource above, for an upstream template on
-// one of our own schemes (vrt://, lerc://, quantized-mesh://, demdiff://,
-// float32dem://): maplibre-contour's worker would `fetch()` the template and
-// the browser refuses the scheme, so the tile is fetched on the main thread
-// through the protocol registry and decoded from the bitmap the protocol
-// returns (no PNG round trip: the pixels go straight from an OffscreenCanvas
-// into maplibre-contour's own decodeParsedImage). Isolines run on the main
-// thread for these sources, the price of the custom getTile.
-function buildRegistryDemSource(
-  DemSourceClass: any,
-  LocalDemManagerClass: any,
-  decodeParsedImage: (width: number, height: number, encoding: string, input: Uint8ClampedArray) => unknown,
-  resolved: { tileUrl: string; encoding: string; maxzoom: number; tileSize: number },
-): any {
-  const dem = new DemSourceClass({
-    url: resolved.tileUrl,
-    encoding: resolved.encoding,
-    maxzoom: resolved.maxzoom,
-    worker: false,
-    cacheSize: 100,
-    timeoutMs: 20000,
-  })
-  let canvas: OffscreenCanvas | null = null
-  dem.manager = new LocalDemManagerClass({
-    demUrlPattern: resolved.tileUrl,
-    encoding: resolved.encoding,
-    maxzoom: resolved.maxzoom,
-    cacheSize: 100,
-    timeoutMs: 20000,
-    getTile: async (url: string, abortController: AbortController) => {
-      // pmtiles:// and float32dem-bbox:// (a WMS upstream, see normal-
-      // derived-protocol.ts) are not registry schemes: the same loader
-      // every derived protocol uses handles all of them.
-      const bitmap = await loadTileBitmap(url, abortController.signal)
-      if (!bitmap) throw new Error(`No tile at ${url.slice(0, 80)}`)
-      return { data: bitmap }
-    },
-    decodeImage: async (bitmap: ImageBitmap, encoding: string) => {
-      const { width, height } = bitmap
-      if (!canvas || canvas.width !== width || canvas.height !== height) canvas = new OffscreenCanvas(width, height)
-      const ctx = canvas.getContext("2d", { willReadFrequently: true })!
-      ctx.clearRect(0, 0, width, height)
-      ctx.drawImage(bitmap, 0, 0)
-      bitmap.close()
-      return decodeParsedImage(width, height, encoding, ctx.getImageData(0, 0, width, height).data)
-    },
-  })
-  return dem
-}
-
 function buildThresholds(minor: number, major: number) {
   // Minor 0 means "minor lines off" (the Minor slider's first stop). The major
   // interval is then listed twice so every line gets level 1, the major
@@ -290,8 +214,8 @@ function buildContourProtocolUrl(
 }
 
 // Same options as buildContourProtocolUrl above, just routed through the
-// cog-contour:// protocol (lib/cog-contour-protocol.ts) instead of an
-// mlcontour.DemSource instance — see its header comment for why "cog-local"
+// cog-contour:// protocol (lib/cog-contour-protocol.ts) instead of a
+// maplibre-contour DemSource — see its header comment for why "cog-local"
 // needs its own path entirely.
 function buildCogLocalContourUrl(blobUrl: string, contourMinor: number, contourMajor: number): string {
   return buildCogContourUrl(blobUrl, {
@@ -316,12 +240,12 @@ export interface ContoursLayerProps {
   /** Active terrain source id — used to build tile URLs */
   sourceId: string
   /** "absolute" (iso-altitude, the default) or "lrm" (iso-relief — traces the
-   *  Local Relief Model instead of real elevation, see buildLrmDemSource
+   *  Local Relief Model instead of real elevation, an lrm:// template
    *  above). Ignored (always absolute) for a "cog-local" source — no LRM path
    *  is wired for that source type. */
   referenceMode: "absolute" | "lrm"
   /** An explicit DEM-shaped template to contour instead of the source's own
-   *  tiles: the Iso-line's measure tiles (a derived protocol, threshold://,
+   *  tiles: the Iso-line's measure tiles (a derived protocol,
    *  luma://), see IsolineLayers.tsx. referenceMode is ignored then. */
   dem?: { template: string; encoding: "terrarium" | "mapbox"; tileSize: number; maxzoom?: number }
   /** Source and layer ids: "contour" (the contours) or "isoline" (the
@@ -448,17 +372,14 @@ export function ContoursLayer({
   // be reflected here.
   const localFileVersion = useAtomValue(localFileVersionAtom)
   const useCogClient = useAtomValue(useCogProtocolVsTitilerAtom)
-  // Always on since 2026-11-18 (the Settings switch is gone). The DemSource
-  // paths below it are kept for now, unreachable while this is true.
-  const contourWorker: boolean = true
   const clientUpstream = useClientDemUpstream(sourceId, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint)
   const clientUpstreamTemplate = clientUpstream?.template ?? ""
 
   // ── Reset when terrain source (or reference mode, or a local file's
   //    availability) changes ───────────────────────────────────────────────
   // referenceMode/lrmRadius trigger the same full reset as a source change —
-  // switching to/from LRM swaps the DemSource's manager entirely (see
-  // buildLrmDemSource above), not something the lightweight threshold-update
+  // switching to/from LRM swaps the worker DEM template entirely (an
+  // lrm:// URL), not something the lightweight threshold-update
   // effect below can patch in place.
   useEffect(() => {
     initializedRef.current = false
@@ -468,8 +389,7 @@ export function ContoursLayer({
     // The client upstream (a VRT's index, a difference's operands) resolves
     // after the first init, and the client-COG toggle swaps the whole path:
     // both need the init to run again from scratch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourceId, localFileVersion, referenceMode, lrmRadius, demTemplate, clientUpstreamTemplate, useCogClient, contourWorker])
+  }, [sourceId, localFileVersion, referenceMode, lrmRadius, demTemplate, clientUpstreamTemplate, useCogClient])
 
   // ── Init: register DemSource (or the cog-local path) + add contour-source ──
   useEffect(() => {
@@ -552,106 +472,47 @@ export function ContoursLayer({
         return
       }
 
-      if (contourWorker) {
-        // Isolines in MapLibre's
-        // workers, the DEM resolved on the main thread (lib/contour-worker-
-        // client.ts). One path for http(s), custom schemes and LRM alike.
-        try {
-          const lrm = referenceMode === "lrm" && !dem
-          const demUrlPattern = lrm
-            ? buildLrmProtocolUrl(resolved.tileUrl, resolved.encoding as UpstreamEncoding, resolved.tileSize, lrmRadius)
-            : resolved.tileUrl
-          // Scoped to this layer on this map: the worker keeps one DEM per
-          // prefix, and with the bare layer name the second view of a split
-          // replaced the first view's, whose tiles then had nothing to
-          // answer them (contours on one view only, found 2026-11-26).
-          const key = await configureContourWorker(workerScopeRef.current, {
-            demUrlPattern,
-            encoding: lrm ? "terrarium" : resolved.encoding,
-            maxzoom: resolved.maxzoom,
-          })
-          if (cancelled) return
-          // Quacks like a DemSource for buildContourProtocolUrl and the
-          // threshold-update effect below.
-          demSourceRef.current = { contourProtocolUrl: (options: Record<string, unknown>) => workerContourUrl(key, options) }
-          isCogLocalRef.current = false
-          removeLayers(map, idPrefix)
-          const { contourMinor: minor, contourMajor: major } = thresholdsRef.current
-          vectorMaxzoomRef.current = Math.max(15, Math.min(resolved.maxzoom, 19))
-          map.addSource(`${idPrefix}-source`, {
-            type: "vector",
-            tiles: [buildContourProtocolUrl(demSourceRef.current, minor, major)],
-            maxzoom: vectorMaxzoomRef.current,
-          })
-          initializedRef.current = true
-          forceUpdateRef.current?.()
-        } catch (err) {
-          console.error("[ContoursLayer] Worker init error:", err)
-          if (initAttemptsRef.current < MAX_INIT_ATTEMPTS) setTimeout(tryInit, 2000)
-        }
-        return
-      }
-
+      // Isolines in MapLibre's
+      // workers, the DEM resolved on the main thread (lib/contour-worker-
+      // client.ts). One path for http(s), custom schemes and LRM alike.
       try {
-        const DemSource =
-          (mlcontour as any).DemSource ??
-          (mlcontour as any).default?.DemSource ??
-          mlcontour
-        const LocalDemManager =
-          (mlcontour as any).LocalDemManager ??
-          (mlcontour as any).default?.LocalDemManager
-
-        const decodeParsedImage =
-          (mlcontour as any).decodeParsedImage ??
-          (mlcontour as any).default?.decodeParsedImage
-        const demSource = referenceMode === "lrm" && !dem
-          ? buildLrmDemSource(DemSource, LocalDemManager, decodeParsedImage, resolved, lrmRadius)
-          : customScheme(resolved.tileUrl)
-          ? buildRegistryDemSource(DemSource, LocalDemManager, decodeParsedImage, resolved)
-          : new DemSource({
-              url: resolved.tileUrl,
-              encoding: resolved.encoding,
-              maxzoom: resolved.maxzoom,
-              worker: true,
-              cacheSize: 100,
-              timeoutMs: 10000,
-            })
-
-        demSource.setupMaplibre(maplibregl)
-        demSourceRef.current = demSource
+        const lrm = referenceMode === "lrm" && !dem
+        const demUrlPattern = lrm
+          ? buildLrmProtocolUrl(resolved.tileUrl, resolved.encoding as UpstreamEncoding, resolved.tileSize, lrmRadius)
+          : resolved.tileUrl
+        // Scoped to this layer on this map: the worker keeps one DEM per
+        // prefix, and with the bare layer name the second view of a split
+        // replaced the first view's, whose tiles then had nothing to
+        // answer them (contours on one view only, found 2026-11-26).
+        const key = await configureContourWorker(workerScopeRef.current, {
+          demUrlPattern,
+          encoding: lrm ? "terrarium" : resolved.encoding,
+          maxzoom: resolved.maxzoom,
+        })
+        if (cancelled) return
+        // Quacks like a DemSource for buildContourProtocolUrl and the
+        // threshold-update effect below.
+        demSourceRef.current = { contourProtocolUrl: (options: Record<string, unknown>) => workerContourUrl(key, options) }
         isCogLocalRef.current = false
-
-        // Clean up any stale layers/source before adding fresh ones
         removeLayers(map, idPrefix)
-
         const { contourMinor: minor, contourMajor: major } = thresholdsRef.current
-
         vectorMaxzoomRef.current = Math.max(15, Math.min(resolved.maxzoom, 19))
         map.addSource(`${idPrefix}-source`, {
           type: "vector",
-          tiles: [buildContourProtocolUrl(demSource, minor, major)],
+          tiles: [buildContourProtocolUrl(demSourceRef.current, minor, major)],
           maxzoom: vectorMaxzoomRef.current,
         })
-
-        // Layers are rendered declaratively via <Layer> below once initialized.
         initializedRef.current = true
-        // Force a re-render so the Layer elements mount now that the source exists.
-        // We do this by setting a piece of ref-free state — but since this component
-        // intentionally avoids useState to prevent extra renders, we use a custom
-        // trick: dispatch a no-op to trigger React reconciliation.
-        // Actually the simplest approach: keep a tiny forceUpdate.
         forceUpdateRef.current?.()
       } catch (err) {
-        console.error("[ContoursLayer] Init error:", err)
-        if (initAttemptsRef.current < MAX_INIT_ATTEMPTS) {
-          setTimeout(tryInit, 2000)
-        }
+        console.error("[ContoursLayer] Worker init error:", err)
+        if (initAttemptsRef.current < MAX_INIT_ATTEMPTS) setTimeout(tryInit, 2000)
       }
     }
 
     const timer = setTimeout(tryInit, 1000)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [mapLoaded, sourceId, mapboxKey, maptilerKey, customTerrainSources, titilerEndpoint, mapRef, localFileVersion, referenceMode, lrmRadius, demTemplate, useCogClient, clientUpstreamTemplate, contourWorker]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mapLoaded, sourceId, mapboxKey, maptilerKey, customTerrainSources, titilerEndpoint, mapRef, localFileVersion, referenceMode, lrmRadius, demTemplate, useCogClient, clientUpstreamTemplate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Update thresholds when contourMinor/contourMajor change ───────────────
   useEffect(() => {
