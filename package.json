@@ -12,6 +12,7 @@
     "seo": "node scripts/build-seo.mjs",
     "zip": "del dist.zip && vite build && \"C:\\Program Files\\7-Zip\\7z.exe\" a dist.zip dist",
     "preview": "vite preview",
+    "lint": "eslint components lib hooks src",
     "shadcn:add": "shadcn add -b base",
     "docs:dev": "pnpm --dir docs dev",
     "docs:build": "pnpm --dir docs build",
@@ -124,6 +125,7 @@
     "yaml": "2.9.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/chroma-js": "^3.1.2",
     "@types/d3-contour": "^3.0.6",
     "@types/file-saver": "2.0.5",
@@ -136,11 +138,15 @@
     "@types/vt-pbf": "^3.1.1",
     "agent-browser": "0.38.2",
     "concurrently": "^10.0.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "ffmpeg-static": "^5.3.0",
+    "globals": "^16.4.0",
     "knip": "^6.40.0",
     "react-scan": "^0.5.7",
     "sharp": "^0.34.5",
     "tailwindcss": "^4.1.17",
-    "typescript": "^5"
+    "typescript": "^5",
+    "typescript-eslint": "^8.72.1"
   }
 }
