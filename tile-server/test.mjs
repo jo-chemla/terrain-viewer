@@ -1357,6 +1357,69 @@ function assertStacItem(item) {
   assert.equal(R.whyNotRetile({ type: "tms", url: "gliht://Kuiic1_Apr2013/{z}/{x}/{y}" }), null)
 }
 
+// Planetary Computer's mosaics and a STAC catalog's day (dated-mosaics.mjs),
+// offline: the window holding a date, the addresses, the mosaic's register
+// and tiles (fetch stubbed), a day with no item.
+{
+  const { datedRasterSource } = await import("./server.mjs")
+  const R = await import("./raster.mjs")
+  const M = await import("./dated-mosaics.mjs")
+  const sharp = (await import("sharp")).default
+  // 3 June: the June window, not May's (whose tick, the 6th, is the newest before).
+  const s2 = await datedRasterSource("cat-nat-mspc-s2", "2023-06-03", 12, 2074, 1409)
+  assert.equal(s2.url, "pcmosaic://sentinel-2-l2a/{z}/{x}/{y}?from=2023-06-01&to=2023-06-30")
+  assert.equal(s2.type, "pcmosaic"); assert.equal(s2.minzoom, 9); assert.equal(s2.maxzoom, 15)
+  const ls = await datedRasterSource("cat-nat-mspc-landsat", "1990-09-30", 12, 2074, 1409)
+  assert.equal(ls.url, "pcmosaic://landsat-c2-l2/{z}/{x}/{y}?from=1990-07-01&to=1990-09-30", "the last day of a quarter")
+  assert.equal((await datedRasterSource("cat-nat-mspc-landsat", "1995", 12, 2074, 1409)).url, "pcmosaic://landsat-c2-l2/{z}/{x}/{y}?from=1995-01-01&to=1995-03-31", "a year: its first quarter")
+  assert.equal(R.typeOf(s2), "pcmosaic"); assert.equal(R.whyNotRetile(s2), null)
+  assert.match(R.whyNotRetile({ type: "pcmosaic", url: "pcmosaic://x/1/2/3" }), /pcmosaic:\/\//)
+  const oam = await datedRasterSource("stac-maxar", "2023-02-09", 15, 19745, 12867)
+  assert.deepEqual(oam, { url: "stacday://stac-maxar/{z}/{x}/{y}?date=2023-02-09", type: "stacday", tileSize: 256, maxzoom: 19 })
+  assert.equal(R.whyNotRetile(oam), null)
+  assert.match((await datedRasterSource("stac-oam", null, 15, 1, 1)).why, /imageryDate/)
+  assert.deepEqual(M.parseStacDay(oam.url), { catalog: "stac-maxar", date: "2023-02-09", dayMs: Date.UTC(2023, 1, 9) })
+  const realFetch = globalThis.fetch
+  const tile = await sharp({ create: { width: 256, height: 256, channels: 3, background: { r: 10, g: 120, b: 30 } } }).png().toBuffer()
+  const asked = []
+  globalThis.fetch = async (url, init) => {
+    url = String(url); asked.push([url, init?.body ? JSON.parse(init.body) : null])
+    if (url.endsWith("/mosaic/register")) return new Response(JSON.stringify({ searchid: `id${JSON.parse(init.body).filter.args[1]}` }), { status: 200 })
+    // No scene at 10 % cloud here; one at 60 %.
+    if (url.includes("/mosaic/id10/")) return new Response(null, { status: 204 })
+    if (url.includes("/mosaic/id60/")) return new Response(tile, { status: 200 })
+    // A STAC search: nothing that day.
+    if (/\/search/.test(url)) return new Response(JSON.stringify({ type: "FeatureCollection", features: [], links: [] }), { status: 200 })
+    return new Response(null, { status: 404 })
+  }
+  try {
+    const src = { type: "pcmosaic", url: "pcmosaic://sentinel-2-l2a/{z}/{x}/{y}?from=2019-04-01&to=2019-04-30" }
+    const t = await R.rasterTile(src, { z: 12, x: 2074, y: 1409 })
+    const { data } = await sharp(t.bytes).raw().toBuffer({ resolveWithObject: true })
+    assert.deepEqual([...data.subarray(0, 3)], [10, 120, 30], "the 60 % mosaic's tile")
+    const reg = asked.filter(([u]) => u.endsWith("/mosaic/register")).map(([, b]) => b)
+    assert.deepEqual(reg.map((b) => b.filter.args[1]), [10, 60])
+    assert.equal(reg[0].datetime, "2019-04-01T00:00:00Z/2019-04-30T23:59:59Z")
+    assert.deepEqual(reg[0].collections, ["sentinel-2-l2a"])
+    assert.ok(asked.some(([u]) => /\/mosaic\/id60\/tiles\/WebMercatorQuad\/12\/2074\/1409@1x\.png\?assets=visual/.test(u)))
+    // The window's searches are registered once.
+    asked.length = 0
+    await R.rasterTile(src, { z: 12, x: 2075, y: 1409 })
+    assert.equal(asked.filter(([u]) => u.endsWith("/mosaic/register")).length, 0)
+    // Below the collection's zoom: nothing asked.
+    asked.length = 0
+    assert.equal(await R.rasterTile(src, { z: 5, x: 16, y: 11 }), null)
+    assert.equal(asked.length, 0)
+    // A STAC day with no item over the tile: no tile, one search for the cell.
+    asked.length = 0
+    assert.equal(await R.rasterTile({ type: "stacday", url: "stacday://stac-oam/{z}/{x}/{y}?date=2020-01-01" }, { z: 16, x: 39654, y: 33114 }), null)
+    assert.equal(await R.rasterTile({ type: "stacday", url: "stacday://stac-oam/{z}/{x}/{y}?date=2020-01-01" }, { z: 16, x: 39655, y: 33114 }), null)
+    const searches = asked.filter(([u]) => /\/search/.test(u))
+    assert.equal(searches.length, 1, "one search serves the zoom-10 cell")
+    assert.match(searches[0][0], /datetime=2020-01-01T00%3A00%3A00\.000Z%2F2020-01-01T23%3A59%3A59\.999Z/)
+  } finally { globalThis.fetch = realFetch }
+}
+
 console.log("ok")
 // The bundled app code (colour ramps) keeps a handle open.
 process.exit(0)
