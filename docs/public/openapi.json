@@ -897,6 +897,100 @@
             "explode": false
           },
           {
+            "name": "showLandmarks",
+            "in": "query",
+            "required": false,
+            "description": "State. Landmarks (components/LayersAndSources/LandmarksLayers.tsx, the maplibre-landmarks library, three.js loaded only when this is on): Open Landmarks 3D models, Overture roofs on extruded Overture walls,…",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "landmarksModels",
+            "in": "query",
+            "required": false,
+            "description": "State. Open Landmarks models (Paris, San Francisco, London …)",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "landmarksRoofs",
+            "in": "query",
+            "required": false,
+            "description": "State. Overture buildings extruded, with their roof shapes and roof colors",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "landmarksFacades",
+            "in": "query",
+            "required": false,
+            "description": "State. Overture facade colors on the walls",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "landmarksTrees",
+            "in": "query",
+            "required": false,
+            "description": "State. Trees from Protomaps tiles (needs a Protomaps key)",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "landmarksSeason",
+            "in": "query",
+            "required": false,
+            "description": "State. Tree season; sun follows the light's day of year",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sun",
+                "today",
+                "spring",
+                "summer",
+                "autumn",
+                "winter"
+              ],
+              "default": "sun"
+            }
+          },
+          {
+            "name": "landmarksTreeDensity",
+            "in": "query",
+            "required": false,
+            "description": "State. Share of trees drawn, 0 to 1",
+            "schema": {
+              "type": "number",
+              "default": 0.6
+            }
+          },
+          {
+            "name": "landmarksTheme",
+            "in": "query",
+            "required": false,
+            "description": "State. Lights and palettes of the 3D layers",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "dawn",
+                "dusk",
+                "night"
+              ],
+              "default": "day"
+            }
+          },
+          {
             "name": "date",
             "in": "query",
             "required": false,

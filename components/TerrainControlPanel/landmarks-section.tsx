@@ -1,0 +1,118 @@
+// The "Landmarks" group of the Bring Your Own Data section, right under the
+// Vector overlays: 3D landmark models, roofs and trees drawn by the
+// maplibre-landmarks library (components/LayersAndSources/LandmarksLayers.tsx).
+// A sibling of the vector overlays because it is vector data drawn over the
+// map (Open Landmarks, Overture, Protomaps), not a shading of the terrain
+// like the Lighting Effects. Every setting is in the URL.
+import type React from "react"
+import { useAtom, useAtomValue } from "jotai"
+import { ChevronDown, Landmark } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { Switch } from "@/components/ui/switch"
+import { Label } from "@/components/ui/label"
+import { Tip } from "@/components/ui/tooltip"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { byodLandmarksOpenAtom, landmarkModelsAtom, protomapsKeyAtom } from "@/lib/settings-atoms"
+import { LANDMARKS_MIN_ZOOM } from "@/components/LayersAndSources/LandmarksLayers"
+import { GroupHeading, PasswordInput, SliderControl } from "./controls-components"
+
+const SEASONS = {
+  sun: "Season of the sun date",
+  today: "Season of today",
+  spring: "Spring",
+  summer: "Summer",
+  autumn: "Autumn",
+  winter: "Winter",
+} as const
+const THEMES = { day: "Day", dawn: "Dawn", dusk: "Dusk", night: "Night" } as const
+
+const Row: React.FC<{ id: string; label: string; tip: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }> = ({ id, label, tip, checked, disabled, onChange }) => (
+  <div className="flex items-center justify-between gap-2 min-w-0">
+    <Tip content={tip}><Label htmlFor={id} className={cn("text-sm min-w-0 truncate", disabled && "opacity-50")}>{label}</Label></Tip>
+    <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} className="cursor-pointer" />
+  </div>
+)
+
+export const LandmarksSection: React.FC<{ state: any; setState: (updates: any) => void }> = ({ state, setState }) => {
+  const [open, setOpen] = useAtom(byodLandmarksOpenAtom)
+  const [protomapsKey, setProtomapsKey] = useAtom(protomapsKeyAtom)
+  const perView = useAtomValue(landmarkModelsAtom)
+  const on = !!state.showLandmarks
+  // One list for every view: the same model shown in two views is listed once.
+  const models = [...new Map(Object.values(perView).flat().map((m) => [m.id, m])).values()]
+
+  return (
+    <div className="space-y-2 pt-2 mt-2 border-t">
+      <div className="flex items-center gap-1 w-full min-w-0">
+        <button type="button" className="flex items-center gap-1 flex-1 min-w-0 cursor-pointer text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+          <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+          <Landmark className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <GroupHeading>Landmarks</GroupHeading>
+        </button>
+        <Tip content="3D landmark models, roof shapes and trees, drawn with three.js (loaded when first turned on)">
+          <Switch aria-label="Show landmarks" checked={on} onCheckedChange={(v) => setState({ showLandmarks: v })} className="cursor-pointer" />
+        </Tip>
+      </div>
+      {open && on && (
+        <div className="space-y-2 pl-1">
+          <Row id="landmarks-models" label="Landmark models" checked={state.landmarksModels} onChange={(v) => setState({ landmarksModels: v })}
+            tip="Open Landmarks: about 90 hand-made 3D models of landmarks, mostly in Paris, San Francisco and London, shown from zoom 15. Each hides the Overture walls under it." />
+          <Row id="landmarks-roofs" label="Roofs (Overture buildings)" checked={state.landmarksRoofs} onChange={(v) => setState({ landmarksRoofs: v })}
+            tip="Overture's buildings extruded by their height, with their roof shape (gabled, hipped, dome …) and roof color where Overture has one. From zoom 15; heavy tiles in dense cities." />
+          <Row id="landmarks-facades" label="Facade colors" checked={state.landmarksFacades} disabled={!state.landmarksRoofs} onChange={(v) => setState({ landmarksFacades: v })}
+            tip="Paint the walls in Overture's facade color or material, toned down. Needs Roofs." />
+          <Row id="landmarks-trees" label="Trees" checked={state.landmarksTrees} onChange={(v) => setState({ landmarksTrees: v })}
+            tip="Trees mapped in OpenStreetMap, plus trees scattered in parks and woods, from Protomaps tiles. From zoom 16. Needs a Protomaps API key." />
+          {state.landmarksTrees && (
+            <div className="space-y-2 pl-1">
+              {!protomapsKey && (
+                <div className="space-y-1">
+                  <Label htmlFor="landmarks-protomaps-key" className="text-xs">Protomaps API key</Label>
+                  <PasswordInput id="landmarks-protomaps-key" value={protomapsKey} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProtomapsKey(e.target.value)} className="h-8 text-xs cursor-text" />
+                  <p className="text-[11px] text-muted-foreground break-words">
+                    The trees read Protomaps tiles. A free key is at{" "}
+                    <a href="https://protomaps.com/account" target="_blank" rel="noopener noreferrer" className="underline">protomaps.com/account</a>; it stays in this browser (also in Settings, API keys).
+                  </p>
+                </div>
+              )}
+              <div className="flex items-center gap-2 min-w-0">
+                <Label className="text-sm shrink-0">Season</Label>
+                <Select value={state.landmarksSeason} items={SEASONS} onValueChange={(v) => v && setState({ landmarksSeason: v })}>
+                  <Tip content="Sun date: the day of year of the light (Light Direction, date and time), at the map's latitude. Today: today's date. Leaves turn in autumn and fall in winter.">
+                    <SelectTrigger id="landmarks-season" className="h-7 flex-1 min-w-0 text-xs cursor-pointer"><SelectValue /></SelectTrigger>
+                  </Tip>
+                  <SelectContent>
+                    {Object.entries(SEASONS).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <SliderControl label="Tree density" sliderId="landmarks-tree-density" value={state.landmarksTreeDensity} onChange={(v) => setState({ landmarksTreeDensity: v })} min={0} max={1} step={0.05} decimals={2} />
+            </div>
+          )}
+          <div className="flex items-center gap-2 min-w-0">
+            <Label className="text-sm shrink-0">Lights</Label>
+            <Select value={state.landmarksTheme} items={THEMES} onValueChange={(v) => v && setState({ landmarksTheme: v })}>
+              <Tip content="Lights and palettes of the models, roofs and trees">
+                <SelectTrigger id="landmarks-theme" className="h-7 flex-1 min-w-0 text-xs cursor-pointer"><SelectValue /></SelectTrigger>
+              </Tip>
+              <SelectContent>
+                {Object.entries(THEMES).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          {(state.zoom ?? 0) < LANDMARKS_MIN_ZOOM ? (
+            <p className="text-[11px] text-muted-foreground">Drawn from zoom {LANDMARKS_MIN_ZOOM}: zoom in, and tilt the map to see them in 3D.</p>
+          ) : state.landmarksModels && (
+            <p className="text-[11px] text-muted-foreground break-words">
+              {models.length ? `In view: ${models.map((m) => m.name).join(", ")}` : "No landmark model in view."}
+            </p>
+          )}
+          <p className="text-[10px] text-muted-foreground break-words">
+            <a href="https://github.com/am2222/maplibre-landmarks" target="_blank" rel="noopener noreferrer" className="underline">maplibre-landmarks</a> (MIT, experimental) ·{" "}
+            <a href="https://open-landmarks.benmaps.fr/licenses/" target="_blank" rel="noopener noreferrer" className="underline">Open Landmarks</a> CC BY 4.0, ODbL
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}

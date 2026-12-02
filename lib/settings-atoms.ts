@@ -52,6 +52,10 @@ export const hereKeyAtom = atomWithStorage("hereKey", import.meta.env.VITE_HERE_
 // section.tsx) once a real key is set, from a local VITE_PLANET_API_KEY (dev
 // server only: vite.config.ts leaves it out of builds) or pasted into Settings.
 export const planetKeyAtom = atomWithStorage("planetKey", import.meta.env.VITE_PLANET_API_KEY ?? "")
+// Protomaps API key (free at protomaps.com/account): the Landmarks trees read
+// Protomaps-schema tiles (mapped trees and green landuse). No public key is
+// committed; a local VITE_PROTOMAPS_KEY or Settings, API keys, sets it.
+export const protomapsKeyAtom = atomWithStorage("protomapsKey", import.meta.env.VITE_PROTOMAPS_KEY ?? "")
 /** Planet's STAC (api.planet.com/x/data) takes an OpenID access token, not
  *  the API key: `planet auth print-access-token` (a JWT, valid about 2 h 20). */
 export const planetAccessTokenAtom = atomWithStorage("planetAccessToken", "")
@@ -385,6 +389,10 @@ export const isBasemapByodOpenAtom = atomWithStorage("isBasemapByodOpen", true)
 export const byodBasemapsOpenAtom = atomWithStorage("byodBasemapsOpen", true)
 export const byodOverlaysOpenAtom = atomWithStorage("byodOverlaysOpen", true)
 export const byodVectorOverlaysOpenAtom = atomWithStorage("byodVectorOverlaysOpen", true)
+export const byodLandmarksOpenAtom = atomWithStorage("byodLandmarksOpen", true)
+/** The Open Landmarks models each view shows (LandmarksLayers.tsx), by view
+ *  key, for the panel's list. Not stored. */
+export const landmarkModelsAtom = atom<Record<string, { id: string; name: string; lod: string }[]>>({})
 /** What every vector overlay shares: footprints or 3D, and what colors them
  *  (lib/vector-sources.ts's VectorSharedStyle). */
 export const vectorOverlaySharedAtom = atomWithStorage<import("./vector-sources").VectorSharedStyle>("vectorOverlayShared", { mode: "flat", colorBy: "auto" })

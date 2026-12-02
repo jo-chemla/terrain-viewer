@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
-  mapboxKeyAtom, googleKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, planetAccessTokenAtom, cesiumIonKeyAtom, sentinelHubInstanceIdAtom, cesiumDetailOffsetAtom, titilerEndpointAtom, tileServerUrlAtom, glihtBaseUrlAtom,
+  mapboxKeyAtom, googleKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, protomapsKeyAtom, planetAccessTokenAtom, cesiumIonKeyAtom, sentinelHubInstanceIdAtom, cesiumDetailOffsetAtom, titilerEndpointAtom, tileServerUrlAtom, glihtBaseUrlAtom,
   useCogProtocolVsTitilerAtom, transparentUiAtom, highResTerrainAtom,
   useClientExportAtom, customTerrainSourcesAtom, customBasemapSourcesAtom, cacheVizTilesAtom, nativeTerrainDrapeAtom, geHiDpiTilesAtom,
   customThemesAtom, atprotoBetaEnabledAtom,
@@ -404,6 +404,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [maptilerKey, setMaptilerKey] = useAtom(maptilerKeyAtom)
   const [hereKey, setHereKey] = useAtom(hereKeyAtom)
   const [planetKey, setPlanetKey] = useAtom(planetKeyAtom)
+  const [protomapsKey, setProtomapsKey] = useAtom(protomapsKeyAtom)
   const [planetAccessToken, setPlanetAccessToken] = useAtom(planetAccessTokenAtom)
   const [cesiumIonKey, setCesiumIonKey] = useAtom(cesiumIonKeyAtom)
   const [shInstanceId, setShInstanceId] = useAtom(sentinelHubInstanceIdAtom)
@@ -1223,6 +1224,20 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   />
                   <p className="text-xs text-muted-foreground">
                     Unlocks HERE Satellite as a Basemap option — hidden until set.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="protomaps-key">Protomaps API Key</Label>
+                  <PasswordInput
+                    id="protomaps-key"
+                    value={protomapsKey}
+                    onChange={(e: any) => setProtomapsKey(e.target.value)}
+                    className="cursor-text"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    For the trees of Bring Your Own Data, Landmarks (Protomaps tiles). A free key is at{" "}
+                    <a href="https://protomaps.com/account" target="_blank" rel="noopener noreferrer" className="underline">protomaps.com/account</a>.
                   </p>
                 </div>
 
