@@ -9,6 +9,8 @@ export { stacCatalogId, isStacCatalogId } from "../lib/timeline-catalogs"
 // (lib/dated-imagery.ts), as the map, the timeline and the export read them.
 export { DATED_IMAGERY_SOURCES, NATIONAL_DATED_SOURCES, STAC_DATED_SOURCES, ALL_DATED_IMAGERY_SOURCES, findDatedImagery } from "../lib/dated-imagery"
 export { nationalLayerBasemapId } from "../lib/national-dated"
+// A Wayback release by its number (/basemap-tiles/wayback/...?imageryRelease=).
+export { waybackItemByRelease, waybackTileUrl } from "../lib/wayback"
 export { STAC_DATED_CATALOGS, stacItemHref } from "../lib/stac-dated"
 export { TIMELAPSE_FIRST_YEAR, TIMELAPSE_LAST_YEAR } from "../lib/google-timelapse"
 // The colour ramps and their rescaling, for the tile service's direct engine

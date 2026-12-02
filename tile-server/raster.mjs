@@ -17,6 +17,9 @@
 //             epsg3395:// World Mercator and epsg4326:// geographic grids)
 //   pmtiles   a raster PMTiles archive (pmtiles://https://..., or .pmtiles)
 //   tilejson  a TileJSON's first template
+//   gliht     NASA G-LiHT's DTM KMZs as their grey picture (the app's
+//             gliht://<campaign>/{z}/{x}/{y} scheme, lib/gliht-kmz.ts), read
+//             from NASA's host by Range (no CORS to work around in Node)
 //   iiif      a georeferenced IIIF map: its Georeference Annotation (Allmaps),
 //             the IIIF image warped by the annotation's transformation
 //             (iiif.mjs; type "allmaps" is the same)
@@ -39,7 +42,7 @@ let appPromise
 const app = () => (appPromise ??= (installBrowserShim(), import("./generated/app-render.mjs")))
 
 /** The transports this file retiles (a source's `type`). */
-export const RASTER_TYPES = ["cog", "vrt", "wms", "wcs", "arcgis", "wmts", "tms", "xyz", "pmtiles", "tilejson", "iiif"]
+export const RASTER_TYPES = ["cog", "vrt", "wms", "wcs", "arcgis", "wmts", "tms", "xyz", "pmtiles", "tilejson", "iiif", "gliht"]
 
 const status = (code, message) => Object.assign(new Error(message), { status: code })
 const isTemplate = (u) => /\{z\}/.test(u) && /\{x\}/.test(u) && /\{-?y\}/.test(u)
@@ -47,6 +50,7 @@ const isTemplate = (u) => /\{z\}/.test(u) && /\{x\}/.test(u) && /\{-?y\}/.test(u
 /** The type of an address given without one. */
 export function guessType(url) {
   const u = String(url ?? "")
+  if (/^gliht:\/\//i.test(u)) return "gliht"
   if (/^(iiif|allmaps):\/\//i.test(u) || /^https?:\/\/(annotations|viewer|editor)\.allmaps\.org\//i.test(u)) return "iiif"
   if (/^pmtiles:\/\//i.test(u) || /\.pmtiles(\?|$)/i.test(u)) return "pmtiles"
   if (/\.vrt(\?|$)/i.test(u) || /^vrt:\/\//i.test(u)) return "vrt"
@@ -75,6 +79,7 @@ export function whyNotRetile(s, keys = {}) {
   if (/\{API_KEY\}|\{key\}|\$\{/.test(url) && !keys.apiKey) return "this source needs an API key in its address"
   if (s.apiKey && !keys[s.apiKey]) return `this source needs ${s.apiKey}`
   const type = typeOf(s)
+  if (type === "gliht") return /^gliht:\/\/[^/?]+\//i.test(url) ? null : "a G-LiHT address is gliht://<campaign>/{z}/{x}/{y}"
   if (!type) return "unknown transport: give type (cog, vrt, wms, wcs, arcgis, wmts, xyz, tms, pmtiles, tilejson, iiif)"
   const bare = stripPrefix(url)
   if (!bare || (/^[a-z][a-z0-9+.-]*:\/\//i.test(bare) && !/^https?:\/\//i.test(bare))) return "the address is not http(s)"
@@ -88,6 +93,7 @@ export function typeOf(s) {
   const url = String(s.url ?? "")
   const guess = guessType(url)
   if (s.type === "iiif" || s.type === "allmaps") return "iiif"
+  if (guess === "gliht") return "gliht"
   if (s.type === "tms" || s.type === "xyz") return guess === "pmtiles" ? "pmtiles" : "xyz"
   if (s.type === "wms" || s.type === "wcs" || s.type === "arcgis") return guess === "arcgis" || guess === "wcs" ? guess : s.type
   if (s.type === "cog") return guess === "vrt" ? "vrt" : "cog"
@@ -114,6 +120,8 @@ async function getText(url) {
 /** An image's bytes as RGBA: PNG, JPEG, WebP, GIF by sharp; a GeoTIFF
  *  (a WCS answer) by geotiff.js. */
 async function decodeImage(bytes) {
+  // Pixels already (a reader that draws its own tiles, G-LiHT's).
+  if (bytes?.data && bytes.width) return bytes
   if (!bytes || !bytes.length) return null
   const tiff = (bytes[0] === 0x49 && bytes[1] === 0x49) || (bytes[0] === 0x4d && bytes[1] === 0x4d)
   if (tiff) {
@@ -542,6 +550,34 @@ async function wmtsReader(url, s) {
   return gridReader(srs, matrices)
 }
 
+/** NASA G-LiHT's DTM KMZs (gliht://<campaign>/{z}/{x}/{y}[?cells=1]): each
+ *  Web Mercator tile read by the app's own KMZ reader, as the map's
+ *  gliht:// protocol draws it (grey 0..255 the KMZ's stretch, transparent
+ *  off the swath), from NASA's host itself. */
+async function glihtReader(url, s) {
+  const A = await app()
+  const t = A.parseGlihtUrl(url.replace(/\{z\}\/\{x\}\/\{y\}/, "0/0/0"))
+  if (!t) throw status(400, "a G-LiHT address is gliht://<campaign>/{z}/{x}/{y}")
+  const env = {
+    fetch: (u, init) => fetch(u, { ...init, headers: { "user-agent": UA, ...(init?.headers ?? {}) } }),
+    decodePng: async (bytes) => { const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { width: info.width, height: info.height, data } },
+  }
+  return gridReader("EPSG:3857", xyzMatrices(s.minzoom ?? 0, s.maxzoom ?? 19, 256, async (z, x, y) => {
+    const grey = await A.readGlihtGreyTile(env, t.campaign, "", z, x, y, 256)
+    if (!grey) return null
+    const data = new Uint8ClampedArray(256 * 256 * 4)
+    let any = false
+    for (let i = 0; i < grey.length; i++) {
+      const g = grey[i]
+      if (Number.isNaN(g)) continue
+      data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = g
+      data[i * 4 + 3] = 255
+      any = true
+    }
+    return any ? { width: 256, height: 256, data } : null
+  }))
+}
+
 const readers = new Map()
 /** The reader of a source (an entry of the shared schema, or { url, type }),
  *  kept per address. */
@@ -559,6 +595,7 @@ export function readerOf(s) {
       if (type === "tilejson") return tilejsonReader(url, s)
       if (type === "wmts") return isTemplate(url) && /TILEMATRIXSET=(PM(_\d+_\d+)?|GoogleMapsCompatible|WebMercatorQuad|EPSG:3857|3857)(&|$)/i.test(url) ? xyzReader(url.replace(/\{TileMatrix\}/i, "{z}").replace(/\{TileRow\}/i, "{y}").replace(/\{TileCol\}/i, "{x}"), s) : wmtsReader(url, s)
       if (type === "xyz") return xyzReader(url, s)
+      if (type === "gliht") return glihtReader(url, s)
       if (type === "iiif") return iiifReader(httpsOf(url), { app, getText, getBytes, decodeImage, resample })
       throw status(400, `cannot retile type ${s.type}`)
     })()

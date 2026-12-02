@@ -40,3 +40,6 @@ export { parseWmtsCapabilities, wmtsCapabilitiesUrl, crsCode } from "../lib/wmts
 // Georeferenced IIIF maps (iiif.mjs): Allmaps' own fit, from the
 // annotation's control points to Web Mercator.
 export { GeneralGcpTransformer } from "@allmaps/transform"
+// NASA G-LiHT's DTM KMZs (the gliht:// protocol's reader, lib/gliht-kmz.ts),
+// for the imagery retiler: read from NASA's host itself (no CORS in Node).
+export { readGreyTile as readGlihtGreyTile, parseGlihtUrl } from "../lib/gliht-kmz"

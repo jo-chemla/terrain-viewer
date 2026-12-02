@@ -1336,6 +1336,27 @@ function assertStacItem(item) {
   } finally { dem.setTileFetcher(dem.fetchTileBytes) }
 }
 
+// The dated sources retiled without the browser (server.mjs
+// datedRasterSource), offline: the tiles of a date named from the date alone.
+{
+  const { datedRasterSource } = await import("./server.mjs")
+  const hls = await datedRasterSource("hls", "2023-06-15", 10, 518, 352)
+  assert.match(hls.url, /^https:\/\//); assert.equal(hls.type, "xyz")
+  const eox = await datedRasterSource("eox-s2", "2020", 12, 0, 0)
+  assert.match(eox.url, /2020/)
+  const bing = await datedRasterSource("bing", null, 3, 1, 1)
+  assert.match(bing.url, /\{quadkey\}/, "Bing's current mosaic, by quadkey")
+  assert.match((await datedRasterSource("planet", "2024-01-01", 3, 1, 1)).why, /key/)
+  assert.match((await datedRasterSource("ge-historical", "2024-01-01", 3, 1, 1)).why, /basemap-tiles/)
+  assert.match((await datedRasterSource("hls", null, 3, 1, 1)).why, /imageryDate/)
+  assert.equal(await datedRasterSource("no-such-dated", "2024", 3, 1, 1), null)
+  await assert.rejects(datedRasterSource("hls", "June 2023", 3, 1, 1), /YYYY-MM-DD/)
+  // G-LiHT's scheme is read here (raster.mjs gliht), not refused.
+  const R = await import("./raster.mjs")
+  assert.equal(R.typeOf({ type: "tms", url: "gliht://Kuiic1_Apr2013/{z}/{x}/{y}" }), "gliht")
+  assert.equal(R.whyNotRetile({ type: "tms", url: "gliht://Kuiic1_Apr2013/{z}/{x}/{y}" }), null)
+}
+
 console.log("ok")
 // The bundled app code (colour ramps) keeps a handle open.
 process.exit(0)

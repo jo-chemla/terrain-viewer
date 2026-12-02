@@ -33,6 +33,15 @@ export function useWaybackItems(): { items: WaybackItem[]; loading: boolean } {
   return { items, loading }
 }
 
+/** A release of the catalog by its number (the catalog fetched once), or
+ *  null: the tile service draws a Wayback date whose release /imagery-dates
+ *  named, without walking the place again. */
+export async function waybackItemByRelease(releaseNum: number): Promise<WaybackItem | null> {
+  if (!cachedItemsPromise) cachedItemsPromise = getWaybackItems()
+  cachedItemsPromise.catch(() => { cachedItemsPromise = null })
+  return (await cachedItemsPromise).find((i) => i.releaseNum === releaseNum) ?? null
+}
+
 // Matches the app's own viewStateUpdateTimer cadence for settling lat/lng/zoom
 // (see TerrainViewer.tsx) — avoids firing a new network request on every
 // intermediate frame of a pan/zoom, only once the view has actually settled.

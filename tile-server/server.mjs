@@ -57,7 +57,10 @@
 //   GET /basemaps                      what /basemap-tiles/{source}/... takes
 //   GET /raster-tiles/{source}/{z}/{x}/{y}.png|jpg|webp   one raster source
 //                                      retiled, no browser (raster.mjs);
-//                                      /raster-sources lists the ids
+//                                      /raster-sources lists the ids; a
+//                                      dated source (wayback, hls, eox-s2,
+//                                      bing, cat-nat-*) with imageryDate; a
+//                                      IIIF map (iiif.mjs), G-LiHT (gliht://)
 //   GET /building-sources              what buildingShadowSource takes by id: the Library's
 //                                      vector sources with heights (buildings.mjs)
 //   GET /algorithms                    the modes, and which engine draws them
@@ -102,7 +105,7 @@ import { gunzipSync, gzip as gzipCb } from "node:zlib"
 import { promisify } from "node:util"
 const gzipAsync = promisify(gzipCb)
 import { runDirect, poolStats, closePool, startPool, POOL_SIZE } from "./direct-pool.mjs"
-import { rasterSources, whyNotRetile, typeOf as rasterTypeOf, RASTER_TYPES, RASTER_FORMATS } from "./raster.mjs"
+import { rasterSources, whyNotRetile, typeOf as rasterTypeOf, guessType as guessRasterType, RASTER_TYPES, RASTER_FORMATS } from "./raster.mjs"
 import { library, whyNotDirect, needsKey, keysOf, KEY_PARAMS } from "./dem.mjs"
 import { handleProxy } from "./proxy.mjs"
 import { stacItem, STAC_SUFFIX } from "./stac.mjs"
@@ -610,10 +613,13 @@ export async function imageryDates(self, id, q) {
   const from = q.get("from") ? Date.parse(q.get("from")) : -8.64e15, to = q.get("to") ? Date.parse(q.get("to")) : Date.now()
   if (!Number.isFinite(from) || !Number.isFinite(to)) throw status(400, "from and to are dates (YYYY-MM-DD)")
   const ticks = await findDatedImagery(id).listDates({ lat, lng, zoom }, from, to, {})
+  const wayback = id === "wayback"
   return {
-    source: id, lat, lng, zoom, tiles, engine: "browser",
-    dates: ticks.map((t) => ({ date: new Date(t.dateMs).toISOString().slice(0, 10), dateMs: t.dateMs, ...(t.label ? { label: t.label } : {}) })).reverse(),
-    note: "Listed by the app's own code (lib/dated-imagery.ts). The tiles of these sources are drawn by the browser engine; a client can also read them from the provider.",
+    source: id, lat, lng, zoom, tiles: wayback ? `${tiles}&imageryRelease={release}` : tiles, engine: "direct",
+    dates: ticks.map((t) => ({ date: new Date(t.dateMs).toISOString().slice(0, 10), dateMs: t.dateMs, ...(t.label ? { label: t.label } : {}), ...(wayback && t.ref?.releaseNum != null ? { release: t.ref.releaseNum } : {}) })).reverse(),
+    note: wayback
+      ? "Listed by the app's own code (lib/dated-imagery.ts): each capture date with the Wayback release that serves it here. The tiles are retiled by the service without the browser; give the release ({release}), or the service looks it up around the tile (slow on a first tile)."
+      : "Listed by the app's own code (lib/dated-imagery.ts). The tiles are retiled by the service without the browser (raster.mjs).",
   }
 }
 
@@ -629,6 +635,74 @@ async function geHistoricalTile(z, x, y, dateText, size, ext) {
   const made = await geTile(z, x, y, { date, size, format: ext })
   if (made && key) store(key, made.type === "image/png" ? "png" : "jpg", made.bytes)
   return made
+}
+
+/** The dated sources whose tiles of a date are a plain address (XYZ, WMS),
+ *  retiled without the browser (raster.mjs): Esri Wayback (its release at
+ *  the place resolved from the date), HLS, EOX Sentinel-2, Bing, and the
+ *  national and regional series (cat-nat-*) whose layers are https.
+ *  Google Earth historical has its own reader (ge-historical.mjs); Planet
+ *  needs a key; a STAC catalog's date is a mosaic of items; Google Earth
+ *  Timelapse and Planetary Computer's mosaics are drawn by the app's own
+ *  schemes. */
+export const DIRECT_DATED = ["wayback", "hls", "eox-s2", "bing"]
+const waybackTicks = new Map()
+
+/** A date given as YYYY, YYYY-MM or YYYY-MM-DD: its UTC ms, or null. */
+function dateMsOf(text) {
+  const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(text ?? "").trim())
+  return m ? Date.UTC(Number(m[1]), m[2] ? Number(m[2]) - 1 : 0, m[3] ? Number(m[3]) : 1) : null
+}
+
+/** A dated source's tiles at a date as a raster source of raster.mjs
+ *  (`{ url, type, maxzoom, tileSize, bounds }`), or `{ why }`, or null for
+ *  an id that is no dated source. z/x/y: the tile asked (Wayback's release
+ *  is the one serving the date around it). */
+export async function datedRasterSource(id, dateText, z, x, y, release = null) {
+  const { findDatedImagery, waybackItemByRelease } = await import("./generated/app-lib.mjs")
+  const src = findDatedImagery(id)
+  if (!src) return null
+  if (id === "ge-historical") return { why: "Google Earth historical is /basemap-tiles/ge-historical/{z}/{x}/{y}.jpg?imageryDate=..." }
+  if (src.apiKey) return { why: `${src.name} needs a key the service does not hold` }
+  if (src.section === "catalog") return { why: "a STAC catalog's date is a mosaic of its items, drawn by the app" }
+  let dateMs = dateMsOf(dateText)
+  if (dateText && dateMs == null) throw status(400, "imageryDate is YYYY-MM-DD (or YYYY)")
+  if (dateMs == null && src.granularity !== "current") return { why: `give imageryDate (see /imagery-dates/${id})` }
+  let ref
+  // A Wayback release named (/imagery-dates gives each date's): no walk.
+  if (id === "wayback" && release != null && release !== "") {
+    const n = Number(release)
+    ref = Number.isInteger(n) ? await waybackItemByRelease(n) : null
+    if (!ref) return { why: `no Wayback release ${release}` }
+  } else if (id === "wayback" || src.section === "library") {
+    // The place: the tile's centre, its zoom-12 ancestor's for Wayback (one
+    // listing serves the tiles around it).
+    const k = Math.max(0, z - 12), n = 2 ** (z - k)
+    const cx = ((x >> k) + 0.5) / n, cy = ((y >> k) + 0.5) / n
+    const lng = cx * 360 - 180, lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * cy))) * 180) / Math.PI
+    const key = `${id}|${Math.min(z, 17)}|${z - k}/${x >> k}/${y >> k}`
+    let ticks = waybackTicks.get(key)
+    if (!ticks) {
+      ticks = src.listDates({ lat, lng, zoom: Math.min(z, 17) }, -8.64e15, Date.now() + 864e5, {})
+      ticks.catch(() => waybackTicks.delete(key))
+      waybackTicks.set(key, ticks)
+      if (waybackTicks.size > 512) waybackTicks.delete(waybackTicks.keys().next().value)
+    }
+    const list = await ticks
+    if (!list.length) return { why: `${src.name} has no date here` }
+    // The tick of that date, else the newest before it, else the oldest.
+    const year = new Date(dateMs).getUTCFullYear()
+    const exact = list.find((t) => t.dateMs === dateMs) ?? (/^\d{4}$/.test(String(dateText).trim()) ? list.find((t) => new Date(t.dateMs).getUTCFullYear() === year) : undefined)
+    const tick = exact ?? [...list].reverse().find((t) => t.dateMs <= dateMs) ?? list[0]
+    ref = tick.ref
+    dateMs = tick.dateMs
+  }
+  const t = src.tiles({ dateMs: dateMs ?? 0, ref }, { keys: {} })
+  const url = t?.tiles?.[0]
+  if (!url) return { why: `${src.name} names no tiles for that date` }
+  if (!/^https?:\/\//i.test(url)) return { why: `${src.name} is drawn by the app's own scheme (${url.split(":")[0]}://)` }
+  const type = guessRasterType(url) ?? "xyz"
+  return { url, type, ...(t.maxzoom != null ? { maxzoom: t.maxzoom } : {}), ...(t.minzoom != null ? { minzoom: t.minzoom } : {}), ...(t.tileSize ? { tileSize: t.tileSize } : {}), ...((t.bounds ?? src.bounds) ? { bounds: t.bounds ?? src.bounds } : {}) }
 }
 
 /** The source of a /raster-tiles address: a Library id (/raster-sources),
@@ -874,7 +948,7 @@ async function handle(req, res) {
       }
       // One raster source retiled in Web Mercator (raster.mjs): COG, VRT,
       // WMS / WCS / ArcGIS exports, WMTS in any matrix set, XYZ, PMTiles.
-      if (u.pathname === "/raster-sources") return send(200, "application/json", JSON.stringify({ sources: rasterSources().map((r) => [r, rasterTypeOf(r) ?? r.type]).map(([{ id, name, role, retile, minzoom, maxzoom, bounds }, type]) => ({ id, name, type, ...(role ? { role } : {}), ...(minzoom != null ? { minzoom } : {}), ...(maxzoom != null ? { maxzoom } : {}), ...(bounds ? { bounds } : {}), direct: !retile, ...(retile ? { why: retile } : {}) })), note: "The Library's basemaps and overlays, each retiled as Web Mercator XYZ tiles: /raster-tiles/{id}/{z}/{x}/{y}.png|jpg|webp (also /basemap-tiles/{id}/...). Any other address: /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=cog|vrt|wms|wcs|arcgis|wmts|xyz|tms|pmtiles|tilejson|iiif (a Georeference Annotation)." }, null, 2))
+      if (u.pathname === "/raster-sources") return send(200, "application/json", JSON.stringify({ sources: rasterSources().map((r) => [r, rasterTypeOf(r) ?? r.type]).map(([{ id, name, role, retile, minzoom, maxzoom, bounds }, type]) => ({ id, name, type, ...(role ? { role } : {}), ...(minzoom != null ? { minzoom } : {}), ...(maxzoom != null ? { maxzoom } : {}), ...(bounds ? { bounds } : {}), direct: !retile, ...(retile ? { why: retile } : {}) })), note: "The Library's basemaps and overlays, each retiled as Web Mercator XYZ tiles: /raster-tiles/{id}/{z}/{x}/{y}.png|jpg|webp (also /basemap-tiles/{id}/...). A dated source at a date: /raster-tiles/{wayback|hls|eox-s2|bing|cat-nat-...}/{z}/{x}/{y}.png?imageryDate=YYYY-MM-DD (/imagery-dates/{source} lists them). Any other address: /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=cog|vrt|wms|wcs|arcgis|wmts|xyz|tms|pmtiles|tilejson|iiif (a Georeference Annotation)|gliht." }, null, 2))
       const rs = u.pathname.match(/^\/raster-sources\/([^/]+)$/)
       if (rs) {
         const found = rasterSources().find((x) => x.id === decodeURIComponent(rs[1]))
@@ -882,15 +956,10 @@ async function handle(req, res) {
         return send(200, "application/json", JSON.stringify({ ...found, tiles: `${self}/raster-tiles/${encodeURIComponent(found.id)}/{z}/{x}/{y}.png` }, null, 2))
       }
       const rt = u.pathname.match(/^\/raster-tiles\/([^/]+)\/(\d+)\/(\d+)\/(\d+)(@[12]x)?\.(png|jpg|jpeg|webp)$/)
-      if (rt) {
-        const [z, x, y] = rt.slice(2, 5).map(Number)
-        if (z > MAX_ZOOM || x >= 2 ** z || y >= 2 ** z) return send(404, "text/plain", "No such tile")
-        const ext = rt[6] === "jpeg" ? "jpg" : rt[6]
-        const source = rasterSourceOf(decodeURIComponent(rt[1]), u.searchParams)
+      // One raster source retiled: `source` an entry of raster.mjs.
+      const serveRaster = async (source, z, x, y, ext, size) => {
         const why = whyNotRetile(source)
         if (why) return send(400, "text/plain", `This source cannot be retiled here: ${why}`)
-        const size = Number(u.searchParams.get("tilesize") ?? 256) * (rt[5] === "@2x" ? 2 : 1)
-        if (size !== 256 && size !== 512) return send(400, "text/plain", "A tile is 256 px, or 512 px with @2x or tilesize=512")
         const { id, name, attribution, role, oldMap, categorical, ...read } = source
         const key = `raster|${JSON.stringify(read)}|${size}|${z}/${x}/${y}`
         let bytes = await cached(key, ext)
@@ -900,6 +969,22 @@ async function handle(req, res) {
         }
         if (!bytes.length) return send(404, "text/plain", "No imagery at this tile", { "cache-control": "public, max-age=3600", "x-tv-engine": "direct", "access-control-expose-headers": EXPOSED })
         return send(200, RASTER_FORMATS[ext], bytes, { "cache-control": "public, max-age=86400", "x-tv-engine": "direct", "access-control-expose-headers": EXPOSED })
+      }
+      if (rt) {
+        const [z, x, y] = rt.slice(2, 5).map(Number)
+        if (z > MAX_ZOOM || x >= 2 ** z || y >= 2 ** z) return send(404, "text/plain", "No such tile")
+        const ext = rt[6] === "jpeg" ? "jpg" : rt[6]
+        const size = Number(u.searchParams.get("tilesize") ?? 256) * (rt[5] === "@2x" ? 2 : 1)
+        if (size !== 256 && size !== 512) return send(400, "text/plain", "A tile is 256 px, or 512 px with @2x or tilesize=512")
+        const rid = decodeURIComponent(rt[1])
+        // A dated source (Wayback, HLS, EOX, Bing, a national series) at
+        // imageryDate.
+        if (rid !== "custom" && !rasterSources().some((r) => r.id === rid)) {
+          const dated = await datedRasterSource(rid, u.searchParams.get("imageryDate"), z, x, y, u.searchParams.get("imageryRelease"))
+          if (dated?.why) return send(400, "text/plain", `This dated source cannot be retiled here: ${dated.why}`)
+          if (dated) return serveRaster(dated, z, x, y, ext, size)
+        }
+        return serveRaster(rasterSourceOf(rid, u.searchParams), z, x, y, ext, size)
       }
       if (/^\/raster-tiles\//.test(u.pathname)) return send(404, "text/plain", "Raster tiles are /raster-tiles/{source}/{z}/{x}/{y}.png|jpg|webp (an id of /raster-sources), or /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=...")
       if (u.pathname === "/basemaps") return send(200, "application/json", JSON.stringify({ basemaps: await basemaps(), note: "Give an id in the path: /basemap-tiles/{id}/{z}/{x}/{y}.jpg (a dated one with imageryDate). An XYZ or COG address: /basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=..." }))
@@ -978,6 +1063,17 @@ async function handle(req, res) {
           const made = await geHistoricalTile(z, x, y, bq.get("imageryDate"), size, ext)
           if (!made) return send(404, "text/plain", "Google Earth has no imagery at this tile for that date")
           return send(200, made.type, made.bytes, { "cache-control": "public, max-age=86400", "x-tv-engine": "direct", "access-control-expose-headers": EXPOSED })
+        }
+        // A dated source alone whose tiles are a plain address: retiled
+        // here, no browser (datedRasterSource).
+        const only = [...bq.keys()].every((k) => ["imagerySource", "imageryDate", "imageryRelease", "modes", "tilesize", "size", "engine"].includes(k))
+        if (only && bq.get("imagerySource") && bq.get("engine") !== "browser") {
+          const dated = await datedRasterSource(bq.get("imagerySource"), bq.get("imageryDate"), z, x, y, bq.get("imageryRelease")).catch(() => null)
+          if (dated && !dated.why) {
+            const size = Number(bq.get("tilesize") ?? bq.get("size") ?? 256) * (bt[4] === "@2x" ? 2 : 1)
+            if (size !== 256 && size !== 512) return send(400, "text/plain", "A tile is 256 px, or 512 px with @2x or tilesize=512")
+            return serveRaster(dated, z, x, y, ext, size)
+          }
         }
         const made = await tile(z, x, y, ext, bq, bt[4] === "@2x" ? 2 : 1)
         return send(200, TYPES[ext], made.bytes, { "cache-control": "public, max-age=86400", "x-tv-engine": made.engine, ...(made.why ? { "x-tv-engine-why": made.why } : {}), "access-control-expose-headers": EXPOSED, ...describedBy(self, u) })
