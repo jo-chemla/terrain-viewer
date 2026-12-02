@@ -933,7 +933,7 @@
             "description": "State. Overture facade colors on the walls",
             "schema": {
               "type": "boolean",
-              "default": false
+              "default": true
             }
           },
           {
@@ -943,7 +943,7 @@
             "description": "State. Trees from Protomaps tiles (needs a Protomaps key)",
             "schema": {
               "type": "boolean",
-              "default": false
+              "default": true
             }
           },
           {

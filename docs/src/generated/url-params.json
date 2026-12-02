@@ -604,8 +604,8 @@
       "type": "boolean",
       "items": null,
       "enum": null,
-      "default": false,
-      "defaultSource": "false",
+      "default": true,
+      "defaultSource": "true",
       "note": "Overture facade colors on the walls"
     },
     {
@@ -614,8 +614,8 @@
       "type": "boolean",
       "items": null,
       "enum": null,
-      "default": false,
-      "defaultSource": "false",
+      "default": true,
+      "defaultSource": "true",
       "note": "Trees from Protomaps tiles (needs a Protomaps key)"
     },
     {

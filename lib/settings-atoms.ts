@@ -393,6 +393,9 @@ export const byodLandmarksOpenAtom = atomWithStorage("byodLandmarksOpen", true)
 /** The Open Landmarks models each view shows (LandmarksLayers.tsx), by view
  *  key, for the panel's list. Not stored. */
 export const landmarkModelsAtom = atom<Record<string, { id: string; name: string; lod: string }[]>>({})
+/** Per view, the visible fill-extrusion layers other than the Landmarks' own walls, while
+ *  the Landmarks roofs are on: buildings drawn twice (components/LayersAndSources/LandmarksLayers.tsx). */
+export const landmarksOtherBuildingsAtom = atom<Record<string, { layer: string; source: string }[]>>({})
 /** What every vector overlay shares: footprints or 3D, and what colors them
  *  (lib/vector-sources.ts's VectorSharedStyle). */
 export const vectorOverlaySharedAtom = atomWithStorage<import("./vector-sources").VectorSharedStyle>("vectorOverlayShared", { mode: "flat", colorBy: "auto" })
