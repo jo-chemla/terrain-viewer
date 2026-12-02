@@ -355,7 +355,7 @@ export function ContoursLayer({
       demSourceRef.current = null
       initializedRef.current = false
     }
-  }, [mapRef])
+  }, [mapRef, idPrefix])
 
   // Whether the currently-initialized source went through the cog-local path
   // (no DemSource instance — see initCogLocalSource below) — read by the
@@ -555,7 +555,7 @@ export function ContoursLayer({
       demSourceRef.current = null
       initializedRef.current = false
     }
-  }, [mapRef])
+  }, [mapRef, idPrefix])
 
   // ── forceUpdate shim ───────────────────────────────────────────────────────
   // We need to trigger a re-render after async init so the <Layer> elements mount.

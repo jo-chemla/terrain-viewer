@@ -4444,12 +4444,6 @@
     },
     {
       "file": "lib/settings-atoms.ts",
-      "key": "mapzenKey",
-      "default": "\"mapzen-xxxxxxx\"",
-      "note": ""
-    },
-    {
-      "file": "lib/settings-atoms.ts",
       "key": "maptilerKey",
       "default": "import.meta.env.VITE_MAPTILER_API_KEY ?? \"\"",
       "note": ""
@@ -4870,24 +4864,6 @@
     },
     {
       "file": "lib/settings-atoms.ts",
-      "key": "anim-render-quality",
-      "default": "'normal'",
-      "note": ""
-    },
-    {
-      "file": "lib/settings-atoms.ts",
-      "key": "anim-fps",
-      "default": "60",
-      "note": ""
-    },
-    {
-      "file": "lib/settings-atoms.ts",
-      "key": "anim-target-size-mb",
-      "default": "''",
-      "note": ""
-    },
-    {
-      "file": "lib/settings-atoms.ts",
       "key": "settingsDesktopQuickstartOpen",
       "default": "true",
       "note": ""
@@ -4986,6 +4962,24 @@
       "file": "components/TerrainControlPanel/TerraDrawSystem.tsx",
       "key": "persistVectorLayers",
       "default": "true",
+      "note": ""
+    },
+    {
+      "file": "components/TerrainControlPanel/CameraUtilities.tsx",
+      "key": "anim-resolution-key",
+      "default": "\"1080p FHD 16:9\"",
+      "note": ""
+    },
+    {
+      "file": "components/TerrainControlPanel/CameraUtilities.tsx",
+      "key": "anim-render-quality",
+      "default": "\"normal\"",
+      "note": ""
+    },
+    {
+      "file": "components/TerrainControlPanel/CameraUtilities.tsx",
+      "key": "anim-fps",
+      "default": "60",
       "note": ""
     }
   ]

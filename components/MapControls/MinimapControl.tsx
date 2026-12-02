@@ -146,7 +146,9 @@ export function MinimapInternal({
       ]
     };
     return style || fallbackStyle;
-  }, []); // Only create once
+    // Only create once: a new style object would make the minimap reload it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const updateGeometries = useCallback(() => {
     if (!parentMap) return;

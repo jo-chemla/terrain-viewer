@@ -212,6 +212,9 @@ export const CustomTerrainSourceModal: React.FC<{
       setLocalFileName(null)
       setLocalFileWarning(null)
     }
+    // Resets the form only when the dialog opens or the edited source changes;
+    // lastType is read at that moment on purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingSource, isOpen])
 
   const handleLocalFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -251,7 +254,7 @@ export const CustomTerrainSourceModal: React.FC<{
         setNodataFill(String(result.minimum ?? 0))
       }
     })
-  }, [name, registerLocalFile])
+  }, [name, registerLocalFile, nodataFloor, nodataFill])
 
   // Only the types this app decodes itself can honour a nodata floor/fill —
   // titiler-mode and plain XYZ sources have no interception point (lib/nodata.ts).

@@ -135,7 +135,7 @@ export function decodeBuildingTile(buf: ArrayBuffer | Uint8Array, x: number, y: 
     if (!layer) continue
     const isPart = li >= (entry.sourceLayers?.length ?? 0)
     const extent = layer.extent || 4096
-    const v0 = vn, r0 = rn, p0 = pn
+    const v0 = vn, p0 = pn
     // The layer's bounds in tile units: a cut runs along the lowest or the
     // highest coordinate past the tile's edge (the clip buffer, which
     // differs from one tile set to the next: 64/4096 at OpenFreeMap).

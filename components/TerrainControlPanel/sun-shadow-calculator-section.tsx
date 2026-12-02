@@ -81,10 +81,10 @@ export const SunShadowCalculatorSection: React.FC<{
   const [picks, setPicks] = useAtom(sunShadowPicksAtom)
   const point = picks.base
   const tipPoint = picks.tip
-  const setPoint = (v: PickedPoint | null | ((p: PickedPoint | null) => PickedPoint | null)) =>
-    setPicks((prev) => ({ ...prev, base: typeof v === "function" ? (v as any)(prev.base) : v }))
-  const setTipPoint = (v: PickedPoint | null | ((p: PickedPoint | null) => PickedPoint | null)) =>
-    setPicks((prev) => ({ ...prev, tip: typeof v === "function" ? (v as any)(prev.tip) : v }))
+  const setPoint = useCallback((v: PickedPoint | null | ((p: PickedPoint | null) => PickedPoint | null)) =>
+    setPicks((prev) => ({ ...prev, base: typeof v === "function" ? (v as any)(prev.base) : v })), [setPicks])
+  const setTipPoint = useCallback((v: PickedPoint | null | ((p: PickedPoint | null) => PickedPoint | null)) =>
+    setPicks((prev) => ({ ...prev, tip: typeof v === "function" ? (v as any)(prev.tip) : v })), [setPicks])
   const [height, setHeight] = useAtom(sunShadowHeightAtom)
   const [lineColor, setLineColor] = useState(DEFAULT_LINE_COLOR)
   const [lineWidth, setLineWidth] = useState(DEFAULT_LINE_WIDTH)
@@ -103,7 +103,7 @@ export const SunShadowCalculatorSection: React.FC<{
   const drawModeActive = activeDrawMode !== "select"
   useEffect(() => {
     if (drawModeActive) setIsActive(false)
-  }, [drawModeActive])
+  }, [drawModeActive, setIsActive])
 
   const handleMapClick = useCallback((e: MapMouseEvent) => {
     const clicked = { lng: e.lngLat.lng, lat: e.lngLat.lat }
@@ -124,7 +124,7 @@ export const SunShadowCalculatorSection: React.FC<{
       setPoint(clicked)
       setTipPoint(null)
     }
-  }, [mode, point, tipPoint])
+  }, [mode, point, tipPoint, setPoint, setTipPoint])
 
   useEffect(() => {
     if (!isActive) return
@@ -323,7 +323,7 @@ export const SunShadowCalculatorSection: React.FC<{
     setIsActive(checked)
     if (checked) track("tools-sun-shadow-calculator")
     if (!checked) { setPoint(null); setTipPoint(null) }
-  }, [])
+  }, [setIsActive, setPoint, setTipPoint])
 
   const handleModeChange = useCallback((next: "forward" | "reverse") => {
     setMode(next)
@@ -332,7 +332,7 @@ export const SunShadowCalculatorSection: React.FC<{
     // once the mode itself changes what a click means.
     setPoint(null)
     setTipPoint(null)
-  }, [])
+  }, [setMode, setPoint, setTipPoint])
 
   const formatLatLng = (p: PickedPoint) => `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`
   const formatLength = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${m.toFixed(1)} m`)

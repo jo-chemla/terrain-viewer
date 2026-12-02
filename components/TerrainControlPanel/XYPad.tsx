@@ -139,7 +139,9 @@ export function SphericalXYPad({
 
   useEffect(() => {
     setPos(degToXY(value));
-  }, [value, fixedAzimuth, fixedElevation]);
+    // degToXY is a new function each render; these are everything it reads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, fixedAzimuth, fixedElevation, minElevationDeg, maxElevationDeg]);
 
   // Which pill a drag moves: -1 the main one, else an index into extraPoints.
   const dragTargetRef = useRef(-1);

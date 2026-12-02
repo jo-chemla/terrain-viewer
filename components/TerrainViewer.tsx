@@ -1143,6 +1143,11 @@ export const QUERY_STATE_PARSERS = {
     maxBoundsNorth: parseAsFloat.withDefault(85),
 }
 
+// A view's zoom range as its terrain or basemap reports it (zoomRanges in
+// the component).
+type ZoomRange = { minzoom: number; maxzoom: number; isCustom: boolean }
+const sameRange = (a: ZoomRange | undefined, b: ZoomRange) => !!a && a.minzoom === b.minzoom && a.maxzoom === b.maxzoom && a.isCustom === b.isCustom
+
 export function TerrainViewer() {
   // Per-view map refs/loaded-flags, keyed by ViewId (A-H) — generalizes what
   // used to be a hardcoded mapARef/mapBRef + mapALoaded/mapBLoaded pair. Eight
@@ -1524,7 +1529,10 @@ export function TerrainViewer() {
   // Settings — it now gets the same Compare and Blend section as historical.)
   const effectiveGridLayout: GridLayoutId = isOverlaySplit ? "2x1" : state.gridLayout
   const gridConfig = GRID_LAYOUTS[effectiveGridLayout]
-  const activeViewIds: ViewId[] = isSplit ? gridConfig.grid.flat() : ["A"]
+  const activeViewIds: ViewId[] = useMemo(() => (isSplit ? gridConfig.grid.flat() : ["A"]), [isSplit, gridConfig])
+  // The effects below key on this string, not the array: a layout change that
+  // keeps the same views (2x1 / 1x2) must not re-run them.
+  const activeViewsKey = activeViewIds.join(",")
   const bottomRightViewId: ViewId = isSplit ? bottomRightView(effectiveGridLayout) : "A"
   // The maps on screen, for the one attribution line (it credits every view).
   const activeViewIdsRef = useRef(activeViewIds)
@@ -1547,6 +1555,8 @@ export function TerrainViewer() {
   // bottom of the viewport, covering the last row's panes — which in a
   // single-row grid (or non-split) is every pane.
   const bottomRowViews: ViewId[] = isSplit ? gridConfig.grid[gridConfig.grid.length - 1] : ["A"]
+  const rightmostPerRowKey = rightmostPerRow.join(",")
+  const bottomRowViewsKey = bottomRowViews.join(",")
 
   // Session-only (never persisted) live ramp tweaks — see rampSessionOverridesAtom's
   // own header. Read once here and threaded into every computeColorReliefPaint call
@@ -1555,8 +1565,11 @@ export function TerrainViewer() {
   const [rampOverrides] = useAtom(rampSessionOverridesAtom)
 
   // Compute hillshade paint with useMemo to prevent recalculation
+  // These paint memos list the state fields each paint reads rather than
+  // `state` itself, so an unrelated URL change does not rebuild every paint.
   const hillshadePaint = useMemo(
     () => computeHillshadePaint(state),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.hillshadeMethod, state.illuminationDir, state.illuminationAlt, state.hillshadeOpacity, state.shadowColor, state.highlightColor, state.hillshadeExag, state.accentColor ]
   )
   // A link naming a catalog source this browser never saw (an Allmaps map, a
@@ -1576,6 +1589,7 @@ export function TerrainViewer() {
 
   const colorReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...state, sessionOverride: rampOverrides[state.colorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.colorRamp, state.customStops, state.customStopsDiscrete, state.customHypsoMinMax, state.minElevation, state.maxElevation, state.colorReliefOpacity, state.invertColorRamp, rampOverrides[state.colorRamp] ]
   )
 
@@ -1587,37 +1601,44 @@ export function TerrainViewer() {
   // master opacity rather than replacing it — see VisualizationModesSection.
   const slopeReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.slope(state), sessionOverride: rampOverrides[state.slopeColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.slopeColorRamp, state.slopeCustomStops, state.slopeCustomStopsDiscrete, state.slopeMinDegrees, state.slopeMaxDegrees, state.slopeOpacity, state.terrainAnalysisOpacity, state.slopeInvertColorRamp, rampOverrides[state.slopeColorRamp] ]
   )
 
   // Aspect/TRI/curvature: same trick as slope above, just with their own state fields.
   const aspectReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.aspect(state), sessionOverride: rampOverrides[state.aspectColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.aspectColorRamp, state.aspectCustomStops, state.aspectCustomStopsDiscrete, state.aspectMinDegrees, state.aspectMaxDegrees, state.aspectOpacity, state.terrainAnalysisOpacity, state.aspectInvertColorRamp, state.aspectShiftDegrees, rampOverrides[state.aspectColorRamp] ]
   )
 
   const triReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.tri(state), sessionOverride: rampOverrides[state.triColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.triColorRamp, state.triCustomStops, state.triCustomStopsDiscrete, state.triMin, state.triMax, state.triOpacity, state.terrainAnalysisOpacity, state.triInvertColorRamp, rampOverrides[state.triColorRamp] ]
   )
 
   const curvatureReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.curvature(state), sessionOverride: rampOverrides[state.curvatureColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.curvatureColorRamp, state.curvatureCustomStops, state.curvatureCustomStopsDiscrete, state.curvatureMin, state.curvatureMax, state.curvatureOpacity, state.terrainAnalysisOpacity, state.curvatureInvertColorRamp, rampOverrides[state.curvatureColorRamp] ]
   )
 
   const tpiReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.tpi(state), sessionOverride: rampOverrides[state.tpiColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.tpiColorRamp, state.tpiCustomStops, state.tpiCustomStopsDiscrete, state.tpiMin, state.tpiMax, state.tpiOpacity, state.terrainAnalysisOpacity, state.tpiInvertColorRamp, rampOverrides[state.tpiColorRamp] ]
   )
 
   const lrmReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.lrm(state), sessionOverride: rampOverrides[state.lrmColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.lrmColorRamp, state.lrmCustomStops, state.lrmCustomStopsDiscrete, state.lrmMin, state.lrmMax, state.lrmOpacity, state.reliefVisualizationOpacity, state.lrmInvertColorRamp, rampOverrides[state.lrmColorRamp] ]
   )
 
   const ndsmReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.ndsm(state), sessionOverride: rampOverrides[state.ndsmColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.ndsmColorRamp, state.ndsmCustomStops, state.ndsmCustomStopsDiscrete, state.ndsmMin, state.ndsmMax, state.ndsmOpacity, state.reliefVisualizationOpacity, state.ndsmInvertColorRamp, rampOverrides[state.ndsmColorRamp] ]
   )
 
@@ -1633,41 +1654,49 @@ export function TerrainViewer() {
 
   const roughnessReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.roughness(state), sessionOverride: rampOverrides[state.roughnessColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.roughnessColorRamp, state.roughnessCustomStops, state.roughnessCustomStopsDiscrete, state.roughnessMin, state.roughnessMax, state.roughnessOpacity, state.terrainAnalysisOpacity, state.roughnessInvertColorRamp, rampOverrides[state.roughnessColorRamp] ]
   )
 
   const shapeIndexReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.shapeIndex(state), sessionOverride: rampOverrides[state.shapeIndexColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.shapeIndexColorRamp, state.shapeIndexCustomStops, state.shapeIndexCustomStopsDiscrete, state.shapeIndexMin, state.shapeIndexMax, state.shapeIndexOpacity, state.terrainAnalysisOpacity, state.shapeIndexInvertColorRamp, rampOverrides[state.shapeIndexColorRamp] ]
   )
 
   const blobnessReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.blobness(state), sessionOverride: rampOverrides[state.blobnessColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.blobnessColorRamp, state.blobnessCustomStops, state.blobnessCustomStopsDiscrete, state.blobnessMin, state.blobnessMax, state.blobnessOpacity, state.terrainAnalysisOpacity, state.blobnessInvertColorRamp, rampOverrides[state.blobnessColorRamp] ]
   )
 
   const eigenRatioReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.eigenRatio(state), sessionOverride: rampOverrides[state.eigenRatioColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.eigenRatioColorRamp, state.eigenRatioCustomStops, state.eigenRatioCustomStopsDiscrete, state.eigenRatioMin, state.eigenRatioMax, state.eigenRatioOpacity, state.terrainAnalysisOpacity, state.eigenRatioInvertColorRamp, rampOverrides[state.eigenRatioColorRamp] ]
   )
 
   const orientationReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.orientation(state), sessionOverride: rampOverrides[state.orientationColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.orientationColorRamp, state.orientationCustomStops, state.orientationCustomStopsDiscrete, state.orientationMin, state.orientationMax, state.orientationOpacity, state.terrainAnalysisOpacity, state.orientationInvertColorRamp, rampOverrides[state.orientationColorRamp] ]
   )
 
   const svfReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.svf(state), sessionOverride: rampOverrides[state.svfColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.svfColorRamp, state.svfCustomStops, state.svfCustomStopsDiscrete, state.svfMin, state.svfMax, state.svfOpacity, state.reliefVisualizationOpacity, state.svfInvertColorRamp, rampOverrides[state.svfColorRamp] ]
   )
 
   const opennessReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.openness(state), sessionOverride: rampOverrides[state.opennessColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.opennessColorRamp, state.opennessCustomStops, state.opennessCustomStopsDiscrete, state.opennessMin, state.opennessMax, state.opennessOpacity, state.reliefVisualizationOpacity, state.opennessInvertColorRamp, rampOverrides[state.opennessColorRamp] ]
   )
 
   const localDominanceReliefPaint = useMemo(
     () => computeColorReliefPaint({ ...MODE_RELIEF.localDominance(state), sessionOverride: rampOverrides[state.localDominanceColorRamp] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields this paint reads, not all of state
     [ state.localDominanceColorRamp, state.localDominanceCustomStops, state.localDominanceCustomStopsDiscrete, state.localDominanceMin, state.localDominanceMax, state.localDominanceOpacity, state.reliefVisualizationOpacity, state.localDominanceInvertColorRamp, rampOverrides[state.localDominanceColorRamp] ]
   )
 
@@ -2708,7 +2737,7 @@ export function TerrainViewer() {
       isSyncing.current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeViewIds.join(","), isSplit])
+  }, [activeViewsKey, isSplit])
 
   // The 'idle' variant, plus the gate that only belongs there: don't re-resolve
   // while any view still has a gesture in flight. MapLibre freezes the dragged
@@ -2785,7 +2814,7 @@ export function TerrainViewer() {
       isSyncing.current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeViewIds.join(","), isSplit])
+  }, [activeViewsKey, isSplit])
 
   const resettleTerrainElevationOnIdle = useCallback(() => {
     for (const side of activeViewIds) {
@@ -2794,7 +2823,7 @@ export function TerrainViewer() {
     reconcileSyncedViews()
     resettleTerrainElevation()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeViewIds.join(","), reconcileSyncedViews, resettleTerrainElevation])
+  }, [activeViewsKey, reconcileSyncedViews, resettleTerrainElevation])
 
   // Each view's 'idle' listener is registered once, in its onLoad, so its
   // closure would otherwise pin whichever activeViewIds happened to be current
@@ -2806,7 +2835,7 @@ export function TerrainViewer() {
     }
     reconcileSyncedViews()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeViewIds.join(","), reconcileSyncedViews])
+  }, [activeViewsKey, reconcileSyncedViews])
   const reconcileOnIdleRef = useRef(reconcileOnIdle)
   useEffect(() => { reconcileOnIdleRef.current = reconcileOnIdle }, [reconcileOnIdle])
 
@@ -2872,7 +2901,7 @@ export function TerrainViewer() {
       isSyncing.current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSplit, activeViewIds.join(",")])
+  }, [isSplit, activeViewsKey])
 
   const commitViewState = useCallback((evt: any) => {
     if (viewStateUpdateTimer.current) clearTimeout(viewStateUpdateTimer.current)
@@ -2906,6 +2935,8 @@ export function TerrainViewer() {
       east: bounds.getEast(),
       north: bounds.getNorth(),
     }
+  // mapRefs holds the same ref objects for the component's lifetime.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // 2D is a strict nadir, north-up top-down view. maxPitch:0 (Map prop) locks
@@ -2974,7 +3005,7 @@ export function TerrainViewer() {
     activeViewIds.forEach(apply)
     return () => { for (const off of tiltHintOff) off() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.viewMode, activeViewIds.join(","), mapLoaded])
+  }, [state.viewMode, activeViewsKey, mapLoaded])
 
   const { theme, setTheme } = useTheme()
   // Embedded in the meta-app wrapper: its theme toggle posts the new theme
@@ -3150,7 +3181,7 @@ export function TerrainViewer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     state.exaggeration, state.sourceA, state.sourceB, state.sourceC, state.sourceD, state.sourceE, state.sourceF, state.sourceG, state.sourceH,
-    state.viewMode, highResTerrain, mapLoaded, activeViewIds.join(","), applyTerrain,
+    state.viewMode, highResTerrain, mapLoaded, activeViewsKey, applyTerrain,
   ])
 
   // Reset a view's loaded flag once it's no longer active (split turned off,
@@ -3167,7 +3198,7 @@ export function TerrainViewer() {
       return changed ? next : prev
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeViewIds.join(",")])
+  }, [activeViewsKey])
 
   // ----------------------------------------
   // Terrain-transition tile-texture desync workaround (upstream MapLibre GL
@@ -3213,7 +3244,7 @@ export function TerrainViewer() {
     }
     return () => { cleanups.forEach((fn) => fn()) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapLoaded, activeViewIds.join(",")])
+  }, [mapLoaded, activeViewsKey])
   // ----------------------------------------
 
   // Every view's terrain and basemap report their zoom range; the views are
@@ -3223,10 +3254,9 @@ export function TerrainViewer() {
   // the cameras apart. The setters are stable per side, and only store a
   // range that changed, since MapSources re-fires its report on every change
   // of the callback.
-  type ZoomRange = { minzoom: number; maxzoom: number; isCustom: boolean }
   const [zoomRanges, setZoomRanges] = useState<Partial<Record<ViewId, ZoomRange>>>({})
   const [basemapZoomRanges, setBasemapZoomRanges] = useState<Partial<Record<ViewId, ZoomRange>>>({})
-  const sameRange = (a: ZoomRange | undefined, b: ZoomRange) => !!a && a.minzoom === b.minzoom && a.maxzoom === b.maxzoom && a.isCustom === b.isCustom
+  // (ZoomRange and sameRange: module scope, above the component.)
   const zoomRangeSetters = useMemo(() => Object.fromEntries(VIEW_IDS.map((side) => [side, (r: ZoomRange) =>
     setZoomRanges((prev) => (sameRange(prev[side], r) ? prev : { ...prev, [side]: r }))])) as Record<ViewId, (r: ZoomRange) => void>, [])
   const basemapZoomRangeSetters = useMemo(() => Object.fromEntries(VIEW_IDS.map((side) => [side, (r: ZoomRange) =>
@@ -3404,7 +3434,9 @@ export function TerrainViewer() {
       // visibly jumped sideways on every Off/Side <-> Overlay switch.
       right: (isOverlaySplit || rightmostPerRow.includes(side)) ? sidebarPaddingPx : 0,
     }),
-    [isOverlaySplit, bottomRowViews.join(","), rightmostPerRow.join(","), sidebarPaddingPx, timelineBottomPaddingPx, bottomSheetCoverPx],
+    // Keyed on the row strings: the arrays are new each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isOverlaySplit, bottomRowViewsKey, rightmostPerRowKey, sidebarPaddingPx, timelineBottomPaddingPx, bottomSheetCoverPx],
   )
 
   // Eased, to match the side/bottom panels' own open/close transition instead
@@ -3509,7 +3541,7 @@ export function TerrainViewer() {
     }, PADDING_EASE_MS + 50)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapPaddingFor, mapLoaded, activeViewIds.join(","), resettleTerrainElevation, reconcileSyncedViews])
+  }, [mapPaddingFor, mapLoaded, activeViewsKey, resettleTerrainElevation, reconcileSyncedViews])
 
   // Per view: the larger of its custom terrain's and custom basemap's maxzoom
   // (a basemap that can still refine keeps the camera going), plus the
@@ -3524,7 +3556,7 @@ export function TerrainViewer() {
       const mins = [t?.minzoom, b?.minzoom].filter((v): v is number => v !== undefined)
       return { max: maxs.length ? Math.min(22, Math.max(...maxs) + OVERZOOM_LEVELS) : 22, min: mins.length ? Math.min(...mins) : 0 }
       // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [activeViewIds.join(","), zoomRanges, basemapZoomRanges, customTerrainSources, customBasemapSources, ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource)])
+  }), [activeViewsKey, zoomRanges, basemapZoomRanges, customTerrainSources, customBasemapSources, ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource)])
 
   const effectiveMaxZoom = useMemo(() => {
       if (viewZoomCaps.length) return Math.min(...viewZoomCaps.map((c) => c.max))
@@ -3599,7 +3631,7 @@ export function TerrainViewer() {
       if (mapLoaded[side] && map) applySafeZoomBounds(map, effectiveMinZoom, effectiveMaxZoom)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectiveMinZoom, effectiveMaxZoom, mapLoaded, activeViewIds.join(","), applySafeZoomBounds])
+  }, [effectiveMinZoom, effectiveMaxZoom, mapLoaded, activeViewsKey, applySafeZoomBounds])
 
   // Resolves the "Map Bounds" setting into an actual LngLatBoundsLike, async since
   // "terrain"/"raster"/"union" need a COG/tilejson metadata fetch (see
@@ -3651,7 +3683,7 @@ export function TerrainViewer() {
       else lead.fitBounds([[target[0], target[1]], [target[2], target[3]]], { padding: 60, duration: 1200 })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resolvedMaxBounds, mapLoaded, activeViewIds.join(",")])
+  }, [resolvedMaxBounds, mapLoaded, activeViewsKey])
 
   // The geocoder's "outside the map bounds" toast button (lib/underzoom.ts
   // registerFenceEscape): which custom sources fence depends on the bounds
@@ -3682,7 +3714,7 @@ export function TerrainViewer() {
     })
     return () => registerFenceEscape(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.maxBoundsMode, state.basemapPerView, isHistoricalMode, activeViewIds.join(","), customTerrainSources, customBasemapSources, perViewResolved])
+  }, [state.maxBoundsMode, state.basemapPerView, isHistoricalMode, activeViewsKey, customTerrainSources, customBasemapSources, perViewResolved])
 
   // The terrain picker's pre-flight fence reaches every active map through
   // this (lib/underzoom.ts's applyBoundedViewAll).
@@ -3695,7 +3727,7 @@ export function TerrainViewer() {
     })
     return () => registerFenceAllViews(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeViewIds.join(",")])
+  }, [activeViewsKey])
 
 
 
@@ -3755,9 +3787,15 @@ export function TerrainViewer() {
     })()
 
     return () => { cancelled = true }
+    // VIEW_IDS is fixed, so the spread keeps the array's length constant;
+    // activeViewIds is keyed by activeViewsKey, the setter is stable, and
+    // followsSourceRange / perViewResolved / stateAny are read through the
+    // per-view fields listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     state.maxBoundsMode, state.maxBoundsBuffer, state.maxBoundsWest, state.maxBoundsSouth, state.maxBoundsEast, state.maxBoundsNorth,
-    ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource), activeViewIds.join(","),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource), activeViewsKey,
     customTerrainSources, customBasemapSources, useCogProtocolVsTitiler, titilerEndpoint, isHistoricalMode,
   ])
 
@@ -3857,7 +3895,7 @@ export function TerrainViewer() {
   useEffect(() => {
     for (const side of activeViewIds) mapRefs[side].current?.getMap()?.triggerRepaint()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rampOverrides, activeViewIds.join(",")])
+  }, [rampOverrides, activeViewsKey])
 
   const renderMap = useCallback(
     (source: TerrainSource | string, side: ViewId) => {
@@ -4671,6 +4709,11 @@ export function TerrainViewer() {
         </Map>
       )
     },
+    // Hand-picked on purpose (not `state`: a camera-only URL write must not
+    // rebuild every view). getSkyConfig / getNoSkyConfig and the graticule
+    // label color / shadow are rebuilt each render from fields listed here
+    // (sky fields, themeColor, theme).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       isHistoricalMode,
       state.lat, state.lng, state.zoom, state.pitch, state.bearing, state.viewMode, state.exaggeration,
@@ -4716,7 +4759,13 @@ export function TerrainViewer() {
       state.fogColor, state.fogGroundBlend, state.matchThemeColors, state.backgroundLayerActive,
       activeProjectConfig,
       themeColor,
-      zoomRangeSetters, basemapZoomRangeSetters, resolvedMaxBounds
+      zoomRangeSetters, basemapZoomRangeSetters, resolvedMaxBounds,
+      // The debounced raster values: listing only state.exaggeration etc.
+      // rebuilt this before the debounce settled, so the raster phong / matcap
+      // layers kept the previous value until some other dependency changed.
+      matcapRasterExaggeration, matcapRasterRotationDeg, phongRasterExaggeration, phongRasterDiffuseStrength, phongRasterSpecularStrength,
+      isolineDerivedParams, isolineLightingParams, theme, themeAntiColor, hereKey,
+      onMapError, setState, setViewLoaded, visibleMaps, readyMaps,
     ],
   )
 

@@ -191,12 +191,12 @@ export function cityJsonRoofParts(doc: CityJsonDoc, project: Projector, opts: Ci
       const outer = s.rings[0]
       if (!outer || outer.length < 3 || outer.some((i) => !verts[i])) return
       // Newell's normal of the outer ring, in the file's metres.
-      let nx = 0, ny = 0, nz = 0, cx = 0, cy = 0, cz = 0
+      let nx = 0, ny = 0, nz = 0, cz = 0
       for (let k = 0; k < outer.length; k++) {
         const a = outer[k], b = outer[(k + 1) % outer.length]
         const ax = X(a), ay = Y(a), az = Z(a), bx = X(b), by = Y(b), bz = Z(b)
         nx += (ay - by) * (az + bz); ny += (az - bz) * (ax + bx); nz += (ax - bx) * (ay + by)
-        cx += ax; cy += ay; cz += az
+        cz += az
       }
       const len = Math.hypot(nx, ny, nz)
       if (!(len > 0)) return
@@ -204,7 +204,7 @@ export function cityJsonRoofParts(doc: CityJsonDoc, project: Projector, opts: Ci
       const roof = labelled ? s.semantic === "RoofSurface" : (s.semantic === null || s.semantic === "RoofSurface") && nz > 0.2
       // A vertical face has no outline from above.
       if (!roof || Math.abs(nz) < 0.02) return
-      cx /= outer.length; cy /= outer.length; cz /= outer.length
+      cz /= outer.length
       // The surface's plane at the 2D centroid of its outline (the mean of
       // its corners is close enough to the centroid for a roof face).
       const roofZ = cz

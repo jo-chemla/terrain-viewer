@@ -10,7 +10,7 @@ import type React from "react"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAtom, useSetAtom, useAtomValue } from "jotai"
 import { atomWithStorage } from "jotai/utils"
-import { ChevronDown, ChevronLeft, ChevronRight, Link2, Settings2, Loader2, TriangleAlert, ArrowDownNarrowWide, History, Columns2, Layers2, Plus, X } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, Link2, Settings2, Loader2, TriangleAlert, ArrowDownNarrowWide, History, Columns2, Layers2, X } from "lucide-react"
 import type { MapRef } from "react-map-gl/maplibre"
 import { cn } from "@/lib/utils"
 import { formatUtcDate, hasUtcTime } from "@/lib/date-input"
@@ -209,6 +209,13 @@ const WHEEL_GESTURE_TIMEOUT_MS = 200
 const CHEVRON_EXPAND_FRACTION = 0.2
 
 const PAGE_LOADED_MS = Date.now()
+// The year axis's mark steps (see yearMarks in the panel).
+const YEAR_STEPS = [1, 2, 5, 10, 20, 25, 50, 100]
+const MONTH_STEPS = [1, 2, 3, 6] // ascending: the first that fits is the finest
+// Below a month: 14-, 7-, 2- and 1-day marks (the wheel zoom floors the
+// window at 14 days, so day marks are what a fully zoomed-in axis shows).
+const DAY_STEPS = [1, 2, 7, 14]
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 // The pill's own pastel green is too faint for a thin tick, dashed above all.
 const WAYBACK_TICK_COLOR = "#b0d5aa"
 // The dashes run end to end, the middle two shorter: 8-3-7-3-7-3-8 of a 40 px tick.
@@ -394,7 +401,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   // in every other mode every side's basemap is identical by construction
   // (see TerrainViewer.tsx), so extra handles would just shadow the first.
   const dualMode = !!state.basemapPerView && state.splitStyle !== "off"
-  const activeViews: ViewId[] = dualMode ? GRID_LAYOUTS[gridLayoutForTimeline].grid.flat() : ["A"]
+  const activeViews: ViewId[] = useMemo(() => (dualMode ? GRID_LAYOUTS[gridLayoutForTimeline].grid.flat() : ["A"]), [dualMode, gridLayoutForTimeline])
   // Handle letters show whenever views are independent (dual mode) — even
   // with a single showing handle: with A on plain Google and B on Google
   // Historical, the lone handle MUST say "B" or there's no telling which
@@ -738,7 +745,6 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     }
     timer = setTimeout(run, 500)
     return () => { cancelled = true; ctrl.abort(); clearTimeout(timer); clearTimeout(flushTimer) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     // Follow the view off: the ticks stay as they are while the map moves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalogKey, followViewport, followViewport ? state.lat : 0, followViewport ? state.lng : 0, followViewport ? state.zoom : 0, mapRef, windowKey])
@@ -850,7 +856,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   const sourcePillsFit = useFitsIn(sourcePillsBoxEl, sourcePillsMeasureEl)
   const shownSourcePills = timelineSourcesForPills.filter((id) => SOURCE_CONFIG[id])
   const sourceLoading = (id: string) => (id === "wayback" && waybackDatesLoading) || (id === "ge-historical" && geDatesLoading) || (id === "bing" && bingLoading)
-  const resolutionClasses: string[] = state.resolutionClasses?.length ? state.resolutionClasses : ["vhr"]
+  const resolutionClasses: string[] = useMemo(() => (state.resolutionClasses?.length ? state.resolutionClasses : ["vhr"]), [state.resolutionClasses])
   const toggleResolutionClass = useCallback((id: string) => {
     const set = new Set(resolutionClasses)
     if (set.has(id)) set.delete(id)
@@ -910,7 +916,6 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
       if (asOf) return asOf
     }
     return findNearestTick(source, dateForSide(side)) ?? newestTickFor(source)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [displaySourceFor, findNearestTick, dateForSide, newestTickFor, activeBasemapSourceFor, allTicks, waybackSettling])
 
   // Ticks/gridlines show sources currently toggled on via the pill row (both
@@ -1033,9 +1038,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
         if (pool.length) setTickForSide(side, pool[pool.length - 1])
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    activeViews.join(","), isHistoricalFor, displaySourceFor, allTicks, dateForSide, setTickForSide,
+    activeViews, isHistoricalFor, displaySourceFor, allTicks, dateForSide, setTickForSide,
     state.basemapPerView,
     state.basemapSourceA, state.basemapSourceB, state.basemapSourceC, state.basemapSourceD, state.basemapSourceE, state.basemapSourceF, state.basemapSourceG, state.basemapSourceH, state.basemapSource,
     state.historicalActiveSourceA, state.historicalActiveSourceB, state.historicalActiveSourceC, state.historicalActiveSourceD, state.historicalActiveSourceE, state.historicalActiveSourceF, state.historicalActiveSourceG, state.historicalActiveSourceH, state.historicalActiveSource,
@@ -1110,7 +1114,6 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     // never clipped by the re-clamp effect that follows a domain change.
     setDomainExtension((prev) => ({ min: Math.min(prev?.min ?? Infinity, min), max: Math.max(prev?.max ?? -Infinity, max) }))
     setViewWindow({ min, max })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [windowRequest])
 
   // Re-clamp a zoomed window whenever the full extent itself shifts (e.g. a
@@ -1174,12 +1177,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   // of 6/3/2/1 months whose marks still keep MIN_YEAR_LABEL_GAP_PX apart).
   // Month marks are labelled by month name, with the year at every January
   // (bold gridline) so the axis never loses track of which year it is in.
-  const YEAR_STEPS = [1, 2, 5, 10, 20, 25, 50, 100]
-  const MONTH_STEPS = [1, 2, 3, 6] // ascending: the first that fits is the finest
-  // Below a month: 14-, 7-, 2- and 1-day marks (the wheel zoom floors the
-  // window at 14 days, so day marks are what a fully zoomed-in axis shows).
-  const DAY_STEPS = [1, 2, 7, 14]
-  const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  // (YEAR_STEPS, MONTH_STEPS, DAY_STEPS: module constants, near the top.)
   type AxisMark = { frac: number; label: string; t: number; major: boolean }
   const yearMarks = useMemo(() => {
     if (!items.length || !trackWidth) return [] as AxisMark[]
@@ -1414,7 +1412,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
       const small = (b[2] - b[0]) < 0.5 * (v.getEast() - v.getWest()) || (b[3] - b[1]) < 0.5 * (v.getNorth() - v.getSouth())
       if (inside && small) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 })
     }
-  }, [resolveSide, setTickForSide, maybeRecenterWindow, mapRef, viewMapRefs, picksKeep, setCustomBasemaps, state, setState])
+  }, [resolveSide, setTickForSide, maybeRecenterWindow, mapRef, viewMapRefs, picksKeep, setCustomBasemaps, state, setState, setActiveOverlay, setActiveSide])
 
   // The tick card: hovering a tick shows what it is and the buttons to put
   // it on a view (as basemap or overlay) or keep it among the user's sources.
@@ -1710,7 +1708,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
       wheelRafIdRef.current = null
       pendingViewWindowRef.current = null
     }
-  }, [panelVisible, scheduleViewWindow])
+  }, [panelVisible, scheduleViewWindow, adaptAxis])
 
   if (!panelVisible) return null
 

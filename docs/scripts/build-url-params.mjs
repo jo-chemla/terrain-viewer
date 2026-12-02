@@ -102,7 +102,7 @@ const instructions = [
 ];
 
 // ── stored settings ───────────────────────────────────────────────────────
-const atomFiles = ["lib/settings-atoms.ts", "lib/layout-constants.ts", "components/TerrainControlPanel/TerrainControlPanel.tsx", "components/TerrainControlPanel/TerraDrawSystem.tsx", "components/TerrainControlPanel/ShareSection.tsx", "components/TerrainControlPanel/bookmarks-section.tsx"];
+const atomFiles = ["lib/settings-atoms.ts", "lib/layout-constants.ts", "components/TerrainControlPanel/TerrainControlPanel.tsx", "components/TerrainControlPanel/TerraDrawSystem.tsx", "components/TerrainControlPanel/ShareSection.tsx", "components/TerrainControlPanel/bookmarks-section.tsx", "components/TerrainControlPanel/CameraUtilities.tsx"];
 const atoms = [];
 for (const file of atomFiles) {
   let src; try { src = read(file); } catch { continue; }

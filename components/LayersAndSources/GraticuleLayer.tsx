@@ -144,7 +144,14 @@ export function GraticuleLayer({
 
         gridRef.current = new GeoGrid(buildOptions(map))
         try { gridRef.current.add() } catch { /* transient; a later updateGrid re-adds */ }
+    // showGraticules is not read here (propsRef is), but listing it gives
+    // updateGrid a new identity on toggle, so the mount effect below tears the
+    // grid down and rebuilds it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [showGraticules])
+
+    const dasharrayKey = JSON.stringify(dasharray)
+    const zoomLevelRangeKey = JSON.stringify(zoomLevelRange)
 
     useEffect(() => {
         if (!mapRef) return
@@ -152,14 +159,15 @@ export function GraticuleLayer({
         if (!map.isStyleLoaded()) return
         updateGrid(map)
     }, [
+        mapRef,
         showGraticules,
         graticuleColor,
         resolvedLabelColor,
         graticuleWidth,
         showLabels,
-        JSON.stringify(dasharray),
+        dasharrayKey,
         gridDensity,
-        JSON.stringify(zoomLevelRange),
+        zoomLevelRangeKey,
         labelFontSize,
         labelTextShadow,
         labelFontFamily,

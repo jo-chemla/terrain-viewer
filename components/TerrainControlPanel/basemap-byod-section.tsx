@@ -1,6 +1,6 @@
 import type React from "react"
 import { useState, useCallback, useEffect, useSyncExternalStore } from "react"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { useAtom, useSetAtom } from "jotai"
 import { ChevronDown, Plus, Edit, Library, Crosshair, Braces, GripVertical } from "lucide-react"
 import { SourceMetadataDialog, useSourceInfoDialog } from "./source-metadata"
 import { sourcesEditModeAtom } from "@/lib/settings-atoms"
@@ -193,6 +193,8 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
     }
     setState(patch)
     return !everywhere
+    // overlayIdsOf is a new function each render that reads only state, listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, setState])
 
   const selectBasemapSingle = useCallback((id: string) => {
@@ -233,7 +235,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
         setState(fanOutWhenSingle(state, { ...show, basemapSource: newSource.id, basemapSourceA: newSource.id }))
       }
     }
-  }, [customBasemapSources, setCustomBasemapSources, setState, state.showRasterBasemap, state.overlayBasemapIds])
+  }, [customBasemapSources, setCustomBasemapSources, setState, state])
 
   // Applies the Edit Basemap modal's opacity slider straight to the atom as
   // it drags — the modal itself only calls this while an existing source is
@@ -327,7 +329,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
   }, [customBasemapSources])
 
   // Picked from a modal, same as the terrain samples (see SampleSourcesModal).
-  const handleLoadSample = useCallback(() => setIsSampleModalOpen(true), [])
+  const handleLoadSample = useCallback(() => setIsSampleModalOpen(true), [setIsSampleModalOpen])
 
   // 'overlay' sources stack on top of the active basemap (see OverlayBasemapSources/
   // Layers in MapSources.tsx/MapLayers.tsx) instead of being one themselves — keep

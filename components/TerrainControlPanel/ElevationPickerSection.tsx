@@ -194,7 +194,7 @@ export const ElevationPickerSection: React.FC<{
   // select, mirroring TerraDrawControls' own mode tracking (TerraDrawSystem.tsx).
   useEffect(() => {
     if (drawModeActive) setIsActive(false)
-  }, [drawModeActive])
+  }, [drawModeActive, setIsActive])
 
   // Click handling is registered once per toggle-on, so the handler needs live
   // access to state/customTerrainSources without re-subscribing map.on('click').
@@ -292,7 +292,7 @@ export const ElevationPickerSection: React.FC<{
   // manual pick: in 3D/globe MapLibre's already-decoded terrain is the source of
   // truth (queryTerrainElevation per point — cheap, no fetch); in 2D there's no
   // terrain object, so one batched mosaic covers the whole line (see
-  // sampleClientElevationProfile).
+  // sampleClientElevationPath).
   // Sample the elevation profile along an arbitrary polyline (a straight
   // 2-point segment resampled to PROFILE_SAMPLES, or a routed path). Distance is
   // cumulative great-circle length along the path, so a winding route reads its
@@ -333,7 +333,7 @@ export const ElevationPickerSection: React.FC<{
       if (i > 0) cumM += turfDistance([coords[i - 1][0], coords[i - 1][1]], [lng, lat], { units: "meters" })
       return { lng, lat, elevation: elevations[i] ?? null, distanceM: cumM }
     })
-  }, [mapRef])
+  }, [])
 
   // Recompute the profile only when the actual line (endpoint coords) changes —
   // NOT when the two picks' async elevation lookups later resolve (which mutate
@@ -485,7 +485,7 @@ export const ElevationPickerSection: React.FC<{
         return next
       })
     })
-  }, [mapRef, sampleElevation])
+  }, [mapRef, sampleElevation, setPoints])
 
   // Any point that has no elevation yet gets sampled, whoever added it. The
   // click handler seeds one that way too, so a point placed by the walkthrough
@@ -649,7 +649,7 @@ export const ElevationPickerSection: React.FC<{
     setIsActive(checked)
     if (checked) track("tools-elevation-picker", { mode: profileMode ? "profile" : "picker" })
     if (!checked) { setPoints([]); setProfilePoints([]) }
-  }, [profileMode])
+  }, [profileMode, setIsActive, setPoints])
 
   const lineOfSight = profileMode && showLineOfSight ? computeLineOfSight(profilePoints, poleHeight) : null
 

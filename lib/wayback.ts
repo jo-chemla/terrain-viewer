@@ -270,6 +270,8 @@ export function useWaybackItemsWithLocalChanges(latitudeRaw: number, longitudeRa
       update()
     }, LOCAL_CHANGES_DEBOUNCE_MS)
     return () => { clearTimeout(timer); unsubscribe() }
+    // key is built from latitude / longitude / zoom (quantized), so it stands for them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled])
 
   return result

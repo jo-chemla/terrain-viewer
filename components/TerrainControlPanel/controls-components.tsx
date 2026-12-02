@@ -22,7 +22,6 @@ import { activeSliderAtom, transparentUiAtom, vizActivationAtom, revealSectionAt
 import { GRID_LAYOUTS, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
 import { holdControl } from "@/lib/slider-hold"
 import { matchesLibraryQuery } from "@/lib/library-search"
-import { Tip } from "@/components/ui/tooltip"
 
 
 // ─── Active-slider atom (global, no prop drilling) ────────────────────────────

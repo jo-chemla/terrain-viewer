@@ -566,7 +566,7 @@ function useDrawingImport(draw: TerraDraw | null, mapRef: RefObject<MapRef | nul
             }
         }
         return newFeatures.length
-    }, [draw, mapRef, setFeatures, setLayers, setActiveLayerId])
+    }, [draw, mapRef, setFeatures, setLayers, setActiveLayerId, setDrawingsOpacity, setDrawingsVisible])
 }
 
 /**
@@ -1004,7 +1004,7 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
                 }
             }
         })()
-    }, [draw, drawingUrls, importDrawing])
+    }, [draw, drawingUrls, importDrawing, setDrawingUrlsLoading])
 
     return { draw, features, setFeatures }
 }
@@ -1081,7 +1081,7 @@ function TerraDrawControls({ draw, mapRef }: { draw: TerraDraw | null; mapRef: R
         }
         window.addEventListener('keydown', handler)
         return () => window.removeEventListener('keydown', handler)
-    }, [draw])
+    }, [draw, setActiveDrawMode])
 
     if (!draw) return (
         <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">

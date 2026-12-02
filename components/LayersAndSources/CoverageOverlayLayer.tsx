@@ -284,6 +284,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     m.on("mouseout", onLeave)
     m.on("click", onClick)
     return () => { m.off("mousemove", onMove); m.off("mouseout", onLeave); m.off("click", onClick); releaseHoverCursor(m.getCanvas(), "coverage") }
+    // mapterhornHit is a new function each render but reads only mhMeta, listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, ids.length, catalogOn, mhMeta, geometryByKey])
 
   // View A lists everything the drawn overlays hold for the view, for the

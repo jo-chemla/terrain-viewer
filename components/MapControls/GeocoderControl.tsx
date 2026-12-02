@@ -467,8 +467,8 @@ export default function GeocoderControl({
     }
   );
 
-  // @ts-ignore accessing private member
-  if (geocoder._map) {
+  // _map is a private member of the geocoder control.
+  if ((geocoder as unknown as { _map?: unknown })._map) {
     if (geocoder.getProximity() !== props.proximity && props.proximity !== undefined) {
       geocoder.setProximity(props.proximity);
     }

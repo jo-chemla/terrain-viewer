@@ -1773,7 +1773,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
     setBranch(null)
     setIsTourRequested(false)
     setHasSeenTour(true)
-  }, [setIsTourRequested, setHasSeenTour, setTourProgress, stepIndex, activeSteps.length, branch])
+  }, [setIsTourRequested, setHasSeenTour, setTourProgress, stepIndex, activeSteps.length, branch, mapRef, setCustomTerrainSources])
 
   // Coachmark's spotlight cutout lets clicks reach the actual live control
   // underneath it (that's the whole point of a spotlight) — but that control

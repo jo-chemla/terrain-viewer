@@ -7,7 +7,7 @@
  *     animPose1Delta (absolute — named "Delta" for consistency with animPose2Delta,
  *     though it has nothing to diff against), animPose2Delta (relative to animPose1Delta)
  *   Atoms with storage (persist across sessions):
- *     resolutionKeyAtom, renderQualityAtom, fpsAtom, targetSizeMBAtom
+ *     resolutionKeyAtom, renderQualityAtom, fpsAtom
  *   Local state (component-only):
  *     progress (elapsed fraction), exporting, exportProgress, exportCodec
  *
@@ -330,7 +330,6 @@ const RENDER_QUALITY_OPTIONS: { value: RenderQuality; label: string; extraFrames
 const resolutionKeyAtom = atomWithStorage("anim-resolution-key", "1080p FHD 16:9")
 const renderQualityAtom = atomWithStorage<RenderQuality>("anim-render-quality", "normal")
 const fpsAtom = atomWithStorage("anim-fps", 60)
-const targetSizeMBAtom = atomWithStorage("anim-target-size-mb", "")
 
 // ─── Pure helpers ─────────────────────────────────────────────────────────────
 
@@ -695,8 +694,8 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
   const setDurationSec = (v: number) => setAnimParams({ animDuration: v })
   const setLoopMode = (v: LoopMode) => setAnimParams({ animLoopMode: v })
   const setSmoothCamera = (v: boolean) => setAnimParams({ animSmoothCamera: v })
-  const setPlaying = (v: boolean) => setAnimParams({ animPlaying: v })
-  const setSpinning = (v: boolean) => setAnimParams({ animPlaying360: v })
+  const setPlaying = useCallback((v: boolean) => setAnimParams({ animPlaying: v }), [setAnimParams])
+  const setSpinning = useCallback((v: boolean) => setAnimParams({ animPlaying360: v }), [setAnimParams])
   const setPose1 = (v: AppSnapshot | null) => {
     // Re-deriving pose1 keeps the existing pose2 delta, which shifts pose2's
     // absolute position along with it — that's the inherent trade-off of
@@ -735,7 +734,6 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
   const [resolutionKey, setResolutionKey] = useAtom(resolutionKeyAtom)
   const [renderQuality, setRenderQuality] = useAtom(renderQualityAtom)
   const [fps, setFps] = useAtom(fpsAtom)
-  const [targetSizeMB] = useAtom(targetSizeMBAtom)
 
   // ═══ Local state (component-only) ═════════════════════════════════════════
   const [progress, setProgress] = useState(0)
@@ -752,8 +750,6 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
   const canPlay = !!pose1 && !!pose2
   const selectedResolution = EXPORT_RESOLUTIONS.find(r => r.label === resolutionKey) ?? EXPORT_RESOLUTIONS[2]
   const selectedQuality = RENDER_QUALITY_OPTIONS.find(q => q.value === renderQuality) ?? RENDER_QUALITY_OPTIONS[1]
-  const targetSizeBytes = targetSizeMB !== "" && parseFloat(targetSizeMB) > 0
-    ? Math.round(parseFloat(targetSizeMB) * 1024 * 1024) : undefined
 
   // In smoothCamera mode, only interpolate camera; in complete mode also interpolate numericState
   const onAppStateChange = smoothCamera ? setAppStateSafe : setAppState
@@ -1054,7 +1050,7 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
       setProgress(0); setExporting(false)
       map?.setCenterClampedToGround(false)
     }
-  }, [mapRef, stopPlay, selectedResolution, selectedQuality, targetSizeBytes, fps])
+  }, [mapRef, stopPlay, selectedResolution, resolutionKey, selectedQuality, fps])
 
   // ═══ Cleanup on unmount — do NOT stop engines, just detach ════════════════
   // We intentionally do NOT stop engines on unmount so animation continues

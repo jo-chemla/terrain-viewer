@@ -578,6 +578,8 @@ export function TerrainControlPanel({
       setRevealSection(null)
     }, 120)
     return () => clearTimeout(t)
+    // scrollPanelTo is a new function each render that reads only refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealSection, setRevealSection, setIsSidebarOpen, setMacroGroupOpen, setSectionOpen])
   const groupOpen = (key: MacroGroupKey) => macroGroupOpen[key] !== false
   const toggleMacroGroup = (key: MacroGroupKey) => setMacroGroupOpen((prev) => ({ ...prev, [key]: !groupOpen(key) }))

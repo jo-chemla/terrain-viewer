@@ -378,6 +378,7 @@ const PortableSourcesToggle: React.FC<{
   )
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- parked: its JSX in ShareModal is commented out, kept to re-enable
 const ShortenToggle: React.FC<{
   enabled: boolean
   onChange: (v: boolean) => void
@@ -473,6 +474,7 @@ const QgisProjectButton: React.FC<{ pageUrl: string; open: boolean }> = ({ pageU
   )
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- parked: its JSX in ShareModal is commented out, kept to re-enable
 const ShortUrlDisplay: React.FC<{ shortUrl: string }> = ({ shortUrl }) => {
   const [copied, setCopied] = useState(false)
 
@@ -576,6 +578,7 @@ const ShareModal: React.FC<{
 
   // ── shorten toggle handler ──────────────────────────────────────────────────
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- parked with ShortenToggle (commented-out JSX below)
   const handleShortenToggle = useCallback(
     (enabled: boolean) => {
       setShortenEnabled(enabled)

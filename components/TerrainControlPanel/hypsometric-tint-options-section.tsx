@@ -385,7 +385,7 @@ export const HypsometricTintOptionsSection: React.FC<{
         hypsoSliderMaxBound,
       })
     } ,
-    [mapRef, state.minElevation, state.maxElevation, state.customHypsoMinMax, getLoadedTilesElevationRange]
+    [state.minElevation, state.maxElevation, state.customHypsoMinMax, getLoadedTilesElevationRange, setState]
   )
 
   // Remote trigger for the same thing the "Set from viewport" button does —

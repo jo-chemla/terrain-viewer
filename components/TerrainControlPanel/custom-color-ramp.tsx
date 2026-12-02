@@ -126,6 +126,7 @@ export const ColorRampSelectWithCustom: React.FC<{
  *  afterward (individually, below) as any hand-built stop list. Deliberately
  *  not itself a persisted "ramp type" — it only ever writes into the same
  *  customStops array every mode already has. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- parked: its JSX below is commented out, kept to re-enable
 const QuickRampBuilder: React.FC<{
   currentStops: CustomRampStop[]
   onApply: (stops: CustomRampStop[]) => void

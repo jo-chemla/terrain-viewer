@@ -341,6 +341,9 @@ export const StacSearchPanel: React.FC<{
       finally { if (!cancelled) setListing(false) }
     })()
     return () => { cancelled = true }
+    // Keyed on the catalog itself: its default collection is read when it is
+    // picked, not watched.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalog.url, catalog.kind])
   // web-map-links on the chosen collection: ready-made XYZ tile layers (rare:
   // NASA VEDA and the EOPF explorer publish some) - addable as-is.

@@ -169,9 +169,9 @@ export function createBlobStore(dirName: string, lruKey: string, maxTotalBytes =
 
   async function listIds(dir: FileSystemDirectoryHandle): Promise<string[]> {
     const ids: string[] = []
-    // @ts-ignore — FileSystemDirectoryHandle is async-iterable in every engine
-    // that supports OPFS at all, but the DOM lib type defs vary by TS version.
-    for await (const [name] of (dir as any).entries()) {
+    // FileSystemDirectoryHandle is async-iterable in every engine that
+    // supports OPFS at all, but the DOM lib type defs vary by TS version.
+    for await (const [name] of (dir as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) {
       ids.push(name)
     }
     return ids

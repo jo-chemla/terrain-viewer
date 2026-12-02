@@ -221,6 +221,9 @@ export const ExportLayersDialog: React.FC<{
     setExportName(defaultExportName())
     setStatus({})
     setProgress(null)
+    // A snapshot taken when the dialog opens: a lighting change while it is
+    // open must not rebuild the tree and drop the user's ticks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, mapRef, contoursVisible, tellsVisible])
 
   const blocked = (i: Item) => (i.kind === "render" || i.kind === "composite") && !!renderBlocker

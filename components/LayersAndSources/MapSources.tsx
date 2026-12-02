@@ -202,6 +202,7 @@ export const TerrainSources = memo(({
         belowFloorRef.current = below
     }, [zoom, zoomFloor, source, customSource?.name, customSource?.minzoom, vrtInfo?.minzoom])
 
+    const isCustom = !!customSource
     useEffect(() => {
         if (isCogProtocol && !metadata) return  // don't fire until real metadata
         // Deliberately reports the DETECTED minzoom, not customSource.minzoom.
@@ -210,8 +211,8 @@ export const TerrainSources = memo(({
         // zooming out at all. That field exists only to stop us *requesting* tiles
         // a service can't answer (see CustomTerrainSource.minzoom); below it the
         // terrain should simply not render, while the viewport stays free.
-        onZoomRangeChange?.({ minzoom, maxzoom, isCustom: !!customSource })
-    }, [minzoom, maxzoom, metadata, isCogProtocol, onZoomRangeChange])
+        onZoomRangeChange?.({ minzoom, maxzoom, isCustom })
+    }, [minzoom, maxzoom, metadata, isCogProtocol, onZoomRangeChange, isCustom])
 
     // Register color function for COG protocol
     useEffect(() => {
@@ -222,6 +223,7 @@ export const TerrainSources = memo(({
         // null when the source sets neither — the file's own noData tag and the
         // non-finite guard still apply, so Dura-style NaN borders are fixed
         // without any per-source configuration.
+        // resolveNodata reads only nodataFloor / nodataFill, listed below.
         const nodata = resolveNodata(customSource ?? {})
         setColorFunction(
             resolvedCogUrl,
@@ -230,6 +232,7 @@ export const TerrainSources = memo(({
                 scale, offset, noData, nodata,
             )
         )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isCogProtocol, resolvedCogUrl, highResTerrain, metadata?.scale, metadata?.offset, metadata?.noData, customSource?.nodataFloor, customSource?.nodataFill])
 
     const sourceConfig: RasterDEMSourceSpecification | null | undefined = useMemo(() => {
@@ -320,7 +323,7 @@ export const TerrainSources = memo(({
         }
 
         return null
-    }, [diffUpstream, customSource, source, useCogProtocolForSource, titilerEndpoint, highResTerrain, effectiveMinzoom, maxzoom, isCogProtocol, isCogLocal, resolvedCogUrl, isTilejson, tilejsonMetadata, isVrtClient, vrtInfo, mapboxKey, maptilerKey, metadata, cesiumDetailOffset])
+    }, [diffUpstream, customSource, useCogProtocolForSource, titilerEndpoint, highResTerrain, effectiveMinzoom, maxzoom, isCogProtocol, isCogLocal, resolvedCogUrl, isTilejson, tilejsonMetadata, isVrtClient, vrtInfo, mapboxKey, maptilerKey, metadata, cesiumDetailOffset])
 
     // A source's declared maxzoom (sourceConfig.maxzoom) isn't always backed by
     // real coverage at every location — most visibly Mapterhorn, which declares
@@ -468,7 +471,6 @@ export const RasterBasemapSource = memo(({
     onZoomRangeChange?: (range: { minzoom: number; maxzoom: number; isCustom: boolean }) => void
 }) => {
     const [useCogProtocol] = useAtom(useCogProtocolVsTitilerAtom)
-    const cesiumDetailOffset = useAtomValue(cesiumDetailOffsetAtom)
     const osmBuildings3d = useAtomValue(osmBuildings3dAtom)
     // Unused directly — read so this component re-renders when a local COG file
     // is (re-)picked (see custom-source-details.tsx's "Re-select file…" flow).
@@ -604,7 +606,6 @@ export const OverlayBasemapSources = memo(({
     titilerEndpoint: string
 }) => {
     const [useCogProtocol] = useAtom(useCogProtocolVsTitilerAtom)
-    const cesiumDetailOffset = useAtomValue(cesiumDetailOffsetAtom)
     const removeColor = useAtomValue(allmapsRemoveColorAtom)
     // Unused directly — read so this component re-renders when a local COG file
     // is (re-)picked (see custom-source-details.tsx's "Re-select file…" flow).

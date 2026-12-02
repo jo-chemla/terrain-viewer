@@ -227,6 +227,9 @@ export const CustomBasemapModal: React.FC<{
       setLocalFileWarning(null)
     }
     savedRef.current = false
+    // Resets the form only when the dialog opens or the edited source changes;
+    // initialUrl / lastType are read at that moment on purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingSource, isOpen])
 
   const handleLocalFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -301,7 +304,7 @@ export const CustomBasemapModal: React.FC<{
       ...(alphaTouched && supportsTileTransform({ type, url }) ? { alphaMode } : {}),
     })
     onOpenChange(false)
-  }, [alphaMode, alphaTouched, name, url, type, description, role, opacity, stack, minzoom, maxzoom, linkedTerrainId, boundsWest, boundsSouth, boundsEast, boundsNorth, cogViaTitiler, editingSource, onSave, onOpenChange])
+  }, [alphaMode, alphaTouched, allmapsTiles, name, url, type, description, role, opacity, stack, minzoom, maxzoom, linkedTerrainId, boundsWest, boundsSouth, boundsEast, boundsNorth, cogViaTitiler, editingSource, onSave, onOpenChange])
 
   // Unlike terrain, no basemap source type gets an auto-detected zoom range applied
   // at render time (RasterBasemapSource just reads customBasemap.maxzoom with a 0/22

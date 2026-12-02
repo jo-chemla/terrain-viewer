@@ -142,7 +142,7 @@ export function AllmapsOverlayLayer({ id, annotationUrl, opacity, beforeId, alwa
     const map = mapRef?.getMap()
     const tl = `${layerId}-tiles`
     if (map?.getLayer(tl)) map.setPaintProperty(tl, "raster-opacity", opacity)
-  }, [opacity])
+  }, [opacity, mapRef, layerId])
   useEffect(() => { syncRef.current?.() }, [alwaysTiles])
   // The map's own paper, estimated once per annotation (cached) when the
   // removal is on in auto mode.
@@ -156,7 +156,6 @@ export function AllmapsOverlayLayer({ id, annotationUrl, opacity, beforeId, alwa
       apply()
     })
     return () => { cancelled = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantsEstimate, annotationUrl])
   useEffect(() => {
     apply()

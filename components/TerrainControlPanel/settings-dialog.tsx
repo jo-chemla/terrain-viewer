@@ -320,6 +320,9 @@ const ChangelogEntryList: React.FC<{ entries: ChangelogEntry[]; onImageClick: (s
   )
 }
 
+// The project-config export leaves these state keys out (see handleCopyProject).
+const EXCLUDED_STATE_KEYS = ["project", "terrainUrl", "basemapUrl"]
+
 export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: boolean) => void; state: any, setState: any; historicalMode?: boolean }> = ({ isOpen, onOpenChange, state, setState, historicalMode = false }) => {
   const { theme, toggleTheme, setTheme: setAppTheme } = useTheme()
   const { setTheme: setColorTheme } = useColorTheme()
@@ -505,12 +508,12 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   // clear the badge for next time, same as Discord/Slack.
   useEffect(() => {
     if (isOpen && isWhatsNewSectionOpen) setLastSeenChangelogAt(LATEST_CHANGELOG_RELEASED_AT)
-  }, [isOpen, isWhatsNewSectionOpen])
+  }, [isOpen, isWhatsNewSectionOpen, setLastSeenChangelogAt])
 
   // Excluded from initialState: `project` itself (avoid self-reference) and
   // terrainUrl/basemapUrl (the *other* embed mechanism — redundant/conflicting
   // with a project preset, which seeds full custom-source objects instead).
-  const EXCLUDED_STATE_KEYS = ["project", "terrainUrl", "basemapUrl"]
+  // (EXCLUDED_STATE_KEYS, a module constant.)
 
   const handleCopyProjectJson = useCallback(() => {
     const initialState: Record<string, unknown> = {}
@@ -590,6 +593,8 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [bookmarks, setBookmarks] = useAtom(bookmarksAtom)
   const bookmarksBytes = useMemo(() => {
     try { return new Blob([localStorage.getItem("bookmarks") ?? ""]).size } catch { return 0 }
+    // bookmarks is not read: it is the trigger to re-measure the stored entry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookmarks])
   const bookmarkViews = useMemo(() => bookmarks.reduce((n, b) => n + (Array.isArray((b as any).views) ? (b as any).views.length : 1), 0), [bookmarks])
   const handleClearBookmarks = useCallback(() => {

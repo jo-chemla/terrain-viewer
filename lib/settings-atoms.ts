@@ -39,7 +39,6 @@ export const vizActivationAtom = atom<Record<string, number>>({})
 // in .github/ references mapbox/maptiler/google, so these had only ever lived here.
 export const mapboxKeyAtom = atomWithStorage("mapboxKey", import.meta.env.VITE_MAPBOX_ACCESS_TOKEN ?? "")
 export const googleKeyAtom = atomWithStorage("googleKey", import.meta.env.VITE_GOOGLE_API_KEY ?? "")
-const mapzenKeyAtom = atomWithStorage("mapzenKey", "mapzen-xxxxxxx")
 export const maptilerKeyAtom = atomWithStorage("maptilerKey", import.meta.env.VITE_MAPTILER_API_KEY ?? "")
 // Unlike mapbox/maptiler/google above, no public demo key is committed here — HERE
 // requires a paid account, so its default comes from a local, gitignored VITE_HERE_API_KEY
@@ -541,30 +540,6 @@ export const libraryMountedAtom = atom<{ terrain: boolean; basemap: boolean }>({
 
 export const activeSliderAtom = atom<string | null>(null)
 
-
-type RenderQuality = "quick" | "normal" | "hq"
-
-interface ExportResolution {
-  label: string
-  width: number
-  height: number
-}
-const EXPORT_RESOLUTIONS: ExportResolution[] = [
-  { label: "Quick 360p 16:9",  width: 640,  height: 360  },
-  { label: "720p 16:9",        width: 1280, height: 720  },
-  { label: "1080p FHD 16:9",   width: 1920, height: 1080 },
-  { label: "4K UHD 16:9",      width: 3840, height: 2160 },
-  { label: "Native",           width: 0,    height: 0    },
-  { label: "1080×1080 1:1",    width: 1080, height: 1080 },
-  { label: "2048×2048 1:1",    width: 2048, height: 2048 },
-]
-type ExportResolutionLabel = (typeof EXPORT_RESOLUTIONS)[number]['label']
-
-const resolutionKeyAtom = atomWithStorage<ExportResolutionLabel> ('anim-resolution-key', '1080p FHD 16:9')
-
-const renderQualityAtom = atomWithStorage<RenderQuality>('anim-render-quality', 'normal')
-const fpsAtom = atomWithStorage('anim-fps', 60)
-const targetSizeMBAtom = atomWithStorage('anim-target-size-mb', '')
 
 // One open/closed FIELD per top-level Settings dialog section (settings-dialog.tsx's
 // CollapsibleSection), all coalesced into a single "settingsSectionsOpen"

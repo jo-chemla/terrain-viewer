@@ -71,7 +71,7 @@ export const TerrainSourceSection: React.FC<{
     if (!pendingStacBrowse || isSampleModalOpen) return
     const t = setTimeout(() => { setPendingStacBrowse(false); setIsAddSourceModalOpen(true) }, 220)
     return () => clearTimeout(t)
-  }, [pendingStacBrowse, isSampleModalOpen])
+  }, [pendingStacBrowse, isSampleModalOpen, setIsAddSourceModalOpen])
   const [batchEditJson, setBatchEditJson] = useState("")
   const [batchEditError, setBatchEditError] = useState("")
   const [useCogProtocolVsTitiler] = useAtom(useCogProtocolVsTitilerAtom)
@@ -213,7 +213,7 @@ export const TerrainSourceSection: React.FC<{
         setState(fanOutWhenSingle(state, { sourceA: newSource.id }))
       }
     }
-  }, [customTerrainSources, setCustomTerrainSources, state.basemapPerView, setState])
+  }, [customTerrainSources, setCustomTerrainSources, state, setState])
 
   const handleDeleteCustomSource = useCallback((id: string) => {
     const deleted = customTerrainSources.find((s) => s.id === id)
@@ -387,7 +387,7 @@ export const TerrainSourceSection: React.FC<{
   // The sample library is picked from a modal (see SampleSourcesModal) rather
   // than bulk-loaded: with ~50 national datasets, one click dumping all of
   // them into the list was more noise than help.
-  const handleLoadSample = useCallback(() => setIsSampleModalOpen(true), [])
+  const handleLoadSample = useCallback(() => setIsSampleModalOpen(true), [setIsSampleModalOpen])
 
   const infoSource = infoId ? customTerrainSources.find((t) => t.id === infoId) ?? null : null
 
