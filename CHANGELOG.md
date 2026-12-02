@@ -1,10 +1,13 @@
-# Changelog — nDSM in QGIS's Python Backend, Faster Docs Search
+# Changelog — Landmarks, Raster Tiles from Any Source, REMs after Dan Coe
 
 <!-- released: 2026-12-02T18:00 -->
 
 #### TL;DR
 
-- **[QGIS plugin 0.12.8](/docs/dev/qgis-plugin)**: nDSM under the Python backend, the subtrahend picked from the source list, a filter box in source lists, an on/off checkbox per Vector library entry, and ticked modes kept when switching backend.
+- **[Landmarks](/docs/features/vector-overlays)**: Open Landmarks' 3D models of famous buildings, Overture roofs and facade colors, and trees whose season follows the sun's date, with maplibre-landmarks.
+- **[Any imagery as XYZ tiles](/docs/dev/tile-service)**: the tile service retiles imagery and overlays from COG, VRT, WMS, WMTS in any grid, WCS, ArcGIS REST and PMTiles to Web Mercator, without a browser; contours share the elevation cache (IGN DSM contours after a hillshade: 52 s to 0.3 s).
+- **[REMs after Dan Coe](/docs/features/rems-after-dan-coe)**: 14 of his 4K Rivers as River REM views in the app, and Lena Delta and Ivalo River bookmarks, with four new REM ramps.
+- **[QGIS plugin 0.12.8 and 0.12.9](/docs/dev/qgis-plugin)**: nDSM under the Python backend, a filter box in source lists, the toolbar buttons opening their page, WCS and ArcGIS sources as native QGIS layers.
 
 #### Details
 
@@ -12,8 +15,18 @@
 
 - **0.12.8** on `qgis-plugins-2026-12-02` (tile service unchanged, `tile-service-2026-12-01`): typing in Source or the nDSM subtrahend filters the list (picked on Enter, on leaving the box or when one item is left; an id or address kept as typed); the nDSM subtrahend is a select of the same sources; nDSM computed by the Python backend (source minus subtrahend, Invert, offset, the app's ±25 m diverging look, Color and Values); each Vector library entry in the project has a row with a visibility checkbox and a remove button; packaged → Python → packaged no longer unticks contours (the swap from memory layers back to vector tiles read as a manual removal). Contours over IGN's DSM under the packaged tile server draw, slowly the first time (9 to 22 s, each contour tile reading the WMS through its own cache). `panel_0128_checks.py`; 495 headless checks pass on QGIS 3.44 and 4.2.
 
+- **0.12.9** on `qgis-plugins-2026-12-02b` with the tile service on `tile-service-2026-12-02`: each toolbar button opens the panel on its page (Terrain or Historical) and brings it to the front; switching backend removes the previous backend's mode layers at once, ticks kept; removing a mode's layer redraws the canvas; the Basemap row's settings open by default; Raw opens WCS sources through GDAL's WCS driver (QGIS's `wcs` provider as fallback) and ArcGIS ImageServer through `arcgismapserver` (39 of 41 raw services open); Buildings from lists the Library's Buildings group only; the new REM ramps. 509 headless checks pass on QGIS 3.44 and 4.2.
+- Tile service `tile-service-2026-12-02`: `/raster-tiles/{id}/{z}/{x}/{y}.png|jpg|webp` (and `/raster-tiles/custom?url=&type=`, `/raster-sources`: 140 of 147 Library raster sources readable; not IIIF, keyed sources or the app's own schemes); contours and iso-lines read elevation through `dem.mjs` and the shared WMS cache (128 MB), sources over 512 px read one zoom up. Settings › Tile service lists a tile service row then a QGIS native row per raster source.
+
 ##### App, docs
 
+- Landmarks (`showLandmarks`, `landmarksModels`, `landmarksRoofs`, `landmarksFacades`, `landmarksTrees`, `landmarksSeason`, `landmarksTreeDensity`, `landmarksTheme`): a group under Vector overlays; three.js and maplibre-landmarks 0.6.1 in their own chunk loaded when switched on; trees need a Protomaps key.
+- Timeline header: one layout, the sources that are on as colored pills in the Sources selector (× or Backspace to turn one off), the others in its popover; Catalogs with its name and count.
+- Tooltips: `Tip` passes a trigger's props and ref on (the vector overlays' legend and credit popover did not open); native `title` tooltips on buttons replaced. A per-view button shrunk to the selected view is dashed and says how to show every view's.
+- Building shadows: Buildings from lists building polygons with heights only (Heritage OSM and destroyed features gone).
+- Docs videos: plain native players with `preload="metadata"`; the demo takes re-uploaded with their index first.
+- `pnpm lint` (ESLint, typescript-eslint, React hooks rules); an elevation profile hook after an early return fixed.
+- Featured bookmarks can carry a credit; references: Fisk link out of Settings, Radiant Maps link fixed.
 - Settings: the title bar and its buttons stay at the top; Settings › Tile service's Refresh checks again every time and its icon spins.
 - Settings › Advanced: one Resources section (MapLibre, libraries, references), with maplibre-building-shadows, maplibre-landmarks, RiverREM, Fisk's maps and kepler.gl's providers; the CesiumJS Terrarium, PlanTopo and LSP calculator references gone, geomorphometry references in the docs only. The unused PlanTopo slope source (`slopeSourceMode`) is removed.
 - Historical timeline: two layouts, wide (title and a row of pills) and narrow under 560 px or on a phone (no title, Catalogs as an icon with a count, the Sources button).
