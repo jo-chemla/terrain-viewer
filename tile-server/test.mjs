@@ -695,7 +695,7 @@ function assertStacItem(item) {
     assert.deepEqual(slope["x-tv-values"].range, [0, 60])
     assert.deepEqual(slope.inputs.slopeOpacity.schema, { type: "number", minimum: 0, maximum: 1, default: 1 })
     assert.equal(slope.inputs.slopeOpacity["x-tv-role"], "opacity")
-    assert.deepEqual(slope.inputs.slopeSourceMode.schema, { type: "string", enum: ["plantopo", "client"], default: "client" })
+    assert.equal(slope.inputs.slopeSourceMode, undefined)
     assert.equal(slope.inputs.slopeMaxDegrees["x-tv-url-param"], "slopeMaxDegrees")
     assert.deepEqual(slope.outputs.image.schema.oneOf.map((o) => o.contentMediaType), ["image/png", "image/jpeg"])
     assert.match(slope.outputs.values.schema.oneOf[0].contentMediaType, /^image\/tiff/)

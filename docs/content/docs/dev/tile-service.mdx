@@ -456,7 +456,7 @@ An excerpt of `/processes/slope`:
   "id": "slope", "version": "1.0.0", "title": "Slope",
   "inputs": {
     "slopeOpacity": { "minOccurs": 0, "maxOccurs": 1, "schema": { "type": "number", "minimum": 0, "maximum": 1, "default": 1 }, "x-tv-url-param": "slopeOpacity", "x-tv-role": "opacity" },
-    "slopeSourceMode": { "minOccurs": 0, "maxOccurs": 1, "schema": { "type": "string", "enum": ["plantopo", "client"], "default": "client" }, "x-tv-role": "setting" }
+    "slopeMaxDegrees": { "minOccurs": 0, "maxOccurs": 1, "schema": { "type": "number", "default": 55 }, "x-tv-url-param": "slopeMaxDegrees", "x-tv-role": "setting" }
   },
   "outputs": {
     "image": { "schema": { "oneOf": [{ "type": "string", "contentEncoding": "binary", "contentMediaType": "image/png" }, { "contentMediaType": "image/jpeg" }] } },

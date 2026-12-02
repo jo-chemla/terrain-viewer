@@ -576,7 +576,6 @@ interface SettingsSectionsOpenState {
   mapBounds: boolean
   saveProject: boolean
   resources: boolean
-  geomorphometry: boolean
   desktopTileService: boolean
   tileService: boolean
 }
@@ -592,7 +591,6 @@ const settingsSectionsOpenAtom = atomWithStorage<SettingsSectionsOpenState>("set
   mapBounds: false,
   saveProject: false,
   resources: false,
-  geomorphometry: false,
   desktopTileService: true,
   tileService: true,
 }, undefined, { getOnInit: true })
@@ -606,7 +604,6 @@ export const isSettingsApiKeysOpenAtom = booleanField(settingsSectionsOpenAtom, 
 export const isSettingsMapBoundsOpenAtom = booleanField(settingsSectionsOpenAtom, "mapBounds")
 export const isSettingsSaveProjectOpenAtom = booleanField(settingsSectionsOpenAtom, "saveProject")
 export const isSettingsResourcesOpenAtom = booleanField(settingsSectionsOpenAtom, "resources")
-export const isSettingsGeomorphometryOpenAtom = booleanField(settingsSectionsOpenAtom, "geomorphometry")
 export const isSettingsWhatsNewOpenAtom = booleanField(settingsSectionsOpenAtom, "whatsNew")
 // Desktop app only (Settings > Desktop: local tile service).
 export const isSettingsDesktopTileServiceOpenAtom = booleanField(settingsSectionsOpenAtom, "desktopTileService")

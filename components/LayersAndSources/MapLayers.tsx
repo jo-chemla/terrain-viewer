@@ -336,14 +336,11 @@ ColorReliefLayer.displayName = "ColorReliefLayer"
 //
 // Reuses the same `color-relief` layer type as the hypsometric tint above, but
 // pointed at a DEM source whose "elevation" band actually encodes slope angle
-// in degrees rather than real elevation. PlanTopo's slope tile server (see
-// SLOPE_SOURCE_URL in MapSources.tsx) does this server-side: it fetches
-// Mapterhorn DEM tiles, computes the per-pixel slope, and re-packs the result
-// using the standard Mapbox terrain-rgb formula so any raster-dem consumer
-// (including maplibre's color-relief paint) can read it as if it were elevation.
-//
-// See the comment above SLOPE_SOURCE_URL for how this could instead be computed
-// entirely client-side via a custom protocol, without depending on PlanTopo.
+// in degrees rather than real elevation: lib/slope-protocol.ts computes the
+// per-pixel slope in the browser and re-packs it with the standard Mapbox
+// terrain-rgb formula, so any raster-dem consumer (including maplibre's
+// color-relief paint) can read it as if it were elevation (the idea of
+// PlanTopo's slope-server, see the comment above SlopeSource in MapSources.tsx).
 //
 // The color ramp/opacity/min-max-remap/invert are all just computeColorReliefPaint
 // (same function the hypsometric tint above uses) — a color-relief layer's paint

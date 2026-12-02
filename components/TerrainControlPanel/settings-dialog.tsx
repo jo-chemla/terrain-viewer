@@ -26,7 +26,7 @@ import {
   isSettingsAppearanceOpenAtom, isSettingsKeyboardShortcutsOpenAtom, isSettingsVisualizationModesOpenAtom,
   isSettingsStreamingOpenAtom, isSettingsStoragePersistenceOpenAtom, isSettingsBetaOpenAtom,
   isSettingsApiKeysOpenAtom, isSettingsMapBoundsOpenAtom,
-  isSettingsSaveProjectOpenAtom, isSettingsResourcesOpenAtom, isSettingsGeomorphometryOpenAtom,
+  isSettingsSaveProjectOpenAtom, isSettingsResourcesOpenAtom,
   isSettingsWhatsNewOpenAtom, lastSeenChangelogAtAtom, changelogViewAtom, changelogEntriesOpenAtom,
   isTourOpenAtom, isSettingsDesktopTileServiceOpenAtom, isSettingsTileServiceOpenAtom, tileUrlsBetaEnabledAtom,
 } from "@/lib/settings-atoms"
@@ -47,7 +47,6 @@ import { sortedThemes } from "@/lib/themes-config"
 import { stripFrontmatter } from "@/lib/shared-docs"
 import keyboardShortcutsRaw from "@/docs/content/docs/features/keyboard-shortcuts.mdx?raw"
 import resourcesMaplibreRaw from "@/docs/content/docs/resources/maplibre.mdx?raw"
-import resourcesGeomorphometryRaw from "@/docs/content/docs/resources/geomorphometry.mdx?raw"
 import creditsRaw from "@/docs/content/docs/resources/credits.mdx?raw"
 import { fallbackToOnline } from "@/lib/online-asset-fallback"
 import { GLIHT_DEFAULT_BASE } from "@/lib/gliht-kmz"
@@ -61,7 +60,6 @@ import { Tip } from "@/components/ui/tooltip"
 // (rendered as real Fumadocs pages there too) — see lib/shared-docs.ts.
 const KEYBOARD_SHORTCUTS_MARKDOWN = stripFrontmatter(keyboardShortcutsRaw)
 const RESOURCES_MAPLIBRE_MARKDOWN = stripFrontmatter(resourcesMaplibreRaw)
-const RESOURCES_GEOMORPHOMETRY_MARKDOWN = stripFrontmatter(resourcesGeomorphometryRaw)
 export const CREDITS_MARKDOWN = stripFrontmatter(creditsRaw)
 const VISUALIZATION_MODES_DESCRIPTION_MARKDOWN = stripFrontmatter(vizModesDescriptionRaw)
 
@@ -346,7 +344,6 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [isMapBoundsOpen, setIsMapBoundsOpen] = useAtom(isSettingsMapBoundsOpenAtom)
   const [isSaveProjectOpen, setIsSaveProjectOpen] = useAtom(isSettingsSaveProjectOpenAtom)
   const [isResourcesOpen, setIsResourcesOpen] = useAtom(isSettingsResourcesOpenAtom)
-  const [isGeomorphometryOpen, setIsGeomorphometryOpen] = useAtom(isSettingsGeomorphometryOpenAtom)
   // The desktop app's own section counts only where it renders, so on the
   // web a hidden section's stored state never flips the button's label.
   const [isDesktopTileServiceOpen, setIsDesktopTileServiceOpen] = useAtom(isSettingsDesktopTileServiceOpenAtom)
@@ -355,13 +352,13 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const settingsSectionOpenStates = [
     isWhatsNewOpen, isAppearanceOpen, isKeyboardShortcutsOpen, isVisualizationModesOpen, isStreamingOpen,
     isStoragePersistenceOpen, isBetaOpen, isTileServiceOpen,
-    isApiKeysOpen, isMapBoundsOpen, isSaveProjectOpen, isResourcesOpen, isGeomorphometryOpen,
+    isApiKeysOpen, isMapBoundsOpen, isSaveProjectOpen, isResourcesOpen,
     ...(isDesktopApp ? [isDesktopTileServiceOpen] : []),
   ]
   const settingsSectionSetters = [
     setIsWhatsNewOpen, setIsAppearanceOpen, setIsKeyboardShortcutsOpen, setIsVisualizationModesOpen, setIsStreamingOpen,
     setIsStoragePersistenceOpen, setIsBetaOpen, setIsTileServiceOpen,
-    setIsApiKeysOpen, setIsMapBoundsOpen, setIsSaveProjectOpen, setIsResourcesOpen, setIsGeomorphometryOpen,
+    setIsApiKeysOpen, setIsMapBoundsOpen, setIsSaveProjectOpen, setIsResourcesOpen,
     ...(isDesktopApp ? [setIsDesktopTileServiceOpen] : []),
   ]
   const allSettingsFolded = settingsSectionOpenStates.every((open) => !open)
@@ -1427,15 +1424,9 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
             </Button>
           </CollapsibleSection>
           <Separator />
-          <CollapsibleSection title="Resources: MapLibre GL Features" openAtom={isSettingsResourcesOpenAtom}>
+          <CollapsibleSection title="Resources: MapLibre, Libraries and References" openAtom={isSettingsResourcesOpenAtom}>
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={RESOURCE_LINKS_MARKDOWN_COMPONENTS}>
               {RESOURCES_MAPLIBRE_MARKDOWN}
-            </ReactMarkdown>
-          </CollapsibleSection>
-          <Separator />
-          <CollapsibleSection title="Resources: Topography, Geomorphometry, Hydrology Scientific Literature and Tools" openAtom={isSettingsGeomorphometryOpenAtom}>
-            <ReactMarkdown remarkPlugins={[remarkGfm]} components={RESOURCE_LINKS_MARKDOWN_COMPONENTS}>
-              {RESOURCES_GEOMORPHOMETRY_MARKDOWN}
             </ReactMarkdown>
           </CollapsibleSection>
 

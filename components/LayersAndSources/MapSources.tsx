@@ -677,26 +677,17 @@ export const OverlayBasemapSources = memo(({
 OverlayBasemapSources.displayName = "OverlayBasemapSources"
 
 // -------------------------
-// SlopeSource — PlanTopo slope-angle overlay, or a client-computed equivalent
+// SlopeSource — slope angle computed in the browser
 // -------------------------
 //
-// https://plantopo.com/map#c=12/44.97009/6.50524&l=default~slope-angle.overlay
-// PlanTopo runs a middleware "slope-server" in front of Mapterhorn's DEM: it
-// fetches DEM tiles, computes the per-pixel slope angle, and re-encodes the
-// result as a standard Mapbox terrain-rgb tile — so it can be consumed by any
-// raster-dem client exactly like an elevation source, which is what lets the
-// `color-relief` layer type (normally used for hypsometric elevation tinting,
-// see ColorReliefLayer above) be repointed at "slope degrees" instead of
-// "meters" for free, with zero maplibre-side special-casing.
-//
-// lib/slope-protocol.ts (`slope://`) implements the client-side equivalent
-// described in https://github.com/Iconem/terrain-viewer/issues/8: it fetches the
-// currently-active terrain source's own tiles (9 at a time, LRU-cached) and computes
-// slope in-browser via GDAL's Horn kernel, removing the PlanTopo dependency at the
-// cost of doing that work per-client instead of once, server-side, cached for everyone.
-const SLOPE_SOURCE_URL = "https://tile.plantopo.com/slope/{z}/{x}/{y}"
-
-export type SlopeSourceMode = "plantopo" | "client"
+// lib/slope-protocol.ts (`slope://`, https://github.com/Iconem/terrain-viewer/issues/8)
+// fetches the active terrain source's own tiles (9 at a time, LRU-cached), computes
+// the per-pixel slope angle with GDAL's Horn kernel and re-encodes it as a Mapbox
+// terrain-rgb tile, so the `color-relief` layer type (normally hypsometric tint,
+// see ColorReliefLayer above) reads "slope degrees" instead of "meters" with no
+// maplibre-side special-casing. The idea came from PlanTopo's slope-server
+// (https://github.com/dzfranklin/plantopo/issues/258); the app no longer reads its
+// tiles (the `slopeSourceMode=plantopo` URL option was removed 2026-12-02).
 
 // ─── Shared client-upstream resolution ─────────────────────────────────────────
 //
@@ -960,18 +951,16 @@ export const useClientDemUpstream = (
 }
 
 export const SlopeSource = memo(({
-    enabled, sourceMode, terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint,
+    enabled, terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint,
 }: {
     enabled: boolean
-    sourceMode: SlopeSourceMode
     terrainSource: TerrainSource | string
     customTerrainSources: CustomTerrainSource[]
     mapboxKey: string
     maptilerKey: string
     titilerEndpoint: string
 }) => {
-    const resolvedUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint)
-    const clientUpstream = sourceMode === "client" ? resolvedUpstream : null
+    const clientUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint)
 
     if (!enabled) return null
 
@@ -997,22 +986,13 @@ export const SlopeSource = memo(({
         )
     }
 
-    return (
-        <Source
-            id="slopeSource"
-            key="slope-plantopo"
-            type="raster-dem"
-            tiles={[SLOPE_SOURCE_URL]}
-            tileSize={256}
-            encoding="mapbox"
-        />
-    )
+    return null
 })
 SlopeSource.displayName = "SlopeSource"
 
 // ─── Aspect / TRI / Curvature sources ──────────────────────────────────────────
 //
-// Unlike slope, these have no PlanTopo-style server fallback — when the active
+// Like slope, these have no server fallback — when the active
 // terrain source has no supported client-upstream (see useClientDemUpstream above:
 // currently everything except wms-raw/stac/mosaicjson), this simply renders
 // nothing (see AspectOptionsSection/TriOptionsSection/CurvatureOptionsSection,

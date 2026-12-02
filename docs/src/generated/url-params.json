@@ -1499,19 +1499,6 @@
       "note": ""
     },
     {
-      "key": "slopeSourceMode",
-      "stateKey": "slopeSourceMode",
-      "type": "enum",
-      "items": null,
-      "enum": [
-        "plantopo",
-        "client"
-      ],
-      "default": "client",
-      "defaultSource": "\"client\"",
-      "note": ""
-    },
-    {
       "key": "slopeMinDegrees",
       "stateKey": "slopeMinDegrees",
       "type": "number",
@@ -4728,12 +4715,6 @@
       "key": "bookmarksViewMode",
       "default": "\"list\"",
       "note": "Sidebar bookmarks list presentation — \"list\" (default: the original tree of project rows with children indented beneath) or \"grid\" (flattened thumbnail tiles, a compact in-panel cousin of the gallery…"
-    },
-    {
-      "file": "lib/settings-atoms.ts",
-      "key": "bookmarksFoldsOpen",
-      "default": "{ featured: true, own: true, remote: true }",
-      "note": ""
     },
     {
       "file": "lib/settings-atoms.ts",

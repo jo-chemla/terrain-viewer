@@ -4,8 +4,7 @@ import { toTileImage, type TileImage } from "./tile-image"
 
 // Client-side slope-angle tile computation, registered as the `slope://` maplibre
 // custom protocol — a from-scratch equivalent of PlanTopo's server-side slope-server
-// (https://tile.plantopo.com/slope/{z}/{x}/{y}, see SLOPE_SOURCE_URL in MapSources.tsx),
-// computed entirely in the browser from whichever raster-dem terrain source is active.
+// (the app no longer reads its tiles), computed entirely in the browser from whichever raster-dem terrain source is active.
 // See https://github.com/Iconem/terrain-viewer/issues/8 and
 // https://github.com/dzfranklin/plantopo/issues/258 for the original design discussion.
 //

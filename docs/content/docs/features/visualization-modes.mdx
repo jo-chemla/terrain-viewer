@@ -202,11 +202,27 @@ Measurements, method and code: [Shadow Renderers, far field and curvature](/dev/
 
 ## Tells (Mound Candidate) Detection — Beta
 
-Computes a Difference-of-Gaussians of the LRM as the primary bump signal, keeps only its local maxima (non-maximum suppression scaled to the configured tell size), then vetoes candidates failing any of three shape filters (Blobness, Plan Curvature, Det-Hessian). Opt in via Settings or `?tellsBeta=true`.
+Computes a Difference-of-Gaussians of the LRM as the primary bump signal, keeps only its local maxima (non-maximum suppression scaled to the configured tell size), then vetoes candidates failing any of three shape filters (Blobness, Plan Curvature, Det-Hessian). Opt in under Settings > Beta (a link with `showTellsDetector=true` turns it on too).
 
 <Callout title="Known limitations" type="warn">
 COG-streamed sources fetch ancestor (low-pass) tiles with nearest-neighbor resampling only, which can introduce aliasing into the low-pass signal. Detection quality is also capped by the underlying DEM's real resolution — global ~30m tilesets (Copernicus GLO-30-derived) will miss or false-positive on the smaller end of typical Bronze/Iron-Age mound sizes (50–300m across, 3–20m tall). A finer-resolution source (LiDAR, a local high-res COG) improves results where available.
 </Callout>
+
+### Compared with megalith-lidar
+
+[megalith-lidar](https://glassontin.github.io/megalith-lidar#site=SK1990260747) ([code](https://github.com/GlassOnTin/megalith-lidar), AGPL-3.0) is a national survey of England for unrecorded prehistoric, Iron Age and Roman earthworks on the Environment Agency's 1 m lidar. Both start from the same signal and part ways after it:
+
+| | This app's mound candidates | megalith-lidar |
+|---|---|---|
+| Signal | One difference of two low-pass scales of the DEM (a Difference-of-Gaussians of the LRM) | Six channels: three differences of Gaussians (σ 4 m minus raw, 16 m minus 4 m for mounds of 8 to 45 m across, 64 m minus 16 m), gradient magnitude, Laplacian, and canopy height from the DSM |
+| Decision | Hand-written: local maxima of the DoG, merged within half the Tell Size, then three shape vetoes (blobness, plan curvature, det-Hessian) | Learned: three U-Nets (ResNet-34), one per period, trained on 20,003 scheduled-monument polygons, with five sets of negatives |
+| Thresholds | Set by the user in the panel, live | Calibrated: Platt scaling and thresholds at 1, 5 and 10 % false-positive rate, measured on held-out 20 km blocks (prehistoric: ROC-AUC 0.87, recall 38 % at 1 % FPR) |
+| Where | Any terrain source, anywhere, per tile in the browser, at the source's resolution | England only, 1 m, precomputed in batch, served as GeoJSON candidates with a diagnostic sheet each |
+| Output | Points (mound or pit), frozen as a snapshot or live | Candidates classed as rediscovered (NHLE, OSM), confounder or unidentified, with GPX, OsmAnd, JOSM and MapRoulette exports |
+
+What it suggests for ours: its monument-scale channel is our signal with a fixed 4 m and 16 m pair, so a second, larger DoG (16 m minus 64 m) would help with ring ditches and enclosures; DSM minus DTM as a veto would drop the false mounds that are hedges and tree clumps; and scoring against known monuments (Historic England's scheduled monuments, or the sites of the [heritage overlays](/features/vector-overlays#heritage-sites-and-monuments)) would give our thresholds a measured false-positive rate. Open the same place on England's 1 m lidar:
+
+<OpenInApp href="/?sourceA=custom-uk-ea-lidar-dtm1&lat=53.1437&lng=-1.7037&zoom=15&viewMode=2d&showTellsDetector=true">England 1 m lidar with mound candidates, at megalith-lidar's site SK 19902 60747</OpenInApp>
 
 ## Full Reference
 

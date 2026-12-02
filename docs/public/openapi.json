@@ -1900,20 +1900,6 @@
             }
           },
           {
-            "name": "slopeSourceMode",
-            "in": "query",
-            "required": false,
-            "description": "State.",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "plantopo",
-                "client"
-              ],
-              "default": "client"
-            }
-          },
-          {
             "name": "slopeMinDegrees",
             "in": "query",
             "required": false,
