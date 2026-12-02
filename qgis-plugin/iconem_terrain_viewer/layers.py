@@ -303,6 +303,19 @@ class LayerStack:
             self.prune()
         return ids
 
+    def remove_all_modes(self, keep=()):
+        """Every mode layer of the panel removed (all forms, every backend),
+        the keys in `keep` left (the basemap, re-pointed by its row). A
+        backend switch replaces the layers (0.12.9: the Python backend's
+        contour lines stayed beside the tile server's). Returns the ids."""
+        ids = [layer.id() for layer in self.project.mapLayers().values()
+               if layer.customProperty(PROP) and layer.customProperty(PROP) not in keep]
+        if ids:
+            self.removing.update(ids)
+            self.project.removeMapLayers(ids)
+        self.prune()
+        return ids
+
     def prune(self):
         """The live group's empty subgroups removed, deepest first, and the
         live group itself when nothing is left in it (a project with every

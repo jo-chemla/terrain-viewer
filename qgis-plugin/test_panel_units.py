@@ -508,6 +508,21 @@ check(str(pyb.raw_input_address(mrdem)).startswith("/vsicurl/https://canelevatio
 check(pyb.raw_input_address(next(s for s in cat["sources"] if s["id"] == "custom-nl-ahn-dtm")) is None
       and pyb.raw_input_address(next(s for s in cat["sources"] if s["id"] == "mapterhorn")) is None,
       "raw inputs: none for a WCS template or a pyramid")
+# 0.12.9: every raw service as a native QGIS layer (raw_input_layer).
+_src = {s["id"]: s for s in cat["sources"]}
+_ahn = pyb.raw_input_layer(_src["custom-nl-ahn-dtm"])
+_tin = pyb.raw_input_layer(_src["custom-it-tinitaly"])
+_ags = pyb.raw_input_layer(_src["custom-us-3dep"])
+check(_ahn == ("WCS:https://service.pdok.nl/rws/ahn/wcs/v1_0?version=1.0.0&coverage=dtm_05m", "gdal", True)
+      and _tin == ("WCS:https://tinitaly.pi.ingv.it/TINItaly_1_1/wcs?version=2.0.1&coverage=TINItaly_1_1__tinitaly_dem", "gdal", True),
+      f"raw inputs: a WCS 1.0 or 2.0 by GDAL's WCS driver ({_ahn}, {_tin})")
+check(_ags is not None and _ags[1] == "arcgismapserver" and _ags[2] is False
+      and "url='https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer'" in _ags[0],
+      f"raw inputs: an ArcGIS image service by QGIS's arcgismapserver provider ({_ags})")
+check(pyb.raw_input_layer(_src["custom-ca-nrcan-mrdem30"])[1:] == ("gdal", True) and pyb.raw_input_layer(_src["mapterhorn"]) is None,
+      "raw inputs: a COG still by /vsicurl/, none for a pyramid")
+check(all(pyb.raw_input_layer(s) is not None for s in cat["sources"] if s.get("type") in ("cog", "vrt", "wms-raw") and s.get("address")),
+      "raw inputs: every COG, VRT and raw service of the library opens natively")
 dock.set_source("custom-ign-lidarhd-dsm-wms-raw")
 check(dock.raw_btn.isEnabled(), "the raw input button: on for a raw WMS")
 dock.set_source("mapterhorn")
@@ -649,6 +664,8 @@ brow.check.setChecked(True)
 bm = dock.stack.find(BASEMAP_KEY)
 check(bm is not None and bm.name() == "ESRI World Imagery" and "World_Imagery" in bm.source() and "zmax=19" in bm.source()
       and not brow.more.isHidden(), "checked: the ESRI layer, the cog shown")
+check(brow.more.isChecked() and not brow.row.panel.isHidden() and not brow.source.isHidden(),
+      "0.12.9: the Basemap row's settings open by default (its source select shown once checked)")
 brow.source.setCurrentIndex(brow.source.findData("bing"))
 bm2 = dock.stack.find(BASEMAP_KEY)
 check(bm2 is not None and bm2.id() == bm.id() and bm2.name() == "Bing Aerial" and "virtualearth" in bm2.source() and "%7Bq%7D" in bm2.source(),
@@ -1115,6 +1132,7 @@ exec(open(os.path.join(here_dir, "panel_buildings_checks.py"), encoding="utf-8")
 exec(open(os.path.join(here_dir, "panel_setup_checks.py"), encoding="utf-8").read())  # 0.12.0: Freeze's parameters, a setup saved and loaded
 exec(open(os.path.join(here_dir, "panel_overlay_checks.py"), encoding="utf-8").read())  # 0.12.0: the app's Vector library as QGIS layers
 exec(open(os.path.join(here_dir, "panel_0128_checks.py"), encoding="utf-8").read())  # 0.12.8: source filter, nDSM select and Python, Vector library list, forms across backends
+exec(open(os.path.join(here_dir, "panel_0129_checks.py"), encoding="utf-8").read())  # 0.12.9: a backend switch replaces the layers, the canvas redrawn
 exec(open(os.path.join(here_dir, "panel_server_checks.py"), encoding="utf-8").read())  # 0.12.2: the Python backend's server stopped while tiles are answered
 exec(open(os.path.join(here_dir, "panel_teardown_checks.py"), encoding="utf-8").read())  # 2026-12-01: dock.cleanup() leaves nothing running
 

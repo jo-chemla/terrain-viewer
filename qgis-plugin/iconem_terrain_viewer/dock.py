@@ -810,6 +810,9 @@ class BasemapRow:
         self.row.form_layout.addRow("Source", self.source)
         self.fill()
         self.source.currentIndexChanged.connect(lambda _i: self.update())
+        # 0.12.9: its settings (the source select) open by default: the row
+        # ticked shows which basemap it draws, and the select to change it.
+        self.more.setChecked(True)
         self.row._sync()
 
     def fill(self):
@@ -1005,6 +1008,12 @@ class TerrainViewerDock(QDockWidget):
         self.overlay_list_timer.setSingleShot(True)
         self.overlay_list_timer.setInterval(0)
         self.overlay_list_timer.timeout.connect(self.refresh_overlay_list)
+        # 0.12.9: the canvas drawn again once the layer tree's bridge has set
+        # its layers (a mode unticked stayed drawn until the map moved).
+        self.repaint_timer = QTimer(self)
+        self.repaint_timer.setSingleShot(True)
+        self.repaint_timer.setInterval(0)
+        self.repaint_timer.timeout.connect(self._repaint_canvas)
         if canvas is not None:
             canvas.extentsChanged.connect(self.extent_changed)
         # Layers this panel removes itself; any other removal (by hand in the
@@ -1558,6 +1567,14 @@ class TerrainViewerDock(QDockWidget):
         if self.connected and self.connected != backend:
             self.connected = None
             self.status.setText("Not connected")
+        if previous is not None and previous != backend:
+            # 0.12.9: the layers of the backend before go now, every form of
+            # every mode (the Python backend's contour lines stayed, drawn,
+            # beside the tile server's); the boxes stay ticked, and the new
+            # backend adds its own layers once connected. The basemap is
+            # re-pointed by its row.
+            if self.stack.remove_all_modes(keep=(BASEMAP_KEY,)):
+                self.repaint()
         self.show_backend(backend)
         if hasattr(self, "source"):
             self.fill_sources()  # the greyed sources are the backend's
@@ -2225,14 +2242,21 @@ class TerrainViewerDock(QDockWidget):
         if not hasattr(self, "raw_btn"):
             return
         entry = self.source_entry()
-        ok = entry is not None and pyb.raw_input_address(entry) is not None
-        self.raw_btn.setEnabled(ok)
-        self.raw_btn.setToolTip(
-            f"Add {entry.get('name')}'s raw elevation to the project as a raster layer (in \"{self.RAW_ROOT}\"): "
-            "the very GDAL source the Python backend reads (/vsicurl/ for a COG or VRT, a GDAL WMS description for "
-            "a WMS), to see, identify or style the raw values. It goes under the modes, its grey stretched to "
-            "what the canvas shows" if ok else
-            "Add a library source's raw elevation as a QGIS layer: for COG, VRT and raw WMS sources")
+        raw = pyb.raw_input_layer(entry) if entry is not None else None
+        self.raw_btn.setEnabled(raw is not None)
+        if raw is not None and not raw[2]:
+            tip = (f"Add {entry.get('name')} to the project as a native ArcGIS image service layer (in \"{self.RAW_ROOT}\"): "
+                   "the server's own rendering, a picture (Identify gives colors, not heights; the backends read the "
+                   "heights themselves). It goes under the modes")
+        elif raw is not None:
+            tip = (f"Add {entry.get('name')}'s raw elevation to the project as a native raster layer (in \"{self.RAW_ROOT}\"): "
+                   "read by GDAL (/vsicurl/ for a COG or VRT, its WMS driver for a WMS, its WCS driver for a WCS), "
+                   "to see, identify or style the raw values. It goes under the modes, its grey stretched to "
+                   "what the canvas shows")
+        else:
+            tip = ("Add a library source's raw elevation as a native QGIS layer: for COG, VRT, WMS, WCS and ArcGIS "
+                   "image service sources")
+        self.raw_btn.setToolTip(tip)
 
     def add_raw_input(self):
         """The source picked (a library COG, VRT or raw WMS) as a raster
@@ -2243,21 +2267,27 @@ class TerrainViewerDock(QDockWidget):
         from qgis.core import QgsRasterLayer
         src = self.current_source()
         entry = self.source_entry(src)
-        address = pyb.raw_input_address(entry) if entry else None
-        if address is None:
-            self.warn(f"{src}: no raw elevation GDAL opens (COG, VRT and raw WMS sources only)")
+        candidates = pyb.raw_input_candidates(entry) if entry else []
+        if not candidates:
+            self.warn(f"{src}: no raw elevation QGIS opens (COG, VRT, WMS, WCS and ArcGIS image service sources only)")
             return None
         project = QgsProject.instance()
         for layer in project.mapLayers().values():
             if layer.customProperty(self.RAW_PROP) == src:
                 self.status.setText(f"{layer.name()} is in the project already")
                 return layer
-        layer = QgsRasterLayer(address, f"{entry.get('name', src)} (raw elevation)", "gdal")
+        layer = None
+        for address, provider, values in candidates:  # GDAL's WCS driver, then QGIS's wcs provider
+            name = f"{entry.get('name', src)} ({'raw elevation' if values else 'image service'})"
+            layer = QgsRasterLayer(address, name, provider)
+            if layer.isValid():
+                break
         if not layer.isValid():
-            self.warn(f"{entry.get('name', src)}: GDAL did not open its raw elevation ({layer.error().summary()})")
+            self.warn(f"{entry.get('name', src)}: QGIS did not open its raw elevation ({layer.error().summary()})")
             return None
         layer.setCustomProperty(self.RAW_PROP, src)
-        raw_stretch(layer)
+        if values:
+            raw_stretch(layer)
         self.keep_extent()
         group = self.raw_group()
         if group is None:
@@ -2266,8 +2296,8 @@ class TerrainViewerDock(QDockWidget):
         project.addMapLayer(layer, False)
         group.addLayer(layer)
         self.place_raw_group()
-        self.status.setText(f"{layer.name()} added to \"{self.RAW_ROOT}\", under the modes: the GDAL source the "
-                            "Python backend reads (the shaded modes multiply over it)")
+        self.status.setText(f"{layer.name()} added to \"{self.RAW_ROOT}\", under the modes, as a native "
+                            f"{'GDAL' if provider == 'gdal' else 'ArcGIS image service'} layer (the shaded modes multiply over it)")
         return layer
 
     def raw_group(self):
@@ -2566,6 +2596,27 @@ class TerrainViewerDock(QDockWidget):
         ids = [layer.id() for layer in self.stack.find_all(key)]
         self.removing.update(ids)
         self.stack.remove(key, prune=prune)
+        if ids:
+            self.repaint()
+
+    def repaint(self, layer=None):
+        """The canvas drawn again: now, and once more after the layer tree's
+        bridge has given the canvas its new layer list (a layer removed or
+        hidden stayed drawn from QGIS's render cache until the map moved)."""
+        if layer is not None:
+            try:
+                layer.triggerRepaint()
+            except RuntimeError:  # deleted
+                pass
+        if self.canvas is not None:
+            self.canvas.refresh()
+            timer = getattr(self, "repaint_timer", None)
+            if timer is not None:
+                timer.start()
+
+    def _repaint_canvas(self):
+        if self.canvas is not None:
+            self.canvas.refresh()
 
     def layers_removed(self, ids):
         """Layers about to leave the project: the panel's own removals are
@@ -2615,7 +2666,7 @@ class TerrainViewerDock(QDockWidget):
         # Nothing started after this: a prefetch or the view's lines begun
         # while QGIS quits leaves a thread working as it goes.
         for t in (self.health_timer, self.timer, self.light_timer, self.light_guard, self.prefetch_timer,
-                  self.vector_timer, self.sun_timer, self.overlay_list_timer):
+                  self.vector_timer, self.sun_timer, self.overlay_list_timer, self.repaint_timer):
             t.stop()
         self.pending.clear()
         # Nothing answers after this either (2026-12-01): a request still out
