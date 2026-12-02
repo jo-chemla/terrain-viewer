@@ -66,7 +66,6 @@ export interface VectorSharedStyle {
   mode: "flat" | "3d"
   colorBy: "auto" | "single" | "source" | "height"
 }
-export const VECTOR_SHARED_DEFAULT: VectorSharedStyle = { mode: "flat", colorBy: "auto" }
 
 /** Whether the entry has categories to color by (its `categories`, or the
  *  older `sourceField` with `sourceColors`). */

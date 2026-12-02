@@ -85,9 +85,6 @@ function init(): Gpu | null {
   return gpu
 }
 
-/** True when the jump flood can run here. */
-export function riverRemGpuAvailable(): boolean { return init() !== null }
-
 /** The label of the nearest seed for every cell, or null when the GPU cannot
  *  do it (no WebGL2, no float render targets, a grid larger than the largest
  *  texture, a lost context). `seeds` as burnCenterline gives them: a label

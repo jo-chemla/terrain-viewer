@@ -55,8 +55,6 @@ export function setRiverRemTrend(grid: TrendGrid | null): number {
   slot.revision++
   return slot.revision
 }
-export function getRiverRemTrend(): TrendGrid | null { return slot.grid }
-export function getRiverRemRevision(): number { return slot.revision }
 
 /** Tiles computed since `resetRiverRemTileStats`, the time they took, and the
  *  vertical step of the last rounded DEM tile met (0: none). */

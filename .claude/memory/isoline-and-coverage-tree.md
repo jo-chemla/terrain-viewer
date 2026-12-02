@@ -11,9 +11,9 @@ is the table: every derived protocol already writes its measure as a Terrarium
 scalar (slope as Terrain-RGB), so `derivedModeTemplate()` / `lightingTemplate()`
 from MapSources give the template and `ContoursLayer` takes a `dem` prop that
 bypasses its own source resolution (registry DEM source for custom schemes).
-`threshold://` wraps that template for "at a value" (two plateaus, 500/1500,
-interval 1000) and the same URL with `&fill=rrggbb&a=` gives the raster fill, so
-the fill and the line come from identical pixels. "Every interval" is the
+`threshold://` once wrapped that template for "at a value" (two plateaus,
+500/1500, interval 1000); it was removed on 2026-12-02 (unused since the
+second pass below), and `luma://` now lives alone in `lib/luma-protocol.ts`. "Every interval" is the
 engine on the measure template directly, with `interval × scale`.
 `scale` per measure: curvature ×100 (det-hessian ×10000, shape-index ×1), SVF
 ×100, blobness ×100, the rest ×1. Lighting tiles are RGBA overlays (Phong: black

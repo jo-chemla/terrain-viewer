@@ -108,15 +108,6 @@ function sourceKindOf(sourceA: string): ProvenanceSourceKind | null {
   return null
 }
 
-/** Gate for whether Source Info applies at all to the current Terrain Source —
- *  used by TerrainControlPanel to hide the whole section rather than rendering
- *  a disabled, "not available" state for every other source. Built-in AWS /
- *  Mapterhorn have a per-tile provenance lookup; every custom source has at
- *  least its own metadata card. */
-export function isProvenanceSource(sourceA: string): boolean {
-  return sourceKindOf(sourceA) !== null || (sourceA !== "aws" && sourceA !== "mapterhorn" && sourceA !== "mapbox" && sourceA !== "maptiler" && sourceA !== "esri" && !!sourceA)
-}
-
 const MOVE_DEBOUNCE_MS = 400
 
 // The basemap actually on screen, on whichever side(s) — dynamic (real per-

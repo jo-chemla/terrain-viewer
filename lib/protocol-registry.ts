@@ -50,11 +50,6 @@ export function customScheme(url: string): string | null {
   return BROWSER_SCHEMES.has(scheme) ? null : scheme
 }
 
-export function isRegisteredScheme(url: string): boolean {
-  const scheme = customScheme(url)
-  return scheme != null && handlers.has(scheme)
-}
-
 /** Runs the registered handler for a custom-scheme tile URL. */
 export async function dispatchTile(url: string, signal?: AbortSignal, type: RequestParameters["type"] = "image"): Promise<{ data: unknown }> {
   const scheme = customScheme(url)

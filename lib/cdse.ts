@@ -18,8 +18,6 @@
 // Browser at that place and date.
 import type { StacAsset, StacItem } from "./stac-crawl"
 
-export const CDSE_STAC_URL = "https://stac.dataspace.copernicus.eu/v1"
-
 const COPDEM_RE = /^s3:\/\/eodata\/auxdata\/CopDEM_COG\/copernicus-dem-(30|90)m\/([^/]+)\/([^/]+\.tif)$/i
 
 /** A keyless https copy of an otherwise unreadable asset, when one is known.

@@ -97,7 +97,7 @@ import { roughnessProtocol } from '@/lib/roughness-protocol'
 import { lrmProtocol } from '@/lib/lrm-protocol'
 import { riverRemProtocol } from '@/lib/river-rem-protocol'
 import { RiverRemLayers } from './RiverRem/RiverRemLayers'
-import { thresholdProtocol, lumaProtocol } from '@/lib/threshold-protocol'
+import { lumaProtocol } from '@/lib/luma-protocol'
 import { isobandProtocol } from '@/lib/isoband-protocol'
 import { unpaperProtocol } from '@/lib/unpaper-protocol'
 import { tileTransformProtocol } from '@/lib/tile-transform-protocol'
@@ -1924,7 +1924,6 @@ export function TerrainViewer() {
     registerProtocol('tpi', withTileResultCache(tpiProtocol))
     registerProtocol('lrm', withTileResultCache(lrmProtocol))
     registerProtocol('riverrem', withTileResultCache(riverRemProtocol))
-    registerProtocol('threshold', withTileResultCache(thresholdProtocol))
     registerProtocol('luma', withTileResultCache(lumaProtocol))
     registerProtocol('isoband', withTileResultCache(isobandProtocol))
     registerProtocol('unpaper', withTileResultCache(unpaperProtocol))

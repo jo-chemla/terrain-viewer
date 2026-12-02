@@ -9,7 +9,7 @@
 // dominance) are left out: minutes per view at the zooms a line needs.
 import type { ClientDemUpstream, DerivedModeParams, LightingParams } from "@/components/LayersAndSources/MapSources"
 import { derivedModeTemplate, lightingTemplate } from "@/components/LayersAndSources/MapSources"
-import { buildLumaProtocolUrl } from "./threshold-protocol"
+import { buildLumaProtocolUrl } from "./luma-protocol"
 
 export const ISOLINE_MEASURE_IDS = [
   "elevation", "slope", "aspect", "tri", "tpi", "roughness", "curvature", "shapeIndex",

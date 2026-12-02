@@ -32,4 +32,4 @@ of maplibre-contour's DemSource. HarelM's suggestion on maplibre-style-spec#1374
 - Fixed 2026-11-18: with the switch OFF, LRM contours were empty (a bitmap wrapped as PNG bytes); buildLrmDemSource now goes through buildRegistryDemSource.
 
 **Why:** custom-scheme contours (VRT, LERC, demdiff, LRM) were traced on the main thread.
-**How to apply:** if it proves stable in real use, it became the default on 2026-11-17 (the toggle stays as a fallback); once proven, delete buildRegistryDemSource/buildLrmDemSource and the toggle.
+**How to apply:** always on since 2026-11-18; buildRegistryDemSource/buildLrmDemSource and the toggle were deleted on 2026-12-02, so the worker is the only contour path besides the COG worker.

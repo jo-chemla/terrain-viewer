@@ -267,13 +267,6 @@ export function summarizeActiveVizModes(state: Record<string, unknown>): string 
   return active.length ? active.join(" + ") : "No viz modes"
 }
 
-/** YYYY-MM-DD, local time — used everywhere a bookmark's save date is shown. */
-export function formatBookmarkDate(ts: number): string {
-  const d = new Date(ts)
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
 export function exportBookmarksJson(bookmarks: Bookmark[]): string {
   return JSON.stringify(bookmarks, null, 2)
 }

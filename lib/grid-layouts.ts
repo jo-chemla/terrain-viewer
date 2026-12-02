@@ -225,20 +225,9 @@ export const GRID_LAYOUTS: Record<GridLayoutId, GridLayoutConfig> = {
   "4x2": { id: "4x2", cols: 4, rows: 2, grid: [["A", "B", "C", "D"], ["E", "F", "G", "H"]] },
 }
 
-export const GRID_LAYOUT_LABELS: Record<GridLayoutId, string> = {
-  "2x1": "2×1", "3x1": "3×1", "4x1": "4×1", "1x2": "1×2", "2x2": "2×2", "3x2": "3×2", "4x2": "4×2",
-}
-
 /** Row-major flattened list of every view active in a layout, e.g. "3x2" -> [A,B,C,D,E,F]. */
 export function activeViews(layout: GridLayoutId): ViewId[] {
   return GRID_LAYOUTS[layout].grid.flat()
-}
-
-/** The single primary/top-left view — the one every "only-render-once" control
- *  (Geocoder, Nav/Geolocate, Contours/Graticules, BackgroundLayer, Tells,
- *  Minimap, max-bounds/zoom-range resolution) keys off, same as today's "A". */
-export function primaryView(layout: GridLayoutId): ViewId {
-  return GRID_LAYOUTS[layout].grid[0][0]
 }
 
 /** The bottom-right-most view — where Scale/Attribution mount (the one

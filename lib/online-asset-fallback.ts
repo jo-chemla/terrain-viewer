@@ -18,17 +18,3 @@ export function fallbackToOnline(e: React.SyntheticEvent<HTMLImageElement>): voi
     img.src = ONLINE_SITE + path
   } catch { /* leave the broken picture */ }
 }
-
-/** The same for pictures rendered from HTML (the changelog): one listener
- *  on the container, since React only hears errors on its own elements. */
-export function attachOnlineFallback(container: HTMLElement | null): () => void {
-  if (!container || !isDesktop()) return () => {}
-  const onError = (ev: Event) => {
-    const img = ev.target as HTMLImageElement
-    if (!(img instanceof HTMLImageElement) || img.dataset.onlineRetry) return
-    img.dataset.onlineRetry = "1"
-    try { img.src = ONLINE_SITE + new URL(img.src, location.href).pathname.replace(/^\/app\//, "/") } catch { /* leave it */ }
-  }
-  container.addEventListener("error", onError, true)
-  return () => container.removeEventListener("error", onError, true)
-}

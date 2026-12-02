@@ -67,7 +67,6 @@ export const MAP_CTRL_EDGE_MARGIN_PX = 16
 export const splitRatioAtom = atomWithStorage<number>("splitRatio", 0.5)
 export const SPLIT_RATIO_MIN = 0.15
 export const SPLIT_RATIO_MAX = 0.85
-export const SPLIT_RESIZER_WIDTH_PX = 6
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
