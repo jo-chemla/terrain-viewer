@@ -1,0 +1,138 @@
+name: Mirror releases from Iconem
+
+# jo-chemla/terrain-viewer gets the same commits as Iconem/terrain-viewer
+# (`git push origin HEAD:main` reaches both) but none of its releases: the
+# slide decks are printed, and the screenshots and dataset files pushed, on
+# Iconem only. This copies those rolling releases across, asset by asset,
+# instead of rebuilding them here. Only an asset whose sha256 (or, without a
+# digest, size) differs from Iconem's is downloaded and uploaded, so a run
+# with nothing new costs a few API calls.
+#
+# When: on every push to main, after Iconem's Pages deploy for the same
+# commit has finished (the slide-decks job there is the only one that
+# rewrites a release on push; screenshots and dataset files are pushed by
+# hand before their commit, so they are already there). Plus every six
+# hours and on demand, which catches anything the push path missed: an
+# Iconem run cancelled by a newer push, a wait that timed out, a release
+# changed by hand, the monthly coverage rebuild of dataset-indexes.
+#
+# Links in the site and docs keep pointing at Iconem's releases, and the
+# pull scripts (scripts/docs-media.mjs, scripts/dataset-assets.mjs) keep
+# reading from Iconem: this is a backup copy, not a second source.
+# See docs/content/docs/dev/releases.mdx.
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      tags:
+        description: "Release tags to copy, space separated (default: the list in the workflow)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+# A newer push supersedes a run still waiting on Iconem.
+concurrency:
+  group: mirror-releases
+  cancel-in-progress: true
+
+env:
+  SOURCE_REPO: Iconem/terrain-viewer
+  TAGS: slide-decks docs-media dataset-indexes
+
+jobs:
+  mirror:
+    # Never on Iconem itself: it is the source.
+    if: github.repository == 'jo-chemla/terrain-viewer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DEST_REPO: ${{ github.repository }}
+    steps:
+      - name: Wait for Iconem's deploy of this commit
+        # Polls Iconem's Pages deploy run for the pushed commit (a public
+        # read) until it has completed, at most 40 minutes. A run cancelled by
+        # a newer push, or one that never shows up, ends the wait too; the
+        # copy then takes whatever Iconem holds, and the next push or the
+        # schedule picks up the rest.
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          api="repos/$SOURCE_REPO/actions/workflows/deploy-gh-page-on-push.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=1"
+          deadline=$(( $(date +%s) + 40 * 60 ))
+          seen=0
+          while (( $(date +%s) < deadline )); do
+            run=$(gh api "$api" -q '.workflow_runs[0] | select(.) | "\(.status) \(.conclusion // "") \(.html_url)"' || true)
+            if [[ -n "$run" ]]; then
+              seen=1
+              read -r status conclusion url <<<"$run"
+              echo "Iconem deploy: $status $conclusion $url"
+              [[ "$status" == completed ]] && exit 0
+            elif (( seen == 0 && $(date +%s) > deadline - 30 * 60 )); then
+              echo "No Iconem deploy run for $GITHUB_SHA after 10 minutes; copying now."
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "::warning::Iconem's deploy of $GITHUB_SHA did not finish within 40 minutes; copying what is there now."
+
+      - name: Copy the releases
+        shell: bash
+        env:
+          INPUT_TAGS: ${{ inputs.tags }}
+        run: |
+          set -euo pipefail
+          tags=${INPUT_TAGS:-$TAGS}
+          work=$(mktemp -d)
+          copied=0 skipped=0
+
+          for tag in $tags; do
+            echo "::group::$tag"
+            src=$(gh release view "$tag" -R "$SOURCE_REPO" --json name,body,isPrerelease,assets) || {
+              echo "::warning::$tag: no such release on $SOURCE_REPO, skipped"; echo "::endgroup::"; continue; }
+            name=$(jq -r .name <<<"$src")
+            body=$(jq -r '.body // ""' <<<"$src")
+            printf '%s\n' "$body" > "$work/notes.md"
+
+            if dst=$(gh release view "$tag" -R "$DEST_REPO" --json name,body,assets 2>/dev/null); then
+              if [[ "$(jq -r .name <<<"$dst")" != "$name" || "$(jq -r '.body // ""' <<<"$dst")" != "$body" ]]; then
+                gh release edit "$tag" -R "$DEST_REPO" --title "$name" --notes-file "$work/notes.md"
+              fi
+            else
+              # Not software: a pre-release, never the Latest badge.
+              gh release create "$tag" -R "$DEST_REPO" --prerelease --latest=false \
+                --title "$name" --notes-file "$work/notes.md"
+              dst='{"assets":[]}'
+            fi
+
+            # One asset at a time, deleted after upload: docs-media alone holds
+            # several GB of archives, more than is worth keeping on disk at once.
+            while IFS=$'\t' read -r asset size digest; do
+              have=$(jq -r --arg n "$asset" '.assets[] | select(.name == $n) | "\(.size)\t\(.digest // "")"' <<<"$dst")
+              if [[ -n "$have" ]]; then
+                IFS=$'\t' read -r hsize hdigest <<<"$have"
+                if [[ -n "$digest" && -n "$hdigest" ]]; then same=$([[ "$digest" == "$hdigest" ]] && echo 1 || echo 0)
+                else same=$([[ "$size" == "$hsize" ]] && echo 1 || echo 0); fi
+                if [[ "$same" == 1 ]]; then skipped=$((skipped + 1)); continue; fi
+              fi
+              echo "$tag/$asset: copying ($size bytes)"
+              mkdir -p "$work/dl"
+              gh release download "$tag" -R "$SOURCE_REPO" -p "$asset" -D "$work/dl" --clobber </dev/null
+              if [[ -n "$digest" ]]; then
+                echo "${digest#sha256:}  $work/dl/$asset" | sha256sum -c --quiet
+              fi
+              gh release upload "$tag" -R "$DEST_REPO" "$work/dl/$asset" --clobber </dev/null
+              rm -f "$work/dl/$asset"
+              copied=$((copied + 1))
+            done < <(jq -r '.assets[] | [.name, (.size | tostring), (.digest // "")] | @tsv' <<<"$src")
+            echo "::endgroup::"
+          done
+
+          echo "Copied $copied assets, $skipped already identical." | tee -a "$GITHUB_STEP_SUMMARY"

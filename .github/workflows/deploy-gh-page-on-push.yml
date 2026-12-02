@@ -161,7 +161,8 @@ jobs:
   # link to it). Created as a pre-release, without the Latest badge (that
   # belongs to desktop-latest), if it is missing. Iconem only: on the
   # jo-chemla mirror (same workflow, its own Pages site) this job is
-  # skipped. Its own job so the write permission stays out of the build.
+  # skipped (mirror-releases.yml copies this release there once this
+  # deploy is done). Its own job so the write permission stays out of the build.
   slide-decks-release:
     if: github.repository == 'Iconem/terrain-viewer'
     runs-on: ubuntu-latest
