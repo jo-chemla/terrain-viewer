@@ -194,10 +194,8 @@ export const sunShadowModeAtom = atom<"forward" | "reverse">("forward")
 // (georefImage, georefGcps in TerrainViewer's query state).
 export interface GeorefImage { url: string; width: number; height: number; name: string; fromDisk: boolean }
 export const georefImageAtom = atom<GeorefImage | null>(null)
-/** The view selected through its pill in a split layout (null: none). While
- *  one is selected, the raster and vector overlay toggles collapse to that
- *  view's single button (SourceGridToggle onlySide); the other per-view grids
- *  (visualization modes, basemaps, terrain) stay whole. */
+/** The view selected through its pill in a split layout (null: none). The
+ *  per-view button grids (overlays, modes, basemaps) always stay whole. */
 export const activeViewAtom = atom<ViewId | null>(null)
 export const georefActiveAtom = atom(false)
 /** The saved overlay being re-georeferenced, so Save updates it instead of adding another. */

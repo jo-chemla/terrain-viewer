@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { VIEW_IDS, type ViewId } from "@/lib/grid-layouts"
-import { activeViewAtom, byodVectorOverlaysOpenAtom, customVectorSourcesAtom, vectorLibraryIdsAtom, vectorLibraryOpenAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
+import { byodVectorOverlaysOpenAtom, customVectorSourcesAtom, vectorLibraryIdsAtom, vectorLibraryOpenAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { SourceCite, hasCitation } from "./source-cite"
 import { allVectorSources, drawsPoints, hasCategories, POINT_RADIUS_MAX, POINT_RADIUS_MIN, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, vectorZoomTarget, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
@@ -35,7 +35,6 @@ import { Tip } from "@/components/ui/tooltip"
 export const VectorOverlaysSection: React.FC<{ state: any; setState: (updates: any) => void; mapRef?: React.RefObject<MapRef | null> }> = ({ state, setState, mapRef }) => {
   const [open, setOpen] = useAtom(byodVectorOverlaysOpenAtom)
   const [styles, setStyles] = useAtom(vectorOverlayStylesAtom)
-  const activeView = useAtomValue(activeViewAtom)
   const [customs, setCustoms] = useAtom(customVectorSourcesAtom)
   const [adding, setAdding] = useState(false)
   const openLibrary = useSetAtom(vectorLibraryOpenAtom)
@@ -113,7 +112,6 @@ export const VectorOverlaysSection: React.FC<{ state: any; setState: (updates: a
                     isActive={(side: ViewId) => idsOf(side).includes(source.id)}
                     onSelect={(side: ViewId) => toggle(side, source.id)}
                     allowUnpress
-                    onlySide={activeView}
                   />
                 ) : (
                   <Checkbox checked={idsOf("A").includes(source.id)} onCheckedChange={() => toggle("A", source.id)} className="cursor-pointer shrink-0" />

@@ -482,25 +482,7 @@ export const SourceGridToggle: React.FC<{
   /** Radio behaviour by default (a basemap cannot be unselected, only
    *  replaced); overlays are a set, so their toggle also fires on unpress. */
   allowUnpress?: boolean
-  /** A selected view (activeViewAtom): the grid collapses to that view's
-   *  one button, so the overlay is switched for it alone. Passed by the
-   *  raster and vector overlay rows only. */
-  onlySide?: ViewId | null
-}> = ({ gridLayout, isActive, onSelect, disabled, allowUnpress, onlySide }) => onlySide ? (
-  // Dashed border: this is not the layout's grid but one view of it, while
-  // that view is selected (its pill on the map, or its handle on the
-  // historical timeline). Without the cue it read as the other views' buttons
-  // having gone missing.
-  <Tip content={`View ${onlySide} only: view ${onlySide} is selected (its pill on the map, or its handle on the timeline), so this acts on it alone. Press Esc, or click its pill again, to show every view's button.`}><Toggle
-    pressed={isActive(onlySide)}
-    onPressedChange={(pressed) => { if (pressed || allowUnpress) onSelect(onlySide) }}
-    disabled={disabled}
-    // 26 px: a one-row grid is 24 px of cells inside a 1 px border.
-    className="h-[26px] min-w-[26px] px-1.5 rounded-md border border-dashed border-foreground/40 text-[10px] leading-none cursor-pointer data-pressed:font-bold"
-  >
-    {onlySide}
-  </Toggle></Tip>
-) : (
+}> = ({ gridLayout, isActive, onSelect, disabled, allowUnpress }) => (
   <div className="flex flex-col border shrink-0 overflow-hidden rounded-md divide-y divide-border">
     {GRID_LAYOUTS[gridLayout].grid.map((row, rowIdx) => (
       <div key={rowIdx} className="flex divide-x divide-border">
@@ -647,8 +629,6 @@ export const CheckboxWithSlider: React.FC<{
    *  the view-grid toggle, one cell per map view. */
   perView?: { gridLayout: GridLayoutId; isActive: (side: ViewId) => boolean; onSelect: (side: ViewId) => void; onAll: () => void }
 }> = ({ id, label, checked, onCheckedChange, sliderValue = 0, onSliderChange = () => null, hideSlider = false, disabled = false, tooltip, gotoSection, perView }) => {
-  // No onlySide here: a selected view collapses the raster and vector overlay
-  // toggles only; the visualization modes keep the layout's whole grid.
   const sectionId = useContext(SectionIdContext)
   const fullId = `${sectionId}:${id}`
 
