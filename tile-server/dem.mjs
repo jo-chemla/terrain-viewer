@@ -204,6 +204,9 @@ let fetchTile = fetchTileBytes
  *  (direct-pool.mjs), so neighbouring tiles drawn by different workers
  *  fetch a source tile once. */
 export const setTileFetcher = (fn) => { fetchTile = fn }
+/** An HTTP tile's bytes through the same fetcher (in a worker: the
+ *  server's shared cache), for other readers of plain tiles (raster.mjs). */
+export const fetchSharedTile = (url) => fetchTile(url)
 
 /** One tile as elevations: `{ side, data: Float32Array }`, side being the
  *  source's tile size, or null when the tile does not exist. */

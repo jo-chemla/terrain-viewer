@@ -31,3 +31,9 @@ export { MATCAP_TEXTURES, DEFAULT_MATCAP_ID } from "../lib/matcap-textures"
 export { parseAsCustomRampStops, DEFAULT_SLOPE_CUSTOM_STOPS, DEFAULT_SHAPE_INDEX_CUSTOM_STOPS } from "../lib/color-ramps"
 export * from "./app-sources"
 export * from "./app-overlays"
+// The imagery retiler (raster.mjs): proj4 and the app's CRS lookup (a code
+// to a definition, the bundled EPSG registry), and its WMTS capabilities
+// reader.
+export { default as proj4 } from "proj4"
+export { resolveSrs } from "../lib/vrt-protocol"
+export { parseWmtsCapabilities, wmtsCapabilitiesUrl, crsCode } from "../lib/wmts-client"

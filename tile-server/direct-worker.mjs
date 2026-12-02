@@ -6,6 +6,7 @@
 import { parentPort } from "node:worker_threads"
 import { plan, draw, drawViewport, vectorTile, valueTile, quantizedMeshTile, warmUp } from "./direct.mjs"
 import { setTileFetcher } from "./dem.mjs"
+import { rasterTile } from "./raster.mjs"
 
 // The app's code is loaded as the worker starts, before its first tile.
 warmUp().catch(() => {})
@@ -43,6 +44,14 @@ globalThis.fetch = async (input, init = {}) => {
 parentPort.on("message", async ({ id, op, view, rest, keys, args, fid, status, bytes: fetched }) => {
   if (fid !== undefined) { const done = fetches.get(fid); fetches.delete(fid); done?.({ status, bytes: fetched ?? null }); return }
   try {
+    // One raster source retiled (raster.mjs): no view to plan; an empty
+    // answer is a tile with nothing.
+    if (op === "raster") {
+      const made = await rasterTile(args.source, args)
+      const bytes = made ? new Uint8Array(made.bytes) : new Uint8Array(0)
+      parentPort.postMessage({ id, bytes }, [bytes.buffer])
+      return
+    }
     const how = await plan(view, new URLSearchParams(rest), keys)
     if (how.engine !== "direct") throw Object.assign(new Error(`The direct engine cannot draw this: ${how.why}`), { status: 400 })
     const out = op === "tile" ? await draw(how, args)

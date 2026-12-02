@@ -56,15 +56,22 @@ class NodeOffscreenCanvas {
 
 // An XML DOMParser for the VRT reader (lib/vrt-protocol.ts parses the VRT's
 // index with it): elements, attributes and text, querySelector and
-// querySelectorAll by tag names (a comma list), getAttribute, textContent.
-// Enough for a VRT document; not a general DOM.
+// querySelectorAll by tag names (a comma list), getAttribute, textContent;
+// localName, children, documentElement and getElementsByTagName for a WMTS
+// capabilities document (lib/wmts-client.ts, raster.mjs). Not a general DOM.
 const ENTITIES = { lt: "<", gt: ">", amp: "&", quot: '"', apos: "'" }
 const unescapeXml = (t) => t.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITIES[e] ?? m)
 class XmlElement {
-  constructor(tagName, attributes) { this.tagName = tagName; this.attributes = attributes; this.children = [] }
+  constructor(tagName, attributes) { this.tagName = tagName; this.attributes = attributes; this.nodes = [] }
+  /** The name without its namespace prefix (`ows:Identifier` -> `Identifier`). */
+  get localName() { return this.tagName.replace(/^[^:]*:/, "") }
+  /** The child elements (text left out), as the DOM's `children`. */
+  get children() { return this.nodes.filter((c) => typeof c !== "string") }
+  get documentElement() { return this.children[0] ?? null }
   getAttribute(name) { return this.attributes[name] ?? null }
-  get textContent() { return this.children.map((c) => (typeof c === "string" ? c : c.textContent)).join("") }
-  *#descendants() { for (const c of this.children) if (typeof c !== "string") { yield c; yield* c.#descendants() } }
+  get textContent() { return this.nodes.map((c) => (typeof c === "string" ? c : c.textContent)).join("") }
+  *#descendants() { for (const c of this.nodes) if (typeof c !== "string") { yield c; yield* c.#descendants() } }
+  getElementsByTagName(name) { return [...this.#descendants()].filter((e) => name === "*" || e.tagName === name) }
   querySelectorAll(selector) {
     const tags = new Set(selector.split(",").map((t) => t.trim()))
     return [...this.#descendants()].filter((e) => tags.has(e.tagName))
@@ -81,14 +88,14 @@ class NodeDOMParser {
     const re = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|<!DOCTYPE[^>]*>|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g
     for (const m of xml.matchAll(re)) {
       const top = stack[stack.length - 1]
-      if (m[1] != null) top.children.push(m[1])
-      else if (m[6] != null) top.children.push(unescapeXml(m[6]))
+      if (m[1] != null) top.nodes.push(m[1])
+      else if (m[6] != null) top.nodes.push(unescapeXml(m[6]))
       else if (m[3] != null) {
         if (m[2]) { if (stack.length > 1) stack.pop(); continue }
         const attrs = {}
         for (const a of m[4].matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = unescapeXml(a[2] ?? a[3])
         const el = new XmlElement(m[3], attrs)
-        top.children.push(el)
+        top.nodes.push(el)
         if (!m[5]) stack.push(el)
       }
     }

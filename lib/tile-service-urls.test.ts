@@ -55,10 +55,31 @@ test("old maps: Allmaps tile server, a map's own XYZ, a COG for QGIS; per-view p
   assert.equal(rows[0].template, allmapsTileUrl(maps[0].source.url))
   assert.equal(rows[0].label, "View B overlay: Allmaps map (Allmaps tile server)")
   assert.equal(rows[1].template, maps[1].source.url)
-  assert.equal(rows[2].kind, "native")
-  assert.equal(rows[2].template, "/vsicurl/https://x/y.tif")
-  assert.equal(rows[2].qgis, "Raster layer (GDAL)")
-  assert.equal(rows[3].template, null)
+  // The COG: the service's tiles first, the native GDAL layer second.
+  assert.equal(rows[2].kind, "xyz")
+  assert.equal(rows[2].template, `${base}/raster-tiles/custom/{z}/{x}/{y}.png?url=${encodeURIComponent("https://x/y.tif")}&type=cog`)
+  assert.equal(rows[2].label, "A COG (tile service)")
+  assert.equal(rows[3].kind, "native")
+  assert.equal(rows[3].template, "/vsicurl/https://x/y.tif")
+  assert.equal(rows[3].qgis, "Raster layer (GDAL)")
+  assert.equal(rows[3].label, "A COG (QGIS native)")
+  assert.equal(rows[4].template, null)
+})
+
+test("imagery retiled by the service, then QGIS's own layer", () => {
+  const src: MapSourceRef[] = [
+    { kind: "raster", source: { id: "w", name: "A WMS", type: "wms", url: "https://h/wms?SERVICE=WMS&REQUEST=GetMap&LAYERS=a&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256" } },
+    { kind: "raster", source: { id: "t", name: "TMS", type: "tms", url: "https://h/{z}/{x}/{y}.png", scheme: "tms" } },
+    { kind: "raster", source: { id: "p", name: "Archive", type: "tms", url: "pmtiles://https://h/a.pmtiles/{z}/{x}/{y}" } },
+    { kind: "raster", source: { id: "i", name: "Picture", type: "image", url: "https://h/a.png" } },
+    { kind: "vector", source: { id: "v", name: "Vectors", type: "pmtiles", url: "https://h/v.pmtiles" } },
+  ]
+  const rows = tileServiceRows(base, { active: [], tiles: {} }, src)
+  assert.deepEqual(rows.map((r) => r.id), ["retiled-raster--w", "native-raster--w", "retiled-raster--t", "native-raster--t", "retiled-raster--p", "native-raster--p", "native-vector--v"])
+  assert.ok(rows[0].separatorBefore === undefined || rows[0].separatorBefore === false)
+  const q = new URL(rows[2].template!.replace(/\{(\w)\}/g, "0")).searchParams
+  assert.equal(q.get("type"), "tms"); assert.equal(q.get("scheme"), "tms"); assert.equal(q.get("url"), "https://h/{z}/{x}/{y}.png")
+  assert.match(rows[4].template!, /url=pmtiles%3A%2F%2Fhttps/)
 })
 
 test("QGIS native addresses by source type", () => {

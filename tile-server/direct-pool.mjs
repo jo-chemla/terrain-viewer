@@ -16,6 +16,7 @@ import os from "node:os"
 import { Worker } from "node:worker_threads"
 import { plan, draw, drawViewport, vectorTile, valueTile, quantizedMeshTile } from "./direct.mjs"
 import { fetchTileBytes } from "./dem.mjs"
+import { rasterTile } from "./raster.mjs"
 
 // Fetched tile bytes (compressed PNG or WebP, 50 to 500 kB), most recent
 // last, at most 128 MB (a 1026 px Float32 GetMap is 4 MB); a failed fetch is not kept.
@@ -105,6 +106,7 @@ export const startPool = () => {
 const start = startPool
 
 const inThread = async (op, { view, rest, keys }, args) => {
+  if (op === "raster") return (await rasterTile(args.source, args))?.bytes ?? Buffer.alloc(0)
   const how = await plan(view, rest, keys)
   if (op === "tile") return draw(how, args)
   if (op === "viewport") return drawViewport(how, args)
@@ -114,7 +116,8 @@ const inThread = async (op, { view, rest, keys }, args) => {
 }
 
 /** Draws in a worker: `op` is tile (draw), viewport (drawViewport),
- *  vector (vectorTile), values (valueTile: a mode's values, encoded) or mesh (quantizedMeshTile); `view`, `rest` (URLSearchParams) and `keys` as
+ *  vector (vectorTile), values (valueTile: a mode's values, encoded), mesh (quantizedMeshTile)
+ *  or raster (raster.mjs rasterTile: `args.source` retiled; empty bytes: nothing there); `view`, `rest` (URLSearchParams) and `keys` as
  *  given to plan(), `args` the drawing's. When `signal` aborts, the worker
  *  is ended and the promise fails with status 499. */
 export async function runDirect(op, input, args, signal) {

@@ -4,8 +4,9 @@
 // /view?url=... and answers the templates (tiles.terrain: the active modes
 // stacked; tiles.basemap: the imagery as the app draws it). From that answer
 // this file lists the terrain, the quantized mesh, the stack, one row per
-// active mode, the basemap, the old maps' own tile servers, and the
-// addresses QGIS opens itself (COG, VRT, WMS, WCS, PMTiles, ArcGIS...).
+// active mode, the basemap, the old maps' own tile servers, each raster
+// source retiled by the service (/raster-tiles), and the addresses QGIS
+// opens itself (COG, VRT, WMS, WCS, PMTiles, ArcGIS...).
 
 /** What the tile service's /view answers (tile-server/server.mjs). */
 export interface TileServiceView {
@@ -120,6 +121,23 @@ function editTemplate(template: string, edit: (q: URLSearchParams) => void, path
   return qs ? `${head}?${qs}` : head
 }
 
+/** The raster transports the tile service retiles itself (tile-server/
+ *  raster.mjs, /raster-tiles): COG (and VRT), WMS (with ArcGIS exports and
+ *  WCS), WMTS in any matrix set, XYZ / TMS (with PMTiles and the app's
+ *  epsg3395:// and epsg4326:// grids), TileJSON. */
+const RETILED = new Set(["cog", "wms", "wmts", "tms", "tilejson"])
+
+/** A raster source as the tile service's Web Mercator PNG tiles, or null
+ *  when the service cannot read it (a local file, a picture placed by its
+ *  corners, a IIIF map, one of the app's own schemes). */
+export function retiledTemplate(base: string, src: MapSourceRef["source"]): string | null {
+  const url = (src.url ?? "").trim()
+  if (!RETILED.has(src.type) || !/^((pmtiles|epsg3395|epsg4326):\/\/)?https?:\/\//.test(url)) return null
+  const q = new URLSearchParams({ url, type: src.type })
+  if (src.scheme === "tms") q.set("scheme", "tms")
+  return `${base.replace(/\/+$/, "")}/raster-tiles/custom/{z}/{x}/{y}.png?${q.toString()}`
+}
+
 /** The rows for an answer of /view, in this order: the terrain (its
  *  elevation, Terrarium-packed), the quantized mesh, all modes blended, a
  *  separator, each mode on its own, then the basemap and the sources on the
@@ -174,9 +192,18 @@ export function tileServiceRows(base: string, view: TileServiceView, sources: Ma
     } else if (isOld && s.type === "tms" && /\{z\}/.test(s.url) && /\{x\}/.test(s.url) && /\{-?y\}/.test(s.url)) {
       row = { id: `old-${key}`, label: `${name} (its own tiles)`, kind: "direct", template: s.url, note: s.scheme === "tms" ? "TMS rows (origin bottom left)" : "Not the tile service: the map's own address" }
     } else {
+      // The service's own tiles first (any XYZ client), the source's own
+      // address for QGIS second: a native QGIS layer is often better (its
+      // own resampling, the source's CRS, no service in between).
+      const retiled = ref.kind === "raster" ? retiledTemplate(root, s) : null
+      if (retiled) {
+        const tileRow: TileServiceRow = { id: `retiled-${key}`, label: `${name} (tile service)`, kind: "xyz", template: retiled, note: "The source retiled by the service as Web Mercator PNG (.jpg or .webp also), without the browser" }
+        if (needSeparator) { tileRow.separatorBefore = true; needSeparator = false }
+        rows.push(tileRow)
+      }
       const native = qgisNative(s, ref.kind)
-      if (native) row = { id: `native-${key}`, label: name, kind: "native", template: native.address, qgis: native.layer, ...(native.note ? { note: native.note } : {}) }
-      else if (isOld) row = { id: `old-${key}`, label: name, kind: "direct", template: null, note: "Not served as a template here; it is in the basemap row above when view A shows it" }
+      if (native) row = { id: `native-${key}`, label: retiled ? `${name} (QGIS native)` : name, kind: "native", template: native.address, qgis: native.layer, ...(native.note ? { note: native.note } : {}) }
+      else if (isOld && !retiled) row = { id: `old-${key}`, label: name, kind: "direct", template: null, note: "Not served as a template here; it is in the basemap row above when view A shows it" }
     }
     if (!row) continue
     if (needSeparator) { row.separatorBefore = true; needSeparator = false }
