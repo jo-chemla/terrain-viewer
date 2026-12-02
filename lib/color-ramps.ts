@@ -959,6 +959,74 @@ export const colorRampsClassic = {
     ],
     continuous: true,
   },
+  // Four ramps in the manner of Dan Coe's river images
+  // (https://dancoecarto.com/4k-rivers), picked by eye from them, river end
+  // first like the two above. Magma is matplotlib's, reversed (his fiery
+  // rivers; inverted, his dark-channel deltas on cream). Glacier is the Lena
+  // delta's white-to-navy, Lavender the Ivalo's pale blue on plum, Copper the
+  // Yukon Flats' cream-to-brown.
+  "rem-magma": {
+    name: "REM Magma (river light)",
+    colors: [
+      "interpolate", ["linear"], ["elevation"],
+      0, "#fcfdbf",
+      1, "#feca8d",
+      2, "#fd9668",
+      3, "#f1605d",
+      4, "#cd4071",
+      5, "#9e2f7f",
+      6, "#721f81",
+      7, "#440f76",
+      8, "#180f3d",
+      9, "#000004",
+    ],
+    continuous: true,
+  },
+  "rem-glacier": {
+    name: "REM Glacier (river light)",
+    colors: [
+      "interpolate", ["linear"], ["elevation"],
+      0, "#f4fbf8",
+      1, "#c4ece0",
+      2, "#7fd0c8",
+      3, "#3fa6bd",
+      4, "#2a78b0",
+      5, "#2350a0",
+      6, "#1f2f88",
+      7, "#1a206a",
+    ],
+    continuous: true,
+  },
+  "rem-lavender": {
+    name: "REM Lavender (river light)",
+    colors: [
+      "interpolate", ["linear"], ["elevation"],
+      0, "#f0f5ff",
+      1, "#c2d2f4",
+      2, "#94a6e2",
+      3, "#6f78c4",
+      4, "#56519c",
+      5, "#433172",
+      6, "#341c50",
+      7, "#220f32",
+    ],
+    continuous: true,
+  },
+  "rem-copper": {
+    name: "REM Copper (river light)",
+    colors: [
+      "interpolate", ["linear"], ["elevation"],
+      0, "#fff8dc",
+      1, "#f8dc9a",
+      2, "#eeb062",
+      3, "#d6823a",
+      4, "#ac5826",
+      5, "#7a381a",
+      6, "#4a200f",
+      7, "#220e06",
+    ],
+    continuous: true,
+  },
   // Roughness (meters, max-min elevation in a 3x3 neighborhood) from
   // lib/roughness-protocol.ts. Flat ground (0) is fully transparent rather than
   // opaque white, matching tri-default, since it's the same "unrugged ground

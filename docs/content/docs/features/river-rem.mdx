@@ -54,6 +54,8 @@ The same reach from IGN's LiDAR HD terrain (0.5 m, read as raw floats from the n
 
 <OpenInApp href="/?appMode=rem&viewMode=2d&lat=-5.6075&lng=-63.92&zoom=10.11&remRiver=named&remRiverName=Rio+Purus&remMax=45&remStretch=linear&showHillshade=false">Open the Rio Purus</OpenInApp>
 
+**After Dan Coe: the Lena delta and the Ivalo River.** Two Featured bookmarks follow his [Lena River Delta](https://dancoecarto.com/lena-river-delta) (the eastern delta's channels in white on blue, *REM Glacier*, every waterway in view, 0 to 8 m) and his [Ivalo River](https://dancoecarto.com/ivalo-river-geomorphology) (the Ivalojoki's meanders in pale blue on plum, *REM Lavender*, over the hillshade). Fourteen more of his rivers, each beside a link to the same place here, are on [REMs after Dan Coe](/features/rems-after-dan-coe).
+
 ## How to use it
 
 Click the sidebar's title and choose **River REM**, or open a link with `appMode=rem`. The sidebar keeps General Settings, the terrain source and the tools, and gets a **River REM** group of three panels in place of the Options group: **River Centerline**, **Detrending** (folded until wanted: its defaults rarely need a hand) and **REM Symbology**. The sidebar's fold all / expand all button moves them with the other sections.
@@ -112,7 +114,7 @@ The panel shows what the last trend cost ("1536 x 1373 cells of 64 m from 1000 h
 ### REM Symbology
 
 - **Show: REM / Elevation.** *Elevation* draws the terrain source's own heights with the same ramp, stretch and opacity, and its own range: by default it **follows the heights in view** (their 2nd to 98th percentile), or set the two bounds by hand. The river's trend is kept, so switching back to the REM is instant; and the Elevation display needs no river at all, so it draws while the centerline is still being looked for.
-- **Color ramp** over a range of heights above the river (0 to 10 m by default), with a **stretch**: **Log** is RiverREM's, most of the ramp spent in the first metres above the water; **Power** with its gamma; **Linear**. The default ramp, *REM Mako*, is RiverREM's look (seaborn's mako reversed: the river pale, high ground dark); *REM Blues* and every other ramp of the app are in the list, with **Invert ramp**.
+- **Color ramp** over a range of heights above the river (0 to 10 m by default), with a **stretch**: **Log** is RiverREM's, most of the ramp spent in the first metres above the water; **Power** with its gamma; **Linear**. The default ramp, *REM Mako*, is RiverREM's look (seaborn's mako reversed: the river pale, high ground dark); *REM Blues*, four ramps picked from Dan Coe's river images (*REM Magma*, *REM Glacier*, *REM Lavender*, *REM Copper*, see [REMs after Dan Coe](/features/rems-after-dan-coe)) and every other ramp of the app are in the list, with **Invert ramp**.
 - **Contours above the river**: lines of equal height above the river (of equal elevation in the Elevation display), every 1 m by default, every fifth bold and labeled. They are traced by the app's [contour engine](/features/visualization-modes) from the REM tiles themselves, so they follow the detrended surface: a terrace edge is one line, where a contour of elevation would cross it obliquely. White unless a color is set in the Contours section. They are drawn in 3D and on every view of a split.
 - **Height detail**: how much deeper than the screen needs the terrain is read (see *Banding* below).
 - **Opacity** lets a basemap show through, and **Hillshade on top** shades the result with the app's hillshade.
