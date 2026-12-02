@@ -8,8 +8,9 @@ between, each with its attribution and its opacity.
 | tms / xyz template ({z}/{x}/{y}, {-y}, {quadkey}; scheme "tms") | XYZ tiles (the wms provider's type=xyz) |
 | wmts GetTile template on the Web Mercator grid (or a tms entry the app draws as XYZ) | XYZ tiles, its TileMatrix/TileRow/TileCol as z/y/x |
 | wmts in another matrix set | GDAL's WMTS driver on the capabilities (the LAYER and TILEMATRIXSET of the address) |
-| wms GetMap template | A WMS layer (the wms provider: its layers, styles, format and CRS) |
-| ArcGIS MapServer/export, ImageServer/exportImage | The arcgismapserver provider on the service |
+| wms GetMap template | A WMS layer (the wms provider: its layers, styles, format and CRS; GetMap sent to the template's host, not the one the capabilities advertise) |
+| ArcGIS MapServer/export | The arcgismapserver provider on the service |
+| ArcGIS ImageServer/exportImage | GDAL's WMS driver, ArcGIS mini-driver (AGS), on the template's own exportImage: its renderingRule, mosaicRule, noData kept |
 | cog, vrt | GDAL over /vsicurl/ |
 | pmtiles (raster) | XYZ tiles of the tile service when one is connected, else of the plugin's own 127.0.0.1 server (GDAL's PMTiles driver reads vector archives only) |
 | tilejson | XYZ tiles of the address it names (one request when added) |
@@ -103,11 +104,54 @@ def wms_uri(url):
         crs = "EPSG:4326"
     extra = [(k, v) for lk, (k, v) in q.items() if lk not in WMS_KEYS and "{" not in v]
     service = base + ("?" + urllib.parse.urlencode(extra) if extra else "")
-    parts = [("contextualWMSLegend", "0"), ("crs", crs), ("dpiMode", "7"), ("format", get("format") or "image/png")]
+    # IgnoreGetMapUrl: GetMap goes to the template's own address. A server
+    # may advertise another host in its capabilities that the app never
+    # asks: Lantmäteriet's minkarta.lantmateriet.se names
+    # maps.lantmateriet.se/hojdmodell/wms/v1.1/, which answers 401 without
+    # an account, so QGIS drew nothing (2026-12-02).
+    parts = [("IgnoreGetFeatureInfoUrl", "1"), ("IgnoreGetMapUrl", "1"), ("contextualWMSLegend", "0"), ("crs", crs), ("dpiMode", "7"),
+             ("format", get("format") or "image/png")]
     parts += [("layers", name) for name in layers]
     parts += [("styles", styles[i] if i < len(styles) else "") for i in range(len(layers))]
     parts += [("url", service)]
     return encode(parts)
+
+
+AGS_DROPPED = {"bbox", "bboxsr", "imagesr", "size", "format", "transparent", "f", "layers", "dpi"}
+
+
+def _xml(text):
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def ags_xml(url, zmax=22):
+    """An ArcGIS ImageServer/exportImage template as a GDAL WMS dataset
+    (the AGS mini-driver): the template's own parameters but the box,
+    size, CRS and format, which the driver adds per block (imageSR and
+    bboxSR 3857, 256 px blocks, the Web Mercator world at the entry's
+    deepest zoom, GDAL's overviews above). The arcgismapserver provider
+    reads an ImageServer's tile cache instead (an elevation service's
+    cache is LERC elevation, "Returned image is flawed") and drops a
+    renderingRule, so a hillshade function never applied (2026-12-02)."""
+    base, q = _query(url)
+    fmt = q.get("format", ("", "png"))[1] or "png"
+    transparent = q.get("transparent", ("", "true"))[1] or "true"
+    layers = q.get("layers", ("", ""))[1]
+    # A renderingRule is JSON (braces); only a template's placeholders go.
+    keep = [(k, v) for lk, (k, v) in q.items() if lk not in AGS_DROPPED and not re.fullmatch(r"\{[\w-]+\}", v)]
+    server = base + "?" + urllib.parse.urlencode(keep, quote_via=urllib.parse.quote)
+    size = 256 * 2 ** max(0, min(22, int(zmax)))
+    w = 20037508.342789244
+    return ("<GDAL_WMS>"
+            f'<Service name="AGS"><ServerUrl>{_xml(server)}</ServerUrl><BBoxOrder>xyXY</BBoxOrder><SRS>3857</SRS><CRS>EPSG:3857</CRS>'
+            f"<ImageFormat>{_xml(fmt)}</ImageFormat><Transparent>{_xml(transparent)}</Transparent>"
+            + (f"<Layers>{_xml(layers)}</Layers>" if layers else "") + "</Service>"
+            f"<DataWindow><UpperLeftX>{-w}</UpperLeftX><UpperLeftY>{w}</UpperLeftY><LowerRightX>{w}</LowerRightX><LowerRightY>{-w}</LowerRightY>"
+            f"<SizeX>{size}</SizeX><SizeY>{size}</SizeY></DataWindow>"
+            "<Projection>EPSG:3857</Projection><BandsCount>4</BandsCount><BlockSizeX>256</BlockSizeX><BlockSizeY>256</BlockSizeY>"
+            f"<MaxConnections>4</MaxConnections><Timeout>30</Timeout><UserAgent>{USER_AGENT}</UserAgent>"
+            "<ZeroBlockHttpCodes>204,404</ZeroBlockHttpCodes><ZeroBlockOnServerException>true</ZeroBlockOnServerException>"
+            "</GDAL_WMS>")
 
 
 def encode(parts):
@@ -182,8 +226,10 @@ def plan(entry, service=None, fetch=_get):
         return {"provider": "wms", "uri": xyz_uri(xyz_template(tiles, tj.get("scheme")), tj.get("minzoom", zmin), tj.get("maxzoom", zmax)),
                 "name": name, "how": "XYZ (TileJSON)"}
     arc = re.search(r"^(.*?/(MapServer|ImageServer))/(export|exportImage)\b", url, re.I)
+    if arc and arc.group(2).lower() == "imageserver":
+        return {"provider": "gdal", "uri": ags_xml(url, zmax), "name": name, "how": "ArcGIS (GDAL AGS)"}
     if arc:
-        fmt = "PNG32" if arc.group(2).lower() == "mapserver" else "png"
+        fmt = "PNG32"
         # The layer the export names (layers=show:1), else all of them.
         shown = re.search(r"[?&]layers=show:(\d+)", url, re.I)
         lyr = shown.group(1) if shown else ""
