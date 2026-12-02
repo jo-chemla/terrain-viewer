@@ -5,14 +5,16 @@
 // map (Open Landmarks, Overture, Protomaps), not a shading of the terrain
 // like the Lighting Effects. Every setting is in the URL.
 import type React from "react"
-import { useAtom, useAtomValue } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { ChevronDown, Landmark } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { Tip } from "@/components/ui/tooltip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { byodLandmarksOpenAtom, landmarkModelsAtom, protomapsKeyAtom } from "@/lib/settings-atoms"
+import { byodLandmarksOpenAtom, customVectorSourcesAtom, landmarkModelsAtom, landmarksOtherBuildingsAtom, osmBuildings3dAtom, protomapsKeyAtom } from "@/lib/settings-atoms"
+import { findVectorSource } from "@/lib/vector-sources"
+import { VIEW_IDS } from "@/lib/grid-layouts"
 import { LANDMARKS_MIN_ZOOM } from "@/components/LayersAndSources/LandmarksLayers"
 import { GroupHeading, PasswordInput, SliderControl } from "./controls-components"
 
@@ -25,6 +27,47 @@ const SEASONS = {
   winter: "Winter",
 } as const
 const THEMES = { day: "Day", dawn: "Dawn", dusk: "Dusk", night: "Night" } as const
+
+/** A 3D buildings layer drawn under the Landmarks roofs, with the way to turn it off. */
+type OtherBuildings = { key: string; name: string; off?: () => void }
+
+/** The other 3D buildings of every view, by what draws them: a vector overlay (its source is
+ *  vector-overlay-<id>, a companion part ends in --<n>), OSM 3D buildings (ofm-liberty-), or
+ *  any other extrusion layer, named by its id and with no switch. */
+function useOtherBuildings(state: any, setState: (updates: any) => void): OtherBuildings[] {
+  const perView = useAtomValue(landmarksOtherBuildingsAtom)
+  const customs = useAtomValue(customVectorSourcesAtom)
+  const setOsm3d = useSetAtom(osmBuildings3dAtom)
+  const out = new Map<string, OtherBuildings>()
+  for (const { layer, source } of Object.values(perView).flat()) {
+    const overlay = /^vector-overlay-(.+?)(--\d+)?$/.exec(source)?.[1]
+      ?? (layer.startsWith("vector-overlay-") ? findOverlayByLayer(layer, state) : undefined)
+    if (overlay) {
+      const removeIt = () => {
+        const updates: Record<string, string[]> = {}
+        for (const v of VIEW_IDS) {
+          const field = v === "A" ? "vectorOverlayIds" : `vectorOverlayIds${v}`
+          const ids: string[] = state[field] ?? []
+          if (ids.includes(overlay)) updates[field] = ids.filter((x) => x !== overlay)
+        }
+        setState(updates)
+      }
+      out.set(`overlay:${overlay}`, { key: `overlay:${overlay}`, name: findVectorSource(overlay, customs)?.name ?? overlay, off: removeIt })
+    } else if (layer.startsWith("ofm-liberty-")) {
+      out.set("osm", { key: "osm", name: "OSM 3D buildings", off: () => setOsm3d(false) })
+    } else {
+      out.set(layer, { key: layer, name: layer })
+    }
+  }
+  return [...out.values()]
+}
+
+/** The switched-on overlay whose layer ids start with vector-overlay-<id>- (a style overlay
+ *  names its own sources). */
+function findOverlayByLayer(layer: string, state: any): string | undefined {
+  const ids = new Set<string>(VIEW_IDS.flatMap((v) => (state[v === "A" ? "vectorOverlayIds" : `vectorOverlayIds${v}`] ?? []) as string[]))
+  return [...ids].sort((a, b) => b.length - a.length).find((id) => layer.startsWith(`vector-overlay-${id}-`))
+}
 
 const Row: React.FC<{ id: string; label: string; tip: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }> = ({ id, label, tip, checked, disabled, onChange }) => (
   <div className="flex items-center justify-between gap-2 min-w-0">
@@ -40,6 +83,7 @@ export const LandmarksSection: React.FC<{ state: any; setState: (updates: any) =
   const on = !!state.showLandmarks
   // One list for every view: the same model shown in two views is listed once.
   const models = [...new Map(Object.values(perView).flat().map((m) => [m.id, m])).values()]
+  const others = useOtherBuildings(state, setState)
 
   return (
     <div className="space-y-2 pt-2 mt-2 border-t">
@@ -59,6 +103,12 @@ export const LandmarksSection: React.FC<{ state: any; setState: (updates: any) =
             tip="Open Landmarks: about 90 hand-made 3D models of landmarks, mostly in Paris, San Francisco and London, shown from zoom 15. Each hides the Overture walls under it." />
           <Row id="landmarks-roofs" label="Roofs (Overture buildings)" checked={state.landmarksRoofs} onChange={(v) => setState({ landmarksRoofs: v })}
             tip="Overture's buildings extruded by their height, with their roof shape (gabled, hipped, dome …) and roof color where Overture has one. From zoom 15; heavy tiles in dense cities." />
+          {state.landmarksRoofs && others.map((o) => (
+            <p key={o.key} className="text-[11px] text-amber-700 dark:text-amber-400 break-words pl-1">
+              {o.name} is also on: buildings are drawn twice.
+              {o.off && <>{" "}<button type="button" className="underline cursor-pointer" onClick={o.off}>Turn it off</button></>}
+            </p>
+          ))}
           <Row id="landmarks-facades" label="Facade colors" checked={state.landmarksFacades} disabled={!state.landmarksRoofs} onChange={(v) => setState({ landmarksFacades: v })}
             tip="Paint the walls in Overture's facade color or material, toned down. Needs Roofs." />
           <Row id="landmarks-trees" label="Trees" checked={state.landmarksTrees} onChange={(v) => setState({ landmarksTrees: v })}

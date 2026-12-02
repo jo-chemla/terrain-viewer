@@ -7,20 +7,31 @@
 //     building parts) with the library's RoofsLayer on top: gabled, hipped, dome … roofs
 //     and roof colors from Overture's attributes, facade colors on the walls if asked.
 //   - Trees: instanced trees from a Protomaps-schema tileset (mapped trees, then trees
-//     scattered in parks and woods), with a season. Needs a Protomaps API key.
+//     scattered in parks and woods), with a season. Needs a Protomaps API key. The
+//     library's wind sway is turned off: it redraws the whole map 30 times a second
+//     while trees are in view, even when nothing moves.
 // Weather, fire, power lines, street furniture, fog and water are left out.
 //
 // The library and three.js (about 700 kB minified together) are imported on first use only:
 // nothing of them is in the main bundle. Each map (view) gets its own three.js renderer on
 // MapLibre's context; layers sit under the vector overlays' slot. Terrain is supported by
 // the library (models, roofs and trees are placed on the terrain surface).
+//
+// Turned off, everything goes: removing the custom layers runs the library's onRemove
+// (map listeners off, timers cleared, geometries, materials and textures disposed) and the
+// last one disposes the view's three.js renderer (its canvas listeners too). MapLibre then
+// draws only on its own demand again. Turned on but idle, nothing repaints: the models and
+// roofs ask for frames only while fading in, the trees only while rising or changing season.
+//
+// Other 3D buildings drawn on the same map (a vector overlay in 3D, OSM 3D buildings) are
+// listed in landmarksOtherBuildingsAtom so the sidebar can say the buildings are drawn twice.
 import { memo, useEffect, useId, useRef, useState } from "react"
 import { useAtomValue, useSetAtom } from "jotai"
 import { useMap } from "react-map-gl/maplibre"
 import type { Map as MlMap, CustomLayerInterface } from "maplibre-gl"
 import type { TreesLayer as TreesLayerType } from "maplibre-landmarks"
 import { LAYER_SLOTS } from "./MapLayers"
-import { landmarkModelsAtom, protomapsKeyAtom } from "@/lib/settings-atoms"
+import { landmarkModelsAtom, landmarksOtherBuildingsAtom, protomapsKeyAtom } from "@/lib/settings-atoms"
 import { findVectorSource, resolveVectorUrl, vectorSourceSpec } from "@/lib/vector-sources"
 
 type LandmarksLib = typeof import("maplibre-landmarks")
@@ -46,6 +57,19 @@ const TREE_SOURCE = "landmarks-protomaps"
 const TREE_KEEP = "landmarks-protomaps-keep"
 const TREES = "landmarks-trees"
 const WALL_COLOR = "#d9d4ce"
+const OWN_LAYERS = new Set([WALLS, WALL_PARTS, ROOFS, MODELS, TREE_KEEP, TREES])
+
+/** The visible fill-extrusion layers of the map that are not the Landmarks' own walls. */
+export function otherExtrusions(map: MlMap): { layer: string; source: string }[] {
+  const out: { layer: string; source: string }[] = []
+  for (const id of map.getLayersOrder()) {
+    if (OWN_LAYERS.has(id)) continue
+    const layer = map.getLayer(id)
+    if (layer?.type !== "fill-extrusion" || layer.visibility === "none") continue
+    out.push({ layer: id, source: typeof layer.source === "string" ? layer.source : "" })
+  }
+  return out
+}
 
 /** The library's season for a setting: the light's day of year at the map's latitude for "sun". */
 function treeSeason(lib: LandmarksLib, season: LandmarksSeason, dayOfYear: number, lat: number): import("maplibre-landmarks").TreeSeason {
@@ -70,6 +94,7 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, facades, trees, s
   const { current: mapRef } = useMap()
   const protomapsKey = useAtomValue(protomapsKeyAtom)
   const setModels = useSetAtom(landmarkModelsAtom)
+  const setOthers = useSetAtom(landmarksOtherBuildingsAtom)
   const viewKey = useId()
   const [lib, setLib] = useState<LandmarksLib | null>(null)
   const treesRef = useRef<TreesLayerType | null>(null)
@@ -141,6 +166,8 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, facades, trees, s
             const { season: s, dayOfYear: d, treeDensity: density } = live.current
             const layer = new lib.TreesLayer({
               id: TREES, source: TREE_SOURCE, density,
+              // No sway: it would redraw the whole map 30 times a second while trees are in view.
+              wind: { strength: 0 },
               season: treeSeason(lib, s, d, map.getCenter().lat),
               onError: (err) => console.warn("[landmarks] trees", err),
             })
@@ -165,13 +192,41 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, facades, trees, s
       cancelled = true
       map.off("styledata", ensure)
       treesRef.current = null
-      if (!map.style) return
-      // Custom layers first: removing them restores the walls' paint they wrapped.
-      for (const id of [TREES, MODELS, ROOFS, TREE_KEEP, WALL_PARTS, WALLS]) if (map.getLayer(id)) map.removeLayer(id)
-      for (const id of [TREE_SOURCE, ROOF_SOURCE]) if (map.getSource(id)) map.removeSource(id)
+      if (map.style) {
+        try {
+          // Custom layers first: removing them restores the walls' paint they wrapped, and the
+          // last one disposes the three.js renderer.
+          for (const id of [TREES, MODELS, ROOFS, TREE_KEEP, WALL_PARTS, WALLS]) if (map.getLayer(id)) map.removeLayer(id)
+          for (const id of [TREE_SOURCE, ROOF_SOURCE]) if (map.getSource(id)) map.removeSource(id)
+        } catch { /* the map is being torn down */ }
+      }
       setModels((all) => { const { [viewKey]: _gone, ...rest } = all; return rest })
     }
   }, [enabled, mapRef, lib, models, roofs, facades, wantTrees, protomapsKey, setModels, viewKey])
+
+  // Other 3D buildings under the roofs: read after each style change and when the map settles
+  // (a layer shown or hidden changes no style event); the atom is written only on a change.
+  useEffect(() => {
+    const map = mapRef?.getMap() as MlMap | undefined
+    if (!enabled || !roofs || !map) return
+    let last = ""
+    const scan = () => {
+      if (!map.style) return
+      const found = otherExtrusions(map)
+      const key = JSON.stringify(found)
+      if (key === last) return
+      last = key
+      setOthers((all) => ({ ...all, [viewKey]: found }))
+    }
+    scan()
+    map.on("styledata", scan)
+    map.on("idle", scan)
+    return () => {
+      map.off("styledata", scan)
+      map.off("idle", scan)
+      setOthers((all) => { const { [viewKey]: _gone, ...rest } = all; return rest })
+    }
+  }, [enabled, roofs, mapRef, setOthers, viewKey])
 
   // Live: no rebuild for the season, the tree density or the theme.
   useEffect(() => {
