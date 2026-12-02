@@ -1114,6 +1114,7 @@ _sh.rmtree(up, ignore_errors=True)
 exec(open(os.path.join(here_dir, "panel_buildings_checks.py"), encoding="utf-8").read())  # 0.11.0: the building shadows' buildings
 exec(open(os.path.join(here_dir, "panel_setup_checks.py"), encoding="utf-8").read())  # 0.12.0: Freeze's parameters, a setup saved and loaded
 exec(open(os.path.join(here_dir, "panel_overlay_checks.py"), encoding="utf-8").read())  # 0.12.0: the app's Vector library as QGIS layers
+exec(open(os.path.join(here_dir, "panel_0128_checks.py"), encoding="utf-8").read())  # 0.12.8: source filter, nDSM select and Python, Vector library list, forms across backends
 exec(open(os.path.join(here_dir, "panel_server_checks.py"), encoding="utf-8").read())  # 0.12.2: the Python backend's server stopped while tiles are answered
 exec(open(os.path.join(here_dir, "panel_teardown_checks.py"), encoding="utf-8").read())  # 2026-12-01: dock.cleanup() leaves nothing running
 

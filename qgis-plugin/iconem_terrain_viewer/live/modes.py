@@ -363,6 +363,13 @@ MODES = {
                     "outputs": ("colour", "values"), "python_supported": True, "service": "orientation"},
     "lrm": {"label": "Local relief model", "unit": "m", "kind": "ramp", "ramp": "RdBu", "invert": True, "range": (-20, 20),
             "defaults": {"radius": 16}},
+    # lib/ndsm-mode.ts, lib/demdiff-protocol.ts: the source minus a second
+    # one (`subtrahend`, live/'s id of it, registered by the panel), or the
+    # reverse with `invert`, plus `offset` metres; NaN where either has no
+    # data. Both read at the same z/x/y, so the grids line up.
+    "ndsm": {"label": "nDSM / DEM difference", "unit": "m", "kind": "ramp", "ramp": "RdBu", "invert": True,
+             "range": (-25, 25), "defaults": {"subtrahend": "", "invert": False, "offset": 0.0},
+             "outputs": ("colour", "values"), "service": "ndsm"},
     "svf": {"label": "Sky view factor", "unit": "0-1", "kind": "ramp", "ramp": "Greys", "invert": True, "range": (0.6, 1),
             "defaults": {"radius": 8, "precision": "fast"}, "enums": {"precision": HORIZON_PRECISIONS}, "opacity": 0.8},
     "openness": {"label": "Openness", "unit": "°", "kind": "ramp", "ramp": "Greys", "invert": True, "range": (75, 105),
@@ -437,7 +444,7 @@ DEFAULTS = {m: d["defaults"] for m, d in MODES.items()}
 # x-tv-stack-rank, highest first); multidirectional with the hillshade.
 ORDER = ["contours", "planeSlicer", "moundDetector", "graticules", "isoline", "buildingShadows", "shadows", "phong",
          "matcap", "hillshade", "multihillshade", "localDominance", "openness", "svf", "orientation", "eigenRatio",
-         "blobness", "shapeIndex", "roughness", "lrm", "tpi", "curvature", "tri", "aspect", "slope", "elevation"]
+         "blobness", "shapeIndex", "roughness", "ndsm", "lrm", "tpi", "curvature", "tri", "aspect", "slope", "elevation"]
 PYTHON_MODES = tuple(m for m in ORDER if MODES[m]["python_supported"])
 
 
@@ -496,7 +503,8 @@ def halo_of(mode, opts):
         return int(opts["radius"])
     if mode == "contours" and opts.get("reference") == "lrm":
         return 0
-    if mode in ("elevation", "lrm", "localDominance", "planeSlicer", "graticules", "buildingShadows", "moundDetector"):
+    if mode in ("elevation", "lrm", "localDominance", "planeSlicer", "graticules", "buildingShadows", "moundDetector",
+                "ndsm"):
         return 0
     if mode in ("blobness", "eigenRatio", "orientation"):
         return 2
@@ -530,6 +538,11 @@ def prefetch(mode, grid, opts):
         k = min(lrm_levels(float(opts["radius"])), grid.z)
         if k:
             grid.ancestor(k)
+    elif mode == "ndsm":
+        grid(0)
+        sub = getattr(grid, "subtrahend", None)
+        if sub is not None:
+            sub(0)
     elif mode == "localDominance":
         grid(0)
         for k in ld_levels(opts, grid.z):
@@ -609,6 +622,8 @@ def values(mode, grid, res_m, opts, n=256, xp=np):
         if k == 0:
             return xp.zeros((n, n), xp.float32)
         return lrm(grid(0), grid.ancestor(k), n, k, grid.x, grid.y, xp)
+    if mode == "ndsm":
+        return ndsm(grid(0), getattr(grid, "subtrahend", None), opts, n, xp)
     if mode == "localDominance":
         levels = [(grid.ancestor(k), k) for k in ld_levels(opts, grid.z)]
         return kernels.local_dominance(grid(0), levels, n, grid.x, grid.y, res_m, xp)
@@ -687,6 +702,22 @@ def values(mode, grid, res_m, opts, n=256, xp=np):
         return matcap(p, res_m, matcap_texture(opts["texture"]), opts["rotation"], opts["exaggeration"], xp,
                       relative=bool(opts.get("lightRelativeToCamera", True)))
     raise ValueError(f"unknown mode {mode}")
+
+
+def ndsm(a, subtrahend, opts, n=256, xp=np):
+    """The nDSM / DEM difference (lib/demdiff-protocol.ts): `a` minus the
+    subtrahend's elevation at the same tile (`subtrahend(halo)`, a grid),
+    or the reverse with `invert`, plus `offset`; NaN where either side has
+    no data (the protocol's nodata: below -1000 m or above 10000 m), or
+    everywhere without a subtrahend."""
+    if subtrahend is None:
+        return xp.full((n, n), xp.nan, xp.float32)
+    b = subtrahend(0).astype(xp.float64)
+    a = a.astype(xp.float64)
+    with np.errstate(invalid="ignore"):
+        bad = ~xp.isfinite(a) | ~xp.isfinite(b) | (a < -1000) | (a > 10000) | (b < -1000) | (b > 10000)
+        d = (b - a if opts.get("invert") else a - b) + float(opts.get("offset") or 0.0)
+    return xp.where(bad, xp.nan, d).astype(xp.float32)
 
 
 def isoline(grid, res_m, opts, n=256, xp=np):

@@ -8,7 +8,7 @@ from qgis.PyQt.QtCore import Qt, QPointF, QRectF, QSize, QObject, QEvent, pyqtSi
 from qgis.PyQt.QtGui import QColor, QFont, QPainter, QPen, QBrush, QPalette
 from qgis.PyQt.QtWidgets import (
     QWidget, QHBoxLayout, QVBoxLayout, QSlider, QDoubleSpinBox, QSpinBox, QComboBox, QToolButton, QButtonGroup,
-    QSizePolicy, QFrame, QRadioButton, QLabel, QPushButton,
+    QSizePolicy, QFrame, QRadioButton, QLabel, QPushButton, QCompleter,
 )
 
 
@@ -356,6 +356,27 @@ class WarningBanner(QFrame):
         self.buttons.insertWidget(self.buttons.count() - 1, b)
         hand(b)
         return b
+
+
+def filterable(combo, placeholder="Type to filter"):
+    """An editable combo whose typing filters its list (0.12.8): a popup of
+    the items whose text contains what is typed, any case, anywhere in the
+    text. A typed text that is no item stays as typed (an id, an address);
+    Enter never adds it to the list. Group titles (items that cannot be
+    picked) show greyed when they match."""
+    combo.setEditable(True)
+    combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+    completer = QCompleter(combo.model(), combo)
+    completer.setCompletionColumn(0)
+    completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+    completer.setFilterMode(Qt.MatchFlag.MatchContains)
+    completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+    completer.setMaxVisibleItems(16)
+    combo.setCompleter(completer)
+    if combo.lineEdit() is not None:
+        combo.lineEdit().setPlaceholderText(placeholder)
+        combo.lineEdit().setClearButtonEnabled(False)
+    return completer
 
 
 def hand(*widgets):
