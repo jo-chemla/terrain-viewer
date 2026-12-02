@@ -6,7 +6,7 @@ description: Five presentations of Terrain Viewer, live in the page, with a pres
 
 import { SlideDecksTable, SlideDecksPdfs, SlideDeckEmbed, SlidesLink } from "@/components/slide-decks";
 
-Five decks, written as React pages with [open-slide](https://open-slide.dev) in the repository's `slides/` workspace. The docs deploy publishes them live, with their transitions, speaker notes and presenter view (<SlidesLink>all decks</SlidesLink>), and as PDFs, below and on the [slide decks release](https://github.com/Iconem/terrain-viewer/releases/tag/slides-2026-10-05). Light docs: ideas, bullets, screenshots, the numbers.
+Five decks, written as React pages with [open-slide](https://open-slide.dev) in the repository's `slides/` workspace. The docs deploy publishes them live, with their transitions, speaker notes and presenter view (<SlidesLink>all decks</SlidesLink>), and as PDFs, below and on the [slide decks release](https://github.com/Iconem/terrain-viewer/releases/tag/slide-decks). Light docs: ideas, bullets, screenshots, the numbers.
 
 <SlideDecksTable />
 
@@ -67,4 +67,4 @@ pnpm slides:shots     # the title slide of every deck as a JPEG for this page an
 pnpm dev:all          # app, docs and slides together
 ```
 
-The decks' screenshots are the docs site's own (`docs/public/screenshots`), copied in before a build, so the repository holds each picture once; the built site and the PDFs are never committed.
+The decks' screenshots are the docs site's own (`docs/public/screenshots`), copied in before a build, so the repository holds each picture once; the built site and the PDFs are never committed. The deploy also replaces the PDFs on the rolling [slide-decks release](https://github.com/Iconem/terrain-viewer/releases/tag/slide-decks) each time it runs.
