@@ -31,7 +31,7 @@ import { latest as styleSpec, normalizePropertyExpression } from "@maplibre/mapl
 import { contourSvg, contourVectorTile, contourMaxzoom } from "./contours.mjs"
 import { readLayers, overzoom, writeTile } from "./mvt.mjs"
 import { symbolAnchors } from "./symbols.mjs"
-import { resolveDemOrWhy, refusalOf, window as demWindow } from "./dem.mjs"
+import { resolveDemOrWhy, refusalOf, window as demWindow, warmUp as warmUpDem } from "./dem.mjs"
 import { buildViewUrl, DEFAULT_BASE_URL } from "./url.mjs"
 import { float32GeoTiff } from "./tiff.mjs"
 import { installBrowserShim, pixelsOf } from "./browser-shim.mjs"
@@ -40,7 +40,9 @@ import { addUndulation, undulation, warmUpGeoid } from "./geoid.mjs"
 import { openBuildings, BUILDING_PARAMS } from "./buildings.mjs"
 
 let appPromise
-const app = () => (appPromise ??= (installBrowserShim(), import("./generated/app-render.mjs").then((A) => { A.registerDerivedProtocols(); return A })))
+// dem.mjs's start registers the source protocols and hands every protocol
+// mode its decoded-tile cache (one cache of the elevation for all modes).
+const app = () => (appPromise ??= (installBrowserShim(), import("./generated/app-render.mjs").then(async (A) => { A.registerDerivedProtocols(); await warmUpDem(); return A })))
 
 const PI = Math.PI
 const EARTH = 2 * PI * 6378137

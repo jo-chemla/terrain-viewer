@@ -1086,6 +1086,15 @@ function assertStacItem(item) {
   assert.ok(first < 2000, `a sky view factor tile (r = 32) took ${Math.round(first)} ms`)
   assert.ok(neighbour < 500, `its neighbour in the same source tile took ${Math.round(neighbour)} ms`)
   console.log(`sky view factor r = 32: ${Math.round(first)} ms, the neighbour ${Math.round(neighbour)} ms`)
+  // One elevation cache for every mode (dem.mjs, 2026-12-02): the protocol
+  // modes (slope, curvature, LRM...) read the tiles the hillshade decoded,
+  // none decoded again. Until then they fetched and decoded their own copy.
+  const { demCacheStats } = await import("./dem.mjs")
+  const d0 = demCacheStats()
+  for (const c of ["slope", "curvature", "tpi", "openness"]) await drawCase(c, [12, 2124, 1458])
+  const d1 = demCacheStats()
+  assert.equal(d1.loads - d0.loads, 0, "the protocol modes decode no tile of their own")
+  assert.ok(d1.hits - d0.hits >= 4, "they read the shared cache")
 }
 
 // Building shadows: a tower on its podium (two overlapping parts, as

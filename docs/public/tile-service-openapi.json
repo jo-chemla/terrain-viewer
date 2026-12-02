@@ -1339,7 +1339,7 @@
         ],
         "operationId": "rasterSources",
         "summary": "The Library's rasters, by id",
-        "description": "What `/raster-tiles/{source}/...` takes by id: the app's Library of basemaps and overlays, each with its transport as the service reads it (`cog`, `vrt`, `wms`, `wcs`, `arcgis`, `wmts`, `xyz`, `pmtiles`, `tilejson`), its zoom range and extent, and `direct: false` with `why` for the few it cannot retile (IIIF maps, the app's own schemes).",
+        "description": "What `/raster-tiles/{source}/...` takes by id: the app's Library of basemaps and overlays, each with its transport as the service reads it (`cog`, `vrt`, `wms`, `wcs`, `arcgis`, `wmts`, `xyz`, `pmtiles`, `tilejson`, `iiif`), its zoom range and extent, and `direct: false` with `why` for the few it cannot retile (a local file, a source that needs a key).",
         "responses": {
           "200": {
             "description": "The list",
@@ -1480,10 +1480,12 @@
                 "xyz",
                 "tms",
                 "pmtiles",
-                "tilejson"
+                "tilejson",
+                "iiif",
+                "allmaps"
               ]
             },
-            "description": "With `custom`: the transport; guessed from the address when left out."
+            "description": "With `custom`: the transport; guessed from the address when left out. `iiif` (or `allmaps`): `url` is a Georeference Annotation (an Allmaps annotation, or an Allmaps Viewer link), its IIIF image warped by the annotation's transformation and clipped to its mask."
           },
           {
             "name": "scheme",
