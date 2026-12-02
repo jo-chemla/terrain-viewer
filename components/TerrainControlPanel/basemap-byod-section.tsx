@@ -566,7 +566,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
               </div>
               {scannedMaps.length > 0 && <PaperControl maps={scannedMaps} />}
               {editMode && overlaySources.length > 1 && <p className="text-[11px] text-muted-foreground">Drag the handles to order the overlays: the first draws on top.</p>}
-              {(state.pitch ?? 0) > 0.5 && overlaySources.some((s) => s.type === "iiif" && !s.allmapsTiles) && <p className="text-[11px] text-muted-foreground">Tilted view: the georeferenced IIIF maps come from Allmaps' tile server (Allmaps' in-browser warp draws flat only); back to the sharper in-browser warp at pitch 0.</p>}
+              {((state.pitch ?? 0) > 0.5 || state.viewMode !== "2d") && overlaySources.some((s) => s.type === "iiif" && !s.allmapsTiles) && <p className="text-[11px] text-muted-foreground">{state.viewMode !== "2d" ? "3D view" : "Tilted view"}: the georeferenced IIIF maps come from Allmaps' tile server, draped on the relief (Allmaps' in-browser warp draws flat and does not drape); back to the sharper in-browser warp in 2D at pitch 0.</p>}
               {overlaySources.map((source) => (
                 <div key={source.id} className="relative flex items-center gap-2 min-w-0"
                   onDragOver={editMode ? (e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); const after = e.clientY > r.top + r.height / 2; if (dragOverId !== source.id) setDragOverId(source.id); if (after !== dragOverAfter) setDragOverAfter(after) } : undefined}

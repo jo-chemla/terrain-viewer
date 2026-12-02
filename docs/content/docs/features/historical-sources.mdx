@@ -96,7 +96,7 @@ Every archive sits under its continent, then its country with the ISO alpha-3 co
 | Catalog | What it holds | Dates |
 |---|---|---|
 | [Allmaps](https://allmaps.org/) and [David Rumsey Map Collection](https://www.davidrumsey.com/) | Footprint-only rows: the outlines of every georeferenced map in view (see [Coverage Overlays](/features/coverage-overlays#what-is-offered)), each with its IIIF thumbnail in the lists. | None in the annotations |
-| **Allmaps, dated maps in view** | The same Allmaps maps, dated by the archive's own record. A picked map is draped as an overlay by Allmaps' warped layer. | See below |
+| **Allmaps, dated maps in view** | The same Allmaps maps, dated by the archive's own record. A picked map is put on as an overlay: warped in the browser by Allmaps' layer in flat 2D, draped on the relief from Allmaps' tile server in 3D (see [Basemaps](/features/basemaps)). | See below |
 | **David Rumsey, dated maps in view** | David Rumsey's maps in Allmaps only, dated by Rumsey's catalog, with a thumbnail; same drape. | The "Date" of the map's LUNA IIIF manifest |
 | [CORONA Atlas](https://corona.cast.uark.edu/) | The 279 georeferenced KH-4 mosaics of the CORONA Atlas of the Middle East (CAST, University of Arkansas), over the Middle East, North Africa and Central Asia, from CAST's GeoServer; the block index is baked in, as CAST's own list sends no CORS header. | 1963-1972 |
 | [Map Warper](https://mapwarper.net/) | Maps rectified by volunteers on mapwarper.net, searched with the view's bbox. | The depicted date a volunteer entered, else a year in the title (marked c.); at 1 January |
@@ -115,8 +115,8 @@ Every archive sits under its continent, then its country with the ISO alpha-3 co
 | David Rumsey Map Collection (Allmaps, coverage overlay) | IIIF image, 256 px | None on the outlines; dated by the catalog below | The map's mask |
 | Allmaps, dated maps in view | IIIF image, 256 px | IIIF manifest: the earliest year in its metadata's free-text date fields ("Date", "Published", …, manifest then first canvas), else its `navDate`, else a title year before 1950 (c.) | The map's extent (a box) |
 | David Rumsey, dated maps in view | IIIF image, 256 px | The "Date" or "Pub Date" of Rumsey's LUNA IIIF manifest, derived from the image address; else a title year (c.) | The map's extent |
-| Map Warper | Yes (`/maps/thumb/<id>`) | Catalog API: the depicted date a volunteer entered (`date_depicted`), else a title year (c.) | The map's bbox from the API |
-| Wikimaps Warper | Yes (`/maps/thumb/<id>`) | No depicted date: the Commons file's date (its information template, Commons API), else a title year (c.) | The map's bbox from the API |
+| Map Warper | Yes (the API's `links.thumb`, `/uploads/<id>/thumb/<file>`; `/maps/thumb/<id>` now sends a browser to a "verify human" page) | Catalog API: the depicted date a volunteer entered (`date_depicted`), else a title year (c.) | The map's bbox from the API |
+| Wikimaps Warper | Yes (the API's `thumb_url`, the Commons file's 120 px thumbnail) | No depicted date: the Commons file's date (its information template, Commons API), else a title year (c.) | The map's bbox from the API |
 | SLUB Kartenforum | Yes (`thumb_url`) | Catalog API: publication date (`time_published`, else `time_period_start`) | The sheet's extent from its geometry |
 | USGS historical topo maps | No | Catalog API: imprint year (`Imprint_Year`, else `Date_On_Map`), at 1 January | The quad's extent |
 | CORONA Atlas | No | The block index baked into the app (mission date, 1963–1972) | The block's extent |
