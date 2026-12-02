@@ -21,13 +21,13 @@
 - Bookmarks: the Featured, Local and Remote folds apply on the first render.
 - Slide decks: the PDFs are on a rolling `slide-decks` release, refreshed by every deploy of the Iconem site.
 
-# Changelog — Bookmarks Local and Remote, QGIS Plugin 0.12.7
+# Changelog — Bookmarks: Featured, Local and Remote
 
 <!-- released: 2026-12-01T12:00 -->
 
 #### TL;DR
 
-- **[Bookmarks, local and remote](/docs/features/bookmarks)**: the Bookmarks section folds into Local (this browser) and Remote (your saved views on Bluesky, Dropbox or Google Drive, with the saved-views beta), with the same rows; a local bookmark can be saved to a remote, and the gallery shows All, Local or Remote.
+- **[Bookmarks: featured, local and remote](/docs/features/bookmarks)**: the Bookmarks section folds into Featured, Local (this browser) and Remote (your saved views on Bluesky, Dropbox or Google Drive, with the saved-views beta), with the same rows; a local bookmark can be saved to a remote, and the gallery shows All, Local or Remote.
 
 #### Details
 
