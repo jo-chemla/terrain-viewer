@@ -63,7 +63,8 @@ def building_sources():
     with open(os.path.join(ROOT, "lib", "custom-sources.json"), encoding="utf-8") as f:
         entries = json.load(f).get("SAMPLE_VECTOR_SOURCES", [])
     return [{k: e[k] for k in BUILDING_FIELDS if k in e} for e in entries
-            if e.get("heightField") and e.get("type") != "style" and e.get("sourceLayers")]
+            if e.get("heightField") and e.get("type") != "style" and e.get("sourceLayers")
+            and e.get("libraryGroup") == "buildings"]
 
 
 VECTOR_FIELDS = ("id", "name", "shortName", "type", "url", "format", "resolver", "fallbackRelease", "minzoom", "maxzoom", "bounds",
