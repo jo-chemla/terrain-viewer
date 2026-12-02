@@ -132,6 +132,25 @@ function useNarrowerThan(el: HTMLElement | null, px: number): boolean {
   return narrow
 }
 
+/** Whether `content` (laid out at its natural width, e.g. an invisible nowrap
+ *  copy) fits in `box`'s width. Both are followed with one ResizeObserver, so
+ *  a font load, a label change or a resize re-checks it without polling. The
+ *  box's width must not depend on what is rendered in it (a flex-basis-0
+ *  item), or the answer would feed back into the measure. */
+function useFitsIn(box: HTMLElement | null, content: HTMLElement | null): boolean {
+  const [fits, setFits] = useState(true)
+  useEffect(() => {
+    if (!box || !content) return
+    const check = () => setFits(content.offsetWidth <= box.clientWidth)
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(box)
+    ro.observe(content)
+    return () => ro.disconnect()
+  }, [box, content])
+  return fits
+}
+
 const RESOLUTION_CLASSES: { id: "vhr" | "medium"; label: string }[] = [
   { id: "vhr", label: "VHR" },
   { id: "medium", label: "Medium res" },
@@ -822,6 +841,15 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   const [timelineHeaderEl, setTimelineHeaderEl] = useState<HTMLDivElement | null>(null)
   const headerNarrow = useNarrowerThan(timelineHeaderEl, COMPACT_SOURCES_BELOW_PX)
   const compactSources = headerNarrow || isMobile
+  // The Sources trigger shows the sources on as labelled pills while they all
+  // fit; once they do not, every one becomes a dot in its color (its name in a
+  // tooltip), so no pill is ever cut through its label. Measured on an
+  // invisible copy of the labelled row against the room the trigger gives it.
+  const [sourcePillsBoxEl, setSourcePillsBoxEl] = useState<HTMLSpanElement | null>(null)
+  const [sourcePillsMeasureEl, setSourcePillsMeasureEl] = useState<HTMLSpanElement | null>(null)
+  const sourcePillsFit = useFitsIn(sourcePillsBoxEl, sourcePillsMeasureEl)
+  const shownSourcePills = timelineSourcesForPills.filter((id) => SOURCE_CONFIG[id])
+  const sourceLoading = (id: string) => (id === "wayback" && waybackDatesLoading) || (id === "ge-historical" && geDatesLoading) || (id === "bing" && bingLoading)
   const resolutionClasses: string[] = state.resolutionClasses?.length ? state.resolutionClasses : ["vhr"]
   const toggleResolutionClass = useCallback((id: string) => {
     const set = new Set(resolutionClasses)
@@ -2033,9 +2061,11 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
             {compareButton}
           </div>
           {/* One layout at every width: the Sources select (the sources on as
-              colored pills in its trigger, the others in its popover) and the
-              Catalogs button. Narrower, the pills that do not fit drop out of
-              sight, then the chevron, then the Catalogs word (its icon stays). */}
+              colored pills in its trigger; its popover lists every source,
+              filled when on, outlined when off) and the Catalogs button.
+              Narrower, the pills become dots in their colors (useFitsIn), then
+              the dots that do not fit drop out of sight, then the chevron,
+              then the Catalogs word (its icon stays). */}
           <div className="flex flex-1 min-w-0 items-center justify-start gap-1.5">
             <Popover>
               <PopoverTrigger nativeButton={false} render={
@@ -2052,53 +2082,85 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
                     // line is the full 24 px inside the border, so a wrapped
                     // line cannot peek through the padding (the chevron used
                     // to show clipped at the bottom edge when narrow).
-                    "cursor-pointer flex flex-[1_1_0%] min-w-16 flex-wrap items-start content-start gap-x-1 h-[26px] overflow-hidden rounded-full border border-border px-1 text-[11px] font-medium transition-colors hover:bg-accent",
+                    "relative cursor-pointer flex flex-[1_1_0%] min-w-16 flex-wrap items-start content-start gap-x-1 h-[26px] overflow-hidden rounded-full border border-border px-1 text-[11px] font-medium transition-colors hover:bg-accent",
                   )}
                   aria-label={`Timeline sources, ${timelineSourcesForPills.length} on: ${timelineSourcesForPills.map((id) => SOURCE_CONFIG[id]?.label ?? id).join(", ") || "none"}`}
                 >
-                  <span className="flex basis-0 grow min-w-0 flex-wrap content-start gap-x-1 gap-y-3 h-6 pt-[3px] overflow-hidden">
-                    {timelineSourcesForPills.filter((id) => SOURCE_CONFIG[id]).map((id) => {
+                  <span ref={setSourcePillsBoxEl} className={cn("flex basis-0 grow min-w-0 flex-wrap content-start gap-x-1 gap-y-3 h-6 overflow-hidden", sourcePillsFit ? "pt-[3px]" : "pt-[5px]")}>
+                    {shownSourcePills.map((id) => {
                       const cfg = SOURCE_CONFIG[id]
-                      const loadingHere = (id === "wayback" && waybackDatesLoading) || (id === "ge-historical" && geDatesLoading) || (id === "bing" && bingLoading)
-                      return (
+                      const loadingHere = sourceLoading(id)
+                      return sourcePillsFit ? (
                         <Tip key={id} content={`${cfg.fullLabel}: click to take it off`}>
                           <span
                             // A click on a pill takes the source off and does
                             // not open the popover.
                             onClick={(e) => { e.stopPropagation(); e.preventDefault(); toggleSource(id) }}
-                            className="group/pill inline-flex items-center gap-0.5 shrink-0 max-w-full whitespace-nowrap rounded-full px-2 h-[18px] leading-[18px] text-slate-900 hover:brightness-95"
+                            className="group/pill inline-flex items-center gap-0.5 shrink-0 whitespace-nowrap rounded-full px-2 h-[18px] leading-[18px] text-slate-900 hover:brightness-95"
                             style={{ backgroundColor: cfg.color }}
                           >
-                            <span className="truncate">{cfg.label}</span>
+                            <span>{cfg.label}</span>
                             {loadingHere
                               ? <Loader2 className="h-3 w-3 animate-spin shrink-0" />
                               : <X className="h-2.5 w-2.5 shrink-0 opacity-50 group-hover/pill:opacity-100" aria-hidden />}
                           </span>
                         </Tip>
+                      ) : (
+                        // Not enough room for the labels: a dot per source,
+                        // its name in the tooltip. Too many dots even for
+                        // that wrap out of sight whole, never halved.
+                        <Tip key={id} content={`${cfg.fullLabel}: click to take it off`}>
+                          <span
+                            onClick={(e) => { e.stopPropagation(); e.preventDefault(); toggleSource(id) }}
+                            className={cn("block shrink-0 h-3.5 w-3.5 rounded-full ring-1 ring-inset ring-black/10 hover:brightness-90", loadingHere && "animate-pulse")}
+                            style={{ backgroundColor: cfg.color }}
+                          />
+                        </Tip>
                       )
                     })}
-                    {timelineSourcesForPills.length === 0 && <span className="px-1.5 leading-[18px] text-muted-foreground whitespace-nowrap">Sources</span>}
+                    {shownSourcePills.length === 0 && <span className="px-1.5 leading-[18px] text-muted-foreground whitespace-nowrap">Sources</span>}
+                  </span>
+                  {/* The labelled row at its natural width, invisible, for
+                      useFitsIn: whether the pills fit is read here, not on
+                      the visible row (which wraps what overflows). */}
+                  <span ref={setSourcePillsMeasureEl} aria-hidden className="invisible pointer-events-none absolute left-0 top-0 flex gap-x-1 whitespace-nowrap">
+                    {shownSourcePills.map((id) => (
+                      <span key={id} className="inline-flex items-center gap-0.5 shrink-0 rounded-full px-2 h-[18px]">
+                        <span>{SOURCE_CONFIG[id].label}</span>
+                        <span className="h-3 w-3 shrink-0" />
+                      </span>
+                    ))}
                   </span>
                   <span className="flex h-6 items-center shrink-0 mx-0.5" aria-hidden><ChevronDown className="h-3 w-3 text-muted-foreground" /></span>
                 </div>
               } />
               <PopoverContent align="start" className="w-64 max-w-[calc(100vw-1rem)] p-1.5 max-h-[min(32rem,calc(100vh-7rem))] overflow-y-auto">
                 <div className="flex flex-col min-w-0">
-                  {visibleSourceIds.filter((id) => !timelineSourcesForPills.includes(id)).map((id) => {
-                    const cfg = SOURCE_CONFIG[id]
-                    return (
-                      <button key={id} type="button" onClick={() => toggleSource(id)} className="cursor-pointer flex items-center gap-2 min-w-0 rounded-md px-2 py-1.5 text-left text-xs hover:bg-accent">
-                        <Plus className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
-                        <span className="h-3 w-3 shrink-0 rounded-sm border border-border/60" style={{ backgroundColor: cfg.color }} aria-hidden />
-                        <span className="flex-1 min-w-0 truncate" title={cfg.fullLabel}>{cfg.label}</span>
-                        {id === "ge-historical" && geDatesLoading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
-                        {id === "bing" && bingLoading && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
-                      </button>
-                    )
-                  })}
-                  {visibleSourceIds.every((id) => timelineSourcesForPills.includes(id)) && (
-                    <p className="px-2 py-1.5 text-xs text-muted-foreground">Every source is on. Click a pill to take it off.</p>
-                  )}
+                  {/* Every source as a pill: filled in its color when on,
+                      outlined in its color when off. A click toggles it. */}
+                  <div role="group" aria-label="Timeline sources" className="flex flex-wrap gap-1 px-1 py-1 min-w-0">
+                    {visibleSourceIds.filter((id) => SOURCE_CONFIG[id]).map((id) => {
+                      const cfg = SOURCE_CONFIG[id]
+                      const on = timelineSourcesForPills.includes(id)
+                      return (
+                        <Tip key={id} content={`${cfg.fullLabel}: click to ${on ? "take it off" : "add it"}`}>
+                          <button
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggleSource(id)}
+                            className={cn(
+                              "cursor-pointer inline-flex items-center gap-1 max-w-full min-w-0 rounded-full border px-2 h-[22px] text-[11px] font-medium transition-[filter,background-color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                              on ? "text-slate-900 hover:brightness-95" : "bg-transparent text-foreground hover:bg-accent",
+                            )}
+                            style={on ? { backgroundColor: cfg.color, borderColor: cfg.color } : { borderColor: cfg.color }}
+                          >
+                            <span className="truncate">{cfg.label}</span>
+                            {sourceLoading(id) && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                          </button>
+                        </Tip>
+                      )
+                    })}
+                  </div>
                   <div role="separator" className="my-1 border-t border-border" />
                   {RESOLUTION_CLASSES.map(({ id, label }) => (
                     <label key={id} className="cursor-pointer flex items-center gap-2 min-w-0 rounded-md px-2 py-1.5 text-xs hover:bg-accent">

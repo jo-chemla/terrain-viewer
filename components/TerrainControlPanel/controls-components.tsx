@@ -18,7 +18,7 @@ import { useToast } from "@/components/ui/toast"
 import type { LucideIcon } from "lucide-react"
 import { atom, useAtom, useSetAtom } from "jotai"
 import { cn } from "@/lib/utils"
-import { activeSliderAtom, transparentUiAtom, vizActivationAtom, revealSectionAtom , activeViewAtom } from "@/lib/settings-atoms"
+import { activeSliderAtom, transparentUiAtom, vizActivationAtom, revealSectionAtom } from "@/lib/settings-atoms"
 import { GRID_LAYOUTS, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
 import { holdControl } from "@/lib/slider-hold"
 import { matchesLibraryQuery } from "@/lib/library-search"
@@ -483,7 +483,8 @@ export const SourceGridToggle: React.FC<{
    *  replaced); overlays are a set, so their toggle also fires on unpress. */
   allowUnpress?: boolean
   /** A selected view (activeViewAtom): the grid collapses to that view's
-   *  one button, so the mode is switched for it alone. */
+   *  one button, so the overlay is switched for it alone. Passed by the
+   *  raster and vector overlay rows only. */
   onlySide?: ViewId | null
 }> = ({ gridLayout, isActive, onSelect, disabled, allowUnpress, onlySide }) => onlySide ? (
   // Dashed border: this is not the layout's grid but one view of it, while
@@ -646,7 +647,8 @@ export const CheckboxWithSlider: React.FC<{
    *  the view-grid toggle, one cell per map view. */
   perView?: { gridLayout: GridLayoutId; isActive: (side: ViewId) => boolean; onSelect: (side: ViewId) => void; onAll: () => void }
 }> = ({ id, label, checked, onCheckedChange, sliderValue = 0, onSliderChange = () => null, hideSlider = false, disabled = false, tooltip, gotoSection, perView }) => {
-  const [activeView] = useAtom(activeViewAtom)
+  // No onlySide here: a selected view collapses the raster and vector overlay
+  // toggles only; the visualization modes keep the layout's whole grid.
   const sectionId = useContext(SectionIdContext)
   const fullId = `${sectionId}:${id}`
 
@@ -657,7 +659,7 @@ export const CheckboxWithSlider: React.FC<{
   return (
     <div data-slider-group="" className="grid grid-cols-[auto_1fr_1fr] gap-2 items-center">
       {perView
-        ? <SourceGridToggle gridLayout={perView.gridLayout} isActive={perView.isActive} onSelect={perView.onSelect} disabled={disabled} allowUnpress onlySide={activeView} />
+        ? <SourceGridToggle gridLayout={perView.gridLayout} isActive={perView.isActive} onSelect={perView.onSelect} disabled={disabled} allowUnpress />
         : <Checkbox id={id} checked={checked} onCheckedChange={onCheckedChange} className="cursor-pointer" disabled={disabled} />}
       {tooltip ? (
         <Tooltip>
