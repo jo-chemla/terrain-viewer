@@ -403,9 +403,9 @@ export const BookmarksSection: React.FC<{
   const [editMode, setEditMode] = useState(false)
   const [folds, setFolds] = useAtom(bookmarksFoldsOpenAtom)
   const isFeaturedOpen = folds.featured, isOwnOpen = folds.own, isRemoteOpen = folds.remote ?? true
-  const setIsFeaturedOpen = (v: boolean) => setFolds({ ...folds, featured: v })
-  const setIsOwnOpen = (v: boolean) => setFolds({ ...folds, own: v })
-  const setIsRemoteOpen = (v: boolean) => setFolds({ ...folds, remote: v })
+  const setIsFeaturedOpen = (v: boolean) => setFolds((f) => ({ ...f, featured: v }))
+  const setIsOwnOpen = (v: boolean) => setFolds((f) => ({ ...f, own: v }))
+  const setIsRemoteOpen = (v: boolean) => setFolds((f) => ({ ...f, remote: v }))
   // The saved views on Bluesky, Dropbox and Drive are a beta (Settings).
   const remoteBeta = useAtomValue(atprotoBetaEnabledAtom)
   // The Remote group's view count, reported by the (lazy) group once a list

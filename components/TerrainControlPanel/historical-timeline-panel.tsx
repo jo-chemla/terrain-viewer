@@ -113,7 +113,10 @@ const tickResClass = (t: { source: string; meta?: { gsd?: number } }): "vhr" | "
 
 // Under this header width the source pills fold into one "Sources (n)"
 // button and its popover (a narrow docs embed, a phone, a squeezed panel):
-// the scrolling row hid most pills behind its fade there.
+// the scrolling row hid most pills behind its fade there. One of exactly two
+// header layouts: wide (title + one scrolling pill row) and this narrow one
+// (no title, Sources button, icon-only Catalogs). A phone (below `sm:`) is
+// always narrow; there is no third, larger-pill phone layout any more.
 const COMPACT_SOURCES_BELOW_PX = 560
 
 /** Whether an element is narrower than `px`, followed with a
@@ -820,7 +823,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   // Unset means VHR only: the medium-resolution series (HLS, Sentinel-2,
   // Planet monthly, Landsat) need the Medium res pill.
   const [timelineHeaderEl, setTimelineHeaderEl] = useState<HTMLDivElement | null>(null)
-  const compactSources = useNarrowerThan(timelineHeaderEl, COMPACT_SOURCES_BELOW_PX)
+  const headerNarrow = useNarrowerThan(timelineHeaderEl, COMPACT_SOURCES_BELOW_PX)
+  const compactSources = headerNarrow || isMobile
   const resolutionClasses: string[] = state.resolutionClasses?.length ? state.resolutionClasses : ["vhr"]
   const toggleResolutionClass = useCallback((id: string) => {
     const set = new Set(resolutionClasses)
@@ -2024,13 +2028,11 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     >
       {controlsExpanded ? (
         <div ref={setTimelineHeaderEl} className="flex items-center justify-between px-4 pt-3 pb-3 border-b gap-3">
-          {/* Hidden on mobile — with the title and wrap-mode pills both
-              present, a phone-width header wrapped the pill row into 6+
-              stacked lines and the panel ballooned to half the screen (the
-              reported mobile overflow). Every size keeps the pills in one
-              horizontally scrolling line (ScrollFadeRow below). */}
+          {/* The title only in the wide layout: in the narrow one (a phone,
+              a narrow docs embed) the Sources button needs the room, and
+              the title overlapped it. */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <h2 className="hidden sm:block text-sm font-semibold shrink-0">Historical Timeline</h2>
+            {!compactSources && <h2 className="text-sm font-semibold shrink-0">Historical Timeline</h2>}
             {compareButton}
           </div>
           {/* One scrolling row at every size (it used to wrap from sm-tall
@@ -2038,12 +2040,12 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
               embed): ScrollFadeRow hides the scrollbar, maps the wheel to
               sideways scrolling and fades the edge that hides more pills. */}
           {compactSources ? (
-            <div className="flex flex-1 min-w-0 items-center justify-end gap-1.5 ml-2">
+            <div className="flex flex-1 min-w-0 items-center justify-start gap-1.5">
               <Popover>
                 <PopoverTrigger render={
                   <button
                     type="button"
-                    className="cursor-pointer flex items-center gap-1 min-w-0 whitespace-nowrap rounded-full border border-border transition-colors font-medium px-3 py-1.5 text-xs sm:px-2.5 sm:py-0.5 sm:text-[11px] hover:bg-accent"
+                    className="cursor-pointer flex items-center gap-1 min-w-0 whitespace-nowrap rounded-full border border-border transition-colors font-medium px-2.5 py-1 text-[11px] hover:bg-accent"
                     aria-label={`Timeline sources, ${timelineSourcesForPills.length} on`}
                   >
                     <span className="flex -space-x-1 shrink-0" aria-hidden>
@@ -2082,6 +2084,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
                 </PopoverContent>
               </Popover>
               <TimelineCatalogPicker
+                iconOnly
                 selected={selectedCatalogs}
                 onChange={(ids) => setState({ timelineCatalogs: ids })}
                 center={state.lng != null && state.lat != null ? [state.lng, state.lat] : undefined}
@@ -2101,15 +2104,13 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
                         type="button"
                         onClick={() => toggleSource(id)}
                         className={cn(
-                          // shrink-0 + whitespace-nowrap: in the mobile
+                          // shrink-0 + whitespace-nowrap: in the
                           // nowrap/scroll pill row, flex would otherwise
-                          // crush each pill and wrap its label text.
-                          // Larger padding/text below sm: — these are the
-                          // primary touch targets on a phone, and the
-                          // desktop 11px/py-0.5 size is too small a hit
-                          // area for fingers.
+                          // crush each pill and wrap its label text. One
+                          // size: a phone gets the narrow layout (Sources
+                          // popover), never this row.
                           "cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap rounded-full border transition-colors font-medium",
-                          "px-3 py-1.5 text-xs sm:px-2.5 sm:py-0.5 sm:text-[11px]",
+                          "px-2.5 py-0.5 text-[11px]",
                           // Active pills keep their original dark-slate text at
                           // rest (readable against the pastel background) —
                           // only switching to text-primary-foreground on hover,
@@ -2156,10 +2157,9 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
                   className={cn(
                     // rounded-full to match the source pills immediately to
                     // its left (px-2 not px-2.5 — no colored dot/loader to
-                    // balance, so it reads fine slightly narrower). Same
-                    // mobile touch-target upsizing as the source pills.
+                    // balance, so it reads fine slightly narrower).
                     "cursor-pointer shrink-0 whitespace-nowrap rounded-full border transition-colors font-medium",
-                    "px-2.5 py-1.5 text-xs sm:px-2 sm:py-0.5 sm:text-[11px]",
+                    "px-2 py-0.5 text-[11px]",
                     active ? "bg-accent text-accent-foreground border-border" : "text-muted-foreground border-border/60 hover:bg-accent",
                   )}
                 >

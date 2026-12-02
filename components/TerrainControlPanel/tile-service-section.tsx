@@ -82,6 +82,8 @@ const TileUrlList: React.FC<{ base: string; state: any }> = ({ base, state }) =>
     const controller = new AbortController()
     let cancelled = false
     const timer = setTimeout(() => controller.abort(), 15000)
+    const started = performance.now()
+    let settle: ReturnType<typeof setTimeout> | undefined
     setLoading(true); setError(null); setTests({})
     fetch(`${base}/view?url=${encodeURIComponent(link)}`, { signal: controller.signal, headers: { accept: "application/json" } })
       .then(async (r) => {
@@ -90,9 +92,16 @@ const TileUrlList: React.FC<{ base: string; state: any }> = ({ base, state }) =>
         if (!cancelled) setView(answer)
       })
       .catch((e) => { if (!cancelled) { setView(null); setError(e?.name === "AbortError" ? "no answer within 15 s" : String(e?.message ?? e)) } })
-      .finally(() => { clearTimeout(timer); if (!cancelled) setLoading(false) })
-    return () => { cancelled = true; clearTimeout(timer); controller.abort() }
-  }, [base, link])
+      // A local service answers in a few ms: keep the refresh icon spinning
+      // for one turn at least, so a click visibly runs the check.
+      .finally(() => {
+        clearTimeout(timer)
+        if (!cancelled) settle = setTimeout(() => { if (!cancelled) setLoading(false) }, Math.max(0, 600 - (performance.now() - started)))
+      })
+    return () => { cancelled = true; clearTimeout(timer); clearTimeout(settle); controller.abort() }
+    // nonce: Refresh checks again even when the view's link is unchanged
+    // (the link alone left the effect, and the spinner, idle).
+  }, [base, link, nonce])
 
   // The sources on the map, view by view (a split's views B-H have their
   // own basemap and overlays with basemapPerView on): the terrain, the
