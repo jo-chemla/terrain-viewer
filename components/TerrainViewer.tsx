@@ -201,7 +201,6 @@ const ELEVATION_SETTLE_EPSILON_M = 1
 // How far past a custom source's native maxzoom the camera may still go, with
 // maplibre resampling the parent tile — see effectiveMaxZoom.
 const OVERZOOM_LEVELS = 2
-const SLOPE_SOURCE_MODES = ['plantopo', 'client'] as const
 // 'shape-index' stays a valid internal curvature:// mode (ShapeIndexSource
 // below reads it directly) even though nothing in the UI exposes setting
 // curvatureMode to it anymore — it moved to its own standalone toggle instead
@@ -704,7 +703,6 @@ export const QUERY_STATE_PARSERS = {
     showSlope: parseAsBoolean.withDefault(true),
     slopeOpacity: parseAsFloat.withDefault(1.0),
     slopeColorRamp: parseAsString.withDefault("slope-plantopo"),
-    slopeSourceMode: parseAsStringLiteral(SLOPE_SOURCE_MODES).withDefault("client"),
     slopeMinDegrees: parseAsFloat.withDefault(0),
     slopeMaxDegrees: parseAsFloat.withDefault(55),
     slopeInvertColorRamp: parseAsBoolean.withDefault(false),
@@ -1786,7 +1784,6 @@ export function TerrainViewer() {
       // tracked, just the algorithm/mode selections).
       hillshadeMethod: state.hillshadeMethod,
       curvatureMode: state.curvatureMode,
-      slopeSourceMode: state.slopeSourceMode,
       opennessMode: state.opennessMode,
       lightUseDatetime: state.lightUseDatetime,
       contourReferenceMode: state.contourReferenceMode, planeSlicerReferenceMode: state.planeSlicerReferenceMode,
@@ -1823,7 +1820,6 @@ export function TerrainViewer() {
       }
       if (state.hillshadeMethod !== prev.hillshadeMethod) track("options-hillshade", { method: state.hillshadeMethod })
       if (state.curvatureMode !== prev.curvatureMode) track("options-terrain-analysis", { setting: "curvatureMode", value: state.curvatureMode })
-      if (state.slopeSourceMode !== prev.slopeSourceMode) track("options-terrain-analysis", { setting: "slopeSourceMode", value: state.slopeSourceMode })
       // svfPrecision/opennessPrecision used to be tracked here too, but the
       // snapshot below never stored either field — prev.svfPrecision/
       // opennessPrecision were permanently undefined, so the !== check was
@@ -4158,7 +4154,6 @@ export function TerrainViewer() {
               showTerrainAnalysis; LRM/SVF/Openness gate on showReliefVisualization. */}
           <SlopeSource
             enabled={state.showTerrainAnalysis && !isHistoricalMode && vm("showTerrainAnalysis")}
-            sourceMode={state.slopeSourceMode}
             terrainSource={source}
             customTerrainSources={customTerrainSources}
             mapboxKey={mapboxKey}
@@ -4677,7 +4672,7 @@ export function TerrainViewer() {
       phongLightDir, phongLightAlt,
       state.showShadows, state.shadowOpacity, state.shadowRadiusPx, shadowLightDir, shadowLightAlt,
       shadowLive, state.illuminationDir, state.illuminationAlt,
-      state.showColorRelief, state.showTerrainAnalysis, state.showReliefVisualization, state.showSlope, state.slopeSourceMode, state.showContours, state.showContoursAndGraticules, state.showContourLabels,
+      state.showColorRelief, state.showTerrainAnalysis, state.showReliefVisualization, state.showSlope, state.showContours, state.showContoursAndGraticules, state.showContourLabels,
       state.showAspect, state.showTri, state.showCurvature, state.curvatureMode, state.showTpi, state.showLrm, state.lrmRadius, state.showRoughness,
       state.showNdsm, state.ndsmSubtrahend, state.ndsmInvert, state.ndsmOffset, state.ndsmDeadband, ndsmReliefPaint,
       state.showShapeIndex, state.showBlobness, state.showEigenRatio, state.showOrientation,

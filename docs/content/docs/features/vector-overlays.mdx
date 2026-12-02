@@ -201,6 +201,17 @@ Each overlay that is switched on adds its short credit to the map's attribution 
 
 The [building shadows](/features/sun-position#building-shadows) read one source for every view (Lighting Effects, Buildings (Vector shadows), **Buildings from**). Only sources with heights on polygons are offered: OpenFreeMap's OSM tiles, Overture's buildings, Heritage Watch AI's OSM export (through its footprints archive, where a few percent of the features state a height and about a quarter their floors) and its export of OSM's destroyed and disappeared features, plus a source of your own with a height field. A source of points is not offered, whatever its fields.
 
+## Related work: 3D buildings, roofs and landmarks in MapLibre
+
+MapLibre's own work on immersive 3D, which our building shadows and LoD2 roofs do ahead of the style spec (links checked 2026-12-02):
+
+- **[Immersive cartographic 3D map views](https://github.com/maplibre/maplibre/discussions/555)** (discussion #555): the plan for a first version, likely early 2027: LoD2 roof shapes as `fill-extrusion` properties, LoD3 landmarks as a new mesh type in MLT tiles, ambient occlusion and ground shadows, then ambient light and cascaded shadow maps.
+- Style-spec design proposals: [#1797, shadows for fill-extrusion](https://github.com/maplibre/maplibre-style-spec/issues/1797) (`fill-extrusion-shadow-opacity` and `-color`, the sun from `light.position`, ground shadows only), [#1796, ambient occlusion for fill-extrusion](https://github.com/maplibre/maplibre-style-spec/issues/1796) (wall and ground intensity and radius) and [#2013, roof properties](https://github.com/maplibre/maplibre-style-spec/issues/2013) (`fill-extrusion-roof-shape` with OSM's flat, gabled, hipped, dome and others, `-roof-direction`, `-roof-height`, `-roof-color`).
+- **[The MapLibre newsletter's call for submissions](https://github.com/maplibre/maplibre.github.io/issues/946)** and its [Web section](https://github.com/maplibre/maplibre.github.io/issues/946#issuecomment-7311059142): immersive 3D is where the design work is, with these proposals open for input.
+- **[wallabyway/maplibre-building-shadows](https://github.com/wallabyway/maplibre-building-shadows)**: a custom layer that adds ambient occlusion (a signed distance field by jump flooding) and blurred footprint shadows to fill-extrusion buildings, with no shadow map. Ours sweeps footprints away from the sun into a mask instead, and drapes it over terrain ([Sun Position, building shadows](/features/sun-position#building-shadows)).
+- **[am2222/maplibre-landmarks](https://github.com/am2222/maplibre-landmarks)** ([demo](https://am2222.github.io/maplibre-landmarks/demo/), MIT, experimental): a three.js layer with [Open Landmarks](https://open-landmarks.benmaps.fr/) models (hand-made or scripted glTF of famous buildings, CC BY 4.0, served by a keyless API), roof shapes from Overture, trees with seasons, water, power lines, street furniture and weather.
+- **[OSM2World](https://osm2world.org/)**: an open-source converter from OpenStreetMap to 3D models (glTF, OBJ), roofs, trees and street furniture included.
+
 ## Not yet
 
 - A color per property of your choice for a source of your own (the Library's have their categories).

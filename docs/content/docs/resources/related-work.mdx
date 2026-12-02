@@ -1,6 +1,6 @@
 ---
 title: Related Work
-description: Datasets, viewers and papers close to Terrain Viewer (MERRA-2, ShadeMap, LiDAR Lens, CutSheetRX, Aguacero, OpenGlobus), what each is and why it matters here, with a comparison of shadow techniques and the open status of the Petén lidar surveys
+description: Datasets, viewers, studios and papers close to Terrain Viewer (MERRA-2, ShadeMap, LiDAR Lens, CutSheetRX, megalith-lidar, Northing Labs and lidar print studios), what each is and why it matters here, with a comparison of shadow techniques and the open status of the Petén lidar surveys
 ---
 
 Projects seen in the wild that do something close to this app, feed it data, or show where it could go next. Each entry says what it is and why it matters here. The post that brought each one up is linked next to it.
@@ -33,6 +33,23 @@ How each draws shadows, from ShadeMap's npm bundle (`mapbox-gl-shadow-simulator`
 - **[Aguacero WX](https://aguacerowx.com/app/)** ([post](https://x.com/aguacerowx/status/2120555255469351267)). A weather model viewer that renders model fields as 3D volumes and iso-surfaces over the map (the jet stream as a 100 kt surface casting its shadow, polar vortex lobes above the radar). Why it matters: volumetric rendering on a web map, the kind of thing a MERRA-2 3D overlay would need. Not an Open In destination: its URL takes saved map and workflow ids, not a location.
 - **[OpenGlobus Mapterhorn examples](https://sandbox.openglobus.org/examples/mapterhorn)** ([post](https://x.com/openglobus/status/2122626568430248192)). OpenGlobus, an open-source WebGL globe, flying around the Matterhorn on Mapterhorn terrain, with atmosphere and smooth terrain. Why it matters: the same Mapterhorn tiles as our default source, in a globe engine with atmospheric scattering and free navigation, a reference for how our 3D view could look.
 - **Landslide runout in 3D** ([post](https://x.com/tokufxug/status/2122503319763730657)). A research prototype by Hemant Mahatara, not public yet: pick a slope and it computes where debris would flow, how fast and how far, on free 30 m elevation or your own DEM, with Google Open Buildings heights in 3D. Why it matters: a hazard model on the same global DEMs as our library, a step beyond our river REM view.
+
+## Archaeology
+
+- **[megalith-lidar](https://glassontin.github.io/megalith-lidar#site=SK1990260747)** ([code](https://github.com/GlassOnTin/megalith-lidar), AGPL-3.0). A survey of England's Environment Agency 1 m lidar for unrecorded prehistoric, Iron Age and Roman earthworks: U-Nets on multi-scale relief channels, trained on Historic England's scheduled monuments, with calibrated false-positive rates and a Leaflet map of the candidates. Why it matters: the learned, calibrated counterpart of our hand-written mound detector; compared on [Visualization modes, mound candidates](/features/visualization-modes#compared-with-megalith-lidar).
+
+## Lidar stories and relief prints
+
+- **[Northing Labs](https://northinglabs.com)**. A small Canadian studio that finds and checks public lidar (USGS 3DEP first, 3,650+ sources indexed) and turns it into landscape stories and narrated browser fly-throughs that switch between lidar, air photo and old USGS topographic maps, with a shop and custom orders. Why it matters: the storytelling side of what this app does live (bare-earth relief, a historical map beside it, a split view), and a reminder to credit the collecting agency on every picture.
+
+Studios and cartographers in the same vein, selling or showing relief and lidar as prints:
+
+- **[Radiant Maps](https://www.wescover.com/creator/radiant-maps)**, Evan Applegate: backlit wall maps at 3,600 dpi from a Hudson Valley studio, custom cartography to order.
+- **[Dan Coe](https://www.dancoecarto.com/)**: the Washington Geological Survey's lidar and River REM images (Mount St. Helens, the Ice Age floods), with [prints](https://dancoephoto.com/); the look our River REM mode follows.
+- **[Scott Reinhard](https://www.scottreinhard.com/)**: old USGS topographic sheets rendered in 3D relief, sold as prints.
+- **[Daniel P. Huffman](https://somethingaboutmaps.com/)**: hand-tuned shaded relief and thematic maps, with a print shop.
+- **[Tom Patterson, Shaded Relief](https://shadedrelief.com/)**: the reference on relief shading technique, with free relief data (Natural Earth's rasters) and Ansel Adams-inspired lidar maps.
+- **[East of Nowhere](https://eastofnowhere.co/)**: shaded relief and satellite-style prints designed and printed in upstate New York.
 
 ## Mentions
 
