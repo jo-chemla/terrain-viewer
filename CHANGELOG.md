@@ -1,3 +1,26 @@
+# Changelog — nDSM in QGIS's Python Backend, Faster Docs Search
+
+<!-- released: 2026-12-02T18:00 -->
+
+#### TL;DR
+
+- **[QGIS plugin 0.12.8](/docs/dev/qgis-plugin)**: nDSM under the Python backend, the subtrahend picked from the source list, a filter box in source lists, an on/off checkbox per Vector library entry, and ticked modes kept when switching backend.
+
+#### Details
+
+##### QGIS Plugins
+
+- **0.12.8** on `qgis-plugins-2026-12-02` (tile service unchanged, `tile-service-2026-12-01`): typing in Source or the nDSM subtrahend filters the list (picked on Enter, on leaving the box or when one item is left; an id or address kept as typed); the nDSM subtrahend is a select of the same sources; nDSM computed by the Python backend (source minus subtrahend, Invert, offset, the app's ±25 m diverging look, Color and Values); each Vector library entry in the project has a row with a visibility checkbox and a remove button; packaged → Python → packaged no longer unticks contours (the swap from memory layers back to vector tiles read as a manual removal). Contours over IGN's DSM under the packaged tile server draw, slowly the first time (9 to 22 s, each contour tile reading the WMS through its own cache). `panel_0128_checks.py`; 495 headless checks pass on QGIS 3.44 and 4.2.
+
+##### App, docs
+
+- Settings: the title bar and its buttons stay at the top; Settings › Tile service's Refresh checks again every time and its icon spins.
+- Settings › Advanced: one Resources section (MapLibre, libraries, references), with maplibre-building-shadows, maplibre-landmarks, RiverREM, Fisk's maps and kepler.gl's providers; the CesiumJS Terrarium, PlanTopo and LSP calculator references gone, geomorphometry references in the docs only. The unused PlanTopo slope source (`slopeSourceMode`) is removed.
+- Historical timeline: two layouts, wide (title and a row of pills) and narrow under 560 px or on a phone (no title, Catalogs as an icon with a count, the Sources button).
+- Docs: search puts pages whose title or a heading holds every word first, user pages before dev pages ("building shadows" finds Sun Position first); videos have their own fullscreen button, and `hillshade-direction.mp4` has its index at the start; the Screenshot pill matches the Live map pill; embeds keep their folds in memory (split-modes' Advanced and the Bookmarks groups open as set, without touching the app's own); megalith-lidar compared with the mound detector, Northing Labs and six relief print studios in related work, MapLibre's buildings, roofs and landmarks work (#555, style-spec #1796, #1797, #2013, maplibre-landmarks, Open Landmarks, OSM2World) on the vector overlays page.
+- Bookmarks: the Featured, Local and Remote folds apply on the first render.
+- Slide decks: the PDFs are on a rolling `slide-decks` release, refreshed by every deploy of the Iconem site.
+
 # Changelog — Bookmarks Local and Remote, QGIS Plugin 0.12.7
 
 <!-- released: 2026-12-01T12:00 -->
