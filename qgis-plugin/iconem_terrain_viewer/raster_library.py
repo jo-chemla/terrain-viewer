@@ -184,7 +184,10 @@ def plan(entry, service=None, fetch=_get):
     arc = re.search(r"^(.*?/(MapServer|ImageServer))/(export|exportImage)\b", url, re.I)
     if arc:
         fmt = "PNG32" if arc.group(2).lower() == "mapserver" else "png"
-        return {"provider": "arcgismapserver", "uri": f"crs='EPSG:3857' format='{fmt}' layer='' url='{arc.group(1)}'", "name": name,
+        # The layer the export names (layers=show:1), else all of them.
+        shown = re.search(r"[?&]layers=show:(\d+)", url, re.I)
+        lyr = shown.group(1) if shown else ""
+        return {"provider": "arcgismapserver", "uri": f"crs='EPSG:3857' format='{fmt}' layer='{lyr}' url='{arc.group(1)}'", "name": name,
                 "how": "ArcGIS"}
     # A template the app draws as XYZ (a WMTS GetTile among them) is XYZ here too.
     if typ in ("tms", "xyz") and is_template(url):
