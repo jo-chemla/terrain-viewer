@@ -108,7 +108,7 @@ http://localhost:3400/processes
 |---|---|---|
 | `/terrain-tiles/{source}/{z}/{x}/{y}.png` or `.jpg` (or `/terrain-tiles/{z}/{x}/{y}…?terrainSource=`) | One Web Mercator tile of the modes computed from the elevation, by its index. 256 px; `{y}@2x` or `tilesize=512` for 512 px | An XYZ tile layer, titiler's `/tiles` |
 | `/basemap-tiles/{source}/{z}/{x}/{y}.jpg` or `.png` (or `/basemap-tiles/{z}/{x}/{y}…?imageryUrl=`) | One tile of the imagery under the terrain, see [Addresses](#addresses-a-source-in-the-path-or-in-the-query) for which | An XYZ basemap |
-| `/raster-tiles/{source}/{z}/{x}/{y}.png`, `.jpg` or `.webp` (or `/raster-tiles/custom/{z}/{x}/{y}…?url=&type=`) | One raster source (a COG, VRT, WMS, WCS, ArcGIS export, WMTS in any matrix set, XYZ, PMTiles or TileJSON) retiled as a Web Mercator tile by the service, without the browser, see [Raster sources retiled](#raster-sources-retiled-an-in-house-titiler) | titiler's `/cog/tiles` |
+| `/raster-tiles/{source}/{z}/{x}/{y}.png`, `.jpg` or `.webp` (or `/raster-tiles/custom/{z}/{x}/{y}…?url=&type=`) | One raster source (a COG, VRT, WMS, WCS, ArcGIS export, WMTS in any matrix set, XYZ, PMTiles, TileJSON, a georeferenced IIIF map, G-LiHT, or a dated source at `imageryDate`) retiled as a Web Mercator tile by the service, without the browser, see [Raster sources retiled](#raster-sources-retiled-an-in-house-titiler) | titiler's `/cog/tiles` |
 | `/render.png` or `.jpg` | A picture of a viewport: `lat`, `lng`, `zoom`, or `bbox=west,south,east,north`, with `width` and `height`. Can be tilted (`viewMode=3d`, `pitch`, `bearing`) or split, and can mix imagery and terrain modes | A WMS GetMap |
 | `/bbox/{w},{s},{e},{n}/{width}x{height}.png`, `.jpg` or `.tif` | The same answer as `/render` with `bbox`, `width` and `height`, the box and the size in the address (titiler's form); its `.stac.json` Item and `Link` header like `/render` | titiler's `/bbox` |
 | `/quantized-mesh/{source}/layer.json` and `/{z}/{x}/{y}.terrain` | The elevation as Cesium terrain, see [Quantized mesh](#quantized-mesh) | Cesium ion terrain |
@@ -126,7 +126,7 @@ The source can be named in the path, as `/quantized-mesh/{source}/…` always di
 
 An id goes in the path because it is short and cannot be lost from a copied template; an address cannot (it holds slashes and its own `{z}/{x}/{y}`). `custom` in the path means "the source is in the query" on all four. An unknown id answers 404 naming the list to look in (`/terrain-sources`, `/basemaps`, `/raster-sources`). The same holds for `.tif`, `.pbf`, `.mvt` and `.stac.json`.
 
-`/basemap-tiles` is not only the historical imagery: it draws the basemap as the app does, so it serves the dated sources (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`, each with `imageryDate`), the app's built-in basemaps with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`), any XYZ or COG address (`imageryUrl`), and the app's basemap parameters (`basemapSource`, `overlayBasemapIds`). `bing` is in both lists: dated with an `imageryDate`, Bing Aerial without. It keeps its name for that reason. `/basemaps` lists the ids. A Library raster id (one of `/raster-sources`) also works there, `/basemap-tiles/{id}/…`, and answers the [retiled](#raster-sources-retiled-an-in-house-titiler) tile.
+`/basemap-tiles` is not only the historical imagery: it draws the basemap as the app does, so it serves the dated sources (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`, each with `imageryDate`), the app's built-in basemaps with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`), any XYZ or COG address (`imageryUrl`), and the app's basemap parameters (`basemapSource`, `overlayBasemapIds`). `bing` is in both lists: dated with an `imageryDate`, Bing Aerial without. It keeps its name for that reason. `/basemaps` lists the ids. Since 2026-12-02 a dated source asked alone (`/basemap-tiles/wayback/{z}/{x}/{y}.jpg?imageryDate=…`, no other basemap parameter) is [retiled](#dated-imagery-and-the-apps-own-schemes) by the service without the browser (`x-tv-engine: direct`), as Google Earth historical already was; the browser engine stays for the composed basemap. A Library raster id (one of `/raster-sources`) also works there, `/basemap-tiles/{id}/…`, and answers the [retiled](#raster-sources-retiled-an-in-house-titiler) tile.
 
 ### Raster sources retiled: an in-house titiler
 
@@ -143,10 +143,36 @@ Since 2026-12-02 the service cuts any raster source the app reads as a basemap o
 | `xyz`, `tms` | A `{z}/{x}/{y}` template (`{-y}` or `scheme=tms`, `{s}`, `{quadkey}`); past its `maxzoom` a tile is cut from the deepest one. The app's prefixes too: `epsg3395://` (World Mercator) and `epsg4326://` (the geographic grid of ArcGIS's WGS84 caches) |
 | `pmtiles` | A raster PMTiles archive (`pmtiles://https://…` or a `.pmtiles` address), the app's shared reader |
 | `tilejson` | Its first template, zooms and scheme |
+| `iiif` (or `allmaps`) | A georeferenced IIIF map: its Georeference Annotation's address (an Allmaps annotation, `annotations.allmaps.org/maps/<id>`, an annotation page of several maps, any server's, or an Allmaps Viewer link), the IIIF image warped by the annotation's own fit (see below) |
+| `gliht` | NASA G-LiHT's DTM KMZs, `gliht://<campaign>/{z}/{x}/{y}` (the app's scheme, [G-LiHT](/dev/g-liht)): the grey picture of the elevation, read from NASA's host by Range with the app's KMZ reader (`lib/gliht-kmz.ts`); in Node there is no CORS to work around |
 
 **How.** Every transport is a reader that answers the pixels of a rectangle in its own CRS. For a tile, the service projects the tile's pixel centres to that CRS on a 17 × 17 grid (proj4, with the app's CRS lookup, `resolveSrs` in `lib/vrt-protocol.ts`: a table, the bundled EPSG registry, epsg.io last), asks the reader for the rectangle they span at about the tile's resolution, and samples it bilinearly (nearest next to transparent pixels, so edges do not darken). A reader already in Web Mercator asked for exactly the tile skips the resampling. A grid source (WMTS, XYZ, PMTiles) uses the coarsest matrix within 30 % of the tile's resolution, at most 36 source tiles per output tile; tiles fetched in a direct-engine worker go through the server's shared cache. Outside the source's `bounds`, 404 without asking it; a tile with no pixel of data, 404; a JPEG has no transparency, so no data is black.
 
-**Not retiled**: a IIIF map (Allmaps' own tile server does it; Settings > Tile service lists it), a picture placed by its corners or a file picked in the browser, the app's own schemes (`gliht://`…), a source that needs an API key, an address that is not http(s). `/basemap-tiles` stays the basemap *as the app composes it* (several overlays, opacities, the app's alpha modes), drawn by the browser engine; `/raster-tiles` is one source as it is.
+**Georeferenced IIIF maps** (`tile-server/iiif.mjs`, 2026-12-02). The annotation gives the image service, the control points (`resourceCoords` to longitude and latitude), the transformation (polynomial of order 1 to 3, thin plate spline, projective, Helmert, straight) and the mask (the `SvgSelector` polygon). The fit is Allmaps' own, `@allmaps/transform`'s `GeneralGcpTransformer` bundled from the app, from the image's pixels to Web Mercator metres; a tile asks its backward transformation where each pixel comes from, on the same 17 × 17 grid as a reprojection, so the warp is the reader's "CRS". The image is read by its IIIF tiles (Image API 1, 2 or 3; the `info.json`'s `tiles`, the scale factor whose pixels match the output's) through the shared fetch cache, or by one region request when the service lists no tiles; what is outside the mask is transparent. An annotation page draws its maps in order, each over the ones before. Checked against Allmaps' own tile server (`allmaps.xyz`) on the Venice map `annotations.allmaps.org/maps/9d7b7a5682e89f4d` (a first-order fit, a 17,100 px image): the same placement; 0.4 to 2.5 s a cold tile, then 0.06 to 0.8 s. The Library's two Allmaps maps are served by id; any annotation with `/raster-tiles/custom/{z}/{x}/{y}.png?type=iiif&url=<annotation>`.
+
+**Not retiled**: a picture placed by its corners or a file picked in the browser, a source that needs an API key, an address that is not http(s), and the app's schemes listed below as not served. `/basemap-tiles` stays the basemap *as the app composes it* (several overlays, opacities, the app's alpha modes), drawn by the browser engine; `/raster-tiles` is one source as it is.
+
+### Dated imagery and the app's own schemes
+
+The dated sources are retiled too (2026-12-02): `/raster-tiles/{source}/{z}/{x}/{y}.png?imageryDate=YYYY-MM-DD` (or `/basemap-tiles/{source}/…` with the date and nothing else), the tiles of that date named by the app's own catalog (`lib/dated-imagery.ts`), then read like any XYZ or WMS. A 256 px tile cold: Wayback 0.3 to 0.8 s, HLS 1.6 s, EOX 0.4 s, Bing 0.1 s, Spain's PNOA 1956 0.6 s. Wayback names its tiles by release, not by date: `/imagery-dates/wayback` now gives each date its `release`, which the tiles take (`imageryRelease={release}`, in its `tiles` template); without it the service lists the dates around the tile itself, which is slow on a first tile (a minute: dozens of requests to Esri), then shared by the tiles around.
+
+The app registers its own MapLibre schemes for what a plain address cannot say. Which the service serves:
+
+| Scheme | What | Served |
+|---|---|---|
+| `cog://`, `vrt://`, `float32dem(-bbox)://`, `lerc://`, `quantized-mesh://`, `demdiff://`, `gem15://`, `openbuildings://`, `metachm://`, `pmtiles://`, `epsg3395://`, `epsg4326://` | Elevation and grid readers | Yes: the [sources](#sources) of every terrain mode (`dem.mjs`), and the grids for imagery (`raster.mjs`) |
+| `gehist://` | Google Earth historical | Yes: `/basemap-tiles/ge-historical/…` (`ge-historical.mjs`) |
+| Wayback, HLS, EOX Sentinel-2, Bing (https templates) | Dated imagery | Yes, since 2026-12-02 (above) |
+| National and regional series (`cat-nat-*`: PNOA, ICGC, NRW, Hamburg, Bavaria, PDOK, Vienna, GSI, NYC, NASA GIBS…) | Agencies' dated layers, https XYZ, WMS or WMTS | Yes, since 2026-12-02: `/raster-tiles/cat-nat-pnoa/…?imageryDate=1956` (a year or a date; the layer of that date at the place) |
+| `gliht://` | NASA G-LiHT's KMZs | Yes, since 2026-12-02 (`raster.mjs`) |
+| IIIF (Allmaps annotations) | Georeferenced old maps | Yes, since 2026-12-02 (`iiif.mjs`) |
+| `gtimelapse://` | Google Earth Timelapse's yearly mosaics | No: its own tile packing (a video pyramid); the app only |
+| `pcmosaic://` | Planetary Computer's Landsat and Sentinel-2 mosaics | No: a signed mosaic registration per date window; worth it later |
+| `planettile://` | Planet's monthly basemaps | No: needs a Planet key the service does not hold |
+| STAC catalogs (OpenAerialMap, Maxar, Vantor, Sentinel-2 scenes) | A day's items | No: a mosaic of the items of a day, drawn by the app |
+| `slope://`, `svf://`, `phong://`… | The terrain modes | They are the modes, at `/terrain-tiles` |
+| `tiletx://`, `luma://`, `unpaper://`, `threshold://` | The app's per-layer image treatments (alpha modes, paper removal) | No: a display setting of the app, applied over a source it shows |
+| `capture://`, `tv-contour://`, `cog-contour://`, `isoband://`, `tells://` | The app's own map captures and vector overlays | No (`/terrain-tiles/….pbf` serves the contours and mounds) |
 
 Measured from this machine (2026-12-02), a 256 px tile cold: an XYZ 0.04 s, a 3857 WMS or ArcGIS export 0.2 to 0.4 s, IGN's WMTS on `PM` 0.2 s, swisstopo's WMTS in LV95 0.4 to 0.5 s (its capabilities read once), a WMS in Lambert 93 or WGS84 reprojected 0.3 to 1 s, a COG in British National Grid 0.6 s, a Sentinel-2 COG in UTM 3 to 5 s (its headers and overviews read first; the neighbours then reuse them).
 
@@ -274,12 +300,28 @@ Every mode, raster or vector:
 
 The raster tile of these four is made from the vector tiles: their features are read, then drawn with the app's widths, colors and opacities, the contour labels and the cliff teeth placed as MapLibre places line symbols.
 
-**One elevation cache for the lines and the rasters.** Contours and every-interval iso-lines (maplibre-contour) read their elevation through `dem.mjs`'s `loadTile`, the reader and decoded-tile cache the raster modes use, and in the direct engine's workers through the server's one cache of fetched source tiles (WMS, WCS and ArcGIS GetMaps included): a hillshade drawn first makes the contours of the same place fast, and the other way round. Until 2026-12-02 the library fetched and decoded its own copy of every tile. A source whose tiles are over 512 px (IGN's 1024 px WMS) is read one zoom up, at the zoom a 256 px raster tile of the same place reads it, still 512 elevation pixels per vector tile. Measured on a QGIS view of 24 tiles at z15 (Lyon) and z13 (Mont Blanc), the service fresh:
+**One elevation cache for every mode.** Contours and every-interval iso-lines (maplibre-contour) read their elevation through `dem.mjs`'s `loadTile`, the reader and decoded-tile cache the raster modes use, and in the direct engine's workers through the server's one cache of fetched source tiles (WMS, WCS and ArcGIS GetMaps included): a hillshade drawn first makes the contours of the same place fast, and the other way round. Until 2026-12-02 the library fetched and decoded its own copy of every tile. A source whose tiles are over 512 px (IGN's 1024 px WMS) is read one zoom up, at the zoom a 256 px raster tile of the same place reads it, still 512 elevation pixels per vector tile. Measured on a QGIS view of 24 tiles at z15 (Lyon) and z13 (Mont Blanc), the service fresh:
 
 | Source | Contours cold | Contours after a hillshade |
 |---|---|---|
 | IGN Lidar HD DSM (WMS, Float32) | 45 s → 10 s | 52 s → 0.3 s |
 | Mapterhorn | 1.9 s → 1.5 s | 7.0 s → 0.6 s |
+
+The app's relief protocols (slope, aspect, TRI, curvature, shape index, TPI, roughness, blobness, LRM, sky view factor, openness, local dominance, the river REM, threshold, matcap, Phong, the shadows, the nDSM's operands) read the same cache since 2026-12-02: `lib/normal-derived-protocol.ts`'s `setDecodedTileLoader`, which `dem.mjs` sets, hands them its decoded tiles (by address and packing, `TV_DEM_CACHE_MB`, 192 MB per thread). Until then they fetched and decoded their own copy of each source tile (the app's cache in the browser, Node's fetch outside the pool's shared cache), and a WMS source asked one padded GetMap per tile and mode. `node tile-server/cache-audit.mjs` checks it (Mont Blanc on Mapterhorn, a hillshade over 16 tiles, then each mode on the inner 4; `--before` for the former path, `--source <id>` for another source):
+
+| Mode | Shares the cache before | After | Before → after, ms per tile |
+|---|---|---|---|
+| hillshade, colour relief, elevation and values (`.tif`) | yes | yes | |
+| contours, iso-lines (vector and drawn) | yes (2026-12-02, earlier) | yes | |
+| slope | no (16 tiles fetched again) | yes (none) | 545 → 34 |
+| aspect, TRI, curvature, shape index, TPI, roughness, blobness | no | yes | 31-64 → 24-40 |
+| LRM, local dominance (their ancestors) | no | yes | about the same (their ancestor tiles are new either way) |
+| sky view factor, openness | no | yes | 223 → 148 (r 8), 119 → 93 |
+| matcap, Phong, shadows | no | yes | |
+| nDSM / DEM difference operands | no | yes | |
+| IGN RGE ALTI (WMS): slope, sky view factor | no (4 padded GetMaps) | yes (none) | 1,054 → 70, 975 → 156 |
+
+The pictures are byte for byte the same on Mapterhorn (`bench-direct.mjs --compare`); on a WMS a mode now reads the per-tile GetMaps the hillshade read rather than one GetMap padded by its halo, which can differ by the server's resampling at the tile's edge.
 
 ```js
 map.addSource("tv-overlays", { type: "vector", url: "http://localhost:3400/tilejson.json?tile_format=pbf&modes=contours,moundDetector" })
