@@ -19,6 +19,9 @@ app link the way the app reads it, with no tile service (the Python backend):
 - vectorSources: the whole Vector library (SAMPLE_VECTOR_SOURCES), which
   the panel's "Vector library" adds as QGIS layers of their own, styled by
   category (iconem_terrain_viewer/vector_library.py).
+- rasterSources: the Raster library (SAMPLE_BASEMAPS_SOURCES: basemaps and
+  overlays), which the panel's "Raster library" adds as native QGIS layers
+  (iconem_terrain_viewer/raster_library.py).
 
 No service needed:
 
@@ -83,14 +86,29 @@ def vector_sources():
     return [{k: e[k] for k in VECTOR_FIELDS if k in e} for e in entries]
 
 
+RASTER_FIELDS = ("id", "name", "shortName", "type", "url", "role", "scheme", "minzoom", "maxzoom", "bounds", "tileSize", "apiKey",
+                 "opacity", "oldMap", "categorical", "libraryGroup", "description", "infoUrl", "attribution", "shortAttribution",
+                 "licenseName", "licenseUrl", "citation", "doi")
+
+
+def raster_sources():
+    """The Raster library (basemaps and overlays), with what QGIS needs to
+    add an entry as a native layer (iconem_terrain_viewer/raster_library.py).
+    The development entries read through a local proxy are left out."""
+    with open(os.path.join(ROOT, "lib", "custom-sources.json"), encoding="utf-8") as f:
+        entries = json.load(f).get("SAMPLE_BASEMAPS_SOURCES", [])
+    return [{k: e[k] for k in RASTER_FIELDS if k in e} for e in entries if "://localhost" not in str(e.get("url", ""))]
+
+
 def main():
     data = {"defaults": defaults(), "basemaps": basemaps(), "buildingSources": building_sources(),
-            "vectorSources": vector_sources()}
+            "vectorSources": vector_sources(), "rasterSources": raster_sources()}
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, indent=1, sort_keys=False)
         f.write("\n")
     print(f"wrote {OUT}: {len(data['defaults'])} parameters, {len(data['basemaps'])} basemaps, "
-          f"{len(data['buildingSources'])} building sources, {len(data['vectorSources'])} vector sources")
+          f"{len(data['buildingSources'])} building sources, {len(data['vectorSources'])} vector sources, "
+          f"{len(data['rasterSources'])} raster sources")
 
 
 if __name__ == "__main__":

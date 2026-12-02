@@ -54,6 +54,7 @@ from . import solar
 from .historical_ui import HistoricalPanel
 from . import buildings_ui
 from . import vector_library
+from . import raster_library
 
 # Kept as "terrain_viewer" on purpose when the plugin's folder became
 # iconem_terrain_viewer (0.12.1): the QGIS settings (terrain_viewer/<key>),
@@ -1300,6 +1301,40 @@ class TerrainViewerDock(QDockWidget):
         self.overlay_rows = {}
         self._overlay_list_later()  # a project that has some already
         outer.addWidget(self.overlays_section)
+
+        # -- the app's Raster library (basemaps and overlays), as native layers
+        # (0.12.10): read by QGIS itself (XYZ, WMS, ArcGIS, GDAL), the app's
+        # own schemes through the tile service when one is connected.
+        self.rasters_section = FoldSection("Raster library (basemaps, overlays, relief pictures)", None)
+        rrow = QHBoxLayout()
+        rrow.setContentsMargins(0, 0, 0, 0)
+        self.raster_pick = QComboBox()
+        self.raster_pick.setMinimumWidth(60)
+        self.raster_pick.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.raster_pick.setMinimumContentsLength(10)
+        self.raster_pick.setToolTip("The app's Raster library: an entry is added as a native QGIS layer (XYZ tiles, a WMS, an "
+                                    "ArcGIS service, a COG or a PMTiles archive read by GDAL, a IIIF map from Allmaps' tile "
+                                    "server), with its attribution and opacity. G-LiHT and the grids that are not Web Mercator "
+                                    "need a tile service connected. The panel does not change the layer afterwards")
+        for title, items in raster_library.grouped():
+            self.raster_pick.addItem(title)
+            head = self.raster_pick.model().item(self.raster_pick.count() - 1)
+            head.setFlags(Qt.ItemFlag.NoItemFlags)
+            for e in items:
+                self.raster_pick.addItem("  " + raster_library.label(e), e["id"])
+                self.raster_pick.setItemData(self.raster_pick.count() - 1,
+                                             f"{e.get('name', '')}\n{e.get('shortAttribution') or e.get('attribution') or ''}",
+                                             Qt.ItemDataRole.ToolTipRole)
+        self.raster_pick.setCurrentIndex(max(0, self.raster_pick.findData(raster_library.entries()[0]["id"])
+                                             if raster_library.entries() else 0))
+        self.raster_add = QPushButton("Add")
+        self.raster_add.setToolTip(f"Add the entry picked to the project, in the group \"{raster_library.GROUP}\"")
+        self.raster_add.clicked.connect(lambda _checked=False: self.add_raster())
+        hand(self.raster_add)
+        rrow.addWidget(self.raster_pick, 1)
+        rrow.addWidget(self.raster_add)
+        self.rasters_section.body_layout.addLayout(rrow)
+        outer.addWidget(self.rasters_section)
 
         # -- the light, shared by the shaded modes ----------------------------
         self.light_section = FoldSection("Light (hillshade, Phong, shadows)", None, open_=True)  # open by default (0.9.2)
@@ -3055,6 +3090,30 @@ class TerrainViewerDock(QDockWidget):
             self.status.setText(f"{vector_library.label(entry)}: {len(layers)} layer{'s' if len(layers) > 1 else ''} in "
                                 f"\"{vector_library.GROUP}\"" + (f", drawn from zoom {z} on" if z else "")
                                 + f". {entry.get('shortAttribution') or entry.get('attribution') or ''}")
+        return layers
+
+    def add_raster(self, entry_id=None, fetch=None):
+        """An entry of the app's Raster library added to the project as a
+        native QGIS layer (raster_library.py), with its attribution and
+        opacity. Returns the layers added."""
+        entry_id = entry_id or self.raster_pick.currentData()
+        entry = next((e for e in raster_library.entries() if e["id"] == entry_id), None)
+        if entry is None:
+            return []
+        service = self.service_url() if self.connected in ("local", "remote") else None
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            kw = {"fetch": fetch} if fetch is not None else {}
+            layers, problems = raster_library.add(entry, QgsProject.instance(), self.keep_extent, service=service, **kw)
+        except Exception as e:  # noqa: BLE001 - a TileJSON that does not answer
+            layers, problems = [], [f"{raster_library.label(entry)}: {e}"]
+        finally:
+            QApplication.restoreOverrideCursor()
+        if problems:
+            self.warn("Raster library: " + "; ".join(problems))
+        if layers:
+            self.status.setText(f"{raster_library.label(entry)}: added to \"{raster_library.GROUP}\" as a native layer"
+                                f" ({layers[0].providerType()}). {entry.get('shortAttribution') or entry.get('attribution') or ''}")
         return layers
 
     def overlay_layers(self):
