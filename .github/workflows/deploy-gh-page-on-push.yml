@@ -71,6 +71,12 @@ jobs:
           ${{ secrets.ENV_FILE_CONTENT }}
           EOF
           sed -i '/^VITE_PLANET_API_KEY=/d; /^VITE_SENTINEL_HUB_INSTANCE_ID=/d' .env
+          # The Landmarks trees' Protomaps key, its own secret (the key is
+          # restricted to the sites' origins in the Protomaps dashboard).
+          if [ -n "${{ secrets.VITE_PROTOMAPS_KEY }}" ]; then
+            sed -i '/^VITE_PROTOMAPS_KEY=/d' .env
+            echo "VITE_PROTOMAPS_KEY=${{ secrets.VITE_PROTOMAPS_KEY }}" >> .env
+          fi
       - name: Build
         # SITE_MODE: the app mode this deployment is the own host of, if any.
         # Its root page then carries that mode's title, description and social
