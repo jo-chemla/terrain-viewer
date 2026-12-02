@@ -1,13 +1,14 @@
 # Changelog — Landmarks, Raster Tiles from Any Source, REMs after Dan Coe
 
-<!-- released: 2026-12-02T18:00 -->
+<!-- released: 2026-12-02T21:00 -->
 
 #### TL;DR
 
 - **[Landmarks](/docs/features/vector-overlays)**: Open Landmarks' 3D models of famous buildings, Overture roofs and facade colors, and trees whose season follows the sun's date, with maplibre-landmarks.
-- **[Any imagery as XYZ tiles](/docs/dev/tile-service)**: the tile service retiles imagery and overlays from COG, VRT, WMS, WMTS in any grid, WCS, ArcGIS REST and PMTiles to Web Mercator, without a browser; contours share the elevation cache (IGN DSM contours after a hillshade: 52 s to 0.3 s).
-- **[REMs after Dan Coe](/docs/features/rems-after-dan-coe)**: 14 of his 4K Rivers as River REM views in the app, and Lena Delta and Ivalo River bookmarks, with four new REM ramps.
-- **[QGIS plugin 0.12.8 and 0.12.9](/docs/dev/qgis-plugin)**: nDSM under the Python backend, a filter box in source lists, the toolbar buttons opening their page, WCS and ArcGIS sources as native QGIS layers.
+- **[Allmaps on terrain](/docs/features/historical-sources)**: georeferenced IIIF maps drape on the 3D relief, with their tile URL in source info.
+- **[Any imagery as XYZ tiles](/docs/dev/tile-service)**: the tile service retiles imagery and overlays from COG, VRT, WMS, WMTS in any grid, WCS, ArcGIS REST, PMTiles, IIIF maps and dated imagery to Web Mercator, without a browser; every mode shares one elevation cache.
+- **[REMs after Dan Coe](/docs/features/rems-after-dan-coe)**: 49 of his 4K Rivers as River REM views in the app, and Lena Delta and Ivalo River bookmarks, with four new REM ramps.
+- **[QGIS plugin 0.12.8 to 0.12.10](/docs/dev/qgis-plugin)**: nDSM under the Python backend, a filter box in source lists, a Raster library of 146 basemaps and overlays as native QGIS layers.
 
 #### Details
 
@@ -16,13 +17,22 @@
 - **0.12.8** on `qgis-plugins-2026-12-02` (tile service unchanged, `tile-service-2026-12-01`): typing in Source or the nDSM subtrahend filters the list (picked on Enter, on leaving the box or when one item is left; an id or address kept as typed); the nDSM subtrahend is a select of the same sources; nDSM computed by the Python backend (source minus subtrahend, Invert, offset, the app's ±25 m diverging look, Color and Values); each Vector library entry in the project has a row with a visibility checkbox and a remove button; packaged → Python → packaged no longer unticks contours (the swap from memory layers back to vector tiles read as a manual removal). Contours over IGN's DSM under the packaged tile server draw, slowly the first time (9 to 22 s, each contour tile reading the WMS through its own cache). `panel_0128_checks.py`; 495 headless checks pass on QGIS 3.44 and 4.2.
 
 - **0.12.9** on `qgis-plugins-2026-12-02b` with the tile service on `tile-service-2026-12-02`: each toolbar button opens the panel on its page (Terrain or Historical) and brings it to the front; switching backend removes the previous backend's mode layers at once, ticks kept; removing a mode's layer redraws the canvas; the Basemap row's settings open by default; Raw opens WCS sources through GDAL's WCS driver (QGIS's `wcs` provider as fallback) and ArcGIS ImageServer through `arcgismapserver` (39 of 41 raw services open); Buildings from lists the Library's Buildings group only; the new REM ramps. 509 headless checks pass on QGIS 3.44 and 4.2.
+- **0.12.10** on `qgis-plugins-2026-12-02c` with the tile service on `tile-service-2026-12-02b`: a Raster library section adds the app's 146 basemaps and overlays as native QGIS layers (XYZ, WMS, ArcGIS, COG/VRT over `/vsicurl/`, WMTS through GDAL, TileJSON, IIIF through Allmaps' tile server; raster PMTiles, G-LiHT and non-Mercator grids through a tile service); ArcGIS exports take the layer their address names (`layers=show:N`); the nDSM Min. change under the Python backend. Headless checks pass on QGIS 3.44 and 4.2; 123 of 146 Raster library entries drew in the live test.
+- Tile service `tile-service-2026-12-02b`: IIIF and Allmaps maps in `/raster-tiles` (`@allmaps/transform`, every transformation type, masked; `/raster-tiles/custom?type=iiif|allmaps&url=`); dated imagery at `imageryDate` (Wayback with `imageryRelease`, HLS, EOX, Bing, the national series) and `gliht://` served without the browser; every mode (slope, curvature, SVF, LRM, matcap, phong, nDSM…) reads the one decoded elevation cache (192 MB per thread, `TV_DEM_CACHE_MB`; slope 545 to 34 ms a tile after a hillshade); `node tile-server/cache-audit.mjs`.
 - Tile service `tile-service-2026-12-02`: `/raster-tiles/{id}/{z}/{x}/{y}.png|jpg|webp` (and `/raster-tiles/custom?url=&type=`, `/raster-sources`: 140 of 147 Library raster sources readable; not IIIF, keyed sources or the app's own schemes); contours and iso-lines read elevation through `dem.mjs` and the shared WMS cache (128 MB), sources over 512 px read one zoom up. Settings › Tile service lists a tile service row then a QGIS native row per raster source.
 
 ##### App, docs
 
 - Landmarks (`showLandmarks`, `landmarksModels`, `landmarksRoofs`, `landmarksFacades`, `landmarksTrees`, `landmarksSeason`, `landmarksTreeDensity`, `landmarksTheme`): a group under Vector overlays; three.js and maplibre-landmarks 0.6.1 in their own chunk loaded when switched on; trees need a Protomaps key.
 - Timeline header: one layout, the sources that are on as colored pills in the Sources selector (× or Backspace to turn one off), the others in its popover; Catalogs with its name and count.
-- Tooltips: `Tip` passes a trigger's props and ref on (the vector overlays' legend and credit popover did not open); native `title` tooltips on buttons replaced. A per-view button shrunk to the selected view is dashed and says how to show every view's.
+- Tooltips: `Tip` passes a trigger's props and ref on (the vector overlays' legend and credit popover did not open); native `title` tooltips on buttons replaced.
+- Per-view grids: selecting a view (its pill or timeline handle) no longer shrinks any grid; every grid keeps each view's button.
+- Sources selector: the popover lists every source, filled when on and outlined when off; pills become color dots when they do not fit.
+- Landmarks: models, roofs, facades and trees on by default; a note with Turn it off when another 3D buildings layer draws them twice; trees without wind (no repaint while idle); the Protomaps key built in.
+- Allmaps maps drape on terrain in 3D (allmaps.xyz tiles; the in-browser warp in flat 2D); Tile URL and Annotation rows in source info; Map Warper thumbnails from the API (the old address had moved behind a check).
+- REMs after Dan Coe: 49 rivers, framings checked against his pictures, each picture opening the app; Lena and Ivalo bookmarks on new views with thumbnails.
+- Removed: the `threshold://` protocol, the non-worker contour path, orphan nuqs helpers, 20 unused exports, 11 unused UI components; lint warnings 824 to 697.
+- jo-chemla/terrain-viewer copies the slide-decks, docs-media and dataset-indexes releases from Iconem (`mirror-releases.yml`).
 - Building shadows: Buildings from lists building polygons with heights only (Heritage OSM and destroyed features gone).
 - Docs videos: plain native players with `preload="metadata"`; the demo takes re-uploaded with their index first.
 - `pnpm lint` (ESLint, typescript-eslint, React hooks rules); an elevation profile hook after an early return fixed.
