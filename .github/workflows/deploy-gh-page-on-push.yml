@@ -125,6 +125,17 @@ jobs:
           export CHROME_PATH=$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome | head -1)
           node slides/scripts/publish.mjs --base /docs/slides/ --out dist/docs/slides --pdf
           ls -la dist/docs/slides/pdf
+      - name: Keep the slide deck PDFs for the release
+        # Handed to the slide-decks-release job below, which needs write
+        # access this job does not have. Iconem only: the mirror's deploy
+        # publishes its site and leaves the release alone.
+        if: github.repository == 'Iconem/terrain-viewer'
+        uses: actions/upload-artifact@v4
+        with:
+          name: slide-decks-pdf
+          path: dist/docs/slides/pdf/*.pdf
+          if-no-files-found: error
+          retention-days: 1
       - name: No Planet key in the build
         # vite.config.ts leaves it out; this catches anything that stops doing so.
         # Planet keys start with PLAK. Prose naming the prefix does not match.
@@ -139,6 +150,38 @@ jobs:
         with:
           path: ./dist
     
+  # The rolling slide-decks release: the PDFs this build printed replace
+  # the release's on every deploy, so its links never go stale (the docs
+  # link to it). Created as a pre-release, without the Latest badge (that
+  # belongs to desktop-latest), if it is missing. Iconem only: on the
+  # jo-chemla mirror (same workflow, its own Pages site) this job is
+  # skipped. Its own job so the write permission stays out of the build.
+  slide-decks-release:
+    if: github.repository == 'Iconem/terrain-viewer'
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: slide-decks-pdf
+          path: pdf
+      - name: Upload the PDFs to the slide-decks release
+        shell: bash
+        run: |
+          tag=slide-decks
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --prerelease --latest=false --title "Media: slide decks" \
+              --notes "The five Terrain Viewer slide decks as PDF."
+          fi
+          gh release upload "$tag" pdf/*.pdf --clobber
+          gh release edit "$tag" --notes "The five Terrain Viewer slide decks as PDF, printed by the Pages deploy from slides/ (pnpm slides:pdf). Replaced on every deploy; last built $(date -u +%Y-%m-%dT%H:%MZ) from ${GITHUB_REPOSITORY}@${GITHUB_SHA}. Live decks: https://terrain-viewer.iconem.com/docs/features/slide-decks/. Not a software release."
+          ls pdf
+
   # Deployment job
   deploy:
     environment:
