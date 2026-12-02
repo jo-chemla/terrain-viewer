@@ -1134,6 +1134,7 @@ exec(open(os.path.join(here_dir, "panel_overlay_checks.py"), encoding="utf-8").r
 exec(open(os.path.join(here_dir, "panel_0128_checks.py"), encoding="utf-8").read())  # 0.12.8: source filter, nDSM select and Python, Vector library list, forms across backends
 exec(open(os.path.join(here_dir, "panel_0129_checks.py"), encoding="utf-8").read())  # 0.12.9: a backend switch replaces the layers, the canvas redrawn
 exec(open(os.path.join(here_dir, "panel_raster_checks.py"), encoding="utf-8").read())  # 0.12.10: the app's Raster library as native QGIS layers
+exec(open(os.path.join(here_dir, "panel_rem_checks.py"), encoding="utf-8").read())  # 0.12.11: the River REM, a row and under the Python backend
 exec(open(os.path.join(here_dir, "panel_server_checks.py"), encoding="utf-8").read())  # 0.12.2: the Python backend's server stopped while tiles are answered
 exec(open(os.path.join(here_dir, "panel_teardown_checks.py"), encoding="utf-8").read())  # 2026-12-01: dock.cleanup() leaves nothing running
 

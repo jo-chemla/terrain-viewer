@@ -64,6 +64,11 @@ DEFAULTS = {
                        "localDominanceMax": 15.0},
     # lib/ndsm-mode.ts NDSM_DEFAULT_LOOK: blue lower, red higher, 0 clear.
     "ndsm": {"ndsmColorRamp": "diverging-blue-transparent-red", "ndsmMin": -25.0, "ndsmMax": 25.0},
+    # The River REM (components/RiverRem/RiverRemLayers.tsx): its ramp over
+    # [remMin, remMax] with the stretch, or [remElevMin, remElevMax] for the
+    # Elevation display (rem_paint).
+    "rem": {"remColorRamp": "rem-mako", "remMin": 0.0, "remMax": 10.0, "remInvertColorRamp": False, "remStretch": "log",
+            "remGamma": 0.5, "remElevMin": 0.0, "remElevMax": 100.0},
 }
 for _m in _DERIVED:
     DEFAULTS[_m].setdefault(f"{_m}InvertColorRamp", False)
@@ -285,6 +290,57 @@ def state_of(service_mode, settings):
     return s
 
 
+def rem_stretch_inverse(u, stretch, rng, gamma):
+    """lib/river-rem-style.ts remStretchInverse."""
+    c = min(1.0, max(0.0, u))
+    if stretch == "log":
+        return math.expm1(c * math.log1p(rng)) / rng if rng > 0 else c
+    if stretch == "power":
+        return c ** (1 / (gamma if gamma > 0 else 1))
+    return c
+
+
+def rem_paint(s, show="rem", steps=32):
+    """lib/river-rem-style.ts buildRemColorExpression: the ramp read at
+    steps + 1 even positions (chroma's RGB interpolation between its stops),
+    each colour placed at the height the stretch maps to it."""
+    base = ramps().get(s["remColorRamp"]) or ramps().get("rem-mako")
+    if not base:
+        return None
+    elevation = show == "elevation"
+    lo, hi = (s["remElevMin"], s["remElevMax"]) if elevation else (s["remMin"], s["remMax"])
+    lo, hi = min(lo, hi), max(lo, hi)
+    rng = max(hi - lo, 1e-6)
+    stops = [v for v, _ in base]
+    cols = [rgba(c) for _, c in base]
+    if len(stops) < 2:
+        c = cols[0] if cols else (0, 0, 0, 1)
+        return [(lo, c), (lo + rng, c)]
+    s0, s1 = stops[0], stops[-1]
+    dom = [(v - s0) / ((s1 - s0) or 1) for v in stops]
+    stretch = s["remStretch"] if s["remStretch"] in ("log", "power", "linear") else "log"
+    gamma = _num(s["remGamma"], 0.5)
+
+    def at(u):
+        u = min(1.0, max(0.0, u))
+        i = 0
+        while i + 2 < len(dom) and u > dom[i + 1]:
+            i += 1
+        span = dom[i + 1] - dom[i]
+        t = 0.0 if span <= 0 else min(1.0, max(0.0, (u - dom[i]) / span))
+        return tuple(a + (b - a) * t for a, b in zip(cols[i], cols[i + 1]))
+    out, previous = [], -math.inf
+    for i in range(steps + 1):
+        u = i / steps
+        value = lo + rng * rem_stretch_inverse(u, stretch, rng, gamma)
+        if not value > previous:
+            value = previous + rng * 1e-6
+        previous = value
+        r, g, b, a = at(1 - u if _bool(s["remInvertColorRamp"]) else u)
+        out.append((value, (round(r), round(g), round(b), round(a, 3))))
+    return out
+
+
 def mode_paint(service_mode, settings=None):
     """lib/mode-relief.ts MODE_RELIEF then computeColorReliefPaint: the colour
     stops of a mode, in its wire units, from its (service-named) settings;
@@ -292,6 +348,8 @@ def mode_paint(service_mode, settings=None):
     if service_mode not in DEFAULTS:
         return None
     s = state_of(service_mode, settings)
+    if service_mode == "rem":
+        return rem_paint(s, (settings or {}).get("show", (settings or {}).get("remShow", "rem")))
     if service_mode == "colorRelief":
         return relief_paint(s["colorRamp"], None, False, s["customHypsoMinMax"], s["minElevation"], s["maxElevation"],
                             s["invertColorRamp"])
