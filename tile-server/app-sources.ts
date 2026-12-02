@@ -36,6 +36,8 @@ import type { CustomTerrainSource } from "../lib/settings-atoms"
 import { terrainTileSpec, terrainTileInputs, terrainTileExtras, makeElevationColorFunction, type TerrainTileSpec, type TilejsonMetadata } from "../lib/terrain-tile-spec"
 
 export { terrainTileSpec, terrainTileInputs, terrainTileExtras, dispatchTile, customScheme, loadTileBitmap }
+// The tile service hands the protocols its own decoded-tile cache (dem.mjs).
+export { setDecodedTileLoader } from "../lib/normal-derived-protocol"
 export type { TerrainTileSpec }
 
 let registered = false

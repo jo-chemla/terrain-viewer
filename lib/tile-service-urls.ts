@@ -124,12 +124,13 @@ function editTemplate(template: string, edit: (q: URLSearchParams) => void, path
 /** The raster transports the tile service retiles itself (tile-server/
  *  raster.mjs, /raster-tiles): COG (and VRT), WMS (with ArcGIS exports and
  *  WCS), WMTS in any matrix set, XYZ / TMS (with PMTiles and the app's
- *  epsg3395:// and epsg4326:// grids), TileJSON. */
-const RETILED = new Set(["cog", "wms", "wmts", "tms", "tilejson"])
+ *  epsg3395:// and epsg4326:// grids), TileJSON, and a georeferenced IIIF
+ *  map from its Georeference Annotation (tile-server/iiif.mjs). */
+const RETILED = new Set(["cog", "wms", "wmts", "tms", "tilejson", "iiif"])
 
 /** A raster source as the tile service's Web Mercator PNG tiles, or null
  *  when the service cannot read it (a local file, a picture placed by its
- *  corners, a IIIF map, one of the app's own schemes). */
+ *  corners, one of the app's own schemes). */
 export function retiledTemplate(base: string, src: MapSourceRef["source"]): string | null {
   const url = (src.url ?? "").trim()
   if (!RETILED.has(src.type) || !/^((pmtiles|epsg3395|epsg4326):\/\/)?https?:\/\//.test(url)) return null
@@ -187,8 +188,16 @@ export function tileServiceRows(base: string, view: TileServiceView, sources: Ma
     const key = `${ref.kind}-${ref.prefix ?? ""}-${s.id}`
     const isOld = ref.kind === "raster" && (!!s.oldMap || s.type === "iiif" || s.provider === "allmaps")
     let row: TileServiceRow | null = null
-    if (isOld && s.type === "iiif" && /allmaps/i.test(s.url)) {
-      row = { id: `old-${key}`, label: `${name} (Allmaps tile server)`, kind: "direct", template: allmapsTileUrl(s.url), note: "Not the tile service: Allmaps' own warped tiles" }
+    if (s.type === "iiif") {
+      // A georeferenced IIIF map: warped by the service (iiif.mjs), then by
+      // Allmaps' own tile server.
+      const retiled = retiledTemplate(root, s)
+      if (retiled) {
+        const tileRow: TileServiceRow = { id: `retiled-${key}`, label: `${name} (tile service)`, kind: "xyz", template: retiled, note: "The IIIF map warped by the service from its Georeference Annotation, as Web Mercator PNG" }
+        if (needSeparator) { tileRow.separatorBefore = true; needSeparator = false }
+        rows.push(tileRow)
+      }
+      if (/allmaps/i.test(s.url)) row = { id: `old-${key}`, label: `${name} (Allmaps tile server)`, kind: "direct", template: allmapsTileUrl(s.url), note: "Not the tile service: Allmaps' own warped tiles" }
     } else if (isOld && s.type === "tms" && /\{z\}/.test(s.url) && /\{x\}/.test(s.url) && /\{-?y\}/.test(s.url)) {
       row = { id: `old-${key}`, label: `${name} (its own tiles)`, kind: "direct", template: s.url, note: s.scheme === "tms" ? "TMS rows (origin bottom left)" : "Not the tile service: the map's own address" }
     } else {

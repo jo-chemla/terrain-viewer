@@ -33,7 +33,7 @@
     },
     {
       "name": "Basemap tiles",
-      "description": "`/basemap-tiles`: the imagery under the terrain, as XYZ tiles, as the app draws it. Not only the historical imagery: the dated sources (Esri Wayback, Google Earth historical, Bing, HLS, EOX Sentinel-2, each with a date) and the app's built-in basemaps with a fixed address (Google, Bing Aerial, Esri, Mapbox, MapTiler, HERE), both by id in the path (`/basemaps` lists them), plus any XYZ or COG address in the query (`imageryUrl`). Drawn by the browser engine, except Google Earth historical, which the service builds itself. `/imagery-dates/{source}` lists a dated source's dates at a place."
+      "description": "`/basemap-tiles`: the imagery under the terrain, as XYZ tiles, as the app draws it. Not only the historical imagery: the dated sources (Esri Wayback, Google Earth historical, Bing, HLS, EOX Sentinel-2, each with a date) and the app's built-in basemaps with a fixed address (Google, Bing Aerial, Esri, Mapbox, MapTiler, HERE), both by id in the path (`/basemaps` lists them), plus any XYZ or COG address in the query (`imageryUrl`). A dated source alone (Esri Wayback, HLS, EOX Sentinel-2, Bing) is retiled by the service without the browser (`x-tv-engine: direct`), Google Earth historical built by the service itself; the composed basemap (several layers, a built-in basemap) is drawn by the browser engine. `/imagery-dates/{source}` lists a dated source's dates at a place."
     },
     {
       "name": "Raster tiles",
@@ -1200,7 +1200,7 @@
         ],
         "operationId": "imageryDates",
         "summary": "The dates of a dated source at a place",
-        "description": "The dates a dated imagery source holds at a point, newest first, each as `date` (YYYY-MM-DD) and `dateMs`, with `tiles`, the `/basemap-tiles` template that draws one (`{date}` to fill in). `ge-historical`: the dated captures of Google Earth's Keyhole node at the point and level, read from its quadtree packets in the service (no browser engine), each with its `provider` when Google names one; `zoom` is the Web Mercator tile zoom of the 256 px tiles drawn, which is the Keyhole level read (a finer level lists that level's own captures, often fewer and sharper). `wayback`, `eox-s2`, `hls`, `bing`: the app's own listing (as the MCP server's `imagery_dates`), with `from` and `to`. `/imagery-dates` lists the sources.",
+        "description": "The dates a dated imagery source holds at a point, newest first, each as `date` (YYYY-MM-DD) and `dateMs`, with `tiles`, the `/basemap-tiles` template that draws one (`{date}` to fill in). `ge-historical`: the dated captures of Google Earth's Keyhole node at the point and level, read from its quadtree packets in the service (no browser engine), each with its `provider` when Google names one; `zoom` is the Web Mercator tile zoom of the 256 px tiles drawn, which is the Keyhole level read (a finer level lists that level's own captures, often fewer and sharper). `wayback`, `eox-s2`, `hls`, `bing`: the app's own listing (as the MCP server's `imagery_dates`), with `from` and `to`; Wayback's dates each carry the `release` serving it here, which its `tiles` template takes (`{release}`). `/imagery-dates` lists the sources.",
         "parameters": [
           {
             "name": "source",
@@ -1339,7 +1339,7 @@
         ],
         "operationId": "rasterSources",
         "summary": "The Library's rasters, by id",
-        "description": "What `/raster-tiles/{source}/...` takes by id: the app's Library of basemaps and overlays, each with its transport as the service reads it (`cog`, `vrt`, `wms`, `wcs`, `arcgis`, `wmts`, `xyz`, `pmtiles`, `tilejson`), its zoom range and extent, and `direct: false` with `why` for the few it cannot retile (IIIF maps, the app's own schemes).",
+        "description": "What `/raster-tiles/{source}/...` takes by id: the app's Library of basemaps and overlays, each with its transport as the service reads it (`cog`, `vrt`, `wms`, `wcs`, `arcgis`, `wmts`, `xyz`, `pmtiles`, `tilejson`, `iiif`), its zoom range and extent, and `direct: false` with `why` for the few it cannot retile (a local file, a source that needs a key).",
         "responses": {
           "200": {
             "description": "The list",
@@ -1397,7 +1397,7 @@
         ],
         "operationId": "rasterTile",
         "summary": "One XYZ tile of a raster source, retiled",
-        "description": "A raster source cut into Web Mercator tiles by the service (`x-tv-engine: direct`): a Library id of `/raster-sources` (also answered at `/basemap-tiles/{id}/...`), or `custom` with the address as `url` and its `type`. Reprojected when the source is in another CRS: the tile's pixels projected to the source's CRS on a 17 x 17 grid, sampled bilinearly from the overview (COG), the matrix (WMTS, XYZ) or the GetMap at the tile's resolution. 404 where the source has nothing (outside its extent, a tile of no data); a JPEG has no transparency, no data is black. Kept a week.",
+        "description": "A raster source cut into Web Mercator tiles by the service (`x-tv-engine: direct`): a Library id of `/raster-sources` (also answered at `/basemap-tiles/{id}/...`), a dated source at `imageryDate` (`wayback`, `hls`, `eox-s2`, `bing`, and the national and regional series `cat-nat-*` whose layers are https: Spain's PNOA, Catalonia's ICGC, NRW, Hamburg, Bavaria, PDOK, Vienna...; not Google Earth Timelapse or Planetary Computer's mosaics, drawn by the app's own schemes), or `custom` with the address as `url` and its `type`. Reprojected when the source is in another CRS: the tile's pixels projected to the source's CRS on a 17 x 17 grid, sampled bilinearly from the overview (COG), the matrix (WMTS, XYZ) or the GetMap at the tile's resolution. 404 where the source has nothing (outside its extent, a tile of no data); a JPEG has no transparency, no data is black. Kept a week.",
         "parameters": [
           {
             "name": "source",
@@ -1480,10 +1480,31 @@
                 "xyz",
                 "tms",
                 "pmtiles",
-                "tilejson"
+                "tilejson",
+                "iiif",
+                "allmaps",
+                "gliht"
               ]
             },
-            "description": "With `custom`: the transport; guessed from the address when left out."
+            "description": "With `custom`: the transport; guessed from the address when left out. `gliht`: NASA G-LiHT's DTM KMZs, `gliht://<campaign>/{z}/{x}/{y}`, their grey picture read from NASA's host. `iiif` (or `allmaps`): `url` is a Georeference Annotation (an Allmaps annotation, or an Allmaps Viewer link), its IIIF image warped by the annotation's transformation and clipped to its mask."
+          },
+          {
+            "name": "imageryDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "With a dated source: YYYY-MM-DD (or YYYY for a series of years), from `/imagery-dates/{source}`. Wayback: the release serving that date around the tile, unless `imageryRelease` names it."
+          },
+          {
+            "name": "imageryRelease",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "With `wayback`: the release number `/imagery-dates/wayback` gives each date (no listing of the place, fast)."
           },
           {
             "name": "scheme",

@@ -127,7 +127,11 @@ class _Handler(BaseHTTPRequestHandler):
                 srv.requests += 1
                 if data is None:
                     return self._send(204, b"", "application/x-protobuf")
-                return self._send(200, data, "application/x-protobuf", {"Cache-Control": "max-age=86400"})
+                # A raster archive's tiles as what they are (the Raster
+                # library's PMTiles entries, read by QGIS's XYZ provider).
+                kind = ("image/png" if data[:4] == b"\x89PNG" else "image/jpeg" if data[:2] == b"\xff\xd8"
+                        else "image/webp" if data[8:12] == b"WEBP" else "application/x-protobuf")
+                return self._send(200, data, kind, {"Cache-Control": "max-age=86400"})
             mode, z, x, y = parts[0], int(parts[1]), int(parts[2]), parts[3]
             y, ext = y.split(".") if "." in y else (y, "png")
             y = int(y)

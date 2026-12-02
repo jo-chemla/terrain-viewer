@@ -29,7 +29,12 @@ export function library() {
 let appPromise
 /** The app's readers, registered once (generated/app-render.mjs). */
 export const warmUp = () => app()
-const app = () => (appPromise ??= (installBrowserShim(), import("./generated/app-render.mjs").then((A) => { A.registerSourceProtocols(); return A })))
+const app = () => (appPromise ??= (installBrowserShim(), import("./generated/app-render.mjs").then((A) => {
+  A.registerSourceProtocols()
+  // Every protocol mode reads its elevation from this file's cache.
+  A.setDecodedTileLoader(protocolTileLoader)
+  return A
+})))
 
 /** Mapterhorn declares z18 but most places stop at z15-17: the map probes
  *  each place (lib/tile-max-zoom.ts), the ceiling here stays z17. */
@@ -144,9 +149,20 @@ export async function resolveDem(source, settings) {
   return (await resolveDemOrWhy(source, settings)).dem ?? null
 }
 
-// Decoded tiles, newest last: a Float32 grid each (NaN where there is no data).
+// Decoded tiles, newest last, by address and packing: `{ width, height,
+// data }`, a Float32 grid each (NaN where there is no data), at the size the
+// source answered. The one cache of the elevation every mode reads: the
+// hillshade, colour relief and values (window), the contours (contours.mjs)
+// and, through the app's protocols (setDecodedTileLoader, set below), slope,
+// aspect, curvature, SVF, openness, LRM, REM, the lighting modes and the
+// rest. Bounded in bytes: TV_DEM_CACHE_MB (192) per thread.
 const tiles = new Map()
-const MAX_TILES = 160
+const DEM_CACHE_BYTES = Math.max(16, Number(process.env.TV_DEM_CACHE_MB ?? 192)) * 1024 * 1024
+let tileBytes = 0
+const demStats = { loads: 0, hits: 0 }
+/** The decoded-tile cache: tiles decoded, tiles answered from it, entries,
+ *  bytes (test.mjs, the timing in the docs). */
+export const demCacheStats = () => ({ ...demStats, entries: tiles.size, bytes: tileBytes })
 const ORIGIN = 20037508.342789244
 
 /** The tile's address: {z}/{x}/{y}, and the bbox of a WMS template. */
@@ -208,21 +224,23 @@ export const setTileFetcher = (fn) => { fetchTile = fn }
  *  server's shared cache), for other readers of plain tiles (raster.mjs). */
 export const fetchSharedTile = (url) => fetchTile(url)
 
-/** One tile as elevations: `{ side, data: Float32Array }`, side being the
- *  source's tile size, or null when the tile does not exist. */
-export function loadTile(dem, z, x, y) {
-  const n = 2 ** z
-  if (y < 0 || y >= n || z < 0) return Promise.resolve(null)
-  x = ((x % n) + n) % n
-  const key = `${dem.tiles}|${z}/${x}/${y}`
+/** The packing of a source, as a cache key. */
+const packingOf = (enc) => (enc.customEncoding ? `c${JSON.stringify(enc.customEncoding)}` : enc.encoding === "mapbox" ? "mapbox" : "terrarium")
+
+/** One tile by its address, decoded with the source's packing (`{ encoding,
+ *  customEncoding }`): `{ width, height, data }`, or null when there is no
+ *  tile. A plain https tile through the shared fetcher, one of the app's
+ *  schemes through its own reader. */
+export function loadTileUrl(url, enc) {
+  const key = `${url}|${packingOf(enc)}`
   const have = tiles.get(key)
-  if (have) { tiles.delete(key); tiles.set(key, have); return have }
+  if (have) { demStats.hits++; tiles.delete(key); tiles.set(key, have); return have.promise }
+  demStats.loads++
   const promise = (async () => {
-    const url = tileUrl(dem.tiles, z, x, y)
     let data, width, height, holeBelow
     if (/^https?:\/\//.test(url)) {
       const res = await fetchTile(url)
-      if (res.status === 401 || res.status === 403) refused.set(dem.tiles, res.status)
+      if (res.status === 401 || res.status === 403) refused.set(enc.tiles ?? url, res.status)
       if (!res.bytes) return null
       const r = await sharp(Buffer.from(res.bytes.buffer, res.bytes.byteOffset, res.bytes.byteLength)).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
       data = r.data; width = r.info.width; height = r.info.height; holeBelow = 1
@@ -234,15 +252,67 @@ export function loadTile(dem, z, x, y) {
       const px = await pixelsOf({ data: bitmap })
       data = px.data; width = px.width; height = px.height; holeBelow = 255
     }
-    let out = decode(data, width * height, dem, holeBelow)
-    const side = dem.tileSize ?? width
-    if (width !== side || height !== side) out = resampleTo(out, width, height, side)
-    return { side, data: out }
+    return { width, height, data: decode(data, width * height, enc, holeBelow) }
   })().catch(() => null)
-  tiles.set(key, promise)
-  promise.then((t) => { if (!t) tiles.delete(key) })
-  while (tiles.size > MAX_TILES) tiles.delete(tiles.keys().next().value)
+  const entry = { promise, bytes: 0 }
+  tiles.set(key, entry)
+  promise.then((t) => {
+    if (tiles.get(key) !== entry) return
+    if (!t) { tiles.delete(key); return }
+    entry.bytes = t.data.byteLength
+    tileBytes += entry.bytes
+    while (tileBytes > DEM_CACHE_BYTES && tiles.size > 1) {
+      const [k, e] = tiles.entries().next().value
+      tiles.delete(k)
+      tileBytes -= e.bytes
+    }
+  })
   return promise
+}
+
+// A decoded tile as the app's protocols read it (DecodedTile: holes as 0
+// with a validity mask), and resampled to a pyramid's declared side, made
+// once per cached tile.
+const asProtocolTile = new WeakMap()
+const asSide = new WeakMap()
+
+/** The app's protocols' tiles from this cache (lib/normal-derived-protocol.ts
+ *  setDecodedTileLoader): the same decoded grid the raster modes read. */
+async function protocolTileLoader(url, encoding) {
+  const t = await loadTileUrl(url, { encoding })
+  if (!t) return null
+  let out = asProtocolTile.get(t)
+  if (!out) {
+    const n = t.width * t.height
+    let valid
+    let data = t.data
+    for (let i = 0; i < n; i++) {
+      if (Number.isNaN(t.data[i])) {
+        if (!valid) { valid = new Uint8Array(n).fill(1); data = Float32Array.from(t.data) }
+        valid[i] = 0; data[i] = 0
+      }
+    }
+    out = valid ? { data, width: t.width, height: t.height, valid } : { data, width: t.width, height: t.height }
+    asProtocolTile.set(t, out)
+  }
+  return out
+}
+
+/** One tile as elevations: `{ side, data: Float32Array }`, side being the
+ *  source's tile size, or null when the tile does not exist. */
+export async function loadTile(dem, z, x, y) {
+  const n = 2 ** z
+  if (y < 0 || y >= n || z < 0) return null
+  x = ((x % n) + n) % n
+  const t = await loadTileUrl(tileUrl(dem.tiles, z, x, y), dem)
+  if (!t) return null
+  const side = dem.tileSize ?? t.width
+  if (t.width === side && t.height === side) return { side, data: t.data }
+  let bySide = asSide.get(t)
+  if (!bySide) asSide.set(t, (bySide = new Map()))
+  let data = bySide.get(side)
+  if (!data) bySide.set(side, (data = resampleTo(t.data, t.width, t.height, side)))
+  return { side, data }
 }
 
 /** The elevations of a rectangle of the pyramid's own pixels at zoom `z`:

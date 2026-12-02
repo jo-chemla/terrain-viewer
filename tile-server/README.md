@@ -10,7 +10,7 @@ document served at `/openapi.json` (a page to try it at `/docs`).
 |---|---|
 | `/terrain-tiles/{source}/{z}/{x}/{y}.png\|jpg` | One Web Mercator tile of the elevation modes, 256 px (`@2x` or `tilesize=512` for 512); a library id in the path, or `/terrain-tiles/{z}/{x}/{y}…?terrainSource=` for an address, a COG or JSON (`custom` in the path: the same) |
 | `/basemap-tiles/{source}/{z}/{x}/{y}.jpg\|png` | One tile of the imagery: a dated source or a built-in basemap by id (`/basemaps`), or `/basemap-tiles/{z}/{x}/{y}…?imageryUrl=` (and `imagerySource`, `imageryDate`, the app's basemap parameters) |
-| `/raster-tiles/{source}/{z}/{x}/{y}.png\|jpg\|webp` | One raster source retiled in Node, no browser (`raster.mjs`): a Library basemap or overlay by id (`/raster-sources`; also `/basemap-tiles/{id}/...`), or `/raster-tiles/custom/...?url=&type=` for a COG, VRT, WMS, WCS, ArcGIS export, WMTS in any matrix set, XYZ / TMS, PMTiles or TileJSON; reprojected from any CRS |
+| `/raster-tiles/{source}/{z}/{x}/{y}.png\|jpg\|webp` | One raster source retiled in Node, no browser (`raster.mjs`): a Library basemap or overlay by id (`/raster-sources`; also `/basemap-tiles/{id}/...`), a dated source at `imageryDate` (`wayback` with `imageryRelease`, `hls`, `eox-s2`, `bing`, `cat-nat-*`), or `/raster-tiles/custom/...?url=&type=` for a COG, VRT, WMS, WCS, ArcGIS export, WMTS in any matrix set, XYZ / TMS, PMTiles, TileJSON, a georeferenced IIIF map (`type=iiif`, a Georeference Annotation, warped by `iiif.mjs`) or G-LiHT (`gliht://`); reprojected from any CRS |
 | `/imagery-dates/{source}?lat=&lng=&zoom=` | The dates a dated source holds at a point, newest first, with the tile template of one. `ge-historical` is read and drawn here, without the browser engine: `/basemap-tiles/ge-historical/{z}/{x}/{y}.jpg?imageryDate=YYYY-MM-DD` is a plain Web Mercator tile (`ge-historical.mjs`) |
 | `/terrain-tiles/{z}/{x}/{y}.pbf\|mvt` | The overlays as a vector tile: contours, iso-line, mound detector, plane slicer, graticule |
 | `/render.png\|jpg` | A viewport, like a WMS GetMap |
@@ -42,6 +42,7 @@ node openapi.mjs         # rewrites docs/public/tile-service-openapi.json (the d
 node compare-engines.mjs http://localhost:3400 out/   # the two engines side by side
 node bench-direct.mjs [out/]   # ms per tile of the relief modes, in this thread (network)
 node bench-direct.mjs --compare out-a/ out-b/   # two versions' tiles, pixel for pixel
+node cache-audit.mjs [--before] [--source <id>]  # every mode reads the one elevation cache (network)
 ```
 
 Environment: `PORT` (3400), `TV_RENDER_CONCURRENCY` (2 browser pages), `TV_DIRECT_WORKERS` (worker threads of the direct engine, the cores minus one, at most 8; 0: in the server's thread, `TV_DIRECT_CONCURRENCY` (4) at a time), `TV_PROTOCOL_CACHE_MB` (48: each worker's memory of computed relief source tiles), `TV_QUEUE_TIMEOUT` (30 s, then 503), `TV_RENDER_TIMEOUT` (90 s, then 504), `TILE_CACHE_DIR` (rendered tiles, kept a week),
@@ -76,6 +77,8 @@ and with `TV_RENDER_URL` asks a running tile service for its pictures.
 | `qgis-project.mjs` | `/qgis.qgz`: every layer of the app, stacked as the map and grouped as its panel, the view's layers checked and configured, over its basemap. |
 | `direct-pool.mjs`, `direct-worker.mjs` | The direct engine in worker threads: one tile per worker, a cancelled or timed-out tile ends its worker; started with the service; the HTTP source tiles fetched once for all workers. |
 | `compare-engines.mjs` | The same tiles from both engines, a table of differences and side-by-side pictures. |
+| `cache-audit.mjs` | Each mode drawn after a hillshade, counting the source tiles it still fetches and the decoded-tile cache's loads and hits (`--before`: the protocols' own cache, as before 2026-12-02). |
+| `iiif.mjs` | Georeferenced IIIF maps for `raster.mjs`: a Georeference Annotation's fit (`@allmaps/transform`), the IIIF image's tiles, the mask. |
 | `bench-direct.mjs` | The direct engine's ms per tile for hillshade, slope, shadows, the sky view factor (r = 8, 32) and their values, on 16 z12 tiles; writes them to compare two versions pixel for pixel. |
 | `app-lib.ts`, `app-render.ts`, `app-sources.ts`, `app-overlays.ts`, `build.mjs` | The app's catalog code, tile protocols, source readers and layer paints bundled for Node into `generated/` (not tracked), with `import.meta.env` empty so no key from `.env` can get in; plus `library.json` (the terrain library and the data hosts) and `url-params.json`. |
 | `browser-shim.mjs`, `maplibre-stub.mjs` | The few browser functions the bundled code calls, done with sharp; a stand-in for maplibre-gl, which the protocols only register with. |

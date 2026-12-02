@@ -50,6 +50,18 @@ function createTileCache() {
 /** Single instance shared across slope/aspect/tri/curvature-protocol.ts. */
 export const sharedTileCache = createTileCache()
 
+/** Where decoded tiles come from instead of this file's own fetch, decode
+ *  and cache, when set: the tile service (tile-server/dem.mjs) sets it so
+ *  that every protocol mode reads the one decoded-tile cache its hillshade,
+ *  colour relief and contours read, through its shared fetch. Unset in the
+ *  browser. A WMS template then goes tile by tile too (no padded GetMap),
+ *  so that the modes share the GetMaps the others made. */
+export type DecodedTileLoader = (url: string, encoding: UpstreamEncoding, signal: AbortSignal) => Promise<DecodedTile | null>
+let decodedTileLoader: DecodedTileLoader | null = null
+export function setDecodedTileLoader(loader: DecodedTileLoader | null): void {
+  decodedTileLoader = loader
+}
+
 function cacheGet(cache: Map<string, Promise<DecodedTile | null>>, key: string) {
   const value = cache.get(key)
   if (value) {
@@ -157,6 +169,7 @@ export async function fetchDecodedTile(
   encoding: UpstreamEncoding,
   signal: AbortSignal,
 ): Promise<DecodedTile | null> {
+  if (decodedTileLoader) return decodedTileLoader(url, encoding, signal)
   const cached = cacheGet(cache, url)
   if (cached) {
     joinSharedFetch(cached, signal)
@@ -450,7 +463,7 @@ export async function fetchPaddedElevationGrid(
   // GetMaps to 4. Only for the plain fetch (LRM's ancestor rewrite passes
   // its own), away from the world's edge (a bbox outside the CRS extent is
   // an error, not a hole), and up to a size any WMS will serve.
-  if (!fetchTile && upstreamTemplate.startsWith("float32dem-bbox://") && n + 2 * halo <= WMS_MAX_GETMAP_PX &&
+  if (!fetchTile && !decodedTileLoader && upstreamTemplate.startsWith("float32dem-bbox://") && n + 2 * halo <= WMS_MAX_GETMAP_PX &&
       x > 0 && x < worldSize - 1 && y > 0 && y < worldSize - 1) {
     const grid = await fetchWmsPaddedGrid(cache, upstreamTemplate, z, x, y, n, halo, abortSignal)
     if (grid) return grid

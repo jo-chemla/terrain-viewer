@@ -51,7 +51,11 @@ test("old maps: Allmaps tile server, a map's own XYZ, a COG for QGIS; per-view p
     { kind: "raster", source: { id: "c", name: "A COG", type: "cog", url: "https://x/y.tif", oldMap: true } },
     { kind: "raster", source: { id: "l", name: "Local", type: "image-local", url: "local://1", oldMap: true } },
   ]
-  const rows = tileServiceRows(base, { active: [], tiles: {} }, maps)
+  const all = tileServiceRows(base, { active: [], tiles: {} }, maps)
+  // The IIIF map: warped by the service first, Allmaps' tile server second.
+  assert.equal(all[0].template, `${base}/raster-tiles/custom/{z}/{x}/{y}.png?url=${encodeURIComponent(maps[0].source.url)}&type=iiif`)
+  assert.equal(all[0].label, "View B overlay: Allmaps map (tile service)")
+  const rows = all.slice(1)
   assert.equal(rows[0].template, allmapsTileUrl(maps[0].source.url))
   assert.equal(rows[0].label, "View B overlay: Allmaps map (Allmaps tile server)")
   assert.equal(rows[1].template, maps[1].source.url)
