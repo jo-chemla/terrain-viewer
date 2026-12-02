@@ -3,7 +3,7 @@
   "info": {
     "title": "Terrain Viewer tile service",
     "version": "0.1.0",
-    "description": "## Quick start\n\nCopy an address into QGIS (XYZ Tiles), MapLibre, CesiumJS or Blender. `{z}/{x}/{y}` stay as they are: the client fills them.\n\n**Slope, Mapterhorn, XYZ tiles** (any mode of `/processes`, several comma-separated; the source id is the path segment after `/terrain-tiles/` (`/terrain-sources` lists them))\n\n```text\nhttp://localhost:3400/terrain-tiles/mapterhorn/{z}/{x}/{y}.png?modes=slope\n```\n\n**Sky-view factor, IGN RGE ALTI (France), XYZ tiles** (zoom 12 and finer; the first tiles of an area take a second or two)\n\n```text\nhttp://localhost:3400/terrain-tiles/custom-fr-ign-rgealti-highres/{z}/{x}/{y}.png?modes=svf\n```\n\n**A source given by its address (Terrarium tiles, a COG, a VRT, JSON)** (the query form, for anything that is not a library id)\n\n```text\nhttp://localhost:3400/terrain-tiles/{z}/{x}/{y}.png?modes=hillshade&terrainSource=https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png\n```\n\n**Cesium terrain (quantized mesh), Mapterhorn: the layer.json** (CesiumJS, Blender's OGC 3D Tiles add-on as a *Quantized-mesh terrain* entry; martini mesher, heights above the ellipsoid (geoid added))\n\n```text\nhttp://localhost:3400/quantized-mesh/mapterhorn/layer.json\n```\n\n**The same, meshed by delatin** (half the triangles, three times slower to make)\n\n```text\nhttp://localhost:3400/quantized-mesh/mapterhorn/layer.json?mesher=delatin\n```\n\n**Imagery: Esri Wayback of 2020, XYZ tiles** (dated imagery and the built-in basemaps by id: `/basemaps`)\n\n```text\nhttp://localhost:3400/basemap-tiles/wayback/{z}/{x}/{y}.jpg?imageryDate=2020-01-01\n```\n\n**A picture of a box** (west,south,east,north; `.tif` with one mode for its values)\n\n```text\nhttp://localhost:3400/bbox/7.6,45.95,7.7,46/800x600.png?terrainSource=mapterhorn&modes=hillshade,contours\n```\n\n**A colour ramp as a picture** (a legend; `orientation=vertical`; the ids: `/colorramps`)\n\n```text\nhttp://localhost:3400/colorramps/slope-plantopo.png?width=256&height=16\n```\n\n**The STAC Item of a tile** (any raster export's address plus `.stac.json`)\n\n```text\nhttp://localhost:3400/terrain-tiles/mapterhorn/12/2133/1449.png.stac.json?modes=slope\n```\n\n**Building shadows from Overture's buildings, XYZ tiles** (zoom 13 and finer; `buildingShadowSource`: an id of `/building-sources`, or a PMTiles, TileJSON or `{z}/{x}/{y}` address with `buildingShadowLayer` and `buildingShadowHeightField`)\n\n```text\nhttp://localhost:3400/terrain-tiles/{z}/{x}/{y}.png?modes=buildingShadows&buildingShadowSource=overture-buildings&illuminationDir=135&illuminationAlt=25\n```\n\n**The terrain sources, by id** (what `/terrain-tiles/{source}/...`, `/quantized-mesh/{source}/...` and `terrainSource` take; one with its description, page and citation: `/terrain-sources/{id}`; `doi` where the dataset has one)\n\n```text\nhttp://localhost:3400/terrain-sources\n```\n\n**The modes, as OGC API - Processes** (each mode's settings: `/processes/{id}`)\n\n```text\nhttp://localhost:3400/processes\n```\n\n**Addresses.** A library id goes in the path, as `{source}`: `/terrain-tiles/{source}/{z}/{x}/{y}.png`, `/basemap-tiles/{source}/{z}/{x}/{y}.jpg`, `/quantized-mesh/{source}/layer.json`. Anything else (a tile address, a COG, a VRT, a JSON configuration) goes in the query: `/terrain-tiles/{z}/{x}/{y}.png?terrainSource=...`, `/basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=...`, `/quantized-mesh/custom/layer.json?terrainSource=...` (`custom` in the path means the same everywhere). Both forms answer the same tile.\n\n## About\n\nWhat Terrain Viewer draws, as map tiles and as pictures of a viewport. Two engines draw them. The direct engine computes every 2D terrain mode in the server with the app's own code, reading the elevation with the app's own readers (tile pyramids, COG, VRT, WMS and WCS, LERC, quantized mesh, PMTiles, differences), in a fraction of a second. For everything else the app itself renders them in a headless browser, so every source it reads and every mode it computes comes out as in the app: a tile is drawn with the 2048 px block around it and the block is kept a week, so the first tile of a block takes seconds and its neighbours milliseconds. Web Mercator only.\n\nThe elevation modes are at `/terrain-tiles`, the imagery at `/basemap-tiles`, the terrain as Cesium meshes at `/quantized-mesh`. Each mode is described as an OGC API - Processes process at `/processes/{id}`: its settings with their types, ranges and defaults.\n\n**How several modes stack.** `modes=a,b,c` draws them in one tile, in the map's order, never in the order written: bottom to top, `colorRelief`, `slope`, `aspect`, `tri`, `curvature`, `tpi`, `lrm`, `ndsm`, `roughness`, `shapeIndex`, `blobness`, `eigenRatio`, `orientation`, `svf`, `openness`, `localDominance`, `hillshade`, `matcap`, `phong`, `shadows`, `buildingShadows`, `isoline`, `graticules`, `moundDetector`, `planeSlicer`, `contours`. The last is on top (the contours over everything, the colour relief at the bottom). `/processes/{id}` gives each mode's place as `x-tv-stack-rank` (0 at the bottom).\n\n**Opacity.** A mode's opacity is its own parameter (`slopeOpacity`, `svfOpacity`, `phongOpacity`, ... named in `x-tv-opacity-key`) times its panel group's (`terrainAnalysisOpacity`, `reliefVisualizationOpacity`, `lightingEffectsOpacity`, listed in `x-tv-group-opacity-keys`), each 0 to 1: `slopeOpacity=0.5&terrainAnalysisOpacity=0.4` draws the slope at 0.2. The group's opacity scales every mode of the group, each one separately (not the group flattened first).\n\n**Blending.** Over the map's background (white, black with `theme=dark`, transparent with `background=none`), each layer is drawn source-over with that opacity. The shading layers are different: the hillshade is a half-transparent dark and light layer drawn over what is under it; Phong and matcap multiply the colours under them and add their highlight; the terrain and building shadows darken. In a GIS, stack them with a multiply blend (the QGIS project does). The overlays (contours, iso-line, graticule, mound markers, plane slicer) are lines and areas over everything.\n\n**Defaults.** Without `modes`, the hillshade alone. Given without `hillshade`, the hillshade is off. A mode's group switch does not bring the group's default mode with it (asking for `aspect` does not also draw `slope`).\n\n**Refused together.** `basemap` with a terrain mode on `/terrain-tiles` (400: ask `/basemap-tiles` for the imagery and stack the two in the client; `/render` draws them in one picture). Any terrain mode on `/basemap-tiles` (400). On `.pbf`/`.mvt`, any mode that is only a picture: only `contours`, `isoline`, `moundDetector`, `graticules` and `planeSlicer` are vector (400). On `.tif` and `encoding=`, more than one mode, or a mode without values (400). `engine=direct` with a mode or source only the browser draws (400). Otherwise any set of modes stacks.",
+    "description": "## Quick start\n\nCopy an address into QGIS (XYZ Tiles), MapLibre, CesiumJS or Blender. `{z}/{x}/{y}` stay as they are: the client fills them.\n\n**Slope, Mapterhorn, XYZ tiles** (any mode of `/processes`, several comma-separated; the source id is the path segment after `/terrain-tiles/` (`/terrain-sources` lists them))\n\n```text\nhttp://localhost:3400/terrain-tiles/mapterhorn/{z}/{x}/{y}.png?modes=slope\n```\n\n**Sky-view factor, IGN RGE ALTI (France), XYZ tiles** (zoom 12 and finer; the first tiles of an area take a second or two)\n\n```text\nhttp://localhost:3400/terrain-tiles/custom-fr-ign-rgealti-highres/{z}/{x}/{y}.png?modes=svf\n```\n\n**A source given by its address (Terrarium tiles, a COG, a VRT, JSON)** (the query form, for anything that is not a library id)\n\n```text\nhttp://localhost:3400/terrain-tiles/{z}/{x}/{y}.png?modes=hillshade&terrainSource=https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png\n```\n\n**Cesium terrain (quantized mesh), Mapterhorn: the layer.json** (CesiumJS, Blender's OGC 3D Tiles add-on as a *Quantized-mesh terrain* entry; martini mesher, heights above the ellipsoid (geoid added))\n\n```text\nhttp://localhost:3400/quantized-mesh/mapterhorn/layer.json\n```\n\n**The same, meshed by delatin** (half the triangles, three times slower to make)\n\n```text\nhttp://localhost:3400/quantized-mesh/mapterhorn/layer.json?mesher=delatin\n```\n\n**Imagery: Esri Wayback of 2020, XYZ tiles** (dated imagery and the built-in basemaps by id: `/basemaps`)\n\n```text\nhttp://localhost:3400/basemap-tiles/wayback/{z}/{x}/{y}.jpg?imageryDate=2020-01-01\n```\n\n**A picture of a box** (west,south,east,north; `.tif` with one mode for its values)\n\n```text\nhttp://localhost:3400/bbox/7.6,45.95,7.7,46/800x600.png?terrainSource=mapterhorn&modes=hillshade,contours\n```\n\n**A colour ramp as a picture** (a legend; `orientation=vertical`; the ids: `/colorramps`)\n\n```text\nhttp://localhost:3400/colorramps/slope-plantopo.png?width=256&height=16\n```\n\n**The STAC Item of a tile** (any raster export's address plus `.stac.json`)\n\n```text\nhttp://localhost:3400/terrain-tiles/mapterhorn/12/2133/1449.png.stac.json?modes=slope\n```\n\n**Building shadows from Overture's buildings, XYZ tiles** (zoom 13 and finer; `buildingShadowSource`: an id of `/building-sources`, or a PMTiles, TileJSON or `{z}/{x}/{y}` address with `buildingShadowLayer` and `buildingShadowHeightField`)\n\n```text\nhttp://localhost:3400/terrain-tiles/{z}/{x}/{y}.png?modes=buildingShadows&buildingShadowSource=overture-buildings&illuminationDir=135&illuminationAlt=25\n```\n\n**The terrain sources, by id** (what `/terrain-tiles/{source}/...`, `/quantized-mesh/{source}/...` and `terrainSource` take; one with its description, page and citation: `/terrain-sources/{id}`; `doi` where the dataset has one)\n\n```text\nhttp://localhost:3400/terrain-sources\n```\n\n**The modes, as OGC API - Processes** (each mode's settings: `/processes/{id}`)\n\n```text\nhttp://localhost:3400/processes\n```\n\n**Addresses.** A library id goes in the path, as `{source}`: `/terrain-tiles/{source}/{z}/{x}/{y}.png`, `/basemap-tiles/{source}/{z}/{x}/{y}.jpg`, `/quantized-mesh/{source}/layer.json`. Anything else (a tile address, a COG, a VRT, a JSON configuration) goes in the query: `/terrain-tiles/{z}/{x}/{y}.png?terrainSource=...`, `/basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=...`, `/quantized-mesh/custom/layer.json?terrainSource=...` (`custom` in the path means the same everywhere). Both forms answer the same tile.\n\n## About\n\nWhat Terrain Viewer draws, as map tiles and as pictures of a viewport. Two engines draw them. The direct engine computes every 2D terrain mode in the server with the app's own code, reading the elevation with the app's own readers (tile pyramids, COG, VRT, WMS and WCS, LERC, quantized mesh, PMTiles, differences), in a fraction of a second. For everything else the app itself renders them in a headless browser, so every source it reads and every mode it computes comes out as in the app: a tile is drawn with the 2048 px block around it and the block is kept a week, so the first tile of a block takes seconds and its neighbours milliseconds. Web Mercator only.\n\nThe elevation modes are at `/terrain-tiles`, the imagery at `/basemap-tiles` (as the app composes it) and `/raster-tiles` (one raster source retiled: COG, VRT, WMS, WCS, ArcGIS, WMTS, XYZ, PMTiles), the terrain as Cesium meshes at `/quantized-mesh`. Each mode is described as an OGC API - Processes process at `/processes/{id}`: its settings with their types, ranges and defaults.\n\n**How several modes stack.** `modes=a,b,c` draws them in one tile, in the map's order, never in the order written: bottom to top, `colorRelief`, `slope`, `aspect`, `tri`, `curvature`, `tpi`, `lrm`, `ndsm`, `roughness`, `shapeIndex`, `blobness`, `eigenRatio`, `orientation`, `svf`, `openness`, `localDominance`, `hillshade`, `matcap`, `phong`, `shadows`, `buildingShadows`, `isoline`, `graticules`, `moundDetector`, `planeSlicer`, `contours`. The last is on top (the contours over everything, the colour relief at the bottom). `/processes/{id}` gives each mode's place as `x-tv-stack-rank` (0 at the bottom).\n\n**Opacity.** A mode's opacity is its own parameter (`slopeOpacity`, `svfOpacity`, `phongOpacity`, ... named in `x-tv-opacity-key`) times its panel group's (`terrainAnalysisOpacity`, `reliefVisualizationOpacity`, `lightingEffectsOpacity`, listed in `x-tv-group-opacity-keys`), each 0 to 1: `slopeOpacity=0.5&terrainAnalysisOpacity=0.4` draws the slope at 0.2. The group's opacity scales every mode of the group, each one separately (not the group flattened first).\n\n**Blending.** Over the map's background (white, black with `theme=dark`, transparent with `background=none`), each layer is drawn source-over with that opacity. The shading layers are different: the hillshade is a half-transparent dark and light layer drawn over what is under it; Phong and matcap multiply the colours under them and add their highlight; the terrain and building shadows darken. In a GIS, stack them with a multiply blend (the QGIS project does). The overlays (contours, iso-line, graticule, mound markers, plane slicer) are lines and areas over everything.\n\n**Defaults.** Without `modes`, the hillshade alone. Given without `hillshade`, the hillshade is off. A mode's group switch does not bring the group's default mode with it (asking for `aspect` does not also draw `slope`).\n\n**Refused together.** `basemap` with a terrain mode on `/terrain-tiles` (400: ask `/basemap-tiles` for the imagery and stack the two in the client; `/render` draws them in one picture). Any terrain mode on `/basemap-tiles` (400). On `.pbf`/`.mvt`, any mode that is only a picture: only `contours`, `isoline`, `moundDetector`, `graticules` and `planeSlicer` are vector (400). On `.tif` and `encoding=`, more than one mode, or a mode without values (400). `engine=direct` with a mode or source only the browser draws (400). Otherwise any set of modes stacks.",
     "license": {
       "name": "MIT",
       "url": "https://github.com/Iconem/terrain-viewer"
@@ -34,6 +34,10 @@
     {
       "name": "Basemap tiles",
       "description": "`/basemap-tiles`: the imagery under the terrain, as XYZ tiles, as the app draws it. Not only the historical imagery: the dated sources (Esri Wayback, Google Earth historical, Bing, HLS, EOX Sentinel-2, each with a date) and the app's built-in basemaps with a fixed address (Google, Bing Aerial, Esri, Mapbox, MapTiler, HERE), both by id in the path (`/basemaps` lists them), plus any XYZ or COG address in the query (`imageryUrl`). Drawn by the browser engine, except Google Earth historical, which the service builds itself. `/imagery-dates/{source}` lists a dated source's dates at a place."
+    },
+    {
+      "name": "Raster tiles",
+      "description": "`/raster-tiles`: one raster source retiled by the service as Web Mercator XYZ tiles (PNG, JPEG or WebP), without the browser: a COG (8-bit RGB, RGBA, grey, palette or YCbCr, any CRS), a VRT of such files, a WMS GetMap, a WCS GetCoverage, an ArcGIS MapServer export or ImageServer exportImage, a WMTS in any matrix set (its capabilities read), an XYZ or TMS template, a raster PMTiles archive or a TileJSON. The Library's basemaps and overlays by id (`/raster-sources`), any other address with `custom` and `url`. A titiler for every transport the app reads; a source in another CRS is reprojected (proj4, the bundled EPSG registry)."
     },
     {
       "name": "Catalogs",
@@ -1328,6 +1332,250 @@
         }
       }
     },
+    "/raster-sources": {
+      "get": {
+        "tags": [
+          "Raster tiles"
+        ],
+        "operationId": "rasterSources",
+        "summary": "The Library's rasters, by id",
+        "description": "What `/raster-tiles/{source}/...` takes by id: the app's Library of basemaps and overlays, each with its transport as the service reads it (`cog`, `vrt`, `wms`, `wcs`, `arcgis`, `wmts`, `xyz`, `pmtiles`, `tilejson`), its zoom range and extent, and `direct: false` with `why` for the few it cannot retile (IIIF maps, the app's own schemes).",
+        "responses": {
+          "200": {
+            "description": "The list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/raster-sources/{id}": {
+      "get": {
+        "tags": [
+          "Raster tiles"
+        ],
+        "operationId": "rasterSource",
+        "summary": "One raster source",
+        "description": "One entry of `/raster-sources`, with its address and its `/raster-tiles` template.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "custom-basemap-ign-ortho"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such source"
+          }
+        }
+      }
+    },
+    "/raster-tiles/{source}/{z}/{x}/{y}.{format}": {
+      "get": {
+        "tags": [
+          "Raster tiles"
+        ],
+        "operationId": "rasterTile",
+        "summary": "One XYZ tile of a raster source, retiled",
+        "description": "A raster source cut into Web Mercator tiles by the service (`x-tv-engine: direct`): a Library id of `/raster-sources` (also answered at `/basemap-tiles/{id}/...`), or `custom` with the address as `url` and its `type`. Reprojected when the source is in another CRS: the tile's pixels projected to the source's CRS on a 17 x 17 grid, sampled bilinearly from the overview (COG), the matrix (WMTS, XYZ) or the GetMap at the tile's resolution. 404 where the source has nothing (outside its extent, a tile of no data); a JPEG has no transparency, no data is black. Kept a week.",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "An id from `/raster-sources`, or `custom` with `url` in the query. The list offers the ids; any other text is sent as written.",
+            "example": "custom-basemap-ign-ortho"
+          },
+          {
+            "name": "z",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 22
+            },
+            "example": 15
+          },
+          {
+            "name": "x",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "example": 16597
+          },
+          {
+            "name": "y",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "example": 11273
+          },
+          {
+            "name": "format",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "png",
+                "jpg",
+                "webp"
+              ],
+              "default": "png"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "With `custom`: the source's address. A COG or VRT (`.tif`, `.vrt`), a WMS / WCS / ArcGIS request (`{bbox-epsg-3857}` or a BBOX in the CRS its CRS, SRS or bboxSR names; the app's `__wcs2subset` marker for WCS 2.0), a WMTS GetTile template or capabilities address (LAYER and TILEMATRIXSET pick the layer and matrix set), an XYZ template, a PMTiles archive, a TileJSON.",
+            "example": "https://data.source.coop/cboettig/land-cover/cgls-lc100-2019-cog.tif"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cog",
+                "vrt",
+                "wms",
+                "wcs",
+                "arcgis",
+                "wmts",
+                "xyz",
+                "tms",
+                "pmtiles",
+                "tilejson"
+              ]
+            },
+            "description": "With `custom`: the transport; guessed from the address when left out."
+          },
+          {
+            "name": "scheme",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xyz",
+                "tms"
+              ]
+            },
+            "description": "With `custom`: `tms` for rows counted from the bottom."
+          },
+          {
+            "name": "minzoom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "With `custom`, a tile template: its first zoom."
+          },
+          {
+            "name": "maxzoom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "With `custom`, a tile template: its last zoom (deeper tiles are cut from it)."
+          },
+          {
+            "name": "bounds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "With `custom`: west,south,east,north in degrees; outside it, 404 without asking the source."
+          },
+          {
+            "name": "tilesize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                256,
+                512
+              ],
+              "default": 256
+            },
+            "description": "The side of the tile in pixels (also `{y}@2x`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The tile",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A source the service cannot read (and why)"
+          },
+          "404": {
+            "description": "No such source, or nothing at this tile"
+          },
+          "502": {
+            "description": "The source did not answer"
+          }
+        }
+      }
+    },
     "/basemap-tiles/{source}/{z}/{x}/{y}.{format}": {
       "get": {
         "tags": [
@@ -1335,7 +1583,7 @@
         ],
         "operationId": "basemapTileBySource",
         "summary": "One XYZ tile of the imagery, the source by id",
-        "description": "A basemap of `/basemaps` by id: a dated source (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`) with `imageryDate`, or a built-in basemap with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`). `bing` is both: dated with an `imageryDate`, Bing Aerial without. The same tile as the query form `/basemap-tiles/{z}/{x}/{y}.{format}?imagerySource=...` (or `basemapSource=...`); `custom` takes the imagery from the query. An unknown id answers 404. `ge-historical` is built in the service from Google Earth's own tiles, reprojected to Web Mercator, without the browser engine (`x-tv-engine: direct`): the newest capture on or before `imageryDate` (the newest of all without one), 404 where Google has no imagery; its dates at a place are at `/imagery-dates/ge-historical`. **Provenance:** the same address plus `.stac.json` (same query) answers a STAC Item of this export (STAC 1.1.0, Processing extension v1.2.0: its footprint, the source it was derived from, the process and parameters as executed, the software version), and the answer names it in a `Link: <...>; rel=\"describedby\"` header.",
+        "description": "A basemap of `/basemaps` by id: a dated source (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`) with `imageryDate`, or a built-in basemap with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`). `bing` is both: dated with an `imageryDate`, Bing Aerial without. The same tile as the query form `/basemap-tiles/{z}/{x}/{y}.{format}?imagerySource=...` (or `basemapSource=...`); `custom` takes the imagery from the query. A Library raster id of `/raster-sources` answers its `/raster-tiles` tile (retiled by the service, no browser). An unknown id answers 404. `ge-historical` is built in the service from Google Earth's own tiles, reprojected to Web Mercator, without the browser engine (`x-tv-engine: direct`): the newest capture on or before `imageryDate` (the newest of all without one), 404 where Google has no imagery; its dates at a place are at `/imagery-dates/ge-historical`. **Provenance:** the same address plus `.stac.json` (same query) answers a STAC Item of this export (STAC 1.1.0, Processing extension v1.2.0: its footprint, the source it was derived from, the process and parameters as executed, the software version), and the answer names it in a `Link: <...>; rel=\"describedby\"` header.",
         "parameters": [
           {
             "name": "source",

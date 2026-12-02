@@ -124,7 +124,7 @@ function assertStacItem(item) {
 {
   const { openapi } = await import("./openapi.mjs")
   const doc = openapi()
-  assert.deepEqual(doc.tags.map((t) => t.name), ["Visualization modes (OGC API – Processes)", "Terrain tiles", "Quantized mesh", "Basemap tiles", "Catalogs", "Viewport", "Values", "Service"])
+  assert.deepEqual(doc.tags.map((t) => t.name), ["Visualization modes (OGC API – Processes)", "Terrain tiles", "Quantized mesh", "Basemap tiles", "Raster tiles", "Catalogs", "Viewport", "Values", "Service"])
   const used = new Set(Object.values(doc.paths).flatMap((p) => Object.values(p).flatMap((op) => op.tags)))
   assert.deepEqual([...used].sort(), doc.tags.map((t) => t.name).sort(), "every tag used, every used tag listed")
   assert.ok(!Object.keys(doc.paths).some((p) => p.startsWith("/tiles/")), "no /tiles path documented")
@@ -133,7 +133,7 @@ function assertStacItem(item) {
   const full = openapi(undefined, await sourceIds())
   const ops = Object.entries(full.paths).flatMap(([p, o]) => Object.values(o).map((op) => [p, op]))
   assert.equal(ops.find(([, op]) => op.tags.includes("Basemap tiles"))[0], "/basemaps")
-  for (const [path, first, also] of [["/terrain-tiles/{source}/{z}/{x}/{y}.{format}", "mapterhorn", "custom"], ["/basemap-tiles/{source}/{z}/{x}/{y}.{format}", "wayback", "google"]]) {
+  for (const [path, first, also] of [["/terrain-tiles/{source}/{z}/{x}/{y}.{format}", "mapterhorn", "custom"], ["/basemap-tiles/{source}/{z}/{x}/{y}.{format}", "wayback", "google"], ["/raster-tiles/{source}/{z}/{x}/{y}.{format}", "custom-basemap-ign-ortho", "custom"]]) {
     const p = full.paths[path].get.parameters.find((x) => x.name === "source")
     assert.equal(p.schema.type, "string"); assert.equal(p.schema.enum, undefined, "any id is accepted")
     assert.equal(p.schema.examples[0], first)
@@ -142,7 +142,7 @@ function assertStacItem(item) {
   // martini and ellipsoidal heights by default; the source-in-path forms documented.
   assert.equal(doc.paths["/quantized-mesh/{source}/layer.json"].get.parameters.find((x) => x.name === "mesher").schema.default, "martini")
   assert.equal(doc.paths["/quantized-mesh/{source}/layer.json"].get.parameters.find((x) => x.name === "heights").schema.default, "ellipsoidal")
-  for (const path of ["/terrain-tiles/{source}/{z}/{x}/{y}.{format}", "/basemap-tiles/{source}/{z}/{x}/{y}.{format}", "/basemaps", "/imagery-dates/{source}", "/colorramps/{id}.{format}"]) assert.ok(doc.paths[path], path)
+  for (const path of ["/terrain-tiles/{source}/{z}/{x}/{y}.{format}", "/basemap-tiles/{source}/{z}/{x}/{y}.{format}", "/basemaps", "/imagery-dates/{source}", "/colorramps/{id}.{format}", "/raster-sources", "/raster-tiles/{source}/{z}/{x}/{y}.{format}"]) assert.ok(doc.paths[path], path)
   assert.ok(doc.paths["/view"].get.parameters.some((x) => x.name === "url"), "/view takes a whole link")
 }
 
@@ -748,6 +748,35 @@ function assertStacItem(item) {
     assert.equal((await get("/terrain-tiles/mapterhorn/2/2/1.pbf?modes=contours")).status, 200)
     assert.equal((await get("/terrain-tiles/mapterhorn/2/2/1.png.stac.json?modes=slope")).status, 200)
     assert.equal((await get("/basemap-tiles/no-such-basemap/2/2/1.jpg")).status, 404)
+    // The imagery retiler (raster.mjs): the Library's rasters by id, any
+    // address with custom; refusals offline, tiles when their host answers.
+    {
+      const list = await json("/raster-sources")
+      assert.ok(list.sources.length > 100 && list.sources.filter((x) => x.direct).length > 100, "the Library's rasters, retiled")
+      assert.ok(list.sources.some((x) => x.type === "wmts") && list.sources.some((x) => x.type === "arcgis") && list.sources.some((x) => x.type === "cog"))
+      assert.match(list.sources.find((x) => x.type === "iiif").why, /Allmaps/)
+      assert.equal((await get("/raster-tiles/no-such/1/0/0.png")).status, 404)
+      assert.equal((await get(`/raster-tiles/${list.sources.find((x) => x.type === "iiif").id}/1/0/0.png`)).status, 400, "a IIIF map: refused, Allmaps named")
+      assert.equal((await get("/raster-tiles/custom/1/0/0.png")).status, 400, "custom without url")
+      assert.equal((await get("/raster-tiles/custom/1/0/0.png?url=https://x/a.tif&type=nope")).status, 400, "an unknown type")
+      assert.equal((await get("/raster-tiles/custom/1/0/0.png?url=ftp://x/a.tif")).status, 400, "not http(s)")
+      assert.equal((await get("/raster-tiles/custom/1/0/0.gif?url=https://x/a.tif")).status, 404, "png, jpg or webp")
+      const up = (u) => fetch(u, { method: "HEAD", signal: AbortSignal.timeout(10000) }).then((r) => r.status < 500, () => false)
+      if (await up("https://tile.openstreetmap.org/0/0/0.png")) {
+        for (const ext of ["png", "jpg", "webp"]) {
+          const r = await get(`/raster-tiles/custom/3/4/2.${ext}?url=${encodeURIComponent("https://tile.openstreetmap.org/{z}/{x}/{y}.png")}`)
+          assert.equal(r.status, 200, ext); assert.equal(r.headers.get("x-tv-engine"), "direct")
+          assert.equal(r.headers.get("content-type"), { png: "image/png", jpg: "image/jpeg", webp: "image/webp" }[ext])
+        }
+      } else console.log("# skipped the XYZ retile: tile.openstreetmap.org does not answer")
+      const wales = list.sources.find((x) => x.id === "gbr-wg-lidar-dsm-hillshade")
+      if (wales && await up("https://dmwproductionblob.blob.core.windows.net/cogs/wales_lidar_dsm_1m_hillshade_cog.tif")) {
+        // A COG in British National Grid, by id under both routes.
+        const a = await get("/raster-tiles/gbr-wg-lidar-dsm-hillshade/13/4023/2725.png"), b = await get("/basemap-tiles/gbr-wg-lidar-dsm-hillshade/13/4023/2725.png")
+        assert.equal(a.status, 200); assert.ok(Buffer.from(await a.arrayBuffer()).equals(Buffer.from(await b.arrayBuffer())), "/basemap-tiles/{raster id} is the same tile")
+        assert.equal((await get("/raster-tiles/gbr-wg-lidar-dsm-hillshade/13/0/0.png")).status, 404, "outside the source")
+      } else console.log("# skipped the COG retile: its host does not answer")
+    }
     // Google Earth historical without the browser engine (ge-historical.mjs):
     // the dates at the Eiffel Tower, a Web Mercator tile of two of them, the
     // newest without a date; the answers say which engine drew them.
@@ -1196,6 +1225,66 @@ function assertStacItem(item) {
   for (let r = 45; r < H; r++) for (let i = 0; i < W; i++) strip[(r * W + i) * 4 + 3] = 0
   const half = reprojectStrip(strip, W, H, 90, 1, 3, 2, 8)
   assert.equal(half[7 * 8 * 4 + 3], 0); assert.equal(half[3], 255)
+}
+
+// The imagery retiler (raster.mjs), offline: the transports read from an
+// address, the requests made (the tile fetcher stubbed), reprojection.
+{
+  const R = await import("./raster.mjs")
+  const dem = await import("./dem.mjs")
+  const sharp = (await import("sharp")).default
+  assert.equal(R.guessType("https://x/a.tif"), "cog"); assert.equal(R.guessType("https://x/a.vrt"), "vrt")
+  assert.equal(R.guessType("pmtiles://https://x/a.pmtiles"), "pmtiles")
+  assert.equal(R.guessType("https://x/arcgis/rest/services/A/MapServer/export?bbox={bbox-epsg-3857}"), "arcgis")
+  assert.equal(R.guessType("https://x/wcs?service=WCS&request=GetCoverage"), "wcs")
+  assert.equal(R.guessType("https://x/{z}/{x}/{y}.png"), "xyz")
+  assert.equal(R.typeOf({ type: "wms", url: "https://x/ImageServer/exportImage?bbox={bbox-epsg-3857}" }), "arcgis", "a Library wms that is an ArcGIS export")
+  assert.equal(R.typeOf({ type: "tms", url: "pmtiles://https://x/a.pmtiles/{z}/{x}/{y}" }), "pmtiles")
+  assert.equal(R.whyNotRetile({ type: "tms", url: "gliht://a/{z}/{x}/{y}" }), "the address is not http(s)")
+  assert.equal(R.whyNotRetile({ type: "wms", url: "data.example.org/wms?SERVICE=WMS&REQUEST=GetMap&CRS=EPSG:3857&BBOX={bbox-epsg-3857}" }), null, "https:// left out, as the Library's WMS entries do")
+  const color = async (r, g, b, size = 256) => sharp({ create: { width: size, height: size, channels: 3, background: { r, g, b } } }).png().toBuffer()
+  const asked = []
+  const answer = await color(200, 100, 50)
+  dem.setTileFetcher(async (url) => { asked.push(url); return { status: 200, bytes: new Uint8Array(answer) } })
+  try {
+    const px = async (t) => (await sharp(t.bytes).raw().toBuffer({ resolveWithObject: true }))
+    // XYZ, TMS rows flipped.
+    let t = await R.rasterTile({ type: "tms", url: "https://t.test/{z}/{x}/{y}.png", scheme: "tms" }, { z: 3, x: 4, y: 2 })
+    assert.equal(asked.pop(), "https://t.test/3/4/5.png")
+    const p = await px(t); assert.deepEqual([...p.data.subarray(0, 4)], [200, 100, 50, 255])
+    // Past the source's maxzoom: the parent tile, cut.
+    await R.rasterTile({ type: "xyz", url: "https://t.test/{z}/{x}/{y}.png", maxzoom: 2 }, { z: 4, x: 8, y: 4 })
+    assert.equal(asked.pop(), "https://t.test/2/2/1.png")
+    // A WMS in EPSG:3857: exactly the tile asked, its size.
+    asked.length = 0
+    await R.rasterTile({ type: "wms", url: "https://w.test/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=a&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/png" }, { z: 1, x: 1, y: 0, size: 512 })
+    assert.match(asked[0], /BBOX=0,0,20037508.342789244,20037508.342789244&WIDTH=512&HEIGHT=512/)
+    // A WMS 1.3.0 in EPSG:4326: lat, lon order, the tile's extent in degrees.
+    asked.length = 0
+    t = await R.rasterTile({ type: "wms", url: "https://w.test/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=a&CRS=EPSG:4326&BBOX=0,0,1,1&WIDTH=1&HEIGHT=1&FORMAT=image/png" }, { z: 10, x: 518, y: 352 })
+    const bb = /BBOX=([^&]+)/.exec(asked[0])[1].split(",").map(Number)
+    assert.ok(Math.abs(bb[1] - 2.109) < 0.01 && Math.abs(bb[0] - 48.69) < 0.02 && Math.abs(bb[2] - 48.92) < 0.02 && bb[2] > bb[0] && bb[3] > bb[1], `lat,lon order: ${bb}`)
+    assert.deepEqual([...(await px(t)).data.subarray(0, 4)], [200, 100, 50, 255], "reprojected, still the colour")
+    // An ArcGIS export: bbox and size, f=image.
+    asked.length = 0
+    await R.rasterTile({ type: "wms", url: "https://a.test/arcgis/rest/services/X/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=png32" }, { z: 0, x: 0, y: 0 })
+    assert.match(asked[0], /size=256,256/); assert.match(asked[0], /f=image/)
+    // WCS 2.0 with the app's marker: subsets and scaleSize, no BBOX.
+    asked.length = 0
+    await R.rasterTile({ type: "wcs", url: "https://c.test/wcs?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=c&SUBSETTINGCRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&__wcs2subset=X,Y,ij" }, { z: 0, x: 0, y: 0 })
+    assert.match(asked[0], /subset=X\(/); assert.match(asked[0], /scaleSize=i\(256\),j\(256\)/); assert.doesNotMatch(asked[0], /BBOX|__wcs2/)
+    // The geographic grid (epsg4326://): Mercator z reads level z - 1.
+    asked.length = 0
+    await R.rasterTile({ type: "tms", url: "epsg4326://https://g.test/tile/{z}/{y}/{x}" }, { z: 3, x: 4, y: 3 })
+    assert.ok(asked.every((u) => u.startsWith("https://g.test/tile/2/")), asked.join(" "))
+    // A tile outside the source's bounds is not asked.
+    asked.length = 0
+    assert.equal(await R.rasterTile({ type: "xyz", url: "https://t.test/{z}/{x}/{y}.png", bounds: [0, 0, 1, 1] }, { z: 3, x: 0, y: 0 }), null)
+    assert.equal(asked.length, 0)
+    // An error page is no tile.
+    dem.setTileFetcher(async () => ({ status: 200, bytes: new TextEncoder().encode("<ServiceException/>") }))
+    assert.equal(await R.rasterTile({ type: "xyz", url: "https://t.test/e/{z}/{x}/{y}.png" }, { z: 1, x: 0, y: 0 }), null)
+  } finally { dem.setTileFetcher(dem.fetchTileBytes) }
 }
 
 console.log("ok")

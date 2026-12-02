@@ -116,5 +116,9 @@ for (const f of ["../lib/terrain-sources.ts", "../lib/basemap-sources.ts", "../l
   // Comment lines and information links are documentation, not data.
   addUrls(readFileSync(here(f), "utf8").split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l) && !/infoUrl|docs|href|licen[cs]e/i.test(l)).join("\n"))
 }
-writeFileSync(here("./generated/library.json"), JSON.stringify({ terrain, mapterhornBestResolutionM: src.MAPTERHORN_BEST_RESOLUTION_M, origins: [...origins].sort() }))
-console.log(`generated: app-lib.mjs, library.json (${terrain.length} terrain datasets, ${origins.size} data hosts)`)
+// The Library's imagery (basemaps and overlays), for the retiler
+// (raster.mjs, /raster-tiles/{source}/...): what reads them, no display knobs.
+const RASTER_FIELDS = ["id", "name", "type", "url", "role", "scheme", "minzoom", "maxzoom", "bounds", "tileSize", "apiKey", "attribution", "categorical", "oldMap"]
+const raster = (src.SAMPLE_BASEMAPS_SOURCES ?? []).map((s) => pick(s, RASTER_FIELDS))
+writeFileSync(here("./generated/library.json"), JSON.stringify({ terrain, raster, mapterhornBestResolutionM: src.MAPTERHORN_BEST_RESOLUTION_M, origins: [...origins].sort() }))
+console.log(`generated: app-lib.mjs, library.json (${terrain.length} terrain datasets, ${raster.length} raster sources, ${origins.size} data hosts)`)

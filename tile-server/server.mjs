@@ -55,6 +55,9 @@
 //   GET /colorramps, /colorramps/{id}  the colour ramps, by id; /colorramps/{id}.png|jpg
 //                                      a picture of one (width, height, orientation)
 //   GET /basemaps                      what /basemap-tiles/{source}/... takes
+//   GET /raster-tiles/{source}/{z}/{x}/{y}.png|jpg|webp   one raster source
+//                                      retiled, no browser (raster.mjs);
+//                                      /raster-sources lists the ids
 //   GET /building-sources              what buildingShadowSource takes by id: the Library's
 //                                      vector sources with heights (buildings.mjs)
 //   GET /algorithms                    the modes, and which engine draws them
@@ -99,6 +102,7 @@ import { gunzipSync, gzip as gzipCb } from "node:zlib"
 import { promisify } from "node:util"
 const gzipAsync = promisify(gzipCb)
 import { runDirect, poolStats, closePool, startPool, POOL_SIZE } from "./direct-pool.mjs"
+import { rasterSources, whyNotRetile, typeOf as rasterTypeOf, RASTER_TYPES, RASTER_FORMATS } from "./raster.mjs"
 import { library, whyNotDirect, needsKey, keysOf, KEY_PARAMS } from "./dem.mjs"
 import { handleProxy } from "./proxy.mjs"
 import { stacItem, STAC_SUFFIX } from "./stac.mjs"
@@ -627,6 +631,29 @@ async function geHistoricalTile(z, x, y, dateText, size, ext) {
   return made
 }
 
+/** The source of a /raster-tiles address: a Library id (/raster-sources),
+ *  or `custom` with the address in the query (`url`, or the basemap
+ *  parameter `imageryUrl`) and `type` (cog, vrt, wms, wcs, arcgis, wmts,
+ *  xyz, tms, pmtiles, tilejson; guessed from the address when left out),
+ *  `scheme=tms`, `minzoom`, `maxzoom`, `tileSize`, `bounds` (w,s,e,n). */
+export function rasterSourceOf(id, q) {
+  if (id !== "custom") {
+    const s = rasterSources().find((r) => r.id === id)
+    if (!s) throw status(404, `No raster source "${id}": see /raster-sources (an address goes in the query: /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=cog)`)
+    return s
+  }
+  const url = q.get("url") ?? q.get("imageryUrl")
+  if (!url) throw status(400, "/raster-tiles/custom/... takes the address as url (and type: " + RASTER_TYPES.join(", ") + ")")
+  const num = (k) => { const v = q.get(k); if (v == null || v === "") return undefined; const n = Number(v); if (!Number.isFinite(n)) throw status(400, `${k} is a number`); return n }
+  const bounds = q.get("bounds")?.split(",").map(Number)
+  if (bounds && (bounds.length !== 4 || !bounds.every(Number.isFinite))) throw status(400, "bounds is west,south,east,north in degrees")
+  const type = q.get("type") ?? q.get("imageryType") ?? undefined
+  if (type && !RASTER_TYPES.includes(type)) throw status(400, `type is one of ${RASTER_TYPES.join(", ")}`)
+  const s = { id: "custom", url, type, ...(q.get("scheme") === "tms" ? { scheme: "tms" } : {}), minzoom: num("minzoom"), maxzoom: num("maxzoom"), tileSize: num("tileSize"), ...(bounds ? { bounds } : {}) }
+  for (const k of Object.keys(s)) if (s[k] === undefined) delete s[k]
+  return s
+}
+
 /** The path forms with a source id, `/terrain-tiles/{source}/{z}/{x}/{y}.*`
  *  and `/basemap-tiles/{source}/{z}/{x}/{y}.*` (the scheme of
  *  /quantized-mesh/{source}/...), as the query forms every handler reads:
@@ -647,6 +674,8 @@ export async function sourceInPath(pathname, search) {
     } else {
       const known = await basemaps()
       const dated = known.some((b) => b.id === id && b.kind === "dated"), fixed = known.some((b) => b.id === id && b.kind === "static")
+      // A Library basemap or overlay (/raster-sources): retiled as itself.
+      if (!dated && !fixed && rasterSources().some((r) => r.id === id)) return { pathname: `/raster-tiles/${encodeURIComponent(id)}/${z}/${x}/${y}${tail}`, search }
       if (!dated && !fixed) throw status(404, `No basemap "${id}": see /basemaps (an XYZ or COG address goes in the query: /basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=...)`)
       q.delete("imageryUrl")
       if (dated && (q.has("imageryDate") || !fixed)) { q.set("imagerySource", id); q.delete("basemapSource") }
@@ -786,7 +815,7 @@ async function handle(req, res) {
         vectorTiles: "/terrain-tiles/{z}/{x}/{y}.pbf?modes=contours,moundDetector",
         basemapTiles: "/basemap-tiles/{source}/{z}/{x}/{y}.jpg (an id of /basemaps)",
         basemapTilesByQuery: "/basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=<XYZ or COG address>",
-        basemaps: "/basemaps", colorrampImage: "/colorramps/{id}.png?width=256&height=16",
+        basemaps: "/basemaps", rasterTiles: "/raster-tiles/{source}/{z}/{x}/{y}.png (an id of /raster-sources, or custom with url and type)", rasterSources: "/raster-sources", colorrampImage: "/colorramps/{id}.png?width=256&height=16",
         render: "/render.jpg?lat=45.83&lng=6.86&zoom=11&width=1024&height=640&modes=hillshade,contours",
         quantizedMesh: "/quantized-mesh/{source}/layer.json",
         modes: MODE_NAMES, app: BASE_URL,
@@ -842,6 +871,36 @@ async function handle(req, res) {
         const [A, { buildingSources }] = await Promise.all([import("./generated/app-render.mjs"), import("./buildings.mjs")])
         return send(200, "application/json", JSON.stringify({ sources: buildingSources(A), note: "What buildingShadowSource takes by id (modes=buildingShadows). It also takes an https address (a .pmtiles archive, a {z}/{x}/{y} vector tile template, a TileJSON) with buildingShadowLayer and buildingShadowHeightField, or file:<id> for a GeoJSON registered with POST /files: see /processes/buildingShadows." }, null, 2))
       }
+      // One raster source retiled in Web Mercator (raster.mjs): COG, VRT,
+      // WMS / WCS / ArcGIS exports, WMTS in any matrix set, XYZ, PMTiles.
+      if (u.pathname === "/raster-sources") return send(200, "application/json", JSON.stringify({ sources: rasterSources().map((r) => [r, rasterTypeOf(r) ?? r.type]).map(([{ id, name, role, retile, minzoom, maxzoom, bounds }, type]) => ({ id, name, type, ...(role ? { role } : {}), ...(minzoom != null ? { minzoom } : {}), ...(maxzoom != null ? { maxzoom } : {}), ...(bounds ? { bounds } : {}), direct: !retile, ...(retile ? { why: retile } : {}) })), note: "The Library's basemaps and overlays, each retiled as Web Mercator XYZ tiles: /raster-tiles/{id}/{z}/{x}/{y}.png|jpg|webp (also /basemap-tiles/{id}/...). Any other address: /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=cog|vrt|wms|wcs|arcgis|wmts|xyz|tms|pmtiles|tilejson." }, null, 2))
+      const rs = u.pathname.match(/^\/raster-sources\/([^/]+)$/)
+      if (rs) {
+        const found = rasterSources().find((x) => x.id === decodeURIComponent(rs[1]))
+        if (!found) return send(404, "text/plain", "No such source: see /raster-sources")
+        return send(200, "application/json", JSON.stringify({ ...found, tiles: `${self}/raster-tiles/${encodeURIComponent(found.id)}/{z}/{x}/{y}.png` }, null, 2))
+      }
+      const rt = u.pathname.match(/^\/raster-tiles\/([^/]+)\/(\d+)\/(\d+)\/(\d+)(@[12]x)?\.(png|jpg|jpeg|webp)$/)
+      if (rt) {
+        const [z, x, y] = rt.slice(2, 5).map(Number)
+        if (z > MAX_ZOOM || x >= 2 ** z || y >= 2 ** z) return send(404, "text/plain", "No such tile")
+        const ext = rt[6] === "jpeg" ? "jpg" : rt[6]
+        const source = rasterSourceOf(decodeURIComponent(rt[1]), u.searchParams)
+        const why = whyNotRetile(source)
+        if (why) return send(400, "text/plain", `This source cannot be retiled here: ${why}`)
+        const size = Number(u.searchParams.get("tilesize") ?? 256) * (rt[5] === "@2x" ? 2 : 1)
+        if (size !== 256 && size !== 512) return send(400, "text/plain", "A tile is 256 px, or 512 px with @2x or tilesize=512")
+        const { id, name, attribution, role, oldMap, categorical, ...read } = source
+        const key = `raster|${JSON.stringify(read)}|${size}|${z}/${x}/${y}`
+        let bytes = await cached(key, ext)
+        if (!bytes) {
+          bytes = await directRun("raster", { view: {}, rest: new URLSearchParams(), keys: {} }, { source: read, z, x, y, size, format: ext })
+          if (bytes.length) store(key, ext, bytes)
+        }
+        if (!bytes.length) return send(404, "text/plain", "No imagery at this tile", { "cache-control": "public, max-age=3600", "x-tv-engine": "direct", "access-control-expose-headers": EXPOSED })
+        return send(200, RASTER_FORMATS[ext], bytes, { "cache-control": "public, max-age=86400", "x-tv-engine": "direct", "access-control-expose-headers": EXPOSED })
+      }
+      if (/^\/raster-tiles\//.test(u.pathname)) return send(404, "text/plain", "Raster tiles are /raster-tiles/{source}/{z}/{x}/{y}.png|jpg|webp (an id of /raster-sources), or /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=...")
       if (u.pathname === "/basemaps") return send(200, "application/json", JSON.stringify({ basemaps: await basemaps(), note: "Give an id in the path: /basemap-tiles/{id}/{z}/{x}/{y}.jpg (a dated one with imageryDate). An XYZ or COG address: /basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=..." }))
       // A ramp as a picture: the app's interpolation (MapLibre's colour
       // relief), horizontal by default.

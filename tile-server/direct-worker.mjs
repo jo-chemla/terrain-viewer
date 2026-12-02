@@ -6,6 +6,7 @@
 import { parentPort } from "node:worker_threads"
 import { plan, draw, drawViewport, vectorTile, valueTile, quantizedMeshTile, warmUp } from "./direct.mjs"
 import { setTileFetcher } from "./dem.mjs"
+import { rasterTile } from "./raster.mjs"
 
 // The app's code is loaded as the worker starts, before its first tile.
 warmUp().catch(() => {})
@@ -14,15 +15,43 @@ warmUp().catch(() => {})
 // worker shares (direct-pool.mjs); decoding stays here.
 const fetches = new Map()
 let nextFetch = 0
-setTileFetcher((url) => new Promise((done) => {
+const sharedTileFetch = (url) => new Promise((done) => {
   const fid = ++nextFetch
   fetches.set(fid, done)
   parentPort.postMessage({ fetch: url, fid })
-}))
+})
+setTileFetcher(sharedTileFetch)
+
+// The app's own readers fetch some tiles themselves: a WMS GetMap, a WCS
+// GetCoverage, an ArcGIS export (float32dem://, lib/float32dem-protocol.ts,
+// which reads only the status and the body). Those plain GETs go through
+// the same shared cache, so a GetMap one worker made for a hillshade serves
+// another worker's contours. Anything else (COG range reads, manifests)
+// keeps Node's fetch.
+const SHARED_GET = /[?&](request=(getmap|getcoverage))(&|$)|\/(ImageServer\/exportImage|MapServer\/export)\b/i
+const nodeFetch = globalThis.fetch
+globalThis.fetch = async (input, init = {}) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : null
+  const headers = init.headers ? new Headers(init.headers) : null
+  if (!url || !/^https?:\/\//i.test(url) || !SHARED_GET.test(url) || (init.method && init.method !== "GET") || init.body || headers?.has("range")) return nodeFetch(input, init)
+  init.signal?.throwIfAborted()
+  const r = await sharedTileFetch(url)
+  init.signal?.throwIfAborted()
+  if (!r.status) throw new TypeError("fetch failed")
+  return new Response(r.status === 204 || r.status === 304 ? null : r.bytes ?? new Uint8Array(0), { status: r.status })
+}
 
 parentPort.on("message", async ({ id, op, view, rest, keys, args, fid, status, bytes: fetched }) => {
   if (fid !== undefined) { const done = fetches.get(fid); fetches.delete(fid); done?.({ status, bytes: fetched ?? null }); return }
   try {
+    // One raster source retiled (raster.mjs): no view to plan; an empty
+    // answer is a tile with nothing.
+    if (op === "raster") {
+      const made = await rasterTile(args.source, args)
+      const bytes = made ? new Uint8Array(made.bytes) : new Uint8Array(0)
+      parentPort.postMessage({ id, bytes }, [bytes.buffer])
+      return
+    }
     const how = await plan(view, new URLSearchParams(rest), keys)
     if (how.engine !== "direct") throw Object.assign(new Error(`The direct engine cannot draw this: ${how.why}`), { status: 400 })
     const out = op === "tile" ? await draw(how, args)

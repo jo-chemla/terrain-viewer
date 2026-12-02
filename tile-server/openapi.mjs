@@ -120,7 +120,8 @@ function sourceParam(known, first, description) {
 }
 
 /** The ids `{source}` offers: the terrain library's (generated/library.json,
- *  as /terrain-sources lists them) and the basemaps' (as /basemaps lists them).
+ *  as /terrain-sources lists them), the basemaps' (as /basemaps lists them)
+ *  and the Library's rasters' (as /raster-sources lists them).
  *  Needs generated/ (node build.mjs). */
 export async function sourceIds() {
   const lib = JSON.parse(readFileSync(new URL("./generated/library.json", import.meta.url), "utf8"))
@@ -128,6 +129,7 @@ export async function sourceIds() {
   return {
     terrain: lib.terrain.map((s) => s.id),
     basemap: [...new Set([...IMAGERY_SOURCES, ...BUILTIN_BASEMAP_SOURCES.map((s) => s.id)])],
+    raster: (lib.raster ?? []).filter((s) => s.type !== "iiif").map((s) => s.id),
   }
 }
 
@@ -137,7 +139,7 @@ export function openapi(server = "http://localhost:3400", ids = {}) {
     info: {
       title: "Terrain Viewer tile service",
       version: "0.1.0",
-      description: quickStart(server) + "\n\n## About\n\nWhat Terrain Viewer draws, as map tiles and as pictures of a viewport. Two engines draw them. The direct engine computes every 2D terrain mode in the server with the app's own code, reading the elevation with the app's own readers (tile pyramids, COG, VRT, WMS and WCS, LERC, quantized mesh, PMTiles, differences), in a fraction of a second. For everything else the app itself renders them in a headless browser, so every source it reads and every mode it computes comes out as in the app: a tile is drawn with the 2048 px block around it and the block is kept a week, so the first tile of a block takes seconds and its neighbours milliseconds. Web Mercator only.\n\nThe elevation modes are at `/terrain-tiles`, the imagery at `/basemap-tiles`, the terrain as Cesium meshes at `/quantized-mesh`. Each mode is described as an OGC API - Processes process at `/processes/{id}`: its settings with their types, ranges and defaults.\n\n" + STACKING,
+      description: quickStart(server) + "\n\n## About\n\nWhat Terrain Viewer draws, as map tiles and as pictures of a viewport. Two engines draw them. The direct engine computes every 2D terrain mode in the server with the app's own code, reading the elevation with the app's own readers (tile pyramids, COG, VRT, WMS and WCS, LERC, quantized mesh, PMTiles, differences), in a fraction of a second. For everything else the app itself renders them in a headless browser, so every source it reads and every mode it computes comes out as in the app: a tile is drawn with the 2048 px block around it and the block is kept a week, so the first tile of a block takes seconds and its neighbours milliseconds. Web Mercator only.\n\nThe elevation modes are at `/terrain-tiles`, the imagery at `/basemap-tiles` (as the app composes it) and `/raster-tiles` (one raster source retiled: COG, VRT, WMS, WCS, ArcGIS, WMTS, XYZ, PMTiles), the terrain as Cesium meshes at `/quantized-mesh`. Each mode is described as an OGC API - Processes process at `/processes/{id}`: its settings with their types, ranges and defaults.\n\n" + STACKING,
       license: { name: "MIT", url: "https://github.com/Iconem/terrain-viewer" },
     },
     externalDocs: { description: "Documentation", url: "https://terrain-viewer.iconem.com/docs/dev/tile-service" },
@@ -149,6 +151,7 @@ export function openapi(server = "http://localhost:3400", ids = {}) {
       { name: "Terrain tiles", description: "`/terrain-tiles`: the elevation modes as XYZ raster tiles (`/terrain-sources` lists the sources by id), the overlays as vector tiles, a TileJSON and a QGIS project of them." },
       { name: "Quantized mesh", description: "`/quantized-mesh`: any direct source as Cesium terrain (quantized-mesh-1.0) for CesiumJS, Cesium for Unreal or Unity and Blender. Give the client the layer.json; it asks for the tiles." },
       { name: "Basemap tiles", description: "`/basemap-tiles`: the imagery under the terrain, as XYZ tiles, as the app draws it. Not only the historical imagery: the dated sources (Esri Wayback, Google Earth historical, Bing, HLS, EOX Sentinel-2, each with a date) and the app's built-in basemaps with a fixed address (Google, Bing Aerial, Esri, Mapbox, MapTiler, HERE), both by id in the path (`/basemaps` lists them), plus any XYZ or COG address in the query (`imageryUrl`). Drawn by the browser engine, except Google Earth historical, which the service builds itself. `/imagery-dates/{source}` lists a dated source's dates at a place." },
+      { name: "Raster tiles", description: "`/raster-tiles`: one raster source retiled by the service as Web Mercator XYZ tiles (PNG, JPEG or WebP), without the browser: a COG (8-bit RGB, RGBA, grey, palette or YCbCr, any CRS), a VRT of such files, a WMS GetMap, a WCS GetCoverage, an ArcGIS MapServer export or ImageServer exportImage, a WMTS in any matrix set (its capabilities read), an XYZ or TMS template, a raster PMTiles archive or a TileJSON. The Library's basemaps and overlays by id (`/raster-sources`), any other address with `custom` and `url`. A titiler for every transport the app reads; a source in another CRS is reprojected (proj4, the bundled EPSG registry)." },
       { name: "Catalogs", description: "What can be named by id: colour ramps (and pictures of them), modes, and what a share link switches on." },
       { name: "Viewport", description: "A picture of a viewport or a box, like a WMS GetMap." },
       { name: "Values", description: "A mode's numbers before the colour ramp, in natural units: Float32 GeoTIFF for analysis (GDAL, QGIS, rasterio, numpy), or packed in a PNG for a web map." },
@@ -241,10 +244,34 @@ export function openapi(server = "http://localhost:3400", ids = {}) {
           responses: { 200: { description: "The dates", content: { "application/json": { schema: { type: "object", properties: { source: { type: "string" }, level: { type: "integer" }, dates: { type: "array", items: { type: "object", properties: { date: { type: "string", format: "date" }, dateMs: { type: "number" }, provider: { type: "string" } } } }, tiles: { type: "string" }, engine: { type: "string" }, note: { type: "string" } } } } } }, 400: { description: "lat, lng or zoom missing or out of range" }, 404: { description: "No such dated source" } },
         },
       },
+      "/raster-sources": {
+        get: { tags: ["Raster tiles"], operationId: "rasterSources", summary: "The Library's rasters, by id", description: "What `/raster-tiles/{source}/...` takes by id: the app's Library of basemaps and overlays, each with its transport as the service reads it (`cog`, `vrt`, `wms`, `wcs`, `arcgis`, `wmts`, `xyz`, `pmtiles`, `tilejson`), its zoom range and extent, and `direct: false` with `why` for the few it cannot retile (IIIF maps, the app's own schemes).", responses: { 200: { description: "The list", content: { "application/json": { schema: { type: "object" } } } } } },
+      },
+      "/raster-sources/{id}": {
+        get: { tags: ["Raster tiles"], operationId: "rasterSource", summary: "One raster source", description: "One entry of `/raster-sources`, with its address and its `/raster-tiles` template.", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" }, example: "custom-basemap-ign-ortho" }], responses: { 200: { description: "The source", content: { "application/json": { schema: { type: "object" } } } }, 404: { description: "No such source" } } },
+      },
+      "/raster-tiles/{source}/{z}/{x}/{y}.{format}": {
+        get: {
+          tags: ["Raster tiles"], operationId: "rasterTile", summary: "One XYZ tile of a raster source, retiled",
+          description: "A raster source cut into Web Mercator tiles by the service (`x-tv-engine: direct`): a Library id of `/raster-sources` (also answered at `/basemap-tiles/{id}/...`), or `custom` with the address as `url` and its `type`. Reprojected when the source is in another CRS: the tile's pixels projected to the source's CRS on a 17 x 17 grid, sampled bilinearly from the overview (COG), the matrix (WMTS, XYZ) or the GetMap at the tile's resolution. 404 where the source has nothing (outside its extent, a tile of no data); a JPEG has no transparency, no data is black. Kept a week.",
+          parameters: [
+            sourceParam(ids.raster, "custom-basemap-ign-ortho", "An id from `/raster-sources`, or `custom` with `url` in the query. The list offers the ids; any other text is sent as written."),
+            ...tileXYZ(15, 16597, 11273), { ...FORMAT, schema: { type: "string", enum: ["png", "jpg", "webp"], default: "png" } },
+            q("url", { type: "string" }, "With `custom`: the source's address. A COG or VRT (`.tif`, `.vrt`), a WMS / WCS / ArcGIS request (`{bbox-epsg-3857}` or a BBOX in the CRS its CRS, SRS or bboxSR names; the app's `__wcs2subset` marker for WCS 2.0), a WMTS GetTile template or capabilities address (LAYER and TILEMATRIXSET pick the layer and matrix set), an XYZ template, a PMTiles archive, a TileJSON.", { example: "https://data.source.coop/cboettig/land-cover/cgls-lc100-2019-cog.tif" }),
+            q("type", { type: "string", enum: ["cog", "vrt", "wms", "wcs", "arcgis", "wmts", "xyz", "tms", "pmtiles", "tilejson"] }, "With `custom`: the transport; guessed from the address when left out."),
+            q("scheme", { type: "string", enum: ["xyz", "tms"] }, "With `custom`: `tms` for rows counted from the bottom."),
+            q("minzoom", { type: "integer" }, "With `custom`, a tile template: its first zoom."),
+            q("maxzoom", { type: "integer" }, "With `custom`, a tile template: its last zoom (deeper tiles are cut from it)."),
+            q("bounds", { type: "string" }, "With `custom`: west,south,east,north in degrees; outside it, 404 without asking the source."),
+            q("tilesize", { type: "integer", enum: [256, 512], default: 256 }, "The side of the tile in pixels (also `{y}@2x`)."),
+          ],
+          responses: { 200: { description: "The tile", content: Object.fromEntries(["image/png", "image/jpeg", "image/webp"].map((t) => [t, { schema: { type: "string", format: "binary" } }])) }, 400: { description: "A source the service cannot read (and why)" }, 404: { description: "No such source, or nothing at this tile" }, 502: { description: "The source did not answer" } },
+        },
+      },
       "/basemap-tiles/{source}/{z}/{x}/{y}.{format}": {
         get: {
           tags: ["Basemap tiles"], operationId: "basemapTileBySource", summary: "One XYZ tile of the imagery, the source by id",
-          description: "A basemap of `/basemaps` by id: a dated source (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`) with `imageryDate`, or a built-in basemap with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`). `bing` is both: dated with an `imageryDate`, Bing Aerial without. The same tile as the query form `/basemap-tiles/{z}/{x}/{y}.{format}?imagerySource=...` (or `basemapSource=...`); `custom` takes the imagery from the query. An unknown id answers 404. `ge-historical` is built in the service from Google Earth's own tiles, reprojected to Web Mercator, without the browser engine (`x-tv-engine: direct`): the newest capture on or before `imageryDate` (the newest of all without one), 404 where Google has no imagery; its dates at a place are at `/imagery-dates/ge-historical`." + STAC_NOTE,
+          description: "A basemap of `/basemaps` by id: a dated source (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`) with `imageryDate`, or a built-in basemap with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`). `bing` is both: dated with an `imageryDate`, Bing Aerial without. The same tile as the query form `/basemap-tiles/{z}/{x}/{y}.{format}?imagerySource=...` (or `basemapSource=...`); `custom` takes the imagery from the query. A Library raster id of `/raster-sources` answers its `/raster-tiles` tile (retiled by the service, no browser). An unknown id answers 404. `ge-historical` is built in the service from Google Earth's own tiles, reprojected to Web Mercator, without the browser engine (`x-tv-engine: direct`): the newest capture on or before `imageryDate` (the newest of all without one), 404 where Google has no imagery; its dates at a place are at `/imagery-dates/ge-historical`." + STAC_NOTE,
           parameters: [
             sourceParam(ids.basemap, "wayback", "An id from `/basemaps`, or `custom`. The list offers the ids; any other text is sent as written."),
             ...tileXYZ(14, 8492, 5792), { ...FORMAT, schema: { type: "string", enum: ["jpg", "png"], default: "jpg" } },
