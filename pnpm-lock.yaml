@@ -255,9 +255,6 @@ importers:
       vt-pbf:
         specifier: ^3.1.3
         version: 3.1.3
-      wkx:
-        specifier: ^0.5.0
-        version: 0.5.0
       yaml:
         specifier: 2.9.0
         version: 2.9.0
@@ -9680,9 +9677,6 @@ packages:
 
   wkt-parser@1.5.6:
     resolution: {integrity: sha512-cqHU3lzGt/gt2OqIORP0uVy5yeOX43WABmgFkmJsmcqH3HhQo9PiJG6ftytwGKmpQUbegeX7+pQc2BuNCRfcrw==}
-
-  wkx@0.5.0:
-    resolution: {integrity: sha512-Xng/d4Ichh8uN4l0FToV/258EjMGU9MGcA0HV2d9B/ZpZB3lqQm7nkOdZdm5GhKtLLhAE7PiVQwN4eN+2YJJUg==}
 
   word-wrap@1.2.5:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
@@ -21312,10 +21306,6 @@ snapshots:
       string-width: 5.1.2
 
   wkt-parser@1.5.6: {}
-
-  wkx@0.5.0:
-    dependencies:
-      '@types/node': 22.20.1
 
   word-wrap@1.2.5: {}
 

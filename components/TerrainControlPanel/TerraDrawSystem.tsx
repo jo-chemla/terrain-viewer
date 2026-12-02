@@ -34,13 +34,6 @@ import { downloadGeoJSON, downloadGeoJSONByLayer } from "@/lib/download-geojson"
 import { track } from "@/lib/analytics"
 import { persistVectorLayerFeatures, readPersistedVectorLayerFeatures, deletePersistedVectorLayer } from "@/lib/opfs-vector-store"
 
-// import { load } from '@loaders.gl/core'
-// import { GeoPackageLoader } from '@loaders.gl/geopackage'
-// import sqlInit from 'sql.js/dist/sql-wasm-browser.js'
-// const initSqlJs = sqlInit.default ?? sqlInit
-// import { Geometry } from 'wkx'
-// const wkbToGeoJSON = (buf: Uint8Array) =>
-//     Geometry.parse(Buffer.from(buf)).toGeoJSON() as any
 import { Tip } from "@/components/ui/tooltip"
 
 

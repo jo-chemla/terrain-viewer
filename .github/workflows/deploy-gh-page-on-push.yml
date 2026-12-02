@@ -48,6 +48,11 @@ jobs:
         # the history was rewritten on 2026-11-13 to drop 450 MB of old media;
         # screenshots, footprints, VRTs and videos go on releases (releases.mdx)
         run: node scripts/check-media.mjs
+      - name: Lint (errors only)
+        # eslint.config.js: only real bugs (rules-of-hooks, ...) are errors and
+        # fail the deploy; the style rules are warnings, hidden here by --quiet
+        # (run `pnpm lint` locally to see them). About half a minute.
+        run: pnpm lint --quiet
       - name: Every changelog entry has a released marker
         # Settings > What's new keys entries on <!-- released: ... -->: one
         # without it never shows as new, two alike collide.

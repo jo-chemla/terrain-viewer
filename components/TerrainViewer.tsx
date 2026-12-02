@@ -1317,18 +1317,13 @@ export function TerrainViewer() {
   // Applied by the mapLoaded.A effect below the embed-config effect.
   const pendingCameraJumpRef = useRef<(() => void) | null>(null)
   // Snapshotted during render — BEFORE any effect runs — not read live inside
-  // the hasAppliedEmbedConfig effect below: the sibling effect that mirrors
-  // state.appMode into appModeAtom (a few lines down) fires first on mount
-  // (effects run in declaration order) and unconditionally persists the
-  // current value, "terrain" default included. A live localStorage read
-  // inside the embed-config effect would therefore always see that just-
-  // written entry and never treat any fresh visit as first-ever, silently
-  // defeating isHistoricalHostname's first-visit default below.
-  const hadStoredAppModeAtMount = useRef<boolean>((() => {
-    try { return window.localStorage.getItem("appMode") !== null } catch { return false }
-  })())
-  // Same pattern for sectionOpen — used below to avoid overriding a returning
-  // visitor's deliberate panel choices on the historical-satellite hostname.
+  // the hasAppliedEmbedConfig effect below: an effect that persists state
+  // fires first on mount (effects run in declaration order), so a live
+  // localStorage read there would always see a just-written entry. Used
+  // below to avoid overriding a returning visitor's deliberate panel choices
+  // on the historical-satellite hostname. (The app mode needs no such
+  // snapshot: that hostname opens in historical mode whatever is stored,
+  // unless the link names an appMode — see isHistoricalHostname below.)
   const hadStoredSectionAtMount = useRef<boolean>((() => {
     try { return window.localStorage.getItem("sectionOpen") !== null } catch { return false }
   })())
@@ -2011,9 +2006,9 @@ export function TerrainViewer() {
       if (appModeEnabled !== "terrain") {
         stateOverrides.appMode = appModeEnabled
       } else {
-        // No explicit `?appMode=` and nothing persisted yet for this origin
-        // (a brand-new visitor, or one whose browser never stored an
-        // appMode preference here) — let the hostname itself pick a default.
+        // No explicit `?appMode=` and the stored mode is the "terrain"
+        // default (a brand-new visitor included) — let the hostname itself
+        // pick a default.
         // A domain unrelated to either deploy (a fork, localhost, a preview
         // URL) matches neither branch and just keeps the normal "terrain"
         // default, so this never breaks serving from another domain.
