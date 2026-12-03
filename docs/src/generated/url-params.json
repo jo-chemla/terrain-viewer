@@ -4847,6 +4847,24 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "coverageResultsView",
+      "default": "\"list\"",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "coverageResultsSort",
+      "default": "\"match\"",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "coverageResultsLarge",
+      "default": "false",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "bookmarksGallerySource",
       "default": "\"all\"",
       "note": ""

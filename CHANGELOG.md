@@ -1,23 +1,32 @@
 # Changelog — River REM in QGIS, Imagery Mosaics, 100 Rivers after Dan Coe
 
-<!-- released: 2026-12-03T12:00 -->
+<!-- released: 2026-12-03T18:00 -->
 
 #### TL;DR
 
 - **[River REM in QGIS and the tile service](/docs/features/river-rem)**: the relative elevation model computed outside the browser, by the tile service and the QGIS plugin's Python backend.
 - **[Imagery mosaics in the tile service](/docs/dev/tile-service)**: Planetary Computer Sentinel-2 and Landsat by date, and STAC catalog days (Maxar, OpenAerialMap, NOAA) as XYZ tiles.
 - **[REMs after Dan Coe](/docs/features/rems-after-dan-coe)**: 100 of his rivers, turned like his pictures.
+- **[Coverage gallery](/docs/features/coverage-overlays)**: the maps under the cursor in a list or a grid, enlarged, filtered and ordered, with a preview that steps through them.
+- **[Tile URLs everywhere](/docs/features/coverage-overlays)**: every source's info gives its own tile address and the tile service's.
 
 #### Details
 
 ##### QGIS Plugins
 
 - **0.12.11** on `qgis-plugins-2026-12-03` with the tile service on `tile-service-2026-12-03`: a River REM row (Relief Visualization), served by the tile service's `modes=rem` or computed by the Python backend (`live/rem.py`; regions of a zoom-10 tile, rivers asked once per region, trend kept); Raster library: WMS GetMap sent to each entry's own host (Sweden), ArcGIS ImageServers through GDAL's AGS driver with their rendering rule (Queensland and every hillshade or slope service), `test_rasters_live.py` drawing each entry where it has data (135 of 146 draw on 4.2, the rest down at the source). 560 headless checks pass on QGIS 4.2.
+- **0.12.12** on `qgis-plugins-2026-12-03b` with the tile service on `tile-service-2026-12-03b`: River REM picks its river (main by default, longest, named, all) once per zoom-8 cell, shared by every tile; an unnamed stretch continuing a named river takes its name; the map no longer jumps to the whole world when Historical sources are switched (the zoom-to-first-layer setup came back too early); Stadia's domain-locked entry refused with its reason.
+- Tile service `tile-service-2026-12-03b`: River REM's river picked once per zoom-8 cell in the main thread and sent to the workers, `remRiver=main` by default; Library fixes (IGN slopes on `PM_0_16`, NASA GIBS precipitation instead of the OpenWeatherMap radar, Upper Austria removed, `domainLocked`).
 - Tile service `tile-service-2026-12-03`: `modes=rem` (color and Float32 values, the app's River REM code bundled, OpenStreetMap queries shared across workers); Planetary Computer mosaics (`cat-nat-mspc-s2` by month, `cat-nat-mspc-landsat` by quarter) and STAC days (`stac-maxar`, `stac-oam`, `stac-vantor`, `stac-noaa`, `stac-pc-s2`) at `imageryDate` in `/raster-tiles` and `/imagery-dates`.
 
 ##### App, docs
 
 - River REM: the river search counts ground area (7 square degrees for rivers only, 4 with streams), so far-north views fit (Lena at 2560 px); an unnamed waterway continuing a named river takes its name (the Red River of the North through Grand Forks); the app's heights, water levels and trend fill moved to `lib/river-rem-pipeline.ts`, shared with the tile service.
+- River REM links open on the hillshade until the first REM is drawn, even with `showHillshade=false`; Lena Delta bookmark at zoom 8.
+- Coverage under the cursor: list or grid, Enlarge (the Bookmarks gallery's size), filters (text, source, dated, with picture, usable) and orders (match, coverage of the view, date, resolution, name); the preview steps with ← → and side arrows, closes on a click outside; Map Warper previews are the warped map from its WMS at 1600 px, Wikimaps the Commons file at 1280 px; `Tip hoverOnly`.
+- Source info: Tile URL and Tile service rows for every kind of source (Library, built-in, dated, terrain, vector, yours), or why there is none; info buttons on the built-in and dated rows. Library: IGN slopes fixed, OpenWeatherMap radar replaced by NASA GIBS precipitation, Upper Austria removed, Stadia marked domain-locked.
+- Landmarks: trees kept at high zoom (the pois and water layers kept for overzoom, no far cutoff); a Buildings switch with Real or Flat roofs (`landmarksRoofStyle`) and facade colors under it. Height when unknown for 3D buildings, building shadows and Landmarks walls: 0 to 20 m, default 4, 0 hides them. Shadow and Phong raster tiles follow the light after 50 ms (was 150), stale shadow tiles dropped; building shadows follow at once.
+- Dev: each worktree gets its own ports (`scripts/dev-ports.mjs`); lint warnings 399 to 245.
 - 2D links keep their `bearing` (map creation turned every 2D view north); switching from 3D to 2D still turns north.
 - REMs after Dan Coe: 100 rivers, 31 turned like his pictures, the rivers left out listed.
 - Fixes found by lint: raster phong and matcap followed their sliders one change late; a source added right after turning split on or off went to the wrong views; "Allmaps tiles" alone did not save. Lint warnings 703 to 398; `pnpm lint --quiet` in the deploy; `wkx` removed.
