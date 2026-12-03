@@ -577,6 +577,7 @@ export const TerrainSourceSection: React.FC<{
       />
       <SourceMetadataDialog
         source={infoSource}
+        kind="terrain"
         onClose={closeInfo}
         onFit={(t) => handleFitToBounds(t, true)}
         extra={infoSource ? <SourceGdalAccess entry={infoSource} getMapBounds={getMapBounds} state={state} /> : null}

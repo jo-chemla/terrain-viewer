@@ -8,9 +8,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button"
 import { Check, Copy, MapPin } from "lucide-react"
 import { pushToast } from "@/components/ui/toast"
-import { allmapsTileUrl } from "@/lib/tile-service-urls"
+import { sourceTileUrls, DEFAULT_TILE_SERVICE, type TileUrlRef } from "@/lib/source-tile-urls"
 import { sourceGsd, gsdText } from "@/lib/gsd"
-import { titilerEndpointAtom, useCogProtocolVsTitilerAtom } from "@/lib/settings-atoms"
+import { tileServerUrlAtom, titilerEndpointAtom, useCogProtocolVsTitilerAtom } from "@/lib/settings-atoms"
 import { TITILER_CACHE_KEY } from "@/lib/titiler-health"
 import { isCellRoutedUrl } from "@/lib/vrt-protocol"
 import { getRegisteredLocalFile, isLocalFileUrl, localFileId } from "@/lib/local-file-store"
@@ -32,7 +32,7 @@ const isUrl = (v: unknown) => typeof v === "string" && /^https?:\/\//.test(v)
 
 /** A URL to copy: read-only, selectable, with a copy button (the tile
  *  service's rows look the same). */
-const CopyableUrl: React.FC<{ value: string; label: string }> = ({ value, label }) => {
+export const CopyableUrl: React.FC<{ value: string; label: string }> = ({ value, label }) => {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -51,6 +51,32 @@ const CopyableUrl: React.FC<{ value: string; label: string }> = ({ value, label 
         {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
       </Button></Tip>
     </div>
+  )
+}
+
+/** A source's tile addresses (lib/source-tile-urls.ts), as rows of a
+ *  <dl>: its own (XYZ template, WMS, WMTS, COG, PMTiles...) and the tile
+ *  service's (Settings > Tile service's address), each with a copy button,
+ *  or the reason there is none (a key, a signed URL, the app's own scheme,
+ *  a file on this computer). `grid`: the rows as the dialog's two-column
+ *  grid; false: stacked (a popover, a card). */
+export const TileUrlRows: React.FC<{ tileRef: TileUrlRef; grid?: boolean }> = ({ tileRef, grid = true }) => {
+  const base = useAtomValue(tileServerUrlAtom) || DEFAULT_TILE_SERVICE
+  const rows = sourceTileUrls(tileRef, base)
+  return (
+    <>
+      {rows.map((r) => (
+        <div key={r.id} className={grid ? "contents" : "space-y-0.5 min-w-0"}>
+          <dt className="text-muted-foreground">{r.label}</dt>
+          <dd className="min-w-0 space-y-0.5">
+            {r.value
+              ? <CopyableUrl value={r.value} label={r.id === "own" ? "tile URL" : "tile service URL"} />
+              : <p className="italic text-muted-foreground break-words">none</p>}
+            <p className="text-[10px] text-muted-foreground break-words">{r.note}</p>
+          </dd>
+        </div>
+      ))}
+    </>
   )
 }
 
@@ -116,7 +142,14 @@ function useRasterInfo(source: Record<string, any>): RasterInfo | null {
 
 /** `raster`: the dialog reads it once (for its title pill) and hands it
  *  down; the rows read it themselves elsewhere. */
-export const SourceMetadataRows: React.FC<{ source: Record<string, any>; className?: string; raster?: RasterInfo | null }> = ({ source: record, className, raster: given }) => {
+export const SourceMetadataRows: React.FC<{
+  source: Record<string, any>; className?: string; raster?: RasterInfo | null
+  /** What the record is, for its tile addresses (default "raster"). */
+  kind?: "raster" | "terrain" | "vector"
+  /** The tile addresses of a source that is not a plain record (a dated
+   *  source at a date, a built-in basemap); default: the record's own. */
+  tileRef?: TileUrlRef
+}> = ({ source: record, className, raster: given, kind = "raster", tileRef }) => {
   const source = withLibraryCitation(record)
   const keys = Object.keys(source).filter((k) => !SKIP.has(k) && source[k] !== undefined && source[k] !== null && source[k] !== "")
   const gsd = sourceGsd(source)
@@ -124,8 +157,8 @@ export const SourceMetadataRows: React.FC<{ source: Record<string, any>; classNa
   const raster = given === undefined ? own : given
   // A georeferenced IIIF map (Allmaps): its url is a Georeference
   // Annotation, and Allmaps' tile server serves the same map warped as XYZ
-  // (allmaps.xyz takes any annotation URL), the address QGIS or another
-  // viewer opens. Both copyable.
+  // (allmaps.xyz takes any annotation URL: the Tile URL row), the address
+  // QGIS or another viewer opens. Both copyable.
   const annotation = source.type === "iiif" && isUrl(source.url) ? (source.url as string) : null
   return (
     <dl className={className ?? "grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs"}>
@@ -165,15 +198,9 @@ export const SourceMetadataRows: React.FC<{ source: Record<string, any>; classNa
           </dd>
         </div>
       )}
+      <TileUrlRows tileRef={tileRef ?? { kind, source }} />
       {annotation && (
         <>
-          <div className="contents">
-            <dt className="text-muted-foreground">Tile URL</dt>
-            <dd className="min-w-0 space-y-0.5">
-              <CopyableUrl value={allmapsTileUrl(annotation)} label="tile URL" />
-              <p className="text-[10px] text-muted-foreground break-words">Allmaps' tile server: the map warped and cached as 256 px XYZ tiles (what 3D views drape)</p>
-            </dd>
-          </div>
           <div className="contents">
             <dt className="text-muted-foreground">Annotation</dt>
             <dd className="min-w-0 space-y-0.5">
@@ -204,7 +231,11 @@ export const SourceMetadataDialog: React.FC<{
   onFit?: (source: any) => void
   /** Below the rows: a terrain source's GDAL access (SourceGdalAccess). */
   extra?: React.ReactNode
-}> = ({ source, onClose, onFit, extra }) => {
+  kind?: "raster" | "terrain" | "vector"
+  tileRef?: TileUrlRef
+  /** Under the title; default: the custom sources' wording. */
+  description?: string
+}> = ({ source, onClose, onFit, extra, kind, tileRef, description }) => {
   const raster = useRasterInfo(source ?? {})
   const unreadable = raster && "error" in raster
   return (
@@ -222,9 +253,9 @@ export const SourceMetadataDialog: React.FC<{
               title"); the row carries the reason. */}
           {unreadable && <Tip content={raster.error}><span className="shrink-0 rounded-full bg-destructive/15 text-destructive px-2 py-0.5 text-[11px] font-medium">file not readable</span></Tip>}
         </DialogTitle>
-        <DialogDescription>Everything this source carries. Switch the sources' edit mode on to change it.</DialogDescription>
+        <DialogDescription>{description ?? "Everything this source carries. Switch the sources' edit mode on to change it."}</DialogDescription>
       </DialogHeader>
-      {source && <SourceMetadataRows source={source} raster={raster} />}
+      {source && <SourceMetadataRows source={source} raster={raster} kind={kind} tileRef={tileRef} />}
       {source && extra && <div className="text-sm min-w-0">{extra}</div>}
       {source && onFit && (source.bounds || ["cog", "cog-local", "vrt", "tilejson"].includes(source.type)) && (
         <Button size="sm" variant="outline" className="cursor-pointer self-start" onClick={() => { onFit(source); onClose() }}><MapPin className="h-3.5 w-3.5 mr-1" />Fit to its extent</Button>

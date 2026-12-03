@@ -24,6 +24,7 @@ import { VIEW_IDS, type ViewId } from "@/lib/grid-layouts"
 import { byodVectorOverlaysOpenAtom, customVectorSourcesAtom, vectorLibraryIdsAtom, vectorLibraryOpenAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { SourceCite, hasCitation } from "./source-cite"
+import { TileUrlRows } from "./source-metadata"
 import { allVectorSources, drawsPoints, hasCategories, POINT_RADIUS_MAX, POINT_RADIUS_MIN, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, vectorZoomTarget, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
 import { detectVectorSource, heightFieldsOf, type DetectedVectorSource } from "@/lib/vector-source-detect"
 import { GroupHeading, SourceGridToggle, TooltipButton } from "./controls-components"
@@ -287,7 +288,8 @@ const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: Vector
           {source.licenseName && source.attribution ? ". " : ""}{source.attribution}
         </p>
         {hasCitation(source) && <p className="text-muted-foreground"><SourceCite citation={source.citation} doi={source.doi} /></p>}
-        {onRemove && <p className="text-muted-foreground break-all">{source.url}</p>}
+        {/* Its tile address, or why it has none (a file of this computer). */}
+        <dl className="space-y-1.5 min-w-0"><TileUrlRows tileRef={{ kind: "vector", source }} grid={false} /></dl>
         {onRemove && (
           <Button variant="outline" size="sm" className="cursor-pointer bg-transparent text-destructive" onClick={onRemove}>
             <Trash2 className="h-3.5 w-3.5" /> Remove from my list
