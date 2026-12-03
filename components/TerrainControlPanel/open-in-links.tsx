@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { MapRef } from "react-map-gl/maplibre"
 
-type OpenInContext = {
+export type OpenInContext = {
   lat: number
   lng: number
   zoom: number
@@ -51,6 +51,34 @@ type OpenInDestination = {
   unavailableHint?: string
 }
 
+/** The view as a west/south/east/north rectangle in degrees, for viewers
+ *  that take an extent rather than a center and zoom (Terria). The map's own
+ *  bounds when it has them and they are a plain rectangle; otherwise (no map
+ *  yet, a view across the antimeridian, a pitched view reaching the horizon)
+ *  the extent a 1024 x 768 map would show at this center and zoom. */
+export function terriaRectangle({ lat, lng, zoom, bounds }: OpenInContext): { west: number; south: number; east: number; north: number } {
+  const r5 = (v: number) => Math.round(v * 1e5) / 1e5
+  const lngSpan = (360 * 1024) / (512 * 2 ** zoom)
+  const ok = bounds
+    && bounds.west >= -180 && bounds.east <= 180 && bounds.west < bounds.east && bounds.south < bounds.north
+    // A pitched view's bounds reach far past what is on screen: keep them
+    // only while they stay within a few times the nadir extent.
+    && bounds.east - bounds.west <= lngSpan * 3
+  const box = ok
+    ? bounds
+    : (() => {
+        const halfLng = Math.min(180, lngSpan / 2)
+        const halfLat = Math.min(85, (lngSpan * 0.75 * Math.cos((lat * Math.PI) / 180)) / 2)
+        return { west: lng - halfLng, east: lng + halfLng, south: lat - halfLat, north: lat + halfLat }
+      })()
+  return {
+    west: r5(Math.max(-180, box.west)),
+    south: r5(Math.max(-85, box.south)),
+    east: r5(Math.min(180, box.east)),
+    north: r5(Math.min(85, box.north)),
+  }
+}
+
 // Viewport-aware "open the same spot in another historical-imagery viewer"
 // launcher — URL templates adapted from Iconem's own historical-satellite
 // LinksSection reference component (Google Earth Web, ESRI Wayback, BBBike
@@ -62,10 +90,22 @@ type OpenInDestination = {
 // looping over several synchronously still got silently blocked for every
 // call after the first in practice.
 export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
+  // Iconem River-REM (rem.prod.heritagewatch.ai) was the first entry until
+  // 2026-12-04: the app computes REMs itself now (appMode=rem), so the link
+  // out went the way of the older historical imagery viewers.
   {
-    id: "iconem-river-rem",
-    label: "Iconem River-REM",
-    buildUrl: ({ lat, lng, zoom }) => `https://rem.prod.heritagewatch.ai/?lng=${lng}&lat=${lat}&zoom=${zoom}`,
+    id: "heritage-map",
+    label: "Heritage Map",
+    // Iconem / HeritageWatch's TerriaMap (TerriaJS 8.10, built from
+    // Iconem/open-geodata-catalog). Terria has no lat/lng/zoom parameter: a
+    // view goes in through `#start=`, a URL-encoded init JSON whose
+    // initialCamera is a rectangle in degrees. Checked on that deployment on
+    // 2026-12-04: a Venice rectangle opened on Venice in the 2D viewer.
+    buildUrl: (ctx) => {
+      const { west, south, east, north } = terriaRectangle(ctx)
+      const start = { version: "8.0.0", initSources: [{ initialCamera: { west, south, east, north } }] }
+      return `https://terria-catalog.prod.heritagewatch.ai/#start=${encodeURIComponent(JSON.stringify(start))}`
+    },
   },
   {
     id: "iconem-search-eo",
@@ -163,6 +203,15 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   // which is a coverage question rather than a fixed destination - they are
   // the "Esri Integrated Mesh" coverage overlay, and clicking one of those
   // footprints opens that service in Scene Viewer (lib/coverage-overlays.ts).
+  {
+    id: "openstreetmap",
+    label: "OpenStreetMap",
+    // openstreetmap.org/#map={zoom}/{lat}/{lon}. Its zoom counts 256 px
+    // tiles, one more than maplibre's 512 px zoom for the same view, and is
+    // a whole number up to 19 on the standard layer.
+    buildUrl: ({ lat, lng, zoom }) =>
+      `https://www.openstreetmap.org/#map=${Math.max(0, Math.min(19, Math.round(zoom + 1)))}/${lat.toFixed(5)}/${lng.toFixed(5)}`,
+  },
   {
     id: "bbbike-mapcompare",
     label: "BBBike MapCompare",
