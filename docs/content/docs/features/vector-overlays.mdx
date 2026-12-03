@@ -103,6 +103,10 @@ OCS GE's legend is IGN's: each of the 14 cover codes (`CS…`) and 20 use codes 
 
 Corine Land Cover has no entry: its vector form is a WFS, not tiles. It stays an imagery overlay.
 
+## Snow, avalanche and weather
+
+**Avalanche danger today, Europe** fills every avalanche warning region with the color of its danger level of the day on the European scale, 1 (low) to 5 (very high): the French massifs (Météo-France's BERA), Switzerland, Austria, Italy and a dozen more. The levels are fetched when the overlay is switched on (today's file, else yesterday's), and a region's card links to its bulletin. The sources, the snow and weather rasters that go with it, and what needs a key are on [Snow, Avalanche and Weather](/features/snow-avalanche-weather).
+
 ## Reference
 
 **OpenStreetMap roads and labels** (OpenFreeMap Liberty) draws the lines and labels of the Liberty style, without its fills: a hybrid map over any imagery or relief. ODbL 1.0. OpenFreeMap's four other styles are in the Library the same way, lines and labels only, each with its own colors: **Bright** (white and yellow roads, points of interest), **Positron** (pale grey, the quietest), **Dark** (near-black linework, for a light map) and **Fiord** (slate blue). They are not in the default list: add one from the Library's Vector tab. All five read the same tiles, fonts and icons from `tiles.openfreemap.org`, no key; the styles are BSD 3-Clause with a CC BY 4.0 design (OpenMapTiles' and Maputnik's, forked in [openfreemap-styles](https://github.com/hyperknot/openfreemap-styles)), the data ODbL. Dark and Fiord are served but not listed on OpenFreeMap's quick start page, which calls them not yet complete.

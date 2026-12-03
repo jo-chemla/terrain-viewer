@@ -177,7 +177,7 @@ test("companions are sources of their own; a GeoJSON source has no source-layer;
 test("the Library's order: heritage as the Heritage map lists it, OSM condition in the library only", () => {
   const heritage = VECTOR_LIBRARY.filter((s) => s.libraryGroup === "heritage").map((s) => s.id)
   assert.deepEqual(heritage, ["hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-osm-condition", "hwai-heritage-inventories", "unesco-world-heritage", "unesco-world-heritage-components"])
-  assert.deepEqual(vectorLibraryGroups().map((g) => g.key), ["buildings", "heritage", "landcover", "reference"])
+  assert.deepEqual(vectorLibraryGroups().map((g) => g.key), ["buildings", "heritage", "landcover", "snow-weather", "reference"])
   assert.deepEqual(vectorLibraryGroups().find((g) => g.key === "landcover")!.rows.map((s) => s.id), ["overture-land-cover", "overture-land-use", "ign-ocsge-couverture", "ign-ocsge-usage", "ign-ocsge-couverture-2017-2020", "ign-ocsge-usage-2017-2020"])
   // Every group in use is in the registry (a title and a blurb).
   for (const s of VECTOR_LIBRARY) assert.ok(VECTOR_LIBRARY_GROUPS.some((g) => g.key === s.libraryGroup), `${s.id}: group ${s.libraryGroup}`)

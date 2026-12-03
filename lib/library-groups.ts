@@ -25,6 +25,12 @@ export const LIBRARY_GROUPS: readonly LibraryGroup[] = [
     blurb: "Shaded and enhanced relief already rendered by the publisher from lidar or a national DEM: hillshades (single and multi-directional), sky view factor, local relief, local dominance, openness, red relief maps, hypsometric tints. Imagery, not elevation: each stacks as an overlay over any terrain, and the app's own visualization modes do not apply to it. Several are non-commercial (CC BY-NC); check the licence before re-use.",
     keywords: "relief archaeology lidar hillshade shaded relief visualization svf sky view factor lrm local relief model local dominance openness red relief rrim hypsometric",
   },
+  {
+    key: "snow-weather",
+    title: "Snow, avalanche and weather",
+    blurb: "What a winter outing is planned with: snow seen from space (MODIS, Meteosat), the weather now (precipitation radar, cloud cover, warnings, forecast snowfall), and Switzerland's ski touring layers (slopes over 30 degrees, routes, wildlife quiet zones, modelled avalanche paths). All keyless and renewed by their publishers, each at its own pace. The day's avalanche danger per region (the BERA in France) is a vector overlay: Library, Vector tab, same title. France's slope map is under Pre-rendered relief; the app's own Slope mode works everywhere.",
+    keywords: "snow neige avalanche weather météo meteo radar rain precipitation clouds ski touring ski de randonnée winter hiver BERA",
+  },
 ]
 
 const BY_KEY = new Map(LIBRARY_GROUPS.map((g) => [g.key, g]))

@@ -385,6 +385,7 @@ export const VECTOR_LIBRARY_GROUPS: readonly { key: string; title: string; blurb
   { key: "buildings", title: "Buildings", blurb: "Open building footprints, some with heights.", keywords: "buildings footprints 3d" },
   { key: "heritage", title: "Heritage sites and monuments", blurb: "Heritage Watch AI's weekly exports of OpenStreetMap and Wikidata, the heritage inventories it compiles, and UNESCO's World Heritage List with the components of its serial properties.", keywords: "heritage monuments archaeology culture" },
   { key: "landcover", title: "Land use and land cover", blurb: "Polygons of what covers the ground and what it is used for, colored by class: Overture's worldwide layers and IGN's OCS GE over France. Heavy tiles: each draws from the zoom its description gives.", keywords: "land cover land use landcover landuse lulc occupation du sol" },
+  { key: "snow-weather", title: "Snow, avalanche and weather", blurb: "The day's avalanche danger of every European warning region (the BERA of the French massifs included), fetched when the overlay is switched on. Snow cover, radar and the ski touring layers are rasters: Library, Basemap tab, same title.", keywords: "snow neige avalanche danger bulletin BERA weather météo ski touring" },
   { key: "reference", title: "Reference", blurb: "Roads, places and labels over any basemap or relief.", keywords: "roads labels hybrid" },
 ]
 

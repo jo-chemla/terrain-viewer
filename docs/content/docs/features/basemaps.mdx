@@ -52,6 +52,10 @@ Each entry carries the publisher's credit and licence (the info link opens its p
 
 Two source settings fix what some of these services publish. ArcGIS Online serves an 8-bit layer (a sky view factor, a local dominance) with an alpha of about one half baked into every pixel, so at 100 % it still showed half the map through: the `alphaMode` "opaque" (formerly `forceOpaque`) draws every pixel with data fully opaque, and the overlay's [Transparency](#transparency) menu offers the other modes. A service with no overview tiles (the Maya renders start at zoom 11, 12 or 15) vanished when the view zoomed out: `underzoom` assembles the tiles of up to three zoom levels below its first one from the tiles at that level, fetching only those inside the source's extent. See the [source schema](/dev/source-schema#the-record).
 
+## Snow, avalanche and weather
+
+Another section of the basemap Library, folded at first: snow seen from space (MODIS, Meteosat), the weather now (radar, cloud cover, warnings, forecast snowfall) and Switzerland's ski touring layers (slopes over 30 degrees, routes, wildlife quiet zones). All keyless overlays. The list, the credits and the day's avalanche danger overlay that goes with them are on [Snow, Avalanche and Weather](/features/snow-avalanche-weather).
+
 ## A basemap per view
 
 In **split view** (grid layouts up to 4×2 / 8 views, labeled A–H), each basemap row shows an A–H button grid so a different source can be assigned per view. Clicking a row's **label** (not just its A–H buttons) sets *every* active view in the current grid layout to that source in one click — handy for putting a whole 4×2 comparison grid onto Historical Imagery without clicking each pane individually.

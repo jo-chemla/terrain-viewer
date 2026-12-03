@@ -10,6 +10,7 @@ import { LAYER_SLOTS } from "./MapLayers"
 import { customVectorSourcesAtom, elevationPickerActiveAtom, georefActiveAtom, sunShadowActiveAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import type { VectorSourceEntry } from "@/lib/source-schema"
+import { joinedProperties, loadedVectorJoin } from "@/lib/vector-join"
 import { findVectorSource, vectorLayerSpecs, vectorParts, vectorStyleOf } from "@/lib/vector-sources"
 import { featureCard, geometryBounds, type FeatureProperties } from "@/lib/vector-popup"
 import { Tip } from "@/components/ui/tooltip"
@@ -97,7 +98,8 @@ export const VectorFeaturePopup = memo(({ ids }: { ids: string[] }) => {
       const { entry } = found
       // A point's card sits on the point; a shape's, where it was clicked.
       const at: [number, number] = f.geometry.type === "Point" ? [f.geometry.coordinates[0], f.geometry.coordinates[1]] : [e.lngLat.lng, e.lngLat.lat]
-      setSelected({ entry, properties: (f.properties ?? {}) as FeatureProperties, geometry: f.geometry, lngLat: at, ring: Math.max(9, found.pointRadius + 3) })
+      // A joined source: the day's values of this feature come with it.
+      setSelected({ entry, properties: joinedProperties(entry, loadedVectorJoin(entry.id), (f.properties ?? {}) as FeatureProperties), geometry: f.geometry, lngLat: at, ring: Math.max(9, found.pointRadius + 3) })
     }
     // The pointer says a feature is clickable. Checked once a frame at most,
     // and stated to the canvas's one cursor owner (lib/map-cursor.ts) on

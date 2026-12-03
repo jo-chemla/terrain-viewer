@@ -32,7 +32,7 @@ from . import assets
 
 GROUP = "Raster overlays (library)"
 PROP = "terrain_viewer/raster_overlay"  # on a layer: the Library id it shows
-GROUP_TITLES = (("relief", "Relief, elevation pictures"),)
+GROUP_TITLES = (("relief", "Relief, elevation pictures"), ("snow-weather", "Snow, avalanche and weather"))
 ALLMAPS_TILES = "https://allmaps.xyz/{z}/{x}/{y}.png?url="
 USER_AGENT = "terrain-viewer-qgis"
 

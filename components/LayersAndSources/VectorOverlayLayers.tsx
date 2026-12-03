@@ -9,6 +9,7 @@ import type { VectorSourceEntry } from "@/lib/source-schema"
 import { appFileUrl, expandCompactGeoJSON, findVectorSource, needsResolving, resolveVectorUrl, vectorLayerSpecs, vectorParts, vectorSourceSpec, vectorStyleOf, type VectorOverlayStyle } from "@/lib/vector-sources"
 import { acquireSprite, releaseSprite, routeGlyphs, spriteIdOf, spriteUrl, withSprite } from "@/lib/style-overlay"
 import { sourceCredit } from "@/lib/source-credit"
+import { joinedEntry, loadedVectorJoin, loadVectorJoin, type VectorJoinData } from "@/lib/vector-join"
 import { VectorFeaturePopup } from "./VectorFeaturePopup"
 
 /**
@@ -96,6 +97,25 @@ function useConvertedData(entry: VectorSourceEntry, url: string | null): GeoJSON
   return format ? data : undefined
 }
 
+/** The day's values joined to the entry's features (avalanche danger per
+ *  region, lib/vector-join.ts): fetched once per entry and day, null until
+ *  then and for an entry without a join. */
+function useVectorJoin(entry: VectorSourceEntry): VectorJoinData | null {
+  const { id, join } = entry
+  const [data, setData] = useState<VectorJoinData | null>(() => (join ? loadedVectorJoin(id) ?? null : null))
+  useEffect(() => {
+    if (!join) { setData(null); return }
+    let cancelled = false
+    loadVectorJoin({ id, join }).then((d) => {
+      if (cancelled) return
+      if (!d) console.warn(`[vector overlay] ${id}: the day's values did not load`)
+      setData(d)
+    })
+    return () => { cancelled = true }
+  }, [id, join])
+  return data
+}
+
 // <Layer> typed per layer type; the specs of lib/vector-sources.ts are plain
 // objects (validated against MapLibre's style spec in its test).
 const SpecLayer = Layer as unknown as React.ComponentType<Record<string, unknown>>
@@ -107,7 +127,10 @@ const TileOverlay: React.FC<{ entry: VectorSourceEntry; style: VectorOverlayStyl
   const source = useMemo(() => (!url || data === null ? null : data ? { ...vectorSourceSpec(entry, url), data } : vectorSourceSpec(entry, url)), [entry, url, data])
   // A building with neither a height nor floors, in 3D: this many metres (0: left out).
   const defaultHeight = useAtomValue(buildingDefaultHeightAtom)
-  const layers = useMemo(() => vectorLayerSpecs(entry, style, sourceId, defaultHeight), [entry, style, sourceId, defaultHeight])
+  // The categories of a joined source are written on the features' ids once
+  // the day's values are in; the layer ids do not change.
+  const join = useVectorJoin(entry)
+  const layers = useMemo(() => vectorLayerSpecs(joinedEntry(entry, join), style, sourceId, defaultHeight), [entry, join, style, sourceId, defaultHeight])
   if (!source) return null
   // Keyed on the address: react-map-gl does not move a mounted source to
   // another URL, and a <Layer>'s source is fixed when it is created. The

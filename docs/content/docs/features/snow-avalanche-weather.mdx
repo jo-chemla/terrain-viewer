@@ -1,0 +1,91 @@
+---
+title: Snow, Avalanche and Weather
+description: "The day's avalanche danger of every European warning region (the BERA of the French massifs included) as a vector overlay, and snow cover, radar, cloud and ski touring rasters in the Library: what is open without a key, what needs one, and what was left out."
+---
+
+<OpenInApp href="/?appMode=terrain&zoom=7&lat=45.92&lng=6.87&vectorOverlayIds=eaws-avalanche-danger">Today's avalanche danger over the Alps</OpenInApp>
+
+Mountain apps such as Whympr draw the avalanche bulletin, the slopes over 30 degrees and the weather over their 3D map. The open part of that is in the Library under one title, **Snow, avalanche and weather**, in two tabs: the avalanche danger is a [vector overlay](/features/vector-overlays), the rest are [raster overlays](/features/basemaps). Nothing here needs a key.
+
+## Avalanche danger today
+
+**Library, Vector tab, Snow, avalanche and weather: Avalanche danger today, Europe.** Each warning region is filled with the color of its danger level on the European scale:
+
+| Level | Color |
+| --- | --- |
+| 1 low | light green `#ccff66` |
+| 2 moderate | yellow `#ffff00` |
+| 3 considerable | orange `#ff9900` |
+| 4 high | red `#ff0000` |
+| 5 very high | black `#000000` (the scale's red and black check, as one color) |
+| no rating | gray |
+
+The legend is in the overlay's settings (the cog of its row). **Click a region** for its card: its name and warning service, the level, the levels above and below the bulletin's elevation limit and morning against afternoon when they differ, the day the ratings are for, and the links:
+
+- **BERA (Météo-France)**, for a French massif: Météo-France's avalanche risk page of its range (northern Alps, southern Alps, Pyrenees, Corsica), where the massif's bulletin is read. Météo-France has no public address per massif without a key (see below).
+- **Bulletin**, elsewhere: the service's own page. For Tyrol, South Tyrol and Trentino it is that region's bulletin of the day on avalanche.report.
+- **Full bulletin data (CAAML JSON)**: the whole bulletin as the service published it, text included, in the CAAML v6 format.
+
+Covered, when their service has published: France (35 massifs), Switzerland, Austria (Carinthia, Salzburg, Styria, Tyrol, Vorarlberg), Italy (AINEVA's regions and Meteomont), Bavaria, Catalonia and Val d'Aran, Andorra, Slovenia, Slovakia, Poland, Romania, Norway, Finland, Scotland. Out of season, or where a service has not published that day, a region is gray.
+
+**It is a summary, not the bulletin.** One number per region hides the aspects, the elevations and the avalanche problems: read the full text before going out.
+
+### Where it comes from, and when
+
+- **Regions**: the European Avalanche Warning Services' own micro-regions (`eaws-regions`, CC0), one PMTiles archive of 8.7 MB on `static.avalanche.report`, read by range. Regions that were replaced (they carry an `end_date`) are filtered out.
+- **Levels**: `static.avalanche.report/eaws_bulletins/{date}/{date}.ratings.json`, the day's file of avalanche.report's collection of the services' bulletins (made with pyAvaCore; about 110 kB). It is fetched when the overlay is switched on, never stored in the app: **today's file, else yesterday's, else the day before** (a bulletin is published the evening before the day it is for; the card says which day it shows). Region names come from `regions.avalanches.org`.
+- **Credit**: the avalanche warning services of EAWS (Météo-France, SLF, LWD Tirol, AINEVA, NVE and the others), collected by avalanche.report. Each service's data is under its own open terms (Météo-France: Licence Ouverte 2.0; avalanche.report's own regions: CC BY 4.0).
+
+The day is the browser's. A view left open overnight keeps the day it loaded: reload it.
+
+## Rasters
+
+**Library, Basemap tab, Snow, avalanche and weather.** All are overlays, each renewed by its publisher (the address never changes, the picture does).
+
+| Entry | What | Where, how fine | Renewed | Credit, licence |
+| --- | --- | --- | --- | --- |
+| MODIS snow extent, latest 8 days | Where snow was seen at least once in eight days (cloud-free) | World, 500 m | Every 8 days, about two weeks behind | NASA GIBS, open |
+| MODIS snow cover, monthly average | Share of the ground under snow over a month | World, 5 km | Monthly | NASA GIBS, open |
+| Meteosat Snow RGB | Snow and ice in red-orange against cloud; daytime only | Europe, Africa, 3 km | 15 min | EUMETSAT, free with attribution |
+| Meteosat GeoColour (MTG) | The cloud cover now, true color by day | Europe, Africa, 1 km | 10 min | EUMETSAT, free with attribution |
+| NASA IMERG precipitation rate | Rain and snow rate, 30-minute average | World, 10 km | 30 min, about six hours behind | NASA GIBS, open |
+| DWD precipitation radar | Radar composite | Germany, 1 km | 5 min | DWD, CC BY 4.0 |
+| DWD ICON-EU snowfall | Forecast snowfall accumulated since the model run began | Europe, 7 km | Four runs a day | DWD, CC BY 4.0 |
+| DWD weather warnings | Warnings in force by municipality | Germany | Continuously | DWD, CC BY 4.0 |
+| MERRA-2 wind speed, air temperature | Monthly means | World, 50 km | Monthly | NASA GIBS, open |
+| swisstopo slope classes over 30° | 30-35, 35-40, 40-45, over 45 degrees | Switzerland, 10 m | Fixed | swisstopo OGD |
+| swisstopo ski touring routes | The routes of the ski tour maps (with the SAC) | Switzerland | With the map editions | swisstopo OGD |
+| swisstopo snowshoe routes | The routes of the winter maps | Switzerland | With the map editions | swisstopo OGD |
+| BAFU wildlife quiet zones | Where winter sports are forbidden or kept to routes | Switzerland | With the map editions | BAFU OGD |
+| BAFU SilvaProtect avalanches | Modelled release areas and runouts (a model, not a hazard map) | Switzerland | Fixed | BAFU OGD |
+
+**Avalanche terrain elsewhere.** The app's own **Slope** mode colors any terrain source by angle, everywhere (set its classes at 30, 35, 40, 45 degrees). France's ready-made slope map, IGN's *Carte des pentes* of the mountain areas, is in the Library under Pre-rendered relief.
+
+**Daily snow cover for a chosen day.** NASA GIBS also serves the daily snow cover of MODIS and VIIRS. They are not Library entries because their latest day is blank over Europe until it is processed (checked 2026-12-04): add one for a date of your choice with **Add Basemap, WMTS** (`gibs.earthdata.nasa.gov`, layer `MODIS_Terra_NDSI_Snow_Cover` or `VIIRS_NOAA20_NDSI_Snow_Cover`).
+
+## What needs a key
+
+Not added: the app holds keys for Mapbox, MapTiler, Cesium ion, HERE and Planet only, and none of these services is among them.
+
+| Service | What it would give | Why not |
+| --- | --- | --- |
+| Météo-France public API (`portail-api.meteofrance.fr`) | The BERA per massif as PDF and XML, the massif list, AROME and ARPEGE forecasts as WMS and WCS | Every endpoint answers 401 without a key (free account, token to renew). The old keyless files of `donneespubliques.meteofrance.fr` are gone |
+| OpenWeatherMap tiles | Precipitation, clouds, wind, temperature | 401 without a key; its keyless proxy is gone |
+| Copernicus snow products (HR-S&I: fractional snow cover from Sentinel-2, 20 m) | Snow cover at slope scale | Behind an account (WEkEO, Copernicus Data Space); the public WMS did not answer |
+
+## Looked at and left out
+
+| Source | Why |
+| --- | --- |
+| RainViewer radar | Keyless and CORS-open, but every frame has its own address, listed in a JSON file renewed every 10 minutes: no fixed tile address to put in the Library |
+| SLF snow depth and new snow maps (Switzerland) | Shown on whiterisk.ch and in the SLF app, not served as tiles or WMS (`ch.slf.*` is not on the federal WMTS) |
+| Météo-France massif polygons and BERA archive on data.gouv.fr | The archive is past bulletins; the day's danger per massif is in the EAWS feed above, with EAWS's own polygons |
+| data.gouv.fr avalanche zonings (PPRN, department files) and the CLPA | Files per department on data.gouv.fr; the Géoplateforme's WMTS lists no avalanche layer |
+| Open-Meteo | Keyless JSON forecasts at a point (snow depth, freezing level, wind), CORS-open: fit for a weather card on a clicked point, which the app does not have yet. Not a map layer |
+| EUMETSAT H SAF precipitation (`msg_fes:h60b`) | Answers, but duplicates IMERG and the radar at a coarser grain |
+| NVE steepness and snow maps (Norway) | The WMS address tried answered 404 |
+| ExoLabs, Sentinel-2 snow maps (Theia) | Commercial, or behind an account |
+
+## In QGIS
+
+The plugin's Raster library lists the same rasters under the same title. The avalanche danger overlay is not offered there: the plugin does not join the day's ratings to the regions.
