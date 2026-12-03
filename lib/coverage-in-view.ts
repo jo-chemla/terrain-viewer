@@ -68,7 +68,7 @@ export function coverageGroupOfLeaf(leaf: string): { key: string; label: string;
   if (leaf.startsWith("basemap:")) return { key: "yourBasemaps", label: "Your basemaps", color: OVERLAY_COLORS.yourBasemaps }
   if (leaf.startsWith("blib:")) return { key: "basemapLibrary", label: "Basemap library", color: OVERLAY_COLORS.basemapLibrary }
   if (leaf.startsWith("eli:")) return { key: "eli", label: "OSM Editor Layer Index", color: OVERLAY_COLORS.eli }
-  if (leaf === "qmsAll") return { key: "qms", label: "NextGIS QMS", color: OVERLAY_COLORS.qms }
+  if (leaf === "qmsAll" || leaf.startsWith("qms:")) return { key: "qms", label: "NextGIS QMS", color: OVERLAY_COLORS.qms }
   if (leaf.startsWith("allmaps")) return { key: "allmaps", label: "Old maps (Allmaps)", color: OVERLAY_COLORS.allmaps }
   if (leaf === "otRaster" || leaf === "otPointCloud") return { key: "opentopo", label: "OpenTopography", color: OVERLAY_COLORS.otRaster }
   return { key: "sources3d", label: "3D and LiDAR coverage", color: OVERLAY_COLORS.bing3d }

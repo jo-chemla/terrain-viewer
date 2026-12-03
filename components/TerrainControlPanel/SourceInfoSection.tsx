@@ -808,7 +808,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
                           {it.thumb ? (
                             <Tooltip>
                               <TooltipTrigger render={<div className="text-xs truncate" title={it.label}>{it.url ? <a href={it.url} target="_blank" rel="noopener noreferrer" className="underline">{it.label}</a> : it.label}</div>} />
-                              <TooltipContent className="p-1"><img src={it.thumb} alt="" className="max-h-48 max-w-64 rounded object-contain" loading="lazy" /></TooltipContent>
+                              <TooltipContent className="max-w-[min(16rem,calc(100vw-2rem))] p-1"><img src={it.thumb} alt="" className="max-h-48 max-w-full rounded object-contain" loading="lazy" /></TooltipContent>
                             </Tooltip>
                           ) : (
                             <div className="text-xs truncate" title={it.label}>{it.url ? <a href={it.url} target="_blank" rel="noopener noreferrer" className="underline">{it.label}</a> : it.label}</div>

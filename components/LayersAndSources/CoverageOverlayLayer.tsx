@@ -5,19 +5,19 @@ import { Source, Layer, useMap } from "react-map-gl/maplibre"
 import type { MapLayerMouseEvent, ExpressionSpecification } from "maplibre-gl"
 import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection } from "geojson"
-import { useAtomValue, useSetAtom } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { coverageOverlaysAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
 import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, coverageVisibleAtom, coverageOutlineOnlyAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import { coverageUseRequestAtom, coverageUseKind } from "@/lib/use-coverage-use-request"
-import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Maximize2 } from "lucide-react"
-import { ThumbPreview } from "./ThumbPreview"
-import { coverageInViewAtom, overlapStats, overlapLabel, byOverlap, coverageSourcePrefix, type OverlapStats, type CoverageInViewItem, type ViewBbox } from "@/lib/coverage-in-view"
-import { activeExtentIdsAtom } from "@/lib/settings-atoms"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog"
+import { Tip } from "@/components/ui/tooltip"
+import { Maximize, Minimize, X } from "lucide-react"
+import { CoverageResults } from "./CoverageResults"
+import { coverageInViewAtom, overlapStats, overlapLabel, byOverlap, coverageSourcePrefix, coverageGroupOfLeaf, type CoverageInViewItem, type ViewBbox } from "@/lib/coverage-in-view"
+import { hitDate, type CoverageHit } from "@/lib/coverage-results"
+import { activeExtentIdsAtom, coverageResultsLargeAtom } from "@/lib/settings-atoms"
+import { cn } from "@/lib/utils"
 import { catalogFootprintsAtom } from "@/lib/timeline-catalogs"
 import { CATALOG_FOOTPRINTS_FILL_ID } from "./CatalogFootprintsLayer"
 
@@ -28,7 +28,16 @@ const MH_SOURCE_ID = "mapterhorn-coverage"
 const MH_FILL_ID = "mapterhorn-coverage-fill"
 const MH_LINE_ID = "mapterhorn-coverage-line"
 
-type Hit = { gsdM: number; label: string; detail: string; url?: string; overlay?: string; useAs?: "terrain" | "basemap" | "overlay"; needsKey?: boolean; stats?: OverlapStats | null; bounds?: [number, number, number, number]; thumb?: string }
+type Hit = CoverageHit
+
+/** The source filter's group of an overlay hit: the overlay tree's groups,
+ *  the 3D and LiDAR indexes one by one (FLAI, Bing 3D…). */
+const overlayGroup = (overlay: string | undefined, label: string): CoverageHit["group"] => {
+  const g = coverageGroupOfLeaf(overlay ?? "")
+  if (g.key !== "sources3d") return { key: g.key, label: g.label }
+  const name = coverageSourcePrefix(overlay, "").replace(/ · $/, "")
+  return name ? { key: `3d:${name}`, label: name } : { key: `3d:${label}`, label: g.label }
+}
 
 const viewOf = (m: maplibregl.Map): { bbox: ViewBbox; centre: [number, number] } => {
   const b = m.getBounds(), c = m.getCenter()
@@ -108,21 +117,13 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   const [collections, setCollections] = useState<Record<string, FeatureCollection>>({})
   const [hover, setHover] = useState<{ x: number; y: number; hits: Hit[] } | null>(null)
   const [clicked, setClicked] = useState<Hit[] | null>(null)
+  const [large, setLarge] = useAtom(coverageResultsLargeAtom)
+  const [shownCount, setShownCount] = useState(0)
   // The historical catalogs' item footprints (CatalogFootprintsLayer) are
   // listed and clicked like the overlays: a click puts the item on the view.
   const catalogFc = useAtomValue(catalogFootprintsAtom)
   const activeExtentIds = useAtomValue(activeExtentIdsAtom)
   const catalogOn = coverageVisible && !!catalogFc?.features.length
-  // A filter over the clicked list: a city point can sit under hundreds of
-  // Allmaps maps and dozens of QMS services. Every word must match the
-  // name or the detail line; cleared with each new click.
-  const [filter, setFilter] = useState("")
-  useEffect(() => { setFilter("") }, [clicked])
-  const shown = useMemo(() => {
-    const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
-    if (!clicked || !words.length) return clicked
-    return clicked.filter((h) => { const text = `${h.label} ${h.detail}`.toLowerCase(); return words.every((w) => text.includes(w)) })
-  }, [clicked, filter])
   const showMapterhorn = ids.includes("mapterhorn")
   const [mhMeta, setMhMeta] = useState<Record<string, MapterhornSourceMeta> | null>(null)
   useEffect(() => {
@@ -210,7 +211,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   const mapterhornHit = (src: string, _lat: number): Hit => {
     const meta = mhMeta?.[src]
     const mhRes = src === "glo30" ? 30 : Number(meta?.resolution)
-    return { gsdM: Number.isFinite(mhRes) ? mhRes : Infinity, useAs: "terrain", label: "Mapterhorn",
+    return { gsdM: Number.isFinite(mhRes) ? mhRes : Infinity, useAs: "terrain", label: "Mapterhorn", group: { key: "mapterhorn", label: "Mapterhorn" },
       detail: src === "glo30" ? "Copernicus GLO-30 fallback (30 m)"
         : meta ? `${meta.resolution} m · ${meta.name} (${meta.producer}) · "${src}"`
         : `national source "${src}"`,
@@ -232,7 +233,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
           ? mapterhornHit(String(p.source), e.lngLat.lat)
           : f.layer.id === CATALOG_FOOTPRINTS_FILL_ID
           ? { gsdM: Number.isFinite(Number(p.gsd)) && Number(p.gsd) > 0 ? Number(p.gsd) : Infinity, label: p.label, detail: p.detail ?? "", url: p.url || undefined, overlay: `catalog:${p.ref}`, useAs: "basemap",
-              bounds: [Number(p.b0), Number(p.b1), Number(p.b2), Number(p.b3)], thumb: p.thumb || undefined }
+              bounds: [Number(p.b0), Number(p.b1), Number(p.b2), Number(p.b3)], thumb: p.thumb || undefined, preview: p.preview || undefined,
+              group: { key: `catalog:${p.source}`, label: String(p.catalogLabel || p.source || "Catalog") }, ...hitDate(p, String(p.label ?? "")) }
           : { gsdM: coverageGsdMeters(p, e.lngLat.lat) ?? Infinity, label: `${coverageSourcePrefix(p.overlay, String(p.label ?? ""))}${p.label}`, detail: gsd ? `${gsd} · ${p.detail}` : p.detail,
               url: p.urlTemplate
                 ? fillViewport(p.urlTemplate, e.lngLat.lng, e.lngLat.lat, m.getZoom(), m.getBearing(), m.getPitch(), {
@@ -241,7 +243,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
                     groundM: (m.queryTerrainElevation(e.lngLat) ?? 0) / (m.getTerrain()?.exaggeration || 1),
                   })
                 : p.url || undefined, overlay: p.overlay,
-              useAs: p.role === "overlay" ? "overlay" : coverageUseKind(p.overlay) ?? undefined, needsKey: p.needsKey === true || p.needsKey === "true", thumb: p.thumb || undefined }
+              useAs: p.role === "overlay" ? "overlay" : coverageUseKind(p.overlay) ?? undefined, needsKey: p.needsKey === true || p.needsKey === "true", thumb: p.thumb || undefined, preview: p.preview || undefined,
+              group: overlayGroup(p.overlay, String(p.label ?? "")), ...hitDate(p, String(p.label ?? "")) }
         const k = `${hit.label}|${hit.detail}`
         if (seen.has(k)) continue
         seen.add(k)
@@ -372,60 +375,58 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
           )}
         </Source>
       )}
-      {hover && (
-        <div className="pointer-events-none absolute z-20 max-w-xs rounded-md border bg-popover/95 px-2 py-1 text-xs shadow-md"
-          style={{ left: hover.x + 12, top: hover.y + 12 }}>
-          {hover.hits.slice(0, 8).map((h, i) => <div key={i} className="truncate"><span className="font-medium">{h.label}</span> <span className="text-muted-foreground">{h.detail}</span></div>)}
-          {hover.hits.length > 8 && <div className="text-muted-foreground">+{hover.hits.length - 8} more (click)</div>}
-        </div>
-      )}
+      {hover && (() => {
+        // Beside the cursor, flipped to its left or above it near the map's
+        // right or bottom edge, and never wider than the map: the box used to
+        // run off the canvas when the cursor was close to an edge.
+        const c = map?.getMap()?.getContainer()
+        const W = c?.clientWidth ?? Infinity, H = c?.clientHeight ?? Infinity
+        const flipX = hover.x > W - 340, flipY = hover.y > H - 200
+        return (
+          <div className="pointer-events-none absolute z-20 min-w-0 rounded-md border bg-popover/95 px-2 py-1 text-xs shadow-md"
+            style={{
+              maxWidth: `min(20rem, ${Math.max(160, (flipX ? hover.x : W - hover.x) - 20)}px)`,
+              ...(flipX ? { right: W - hover.x + 12 } : { left: hover.x + 12 }),
+              ...(flipY ? { bottom: H - hover.y + 12 } : { top: hover.y + 12 }),
+            }}>
+            {hover.hits.slice(0, 8).map((h, i) => <div key={i} className="truncate"><span className="font-medium">{h.label}</span> <span className="text-muted-foreground">{h.detail}</span></div>)}
+            {hover.hits.length > 8 && <div className="text-muted-foreground">+{hover.hits.length - 8} more (click)</div>}
+          </div>
+        )
+      })()}
       <Dialog open={!!clicked} onOpenChange={(o) => { if (!o) setClicked(null) }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Coverage under the cursor</DialogTitle>
-            <DialogDescription>{clicked?.length ?? 0} source{clicked?.length === 1 ? "" : "s"} declare data here{filter && shown ? `; ${shown.length} match` : ""}.</DialogDescription>
-          </DialogHeader>
-          {(clicked?.length ?? 0) > 5 && (
-            <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name, collection, type, year…" className="h-8 text-sm" />
+        {/* Two sizes of the same modal: compact over the map, or large like
+         *  the Bookmarks gallery (Enlarge); the list, its filters and its
+         *  order are kept when switching. */}
+        <DialogContent showCloseButton={false}
+          className={cn("flex flex-col gap-3 overflow-hidden", large ? "h-[85vh] sm:max-w-5xl" : "max-h-[85vh] sm:max-w-lg")}>
+          <div className="flex min-w-0 items-start gap-2">
+            <DialogHeader className="min-w-0 flex-1 gap-0.5 text-left">
+              <DialogTitle>Coverage under the cursor</DialogTitle>
+              <DialogDescription>
+                {clicked?.length ?? 0} source{clicked?.length === 1 ? "" : "s"} declare data here{clicked && shownCount !== clicked.length ? `; ${shownCount} shown` : ""}.
+              </DialogDescription>
+            </DialogHeader>
+            {/* Hover only: the dialog focuses this first button on opening. */}
+            <Tip content={large ? "Back to the compact list" : "Enlarge: the list in a large window"} hoverOnly>
+              <button type="button" onClick={() => setLarge(!large)} aria-label={large ? "Shrink the list" : "Enlarge the list"} aria-pressed={large}
+                className="shrink-0 cursor-pointer rounded-sm p-1 opacity-70 transition-opacity hover:bg-muted hover:opacity-100">
+                {large ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+              </button>
+            </Tip>
+            <DialogClose aria-label="Close" className="shrink-0 cursor-pointer rounded-sm p-1 opacity-70 transition-opacity hover:bg-muted hover:opacity-100">
+              <X className="h-4 w-4" />
+            </DialogClose>
+          </div>
+          {clicked && (
+            <CoverageResults
+              hits={clicked}
+              large={large}
+              onCountChange={setShownCount}
+              onZoom={(h) => { const b = h.bounds!; map?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }); setClicked(null) }}
+              onUse={(h) => { requestUse({ overlay: h.overlay!, nonce: Date.now() }); setClicked(null) }}
+            />
           )}
-          <ul className="space-y-2 max-h-80 overflow-y-auto text-sm">
-            {shown?.length === 0 && <li className="text-xs text-muted-foreground">Nothing matches.</li>}
-            {shown?.map((h, i) => (
-              <li key={i} className="flex items-center gap-3">
-                {/* Click to enlarge: a large, resizable preview over the list. */}
-                {h.thumb && <ThumbPreview thumb={h.thumb} title={h.label} detail={h.detail} url={h.url} className="h-10 w-10" />}
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium truncate">{h.url ? <a href={h.url} target="_blank" rel="noopener noreferrer" className="underline">{h.label}</a> : h.label}</div>
-                  <div className="text-xs text-muted-foreground">{h.detail}</div>
-                </div>
-                {h.bounds && (
-                  <Tooltip>
-                    <TooltipTrigger render={
-                      <Button size="icon" variant="ghost" className="h-7 w-7 cursor-pointer shrink-0" onClick={() => { const b = h.bounds!; map?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }); setClicked(null) }}>
-                        <Maximize2 className="h-3.5 w-3.5" />
-                      </Button>
-                    } />
-                    <TooltipContent><p>Zoom to its extent</p></TooltipContent>
-                  </Tooltip>
-                )}
-                {h.overlay && h.useAs && (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <span className="shrink-0">
-                          <Button size="sm" variant="outline" className="h-7 cursor-pointer text-xs" disabled={h.needsKey}
-                            onClick={() => { requestUse({ overlay: h.overlay!, nonce: Date.now() }); setClicked(null) }}>
-                            Use as {h.useAs}
-                          </Button>
-                        </span>
-                      }
-                    />
-                    <TooltipContent><p>{h.needsKey ? "This layer needs an API key; add it from the Editor Layer Index search instead" : h.useAs === "overlay" ? "Add this overlay on top of the basemap" : `Select this ${h.useAs} for view A`}</p></TooltipContent>
-                  </Tooltip>
-                )}
-              </li>
-            ))}
-          </ul>
         </DialogContent>
       </Dialog>
     </>

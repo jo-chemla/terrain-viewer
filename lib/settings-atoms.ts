@@ -448,6 +448,11 @@ export const bookmarksFoldsOpenAtom = atomWithStorage<BookmarksFoldsOpen>("bookm
 // narrow always-on panel vs. a wide overlay), so one's preferred density
 // shouldn't drag the other's along with it.
 export const bookmarksGalleryViewModeAtom = atomWithStorage<"grid" | "list">("bookmarksGalleryViewMode", "grid")
+/** The map's "Coverage under the cursor" modal: rows or thumbnail cards, its
+ *  order (lib/coverage-results.ts) and whether it opens large. */
+export const coverageResultsViewAtom = atomWithStorage<"grid" | "list">("coverageResultsView", "list")
+export const coverageResultsSortAtom = atomWithStorage<import("./coverage-results").CoverageSort>("coverageResultsSort", "match")
+export const coverageResultsLargeAtom = atomWithStorage<boolean>("coverageResultsLarge", false)
 /** The bookmarks gallery's source switch: every bookmark, the local ones
  *  (this browser, with the Featured strip) or the remote ones (saved views
  *  on Bluesky, Dropbox, Drive, shareable). Only shown with the saved views

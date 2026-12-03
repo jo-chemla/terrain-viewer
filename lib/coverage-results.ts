@@ -1,0 +1,111 @@
+// The "Coverage under the cursor" list (CoverageOverlayLayer's click modal):
+// the hits' source groups, dates, and the filters and orders the modal's
+// toolbar offers. Pure, so lib/coverage-results.test.ts runs it offline.
+import { byOverlap, type OverlapStats } from "./coverage-in-view"
+
+export interface CoverageHit {
+  gsdM: number
+  label: string
+  detail: string
+  url?: string
+  /** What "Use as" puts on the map (coverageUseRequestAtom). */
+  overlay?: string
+  useAs?: "terrain" | "basemap" | "overlay"
+  needsKey?: boolean
+  stats?: OverlapStats | null
+  bounds?: [number, number, number, number]
+  /** A small picture for the list and the grid. */
+  thumb?: string
+  /** A larger picture for the preview window, when the catalog has one. */
+  preview?: string
+  /** The date the item depicts or was captured, UTC ms; absent when undated. */
+  dateMs?: number
+  /** The date is a guess (a year in the title). */
+  dateApprox?: boolean
+  /** The catalog or index the hit comes from, for the source filter. */
+  group: { key: string; label: string }
+}
+
+export type CoverageSort = "match" | "cover" | "inView" | "date-asc" | "date-desc" | "gsd" | "name"
+
+export const COVERAGE_SORTS: Record<CoverageSort, string> = {
+  match: "Best match for the view",
+  cover: "Covers most of the view",
+  inView: "Most of it in the view",
+  "date-asc": "Oldest first",
+  "date-desc": "Newest first",
+  gsd: "Finest resolution",
+  name: "Name (A-Z)",
+}
+
+export interface CoverageFilter {
+  text: string
+  /** A group key, or "all". */
+  group: string
+  dated: boolean
+  withPicture: boolean
+  usable: boolean
+}
+
+export const NO_COVERAGE_FILTER: CoverageFilter = { text: "", group: "all", dated: false, withPicture: false, usable: false }
+
+/** A year written in a label ("Plan de Paris 1739", "[1820?]"), not after
+ *  this year: a hit's date when its source gives none. */
+export function yearInText(text: string, now = new Date().getUTCFullYear()): number | undefined {
+  for (const m of text.matchAll(/(?<![\d.])(1[0-9]{3}|20[0-9]{2})(?![\d.])/g)) {
+    const y = Number(m[1])
+    if (y >= 1000 && y <= now) return y
+  }
+  return undefined
+}
+
+/** A hit's date from its feature's properties: `dateMs` (the historical
+ *  catalogs' items), else a `year` (Allmaps, FLAI), else a year in the label,
+ *  marked approximate. */
+export function hitDate(p: Record<string, any>, label: string): { dateMs?: number; dateApprox?: boolean } {
+  const ms = Number(p.dateMs)
+  if (p.dateMs != null && p.dateMs !== "" && Number.isFinite(ms)) return { dateMs: ms, dateApprox: p.approximate === true || p.approximate === "true" }
+  const y = Number(String(p.year ?? "").slice(0, 4))
+  if (Number.isFinite(y) && y >= 1000 && y <= 2100) return { dateMs: Date.UTC(y, 0, 1) }
+  const t = yearInText(label)
+  return t ? { dateMs: Date.UTC(t, 0, 1), dateApprox: true } : {}
+}
+
+/** The groups present, in first-seen order (the list's own order), with counts. */
+export function coverageGroups(hits: CoverageHit[]): { key: string; label: string; count: number }[] {
+  const out = new Map<string, { key: string; label: string; count: number }>()
+  for (const h of hits) {
+    const g = out.get(h.group.key)
+    if (g) g.count++
+    else out.set(h.group.key, { ...h.group, count: 1 })
+  }
+  return [...out.values()]
+}
+
+export function filterCoverage(hits: CoverageHit[], f: CoverageFilter): CoverageHit[] {
+  const words = f.text.toLowerCase().split(/\s+/).filter(Boolean)
+  return hits.filter((h) => {
+    if (f.group !== "all" && h.group.key !== f.group) return false
+    if (f.dated && h.dateMs == null) return false
+    if (f.withPicture && !h.thumb) return false
+    if (f.usable && !(h.useAs && h.overlay && !h.needsKey)) return false
+    if (!words.length) return true
+    const text = `${h.label} ${h.detail} ${h.group.label}`.toLowerCase()
+    return words.every((w) => text.includes(w))
+  })
+}
+
+/** Undated items go last in both date orders; ties keep the best match first. */
+export function sortCoverage(hits: CoverageHit[], sort: CoverageSort): CoverageHit[] {
+  const out = [...hits]
+  const num = (v: number | undefined, dir: 1 | -1) => (v == null || !Number.isFinite(v) ? Infinity : dir * v)
+  switch (sort) {
+    case "match": return out.sort(byOverlap)
+    case "cover": return out.sort((a, b) => (b.stats?.cover ?? -1) - (a.stats?.cover ?? -1) || byOverlap(a, b))
+    case "inView": return out.sort((a, b) => (b.stats?.inView ?? -1) - (a.stats?.inView ?? -1) || byOverlap(a, b))
+    case "date-asc": return out.sort((a, b) => num(a.dateMs, 1) - num(b.dateMs, 1) || byOverlap(a, b))
+    case "date-desc": return out.sort((a, b) => num(a.dateMs, -1) - num(b.dateMs, -1) || byOverlap(a, b))
+    case "gsd": return out.sort((a, b) => num(a.gsdM, 1) - num(b.gsdM, 1) || byOverlap(a, b))
+    case "name": return out.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }))
+  }
+}
