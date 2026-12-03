@@ -1,8 +1,8 @@
 // node scripts/test-lib.mjs lib/coverage-results.test.ts
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { filterCoverage, sortCoverage, coverageGroups, hitDate, yearInText, coverageResultsKind, coverageResultsDefaults, NO_COVERAGE_FILTER, type CoverageHit } from "./coverage-results"
-import { mapWarperPreview } from "./timeline-catalogs"
+import { filterCoverage, sortCoverage, coverageGroups, hitDate, yearInText, coverageResultsKind, coverageResultsDefaults, coverageMostlyPictured, hasPicture, brokenThumbs, NO_COVERAGE_FILTER, type CoverageHit } from "./coverage-results"
+import { mapWarperPreview, mapWarperViewQuery, mapWarperItems, type UndatedCatalogItem } from "./timeline-catalogs"
 
 const stats = (iou: number, cover: number, inView: number) => ({ iou, cover, inView, atCentre: true })
 const hits: CoverageHit[] = [
@@ -77,4 +77,56 @@ test("defaults: old maps large, grid, oldest first; terrain finest first; a pick
   assert.deepEqual(coverageResultsDefaults("terrain", {}, stored), { view: "list", large: false, sort: "gsd" })
   assert.deepEqual(coverageResultsDefaults("other", {}, stored), stored)
   assert.deepEqual(coverageResultsDefaults("oldMaps", { view: "list", large: false, sort: "name" }, stored), { view: "list", large: false, sort: "name" })
+})
+
+test("defaults: the grid and the large window only when most items have a picture", () => {
+  const map = (thumb?: string): CoverageHit => ({ label: "m", detail: "", gsdM: 1, thumb, group: { key: "allmaps", label: "Allmaps" } })
+  assert.equal(coverageMostlyPictured([map("a.jpg"), map("b.jpg"), map()]), true)
+  assert.equal(coverageMostlyPictured([map("a.jpg"), map()]), false) // half is not most
+  assert.equal(coverageMostlyPictured([map(), map(), map("a.jpg")]), false)
+  assert.equal(coverageMostlyPictured([]), false)
+  // A thumbnail that failed to load is no picture: not counted, filtered out.
+  brokenThumbs.add("gone.jpg")
+  assert.equal(hasPicture(map("gone.jpg")), false)
+  assert.equal(coverageMostlyPictured([map("gone.jpg"), map("gone.jpg"), map("a.jpg")]), false)
+  assert.equal(filterCoverage([map("gone.jpg"), map("a.jpg")], { ...NO_COVERAGE_FILTER, withPicture: true }).length, 1)
+  brokenThumbs.clear()
+  const stored = { view: "list" as const, sort: "match" as const, large: false }
+  // Old maps without pictures: the classic condensed rows, still oldest first.
+  assert.deepEqual(coverageResultsDefaults("oldMaps", {}, stored, false), { view: "list", large: false, sort: "date-asc" })
+  assert.deepEqual(coverageResultsDefaults("oldMaps", {}, stored, true), { view: "grid", large: true, sort: "date-asc" })
+  // No pictures: rows even when a grid was the stored pick; the stored size kept.
+  assert.deepEqual(coverageResultsDefaults("other", {}, { view: "grid", sort: "match", large: true }, false), { view: "list", large: true, sort: "match" })
+  assert.deepEqual(coverageResultsDefaults("terrain", {}, { view: "grid", sort: "match", large: false }, false), { view: "list", large: false, sort: "gsd" })
+  // A pick this session still wins.
+  assert.deepEqual(coverageResultsDefaults("oldMaps", { view: "grid", large: true }, stored, false), { view: "grid", large: true, sort: "date-asc" })
+})
+
+test("Map Warper: the view's own box with intersect, sized by the API; undated maps kept apart from the ticks", () => {
+  const q = new URL(mapWarperViewQuery("https://mapwarper.net", [12.32, 45.43, 12.34, 45.44], 2))
+  assert.equal(q.pathname, "/api/v1/maps")
+  assert.equal(q.searchParams.get("bbox"), "12.32000,45.43000,12.34000,45.44000")
+  assert.equal(q.searchParams.get("operation"), "intersect")
+  // Every row ties on status, so the API's size order decides (see the function).
+  assert.equal(q.searchParams.get("sort_key"), "status")
+  assert.equal(q.searchParams.get("show_warped"), "1")
+  assert.deepEqual([q.searchParams.get("per_page"), q.searchParams.get("page")], ["100", "2"])
+  // Venice: one dated plan, the two undated Ughi copies, a map warped to nowhere, one outside the view.
+  const rec = (id: number, title: string, bbox: string, date_depicted = "") => ({ id, attributes: { title, bbox, status: "warped", date_depicted }, links: { thumb: `/uploads/${id}/thumb/x.png` } })
+  const data = [
+    rec(28859, "Venice 1729", "12.300,45.420,12.364,45.453"),
+    rec(76801, "Venice Ughi Map", "12.302,45.421,12.362,45.453"),
+    rec(68016, "Iconongraphic Representation of the Illustrious City of Venice", "12.298,45.418,12.367,45.455"),
+    rec(110479, "Decathlon", "-10208.404,-5883.113,15466.79,3964.132"),
+    rec(1, "Paris", "2.2,48.8,2.4,48.9", "1900"),
+  ]
+  const undated: UndatedCatalogItem[] = []
+  const ticks = mapWarperItems("cat-mapwarper", data, [12.32, 45.43, 12.34, 45.44], undefined, undefined, undated)
+  assert.deepEqual(ticks.map((t) => t.label), ["MapWarper · Venice 1729 · c. 1729"])
+  assert.deepEqual(undated.map((u) => u.ref), ["custom-basemap-cat-cat-mapwarper--76801", "custom-basemap-cat-cat-mapwarper--68016"])
+  assert.equal(undated[0].label, "MapWarper · Venice Ughi Map")
+  assert.equal(undated[0].meta?.thumb, "https://mapwarper.net/uploads/76801/thumb/x.png")
+  assert.deepEqual(undated[0].bounds, [12.302, 45.421, 12.362, 45.453])
+  // Without the list (the timeline alone), the undated maps are dropped as before.
+  assert.equal(mapWarperItems("cat-mapwarper", data, [12.32, 45.43, 12.34, 45.44]).length, 1)
 })

@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tip } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { COVERAGE_SORTS, NO_COVERAGE_FILTER, coverageGroups, filterCoverage, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
+import { COVERAGE_SORTS, NO_COVERAGE_FILTER, coverageGroups, filterCoverage, hasPicture, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
 import type { useCoverageResultsLayout } from "./use-coverage-results-layout"
 import { ImagePreviewDialog, ThumbPreview } from "./ThumbPreview"
 
@@ -46,7 +46,7 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
   const groups = useMemo(() => coverageGroups(hits), [hits])
   const counts = useMemo(() => ({
     dated: hits.filter((h) => h.dateMs != null).length,
-    picture: hits.filter((h) => h.thumb).length,
+    picture: hits.filter(hasPicture).length,
     usable: hits.filter((h) => h.useAs && h.overlay && !h.needsKey).length,
   }), [hits])
   const shown = useMemo(() => sortCoverage(filterCoverage(hits, filter), sort), [hits, filter, sort])

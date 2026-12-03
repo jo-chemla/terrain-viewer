@@ -7,7 +7,7 @@ import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection, Geometry, GeoJsonProperties, Position } from "geojson"
 import { useAtomValue, useSetAtom } from "jotai"
 import { coverageOverlaysAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
-import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, coverageVisibleAtom, coverageOutlineOnlyAtom } from "@/lib/settings-atoms"
+import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, coverageVisibleAtom, coverageOutlineOnlyAtom, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import { coverageUseRequestAtom, coverageUseKind } from "@/lib/use-coverage-use-request"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog"
@@ -15,7 +15,7 @@ import { Tip } from "@/components/ui/tooltip"
 import { Maximize, Minimize, X } from "lucide-react"
 import { CoverageResults } from "./CoverageResults"
 import { coverageInViewAtom, overlapStats, overlapLabel, byOverlap, coverageSourcePrefix, coverageGroupOfLeaf, type CoverageInViewItem, type ViewBbox } from "@/lib/coverage-in-view"
-import { coverageResultsKind, hitDate, type CoverageHit } from "@/lib/coverage-results"
+import { coverageMostlyPictured, coverageResultsKind, hitDate, type CoverageHit } from "@/lib/coverage-results"
 import { activeExtentIdsAtom } from "@/lib/settings-atoms"
 import { useCoverageResultsLayout } from "./use-coverage-results-layout"
 import { cn } from "@/lib/utils"
@@ -129,10 +129,16 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   // the ELI thumbnails land in the same list.
   const [clickKey, setClickKey] = useState(0)
   const clickSeq = useRef(0)
-  // A list made mostly of old maps opens large, as a grid, oldest first;
-  // of terrain sources, finest first (unless picked otherwise this session).
-  const resultsKind = useMemo(() => coverageResultsKind(clicked ?? []), [clicked])
-  const layout = useCoverageResultsLayout(resultsKind)
+  // A list made mostly of old maps opens large, as a grid, oldest first,
+  // when most of its items have a picture (rows otherwise); of terrain
+  // sources, finest first (unless picked otherwise this session). Decided
+  // once per click: pictures landing late (the ELI layers') do not switch
+  // the layout under the reader.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const resultsKind = useMemo(() => coverageResultsKind(clicked ?? []), [clickKey])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const mostlyPictured = useMemo(() => coverageMostlyPictured(clicked ?? []), [clickKey])
+  const layout = useCoverageResultsLayout(resultsKind, mostlyPictured)
   const { large, setLarge } = layout
   const [shownCount, setShownCount] = useState(0)
   // The historical catalogs' item footprints (CatalogFootprintsLayer) are
@@ -182,6 +188,9 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   const drawMode = useAtomValue(activeDrawModeAtom)
   const toolActiveRef = useRef(false)
   toolActiveRef.current = pickerActive || sunActive || drawMode !== "select"
+  // "Picks join my sources": an undated catalog map goes on as an overlay.
+  const picksKeepRef = useRef(true)
+  picksKeepRef.current = useAtomValue(tickPicksKeepAtom)
   useEffect(() => {
     const live = new Set([...terrains.map((t) => `terrain:${t.id}`), ...basemaps.map((b) => `basemap:${b.id}`)])
     const stale = ids.filter((id) => (id.startsWith("terrain:") || id.startsWith("basemap:")) && !live.has(id))
@@ -249,9 +258,12 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
         const hit: Hit = f.layer.id === MH_FILL_ID
           ? mapterhornHit(String(p.source), e.lngLat.lat)
           : f.layer.id === CATALOG_FOOTPRINTS_FILL_ID
-          ? { gsdM: Number.isFinite(Number(p.gsd)) && Number(p.gsd) > 0 ? Number(p.gsd) : Infinity, label: p.label, detail: p.detail ?? "", url: p.url || undefined, overlay: `catalog:${p.ref}`, useAs: "basemap",
+          // An undated map (Map Warper) has no tick for the timeline to pick:
+          // it goes on the view as the text search's undated hits do.
+          ? { gsdM: Number.isFinite(Number(p.gsd)) && Number(p.gsd) > 0 ? Number(p.gsd) : Infinity, label: p.label, detail: p.detail ?? "", url: p.url || undefined,
+              ...(p.undated ? (picksKeepRef.current ? { overlay: `catalog-overlay:${p.ref}`, useAs: "overlay" as const } : { overlay: `catalog-basemap:${p.ref}`, useAs: "basemap" as const }) : { overlay: `catalog:${p.ref}`, useAs: "basemap" as const }),
               bounds: [Number(p.b0), Number(p.b1), Number(p.b2), Number(p.b3)], thumb: p.thumb || undefined, preview: p.preview || undefined,
-              group: { key: `catalog:${p.source}`, label: String(p.catalogLabel || p.source || "Catalog") }, ...hitDate(p, String(p.label ?? "")) }
+              group: { key: `catalog:${p.source}`, label: String(p.catalogLabel || p.source || "Catalog") }, ...(p.undated ? {} : hitDate(p, String(p.label ?? ""))) }
           : { gsdM: coverageGsdMeters(p, e.lngLat.lat) ?? Infinity, label: `${coverageSourcePrefix(p.overlay, String(p.label ?? ""))}${p.label}`, detail: gsd ? `${gsd} · ${p.detail}` : p.detail,
               url: p.urlTemplate
                 ? fillViewport(p.urlTemplate, e.lngLat.lng, e.lngLat.lat, m.getZoom(), m.getBearing(), m.getPitch(), {
@@ -265,7 +277,10 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
         const k = `${hit.label}|${hit.detail}`
         if (seen.has(k)) continue
         seen.add(k)
-        if (p.eliId && !hit.thumb) eliIdOf.set(hit, String(p.eliId))
+        // An ELI layer: a coverage leaf's footprint (eliId), or a dated layer
+        // of the timeline's OSM ELI catalog, whose tick's ref is the layer id.
+        const eliId = p.eliId ?? (f.layer.id === CATALOG_FOOTPRINTS_FILL_ID && p.source === "eli" ? p.ref : undefined)
+        if (eliId && !hit.thumb) eliIdOf.set(hit, String(eliId))
         if (withStats) {
           const { bbox, centre } = viewOf(m)
           if (f.layer.id === MH_FILL_ID) {

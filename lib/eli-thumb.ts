@@ -3,6 +3,12 @@
 // image) under the clicked point, at about the map's zoom, within the
 // layer's zoom range. Lazy <img>s in the coverage list fetch it; a tile that
 // fails hides the thumbnail. Pure, so lib/eli-thumb.test.ts runs it offline.
+//
+// The index's templates need no other placeholder: the package rewrites
+// ELI's own ({zoom}, {switch:a,b,c}, {-y}, {proj}, {width}, {height},
+// {bbox}) into MapLibre's on hydration. Over its 1,746 layers (checked
+// 2026-12-04) the only ones left are {z} {x} {y} (868 layers),
+// {bbox-epsg-3857} (869 WMS and WMTS) and {apikey} (5, keyed).
 
 export interface EliThumbLayer {
   /** MapLibre tile templates (hydrated ELI layer): {z} {x} {y}, {bbox-epsg-3857}, {quadkey}. */
@@ -25,10 +31,11 @@ const quadkey = (z: number, x: number, y: number) => {
 
 /** The tile URL under (lng, lat) at the map's zoom less one (some context
  *  around the point), clamped to the layer's range; undefined when the layer
- *  needs a key, is served over plain http (blocked on an https page) or has
- *  a placeholder this cannot fill. */
+ *  needs a key or has a placeholder this cannot fill. A plain http address
+ *  (70 layers) is asked over https: a browser upgrades an http picture on
+ *  an https page anyway, and a server without https just fails the picture. */
 export function eliTileThumb(layer: EliThumbLayer, lng: number, lat: number, mapZoom: number): string | undefined {
-  const tpl = layer.tiles?.[0]
+  const tpl = layer.tiles?.[0]?.replace(/^http:\/\//i, "https://")
   if (!tpl || layer.requiresKeys?.length || !/^https:\/\//i.test(tpl)) return undefined
   const lo = Math.max(0, layer.minzoom ?? 0), hi = Math.min(22, layer.maxzoom ?? 19)
   const z = Math.max(lo, Math.min(hi, Math.round(mapZoom) - 1))
