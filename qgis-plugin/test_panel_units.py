@@ -17,6 +17,20 @@ from qgis.core import QgsApplication  # noqa: E402
 
 app = QgsApplication([], True)
 app.initQgis()
+# Settings of their own: python-qgis keeps one settings file for every run
+# (AppData/Roaming/python/profiles/default/.../python.ini), so a backend, a
+# service address or the sources ticked left by another run, or written by
+# one running at the same time (a live test, another checkout), changed what
+# the panel did here: the Historical checks then listed Google Earth's dates
+# of another place, or reached a real tile service. TV_KEEP_SETTINGS=1 keeps
+# the shared file.
+if not os.environ.get("TV_KEEP_SETTINGS"):
+    import tempfile as _tf0
+    from qgis.PyQt.QtCore import QSettings as _QS0
+    from qgis.core import QgsSettings as _QgsS0
+    _QS0.setDefaultFormat(_QS0.Format.IniFormat)
+    _QS0.setPath(_QS0.Format.IniFormat, _QS0.Scope.UserScope, os.path.join(_tf0.mkdtemp(prefix="tv-units-"), "settings"))
+    print("settings:", _QgsS0().fileName())
 
 from iconem_terrain_viewer import assets, python_backend as pyb  # noqa: E402
 from iconem_terrain_viewer.service import split_link, link_params, clean_enum, query_dict  # noqa: E402
@@ -341,6 +355,21 @@ check(bridge.autoSetupOnFirstLayer(), "and QGIS's first-layer setup is on again 
 dock.remove_layers("hillshade")
 spin()
 check(abs(canvas.extent().width() - kept.width()) < 1, "every mode unchecked: the canvas stays")
+# The bridge's update of the layers just removed (the canvas empty) coming
+# after keep_extent() and before the new layer's: QGIS's setup stays off
+# until the canvas has a layer (it went on again there, and the next update
+# zoomed the canvas to the whole world: Historical's sources switched).
+dock.keep_extent()
+off_before = not bridge.autoSetupOnFirstLayer()
+bridge.canvasLayersChanged.emit([])
+off_after_empty = not bridge.autoSetupOnFirstLayer()
+dock.stack.ensure("hillshade", "Hillshade", ("Lighting",), "http://127.0.0.1:9/{z}/{x}/{y}.png", False)
+spin(400)
+ext = canvas.extent()
+check(off_before and off_after_empty and bridge.autoSetupOnFirstLayer() and abs(ext.width() - kept.width()) < 1,
+      f"an update of the empty canvas before the new layer's: the setup stays off, then on, the canvas kept ({ext.toString(0)})")
+dock.remove_layers("hillshade")
+spin()
 
 # A row scheduled before a rebuild (another backend connected meanwhile) is
 # not updated: unchecked, it removed the new row's layers of the same key.

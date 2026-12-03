@@ -690,6 +690,27 @@ th.join(10)
 srv.close()
 check(res.get("r") == "cancelled" and res["s"] < 3,
       f"a request in flight cut by its listing's Abort: it ends at once ({res.get('s', 0):.2f} s), not at its 30 s timeout ({res.get('r')})")
+# Aborted while the connection was being made (abort() then finds no socket
+# to shut): the request ends once connected, not at its timeout.
+srv = _socket.socket()
+srv.bind(("127.0.0.1", 0))
+srv.listen(4)
+
+
+class _AbortWhileConnecting(historical.Abort):
+    def add(self, conn):
+        super().add(conn)
+        self.abort()  # conn.sock is still None here
+
+
+res = {}
+ab = _AbortWhileConnecting()
+th = _threading.Thread(target=hang)
+th.start()
+th.join(10)
+srv.close()
+check(res.get("r") == "cancelled" and res["s"] < 3,
+      f"a request aborted while it connects: it ends once connected ({res.get('s', 0):.2f} s), not at its timeout ({res.get('r')})")
 calls = []
 guarded = historical.abortable(lambda url: calls.append(url) or b"{}", ab)
 try:
