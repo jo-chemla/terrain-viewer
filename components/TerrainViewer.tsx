@@ -2972,6 +2972,8 @@ export function TerrainViewer() {
       pushToast({ key: "titiler-429", tone: "warn", title: "The COG server is rate-limited", body: "titiler.xyz, the default, is Development Seed's public demo and answers 429 when busy. Set your own TiTiler endpoint in Settings → Streaming to draw these tiles.", duration: 12000 })
     }
   }, [])
+  /** The view mode the effect below last applied (null before the maps load). */
+  const prevViewModeRef = useRef<string | null>(null)
   useEffect(() => {
     const is2d = state.viewMode === "2d"
     const tiltHintOff: (() => void)[] = []
@@ -2985,7 +2987,13 @@ export function TerrainViewer() {
         // Only when there is something to level: an ease that changes
         // nothing still pins the centre to its starting screen point, and on
         // load the canvas is resized under it (see the padding effect).
-        if (map.getBearing() !== 0 || map.getPitch() !== 0) map.easeTo({ bearing: 0, pitch: 0, duration: 500 })
+        // The bearing is kept when the page opens in 2D (a link's `bearing`,
+        // e.g. a REM framed like a rotated print) and reset to north only on
+        // a switch from 3D or globe, as before; the compass button levels a
+        // rotated 2D view too.
+        const fromOther = prevViewModeRef.current !== null && prevViewModeRef.current !== "2d"
+        const bearing = fromOther ? 0 : map.getBearing()
+        if (map.getBearing() !== bearing || map.getPitch() !== 0) map.easeTo({ bearing, pitch: 0, duration: 500 })
         // A right-drag (or ctrl-drag) is how one tilts a 3D map: in 2D it
         // does nothing, so say why, once per session, with the way out.
         const onDown = (e: maplibregl.MapMouseEvent) => {
@@ -3003,6 +3011,7 @@ export function TerrainViewer() {
       }
     }
     activeViewIds.forEach(apply)
+    if (mapLoaded.A) prevViewModeRef.current = state.viewMode
     return () => { for (const off of tiltHintOff) off() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.viewMode, activeViewsKey, mapLoaded])
@@ -4073,7 +4082,7 @@ export function TerrainViewer() {
             longitude: state.lng,
             zoom: state.zoom,
             pitch: state.viewMode === "2d" ? 0 : state.pitch,
-            bearing: state.viewMode === "2d" ? 0 : state.bearing,
+            bearing: state.bearing,
             // Seeded here as well as applied by the padding effect above, so
             // this view is built with its vanishing point ALREADY shifted clear
             // of the sidebar/timeline rather than rendering a frame or two

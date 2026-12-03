@@ -27,7 +27,7 @@ import {
   lngToMercX, latToMercY, mercYToLat, MERCATOR_HALF, REM_GRID_SIZE,
   type Bbox, type LngLat, type Waterway, type MonotoneMode, type RiverChoice, type TrendMethod,
 } from "@/lib/river-rem"
-import { fetchWaterways, OverpassError, OVERPASS_MAX_AREA_DEG2, type WaterwayKinds } from "@/lib/overpass-rivers"
+import { boxFitsQuery, fetchWaterways, OverpassError, type WaterwayKinds } from "@/lib/overpass-rivers"
 import { sampleRiverElevations, pickSampleZoom, samplePixelM } from "@/lib/river-rem-sample"
 import { jumpFloodLabels } from "@/lib/river-rem-gpu"
 import { buildRiverRemProtocolUrl, setRiverRemTrend, onRiverRemTile, riverRemElevationRange } from "@/lib/river-rem-protocol"
@@ -52,7 +52,6 @@ const PROGRESS_TOAST_KEY = "river-rem-progress"
 const PROGRESS_TOAST_DELAY_MS = 1000
 
 const contains = (outer: Bbox, inner: Bbox) => outer[0] <= inner[0] && outer[1] <= inner[1] && outer[2] >= inner[2] && outer[3] >= inner[3]
-const area = (b: Bbox) => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1])
 function pad(b: Bbox, share: number): Bbox {
   const dx = (b[2] - b[0]) * share, dy = (b[3] - b[1]) * share
   return [b[0] - dx, Math.max(-85, b[1] - dy), b[2] + dx, Math.min(85, b[3] + dy)]
@@ -196,13 +195,13 @@ function RiverRemEngine({ state, setState, upstream }: { state: any; setState: (
       const view: Bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]
       const last = osmRef.current
       if (last && last.kinds === kinds && contains(last.bbox, view)) { setOsmProblem(null); return }
-      if (area(view) > OVERPASS_MAX_AREA_DEG2) {
+      if (!boxFitsQuery(view, kinds)) {
         setSearching(false)
         setOsmProblem({ message: "Zoom in to look for rivers in OpenStreetMap.", canRetry: false })
         return
       }
       const padded = pad(view, SEARCH_PAD)
-      const box = area(padded) > OVERPASS_MAX_AREA_DEG2 ? view : padded
+      const box = boxFitsQuery(padded, kinds) ? padded : view
       controller?.abort()
       const mine = (controller = new AbortController())
       setSearching(true)
@@ -393,7 +392,7 @@ function RiverRemEngine({ state, setState, upstream }: { state: any; setState: (
       }
       if (!drawn) include(osmRef.current?.bbox)
       const view = mapRef?.getMap()?.getBounds()
-      if (view && (view.getEast() - view.getWest()) * (view.getNorth() - view.getSouth()) <= OVERPASS_MAX_AREA_DEG2) include([view.getWest(), view.getSouth(), view.getEast(), view.getNorth()])
+      if (view && boxFitsQuery([view.getWest(), view.getSouth(), view.getEast(), view.getNorth()], kinds)) include([view.getWest(), view.getSouth(), view.getEast(), view.getNorth()])
 
       const points = { x: Float64Array.from(xs), y: Float64Array.from(ys), z: Float64Array.from(zs), starts: Uint8Array.from(starts) }
       // IDW and the scanned nearest cost cells x samples and stay on 256

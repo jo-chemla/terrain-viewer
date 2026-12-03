@@ -85,6 +85,8 @@ Where the centerline comes from:
 - [QLever](https://qlever.dev/osm-planet)'s OpenStreetMap endpoint (University of Freiburg, a SPARQL engine over the whole planet), asked first: 0.3 to 6 s on the boxes measured (Greenville, Moulins, Avignon, Manaus), with cross-origin requests allowed. Its data is a periodic copy of the planet, so a river mapped last week may be missing.
 - the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) and three of its public mirrors, asked when QLever is slow (8 s) or refuses. The day this was written, the main server refused, two mirrors did not answer in 45 s and one took 10 to 21 s.
 
+**How large a view.** A view is searched when it covers at most 7 equal-area square degrees for rivers (about 86 000 km²), 4 with streams and canals: degrees of longitude times degrees of latitude times the cosine of the latitude, so a far-north view is allowed the same ground as one at the equator (at the Lena delta, 72.7°N, 23 plain square degrees). What a query costs follows the ways it returns: rivers only, 4.2 equal-area square degrees in the Alps came back as 5 MB in 9 s, while streams make 2.8 in central France 29 MB. Past the limit the panel asks to zoom in.
+
 Both are shared services run for free: when a server is slow, the next is asked as well and the first answer wins; when all refuse, the panel says so and offers **Retry**, and the last rivers found stay in use. Rivers © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
 ### Detrending
