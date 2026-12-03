@@ -137,7 +137,7 @@ export const getGradientColors = (colors: any[]): string => {
   return colorValues.join(", ")
 }
 
-export const templateLink = (link: string, lat: string, lng: string): string => link.replace("{LAT}", lat).replace("{LNG}", lng)
+export const templateLink = (link: string, lat: string | number, lng: string | number): string => link.replace("{LAT}", String(lat)).replace("{LNG}", String(lng))
 
 export const copyToClipboard = (text: string) => navigator.clipboard.writeText(text)
 

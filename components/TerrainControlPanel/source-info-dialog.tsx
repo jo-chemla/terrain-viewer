@@ -1,3 +1,4 @@
+import { type AppState } from "@/lib/app-state"
 import type React from "react"
 import { useState } from "react"
 import { useAtom } from "jotai"
@@ -17,7 +18,7 @@ import { GdalTabs } from "./gdal-tabs"
  *  rendering of a COG, a VRT or a raw WMS: gdalTileSource), the WMS XML, a
  *  gdal_translate command for the current view and the gdaldem commands.
  *  Every source, built-in or not; a note for those only the app reads. */
-export const SourceGdalAccess: React.FC<{ entry: TerrainSourceEntry; getMapBounds: () => Bounds; state?: any }> = ({ entry, getMapBounds, state }) => {
+export const SourceGdalAccess: React.FC<{ entry: TerrainSourceEntry; getMapBounds: () => Bounds; state?: AppState }> = ({ entry, getMapBounds, state }) => {
   const [maxResolution] = useAtom(maxResolutionAtom)
   const [titilerEndpoint] = useAtom(titilerEndpointAtom)
   const [mapboxKey] = useAtom(mapboxKeyAtom)
@@ -134,7 +135,7 @@ export const SourceGdalAccess: React.FC<{ entry: TerrainSourceEntry; getMapBound
 }
 
 /** The details dialog of a Worldwide Default. */
-export const SourceInfoDialog: React.FC<{ entry: TerrainSourceEntry; getMapBounds: () => Bounds; state?: any }> = ({ entry, getMapBounds, state }) => {
+export const SourceInfoDialog: React.FC<{ entry: TerrainSourceEntry; getMapBounds: () => Bounds; state?: AppState }> = ({ entry, getMapBounds, state }) => {
   return (
     <Dialog>
       <DialogTrigger

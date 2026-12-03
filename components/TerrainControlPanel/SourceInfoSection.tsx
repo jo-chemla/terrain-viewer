@@ -883,7 +883,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
 
 export const SourceInfoSection: React.FC<{
   state: AppState
-  setState?: (updates: any) => void
+  setState?: SetAppState
   mapRef: React.RefObject<MapRef | null>
   historicalMode?: boolean
   isOpen: boolean

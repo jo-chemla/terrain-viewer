@@ -1,3 +1,4 @@
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useCallback, useRef, useEffect, useMemo } from "react"
 import { useAtom, useSetAtom } from "jotai"
@@ -43,7 +44,7 @@ const SAMPLE_TERRAIN_SOURCES = customSources['SAMPLE_TERRAIN_SOURCES']
 const SAMPLE_TERRAIN_BROWSE_ONLY = customSources['SAMPLE_TERRAIN_BROWSE_ONLY'] as LibraryBrowseEntry[]
 
 export const TerrainSourceSection: React.FC<{
-  state: any; setState: (updates: any) => void; getTilesUrl: (key: string) => string; getMapBounds: () => Bounds; mapRef: React.RefObject<MapRef | null>;
+  state: AppState; setState: SetAppState; getTilesUrl: (key: string) => string; getMapBounds: () => Bounds; mapRef: React.RefObject<MapRef | null>;
   isOpen: boolean
   onOpenChange: (open: boolean) => void
 }> = ({ state, setState, getMapBounds, mapRef, isOpen, onOpenChange }) => {
@@ -224,7 +225,7 @@ export const TerrainSourceSection: React.FC<{
     const fallback: Record<ViewId, string> = { A: "aws", B: "mapterhorn", C: "aws", D: "mapterhorn", E: "aws", F: "mapterhorn", G: "aws", H: "mapterhorn" }
     const updates: Record<string, string> = {}
     for (const side of VIEW_IDS) {
-      if (state[sourceFieldName(side)] === id) updates[sourceFieldName(side)] = fallback[side]
+      if (stateField(state, sourceFieldName(side)) === id) updates[sourceFieldName(side)] = fallback[side]
     }
     if (Object.keys(updates).length > 0) setState(updates)
     // Reclaim its OPFS-persisted bytes too (see opfs-file-store.ts) — otherwise
@@ -406,7 +407,7 @@ export const TerrainSourceSection: React.FC<{
                   <div key={entry.id} className="flex items-center gap-2 min-w-0">
                     <SourceGridToggle
                       gridLayout={effectiveGridLayout}
-                      isActive={(side) => state[sourceFieldName(side)] === entry.id}
+                      isActive={(side) => stateField(state, sourceFieldName(side)) === entry.id}
                       onSelect={(side) => selectTerrainSide(side, entry.id)}
                     />
                     <SourceDetails entry={entry} linkCallback={linkCallback} getMapBounds={getMapBounds} state={state} onSelect={selectTerrainAll} />
@@ -488,7 +489,7 @@ export const TerrainSourceSection: React.FC<{
                   {isSplit ? (
                     <SourceGridToggle
                       gridLayout={effectiveGridLayout}
-                      isActive={(side) => state[sourceFieldName(side)] === source.id}
+                      isActive={(side) => stateField(state, sourceFieldName(side)) === source.id}
                       onSelect={(side) => selectTerrainSide(side, source.id)}
                     />
                   ) : (
@@ -565,7 +566,7 @@ export const TerrainSourceSection: React.FC<{
           const fallback: Record<ViewId, string> = { A: "aws", B: "mapterhorn", C: "aws", D: "mapterhorn", E: "aws", F: "mapterhorn", G: "aws", H: "mapterhorn" }
           const updates: Record<string, string> = {}
           for (const side of VIEW_IDS) {
-            const cur = state[sourceFieldName(side)]
+            const cur = stateField<string>(state, sourceFieldName(side))
             if (cur && cur.startsWith("custom") && !kept.has(cur) && customTerrainSources.some((s) => s.id === cur)) updates[sourceFieldName(side)] = fallback[side]
           }
           if (Object.keys(updates).length > 0) setState(updates)

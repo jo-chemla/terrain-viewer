@@ -1,3 +1,4 @@
+import { type AppState, type SetAppState } from "@/lib/app-state"
 import { defaultExportName } from "@/lib/export-names"
 import type React from "react"
 import { useCallback, useState } from "react"
@@ -20,8 +21,8 @@ const TELL_RADIUS_DEFAULT = 4
 // Fields-only (no Section wrapper/gate) — embedded inside DetectorMoundsSection,
 // which owns the Tells style cycle button that sits above this block.
 export const TellsFields: React.FC<{
-  state: any
-  setState: (updates: any) => void
+  state: AppState
+  setState: SetAppState
   // Same purpose as LrmFields' own tileSize prop — the actual tile grid size of
   // the active terrain source, needed to turn a pixel radius into a real-world
   // distance for the "≈ Xm" readout below.

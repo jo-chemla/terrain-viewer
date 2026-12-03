@@ -1,3 +1,4 @@
+import { type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAtom, useAtomValue } from "jotai"
@@ -211,7 +212,7 @@ export const BookmarksGalleryModal: React.FC<{
   open: boolean
   onClose: () => void
   bookmarks: Bookmark[]
-  setState: (updates: any) => void
+  setState: SetAppState
   mapRef: React.RefObject<MapRef | null>
   onDelete: (id: string) => void
   /** Opens a remote view in place (the gallery then closes). */
