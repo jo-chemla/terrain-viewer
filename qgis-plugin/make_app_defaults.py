@@ -80,10 +80,12 @@ def vector_sources():
     """The whole Vector library, with what QGIS needs to add an entry as a
     layer of its own (iconem_terrain_viewer/vector_library.py): its address and
     kind, its layers and geometries, its categories and colors, its
-    attribution and licence."""
+    attribution and licence. An entry whose colors come from values joined
+    at view time (`join`: the day's avalanche danger per region) is left out:
+    the plugin has no such join, and would draw its regions in one color."""
     with open(os.path.join(ROOT, "lib", "custom-sources.json"), encoding="utf-8") as f:
         entries = json.load(f).get("SAMPLE_VECTOR_SOURCES", [])
-    return [{k: e[k] for k in VECTOR_FIELDS if k in e} for e in entries]
+    return [{k: e[k] for k in VECTOR_FIELDS if k in e} for e in entries if "join" not in e]
 
 
 RASTER_FIELDS = ("id", "name", "shortName", "type", "url", "role", "scheme", "minzoom", "maxzoom", "bounds", "tileSize", "apiKey", "domainLocked",

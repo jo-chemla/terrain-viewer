@@ -263,6 +263,27 @@ export interface VectorCategory {
   separator?: string
 }
 
+/** Values fetched at view time and joined to the features by an id: fixed
+ *  shapes, a feed that changes (lib/vector-join.ts). */
+export interface VectorJoin {
+  /** How the file is read. "eaws-ratings": a day's avalanche danger ratings
+   *  of avalanche.report's collection of European bulletins, giving each
+   *  region `danger` ("1" to "5"), `danger_text`, `danger_high` /
+   *  `danger_low`, `danger_am` / `danger_pm`, `valid`, `region`,
+   *  `provider`, `bulletin`, `bulletin_data` and, in France, `bera`. */
+  feed: "eaws-ratings"
+  /** The feed's address. `{date}` is today's date (YYYY-MM-DD, the
+   *  browser's day), then the two days before while the file is missing. */
+  url: string
+  /** The feature property holding the id the feed's rows are keyed by. */
+  field: string
+  /** A JSON object of id to name, for the card's title. */
+  names?: string
+  /** "eaws-ratings": the address of a service's full bulletin (CAAML v6
+   *  JSON), with `{date}` and `{provider}` (the service's region code). */
+  dataUrl?: string
+}
+
 /** A link of a feature's card to where the feature comes from. */
 export interface VectorPopupLink {
   label: string
@@ -339,6 +360,10 @@ export interface VectorSourceEntry extends SourceEntryBase {
    *  status). A feature matching none takes the single color. Wins over
    *  `sourceField` when both are set. */
   categories?: VectorCategory[]
+  /** Values of the day joined to the features by an id. A category or a
+   *  card field may then name a joined property ("danger") as if the
+   *  features carried it. */
+  join?: VectorJoin
   /** What the categories are, for the "Color by" choice and the legend
    *  ("Origin" by default; "Kind", "Condition"). */
   categoryLabel?: string
