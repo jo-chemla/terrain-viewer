@@ -9,6 +9,7 @@
 import { useEffect, useRef } from "react"
 import { useMap } from "react-map-gl/maplibre"
 import type { CustomLayerInterface } from "maplibre-gl"
+import type { WarpedMapLayer as WarpedMapLayerType } from "@allmaps/maplibre"
 import { useAtomValue } from "jotai"
 import { allmapsRemoveColorAtom, type AllmapsRemoveColor } from "@/lib/settings-atoms"
 import { estimatePaper, type PaperEstimate } from "@/lib/allmaps-paper"
@@ -49,7 +50,7 @@ const tilesTemplate = (annotationUrl: string, rc: AllmapsRemoveColor, bounds?: [
 
 export function AllmapsOverlayLayer({ id, annotationUrl, opacity, beforeId, alwaysTiles = false, bounds }: { id: string; annotationUrl: string; opacity: number; beforeId: string; alwaysTiles?: boolean; bounds?: [number, number, number, number] }) {
   const { current: mapRef } = useMap()
-  const layerRef = useRef<any>(null)
+  const layerRef = useRef<WarpedMapLayerType | null>(null)
   const layerId = `overlay-basemap-${id}`
   const removeColor = useAtomValue(allmapsRemoveColorAtom)
   const removeColorRef = useRef(removeColor)
@@ -65,20 +66,21 @@ export function AllmapsOverlayLayer({ id, annotationUrl, opacity, beforeId, alwa
     if (!map) return
     let cancelled = false
     let raf: number | null = null
-    let layer: any = null
+    let layer: WarpedMapLayerType | null = null
     const add = async () => {
       const { WarpedMapLayer } = await import("@allmaps/maplibre")
       if (cancelled) return
-      layer = new WarpedMapLayer({ layerId })
-      layerRef.current = layer
+      const created = new WarpedMapLayer({ layerId })
+      layer = created
+      layerRef.current = created
       const tryAdd = () => {
         if (cancelled) return
         if (map.getLayer(layerId)) return
         if (map.getLayer(beforeId)) {
-          map.addLayer(layer as CustomLayerInterface, beforeId)
-          layer.setOpacity(opacity)
+          map.addLayer(created as CustomLayerInterface, beforeId)
+          created.setOpacity(opacity)
           syncPitch()
-          layer.addGeoreferenceAnnotationByUrl(annotationUrl)
+          created.addGeoreferenceAnnotationByUrl(annotationUrl)
             .then(() => apply())
             .catch((e: unknown) => console.error("[allmaps] annotation failed:", annotationUrl, e))
           return

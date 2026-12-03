@@ -395,7 +395,7 @@ class ShadowLayer implements CustomLayerInterface {
   prerender(gl: WebGL2RenderingContext, options: CustomRenderMethodInput) {
     const g = this.geometry
     this.drawn = false
-    if (!g || this.altitude <= 0.5 || (this.map?.getProjection?.() as any)?.type === "globe") return
+    if (!g || this.altitude <= 0.5 || this.map?.getProjection?.()?.type === "globe") return
     const prevFbo = gl.getParameter(gl.FRAMEBUFFER_BINDING)
     const prevViewport = gl.getParameter(gl.VIEWPORT) as Int32Array
     this.ensureTexture(gl)

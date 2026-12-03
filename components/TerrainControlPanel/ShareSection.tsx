@@ -1,3 +1,4 @@
+import type { MapRef } from "react-map-gl/maplibre"
 import type React from "react"
 import { useState, useCallback, useRef, useMemo, useEffect, lazy, Suspense } from "react"
 import { Share2, Check, ImageIcon, Loader2, Link, Scissors, AlertCircle, PanelRight, Code, Globe, Info, Layers } from "lucide-react"
@@ -516,7 +517,7 @@ const ShortUrlDisplay: React.FC<{ shortUrl: string }> = ({ shortUrl }) => {
 const ShareModal: React.FC<{
   open: boolean
   onOpenChange: (v: boolean) => void
-  mapRef?: React.RefObject<any>
+  mapRef?: React.RefObject<MapRef | null>
 }> = ({ open, onOpenChange, mapRef }) => {
   const [imageCopied, setImageCopied] = useState(false)
   const [imageError, setImageError] = useState(false)
@@ -907,7 +908,7 @@ const ShareModal: React.FC<{
 // ── ShareButton (drop-in for DownloadSection) ─────────────────────────────────
 
 export const ShareButton: React.FC<{
-  mapRef?: React.RefObject<any>
+  mapRef?: React.RefObject<MapRef | null>
 }> = ({ mapRef }) => {
   const [open, setOpen] = useState(false)
   // Back from an AT Protocol or Dropbox sign-in started in this dialog: open it again.
