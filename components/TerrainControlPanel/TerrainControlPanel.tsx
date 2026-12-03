@@ -38,7 +38,7 @@ import { TooltipIconButton, MacroSeparator } from "./controls-components"
 
 import { useTerraDraw, TerraDrawSection, drawingUrlsAtom } from "./TerraDrawSystem"
 import { RiverRemSections } from "./river-rem-sections"
-import { riverRemSectionsOpenAtom, RIVER_REM_SECTION_KEYS } from "@/lib/river-rem-atoms"
+import { riverRemSectionsOpenAtom, RIVER_REM_SECTION_KEYS, riverRemOn } from "@/lib/river-rem-atoms"
 import { coverageOverlaysAtom } from "@/lib/coverage-overlays"
 import {AnimationSection, parseAsSnapshot} from "./CameraUtilities"
 import { ElevationPickerSection } from "./ElevationPickerSection"
@@ -624,15 +624,16 @@ export function TerrainControlPanel({
   // The River REM mode's three sections keep their fold state in their own
   // atom (they only exist in that mode); fold all / expand all moves them too.
   const [riverRemOpen, setRiverRemOpen] = useAtom(riverRemSectionsOpenAtom)
+  const remSections = remMode || riverRemOn(state)
   const allFolded = SECTION_KEYS.every((k) => isPinned(k) || !sectionOpen[k])
-    && (!remMode || RIVER_REM_SECTION_KEYS.every((k) => !riverRemOpen[k]))
+    && (!remSections || RIVER_REM_SECTION_KEYS.every((k) => !riverRemOpen[k]))
 
   const handleFoldExpandAll = () => {
     const next = allFolded
     setSectionOpen((prev) => Object.fromEntries(SECTION_KEYS.map((k) =>
       [k, isPinned(k) && !next ? prev[k] : next]
     )) as SectionOpenState)
-    if (remMode) setRiverRemOpen((prev) => ({ ...prev, river: next, detrending: next, display: next }))
+    if (remSections) setRiverRemOpen((prev) => ({ ...prev, river: next, detrending: next, display: next }))
   }
 
   // With a project active, clears every other URL param back to default, then
@@ -1038,7 +1039,8 @@ export function TerrainControlPanel({
         <DownloadSection state={state} setState={setState} getMapBounds={getMapBounds} getSourceConfig={getSourceConfig} mapRef={mapRef} isOpen={sectionOpen.download} onOpenChange={toggle("download")} historicalMode={historicalMode} />
           </>
         )}
-        {remMode && <RiverRemSections state={state} setState={setState} draw={draw} />}
+        {/* In rem mode always; in terrain mode while River REM is ticked. */}
+        {remSections && <RiverRemSections state={state} setState={setState} draw={draw} />}
         {/* Whole "Sources" group (label+chevron row AND its sections) is hidden
             when the project config hides source panels — otherwise the chevron/
             label row would sit there with nothing to expand. Historical mode

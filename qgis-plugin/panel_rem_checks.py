@@ -14,7 +14,7 @@ from iconem_terrain_viewer.live import modes as _modes, ramps as _ramps, rem as 
 
 # -- the row, and the Python backend's names for its settings ------------------
 _reg = _pyb.registry()
-check("rem" in dock.rows, "River REM: a row of the panel (the catalog's Relief Visualization group)")
+check("rem" in dock.rows, "River REM: a row of the panel (its own section, the layer tree's Relief Visualization group)")
 _rrow = dock.rows.get("rem")
 _rkeys = set(_rrow.settings) if _rrow is not None else set()
 check({"remRiver", "remRiverName", "remMax", "remColorRamp", "remStretch"} <= _rkeys and not ({"remShowLine", "remContours"} & _rkeys),

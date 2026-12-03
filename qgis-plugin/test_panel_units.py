@@ -410,7 +410,7 @@ check(labels.label_memory_layer(mem2, "contours") and mem2.labelsEnabled(), "con
 # Python backend cannot read, the raw inputs, the light while dragged, updates.
 from iconem_terrain_viewer.service import panel_tree  # noqa: E402
 ids = list(dock.rows)
-check(ids[:2] == ["hillshade", "colorRelief"], f"the panel: Hillshade above Elevation Hypso ({ids[:3]})")
+check(ids[:3] == ["hillshade", "rem", "colorRelief"], f"the panel: Hillshade, River REM, then Elevation Hypso ({ids[:4]})")
 check(ids[-5:] == ["contours", "isoline", "planeSlicer", "graticules", "moundDetector"],
       f"the panel: the overlays as Contours, Iso-line, Plane slicer, Graticule, Mound candidates ({ids[-5:]})")
 pt = panel_tree(dock.catalog.tree)
@@ -420,6 +420,12 @@ check(ov["title"] == "Vector overlays" and dock.rows["contours"].path == ("Overl
 from qgis.gui import QgsCollapsibleGroupBox  # noqa: E402
 titles = [b.title() for b in dock.groups_host.findChildren(QgsCollapsibleGroupBox)]
 check("Vector overlays" in titles and "Overlays" not in titles, f"the group boxes' titles ({titles})")
+# 0.12.13: River REM, a section of its own under Hillshade (the app's order),
+# its layers still in the Relief Visualization group of the layer tree.
+check("River REM" in titles and dock.rows["rem"].path == ("Relief Visualization",)
+      and not any(it["id"] == "rem" for g in pt if g.get("group") == "Relief Visualization" for it in g.get("items", []))
+      and [n.get("title") for n in pt][:2] == [None, "River REM"],
+      f"River REM: its own section after Hillshade, the layer tree's path kept ({dock.rows['rem'].path})")
 check(list(dock.backend_picker.buttons) == ["python", "local", "remote"], f"backends: Python first ({list(dock.backend_picker.buttons)})")
 from iconem_terrain_viewer.dock import initial_backend  # noqa: E402
 

@@ -35,11 +35,11 @@ import { Tip } from "@/components/ui/tooltip"
 const km = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`)
 const INPUT_CLASS = "h-6 py-1 px-1 w-14 text-xs text-right bg-transparent border rounded"
 
-const RIVER_DEFAULTS = { remRiver: "main", remWaterways: "river", remRiverName: "", remSpacing: 0, remShowLine: true }
+const RIVER_DEFAULTS = { remRiver: "main", remWaterways: "river", remRiverName: "", remSpacing: 0 }
 const DETREND_DEFAULTS = { remInterp: "edt", remBlend: 0.5, remGrid: 0, remPower: 1, remNeighbors: 0, remMonotone: "min", remSmooth: true }
 const DISPLAY_DEFAULTS = {
   remShow: "rem", remMin: 0, remMax: 10, remElevAuto: true, remColorRamp: "rem-mako", remInvertColorRamp: false, remStretch: "log", remGamma: 0.5, remOpacity: 1,
-  remContours: false, remContourInterval: 1, remDetail: -1,
+  remContours: false, remContourInterval: 1, remDetail: -1, remShowLine: true, remLineAuto: true,
 }
 
 // "Main river" first: the default. The words are Jonathan's ("Longest,
@@ -258,11 +258,6 @@ const RiverPanel: React.FC<{ state: any; setState: (updates: any) => void; draw:
           {info && ` Now: ${info.points} heights every ${Math.round(info.spacingM)} m over ${km(info.lengthM)}, read at zoom ${info.sampleZoom} (a pixel is ${info.pixelM >= 10 ? Math.round(info.pixelM) : info.pixelM.toFixed(1)} m)${info.perStation > 1 ? `, each from ${info.perStation} readings of the terrain` : ""}; ${info.sampleTiles} terrain tiles in ${(info.sampleMs / 1000).toFixed(1)} s.`}
           {info && info.banks > 0 && ` This terrain source has no heights on the water at ${info.banks} of them: the nearest bank is read there, which is rougher (the profile is smoothed and fitted rather than taken at its minimum).`}
         </p>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <Checkbox id="rem-show-line" checked={state.remShowLine !== false} onCheckedChange={(c) => setState({ remShowLine: c === true })} className="cursor-pointer" />
-        <Label htmlFor="rem-show-line" className="text-sm font-medium cursor-pointer">Show the centerline</Label>
       </div>
 
       {(status.message || busy || info) && (
@@ -535,6 +530,22 @@ const DisplayPanel: React.FC<{ state: any; setState: (updates: any) => void }> =
         </Select>
         <p className="text-xs text-muted-foreground break-words">
           How much deeper than the screen needs the terrain is read. Some sources round their heights more at low zoom (Mapterhorn: 1 m up to zoom 11, half of it per level after), which bands a floodplain into a few colors; a level finer halves the step for four times the tiles. Auto reads one level finer, except from a WMS, whose heights are exact at any zoom. Rounded heights are also smoothed within their own half step.
+        </p>
+      </div>
+
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <Checkbox id="rem-show-line" checked={state.remShowLine !== false} onCheckedChange={(c) => setState({ remShowLine: c === true })} className="cursor-pointer" />
+          <Label htmlFor="rem-show-line" className="text-sm font-medium cursor-pointer">River centerline</Label>
+        </div>
+        {state.remShowLine !== false && (
+          <div className="flex items-center gap-2 pl-6">
+            <Checkbox id="rem-line-auto" checked={state.remLineAuto !== false} onCheckedChange={(c) => setState({ remLineAuto: c === true })} className="cursor-pointer" />
+            <Label htmlFor="rem-line-auto" className="text-sm cursor-pointer">Hide once the REM is drawn</Label>
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground break-words">
+          The line the REM is measured from, in orange. Hidden once the REM is drawn by default (its lowest band already traces the river) and shown again while a new REM is computed.
         </p>
       </div>
 

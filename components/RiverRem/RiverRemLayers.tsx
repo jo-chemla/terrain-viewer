@@ -1,4 +1,4 @@
-// The River REM mode on the map (appMode=rem): one raster-dem source of
+// The River REM on the map (appMode=rem, or showRiverRem in terrain mode): one raster-dem source of
 // riverrem:// tiles drawn with a color-relief ramp, the centerline over it,
 // optional contours of the same heights and, in view A only, the engine that
 // finds the river, samples the DEM along it and builds the trend surface.
@@ -141,7 +141,7 @@ function useProgressToast(progress: RiverRemProgress | null, hasRem: boolean, en
 
 // ─── Engine (view A) ────────────────────────────────────────────────────────
 
-function RiverRemEngine({ state, setState, upstream }: { state: any; setState: (updates: any) => void; upstream: ClientDemUpstream | null }) {
+function RiverRemEngine({ state, setState, upstream, visible }: { state: any; setState: (updates: any) => void; upstream: ClientDemUpstream | null; visible: boolean }) {
   const { current: mapRef } = useMap()
   const setStatus = useSetAtom(riverRemStatusAtom)
   const setRivers = useSetAtom(riverRemRiversAtom)
@@ -425,7 +425,10 @@ function RiverRemEngine({ state, setState, upstream }: { state: any; setState: (
   useEffect(() => () => setProgress(null), [setProgress])
 
   // The Elevation display needs no trend: its picture is not waiting on this.
-  useProgressToast(progress, revision > 0, !showElevation)
+  // Nor does a hidden REM (River REM unticked in Visualization Modes): the
+  // engine keeps up with the view so ticking it back shows it at once, but
+  // without the toast.
+  useProgressToast(progress, revision > 0, !showElevation && visible)
 
   return null
 }
@@ -501,8 +504,8 @@ function useFreshDemBorders(revision: number, active: boolean) {
 
 // ─── Layers (every view) ────────────────────────────────────────────────────
 
-function RiverRemInner({ primary, state, setState, terrainSource, mapLoaded, theme }: {
-  primary: boolean; state: any; setState: (updates: any) => void; terrainSource: string; mapLoaded: boolean; theme: string
+function RiverRemInner({ primary, visible, state, setState, terrainSource, mapLoaded, theme }: {
+  primary: boolean; visible: boolean; state: any; setState: (updates: any) => void; terrainSource: string; mapLoaded: boolean; theme: string
 }) {
   const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
   const mapboxKey = useAtomValue(mapboxKeyAtom)
@@ -512,6 +515,8 @@ function RiverRemInner({ primary, state, setState, terrainSource, mapLoaded, the
   const revision = useAtomValue(riverRemRevisionAtom)
   const lines = useAtomValue(riverRemLinesAtom)
   const elevRange = useAtomValue(riverRemElevRangeAtom)
+  const remShown = useAtomValue(riverRemShownAtom)
+  const busy = useAtomValue(riverRemProgressAtom) != null
 
   const showElevation = state.remShow === "elevation"
   // The Elevation range: what is in view while it follows, the saved bounds
@@ -534,6 +539,11 @@ function RiverRemInner({ primary, state, setState, terrainSource, mapLoaded, the
     type: "FeatureCollection" as const,
     features: lines.map((coordinates) => ({ type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates } })),
   }), [lines])
+  // The centerline: off with remShowLine. With remLineAuto (the default) it
+  // shows which river is being read while a REM is computed and steps aside
+  // once the REM is drawn: the REM's zero band already traces the river, and
+  // the line hid it.
+  const showLine = state.remShowLine !== false && (state.remLineAuto === false || !remShown || busy)
 
   // The Elevation display has no trend to wait for.
   const ready = !!upstream && (showElevation || revision > 0)
@@ -557,8 +567,8 @@ function RiverRemInner({ primary, state, setState, terrainSource, mapLoaded, the
   )
   return (
     <>
-      {primary && <RiverRemEngine state={state} setState={setState} upstream={upstream} />}
-      {ready && upstream && (
+      {primary && <RiverRemEngine state={state} setState={setState} upstream={upstream} visible={visible} />}
+      {visible && ready && upstream && (
         <Source
           id={RIVER_REM_SOURCE_ID}
           // Remounted only when the DEM behind it (or its tile size) changes;
@@ -579,7 +589,7 @@ function RiverRemInner({ primary, state, setState, terrainSource, mapLoaded, the
       {/* Contours of the same heights: every metre above the river (or of
           elevation, in the Elevation display), traced by the app's contour
           engine over the riverrem:// tiles. */}
-      {state.remContours && contourDem && (
+      {visible && state.remContours && contourDem && (
         <ContoursLayer
           idPrefix="remcontour"
           showContours
@@ -602,21 +612,24 @@ function RiverRemInner({ primary, state, setState, terrainSource, mapLoaded, the
           theme={theme}
         />
       )}
-      <Source id="riverRemLineSource" type="geojson" data={lineData}>
+      {visible && <Source id="riverRemLineSource" type="geojson" data={lineData}>
         <Layer
           beforeId={LAYER_SLOTS.CONTOURS}
           id="river-rem-centerline"
           type="line"
-          layout={{ "line-cap": "round", "line-join": "round", visibility: state.remShowLine === false ? "none" : "visible" }}
+          layout={{ "line-cap": "round", "line-join": "round", visibility: showLine ? "visible" : "none" }}
           paint={{ "line-color": "#ff5a36", "line-width": 1.5, "line-opacity": 0.9 }}
         />
-      </Source>
+      </Source>}
     </>
   )
 }
 
-export const RiverRemLayers = memo(({ enabled, primary, state, setState, terrainSource, mapLoaded, theme }: {
+export const RiverRemLayers = memo(({ enabled, visible, primary, state, setState, terrainSource, mapLoaded, theme }: {
+  /** The engine runs (rem mode, or River REM ticked in another mode). */
   enabled: boolean
+  /** The REM, its contours and its centerline are drawn (riverRemOn). */
+  visible: boolean
   /** View A: runs the engine. */
   primary: boolean
   state: any
@@ -628,6 +641,6 @@ export const RiverRemLayers = memo(({ enabled, primary, state, setState, terrain
   theme: string
 }) => {
   if (!enabled) return null
-  return <RiverRemInner primary={primary} state={state} setState={setState} terrainSource={terrainSource} mapLoaded={mapLoaded} theme={theme} />
+  return <RiverRemInner primary={primary} visible={visible} state={state} setState={setState} terrainSource={terrainSource} mapLoaded={mapLoaded} theme={theme} />
 })
 RiverRemLayers.displayName = "RiverRemLayers"

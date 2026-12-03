@@ -161,6 +161,12 @@ def tree_of_processes(groups, modes):
 PANEL_FIRST = ("hillshade",)
 PANEL_ITEM_ORDER = {"Overlays": ("contours", "isoline", "planeSlicer", "graticules", "moundDetector")}
 PANEL_TITLES = {"Overlays": "Vector overlays"}
+# Modes the panel shows as a section of their own, right under the modes
+# listed first (PANEL_FIRST), as the app lists River REM under Hillshade in
+# Visualization Modes: {mode id: section title}. Panel only: the layer tree
+# keeps the mode in its catalog group (the node's `path`), so the map's
+# stacking does not move.
+PANEL_OWN_SECTIONS = {"rem": "River REM"}
 
 
 def panel_tree(tree):
@@ -168,7 +174,9 @@ def panel_tree(tree):
     first) reversed at every level, PANEL_FIRST's ungrouped modes moved to
     the top, the items of the groups in PANEL_ITEM_ORDER sorted so (unknown
     ones after, in the reversed order), each group with its panel title
-    (`title`; `group` stays the layer tree's name)."""
+    (`title`; `group` stays the layer tree's name), and the modes of
+    PANEL_OWN_SECTIONS lifted out of their group into a section of their own
+    after the first ones (`title` and the layer tree's `path`, no `group`)."""
     def order(g):
         node = dict(g)
         if g.get("group"):
@@ -182,9 +190,22 @@ def panel_tree(tree):
         return node
     nodes = [order(g) for g in reversed(tree)]
 
+    own = []
+
+    def lift(n, path):
+        here = path + ((n["group"],) if n.get("group") else ())
+        for it in n.get("items", []):
+            if it["id"] in PANEL_OWN_SECTIONS:
+                own.append({"title": PANEL_OWN_SECTIONS[it["id"]], "path": here, "items": [it]})
+        n["items"] = [it for it in n.get("items", []) if it["id"] not in PANEL_OWN_SECTIONS]
+        for sub in n.get("groups", []):
+            lift(sub, here)
+    for n in nodes:
+        lift(n, ())
+
     def first(n):
         return not n.get("group") and any(it["id"] in PANEL_FIRST for it in n.get("items", []))
-    return [n for n in nodes if first(n)] + [n for n in nodes if not first(n)]
+    return [n for n in nodes if first(n)] + own + [n for n in nodes if not first(n)]
 
 
 class Catalog:

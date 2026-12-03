@@ -28,6 +28,24 @@ import { useState, useRef, useEffect, useCallback } from "react"
 // (TerrainViewer.tsx) and the shadows' light pad (write side) both use it.
 export const LIGHT_TILE_DEBOUNCE_MS = 50
 
+// The light's pace for the tiles it recomputes (shadow:// and phong://
+// raster), read side (TerrainViewer.tsx), since 2026-12-03: a throttle,
+// leading and trailing, rather than a debounce. A debounce only fires once
+// the pointer rests: pointer moves come every 8 to 17 ms, so a steady drag
+// redrew nothing until it paused, whatever the delay, and 20 ms would only
+// have fired on the drag's random hitches, a full view at a time, with no
+// cap. The throttle draws the first move at once, then at most one light per
+// 50 ms during the drag, and the last one within 50 ms of the release. 50 ms
+// is about one redraw: a view of 24 tiles is 45 to 110 ms of kernel on one
+// core (scripts/bench-shadow.mjs --tiles-only, 1.7 to 4.6 ms a tile), 12 to
+// 30 ms over the pool's 4 workers before encoding and upload, so each light
+// mostly finishes before the next and at most one is in flight. One frame
+// (16 ms) would start three lights per redraw and throw two away: the
+// protocols drop a superseded light's queued requests before they compute
+// (shadow-protocol.ts, phong-protocol.ts), but not the tiles already on a
+// worker, and every change makes MapLibre re-request the whole view.
+export const LIGHT_TILE_THROTTLE_MS = 50
+
 export function useDebouncedState<T extends number | string>(value: T, setValue: (v: T) => void, delayMs = 150) {
   const [pending, setPending] = useState<T | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -87,4 +105,35 @@ export function useDebouncedValue<T>(value: T, delayMs: number): T {
     return () => { if (timerRef.current) clearTimeout(timerRef.current) }
   }, [value, delayMs])
   return delayMs <= 0 ? value : debounced
+}
+
+// A read-side throttle, leading and trailing (see LIGHT_TILE_THROTTLE_MS):
+// the first change after a quiet spell passes at once, later ones at most
+// every `intervalMs`, and the last one always lands. `intervalMs <= 0`
+// passes the value through in the same render, as useDebouncedValue does.
+export function useThrottledValue<T>(value: T, intervalMs: number): T {
+  const [throttled, setThrottled] = useState(value)
+  const lastRef = useRef(0)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    if (intervalMs <= 0) {
+      setThrottled(value)
+      return
+    }
+    const wait = lastRef.current + intervalMs - performance.now()
+    if (timerRef.current) clearTimeout(timerRef.current)
+    if (wait <= 0) {
+      lastRef.current = performance.now()
+      setThrottled(value)
+      timerRef.current = null
+    } else {
+      timerRef.current = setTimeout(() => {
+        lastRef.current = performance.now()
+        timerRef.current = null
+        setThrottled(value)
+      }, wait)
+    }
+  }, [value, intervalMs])
+  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current) }, [])
+  return intervalMs <= 0 ? value : throttled
 }

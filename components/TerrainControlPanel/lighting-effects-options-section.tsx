@@ -160,9 +160,11 @@ export const LightingEffectsOptionsSection: React.FC<{
   const [phongFresnelPower, setPhongFresnelPower] = useDebouncedState(
     state.phongFresnelPower, useCallback((v: number) => setState({ phongFresnelPower: v }), [setState]), phongDebounceMs,
   )
-  // Live terrain shadows and building shadows take every slider frame
-  // (uniforms); shadow tiles get LIGHT_TILE_DEBOUNCE_MS (50 ms).
-  const shadowLiveDraws = state.showShadows && state.shadowRenderer === "live" && !shadowLiveUnsupported
+  // The light pad writes every frame: what it costs is paced where it is
+  // read (TerrainViewer.tsx: uniforms take every frame, the shadow:// and
+  // phong:// tiles a throttle of LIGHT_TILE_THROTTLE_MS), as the Hillshade
+  // pad always has. A debounce here would hold the throttle back until the
+  // drag paused.
   if (!state.showLightingEffects) return null
 
   return (
@@ -229,7 +231,9 @@ export const LightingEffectsOptionsSection: React.FC<{
                     state={state}
                     setState={setState}
                     sliderId="phong-light"
-                    debounceMs={phongDebounceMs}
+                    // Every frame: the phong:// tiles throttle the light where
+                    // they read it (TerrainViewer.tsx, LIGHT_TILE_THROTTLE_MS).
+                    debounceMs={0}
                     // Camera ("headlamp") anchor reinterprets azimuth as an
                     // offset from the camera heading — show screen-relative
                     // arrows on the pad instead of compass N/E/S/W. Only the
@@ -417,8 +421,8 @@ export const LightingEffectsOptionsSection: React.FC<{
             </div>
           )}
           {/* Same shared illuminationDir/illuminationAlt pad Phong shows,
-              for both kinds of shadow, so either works standalone. Debounced
-              50 ms when terrain shadow tiles recompute per change. */}
+              for both kinds of shadow, so either works standalone. Written every
+              frame; the tiles' throttle is read side (TerrainViewer.tsx). */}
           {(modeOnVisibleView(state, "showShadows") || modeOnVisibleView(state, "showBuildingShadows")) && advanced && (
             <Collapsible id="shadow-light-direction" data-slider-group="shadow-light" open={isShadowLightDirOpen} onOpenChange={setIsShadowLightDirOpen}>
               <CollapsibleTrigger className="flex items-center justify-between w-full py-0.5 text-sm font-medium cursor-pointer">
@@ -429,7 +433,7 @@ export const LightingEffectsOptionsSection: React.FC<{
                   state={state}
                   setState={setState}
                   sliderId="shadow-light"
-                  debounceMs={shadowLiveDraws || !state.showShadows ? 0 : LIGHT_TILE_DEBOUNCE_MS}
+                  debounceMs={0}
                 />
               </CollapsibleContent>
             </Collapsible>
