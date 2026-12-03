@@ -96,6 +96,7 @@ import { tpiProtocol } from '@/lib/tpi-protocol'
 import { roughnessProtocol } from '@/lib/roughness-protocol'
 import { lrmProtocol } from '@/lib/lrm-protocol'
 import { riverRemProtocol } from '@/lib/river-rem-protocol'
+import { riverRemShownAtom } from '@/lib/river-rem-atoms'
 import { RiverRemLayers } from './RiverRem/RiverRemLayers'
 import { lumaProtocol } from '@/lib/luma-protocol'
 import { isobandProtocol } from '@/lib/isoband-protocol'
@@ -3845,6 +3846,12 @@ export function TerrainViewer() {
   const shadowLightDir = useDebouncedValue(state.illuminationDir, 150)
   const shadowLightAlt = useDebouncedValue(state.illuminationAlt, 150)
   const shadowLiveUnsupported = useAtomValue(shadowLiveUnsupportedAtom)
+  // River REM: the hillshade stands in while the first REM is computed (the
+  // rivers fetched, the trend built), even when the link turns it off, so a
+  // REM link opens on shaded relief rather than on the blank background; the
+  // link's showHillshade applies once the REM is drawn (riverRemShownAtom).
+  const remShown = useAtomValue(riverRemShownAtom)
+  const remLoadingHillshade = state.appMode === "rem" && !remShown
   const shadowLive = state.shadowRenderer === "live" && !shadowLiveUnsupported
   // The Iso-line's measure tiles take the same settings as the mounted
   // derived and lighting sources (lib/isoline-measures.ts).
@@ -4577,7 +4584,7 @@ export function TerrainViewer() {
             theme={state.landmarksTheme}
           />
           <HillshadeLayer
-            showHillshade={state.showHillshade && !isHistoricalMode && vm("showHillshade")}
+            showHillshade={(state.showHillshade || remLoadingHillshade) && !isHistoricalMode && vm("showHillshade")}
             hillshadePaint={hillshadePaint}
           />
 
@@ -4740,7 +4747,7 @@ export function TerrainViewer() {
       state.showPhong, state.phongOpacity, state.phongDiffuseStrength, state.phongSpecularStrength, state.phongLightRelativeToCamera, state.phongRenderer,
       phongLightDir, phongLightAlt,
       state.showShadows, state.shadowOpacity, state.shadowRadiusPx, shadowLightDir, shadowLightAlt,
-      shadowLive, state.illuminationDir, state.illuminationAlt,
+      shadowLive, state.illuminationDir, state.illuminationAlt, remLoadingHillshade,
       state.showColorRelief, state.showTerrainAnalysis, state.showReliefVisualization, state.showSlope, state.showContours, state.showContoursAndGraticules, state.showContourLabels,
       state.showAspect, state.showTri, state.showCurvature, state.curvatureMode, state.showTpi, state.showLrm, state.lrmRadius, state.showRoughness,
       state.showNdsm, state.ndsmSubtrahend, state.ndsmInvert, state.ndsmOffset, state.ndsmDeadband, ndsmReliefPaint,

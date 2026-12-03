@@ -54,7 +54,7 @@ The same reach from IGN's LiDAR HD terrain (0.5 m, read as raw floats from the n
 
 <OpenInApp href="/?appMode=rem&viewMode=2d&lat=-5.6075&lng=-63.92&zoom=10.11&remRiver=named&remRiverName=Rio+Purus&remMax=45&remStretch=linear&showHillshade=false">Open the Rio Purus</OpenInApp>
 
-**After Dan Coe: the Lena delta and the Ivalo River.** Two Featured bookmarks follow his [Lena River Delta](https://dancoecarto.com/lena-river-delta) (the whole delta's channels in white on blue, *REM Glacier*, every waterway in view, 0 to 8 m) and his [Ivalo River](https://dancoecarto.com/ivalo-river-geomorphology) (the Ivalojoki's meanders in pale blue on plum, *REM Lavender*, over the hillshade). Forty-nine of his rivers, each picture opening the same place here, are on [REMs after Dan Coe](/features/rems-after-dan-coe).
+**After Dan Coe: the Lena delta and the Ivalo River.** Two Featured bookmarks follow his [Lena River Delta](https://dancoecarto.com/lena-river-delta) (the whole delta's channels in white on blue, *REM Glacier*, every waterway in view, 0 to 8 m) and his [Ivalo River](https://dancoecarto.com/ivalo-river-geomorphology) (the Ivalojoki's meanders in pale blue on plum, *REM Lavender*, over the hillshade). A hundred of his rivers, each picture opening the same place here, are on [REMs after Dan Coe](/features/rems-after-dan-coe).
 
 ## How to use it
 
@@ -120,6 +120,7 @@ The panel shows what the last trend cost ("1536 x 1373 cells of 64 m from 1000 h
 - **Contours above the river**: lines of equal height above the river (of equal elevation in the Elevation display), every 1 m by default, every fifth bold and labeled. They are traced by the app's [contour engine](/features/visualization-modes) from the REM tiles themselves, so they follow the detrended surface: a terrace edge is one line, where a contour of elevation would cross it obliquely. White unless a color is set in the Contours section. They are drawn in 3D and on every view of a split.
 - **Height detail**: how much deeper than the screen needs the terrain is read (see *Banding* below).
 - **Opacity** lets a basemap show through, and **Hillshade on top** shades the result with the app's hillshade.
+- **While the first REM is computed** (the rivers looked for, the heights read, the trend built) the map shows the hillshade, even when the link turns it off (`showHillshade=false`, as most REM links and the Featured bookmarks do): a link opens on shaded relief rather than on a blank map. Once the REM's first tiles are drawn the link's setting applies; a later recompute (after a pan, or a new setting) keeps the previous REM on screen meanwhile, so the hillshade does not come back.
 
 Every setting is in the link (`remRiver`, `remInterp`, `remBlend`, `remGrid`, `remSmooth`, `remShow`, `remContours`, `remMax`, ... see the [URL reference](/dev/url-api)), the drawn or imported line included. A **bookmark** therefore saves and restores the mode with all of them, and is named "River REM" by default.
 
@@ -248,9 +249,14 @@ The REM is also served outside the browser, by the same steps (the waterways, th
 - the [tile service](/dev/tile-service#river-rem-modesrem) draws it as XYZ tiles, colored or as Float32 values: `modes=rem` with the app's parameters (`remRiver`, `remRiverName`, `remMax`, `remColorRamp`, ...);
 - the [QGIS plugin](/dev/qgis-plugin#the-river-rem) has a **River REM** row (Relief Visualization), drawn by a tile server or computed by its Python backend in numpy.
 
-Neither has a view to build the trend for, so both cut the map into **regions**: a tile belongs to its ancestor at zoom 10 (about 40 km at the equator; the tile itself at zoom 8 and 9, nothing below 8). The rivers are asked of OpenStreetMap for the region grown by a quarter on each side, the trend covers that grown box, and a region's trend is built once and kept. What differs from the map:
+Neither has a view to build the trend for, so both cut the map at two scales:
 
-- **Which river**: every river found (`remRiver=all`, the default there), one by its name (`named`, with `remRiverName`), or a drawn line (`drawn`, with the app's `remLine`). The map's **main** and **longest** pick one river per area, which a region would pick on its own: they read as `all`. With every river or a named one, the trend at a place is the level of the nearest river, which the grown boxes of two neighbouring regions both hold: they agree along their edge.
+- **River cells**, a tile's ancestor at zoom 8 (about 150 km at the equator, about the largest view the map searches): the cell's waterways are asked of OpenStreetMap once, for the cell grown by a quarter on each side, and the river is **picked once per cell**: the main river (the map's score, the default as on the map), the longest (`remRiver=longest`), every river found (`all`), or one by its name (`named`, with `remRiverName`; an unnamed OpenStreetMap way that carries a named river on takes its name, as on the map). Every tile of a cell reads that same river, whichever region or thread draws it. A drawn line (`drawn`, with the app's `remLine`) is used as given.
+- **Regions**, a tile's ancestor at zoom 10 (about 40 km at the equator; the tile itself at zoom 8 and 9, nothing below 8): the trend covers the region grown by a quarter on each side, from the cell's river clipped to that box, and a region's trend is built once and kept. A region the river does not cross has its box grown to the river's nearest point, so it reads the level of the cell's river too rather than nothing. The trend at a place is the level of the nearest river, which the grown boxes of two neighbouring regions both hold: they agree along their edge, except where the river is far from both (their trends can then differ a little; the river is the same).
+
+What differs from the map:
+
+- **Which river**: the map picks in the view; here the pick is the cell's, so at a cell's edge the main river of the next cell can be another.
 - **The grid**: 1024 cells on the grown box (about 60 m a cell) unless `remGrid` sets it; the jump flood (`remInterp=jfa`) is the distance transform's labels.
 - **The display**: the centerline drawn over the REM, its contours, the detail and the Elevation range that follows the view are the map's; `remShow=elevation` draws the terrain over the fixed `remElevMin` to `remElevMax`.
 - The first tile of a region waits for the river search and the heights along the rivers: 2 to 12 s on the Allier at Moulins (QLever answered in 0.1 to 5 s); its neighbours then take tens of milliseconds. A region with no river is left empty; when the OpenStreetMap servers are busy the service answers 503 and the region is asked again on the next tile.

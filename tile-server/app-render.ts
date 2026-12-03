@@ -48,7 +48,7 @@ export { readGreyTile as readGlihtGreyTile, parseGlihtUrl } from "../lib/gliht-k
 // the ramp spread with its stretch.
 export { buildRiverRemProtocolUrl, riverRemProtocol, registerRiverRemTrend, releaseRiverRemTrend } from "../lib/river-rem-protocol"
 export { sampleRiverLines, riverTrendPoints, fillRiverTrend } from "../lib/river-rem-pipeline"
-export { mergeWaterways, chooseRiverLines, decodeLines, createTrendGrid, lngToMercX, latToMercY, REM_GRID_SIZE } from "../lib/river-rem"
-export { fetchWaterways, OverpassError } from "../lib/overpass-rivers"
+export { mergeWaterways, chooseRiverLines, clipLineToBbox, decodeLines, createTrendGrid, lngToMercX, latToMercY, REM_GRID_SIZE } from "../lib/river-rem"
+export { fetchWaterways, boxFitsQuery, OverpassError } from "../lib/overpass-rivers"
 export { buildRemColorExpression } from "../lib/river-rem-style"
 export { colorRampsFlat } from "../lib/color-ramps"

@@ -37,6 +37,20 @@ check(len(_dec) == 1 and _np.allclose(_dec[0], [(-120.2, 38.5), (-120.95, 40.7),
       "River REM: a drawn line read from the app's remLine (Google's polyline example)")
 _j = _rem.join_ways([[(0, 0), (1, 0)], [(2, 0), (3, 0)], [(1, 0), (2, 0)]])
 check(_j == [[(0, 0), (1, 0), (2, 0), (3, 0)]], f"River REM: ways joined end to start ({_j})")
+# lib/river-rem.ts fillNameGaps: the unnamed way between two reaches of the
+# Red River takes its name; a tributary meeting at a confluence does not.
+_ways = [{"id": 1, "name": "", "kind": "river", "coords": [(0, 0), (1, 0)], "tags": 2},
+         {"id": 2, "name": "Red", "kind": "river", "coords": [(1, 0), (2, 0)], "tags": 9},
+         {"id": 3, "name": "", "kind": "river", "coords": [(5, 5), (2, 0)], "tags": 2},
+         {"id": 4, "name": "", "kind": "river", "coords": [(2, 0), (3, 0)], "tags": 2}]
+_filled = _rem.fill_name_gaps(_ways)
+check([w["name"] for w in _filled] == ["Red", "Red", "", ""],
+      f"River REM: an unnamed way carrying a named river takes its name, not past a confluence ({[w['name'] for w in _filled]})")
+_rv = _rem.merge_waterways(_filled)
+_red = next(r for r in _rv if r["name"] == "Red")
+check(_red["tags"] == 9 and _red["lines"] == [[(0, 0), (1, 0), (2, 0)]] and _rem.choose_river_lines(_rv, "main") == _red["lines"]
+      and _rem.choose_river_lines(_rv, "longest") == _red["lines"],
+      "River REM: the named river joined across the gap, picked over a longer unnamed way (named rivers first)")
 _c = _rem.clip_line([(-1.0, 0.5), (2.0, 0.5)], (0.0, 0.0, 1.0, 1.0))
 check(len(_c) == 1 and _np.allclose(_c[0], [(0.0, 0.5), (1.0, 0.5)]), "River REM: a line clipped to the box")
 check(list(_rem.clean_profile(_np.array([5.0, 4.0, 6.0, _np.nan, 3.0]), "min"))[:3] == [5.0, 4.0, 4.0],
@@ -99,26 +113,29 @@ class _Grid:
 _asked = {"n": 0, "busy": False}
 
 
-def _way(i, name, lng):
+def _way(i, name, lng, half, facts):
+    # The Teststream the longer, the Other the better described: the main river.
     return {"way": {"value": f"https://www.openstreetmap.org/way/{i}"}, "kind": {"value": "river"}, "name": {"value": name},
-            "facts": {"value": "12"}, "wkt": {"value": f"LINESTRING({lng} {_LAT + 0.6},{lng} {_LAT},{lng} {_LAT - 0.6})"}}
+            "facts": {"value": str(facts)}, "wkt": {"value": f"LINESTRING({lng} {_LAT + half},{lng} {_LAT},{lng} {_LAT - half})"}}
 
 
 def _post(url, body, accept=None):
     _asked["n"] += 1
     if _asked["busy"]:
         raise _ue.HTTPError(url, 429, "Too Many Requests", None, None)
-    return {"results": {"bindings": [_way(1, "Teststream", _RIVER), _way(2, "Other", _OTHER)]}}
+    return {"results": {"bindings": [_way(1, "Teststream", _RIVER, 0.6, 12), _way(2, "Other", _OTHER, 0.4, 20)]}}
 
 
 _real_post = _rem._post
 _rem._post = _post
 _rem.WATERWAYS.clear()
+_rem.CELLS.clear()
 _rem.TRENDS.clear()
 try:
     import time as _t
     _dem = _FakeDem()
-    _o = dict(_modes.DEFAULTS["rem"])
+    check(_modes.DEFAULTS["rem"]["river"] == "main", "River REM: the main river by default, as the app")
+    _o = dict(_modes.DEFAULTS["rem"], river="all")
     _g = _Grid(_dem, _Z, _TX, _TY)
     _t0 = _t.perf_counter()
     _modes.prefetch("rem", _g, _o)
@@ -128,13 +145,26 @@ try:
     check(_v.shape == (256, 256) and abs(float(_v[128, 128])) < 0.15, f"River REM: 0 m at the river ({_v[128, 128]:.3f})")
     check(abs(float(_v[128, _one]) - 0.5) < 0.15, f"River REM: 0.5 m a kilometre out ({_v[128, _one]:.3f})")
     check(abs(float(_v[10, _one] - _v[245, _one])) < 0.1, "River REM: the water's fall downstream taken out")
-    check(_asked["n"] == 1, "River REM: one waterway query for the region")
+    check(_asked["n"] == 1, "River REM: one waterway query for the river cell")
     _modes.values("rem", _Grid(_dem, _Z, _TX + 1, _TY), 1.0, _o)
     check(_asked["n"] == 1 and _rem.STATS["builds"] == 1, "River REM: a neighbour in the region reuses its trend")
     _named = _modes.values("rem", _g, 1.0, dict(_o, river="named", riverName="Other"))
     check(abs(float(_named[128, 128]) + 5) < 0.3, f"River REM: a named river alone shapes the trend ({_named[128, 128]:.2f} m)")
     check(_np.isnan(_modes.values("rem", _g, 1.0, dict(_o, river="named", riverName="Nope"))).all(),
           "River REM: no such river, nothing drawn")
+    # The main and the longest river, picked once per river cell (zoom 8):
+    # the region west (520), which neither river crosses, reads the main one too.
+    _mo = dict(_o, river="main")
+    _main = _modes.values("rem", _g, 1.0, _mo)
+    check(abs(float(_main[128, 128]) + 5) < 0.3, f"River REM: the main river, the Other ({_main[128, 128]:.2f} m)")
+    _long = _modes.values("rem", _g, 1.0, dict(_o, river="longest"))
+    check(abs(float(_long[128, 128])) < 0.15, f"River REM: the longest river, the Teststream ({_long[128, 128]:.2f} m)")
+    _west = _modes.values("rem", _Grid(_dem, _Z, _TX - 8, _TY), 1.0, _mo)
+    _want = 0.5 * abs(_rem.lng_of(_TX - 8 + 0.5, _Z) - _RIVER) * _KM - 5
+    check(abs(float(_west[128, 128]) - _want) < 0.5,
+          f"River REM: a region the river does not cross reads the cell's main river ({_west[128, 128]:.2f} m, {_want:.2f} wanted)")
+    check(_rem.river_cell((10, 521, 361)) == (8, 130, 90) and _asked["n"] == 1,
+          "River REM: one river cell, one waterway query, whatever the river picked")
     check(_np.isnan(_modes.values("rem", _Grid(_dem, 7, _TX >> 6, _TY >> 6), 1.0, _o)).all(), "River REM: nothing below zoom 8")
     _abs = _modes.values("rem", _g, 1.0, dict(_o, show="elevation"))
     check(abs(float(_abs[128, 128]) - float(_dem.tile(_Z, _TX, _TY)[128, 128])) < 1e-3, "River REM: the Elevation display, the terrain's heights")
@@ -171,4 +201,5 @@ try:
 finally:
     _rem._post = _real_post
     _rem.WATERWAYS.clear()
+    _rem.CELLS.clear()
     _rem.TRENDS.clear()

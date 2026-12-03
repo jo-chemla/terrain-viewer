@@ -26,6 +26,14 @@ export const riverRemRiversAtom = atom<{ name: string; kind: string; lengthM: nu
  *  tile URL, so a new one reloads the tiles. 0 = none yet. */
 export const riverRemRevisionAtom = atom(0)
 
+/** True once the REM has a picture on the map (its first trend's tiles
+ *  drawn, or the Elevation display). Until then the map shows the hillshade
+ *  even when the link turns it off (TerrainViewer.tsx): a REM link opens on
+ *  shaded relief while the rivers are fetched and the trend built, not on
+ *  the blank background. Stays true while a later trend is computed: the
+ *  previous REM stays drawn meanwhile. */
+export const riverRemShownAtom = atom(false)
+
 /** The centerline in use, for drawing it on every view. */
 export const riverRemLinesAtom = atom<LngLat[][]>([])
 

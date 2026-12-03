@@ -44,6 +44,9 @@ let appPromise
 // dem.mjs's start registers the source protocols and hands every protocol
 // mode its decoded-tile cache (one cache of the elevation for all modes).
 const app = () => (appPromise ??= (installBrowserShim(), import("./generated/app-render.mjs").then(async (A) => { A.registerDerivedProtocols(); await warmUpDem(); return A })))
+/** The app's bundle, loaded once (direct-pool.mjs picks the River REM's
+ *  rivers with it in the server's thread). */
+export const appBundle = app
 
 const PI = Math.PI
 const EARTH = 2 * PI * 6378137
@@ -566,7 +569,7 @@ export const VALUE_MODES = {
   eigenRatio: { unit: "1", description: "Eigenvalue ratio λmin/λmax of the gradient structure tensor, 0 (linear: slope, ridge, valley) to 1 (isotropic: peak, pit, saddle); the app's ramp reads it as a percentage", to: () => ({ a: 1 / 100, b: 0 }) },
   orientation: { unit: "degree", description: "Direction a ridge or valley runs (the dominant gradient axis turned by 90 degrees), clockwise from north, 0 to 180" },
   lrm: { unit: "m", description: "Local Relief Model: elevation minus its low-pass trend (lrmRadius)" },
-  rem: { unit: "m", description: "River REM (relative elevation model): elevation above the river's water surface, the terrain minus a trend surface interpolated from the heights read along the river's centerline (OpenStreetMap waterways, remRiver all or named, or a drawn remLine); with remShow=elevation the terrain's own heights" },
+  rem: { unit: "m", description: "River REM (relative elevation model): elevation above the river's water surface, the terrain minus a trend surface interpolated from the heights read along the river's centerline (OpenStreetMap waterways, remRiver main, longest, all or named, picked once per zoom-8 cell, or a drawn remLine); with remShow=elevation the terrain's own heights" },
   ndsm: { unit: "m", description: "nDSM / DEM difference: the terrain source minus ndsmSubtrahend (another terrain source), or the reverse with ndsmInvert, plus ndsmOffset (differences smaller than ndsmDeadband either way are no data); building and canopy heights for a DSM minus a DTM" },
   svf: { unit: "1", description: "Sky View Factor, the visible share of the sky, 0 to 1 (1: flat open ground); the app's ramp reads it as a percentage", to: () => ({ a: 1 / 100, b: 0 }) },
   openness: { unit: "degree", description: "Openness (opennessMode positive or negative): mean zenith angle to the horizon, 90 on flat ground, more on summits (positive) or in valleys (negative); the app's ramp reads it minus 90", to: () => ({ a: 1, b: 90 }) },

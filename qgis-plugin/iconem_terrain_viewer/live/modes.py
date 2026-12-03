@@ -371,14 +371,14 @@ MODES = {
              "range": (-25, 25), "defaults": {"subtrahend": "", "invert": False, "offset": 0.0, "deadband": 0.0},
              "outputs": ("colour", "values"), "service": "ndsm"},
     # The River REM (the app's appMode=rem, live/rem.py): metres above the
-    # river's water surface, rivers from OpenStreetMap per zoom-10 region,
+    # river's water surface, the river picked per zoom-8 cell, the trend per zoom-10 region,
     # coloured with the app's REM ramps and their stretch (ramps.py).
     "rem": {"label": "River REM", "unit": "m above the river", "kind": "ramp", "ramp": "Blues", "invert": True,
             "range": (0, 10),
-            "defaults": {"river": "all", "riverName": "", "waterways": "river", "line": "", "spacing": 0.0, "power": 1.0,
+            "defaults": {"river": "main", "riverName": "", "waterways": "river", "line": "", "spacing": 0.0, "power": 1.0,
                          "neighbors": 0, "monotone": "min", "interp": "edt", "blend": 0.5, "grid": 0, "smooth": True,
                          "show": "rem"},
-            "enums": {"river": ("all", "named", "drawn"), "waterways": ("river", "all"), "monotone": ("min", "fit", "none"),
+            "enums": {"river": ("main", "longest", "all", "named", "drawn"), "waterways": ("river", "all"), "monotone": ("min", "fit", "none"),
                       "interp": ("edt", "nearest", "idw"), "show": ("rem", "elevation")},
             "outputs": ("colour", "values"), "service": "rem"},
     "svf": {"label": "Sky view factor", "unit": "0-1", "kind": "ramp", "ramp": "Greys", "invert": True, "range": (0.6, 1),
