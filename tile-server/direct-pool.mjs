@@ -14,7 +14,8 @@
 // fetched once).
 import os from "node:os"
 import { Worker } from "node:worker_threads"
-import { plan, draw, drawViewport, vectorTile, valueTile, quantizedMeshTile } from "./direct.mjs"
+import { plan, draw, drawViewport, vectorTile, valueTile, quantizedMeshTile, appBundle } from "./direct.mjs"
+import { remCellLines } from "./rem.mjs"
 import { fetchTileBytes } from "./dem.mjs"
 import { rasterTile } from "./raster.mjs"
 
@@ -37,20 +38,15 @@ function sharedFetch(url) {
   return entry.promise
 }
 
-// The River REM's waterway queries (direct-worker.mjs SHARED_POST): one
-// request per query for every worker, the answers kept (64 at most) while
-// the server runs; a refusal or a failure is not kept.
-const posted = new Map()
-function sharedPostFetch({ url, body, headers }) {
-  const key = `${url}\n${body}`
-  const have = posted.get(key)
-  if (have) { posted.delete(key); posted.set(key, have); return have }
-  const promise = fetch(url, { method: "POST", body, headers, signal: AbortSignal.timeout(45000) })
-    .then(async (res) => ({ status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) }))
-    .then((r) => { if (r.status < 200 || r.status >= 300) posted.delete(key); return r }, () => { posted.delete(key); return { status: 0, bytes: null } })
-  posted.set(key, promise)
-  while (posted.size > 64) posted.delete(posted.keys().next().value)
-  return promise
+// The River REM's rivers (rem.mjs remCellLines): the waterways of a river
+// cell asked of OpenStreetMap and the river picked once, here, for every
+// worker, so each region of a cell, whichever worker draws it, reads the
+// same river. A failure is sent as such and not kept.
+function sharedRemCell({ cell, pick }) {
+  return appBundle().then((A) => remCellLines(A, cell, pick)).then(
+    (picked) => ({ lines: picked.lines }),
+    (e) => ({ error: String(e?.message ?? e), status: e?.status }),
+  )
 }
 
 const asked = process.env.TV_DIRECT_WORKERS ?? process.env.TV_DIRECT_CONCURRENCY
@@ -71,9 +67,9 @@ function spawn() {
   // as in the main thread; with no workerData at all it throws.
   const w = new Worker(new URL("./direct-worker.mjs", import.meta.url), { workerData: {} })
   w.job = null
-  w.on("message", ({ id, bytes, error, status, fetch, post, fid }) => {
-    if (post) {
-      sharedPostFetch(post).then((r) => { if (all.has(w)) w.postMessage({ fid, status: r.status, bytes: r.bytes }) })
+  w.on("message", ({ id, bytes, error, status, fetch, remCell, fid }) => {
+    if (remCell) {
+      sharedRemCell(remCell).then((rem) => { if (all.has(w)) w.postMessage({ fid, rem }) })
       return
     }
     if (fetch) {

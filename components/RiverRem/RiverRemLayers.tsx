@@ -32,7 +32,7 @@ import { buildRiverRemProtocolUrl, setRiverRemTrend, onRiverRemTile, riverRemEle
 import { buildRemColorExpression, type RemStretch } from "@/lib/river-rem-style"
 import {
   riverRemStatusAtom, riverRemRiversAtom, riverRemRevisionAtom, riverRemLinesAtom, riverRemInfoAtom,
-  riverRemRetryAtom, riverRemDrawnIdAtom, riverRemProgressAtom, riverRemElevRangeAtom, type RiverRemProgress,
+  riverRemRetryAtom, riverRemDrawnIdAtom, riverRemProgressAtom, riverRemElevRangeAtom, riverRemShownAtom, type RiverRemProgress,
 } from "@/lib/river-rem-atoms"
 import { Tip } from "@/components/ui/tooltip"
 
@@ -370,6 +370,13 @@ function RiverRemEngine({ state, setState, upstream }: { state: any; setState: (
     const timer = setTimeout(() => setRendering(null), renderingDrawn ? 500 : 8000)
     return () => clearTimeout(timer)
   }, [renderingSince, renderingDrawn])
+
+  // The REM has a picture once its first trend's tiles are drawn (or at once
+  // for the Elevation display): the loading hillshade is lifted then
+  // (riverRemShownAtom), and not put back while a later trend is computed.
+  const setShown = useSetAtom(riverRemShownAtom)
+  const shown = !!upstream && (showElevation || (revision > 0 && !rendering))
+  useEffect(() => { if (shown) setShown(true) }, [shown, setShown])
 
   // ── Elevation display: the range of the heights in view ──
   useEffect(() => {

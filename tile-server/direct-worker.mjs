@@ -7,6 +7,7 @@ import { parentPort } from "node:worker_threads"
 import { plan, draw, drawViewport, vectorTile, valueTile, quantizedMeshTile, warmUp } from "./direct.mjs"
 import { setTileFetcher } from "./dem.mjs"
 import { rasterTile } from "./raster.mjs"
+import { setRemCellAsk } from "./rem.mjs"
 
 // The app's code is loaded as the worker starts, before its first tile.
 warmUp().catch(() => {})
@@ -28,28 +29,19 @@ setTileFetcher(sharedTileFetch)
 // the same shared cache, so a GetMap one worker made for a hillshade serves
 // another worker's contours. Anything else (COG range reads, manifests)
 // keeps Node's fetch.
-// The River REM's waterway queries (POSTs to QLever and the Overpass
-// mirrors, lib/overpass-rivers.ts) go through the server's thread too: the
-// workers drawing tiles of one region ask OpenStreetMap once.
-const SHARED_POST = /^https:\/\/(qlever\.dev\/api\/osm-planet|overpass-api\.de\/api\/interpreter|maps\.mail\.ru\/osm\/tools\/overpass\/api\/interpreter|overpass\.private\.coffee\/api\/interpreter|overpass\.kumi\.systems\/api\/interpreter)$/
-const posts = new Map()
-const sharedPost = (url, body, headers) => new Promise((done) => {
+// The River REM's rivers (rem.mjs): a river cell's waterways asked and its
+// river picked in the server's thread, once for every worker.
+const cellAsks = new Map()
+setRemCellAsk((cell, pick) => new Promise((done, fail) => {
   const fid = ++nextFetch
-  posts.set(fid, done)
-  parentPort.postMessage({ post: { url, body, headers }, fid })
-})
+  cellAsks.set(fid, (rem) => (rem.error ? fail(Object.assign(new Error(rem.error), rem.status ? { status: rem.status } : {})) : done({ lines: rem.lines })))
+  parentPort.postMessage({ remCell: { cell, pick }, fid })
+}))
 const SHARED_GET = /[?&](request=(getmap|getcoverage))(&|$)|\/(ImageServer\/exportImage|MapServer\/export)\b/i
 const nodeFetch = globalThis.fetch
 globalThis.fetch = async (input, init = {}) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : null
   const headers = init.headers ? new Headers(init.headers) : null
-  if (url && init.method === "POST" && typeof init.body === "string" && SHARED_POST.test(url)) {
-    init.signal?.throwIfAborted()
-    const r = await sharedPost(url, init.body, headers ? Object.fromEntries(headers) : {})
-    init.signal?.throwIfAborted()
-    if (!r.status) throw new TypeError("fetch failed")
-    return new Response(r.bytes ?? new Uint8Array(0), { status: r.status })
-  }
   if (!url || !/^https?:\/\//i.test(url) || !SHARED_GET.test(url) || (init.method && init.method !== "GET") || init.body || headers?.has("range")) return nodeFetch(input, init)
   init.signal?.throwIfAborted()
   const r = await sharedTileFetch(url)
@@ -58,10 +50,11 @@ globalThis.fetch = async (input, init = {}) => {
   return new Response(r.status === 204 || r.status === 304 ? null : r.bytes ?? new Uint8Array(0), { status: r.status })
 }
 
-parentPort.on("message", async ({ id, op, view, rest, keys, args, fid, status, bytes: fetched }) => {
+parentPort.on("message", async ({ id, op, view, rest, keys, args, fid, status, bytes: fetched, rem }) => {
   if (fid !== undefined) {
-    const done = fetches.get(fid) ?? posts.get(fid)
-    fetches.delete(fid); posts.delete(fid)
+    if (rem) { const answer = cellAsks.get(fid); cellAsks.delete(fid); answer?.(rem); return }
+    const done = fetches.get(fid)
+    fetches.delete(fid)
     done?.({ status, bytes: fetched ?? null })
     return
   }

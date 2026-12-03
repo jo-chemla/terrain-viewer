@@ -607,13 +607,15 @@ function assertStacItem(item) {
 // 0.5 m a kilometre away from a straight river (its water falling 1 m a
 // kilometre downstream), served as Terrarium tiles by a stubbed fetch, and
 // the river (and a second one, east) as QLever's answer. Metres above the
-// river at the water and 1 km out, a named river, one waterway query for the
-// tiles of a region, a busy server reported (503), the Elevation display,
-// the ramp drawn, and the settings the QGIS panel is built from.
+// river at the water and 1 km out, a named river, the main and the longest
+// river picked once per river cell (a region the river does not cross reads
+// it too), one waterway query per cell, a busy server reported (503), the
+// Elevation display, the ramp drawn, and the settings the QGIS panel is
+// built from.
 {
   const sharp = (await import("sharp")).default
   const { valuesOf, draw } = await import("./direct.mjs")
-  const { remRegion, remSearchBox, remCacheStats } = await import("./rem.mjs")
+  const { remRegion, remSearchBox, remRiverCell, remCacheStats } = await import("./rem.mjs")
   const { modesCatalog } = await import("./qgis-project.mjs")
   const realFetch = globalThis.fetch
   const Z = 13, LNG = 3.333, LAT = 46.565
@@ -630,13 +632,15 @@ function assertStacItem(item) {
   const ground = (lng, lat) => water(lat) + (lng < (RIVER + OTHER) / 2 ? 0.5 * Math.abs(lng - RIVER) : 5 / KM_PER_DEG_LNG + 0.5 * Math.abs(lng - OTHER)) * KM_PER_DEG_LNG
   const asked = { qlever: 0, dem: 0 }
   let busy = false
-  const way = (id, name, lng) => ({ way: { value: `https://www.openstreetmap.org/way/${id}` }, kind: { value: "river" }, name: { value: name }, facts: { value: "12" }, wkt: { value: `LINESTRING(${lng} ${LAT + 0.6},${lng} ${LAT},${lng} ${LAT - 0.6})` } })
+  // The Teststream is the longer (1.2 degree), the Other the better described
+  // (20 tags against 12): the main river by the app's score.
+  const way = (id, name, lng, half, facts) => ({ way: { value: `https://www.openstreetmap.org/way/${id}` }, kind: { value: "river" }, name: { value: name }, facts: { value: String(facts) }, wkt: { value: `LINESTRING(${lng} ${LAT + half},${lng} ${LAT},${lng} ${LAT - half})` } })
   globalThis.fetch = async (url, init) => {
     const u = String(url)
     if (/qlever\.dev|overpass/.test(u)) {
       asked.qlever++
       if (busy) return new Response("", { status: 429 })
-      return new Response(JSON.stringify({ results: { bindings: [way(1, "Teststream", RIVER), way(2, "Other", OTHER)] } }), { headers: { "content-type": "application/json" } })
+      return new Response(JSON.stringify({ results: { bindings: [way(1, "Teststream", RIVER, 0.6, 12), way(2, "Other", OTHER, 0.4, 20)] } }), { headers: { "content-type": "application/json" } })
     }
     const m = u.match(/^https:\/\/rem-stub\.test\/(\d+)\/(\d+)\/(\d+)\.png$/)
     if (!m) return realFetch(url, init)
@@ -659,8 +663,10 @@ function assertStacItem(item) {
     assert.deepEqual(remRegion(9, 260, 180), { z: 9, x: 260, y: 180 })
     assert.equal(remRegion(7, 65, 45), null)
     const box = remSearchBox({ z: 10, x: 521, y: 361 })
-    assert.ok(box[0] < lngAt(521, 10) && box[2] > lngAt(522, 10), "the rivers are asked for the region grown on each side")
-    const p = await how()
+    assert.ok(box[0] < lngAt(521, 10) && box[2] > lngAt(522, 10), "the trend covers the region grown on each side")
+    assert.deepEqual(remRiverCell({ z: 10, x: 521, y: 361 }), { z: 8, x: 130, y: 90 })
+    assert.deepEqual(remRiverCell({ z: 8, x: 130, y: 90 }), { z: 8, x: 130, y: 90 })
+    const p = await how("remRiver=all")
     assert.equal(p.engine, "direct", p.why)
     assert.deepEqual(p.layers, ["rem"])
     const t0 = performance.now()
@@ -675,12 +681,27 @@ function assertStacItem(item) {
     assert.equal(asked.qlever, 1)
     // A neighbour in the same region asks OpenStreetMap nothing more.
     await valuesOf(p, "rem", { ...rect, x0: rect.x0 + 256 })
-    assert.equal(asked.qlever, 1, "one waterway query per region")
+    assert.equal(asked.qlever, 1, "one waterway query per river cell")
     assert.equal(remCacheStats().builds, 1)
     // A named river: only it shapes the trend (the Teststream reads 5 m below the Other's water).
     const named = await valuesOf(await how("remRiver=named&remRiverName=Other"), "rem", rect)
     assert.ok(Math.abs(at(named, 128, 128) + 5) < 0.3, `the Teststream is ${at(named, 128, 128).toFixed(2)} m from the Other's level here`)
     await assert.rejects(valuesOf(await how("remRiver=named&remRiverName=Nope"), "rem", rect), /no river here/)
+    // The main river (the default, as the app's): the Other, picked once for
+    // the river cell; the longest: the Teststream.
+    const main = await how()
+    const mainV = await valuesOf(main, "rem", rect)
+    assert.ok(Math.abs(at(mainV, 128, 128) + 5) < 0.3, `main: the Other's level here (${at(mainV, 128, 128).toFixed(2)} m)`)
+    const longest = await valuesOf(await how("remRiver=longest"), "rem", rect)
+    assert.ok(Math.abs(at(longest, 128, 128)) < 0.15, `longest: the Teststream (${at(longest, 128, 128).toFixed(2)} m)`)
+    // The region west (520, same cell): neither river crosses its box, which
+    // is grown to the cell's main river; it reads the Other's level too.
+    const west = { ...rect, x0: rect.x0 - 8 * 256 }
+    const westV = await valuesOf(main, "rem", west)
+    const westLng = lngAt(TX - 8 + 0.5, Z)
+    const westWant = 0.5 * Math.abs(westLng - RIVER) * KM_PER_DEG_LNG - 5
+    assert.ok(Math.abs(at(westV, 128, 128) - westWant) < 0.5, `the west region reads the main river's level (${at(westV, 128, 128).toFixed(2)} m, ${westWant.toFixed(2)} wanted)`)
+    assert.equal(asked.qlever, 1, "one waterway query per river cell, whatever the river picked")
     // Below zoom 8, nothing.
     await assert.rejects(valuesOf(p, "rem", { world: 256 * 2 ** 7, x0: Math.floor(tileX(LNG, 7)) * 256, y0: Math.floor(tileY(LAT, 7)) * 256, width: 256, height: 256 }), /no river here/)
     // A busy OpenStreetMap: 503 (streams and canals too, a query not asked
@@ -706,7 +727,7 @@ function assertStacItem(item) {
     const keys = rem.settings.map((s) => s.key)
     for (const k of ["remRiver", "remRiverName", "remMax", "remColorRamp", "remInterp"]) assert.ok(keys.includes(k), k)
     for (const k of ["remShowLine", "remContours", "remDetail", "remElevAuto"]) assert.ok(!keys.includes(k), k)
-    assert.deepEqual(rem.settings.find((s) => s.key === "remRiver").enum, ["all", "named", "drawn"])
+    assert.deepEqual(rem.settings.find((s) => s.key === "remRiver").enum, ["main", "longest", "all", "named", "drawn"])
     assert.equal(rem.opacityKey, "remOpacity")
     console.log(`rem: 0 m at the river (${at(v, 128, 128).toFixed(2)}), ${at(v, oneKm, 128).toFixed(2)} m at 1 km, first tile ${Math.round(firstMs)} ms (waterways, ${remCacheStats().builds} trends), drawn rgb(${px.slice(0, 3)})`)
   } finally {

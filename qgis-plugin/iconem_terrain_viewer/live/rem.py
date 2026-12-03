@@ -7,12 +7,17 @@ lib/river-rem-pipeline.ts, lib/river-rem-protocol.ts) ported to numpy, with
 the tile service's regions (tile-server/rem.mjs):
 
 - a tile belongs to a region, its ancestor at zoom 10 (the tile itself at
-  zoom 8 and 9; nothing below 8);
-- the waterways of the region grown by a quarter on each side, asked of
+  zoom 8 and 9; nothing below 8), and a region to a river cell, its ancestor
+  at zoom 8;
+- the waterways of the river cell grown by a quarter on each side, asked of
   QLever's OpenStreetMap endpoint, then the Overpass mirrors (the same
-  queries as the app), kept for the session per box;
-- every river found (river=all), one by name (named), or a drawn line (the
-  app's remLine, Google encoded polylines);
+  queries as the app), kept for the session per box; the river picked once
+  per cell, for every region and thread: the main river (the app's score),
+  the longest, every river found (all), one by name (named, an unnamed way
+  carrying a named river on taking its name, as the app's fillNameGaps), or
+  a drawn line (the app's remLine, Google encoded polylines);
+- the cell's river clipped to the region grown by a quarter (grown further,
+  to the river's nearest point, when the river does not cross it);
 - heights read along them from the same elevation source (several readings
   per height, a low quantile kept), the profile cleaned (never rising
   downstream), the staircase of rounded heights read as ramps and smoothed;
@@ -39,7 +44,8 @@ import numpy as np
 REGION_ZOOM = 10
 MIN_ZOOM = 8
 PAD = 0.25
-MAX_AREA_DEG2 = 4.0
+RIVER_ZOOM = 8
+MAX_AREA_DEG2 = {"river": 7.0, "all": 4.0}  # lib/overpass-rivers.ts, equal-area square degrees
 GRID_DEFAULT = 1024
 GRID_MAX = 2048
 GRID_SCAN = 256  # IDW and the scan: cells x samples, as the app
@@ -115,14 +121,45 @@ def region_of(z, x, y):
     return (REGION_ZOOM, x >> up, y >> up)
 
 
-def search_box(region):
-    """The region grown by PAD on each side, (west, south, east, north)
-    degrees; the region alone when grown it passes MAX_AREA_DEG2."""
-    z, x, y = region
+def tile_box(tile, pad):
+    """A tile's box, (west, south, east, north) degrees, grown by `pad` of its
+    size on each side."""
+    z, x, y = tile
     w, e, n, s = lng_of(x, z), lng_of(x + 1, z), lat_of(y, z), lat_of(y + 1, z)
-    dx, dy = (e - w) * PAD, (n - s) * PAD
-    g = (w - dx, max(-85.0, s - dy), e + dx, min(85.0, n + dy))
-    return g if (g[2] - g[0]) * (g[3] - g[1]) <= MAX_AREA_DEG2 else (w, s, e, n)
+    dx, dy = (e - w) * pad, (n - s) * pad
+    return (w - dx, max(-85.0, s - dy), e + dx, min(85.0, n + dy))
+
+
+def search_box(region):
+    """The region grown by PAD on each side: the box of its trend grid when
+    the river crosses it."""
+    return tile_box(region, PAD)
+
+
+def river_cell(region):
+    """The river cell of a region, its ancestor at RIVER_ZOOM: the rivers are
+    picked once per cell."""
+    z, x, y = region
+    up = z - RIVER_ZOOM
+    return (RIVER_ZOOM, x >> up, y >> up)
+
+
+def box_fits_query(bbox, kinds):
+    """lib/overpass-rivers.ts boxFitsQuery: the box's equal-area square
+    degrees within the servers' largest."""
+    w, s, e, n = bbox
+    area = max(0.0, e - w) * max(0.0, n - s) * max(0.05, math.cos((s + n) / 2 * DEG))
+    return area <= MAX_AREA_DEG2["all" if kinds == "all" else "river"]
+
+
+def cell_box(cell, kinds):
+    """The box a cell's waterways are asked for: grown by PAD, less where
+    that passes the servers' largest box (tile-server/rem.mjs remCellBox)."""
+    for pad in (PAD, 0.1):
+        box = tile_box(cell, pad)
+        if box_fits_query(box, kinds):
+            return box
+    return tile_box(cell, 0)
 
 
 # -- the waterways ---------------------------------------------------------------------
@@ -286,6 +323,7 @@ class _Once:
 
 
 WATERWAYS = _Once(64)
+CELLS = _Once(64)
 TRENDS = _Once(CACHE_REGIONS)
 STATS = {"builds": 0, "waterway_queries": 0, "build_ms": 0.0}
 
@@ -371,10 +409,51 @@ def clip_line(line, bbox):
     return [l for l in out if len(l) >= 2 and line_length_m(l) > 0]
 
 
-def merge_waterways(ways, clip=None):
-    """lib/river-rem.ts mergeWaterways: [{name, kind, lines, length_m}], longest first."""
-    groups = OrderedDict()
+def fill_name_gaps(ways):
+    """lib/river-rem.ts fillNameGaps: an unnamed river way that carries a
+    named river on takes its name. Where a river of a name starts (alone at
+    that node) and exactly one unnamed river way ends there (alone), that way
+    is the same river, and so on upstream; likewise downstream from where it
+    ends. A tributary or a distributary meets another way there and is not
+    taken. At most 50 ways each way. A new list when a name was given."""
+    starting, ending = {}, {}
+    for i, w in enumerate(ways):
+        if len(w["coords"]) >= 2:
+            starting.setdefault(_node(w["coords"][0]), []).append(i)
+            ending.setdefault(_node(w["coords"][-1]), []).append(i)
+    given = {}
+
+    def free(i):
+        return not ways[i]["name"] and ways[i].get("kind", "river") == "river" and i not in given
     for w in ways:
+        if not w["name"] or len(w["coords"]) < 2:
+            continue
+        node, steps = _node(w["coords"][0]), 0
+        while steps < 50:
+            steps += 1
+            ins, outs = ending.get(node, []), starting.get(node, [])
+            if len(outs) != 1 or len(ins) != 1 or not free(ins[0]):
+                break
+            given[ins[0]] = w["name"]
+            node = _node(ways[ins[0]]["coords"][0])
+        node, steps = _node(w["coords"][-1]), 0
+        while steps < 50:
+            steps += 1
+            ins, outs = ending.get(node, []), starting.get(node, [])
+            if len(ins) != 1 or len(outs) != 1 or not free(outs[0]):
+                break
+            given[outs[0]] = w["name"]
+            node = _node(ways[outs[0]]["coords"][-1])
+    if not given:
+        return ways
+    return [dict(w, name=given[i]) if i in given else w for i, w in enumerate(ways)]
+
+
+def merge_waterways(ways, clip=None):
+    """lib/river-rem.ts mergeWaterways: [{name, kind, lines, length_m, tags}],
+    longest first; a gap of unnamed ways inside a named river is that river."""
+    groups = OrderedDict()
+    for w in fill_name_gaps(ways):
         groups.setdefault(f"n:{w['name']}" if w["name"] else f"u:{w['id']}", []).append(w)
     rivers = []
     for g in groups.values():
@@ -384,8 +463,37 @@ def merge_waterways(ways, clip=None):
         length = sum(line_length_m(l) for l in lines)
         if length <= 0:
             continue
-        rivers.append({"name": g[0]["name"], "lines": lines, "length_m": length})
+        kind = "river" if any(w.get("kind", "river") == "river" for w in g) else g[0].get("kind", "river")
+        tags = max([1] + [int(w.get("tags", 1) or 1) for w in g])
+        rivers.append({"name": g[0]["name"], "kind": kind, "lines": lines, "length_m": length, "tags": tags})
     return sorted(rivers, key=lambda r: -r["length_m"])
+
+
+def river_score(river):
+    """lib/river-rem.ts riverScore: length in view times the tags of its
+    best-described way (mappers describe a large river far more)."""
+    return river["length_m"] * max(1, river.get("tags", 1))
+
+
+def choose_river_lines(rivers, choice, name=""):
+    """lib/river-rem.ts chooseRiverLines: every waterway (all), the named one,
+    the longest, or the main (highest score); named rivers preferred."""
+    if not rivers:
+        return []
+    if choice == "all":
+        return [l for r in rivers for l in r["lines"]]
+    named = [r for r in rivers if r["name"]]
+    if choice == "named":
+        r = next((r for r in named if r["name"] == name), None)
+        return r["lines"] if r else []
+    pool = named or rivers
+    if choice == "longest":
+        return pool[0]["lines"]
+    best = pool[0]
+    for r in pool[1:]:
+        if river_score(r) > river_score(best):
+            best = r
+    return best["lines"]
 
 
 def decode_lines(text):
@@ -985,8 +1093,8 @@ def blend_by_distance(data, dist, cell_m, amount, max_size=512):
 # -- the settings, the lines, the trend ----------------------------------------------------
 def settings(opts):
     """The mode's settings, normalized (the trend's cache key)."""
-    river = opts.get("river", "all")
-    river = river if river in ("named", "drawn") else "all"
+    river = opts.get("river", "main")
+    river = river if river in ("longest", "all", "named", "drawn") else "main"
     interp = opts.get("interp", "edt")
     interp = interp if interp in ("idw", "nearest") else "edt"
 
@@ -1008,15 +1116,45 @@ def settings(opts):
             ("smooth", str(opts.get("smooth", True)).lower() not in ("false", "0", "no", "off")))
 
 
-def river_lines(region, o, post=None):
+def cell_lines(cell, river, name, kinds, post=None):
+    """The river lines picked in a cell (clipped to its box), once for every
+    region and thread (CELLS): the same river wherever a tile of the cell
+    is drawn. RemBusy when OpenStreetMap does not answer (not kept)."""
+    def make():
+        box = cell_box(cell, kinds)
+        rivers = merge_waterways(fetch_waterways(box, kinds, post), box)
+        return choose_river_lines(rivers, river, name)
+    return CELLS.get((kinds, river, name, cell), make)
+
+
+def region_lines(lines, region):
+    """tile-server/rem.mjs remRegionLines: the cell's lines clipped to the
+    region grown by PAD; when the river does not cross that box, the box
+    grown by the distance to its nearest point plus the pad. (lines, box)."""
     box = search_box(region)
+    clipped = [p for l in lines for p in clip_line(l, box)]
+    if clipped or not lines:
+        return clipped, box
+    x0, x1 = float(merc_x(box[0])), float(merc_x(box[2]))
+    y0, y1 = float(merc_y(box[1])), float(merc_y(box[3]))
+    pts = np.array([p for l in lines for p in l], np.float64)
+    x, y = merc_x(pts[:, 0]), merc_y(pts[:, 1])
+    d = np.hypot(np.maximum(np.maximum(x0 - x, 0), x - x1), np.maximum(np.maximum(y0 - y, 0), y - y1))
+    grow = float(d.min()) + PAD * max(x1 - x0, y1 - y0)
+
+    def lng(v):
+        return v / EARTH_R / DEG
+
+    def lat(v):
+        return (2 * math.atan(math.exp(v / EARTH_R)) - math.pi / 2) / DEG
+    box = (lng(x0 - grow), max(-85.0, lat(y0 - grow)), lng(x1 + grow), min(85.0, lat(y1 + grow)))
+    return [p for l in lines for p in clip_line(l, box)], box
+
+
+def river_lines(region, o, post=None):
     if o["river"] == "drawn":
-        return decode_lines(o["line"]), box
-    rivers = merge_waterways(fetch_waterways(box, o["kinds"], post), box)
-    if o["river"] == "named":
-        r = next((r for r in rivers if r["name"] == o["name"]), None)
-        return (r["lines"] if r else []), box
-    return [l for r in rivers for l in r["lines"]], box
+        return decode_lines(o["line"]), search_box(region)
+    return region_lines(cell_lines(river_cell(region), o["river"], o["name"], o["kinds"], post), region)
 
 
 def _scipy():

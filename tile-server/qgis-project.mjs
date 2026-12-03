@@ -284,11 +284,9 @@ const MODE_PARAMS = {
   rem: /^rem(River|RiverName|Waterways|Line|Spacing|Power|Neighbors|Monotone|Interp|Blend|Grid|Smooth|Show|ElevMin|ElevMax|Min|Max|ColorRamp|InvertColorRamp|Stretch|Gamma|Opacity)$/,
 }
 // Where the service reads a setting more narrowly than the app: the choices
-// it offers and the default it falls back to (rem.mjs remSettings: "main"
-// and "longest" pick one river per area, read as "all"; the GPU's jump
-// flood is the distance transform's labels).
+// it offers and the default it falls back to (rem.mjs remSettings: the GPU's
+// jump flood is the distance transform's labels).
 const SETTING_OVERRIDE = {
-  remRiver: { enum: ["all", "named", "drawn"], default: "all" },
   remInterp: { enum: ["edt", "nearest", "idw"], default: "edt" },
 }
 // Left out: the switches (but the label ones), the hand-drawn ramps (stops
