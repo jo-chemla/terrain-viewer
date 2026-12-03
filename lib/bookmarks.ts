@@ -131,7 +131,9 @@ export function parseBookmarkSearch(search: string): Record<string, unknown> {
   // Saved strings predating the terrain-source URL key rename (see
   // lib/url-keys.ts) still carry sourceA=: both spellings are read.
   migrateLegacyUrlKeys(params)
-  for (const [key, parser] of Object.entries(QUERY_STATE_PARSERS as Record<string, any>)) {
+  // What is read of each nuqs parser: whether it takes repeated keys, and its
+  // server-side parse.
+  for (const [key, parser] of Object.entries(QUERY_STATE_PARSERS as unknown as Record<string, { type?: string; parseServerSide(value: string | string[] | undefined): unknown }>)) {
     const urlKey = urlKeyOf(key)
     const raw = parser.type === "multi" ? params.getAll(urlKey) : (params.get(urlKey) ?? undefined)
     result[key] = parser.parseServerSide(raw)

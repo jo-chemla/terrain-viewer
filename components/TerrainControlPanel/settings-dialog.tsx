@@ -184,11 +184,13 @@ const PRESET_GROUPS = [
 // which becomes a second bar row. Any other table is drawn as a plain table.
 // CHANGELOG.md keeps an ordinary markdown table, which is what GitHub and the
 // docs changelog page show.
-const hastText = (n: any): string => (n?.type === "text" ? n.value : (n?.children ?? []).map(hastText).join(""))
-const hastRows = (table: any): string[][] => {
+/** What this file reads of a hast node (react-markdown's `node` prop). */
+interface HastNode { type?: string; value?: string; tagName?: string; children?: HastNode[] }
+const hastText = (n: HastNode | undefined): string => (n?.type === "text" ? n.value ?? "" : (n?.children ?? []).map(hastText).join(""))
+const hastRows = (table: HastNode | undefined): string[][] => {
   const rows: string[][] = []
-  const walk = (n: any) => {
-    if (n?.tagName === "tr") rows.push((n.children ?? []).filter((c: any) => c.tagName === "th" || c.tagName === "td").map((c: any) => hastText(c).trim()))
+  const walk = (n: HastNode | undefined) => {
+    if (n?.tagName === "tr") rows.push((n.children ?? []).filter((c) => c.tagName === "th" || c.tagName === "td").map((c) => hastText(c).trim()))
     else (n?.children ?? []).forEach(walk)
   }
   walk(table)
@@ -221,7 +223,7 @@ const comparisonRows = (body: string[][]): { label: string; before: number; now:
   return out
 }
 const formatGain = (ratio: number) => (ratio >= 10 ? String(Math.round(ratio)) : ratio.toFixed(1)) + "x"
-const ChangelogTable: React.FC<{ node?: any }> = ({ node }) => {
+const ChangelogTable: React.FC<{ node?: HastNode }> = ({ node }) => {
   const [head, ...body] = hastRows(node)
   if (!head) return null
   const rows = (head.length === 3 || head.length === 4) && body.length > 0 ? comparisonRows(body) : null
@@ -597,7 +599,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
     // bookmarks is not read: it is the trigger to re-measure the stored entry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookmarks])
-  const bookmarkViews = useMemo(() => bookmarks.reduce((n, b) => n + (Array.isArray((b as any).views) ? (b as any).views.length : 1), 0), [bookmarks])
+  const bookmarkViews = useMemo(() => bookmarks.reduce((n, b) => n + ("views" in b && Array.isArray(b.views) ? b.views.length : 1), 0), [bookmarks])
   const handleClearBookmarks = useCallback(() => {
     if (window.confirm(`Delete all ${bookmarks.length} bookmarks from this browser? The featured presets stay.`)) setBookmarks([])
   }, [bookmarks.length, setBookmarks])

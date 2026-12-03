@@ -460,6 +460,9 @@ export async function tellsProtocol(
     })
   }
 
-  const buffer = (vtpbf as any).fromGeojsonVt({ tells: { features: geojsonFeatures } }, { version: 2, extent })
+  // @types/vt-pbf types each layer as a whole geojson-vt index; vt-pbf reads
+  // a tile ({ features }), which is what this is.
+  const layers = { tells: { features: geojsonFeatures } } as unknown as Parameters<typeof vtpbf.fromGeojsonVt>[0]
+  const buffer = vtpbf.fromGeojsonVt(layers, { version: 2, extent })
   return { data: new Uint8Array(buffer) }
 }

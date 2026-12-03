@@ -1,3 +1,4 @@
+import { stateField, type AppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useAtom, useAtomValue } from "jotai"
@@ -25,7 +26,7 @@ type TestState = { status: "testing" } | { status: "ok"; detail: string } | { st
 /** Settings > Tile service: the service's address (also read by Share's
  *  QGIS project) and, with the beta switched on, the tile addresses that
  *  draw the current view, read from the service's /view. */
-export const TileServiceSettings: React.FC<{ state: any }> = ({ state }) => {
+export const TileServiceSettings: React.FC<{ state: AppState }> = ({ state }) => {
   const [tileServerUrl, setTileServerUrl] = useAtom(tileServerUrlAtom)
   const beta = useAtomValue(tileUrlsBetaEnabledAtom)
   return (
@@ -53,7 +54,7 @@ export const TileServiceSettings: React.FC<{ state: any }> = ({ state }) => {
   )
 }
 
-const TileUrlList: React.FC<{ base: string; state: any }> = ({ base, state }) => {
+const TileUrlList: React.FC<{ base: string; state: AppState }> = ({ base, state }) => {
   const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
   const customBasemapSources = useAtomValue(customBasemapSourcesAtom)
   const customVectorSources = useAtomValue(customVectorSourcesAtom)
@@ -124,15 +125,15 @@ const TileUrlList: React.FC<{ base: string; state: any }> = ({ base, state }) =>
       const prefix = split ? `View ${v} ${where}` : where.charAt(0).toUpperCase() + where.slice(1)
       out.push({ kind, source, prefix })
     }
-    for (const v of views) add("terrain", findTerrainSource(state[sourceFieldName(v)] ?? state.sourceA, customTerrainSources), "terrain", v)
+    for (const v of views) add("terrain", findTerrainSource(stateField(state, sourceFieldName(v)) ?? state.sourceA, customTerrainSources), "terrain", v)
     for (const v of views) {
       if (state.showRasterBasemap !== false) {
-        const id = state[viewFieldName(v, "basemapSource", perView)] ?? state.basemapSource
+        const id = stateField(state, viewFieldName(v, "basemapSource", perView)) ?? state.basemapSource
         if (typeof id === "string" && id) add("raster", findRaster(id), "basemap", v)
       }
-      const overlayIds: string[] = (perView && v !== "A" ? state[`overlayBasemapIds${v}`] : state.overlayBasemapIds) ?? []
+      const overlayIds: string[] = (perView && v !== "A" ? stateField(state, `overlayBasemapIds${v}`) : state.overlayBasemapIds) ?? []
       for (const id of overlayIds) add("raster", findRaster(id), "overlay", v)
-      const vectorIds: string[] = (perView && v !== "A" ? state[`vectorOverlayIds${v}`] : state.vectorOverlayIds) ?? []
+      const vectorIds: string[] = (perView && v !== "A" ? stateField(state, `vectorOverlayIds${v}`) : state.vectorOverlayIds) ?? []
       for (const id of vectorIds) add("vector", findVectorSource(id, customVectorSources), "vector overlay", v)
     }
     return out
@@ -155,8 +156,8 @@ const TileUrlList: React.FC<{ base: string; state: any }> = ({ base, state }) =>
           ? { status: "ok", detail: `${res.status}, ${ms} ms${engine ? `, ${engine} engine` : ""}` }
           : { status: "error", detail: `${res.status} ${(await res.text()).slice(0, 160)}` }
         setTests((prev) => ({ ...prev, [r.id]: result }))
-      } catch (e: any) {
-        setTests((prev) => ({ ...prev, [r.id]: { status: "error", detail: e?.name === "TimeoutError" ? "no answer within 60 s" : String(e?.message ?? e) } }))
+      } catch (e) {
+        setTests((prev) => ({ ...prev, [r.id]: { status: "error", detail: e instanceof Error && e.name === "TimeoutError" ? "no answer within 60 s" : e instanceof Error ? e.message : String(e) } }))
       }
     }))
   }, [rows, state?.lat, state?.lng, state?.zoom])

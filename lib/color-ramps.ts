@@ -1,3 +1,4 @@
+import type { ColorRampEntry, RampColors } from "./color-ramp-types"
 import {cpt_city_views} from "./cpt-city/cpt-city-views"
 import {colorRampsCet} from "./cpt-city/cet-colormaps"
 import {colorRampsSdr} from "./cpt-city/sdr-colormaps"
@@ -105,13 +106,13 @@ export const DEFAULT_SHAPE_INDEX_CUSTOM_STOPS: CustomRampStop[] = [
 // file already has — so it flows through computeColorReliefPaint,
 // remapColorRampStops (invert), extractStops, and the ramp-picker's own
 // gradient-swatch preview unchanged, no special-casing needed downstream.
-export function buildCustomRampColors(stops: CustomRampStop[], discrete = false): unknown[] {
+export function buildCustomRampColors(stops: CustomRampStop[], discrete = false): RampColors {
   const sorted = [...stops].sort((a, b) => a.value - b.value)
   // An interpolate expression needs at least 2 (strictly ascending) stops —
   // fall back to the default bands rather than let maplibre's style
   // validator reject a degenerate one-stop (or empty) custom ramp.
   const usable = sorted.length >= 2 ? sorted : DEFAULT_SLOPE_CUSTOM_STOPS
-  const colors: unknown[] = ["interpolate", ["linear"], ["elevation"]]
+  const colors: RampColors = ["interpolate", ["linear"], ["elevation"]]
   if (discrete) {
     // Hard bands: each stop's color holds flat until the next stop's value.
     // color-relief-color only ever evaluates through maplibre's interpolate
@@ -363,7 +364,7 @@ function fixDomain(domain: number[]) {
 // call truly has zero arguments at runtime.
 const scaleOriginalColors = (paletteScale: Scale): string[] => (paletteScale.colors as unknown as () => string[])()
 
-function chromajsScaleToMaplibre(paletteScale: Scale) {
+function chromajsScaleToMaplibre(paletteScale: Scale): RampColors {
   const colors = scaleOriginalColors(paletteScale)
   const domain = paletteScale.domain()
   const domainFixed = fixDomain(domain)
@@ -408,7 +409,7 @@ function extendCptCity(arr: { name: string; content: string }[]) {
   )
 }
 
-function cptToObject(cptArray: ReturnType<typeof extendCptCity>): Record<string, { name: string; colors: unknown[]; continuous: boolean }> {
+function cptToObject(cptArray: ReturnType<typeof extendCptCity>): Record<string, { name: string; colors: RampColors; continuous: boolean }> {
   // Sort: continuous first, then discrete; alphabetically within each group
   const sorted = cptArray.sort((a, b) => {
     // First sort by continuous (true before false)
@@ -1198,7 +1199,8 @@ export const colorRampsClassic = {
   // None
 }
 
-const colorRamps = Object.fromEntries(
+/** Every tab (cpt-city views, classic, CET, SDR), its ramps by id. */
+const colorRamps: Record<string, Record<string, ColorRampEntry>> = Object.fromEntries(
   Object.entries(cpt_city_views).map(
     ([key, value]) => {
       const extended = extendCptCity(value)

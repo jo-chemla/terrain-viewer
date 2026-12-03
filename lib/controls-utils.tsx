@@ -1,3 +1,4 @@
+import type { RampColors } from "@/lib/color-ramp-types"
 import { useCallback } from "react"
 import { embedImageMetadata, attributionOnScreen } from "@/lib/image-metadata"
 import { useAtom } from "jotai"
@@ -128,16 +129,16 @@ export const useSourceConfig = () => {
   return { getTilesUrl, getSourceConfig, getCustomBasemapUrl, getBasemapSourceConfig }
 }
 
-export const getGradientColors = (colors: any[]): string => {
+export const getGradientColors = (colors: RampColors): string => {
   const colorValues: string[] = []
   for (let i = 4; i < colors.length; i += 2) {
-    if (i < colors.length) colorValues.push(colors[i])
+    if (i < colors.length) colorValues.push(String(colors[i]))
   }
   if (colorValues.length < 2) colorValues.push(colorValues[0] || "#000000")
   return colorValues.join(", ")
 }
 
-export const templateLink = (link: string, lat: string, lng: string): string => link.replace("{LAT}", lat).replace("{LNG}", lng)
+export const templateLink = (link: string, lat: string | number, lng: string | number): string => link.replace("{LAT}", String(lat)).replace("{LNG}", String(lng))
 
 export const copyToClipboard = (text: string) => navigator.clipboard.writeText(text)
 

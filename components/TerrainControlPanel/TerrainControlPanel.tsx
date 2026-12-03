@@ -1,3 +1,4 @@
+import type { AppState, AppStateUpdater } from "@/lib/app-state"
 import type React from "react"
 import { useState, useMemo, useCallback, useEffect, useRef  } from "react"
 import { useQueryStates } from "nuqs"
@@ -195,11 +196,11 @@ export const macroGroupOpenAtom = atomWithStorage<MacroGroupOpenState>("macroGro
 })
 
 interface TerrainControlPanelProps {
-  state: any
+  state: AppState
   // Second param mirrors nuqs's own setter signature (the real value always
   // passed in from TerrainViewer.tsx's useQueryStates) — `shallow: false` is
   // how AnimationSection's scrub-complete makes a frame's values shareable.
-  setState: (updates: any, options?: { shallow?: boolean }) => void
+  setState: AppStateUpdater
   getMapBounds: () => Bounds
   mapRef: React.RefObject<MapRef | null>
   /** Every view's map ref (A to H), for what works on all of them: drawing. */
@@ -275,8 +276,8 @@ export function TerrainControlPanel({
   // useQueryStates hooks targeting the same URL keys (they all stay in sync), so
   // this second declaration is just for Home to be able to null them out too.
   const [, setAnimPoseParams] = useQueryStates({
-    animPose1Delta: parseAsSnapshot.withDefault(null as any),
-    animPose2Delta: parseAsSnapshot.withDefault(null as any),
+    animPose1Delta: parseAsSnapshot,
+    animPose2Delta: parseAsSnapshot,
   }, { shallow: true })
 
   // AnimationSection's "complete" mode interpolates numeric leaves of this app state;
@@ -1115,7 +1116,7 @@ export function TerrainControlPanel({
                 after Terrain Analysis, matching Visualization Modes' own list
                 order. */}
             <LightingEffectsOptionsSection state={state} setState={setState} isOpen={sectionOpen.lightingEffects} onOpenChange={toggle("lightingEffects")} />
-            <BackgroundOptionsSection state={state} setState={setState} theme={theme as any} isOpen={sectionOpen.background} onOpenChange={toggle("background")} />
+            <BackgroundOptionsSection state={state} setState={setState} theme={theme} isOpen={sectionOpen.background} onOpenChange={toggle("background")} />
           </>
         )}
         {!historicalMode && !remMode && showDetectors && (

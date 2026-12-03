@@ -358,8 +358,8 @@ function applyNumbers(obj: Record<string, unknown>, nums: Record<string, number>
   const clone = JSON.parse(JSON.stringify(obj)) as Record<string, unknown>
   for (const [path, val] of Object.entries(nums)) {
     const parts = path.split(".")
-    let node: any = clone
-    for (let i = 0; i < parts.length - 1; i++) node = node[parts[i]]
+    let node = clone
+    for (let i = 0; i < parts.length - 1; i++) node = node[parts[i]] as Record<string, unknown>
     node[parts[parts.length - 1]] = val
   }
   return clone
@@ -436,9 +436,15 @@ function applyProgress(
 
 // ─── Canvas resize helpers ────────────────────────────────────────────────────
 
-async function resizeCanvasForExport(map: any, targetW: number, targetH: number, refPose: AppSnapshot) {
+type ExportMap = NonNullable<ReturnType<typeof getMap>>
+/** MapLibre's private synchronous redraw, run after a resize. */
+const forceUpdate = (map: ExportMap) => (map as ExportMap & { _update(): void })._update()
+/** The container's style and the pixel ratio before an export resized them. */
+interface CanvasState { width: string; height: string; position: string; zIndex: string; pixelRatio: number }
+
+async function resizeCanvasForExport(map: ExportMap, targetW: number, targetH: number, refPose: AppSnapshot): Promise<CanvasState> {
   const container = map.getContainer()
-  const prev = {
+  const prev: CanvasState = {
     width: container.style.width, height: container.style.height,
     position: container.style.position, zIndex: container.style.zIndex,
     pixelRatio: map.getPixelRatio(),
@@ -451,7 +457,7 @@ async function resizeCanvasForExport(map: any, targetW: number, targetH: number,
   container.style.height = `${targetH}px`
   map.setPixelRatio(1)
   map.resize()
-  map._update()
+  forceUpdate(map)
   await new Promise(r => requestAnimationFrame(r))
   await new Promise(r => requestAnimationFrame(r))
   applyProgress(0, refPose, refPose, map, undefined, undefined)
@@ -460,7 +466,7 @@ async function resizeCanvasForExport(map: any, targetW: number, targetH: number,
   return prev
 }
 
-async function restoreCanvas(map: any, prev: any) {
+async function restoreCanvas(map: ExportMap, prev: CanvasState) {
   const container = map.getContainer()
   container.style.width = prev.width
   container.style.height = prev.height
@@ -468,13 +474,13 @@ async function restoreCanvas(map: any, prev: any) {
   container.style.zIndex = prev.zIndex
   map.setPixelRatio(prev.pixelRatio)
   map.resize()
-  map._update()
+  forceUpdate(map)
   await new Promise(r => requestAnimationFrame(r))
 }
 
-function reviveMapInteractions(map: any) {
+function reviveMapInteractions(map: ExportMap) {
   map.resize()
-  map._update()
+  forceUpdate(map)
   map.getCanvas().dispatchEvent(new MouseEvent("mousemove", { bubbles: true }))
 }
 
@@ -627,8 +633,8 @@ async function exportVideoMediaRecorder(
       if (i >= totalFrames) { recorder.stop(); return }
       await recordFrame(i, totalFrames)
       for (let f = 0; f < 2 + extraFramesPerStep; f++) await new Promise(r => requestAnimationFrame(r))
-      const track = stream.getVideoTracks()[0] as any
-      track.requestFrame?.()
+      const track = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined
+      track?.requestFrame?.()
       onProgress((i + 1) / totalFrames, `Exporting via ${selected.name}`)
       i++
       requestAnimationFrame(next)
@@ -666,10 +672,10 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
     animSmoothCamera: parseAsBoolean.withDefault(false),
     animPlaying:      parseAsBoolean.withDefault(false),
     animPlaying360:   parseAsBoolean.withDefault(false),
-    animPose1Delta:   parseAsSnapshot.withDefault(null as any),
+    animPose1Delta:   parseAsSnapshot,
     // Stored as a delta from pose1 (see subtractSnapshots/addSnapshots below), not an
     // absolute snapshot — deltas tend to be small so there's nothing extra to compress.
-    animPose2Delta:   parseAsSnapshot.withDefault(null as any),
+    animPose2Delta:   parseAsSnapshot,
   }, { shallow: true })
 
   const {
@@ -700,7 +706,7 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
     // Re-deriving pose1 keeps the existing pose2 delta, which shifts pose2's
     // absolute position along with it — that's the inherent trade-off of
     // storing pose2 relative to pose1.
-    setAnimParams({ animPose1Delta: v as any })
+    setAnimParams({ animPose1Delta: v })
   }
   // pose1 must exist first — pose2 is only meaningful as a delta from it.
   const setPose2 = (v: AppSnapshot | null) => {
@@ -725,8 +731,8 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
       },
     }
     setAnimParams({
-      ...(missingKeys.length > 0 ? { animPose1Delta: pose1Backfilled as any } : {}),
-      animPose2Delta: subtractSnapshots(v, pose1Backfilled) as any,
+      ...(missingKeys.length > 0 ? { animPose1Delta: pose1Backfilled } : {}),
+      animPose2Delta: subtractSnapshots(v, pose1Backfilled),
     })
   }
 
@@ -1008,7 +1014,8 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
       applyProgress(frameIndex / totalFrames, p1, p2, map, appRef.current, cbRef.current, true)
     }
 
-    let prev
+    // Undefined when the resize itself failed: nothing to restore then.
+    let prev: CanvasState | undefined
     try {
       prev = await resizeCanvasForExport(map, targetW, targetH, p1)
 
@@ -1044,7 +1051,7 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
       console.error("Video export failed:", error)
       alert(`Export failed: ${error instanceof Error ? error.message : "Unknown error"}`)
     } finally {
-      await restoreCanvas(map, prev)
+      if (prev) await restoreCanvas(map, prev)
       reviveMapInteractions(map)
       applyProgress(0, p1, p2, map, appRef.current, cbRef.current, false)
       setProgress(0); setExporting(false)

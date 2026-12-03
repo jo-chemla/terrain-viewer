@@ -6,14 +6,18 @@ import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { registerLocalFileAtom, resolveLocalFileUrl, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
-import { sourcesEditModeAtom, viewportCenterAtom, customBasemapSourcesAtom } from "@/lib/settings-atoms"
+import { sourcesEditModeAtom, viewportCenterAtom, customBasemapSourcesAtom, type CustomBasemapSource, type CustomTerrainSource } from "@/lib/settings-atoms"
 import { sourceGsd, gsdLabel } from "@/lib/gsd"
 import { Tip } from "@/components/ui/tooltip"
 
 const providerName = (p?: string) => (p === "qms" ? "NextGIS QMS" : p === "eli" ? "OSM Editor Layer Index" : p === "allmaps" ? "Allmaps" : p || null)
 
 export const CustomSourceDetails: React.FC<{
-  source: any; handleFitToBounds: any; handleEditSource: any; handleDeleteCustomSource: any
+  // Method syntax: each list passes its own handlers (terrain or basemap).
+  source: CustomBasemapSource | CustomTerrainSource
+  handleFitToBounds(source: CustomBasemapSource | CustomTerrainSource, force?: boolean): void
+  handleEditSource(id: string): void
+  handleDeleteCustomSource(id: string): void
   /** Rendered right after the name, before the fit / edit / delete buttons. */
   extraActions?: React.ReactNode
   /** Rendered last, right-most (an overlay's opacity pill). */
@@ -65,7 +69,7 @@ export const CustomSourceDetails: React.FC<{
   // A difference source holds its two operands by id, and deleting one leaves
   // the difference behind pointing at nothing: it selects, renders nothing,
   // and gives no hint why. Name the missing side and disable the row instead.
-  const missingOperands = source.type === "dem-diff" && liveSourceIds
+  const missingOperands = source.type === "dem-diff" && "diffMinuendId" in source && liveSourceIds
     ? ([source.diffMinuendId, source.diffSubtrahendId] as (string | undefined)[])
         .filter((id): id is string => !!id && !liveSourceIds.has(id))
     : []
@@ -201,8 +205,8 @@ export const CustomSourceDetails: React.FC<{
           <div className="space-y-0.5">
             <p className="font-medium">{source.name}</p>
             {gsd && <p className="text-muted-foreground"><span className="font-medium text-foreground/80">GSD:</span> {gsd.estimated ? "about " : ""}{gsdLabel(gsd.m)}/px{gsd.zoom !== undefined ? ` (zoom ${gsd.zoom})` : ""}</p>}
-            <p className="text-muted-foreground"><span className="font-medium text-foreground/80">Type:</span> {source.type}{source.role === "overlay" ? ", overlay" : ""}</p>
-            {providerName(source.provider) && <p className="text-muted-foreground"><span className="font-medium text-foreground/80">Source:</span> {providerName(source.provider)}</p>}
+            <p className="text-muted-foreground"><span className="font-medium text-foreground/80">Type:</span> {source.type}{"role" in source && source.role === "overlay" ? ", overlay" : ""}</p>
+            {"provider" in source && providerName(source.provider) && <p className="text-muted-foreground"><span className="font-medium text-foreground/80">Source:</span> {providerName(source.provider)}</p>}
             {source.attribution && <p className="text-muted-foreground"><span className="font-medium text-foreground/80">Attribution:</span> {source.attribution}</p>}
             {source.doi && <p className="text-muted-foreground break-all"><span className="font-medium text-foreground/80">Cite:</span> doi:{source.doi}</p>}
             {source.description && <p className="text-muted-foreground line-clamp-4"><span className="font-medium text-foreground/80">Description:</span> {source.description}</p>}

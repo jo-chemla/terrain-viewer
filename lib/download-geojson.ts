@@ -32,7 +32,7 @@ export function downloadGeoJSONByLayer(
   const fallbackLayerId = layers[0]?.id
   const byLayerId = new Map<string, GeoJSON.Feature[]>()
   for (const f of features) {
-    const layerId = (f.properties as any)?.layerId ?? fallbackLayerId
+    const layerId = f.properties?.layerId ?? fallbackLayerId
     const bucket = byLayerId.get(layerId) ?? []
     bucket.push(f)
     byLayerId.set(layerId, bucket)

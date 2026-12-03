@@ -900,7 +900,7 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
                             try {
                                 const f = newDraw.getSnapshotFeature(id) as GeoJSONFeature | undefined
                                 if (!f || f.properties?.layerId != null || GUIDANCE_KEYS.some((k) => f.properties?.[k])) continue
-                                newDraw.updateFeatureProperties(id as any, { layerId: activeLayerIdRef.current })
+                                newDraw.updateFeatureProperties(id, { layerId: activeLayerIdRef.current })
                             } catch (e) { console.error('[TerraDraw] failed to tag feature with layer:', id, e) }
                         }
                     }, 0)

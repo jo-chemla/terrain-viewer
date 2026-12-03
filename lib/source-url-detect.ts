@@ -174,7 +174,7 @@ export async function detectByFetching(raw: string, target: DetectTarget, signal
   const url = normalizeSourceUrl(raw)
   if (!/^https?:\/\//i.test(url)) return null
   const timeout = AbortSignal.timeout(6000)
-  const sig = signal && "any" in AbortSignal ? (AbortSignal as any).any([signal, timeout]) : timeout
+  const sig = signal && "any" in AbortSignal ? AbortSignal.any([signal, timeout]) : timeout
   // A David Rumsey detail page: Allmaps keys the annotation by the IIIF
   // image's URL (the first 16 hex digits of its SHA-1), so the map's page is
   // enough to ask whether it was georeferenced.
@@ -217,7 +217,8 @@ export async function detectByFetching(raw: string, target: DetectTarget, signal
     ? { type: "wmts-picker", url, label: "WMTS capabilities", note: "Its layers are listed below: pick one." }
     : { type: "terrarium", url, label: "WMTS capabilities", note: "A WMTS serves pictures: add it with Add Basemap to list its layers. For an encoded elevation layer, give the tile template with {z}/{x}/{y}." }
   if (/<VRTDataset/i.test(head) && target === "terrain") return { type: "vrt", url, label: "GDAL VRT mosaic" }
-  let json: any = null
+  // The fields of a JSON answer that tell what it is.
+  let json: { stac_version?: string; type?: string; tilejson?: string; tiles?: unknown; motivation?: string; "@context"?: unknown; mosaicjson?: string } | null = null
   try { json = JSON.parse(text) } catch { /* not JSON */ }
   if (json) {
     if (json.stac_version) return { type: "stac", url, label: `STAC ${json.type ?? "document"}`, note: "Opened as a custom catalog in the STAC search." }

@@ -13,3 +13,7 @@ export type SetAppState = (updates: Partial<AppState>) => void
 export function stateField<T = unknown>(state: AppState, key: string): T | undefined {
   return (state as unknown as Record<string, T | undefined>)[key]
 }
+
+/** TerrainViewer's setState in full: a patch or a function of the current
+ *  state, and nuqs's options (`shallow: false` makes a frame shareable). */
+export type AppStateUpdater = (updates: Partial<AppState> | ((prev: AppState) => Partial<AppState>), options?: { shallow?: boolean }) => void

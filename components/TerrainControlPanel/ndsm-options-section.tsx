@@ -39,7 +39,7 @@ function rampDomain(id: string): { min: number; max: number } {
 
 /** The first view that draws the mode: its terrain is the one named in the
  *  formula line and sampled by the offset measurement. */
-function firstNdsmView(state: Record<string, any>): string {
+function firstNdsmView(state: AppState): string {
   if (!state.splitStyle || state.splitStyle === "off" || state.vizSync !== false) return "A"
   const v = parseVizViews(state.vizViews || "")
   return activeViews(effectiveGridLayout(state)).find((side) => viewDrawsMode(v, "showNdsm", side) && viewDrawsMode(v, "showReliefVisualization", side)) ?? "A"

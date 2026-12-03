@@ -84,9 +84,9 @@ export const SunShadowCalculatorSection: React.FC<{
   const point = picks.base
   const tipPoint = picks.tip
   const setPoint = useCallback((v: PickedPoint | null | ((p: PickedPoint | null) => PickedPoint | null)) =>
-    setPicks((prev) => ({ ...prev, base: typeof v === "function" ? (v as any)(prev.base) : v })), [setPicks])
+    setPicks((prev) => ({ ...prev, base: typeof v === "function" ? v(prev.base) : v })), [setPicks])
   const setTipPoint = useCallback((v: PickedPoint | null | ((p: PickedPoint | null) => PickedPoint | null)) =>
-    setPicks((prev) => ({ ...prev, tip: typeof v === "function" ? (v as any)(prev.tip) : v })), [setPicks])
+    setPicks((prev) => ({ ...prev, tip: typeof v === "function" ? v(prev.tip) : v })), [setPicks])
   const [height, setHeight] = useAtom(sunShadowHeightAtom)
   const [lineColor, setLineColor] = useState(DEFAULT_LINE_COLOR)
   const [lineWidth, setLineWidth] = useState(DEFAULT_LINE_WIDTH)
@@ -308,7 +308,7 @@ export const SunShadowCalculatorSection: React.FC<{
       map.setLayoutProperty(LYR, "visibility", coordinates ? "visible" : "none")
       if (!coordinates) continue
       const data = { type: "Feature" as const, geometry: { type: "LineString" as const, coordinates }, properties: {} }
-      ;(map.getSource(SRC) as maplibregl.GeoJSONSource).setData(data as any)
+      ;(map.getSource(SRC) as maplibregl.GeoJSONSource).setData(data)
     }
   }, [mode, point, tipPoint, shadowLength, azimuthDeg, maps, isActive, layerNonce])
 

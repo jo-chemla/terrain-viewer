@@ -10,6 +10,7 @@
 //
 // Unlike the two tile libraries, this list belongs to no sidebar section: it
 // reads and writes atoms only, so the host renders it directly.
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo, useState } from "react"
 import { useAtom, useAtomValue } from "jotai"
@@ -43,7 +44,7 @@ export function zoomToVectorSource(map: MapRef | null | undefined, entry: Vector
 /** The URL field of a view's vector overlays. */
 export const vectorOverlayField = (side: ViewId) => (side === "A" ? "vectorOverlayIds" : `vectorOverlayIds${side}`)
 
-export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | null>; terrainTab?: boolean; state?: any; setState?: (updates: any) => void }> = ({ mapRef, terrainTab = true, state, setState }) => {
+export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | null>; terrainTab?: boolean; state?: AppState; setState?: SetAppState }> = ({ mapRef, terrainTab = true, state, setState }) => {
   const [listed, setListed] = useAtom(vectorLibraryIdsAtom)
   const activeView = useAtomValue(activeViewAtom)
   const [query, setQuery] = useAtom(libraryQueryAtom)
@@ -53,7 +54,7 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
   const present = useMemo(() => new Set(listed), [listed])
   const matches = useMemo(() => searchLibrary(VECTOR_LIBRARY, vectorSearchText, q), [q])
   const groups = useMemo(() => vectorLibraryGroups(matches), [matches])
-  const idsOf = (side: ViewId): string[] => state?.[vectorOverlayField(side)] || []
+  const idsOf = (side: ViewId): string[] => (state && stateField<string[]>(state, vectorOverlayField(side))) || []
   // One row added: listed and switched on in the current view. A whole group
   // (the header's plus) is only listed: land cover over buildings over
   // heritage at once is nobody's intent.

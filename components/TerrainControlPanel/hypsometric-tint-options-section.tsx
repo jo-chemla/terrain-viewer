@@ -1,3 +1,4 @@
+import type { ColorRampEntry } from "@/lib/color-ramp-types"
 import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo, useCallback, useRef, useContext } from "react"
@@ -51,7 +52,7 @@ export const HypsometricTintOptionsSection: React.FC<{
   // in separate renders, so a click on Topo could be read back as Top Qgs.
   // colorRampTab wins whenever it holds the ramp (or the ramp is custom);
   // a link with a ramp and no tab opens on the first tab that holds it.
-  const tabHolds = (c: string) => !!(colorRamps as any)[c]?.[state.colorRamp]
+  const tabHolds = (c: string) => !!colorRamps[c]?.[state.colorRamp]
   const stateTab: string = state.colorRampTab ?? ""
   const stateIsTab = (RAMP_TAB_CATEGORIES as readonly string[]).includes(stateTab)
   const colorRampType: string = stateIsTab && (tabHolds(stateTab) || state.colorRamp === "custom")
@@ -116,7 +117,7 @@ export const HypsometricTintOptionsSection: React.FC<{
     })
   }, [state.colorRamp, setState])
 
-  function filterColorRamps(colorRamps_: any, colorRampType_: string, licenseFilter_: string): Record<string, any> {
+  function filterColorRamps(colorRamps_: Record<string, Record<string, ColorRampEntry>>, colorRampType_: string, licenseFilter_: string): Record<string, ColorRampEntry> {
     const ramps = colorRamps_[colorRampType_] || {}
     // classic is hand-curated by this app rather than pulled from an external archive, so it
     // doesn't carry per-ramp license/distribute metadata — skip the license filter for it.
@@ -127,19 +128,19 @@ export const HypsometricTintOptionsSection: React.FC<{
       return ramps
     }
 
-    const filteredEntries = rampsArray.filter((ramp: any) => {
+    const filteredEntries = rampsArray.filter((ramp) => {
       if (licenseFilter_ === 'open-license-only') {
-        return ['gpl', 'gplv2', 'gpl3', 'cc3', 'cc4', 'ccnc'].includes(ramp.license)
+        return ['gpl', 'gplv2', 'gpl3', 'cc3', 'cc4', 'ccnc'].includes(ramp.license ?? '')
       } else if (licenseFilter_ === 'distribute-ok') {
         return ramp.distribute === 'yes'
       } else if (licenseFilter_ === 'open-distribute') {
-        return ['gpl', 'gplv2', 'gpl3', 'cc3', 'cc4', 'ccnc'].includes(ramp.license) || ramp.distribute === 'yes'
+        return ['gpl', 'gplv2', 'gpl3', 'cc3', 'cc4', 'ccnc'].includes(ramp.license ?? '') || ramp.distribute === 'yes'
       }
       return true
     })
 
     return Object.fromEntries(
-      filteredEntries.map((ramp: any, index: number) => [
+      filteredEntries.map((ramp, index) => [
         Object.keys(ramps).find(key => ramps[key] === ramp) || `ramp-${index}`,
         ramp
       ])
@@ -554,7 +555,7 @@ export const HypsometricTintOptionsSection: React.FC<{
               onValueChange={(value) => { if (value) setState({ colorRamp: value, ...(value === "custom" ? {} : { colorRampTab: colorRampType }) }) }}
               items={[
                 { value: "custom", label: "-- Custom Colorramp Stops --" },
-                ...Object.entries(filteredColorRamps).map(([key, ramp]: [string, any]) => ({
+                ...Object.entries(filteredColorRamps).map(([key, ramp]) => ({
                   value: key,
                   label: `${!ramp.continuous ? ' (D) ' : ' (C) '}${ramp.name}`,
                 })),
@@ -577,7 +578,7 @@ export const HypsometricTintOptionsSection: React.FC<{
                         </div>
                       )
                     }
-                    const ramp = (filteredColorRamps as any)[v]
+                    const ramp = filteredColorRamps[v]
                     if (!ramp) return v
                     return (
                       <div className="flex items-center gap-2 min-w-0">
@@ -607,7 +608,7 @@ export const HypsometricTintOptionsSection: React.FC<{
                     <span className="truncate">-- Custom Colorramp Stops --</span>
                   </div>
                 </SelectItem>
-                {Object.entries(filteredColorRamps).map(([key, ramp]: [string, any]) => (
+                {Object.entries(filteredColorRamps).map(([key, ramp]) => (
                   <SelectItem key={key} value={key}>
                     <div className="flex items-center gap-2 min-w-0">
                       <div

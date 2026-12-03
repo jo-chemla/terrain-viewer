@@ -10,6 +10,8 @@
 // found, what the last computation used) come from lib/river-rem-atoms.ts,
 // written by the engine in components/RiverRem/RiverRemLayers.tsx.
 
+import type { RampColors } from "@/lib/color-ramp-types"
+import { type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo, useRef } from "react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
@@ -35,9 +37,9 @@ import { Tip } from "@/components/ui/tooltip"
 const km = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`)
 const INPUT_CLASS = "h-6 py-1 px-1 w-14 text-xs text-right bg-transparent border rounded"
 
-const RIVER_DEFAULTS = { remRiver: "main", remWaterways: "river", remRiverName: "", remSpacing: 0 }
-const DETREND_DEFAULTS = { remInterp: "edt", remBlend: 0.5, remGrid: 0, remPower: 1, remNeighbors: 0, remMonotone: "min", remSmooth: true }
-const DISPLAY_DEFAULTS = {
+const RIVER_DEFAULTS: Partial<AppState> = { remRiver: "main", remWaterways: "river", remRiverName: "", remSpacing: 0 }
+const DETREND_DEFAULTS: Partial<AppState> = { remInterp: "edt", remBlend: 0.5, remGrid: 0, remPower: 1, remNeighbors: 0, remMonotone: "min", remSmooth: true }
+const DISPLAY_DEFAULTS: Partial<AppState> = {
   remShow: "rem", remMin: 0, remMax: 10, remElevAuto: true, remColorRamp: "rem-mako", remInvertColorRamp: false, remStretch: "log", remGamma: 0.5, remOpacity: 1,
   remContours: false, remContourInterval: 1, remDetail: -1, remShowLine: true, remLineAuto: true,
 }
@@ -55,7 +57,7 @@ const CENTERLINE_OPTIONS = [
 // The detrending methods, the default first and the scan (the reference,
 // whose cost is cells x heights) last. What each one is goes under the
 // toggle; the hover titles say what it costs.
-const METHOD_OPTIONS = [
+const METHOD_OPTIONS: { value: AppState["remInterp"]; label: string; tooltip: string }[] = [
   { value: "edt", label: "EDT", tooltip: "Euclidean distance transform: the level at the nearest place on the centerline, at the screen's resolution, on the CPU. The default" },
   { value: "jfa", label: "JFA", tooltip: "Jump flood: the same nearest place found on the GPU (WebGL2). Falls back to EDT where the GPU cannot" },
   { value: "idw", label: "IDW", tooltip: "Inverse-distance weighting of the nearest river heights, RiverREM's and Dan Coe's method, on 256 cells" },
@@ -82,8 +84,8 @@ const DETAIL_OPTIONS = [
 ]
 
 // The REM ramps first, then every other single-registry ramp.
-const REM_RAMPS: Record<string, { name: string; colors: any[] }> = (() => {
-  const all = colorRampsClassic as Record<string, { name: string; colors: any[] }>
+const REM_RAMPS: Record<string, { name: string; colors: RampColors }> = (() => {
+  const all = colorRampsClassic as Record<string, { name: string; colors: RampColors }>
   const first = ["rem-mako", "rem-blues", "rem-magma", "rem-glacier", "rem-lavender", "rem-copper"]
   return Object.fromEntries([...first.map((k) => [k, all[k]] as const), ...Object.entries(all).filter(([k]) => !first.includes(k))])
 })()
@@ -94,13 +96,13 @@ const ResetButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   </Button></Tip>
 )
 
-const Swatch: React.FC<{ colors: any[] }> = ({ colors }) => (
+const Swatch: React.FC<{ colors: RampColors }> = ({ colors }) => (
   <div className="w-12 h-4 shrink-0 rounded-sm" style={{ background: `linear-gradient(to right, ${getGradientColors(colors)})` }} />
 )
 
 // ─── River Centerline ──────────────────────────────────────────────────────────────────
 
-const RiverPanel: React.FC<{ state: any; setState: (updates: any) => void; draw: TerraDraw | null }> = ({ state, setState, draw }) => {
+const RiverPanel: React.FC<{ state: AppState; setState: SetAppState; draw: TerraDraw | null }> = ({ state, setState, draw }) => {
   const status = useAtomValue(riverRemStatusAtom)
   const rivers = useAtomValue(riverRemRiversAtom)
   const info = useAtomValue(riverRemInfoAtom)
@@ -285,10 +287,10 @@ const RiverPanel: React.FC<{ state: any; setState: (updates: any) => void; draw:
 
 // ─── Detrending ─────────────────────────────────────────────────────────────
 
-const DetrendingPanel: React.FC<{ state: any; setState: (updates: any) => void }> = ({ state, setState }) => {
+const DetrendingPanel: React.FC<{ state: AppState; setState: SetAppState }> = ({ state, setState }) => {
   const info = useAtomValue(riverRemInfoAtom)
   const auto = !(state.remNeighbors > 0)
-  const method: string = METHOD_NOTES[state.remInterp] ? state.remInterp : "edt"
+  const method: AppState["remInterp"] = METHOD_NOTES[state.remInterp] ? state.remInterp : "edt"
   const idw = method === "idw"
   const transform = method === "edt" || method === "jfa"
   const blend = Math.min(1, Math.max(0, state.remBlend ?? 0.5))
@@ -384,7 +386,7 @@ const DetrendingPanel: React.FC<{ state: any; setState: (updates: any) => void }
 
 // ─── REM Symbology ────────────────────────────────────────────────────────────────
 
-const DisplayPanel: React.FC<{ state: any; setState: (updates: any) => void }> = ({ state, setState }) => {
+const DisplayPanel: React.FC<{ state: AppState; setState: SetAppState }> = ({ state, setState }) => {
   const rampKey = REM_RAMPS[state.remColorRamp] ? state.remColorRamp : "rem-mako"
   const rampItems = useMemo(() => Object.entries(REM_RAMPS).map(([value, ramp]) => ({ value, label: ramp.name })), [])
   const min = state.remMin ?? 0, max = state.remMax ?? 10
@@ -567,7 +569,7 @@ const DisplayPanel: React.FC<{ state: any; setState: (updates: any) => void }> =
 
 // ─── The group ──────────────────────────────────────────────────────────────
 
-export const RiverRemSections: React.FC<{ state: any; setState: (updates: any) => void; draw: TerraDraw | null }> = ({ state, setState, draw }) => {
+export const RiverRemSections: React.FC<{ state: AppState; setState: SetAppState; draw: TerraDraw | null }> = ({ state, setState, draw }) => {
   const [open, setOpen] = useAtom(riverRemSectionsOpenAtom)
   const toggle = (key: RiverRemSectionKey) => (value: boolean) => setOpen((prev) => ({ ...prev, [key]: value }))
   return (

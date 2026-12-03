@@ -1,4 +1,4 @@
-import type { AppState, SetAppState } from "@/lib/app-state"
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useCallback, useRef, useEffect } from "react"
 import { useViewMaps } from "@/lib/use-view-maps"
@@ -215,7 +215,7 @@ export const ElevationPickerSection: React.FC<{
   const [titilerEndpoint] = useAtom(titilerEndpointAtom)
   // One upstream per view (a fixed number of hooks): a point is sampled from
   // the terrain source of the view it was clicked on.
-  const sourceOfView = (st: any, v: ViewId) => st[sourceFieldName(v)] ?? st.sourceA
+  const sourceOfView = (st: AppState, v: ViewId) => stateField<string>(st, sourceFieldName(v)) ?? st.sourceA
   const upstreamArgs = [customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint] as const
   const clientUpstreams: Record<ViewId, ReturnType<typeof useClientDemUpstream>> = {
     A: useClientDemUpstream(sourceOfView(state, "A"), ...upstreamArgs),
@@ -580,7 +580,7 @@ export const ElevationPickerSection: React.FC<{
     // Elevation-colored gradient stops (line-progress ≈ i/(N−1) for the evenly
     // spaced samples), carrying the last valid color across any no-data gaps.
     const elevs = samples.map((s) => s.elevation).filter((e): e is number => e !== null)
-    let gradient: any
+    let gradient: maplibregl.ExpressionSpecification | undefined
     if (elevs.length >= 2) {
       const minE = Math.min(...elevs)
       const span = Math.max(...elevs) - minE || 1
@@ -593,7 +593,7 @@ export const ElevationPickerSection: React.FC<{
         lastColor = color
         stops.push(i / (samples.length - 1), color)
       }
-      if (stops.length >= 4) gradient = ["interpolate", ["linear"], ["line-progress"], ...stops]
+      if (stops.length >= 4) gradient = ["interpolate", ["linear"], ["line-progress"], ...stops] as maplibregl.ExpressionSpecification
     }
     if (!gradient) gradient = ["interpolate", ["linear"], ["line-progress"], 0, MARKER_COLORS[0], 1, MARKER_COLORS[1]]
 
@@ -612,8 +612,8 @@ export const ElevationPickerSection: React.FC<{
       // `idle` is the event that always arrives once rendering catches up.
       if (!map.isStyleLoaded()) { map.once("idle", redraw); return }
       const existing = map.getSource(SRC) as maplibregl.GeoJSONSource | undefined
-      if (existing) existing.setData(data as any)
-      else map.addSource(SRC, { type: "geojson", lineMetrics: true, data: data as any })
+      if (existing) existing.setData(data)
+      else map.addSource(SRC, { type: "geojson", lineMetrics: true, data })
       if (!map.getLayer(LYR)) {
         map.addLayer({
           id: LYR,

@@ -26,7 +26,7 @@ export interface TileUrlRow {
   note: string
 }
 
-type SourceLike = { id?: string; type?: string; url?: string; scheme?: string; apiKey?: string; domainLocked?: boolean }
+export type SourceLike = { id?: string; type?: string; url?: string; scheme?: string; apiKey?: string; domainLocked?: boolean }
 
 export type TileUrlRef =
   | { kind: "raster" | "terrain" | "vector"; source: SourceLike }

@@ -2,7 +2,7 @@ import { gsdFromGcps } from "./allmaps-gsd"
 import { derivedManifestUrl, iiifThumbUrl } from "./iiif-date"
 import { atom } from "jotai"
 import { createParser } from "nuqs"
-import type { FeatureCollection, Feature, Polygon } from "geojson"
+import type { FeatureCollection, Feature, Polygon, Position } from "geojson"
 import customSources from "./custom-sources.json"
 import type { CustomTerrainSource, CustomBasemapSource } from "./settings-atoms"
 import { loadEliCoverageFeatures } from "./eli-geometry"
@@ -128,11 +128,24 @@ export interface AllmapsLike { id: string; label: string; detail: string; annota
 const allmapsMetaCache = new Map<string, AllmapsLike>()
 export function allmapsMeta(id: string): AllmapsLike | undefined { return allmapsMetaCache.get(id) }
 const RUMSEY_IIIF_RE = /davidrumsey\.com\/luna\/servlet\/iiif\/([^/]+)/
-function allmapsLikeOf(p: Record<string, any>): AllmapsLike {
+/** A IIIF resource reference: a canvas, a manifest, what it is part of. */
+interface IiifRef { id?: string; type?: string; label?: unknown; partOf?: IiifRef[] }
+/** What is read of an Allmaps map record (maps.geojson properties): untrusted
+ *  JSON, every field optional. */
+interface AllmapsMapRecord {
+  id?: unknown; gcps?: unknown; modified?: unknown; created?: unknown
+  _allmaps?: { scale?: unknown; area?: unknown }
+  resource?: { id?: string; provider?: { label?: unknown }[]; partOf?: IiifRef[] }
+}
+/** A IIIF label (a language map, or a plain string): its first value. */
+const firstLabel = (l: unknown): string | undefined => (l && typeof l === "object" ? (Object.values(l as Record<string, string[]>)[0] ?? [])[0] : typeof l === "string" ? l : undefined)
+/** Coordinates at any depth (a ring, a polygon, a multipolygon). */
+type NestedPositions = Position | NestedPositions[]
+function allmapsLikeOf(p: AllmapsMapRecord): AllmapsLike {
   const id = String(p.id ?? "").split("/").pop() ?? ""
   // Metres per pixel from the control points; the API's _allmaps.scale
   // (pixels per metre) when they are not in the record.
-  const gsd = Array.isArray(p.gcps) && p.gcps.length >= 2 ? gsdFromGcps(p.gcps) : (Number(p._allmaps?.scale) > 0 ? 1 / Number(p._allmaps.scale) : undefined)
+  const gsd = Array.isArray(p.gcps) && p.gcps.length >= 2 ? gsdFromGcps(p.gcps) : (Number(p._allmaps?.scale) > 0 ? 1 / Number(p._allmaps?.scale) : undefined)
   const provider = p.resource?.provider?.[0]
   const providerLabel: string | undefined = provider?.label ? (Object.values(provider.label as Record<string, string[]>)[0] ?? [])[0] : undefined
   const resourceId: string = p.resource?.id ?? ""
@@ -150,9 +163,8 @@ function allmapsLikeOf(p: Record<string, any>): AllmapsLike {
   const rumsey = resourceId.match(RUMSEY_IIIF_RE)
   const pageUrl = rumsey ? `https://www.davidrumsey.com/luna/servlet/detail/${rumsey[1]}` : `https://viewer.allmaps.org/?url=${encodeURIComponent(annotationUrl)}`
   // The canvas and the manifest the image belongs to: a title, and where a date may be.
-  const firstLabel = (l: any): string | undefined => (l && typeof l === "object" ? (Object.values(l as Record<string, string[]>)[0] ?? [])[0] : typeof l === "string" ? l : undefined)
   const canvas = p.resource?.partOf?.[0]
-  const manifestEntry = canvas?.type === "Manifest" ? canvas : canvas?.partOf?.find?.((x: any) => x?.type === "Manifest")
+  const manifestEntry = canvas?.type === "Manifest" ? canvas : canvas?.partOf?.find?.((x) => x?.type === "Manifest")
   const title = firstLabel(canvas?.label) ?? firstLabel(manifestEntry?.label)
   // Not linked in the record (David Rumsey's maps, some Gallica and
   // CONTENTdm ones): derived from the image address when the archive's
@@ -186,11 +198,11 @@ export async function loadAllmapsCoverage(leafId: string, bounds: { getWest(): n
   const fc = (await res.json()) as FeatureCollection
   const features: Feature[] = []
   for (const f of fc.features) {
-    const meta = allmapsLikeOf((f.properties ?? {}) as Record<string, any>)
+    const meta = allmapsLikeOf(f.properties ?? {})
     if (!meta.id || !f.geometry) continue
     const pts: [number, number][] = []
-    const walk = (c: any) => { if (typeof c[0] === "number") pts.push(c as [number, number]); else c.forEach(walk) }
-    walk((f.geometry as any).coordinates)
+    const walk = (c: NestedPositions) => { if (typeof c[0] === "number") pts.push(c as [number, number]); else (c as NestedPositions[]).forEach(walk) }
+    if ("coordinates" in f.geometry) walk(f.geometry.coordinates)
     if (pts.length) meta.bounds = [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))]
     allmapsMetaCache.set(meta.id, meta)
     features.push({ type: "Feature", geometry: f.geometry, properties: {

@@ -4,7 +4,8 @@ import "geogrid-maplibre-gl/dist/geogrid.css"
 
 import { useEffect, useRef, useCallback } from "react"
 import { useMap } from "react-map-gl/maplibre"
-import { GeoGrid } from "geogrid-maplibre-gl"
+import { GeoGrid, type GeoGridOptions, type GridStyle, type LabelStyle } from "geogrid-maplibre-gl"
+import type { Map as MaplibreMap } from "maplibre-gl"
 
 import { niceGraticuleDensity } from "@/lib/graticule-density"
 export { niceGraticuleDensity }
@@ -31,7 +32,7 @@ const PARALLELS_SOURCE = `${PLUGIN_PREFIX}_parallers_source`
 const MERIDIANS_SOURCE = `${PLUGIN_PREFIX}_meridians_source`
 const LABELS_CLASS = PLUGIN_PREFIX
 
-function hardRemove(map: any) {
+function hardRemove(map: MaplibreMap) {
     for (const id of [PARALLELS_LAYER, MERIDIANS_LAYER]) {
         try { if (map.getLayer(id)) map.removeLayer(id) } catch { /* ignore */ }
     }
@@ -84,20 +85,19 @@ export function GraticuleLayer({
         labelFontFamily, beforeLayerId,
     }
 
-    const buildOptions = (map: any) => {
+    const buildOptions = (map: MaplibreMap): GeoGridOptions => {
         const p = propsRef.current
-        const gridStyle: any = { color: p.graticuleColor, width: p.graticuleWidth }
+        const gridStyle: GridStyle = { color: p.graticuleColor, width: p.graticuleWidth }
         if (p.dasharray?.length) gridStyle.dasharray = p.dasharray
 
-        const labelStyle: any = {
+        const labelStyle: LabelStyle = {
             color: p.resolvedLabelColor,
             fontSize: p.labelFontSize,
-            padding: '2px',
             textShadow: p.labelTextShadow,
             ...(p.labelFontFamily ? { fontFamily: p.labelFontFamily } : {}),
         }
 
-        const opts: any = {
+        const opts: GeoGridOptions = {
             map,
             gridStyle,
             labelStyle,
@@ -118,7 +118,7 @@ export function GraticuleLayer({
         return opts
     }
 
-    const updateGrid = useCallback((map: any) => {
+    const updateGrid = useCallback((map: MaplibreMap) => {
         if (gridRef.current) {
             try { gridRef.current.remove() } catch { /* ignore */ }
             gridRef.current = null

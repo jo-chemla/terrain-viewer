@@ -5,9 +5,10 @@ import { readFileSync } from "node:fs"
 import { applyAlphaMode, buildTileTransformUrl, childTiles, makeOpaque, parseAlphaMode, resolveAlphaMode, tileIntersects, wantsTileTransform, MAX_UNDERZOOM, TILE_ALPHA_MODES } from "./tile-transform-protocol"
 import { LIBRARY_GROUPS, libraryGroup } from "./library-groups"
 import { searchLibrary } from "./library-search"
+import type { CustomBasemapSource } from "./settings-atoms"
 
 const lib = JSON.parse(readFileSync("lib/custom-sources.json", "utf8"))
-const basemaps: any[] = lib.SAMPLE_BASEMAPS_SOURCES
+const basemaps: CustomBasemapSource[] = lib.SAMPLE_BASEMAPS_SOURCES
 const TIKAL: [number, number, number, number] = [-89.684, 17.158, -89.576, 17.475]
 
 test("makeOpaque lifts any alpha to 255 and keeps no-data transparent", () => {
@@ -88,7 +89,7 @@ test("alpha mode / underzoom entries are tiled http(s) templates, underzoom has 
     if (s.alphaMode != null) assert.ok(parseAlphaMode(s.alphaMode), `${s.id}: unknown alphaMode ${s.alphaMode}`)
     if (!s.alphaMode && !s.underzoom) continue
     assert.ok(/^https?:\/\//.test(s.url) && /\{z\}|\{bbox-epsg-3857\}/.test(s.url), `${s.id}: not a tile template`)
-    if (s.underzoom) assert.ok(s.minzoom > 0 && s.underzoom <= MAX_UNDERZOOM, `${s.id}: underzoom without minzoom`)
+    if (s.underzoom) assert.ok((s.minzoom ?? 0) > 0 && s.underzoom <= MAX_UNDERZOOM, `${s.id}: underzoom without minzoom`)
   }
   for (const id of ["maya-lidar-tikal-svf", "maya-lidar-chactun-svf"]) assert.equal(basemaps.find((s) => s.id === id)?.alphaMode, "opaque", id)
   // Local dominance: a dark ground with bright mounds, so the dark is what
@@ -99,7 +100,7 @@ test("alpha mode / underzoom entries are tiled http(s) templates, underzoom has 
 
 test("the relief group is found by its theme words, like the dialog's search", () => {
   // What the dialog reads of a row (sample-sources-modal.tsx rowText).
-  const textOf = (s: any) => `${s.name} ${s.id} ${s.type ?? ""} ${s.keywords ?? ""}${s.libraryGroup ? ` ${libraryGroup(s.libraryGroup).title} ${libraryGroup(s.libraryGroup).keywords ?? ""}` : ""}`
+  const textOf = (s: CustomBasemapSource) => `${s.name} ${s.id} ${s.type ?? ""} ${s.keywords ?? ""}${s.libraryGroup ? ` ${libraryGroup(s.libraryGroup).title} ${libraryGroup(s.libraryGroup).keywords ?? ""}` : ""}`
   const relief = basemaps.filter((s) => s.libraryGroup === "relief").map((s) => s.id)
   for (const q of ["archaeology", "relief", "sky view factor"]) {
     const ids = searchLibrary(basemaps, textOf, q).map((s) => s.id)

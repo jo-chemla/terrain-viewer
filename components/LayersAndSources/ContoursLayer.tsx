@@ -189,8 +189,11 @@ function buildThresholds(minor: number, major: number) {
 }
 
 
+/** What draws the contour tiles: the worker's protocol URL for a source. */
+type ContourDemSource = { contourProtocolUrl(options: Record<string, unknown>): string }
+
 function buildContourProtocolUrl(
-  demSource: any,
+  demSource: ContourDemSource,
   contourMinor: number,
   contourMajor: number,
 ): string {
@@ -297,7 +300,7 @@ export function ContoursLayer({
 }: ContoursLayerProps) {
   const { current: mapRef } = useMap()
 
-  const demSourceRef = useRef<any>(null)
+  const demSourceRef = useRef<ContourDemSource | null>(null)
   const initializedRef = useRef(false)
   const initAttemptsRef = useRef(0)
 
@@ -532,7 +535,7 @@ export function ContoursLayer({
         tiles: [buildCogLocalContourUrl(blobUrl, contourMinor, contourMajor)],
         maxzoom: 15,
       })
-    } else {
+    } else if (demSourceRef.current) {
       map.addSource(`${idPrefix}-source`, {
         type: "vector",
         tiles: [buildContourProtocolUrl(demSourceRef.current, contourMinor, contourMajor)],
@@ -542,8 +545,8 @@ export function ContoursLayer({
 
     // Re-add layers imperatively so they exist before the declarative <Layer>
     // elements re-mount (avoids a flash where source exists but layers don't).
-    map.addLayer(contourLinesLayerDef(idPrefix, showContours, theme, contourWeight, contourColor) as any)
-    map.addLayer(contourLabelsLayerDef(idPrefix, showContours && showContourLabels, theme) as any)
+    map.addLayer(contourLinesLayerDef(idPrefix, showContours, theme, contourWeight, contourColor))
+    map.addLayer(contourLabelsLayerDef(idPrefix, showContours && showContourLabels, theme))
   }, [contourMinor, contourMajor]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Cleanup on unmount ─────────────────────────────────────────────────────

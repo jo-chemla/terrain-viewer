@@ -1,0 +1,15 @@
+{
+  "_comment": "Library entry ids that were renamed or removed, and what an old link, bookmark or tile address that names one gets instead. Read by lib/library-id-aliases.ts (the app: links, bookmarks, saved views), tile-server/build.mjs (/raster-tiles, /basemap-tiles, /terrain-tiles) and qgis-plugin/make_app_defaults.py (links opened in QGIS). `to`: the id used instead. `notice`: shown once when the replacement is not the same data (a fallback); left out for a plain rename.",
+  "aliases": {
+    "openweathermap-radar": {
+      "to": "nasa-gibs-imerg-precipitation-30min",
+      "since": "2026-12-03",
+      "notice": "The OpenWeatherMap radar overlay is gone (its free tiles stopped): NASA IMERG precipitation (GIBS, latest 30 minutes) is shown instead."
+    },
+    "aut-oo-dgm-hillshade": {
+      "to": "aut-basemap-gelaende",
+      "since": "2026-12-03",
+      "notice": "The Upper Austria DGM hillshade was removed from the Library: basemap.at's terrain hillshade (Gelände), which covers all of Austria, is shown instead."
+    }
+  }
+}

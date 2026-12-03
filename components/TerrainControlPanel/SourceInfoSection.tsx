@@ -458,7 +458,17 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
     import("@osm-editor-kit/maplibre-editor-layer-index").then((eli) => {
       if (cancelled) return
       const rows = eli.layersInViewport(map.getBounds(), { includeWorldwide: false })
-      setEliInView(rows.slice().sort((a, b) => (a.best ? 0 : 1) - (b.best ? 0 : 1) || a.name.localeCompare(b.name)).map((r: any) => ({ ...r, infoUrl: r.attributionUrl || r.url || undefined })))
+        .sort((a, b) => (a.best ? 0 : 1) - (b.best ? 0 : 1) || a.name.localeCompare(b.name))
+      setEliInView(rows)
+      // The locator rows carry no address: each layer's attribution page
+      // (its info link) is in the detail shards, loaded for these rows only.
+      // Until 2026-12-03 this read r.attributionUrl off the locator row, which
+      // never has it, so no ELI entry had an info link.
+      return eli.ensureDetailsForLayers(rows).then(() => {
+        if (cancelled) return
+        const info = new Map(eli.hydrateLayers(rows).map((l) => [l.id, l.attributionUrl]))
+        setEliInView(rows.map((r) => ({ ...r, infoUrl: info.get(r.id) || undefined })))
+      })
     }).catch(() => {})
     return () => { cancelled = true }
   }, [eliWanted, mapRef, state.lat, state.lng, state.zoom])
@@ -883,7 +893,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
 
 export const SourceInfoSection: React.FC<{
   state: AppState
-  setState?: (updates: any) => void
+  setState?: SetAppState
   mapRef: React.RefObject<MapRef | null>
   historicalMode?: boolean
   isOpen: boolean

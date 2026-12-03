@@ -90,3 +90,4 @@
 - [Mound detector DoG TODO](mound-detector-dog-todo.md) — later: megalith-lidar-style DoG mode with user params, or their U-Net weights on our DoG tiles
 - [Tip trigger composition](tip-trigger-composition.md) — Tip forwards props/ref so a Base UI trigger can render it (the vector legend/credit popover was dead); flex-wrap overflow boxes need padding-free lines; `Tip hoverOnly` for elements that get focus back from a dialog (a focus-opened tip ate Escape)
 - [REM headless renders](rem-headless-renders.md) — loading hillshade until the REM draws; REM renders in swiftshader Playwright (thumbnails, framing checks); river search capped at 7 equal-area deg²; 2D keeps a link bearing; Dan Coe page method and drops
+- [Library id aliases](library-id-aliases.md) — a removed/renamed Library id gets an entry in lib/library-id-aliases.json (app, tile service, QGIS links); test guards it

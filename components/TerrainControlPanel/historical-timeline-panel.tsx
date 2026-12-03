@@ -1,3 +1,4 @@
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
 import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogPickRequestAtom, catalogTick, type CatalogItem } from "@/lib/timeline-catalogs"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom } from "@/lib/settings-atoms"
@@ -268,7 +269,7 @@ const WaybackTickMark: React.FC<{ tick: TimelineTick; leftPct: number; activeSid
   )
 }
 
-export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates: any) => void; mapRef: React.RefObject<MapRef | null>; viewMapRefs?: Partial<Record<ViewId, React.RefObject<MapRef | null>>> }> = ({ state, setState, mapRef, viewMapRefs }) => {
+export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetAppState; mapRef: React.RefObject<MapRef | null>; viewMapRefs?: Partial<Record<ViewId, React.RefObject<MapRef | null>>> }> = ({ state, setState, mapRef, viewMapRefs }) => {
   const collapsed = !!state.historicalTimelineCollapsed
   const setCollapsed = useCallback((v: boolean) => setState({ historicalTimelineCollapsed: v }), [setState])
   const [activeSide, setActiveSide] = useAtom(timelineActiveSideAtom)
@@ -410,8 +411,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   const showHandleLetters = dualMode
 
   const activeBasemapSourceFor = useCallback((side: ViewId) => resolveActiveHistoricalSource(
-    state[viewFieldName(side, "basemapSource", state.basemapPerView)],
-    state[viewFieldName(side, "historicalActiveSource", state.basemapPerView)],
+    stateField<string>(state, viewFieldName(side, "basemapSource", state.basemapPerView)) ?? "",
+    stateField<string>(state, viewFieldName(side, "historicalActiveSource", state.basemapPerView)) ?? "",
   ), [state])
   const isHistoricalFor = useCallback((side: ViewId) => { const a = activeBasemapSourceFor(side); return TIMELINE_SOURCE_IDS.has(a) || isEliBasemapId(a) || isCatalogBasemapId(a) }, [activeBasemapSourceFor])
   // A view only ever gets a handle/pill once it's ACTUALLY on a historical
@@ -440,7 +441,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     const active = activeBasemapSourceFor(side)
     if (isEliBasemapId(active)) return "eli"
     if (isCatalogBasemapId(active)) return catalogOfBasemapId(active)
-    return TIMELINE_SOURCE_IDS.has(active) ? active : state[viewFieldName(side, "historicalActiveSource", state.basemapPerView)]
+    return TIMELINE_SOURCE_IDS.has(active) ? active : stateField<string>(state, viewFieldName(side, "historicalActiveSource", state.basemapPerView)) ?? ""
   }, [activeBasemapSourceFor, state])
   // Sync only ever governs which SOURCE/RESOLUTION PILLS are toggled on
   // (shared vs. per-side, see pillsField below) — it has never applied to
@@ -523,7 +524,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     if (state.appMode !== "historical" && !state.showRasterBasemap) return false
     for (const side of VIEW_IDS) {
       if (!activeViews.includes(side) || !isHistoricalFor(side)) continue
-      const list = state[viewFieldName(side, "timelineSources", true)] ?? state.timelineSources
+      const list = stateField<string[]>(state, viewFieldName(side, "timelineSources", true)) ?? state.timelineSources
       if (!list?.length || list.includes(id)) return true
     }
     return false
@@ -622,7 +623,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     for (const side of activeViews) {
       if (activeBasemapSourceFor(side) !== "ge-historical") continue
       const field = viewFieldName(side, "date", state.basemapPerView)
-      const date = state[field]
+      const date = stateField<number>(state, field)
       if (!date || listed.has(date)) continue
       if (date > newest + 86400000) patch[field] = newest
       else if (geCoarserDates.has(date)) patch[field] = asOf(date)
@@ -673,7 +674,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   // selects it.
   const selectedCatalogs: string[] = useMemo(() => {
     const ids: string[] = [...(state.timelineCatalogs ?? [])]
-    const legacyEli = (state.timelineSources ?? []).includes("eli") || activeViews.some((side) => (state[viewFieldName(side, "timelineSources", true)] ?? []).includes("eli"))
+    const legacyEli = (state.timelineSources ?? []).includes("eli") || activeViews.some((side) => (stateField<string[]>(state, viewFieldName(side, "timelineSources", true)) ?? []).includes("eli"))
     if (legacyEli && !ids.includes("eli")) ids.push("eli")
     return ids
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -821,7 +822,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   const pillsField = dualUnsynced ? viewFieldName(activeSide, "timelineSources", true) : "timelineSources"
   // Unset means every source but ELI (which loads the whole index on demand).
   // Unset means every source; "none" means no pill (the catalogs alone).
-  const timelineSourcesForPills: string[] = state[pillsField]?.length ? (state[pillsField] as string[]).filter((id) => id !== "none") : visibleSourceIds.filter((id) => id !== "eli")
+  const timelineSourcesForPills: string[] = stateField<string[]>(state, pillsField)?.length ? stateField<string[]>(state, pillsField)!.filter((id) => id !== "none") : visibleSourceIds.filter((id) => id !== "eli")
   const toggleSource = useCallback((id: string) => {
     const set = new Set(timelineSourcesForPills)
     if (set.has(id)) set.delete(id)
@@ -872,7 +873,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   // useResolvedWaybackRelease) shares the same state.date/dateA-F field now.
   // Named for what it returns (a plain epoch-ms date, or 0 for "not yet
   // picked"), not "release", since it's no longer wayback-specific.
-  const dateForSide = useCallback((side: ViewId): number => state[viewFieldName(side, "date", state.basemapPerView)], [state])
+  const dateForSide = useCallback((side: ViewId): number => stateField<number>(state, viewFieldName(side, "date", state.basemapPerView)) as number, [state])
 
   // Falls back to the newest tick for a source when no date has ever been
   // recorded for it yet — lets a side that isn't historical yet (showFor
@@ -949,7 +950,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   // The date field itself is just its own date<Side> (or date, single-view)
   // now, the same one regardless of source — no more per-source field name
   // to resolve.
-  const buildTickUpdates = useCallback((side: ViewId, tick: TimelineTick): Record<string, any> => {
+  const buildTickUpdates = useCallback((side: ViewId, tick: TimelineTick): Record<string, string | number> => {
     const sourceField = viewFieldName(side, "basemapSource", state.basemapPerView)
     const dateField = viewFieldName(side, "date", state.basemapPerView)
     // Whatever the tick (a provider's date, Bing, a dated ELI layer, a
@@ -1390,7 +1391,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
       if (src) {
         setCustomBasemaps((prev) => (prev.some((b) => b.id === tick.ref) ? prev.map((b) => (b.id === tick.ref ? { ...b, role: "overlay" as const, stack: b.stack ?? "top", transient: false } : b)) : [...prev, { ...src, role: "overlay" as const, stack: src.stack ?? "top", transient: false }]))
         const field = which === "A" ? "overlayBasemapIds" : `overlayBasemapIds${which}`
-        const current: string[] = state[field] || []
+        const current: string[] = stateField(state, field) || []
         // The pick goes on top, also when it is already in the stack (it may
         // sit under a later pick). A catalog whose every layer covers the
         // whole view (a global mosaic a year: Timelapse) keeps one layer per
@@ -1438,7 +1439,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     const src = catalogBasemap(tick.ref)
     if (src) setCustomBasemaps((prev) => (prev.some((b) => b.id === src.id) ? prev.map((b) => (b.id === src.id ? { ...b, role: "overlay" as const, transient: false } : b)) : [...prev, { ...src, role: "overlay" as const, transient: false }]))
     const field = side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`
-    const current: string[] = state[field] || []
+    const current: string[] = stateField(state, field) || []
     // A second press on the same view takes the overlay off it.
     setState({ [field]: current.includes(tick.ref) ? current.filter((x) => x !== tick.ref) : [...current, tick.ref], ...(state.showRasterBasemap ? {} : { showRasterBasemap: true }) })
   }, [setTickForSide, setCustomBasemaps, state, setState])
@@ -1466,7 +1467,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     if (!src) return
     const fieldOf = (s: ViewId) => (s === "A" ? "overlayBasemapIds" : `overlayBasemapIds${s}`)
     const field = fieldOf(side)
-    const current: string[] = state[field] || []
+    const current: string[] = stateField(state, field) || []
     const next = current.includes(target.ref) ? current.filter((x) => x !== fromRef) : current.map((x) => (x === fromRef ? target.ref! : x))
     // The old item: when this was the last view showing it as an overlay,
     // the new one replaces it in your sources; otherwise both stay. A view
@@ -1474,7 +1475,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     // business, not the pills'. Only catalog items, and never a locked one:
     // a source you added yourself in the side panel has no catalog id, and
     // the lock button (edit mode) protects any source from automatic removal.
-    const usedElsewhere = VIEW_IDS.some((s) => s !== side && ((state[fieldOf(s)] as string[] | undefined) ?? []).includes(fromRef))
+    const usedElsewhere = VIEW_IDS.some((s) => s !== side && ((stateField(state, fieldOf(s)) as string[] | undefined) ?? []).includes(fromRef))
     setCustomBasemaps((prev) => {
       const withNew = prev.some((b) => b.id === src.id)
         ? prev.map((b) => (b.id === src.id ? { ...b, role: "overlay" as const, stack: b.stack ?? "top", transient: false } : b))
@@ -1488,7 +1489,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     const which = resolveSide()
     // An overlay pill selected: it walks the catalog items (the ticks with
     // an item), swapping the view's overlay as a drag would.
-    const overlaysOfSide: string[] = (state[which === "A" ? "overlayBasemapIds" : `overlayBasemapIds${which}`] as string[] | undefined) ?? []
+    const overlaysOfSide: string[] = (stateField(state, which === "A" ? "overlayBasemapIds" : `overlayBasemapIds${which}`) as string[] | undefined) ?? []
     if (activeOverlay && overlaysOfSide.includes(activeOverlay)) {
       const catalogTicks = items.filter((t) => t.ref)
       const i = catalogTicks.findIndex((t) => t.ref === activeOverlay)
@@ -1725,13 +1726,13 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   const compareDates = () => {
     const next = toSide ? "side-by-side" : "overlay"
     const views: ViewId[] = next === "overlay" ? ["A", "B"] : GRID_LAYOUTS[(state.gridLayout ?? "2x1") as GridLayoutId].grid.flat()
-    const aSource = state[viewFieldName("A", "historicalActiveSource", true)] ?? state.historicalActiveSource
-    const aDate = state[viewFieldName("A", "date", true)] ?? state.date
+    const aSource = stateField(state, viewFieldName("A", "historicalActiveSource", true)) ?? state.historicalActiveSource
+    const aDate = stateField(state, viewFieldName("A", "date", true)) ?? state.date
     const patch: Record<string, unknown> = { splitStyle: next, basemapPerView: true }
     for (const side of views) {
       patch[viewFieldName(side, "basemapSource", true)] = "historical"
-      if (!state[viewFieldName(side, "historicalActiveSource", true)]) patch[viewFieldName(side, "historicalActiveSource", true)] = aSource
-      if (!state[viewFieldName(side, "date", true)]) patch[viewFieldName(side, "date", true)] = aDate
+      if (!stateField(state, viewFieldName(side, "historicalActiveSource", true))) patch[viewFieldName(side, "historicalActiveSource", true)] = aSource
+      if (!stateField(state, viewFieldName(side, "date", true))) patch[viewFieldName(side, "date", true)] = aDate
     }
     setState(patch)
     if (!syncEnabled) setSyncEnabled(true)
@@ -1757,7 +1758,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
   // The catalog items on a view as an overlay, for the timeline's grey marks.
   const overlaySidesByRef = new Map<string, ViewId[]>()
   for (const side of showingViews) {
-    for (const id of ((state[side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`] as string[] | undefined) ?? [])) {
+    for (const id of ((stateField(state, side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`) as string[] | undefined) ?? [])) {
       overlaySidesByRef.set(id, [...(overlaySidesByRef.get(id) ?? []), side])
     }
   }
@@ -2044,7 +2045,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
         onBottomSheet && "left-2 right-2 rounded-2xl pb-0",
       )}
       style={{
-        ["--timeline-right-offset" as any]: isSidebarOpen && !isMobile ? "26rem" : "1rem",
+        ["--timeline-right-offset" as string]: isSidebarOpen && !isMobile ? "26rem" : "1rem",
         // The docked elevation profile is the lowest panel: sit on it.
         ...(profileDockLift > 0 ? { bottom: (onBottomSheet ? BOTTOM_SHEET_STACK_GAP_PX : isMobile ? 0 : 16) + profileDockLift } : {}),
       }}
@@ -2570,7 +2571,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
             views={showingViews}
             gridLayout={gridLayoutForTimeline}
             asOverlay={!!tickCard.tick.ref && (picksKeep || catalogBasemap(tickCard.tick.ref)?.role === "overlay")}
-            isOn={(side) => !!tickCard.tick.ref && ((picksKeep || catalogBasemap(tickCard.tick.ref)?.role === "overlay") ? ((state[side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`] as string[] | undefined) ?? []).includes(tickCard.tick.ref) : activeBasemapSourceFor(side) === tickCard.tick.ref)}
+            isOn={(side) => !!tickCard.tick.ref && ((picksKeep || catalogBasemap(tickCard.tick.ref)?.role === "overlay") ? ((stateField(state, side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`) as string[] | undefined) ?? []).includes(tickCard.tick.ref) : activeBasemapSourceFor(side) === tickCard.tick.ref)}
             kept={!!tickCard.tick.ref && customBasemaps.some((b) => b.id === tickCard.tick.ref && !b.transient)}
             bounds={tickCard.tick.ref ? catalogBasemap(tickCard.tick.ref)?.bounds : undefined}
             viewCenter={[state.lng, state.lat]}

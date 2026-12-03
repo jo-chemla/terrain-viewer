@@ -1,3 +1,4 @@
+import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useCallback, useEffect, useSyncExternalStore } from "react"
 import { useAtom, useSetAtom } from "jotai"
@@ -86,7 +87,7 @@ import { TITILER_CACHE_KEY } from "@/lib/titiler-health"
 import { Tip } from "@/components/ui/tooltip"
 const SAMPLE_BASEMAP_SOURCES = customSources['SAMPLE_BASEMAPS_SOURCES']
 
-export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any) => void; mapRef: React.RefObject<MapRef | null> }> = ({ state, setState, mapRef }) => {
+export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppState; mapRef: React.RefObject<MapRef | null> }> = ({ state, setState, mapRef }) => {
   const [isBasemapByodOpen, setIsBasemapByodOpen] = useAtom(isBasemapByodOpenAtom)
   const [basemapsOpen, setBasemapsOpen] = useAtom(byodBasemapsOpenAtom)
   const [overlaysOpen, setOverlaysOpen] = useAtom(byodOverlaysOpenAtom)
@@ -172,7 +173,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
   // terrain on every view too (the terrain side's selectTerrainAll twin).
   const selectBasemapAll = useCallback((id: string) => {
     const linkedTerrainId = resolveLinkedTerrainId(id, customTerrainSources, customBasemapSources)
-    const patch: Record<string, any> = { basemapSource: id }
+    const patch: Record<string, string> = { basemapSource: id }
     for (const side of VIEW_IDS) {
       patch[viewFieldName(side, "basemapSource", true)] = id
       if (linkedTerrainId) patch[sourceFieldName(side)] = linkedTerrainId
@@ -185,10 +186,10 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
   const toggleOverlayAll = useCallback((id: string) => {
     const views = activeViewsOf(state)
     const everywhere = views.every((side) => overlayIdsOf(side).includes(id))
-    const patch: Record<string, any> = {}
+    const patch: Record<string, string[]> = {}
     for (const side of views) {
       const field = overlayField(side)
-      const current: string[] = state[field] || []
+      const current: string[] = stateField(state, field) || []
       patch[field] = everywhere ? current.filter((x) => x !== id) : (current.includes(id) ? current : [...current, id])
     }
     setState(patch)
@@ -255,7 +256,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
     const updates: Record<string, string> = {}
     for (const side of VIEW_IDS) {
       const field = viewFieldName(side, "basemapSource", true)
-      if (state[field] === id) updates[field] = fallback[side]
+      if (stateField(state, field) === id) updates[field] = fallback[side]
     }
     if (Object.keys(updates).length > 0) setState(updates)
   }, [customBasemapSources, setCustomBasemapSources, state, setState])
@@ -346,8 +347,8 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
   const scannedMaps = (() => {
     const onViews = new Set<string>()
     for (const side of VIEW_IDS) {
-      for (const oid of (state[side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`] as string[] | undefined) ?? []) onViews.add(oid)
-      const bid = state[viewFieldName(side, "basemapSource", state.basemapPerView)]
+      for (const oid of (stateField(state, side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`) as string[] | undefined) ?? []) onViews.add(oid)
+      const bid = stateField(state, viewFieldName(side, "basemapSource", state.basemapPerView))
       if (typeof bid === "string") onViews.add(bid)
     }
     return customBasemapSources.filter((s) => onViews.has(s.id) && (s.type === "iiif" || s.oldMap)).map((s) => ({ id: s.id, name: s.name, key: s.url }))
@@ -374,8 +375,8 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
     setGeorefImage({ url, width: g.width, height: g.height, name: source.name, fromDisk: source.type === "image-local" })
     setGeorefEditingId(source.id)
     setGeorefActive(true)
-    setState({ georefBeta: true, georefGcps: g.gcps, georefType: g.type, georefImage: source.type === "image" ? source.url : "", showGeoref: true })
-    setSectionOpen((prev: any) => ({ ...prev, georef: true }))
+    setState({ georefBeta: true, georefGcps: g.gcps, georefType: g.type as AppState["georefType"], georefImage: source.type === "image" ? source.url : "", showGeoref: true })
+    setSectionOpen((prev) => ({ ...prev, georef: true }))
   }, [georefEditingId, setGeorefImage, setGeorefEditingId, setGeorefActive, setSectionOpen, setState])
 
   // The overlays' order (edit mode's drag handle): a dragged overlay lands
@@ -411,11 +412,11 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
   // Per view, in split / grid with per-view basemaps: view A is the plain
   // overlayBasemapIds, the others overlayBasemapIds<side>.
   const overlayField = (side: ViewId) => (side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`)
-  const activeViewsOf = (st: Record<string, any>): ViewId[] => st.splitStyle === "off" ? ["A"] : GRID_LAYOUTS[(st.splitStyle === "overlay" ? "2x1" : (st.gridLayout ?? "2x1")) as GridLayoutId].grid.flat()
-  const overlayIdsOf = (side: ViewId): string[] => state[overlayField(side)] || []
+  const activeViewsOf = (st: AppState): ViewId[] => st.splitStyle === "off" ? ["A"] : GRID_LAYOUTS[(st.splitStyle === "overlay" ? "2x1" : (st.gridLayout ?? "2x1")) as GridLayoutId].grid.flat()
+  const overlayIdsOf = (side: ViewId): string[] => stateField(state, overlayField(side)) || []
   const toggleOverlaySide = useCallback((side: ViewId, id: string) => {
     const field = side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`
-    const current: string[] = state[field] || []
+    const current: string[] = stateField(state, field) || []
     setState({ [field]: current.includes(id) ? current.filter((x) => x !== id) : [...current, id] })
   }, [state, setState])
 
@@ -484,7 +485,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
                     <div key={source.id} className="flex items-center gap-2 min-w-0">
                       <SourceGridToggle
                         gridLayout={state.splitStyle === "overlay" ? "2x1" : state.gridLayout}
-                        isActive={(side: ViewId) => state[viewFieldName(side, "basemapSource", true)] === source.id}
+                        isActive={(side: ViewId) => stateField(state, viewFieldName(side, "basemapSource", true)) === source.id}
                         onSelect={(side: ViewId) => selectBasemapSide(side, source.id)}
                       />
                       <CustomSourceDetails
@@ -656,7 +657,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
           if (removed(state.basemapSource)) updates.basemapSource = "esri"
           for (const side of VIEW_IDS) {
             const field = viewFieldName(side, "basemapSource", true)
-            if (removed(state[field])) updates[field] = fallback[side]
+            if (removed(stateField(state, field))) updates[field] = fallback[side]
           }
           if (Object.keys(updates).length > 0) setState(updates)
           // A library basemap that names a terrain twin (linkedTerrainId)
@@ -665,7 +666,7 @@ export const BasemapByodSection: React.FC<{ state: any; setState: (updates: any)
           const wanted = next.filter((s) => !before.has(s.id)).map((s) => s.linkedTerrainId).filter((id): id is string => !!id)
           if (wanted.length) setCustomTerrainSources((prev) => {
             const have = new Set(prev.map((s) => s.id))
-            const add = wanted.filter((id) => !have.has(id)).map((id) => (customSources.SAMPLE_TERRAIN_SOURCES as any[]).find((s) => s.id === id)).filter(Boolean) as CustomTerrainSource[]
+            const add = wanted.filter((id) => !have.has(id)).map((id) => (customSources.SAMPLE_TERRAIN_SOURCES as CustomTerrainSource[]).find((s) => s.id === id)).filter(Boolean) as CustomTerrainSource[]
             return add.length ? [...prev, ...add] : prev
           })
           setCustomBasemapSources(next)

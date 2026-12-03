@@ -245,7 +245,7 @@ const docCache = new Map<string, Promise<VrtDoc>>()
 // Worker).
 let geotiffModule: Promise<typeof import("geotiff")> | null = null
 let decoderPool: import("geotiff").Pool | null = null
-const tiffCache = new Map<string, Promise<any>>()
+const tiffCache = new Map<string, Promise<import("geotiff").GeoTIFF>>()
 // `getImageCount()` walks the whole IFD chain, which for a 7-overview COG is
 // seven dependent header reads. Asking once per tile made the first viewport
 // spend about a second per tile just re-deciding how many overviews a file it
@@ -334,6 +334,12 @@ function loadObIndex(signal?: AbortSignal): Promise<ObRow[]> {
   return obIndex
 }
 
+/** What is read of an Open Buildings 2.5D manifest: the GeoTIFF tiles of
+ *  a UTM zone, each with its affine transform and size. */
+interface ObManifest {
+  uriPrefix?: string
+  tilesets?: { sources?: { uris: string[]; dimensions: { width: number; height: number }; affineTransform: { scaleX: number; scaleY: number; translateX: number; translateY: number } }[] }[]
+}
 const obDocCache = new Map<string, Promise<VrtDoc>>()
 function loadObManifest(name: string, signal?: AbortSignal): Promise<VrtDoc> {
   const hit = obDocCache.get(name)
@@ -342,12 +348,12 @@ function loadObManifest(name: string, signal?: AbortSignal): Promise<VrtDoc> {
   const url = gcsMediaUrl(OB_BUCKET, `v1/manifests/${name}.json`)
   const p = fetch(url, { signal })
     .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status} fetching ${url}`); return r.json() })
-    .then((manifest) => {
+    .then((manifest: ObManifest | null) => {
       const list = manifest?.tilesets?.[0]?.sources ?? []
       if (!list.length || !Number.isFinite(epsg)) throw new Error(`Open Buildings manifest ${name} lists no tiles`)
       // uriPrefix ends mid-token (".../geotiffs/00") and each uri starts with
       // the rest of it: they concatenate with no separator.
-      const prefix = String(manifest.uriPrefix).replace(`gs://${OB_BUCKET}/`, "")
+      const prefix = String(manifest?.uriPrefix).replace(`gs://${OB_BUCKET}/`, "")
       let minX = Infinity, maxY = -Infinity, maxX = -Infinity, minY = Infinity, scale = 0
       for (const t of list) {
         const a = t.affineTransform, d = t.dimensions
@@ -355,7 +361,7 @@ function loadObManifest(name: string, signal?: AbortSignal): Promise<VrtDoc> {
         minX = Math.min(minX, a.translateX); maxY = Math.max(maxY, a.translateY)
         maxX = Math.max(maxX, a.translateX + d.width * a.scaleX); minY = Math.min(minY, a.translateY + d.height * a.scaleY)
       }
-      const sources: VrtSource[] = list.map((t: any) => {
+      const sources: VrtSource[] = list.map((t) => {
         const a = t.affineTransform, d = t.dimensions
         return {
           filename: gcsMediaUrl(OB_BUCKET, `${prefix}${t.uris[0]}`),

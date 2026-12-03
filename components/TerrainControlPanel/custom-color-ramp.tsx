@@ -1,3 +1,4 @@
+import type { RampColors } from "@/lib/color-ramp-types"
 import type React from "react"
 import { Fragment, useState } from "react"
 import { useAtom } from "jotai"
@@ -30,7 +31,7 @@ const TOGGLE_ITEM_CLASS = "flex-1 cursor-pointer text-xs text-muted-foreground f
  *  different enough (cpt-city categories, not one flat registry) that it
  *  injects its own "custom" entry directly rather than using this component. */
 export const ColorRampSelectWithCustom: React.FC<{
-  ramps: Record<string, { name: string; colors: any[] }>
+  ramps: Record<string, { name: string; colors: RampColors }>
   value: string
   onValueChange: (value: string) => void
   /** Ramp key after which the synthetic "custom" entry is injected — pick
@@ -316,7 +317,7 @@ export const CustomRampStopsEditor: React.FC<{
  *  reload or picking a different ramp and back. */
 const RampSessionEditButton: React.FC<{
   rampKey: string
-  baseColors: any[]
+  baseColors: RampColors
 }> = ({ rampKey, baseColors }) => {
   const [overrides, setOverrides] = useAtom(rampSessionOverridesAtom)
   const override = overrides[rampKey]

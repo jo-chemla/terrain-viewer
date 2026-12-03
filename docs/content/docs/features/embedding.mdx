@@ -59,6 +59,8 @@ So a typical embed points `terrainSourceA` at one COG and lists the alternatives
 
 The older `terrainUrl=` / `basemapUrl=` parameters still work; they only target view A and register the source under a fixed id.
 
+A Library id that was renamed or removed after a link or bookmark was made (`openweathermap-radar`, now NASA IMERG precipitation; `aut-oo-dgm-hillshade`, now basemap.at's Gelände hillshade) is replaced on arrival, in any parameter that names Library ids; when the replacement is other data, a notice says so once. The list is `lib/library-id-aliases.json`.
+
 ## Parameters that are instructions, not state
 
 These are read once on load and are never written by the app. They stay in the URL, so the link remains shareable.

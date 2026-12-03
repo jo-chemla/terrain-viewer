@@ -38,12 +38,13 @@ import { styleLoaded } from "./maplibre-internals"
  */
 type GeometryKind = "Point" | "Guide" | "LineString" | "Polygon"
 const KINDS: GeometryKind[] = ["Polygon", "LineString", "Point", "Guide"]
-const kindOf = (f: { geometry: { type: string }; properties: any }): GeometryKind =>
+const kindOf = (f: { geometry: { type: string }; properties?: { mode?: unknown } | null }): GeometryKind =>
   f.geometry.type === "Point" ? (f.properties?.mode === "point" ? "Point" : "Guide") : (f.geometry.type as GeometryKind)
 const noChange = () => ({ all: false, Point: false, Guide: false, LineString: false, Polygon: false })
 const noData = (): Record<GeometryKind, Feature[]> => ({ Point: [], Guide: [], LineString: [], Polygon: [] })
 type Feature = TerraDrawChanges["created"][number]
-type Listener = { name: string; callback: (e: any) => void }
+// Method syntax: terra-draw's listeners each take their own event type.
+type Listener = { name: string; callback(e: Event): void }
 
 interface AttachedMap {
   map: maplibregl.Map
@@ -147,11 +148,11 @@ export class TerraDrawMultiMapAdapter extends TerraDrawExtend.TerraDrawBaseAdapt
     return [`${p}-polygon`, `${p}-polygon-outline`, `${p}-linestring`, `${p}-point`, `${p}-guide`]
   }
 
-  private opacityOf(property: string): any {
+  private opacityOf(property: string): maplibregl.ExpressionSpecification {
     return this._opacity === 1 ? ["get", property] : ["*", ["get", property], this._opacity]
   }
 
-  private paintOpacities(): [string, string, any][] {
+  private paintOpacities(): [string, "fill-opacity" | "line-opacity" | "circle-opacity" | "circle-stroke-opacity", maplibregl.ExpressionSpecification][] {
     const p = this._prefix
     return [
       [`${p}-polygon`, "fill-opacity", this.opacityOf("polygonFillOpacity")],
@@ -173,7 +174,7 @@ export class TerraDrawMultiMapAdapter extends TerraDrawExtend.TerraDrawBaseAdapt
       const p = this._prefix
       const visibility = this._visible ? "visible" : "none"
       for (const kind of KINDS) {
-        map.addSource(this.sourceId(kind), { type: "geojson", data: { type: "FeatureCollection", features: this._data[kind] as any }, tolerance: 0 })
+        map.addSource(this.sourceId(kind), { type: "geojson", data: { type: "FeatureCollection", features: this._data[kind] }, tolerance: 0 })
       }
       map.addLayer({
         id: `${p}-polygon`, source: `${p}-polygon`, type: "fill",
@@ -237,7 +238,7 @@ export class TerraDrawMultiMapAdapter extends TerraDrawExtend.TerraDrawBaseAdapt
     const paints = this.paintOpacities()
     for (const { map } of this._attached.values()) {
       for (const [id, property, value] of paints) {
-        try { if (map.getLayer(id)) map.setPaintProperty(id, property as any, value) } catch { }
+        try { if (map.getLayer(id)) map.setPaintProperty(id, property, value) } catch { }
       }
     }
   }
@@ -278,7 +279,7 @@ export class TerraDrawMultiMapAdapter extends TerraDrawExtend.TerraDrawBaseAdapt
   }
 
   unproject(x: number, y: number): { lng: number; lat: number } {
-    const { lng, lat } = this._current!.map.unproject({ x, y } as any)
+    const { lng, lat } = this._current!.map.unproject([x, y])
     return { lng, lat }
   }
 
@@ -367,7 +368,7 @@ export class TerraDrawMultiMapAdapter extends TerraDrawExtend.TerraDrawBaseAdapt
       for (const kind of KINDS) {
         if (!dirty[kind]) continue
         this._data[kind] = next[kind]
-        const data = { type: "FeatureCollection" as const, features: next[kind] as any }
+        const data = { type: "FeatureCollection" as const, features: next[kind] }
         for (const { map } of this._attached.values()) {
           try { (map.getSource(this.sourceId(kind)) as maplibregl.GeoJSONSource | undefined)?.setData(data) } catch { }
         }

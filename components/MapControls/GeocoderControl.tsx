@@ -27,6 +27,21 @@ type GeocoderControlProps = Omit<MaplibreGeocoderOptions, 'maplibregl' | 'marker
   onError?: (e: object) => void;
 };
 
+// The private members of MaplibreGeocoder this control drives (no public
+// API for them): the input, the typeahead (suggestions.js) and its list,
+// and the change handler a clicked suggestion runs.
+interface GeocoderSuggestion { place_name?: string; text?: string }
+interface GeocoderInternals {
+  _inputEl?: HTMLInputElement;
+  _onChange(): void;
+  _typeahead?: {
+    data?: GeocoderSuggestion[];
+    selected?: GeocoderSuggestion | null;
+    clear?(): void;
+    list?: { active?: number; move?(index: number): void; hide?(): void };
+  };
+}
+
 // Recognizes a typed "lat, lng" (or "lng, lat") pair and turns it straight
 // into a point feature instead of sending it to Photon as a place-name
 // search, which would find nothing useful for raw coordinates. Ported from
@@ -285,25 +300,26 @@ export default function GeocoderControl({
       // _onChange(), which runs the full flyTo + "result" event flow.
       let selectFirstOnResults = false;
       const selectFirst = () => {
-        const g = ctrl as any;
-        const first = g._typeahead?.data?.[0];
-        if (!first || g._typeahead.selected) return false;
+        const g = ctrl as unknown as GeocoderInternals;
+        const typeahead = g._typeahead;
+        const first = typeahead?.data?.[0];
+        if (!typeahead || !first || typeahead.selected) return false;
         // Visually highlight item 0 in the dropdown (the same ".active" class
         // arrow-key navigation applies via List.prototype.move) before
         // committing — without this, Enter used to fly the map straight away
         // with no indication in the list of which result was picked.
-        g._typeahead.list?.move?.(0);
-        g._typeahead.selected = first;
+        typeahead.list?.move?.(0);
+        typeahead.selected = first;
         if (g._inputEl) g._inputEl.value = first.place_name ?? first.text ?? g._inputEl.value;
         g._onChange();
-        g._typeahead.clear?.();
+        typeahead.clear?.();
         // Suggestions.clear() above only empties the data/items arrays — unlike
         // the library's own click/arrow-Enter paths (List.handleMouseUp calls
         // clear() *then* draw(), which hides the list once it sees zero items),
         // nothing here ever re-renders the list, so the now-stale dropdown stays
         // visually on screen until the next keystroke. Hiding it directly closes
         // the gap.
-        g._typeahead.list?.hide?.();
+        typeahead.list?.hide?.();
         return true;
       };
       // Document-level capture (the input doesn't exist until onAdd, and capture
@@ -313,7 +329,7 @@ export default function GeocoderControl({
         if (e.key !== "Enter") return;
         const t = e.target as HTMLElement | null;
         if (!t?.classList?.contains("maplibregl-ctrl-geocoder--input")) return;
-        const g = ctrl as any;
+        const g = ctrl as unknown as GeocoderInternals;
         // If the user arrow-highlighted a specific suggestion, defer to the
         // typeahead's own Enter handling instead of overriding with the first.
         const active = g._typeahead?.list?.active;
@@ -409,7 +425,7 @@ export default function GeocoderControl({
       // library for one control. `_inputEl`'s parent IS the
       // `.maplibregl-ctrl-geocoder` container (see this file's other private-
       // member reads above, e.g. `g._inputEl`/`g._typeahead`).
-      const geocoderEl = () => (ctrl as any)._inputEl?.parentElement as HTMLElement | undefined;
+      const geocoderEl = () => (ctrl as unknown as GeocoderInternals)._inputEl?.parentElement ?? undefined;
       const setExpanded = (next: boolean) => {
         geocoderEl()?.classList.toggle("geocoder-collapsed", !next);
       };
@@ -419,9 +435,9 @@ export default function GeocoderControl({
       // listeners directly in this factory) is what actually gets a real
       // input element to attach to.
       const originalOnAdd = ctrl.onAdd.bind(ctrl);
-      (ctrl as any).onAdd = (map: unknown) => {
-        const container = originalOnAdd(map as any);
-        const inputEl = (ctrl as any)._inputEl as HTMLInputElement | undefined;
+      ctrl.onAdd = (map: Parameters<typeof originalOnAdd>[0]) => {
+        const container = originalOnAdd(map);
+        const inputEl = (ctrl as unknown as GeocoderInternals)._inputEl;
         inputEl?.addEventListener("focus", () => setExpanded(true));
         inputEl?.addEventListener("input", () => {
           if (inputEl.value.length > 0) setExpanded(true);
