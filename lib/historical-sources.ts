@@ -37,10 +37,10 @@ export function isHistoricalSourceActive(state: {
   gridLayout?: GridLayoutId
   appMode?: string
   basemapSource?: string
-  [key: string]: any
+  [key: string]: unknown
 }): boolean {
   // A view on a dated ELI layer picked from the timeline (lib/eli-timeline.ts) counts too.
-  const isActive = (v?: string) => v === "historical" || TIMELINE_SOURCE_IDS.has(v ?? "") || isEliBasemapId(v) || isCatalogBasemapId(v)
+  const isActive = (raw?: unknown) => { const v = typeof raw === "string" ? raw : undefined; return v === "historical" || TIMELINE_SOURCE_IDS.has(v ?? "") || isEliBasemapId(v) || isCatalogBasemapId(v) }
   const isSplit = state.splitStyle !== "off"
   // Per-view basemap AND split both on ("dual mode", historical-timeline-
   // panel.tsx's own name for this) — the timeline panel's own showFor now

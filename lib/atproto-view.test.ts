@@ -32,7 +32,7 @@ test("an at:// address of a view record is accepted, of another collection refus
 test("anything else is not a reference", () => {
   for (const bad of [null, undefined, "", "at", "at/", `at/${DID}`, `at/${DID}/`, `at/${DID}/a/b`, `atproto/${DID}/abc`, "at/did:plc:tooshort/abc",
     "at/did:key:z6Mk/abc", "at/nodots/abc", "at/https://evil.example/abc", `at/${DID}/..`, `at/${DID}/.`, `at/${DID}/has space`, `at/${DID}/a?b`, "at/-bad.example/abc"]) {
-    assert.equal(parseViewRef(bad as any), null, String(bad))
+    assert.equal(parseViewRef(bad), null, String(bad))
   }
 })
 
@@ -134,7 +134,7 @@ test("record → address: the legacy key migration runs, as on any link", () => 
 
 type Reply = { status?: number; body?: unknown; throws?: boolean }
 function stubFetch(routes: Record<string, Reply>, seen: string[] = []) {
-  return (async (input: any) => {
+  return (async (input: string | URL | Request) => {
     const url = String(input)
     seen.push(url)
     const key = Object.keys(routes).find((k) => url.startsWith(k))

@@ -37,7 +37,7 @@ export const computeHillshadePaint = ({
   accentColor = "#808080",
   illumAnchor = "map",
 }: HillshadeConfig) => {
-  const paint: any = {}
+  const paint: Record<string, unknown> = {}
 
   const supportsIlluminationDirection = ["standard", "combined", "igor", "basic"].includes(hillshadeMethod)
   const supportsIlluminationAltitude = ["combined", "basic"].includes(hillshadeMethod)

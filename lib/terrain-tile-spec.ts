@@ -287,7 +287,7 @@ export const makeElevationColorFunction = (
   offset = 0,
   noData?: number,
   nodata?: { floor: number; fill: number } | null,
-) => (pixel: any, color: any) => {
+) => (pixel: ArrayLike<number>, color: Uint8ClampedArray) => {
   const raw = pixel[0]
   const elevation = offset + raw * scale
   const isHole = isSentinel(raw) || raw === noData || (nodata ? elevation <= nodata.floor : false)

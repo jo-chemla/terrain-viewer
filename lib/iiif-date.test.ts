@@ -5,9 +5,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import recorded from "./fixtures/iiif-manifest-dates.json"
-import { commonsDate, derivedManifestUrl, formatItemDate, iiifManifestDate, iiifManifestTitle, iiifThumbUrl, largerThumbUrl, parseYearText, titleYear } from "./iiif-date"
+import { type IiifManifestLike, commonsDate, derivedManifestUrl, formatItemDate, iiifManifestDate, iiifManifestTitle, iiifThumbUrl, largerThumbUrl, parseYearText, titleYear } from "./iiif-date"
 
-const M = recorded as Record<string, any>
+const M = recorded as Record<string, IiifManifestLike>
 
 test("each archive's manifest gives the map's own date", () => {
   const expect: Record<string, string | null> = {
@@ -77,7 +77,8 @@ test("manifests derived from the image service, thumbnails", () => {
 test("Wikimedia Commons dates (Wikimaps), recorded over Paris", async () => {
   const { default: commons } = await import("./fixtures/commons-extmetadata-paris.json")
   const byTitle = new Map<string, string | null>()
-  for (const p of Object.values((commons as any).query.pages) as any[]) {
+  type CommonsPage = { title: string; imageinfo?: { extmetadata?: Record<string, { value?: unknown }> }[] }
+  for (const p of Object.values((commons as { query: { pages: Record<string, CommonsPage> } }).query.pages)) {
     const d = commonsDate(p.imageinfo?.[0]?.extmetadata)
     byTitle.set(p.title, d ? formatItemDate(d) : null)
   }

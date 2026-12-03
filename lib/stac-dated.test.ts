@@ -11,7 +11,7 @@ import { STAC_DATED_CATALOGS, STAC_DATED_SOURCES, groupStacItemsByDay, maxzoomFo
 type Page = { links: unknown[]; features: StacItem[] }
 const fixture = recorded as unknown as { oam: Page[]; maxar: Page[] }
 const antakya = { lat: 36.2, lng: 36.16, zoom: 16 }
-const calls: { method: string; url: string; body?: any }[] = []
+const calls: { method: string; url: string; body?: Record<string, unknown> }[] = []
 
 globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
   const url = String(input)
@@ -43,7 +43,7 @@ test("search follows a POST next link with its body", async () => {
   assert.equal(items.length, 6, "4 on the first page, 2 on the next")
   assert.equal(calls[0].method, "GET")
   assert.equal(calls[1].method, "POST")
-  assert.match(calls[1].body.token, /^next:openaerialmap:/)
+  assert.match(String(calls[1].body?.token), /^next:openaerialmap:/)
   // The cap stops paging.
   calls.length = 0
   assert.equal((await searchStacItems({ endpoint: "https://api.imagery.hotosm.org/stac", kind: "api", collections: ["openaerialmap"] }, [36.15, 36.19, 36.17, 36.21], { maxItems: 3 })).length, 3)
@@ -65,8 +65,9 @@ test("OAM: one date per day, oldest first, with footprints and GSD", async () =>
   const day = feb9.ref as StacDay
   assert.equal(day.items.length, 2)
   assert.equal(feb9.title, "2 items, 3 cm")
-  const flights = [...fixture.oam[0].features, ...fixture.oam[1].features].filter((f: any) => f.properties.start_datetime?.startsWith("2023-02-09"))
-  const union = [Math.min(...flights.map((f: any) => f.bbox[0])), Math.min(...flights.map((f: any) => f.bbox[1])), Math.max(...flights.map((f: any) => f.bbox[2])), Math.max(...flights.map((f: any) => f.bbox[3]))]
+  const flights = [...fixture.oam[0].features, ...fixture.oam[1].features].filter((f) => String(f.properties?.start_datetime ?? "").startsWith("2023-02-09"))
+  const box = (f: StacItem) => f.bbox ?? [NaN, NaN, NaN, NaN]
+  const union = [Math.min(...flights.map((f) => box(f)[0])), Math.min(...flights.map((f) => box(f)[1])), Math.max(...flights.map((f) => box(f)[2])), Math.max(...flights.map((f) => box(f)[3]))]
   const tiles = oam.tiles(feb9)!
   assert.match(tiles.tiles[0], /^capture:\/\//)
   assert.ok(tiles.fetchTileBlob, "an export reads the mosaic through the capture protocol")

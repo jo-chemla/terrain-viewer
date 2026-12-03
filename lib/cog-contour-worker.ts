@@ -28,7 +28,10 @@ import { cogProtocol, getCogMetadata } from "@geomatico/maplibre-cog-protocol"
 import mlcontour from "maplibre-contour"
 import { encodeVectorTile, GeomType } from "./mvt-encode"
 
-const { HeightTile, generateIsolines, decodeParsedImage } = mlcontour as any
+const { HeightTile, generateIsolines, decodeParsedImage } = mlcontour
+type HeightTileT = InstanceType<typeof HeightTile>
+// The worker scope's postMessage (the DOM lib types `self` as a Window).
+const workerScope = self as unknown as { postMessage(message: CogContourResponse, transfer?: Transferable[]): void }
 
 export interface CogContourRequest {
   id: number
@@ -66,7 +69,7 @@ async function fetchAndDecodeRawTile(cogUrl: string, z: number, x: number, y: nu
   const result = await cogProtocol({
     type: "image",
     url: `cog://${cogUrl}#dem/${z}/${x}/${y}`,
-  } as any)
+  })
   const imageBitmap = result.data as ImageBitmap
 
   if (!offscreenCanvas) {
@@ -108,7 +111,7 @@ function makeCache<V>() {
     },
   }
 }
-const demTileCache = makeCache<any>()
+const demTileCache = makeCache<Awaited<ReturnType<typeof fetchAndDecodeRawTile>>>()
 const contourTileCache = makeCache<ArrayBuffer>()
 const maxzoomCache = new Map<string, Promise<number>>()
 
@@ -116,7 +119,7 @@ async function getMaxzoom(cogUrl: string): Promise<number> {
   let entry = maxzoomCache.get(cogUrl)
   if (!entry) {
     entry = getCogMetadata(cogUrl)
-      .then((meta: any) => Math.round(Math.max(...meta.images.map((i: any) => i.zoom))))
+      .then((meta) => Math.round(Math.max(...meta.images.map((i) => i.zoom))))
       .catch(() => 18)
     maxzoomCache.set(cogUrl, entry)
   }
@@ -157,7 +160,7 @@ export async function fetchContourTile(req: CogContourRequest): Promise<ArrayBuf
   return contourTileCache.get(cacheKey, async () => {
     const maxzoom = await getMaxzoom(cogUrl)
     const max = 1 << z
-    const neighborPromises: Array<Promise<any> | undefined> = []
+    const neighborPromises: Array<Promise<HeightTileT> | undefined> = []
     for (let iy = y - 1; iy <= y + 1; iy++) {
       for (let ix = x - 1; ix <= x + 1; ix++) {
         neighborPromises.push(
@@ -202,8 +205,8 @@ self.onmessage = async (e: MessageEvent<CogContourRequest>) => {
   const req = e.data
   try {
     const data = await fetchContourTile(req)
-    ;(self as any).postMessage({ id: req.id, data } satisfies CogContourResponse, [data])
+    ;workerScope.postMessage({ id: req.id, data }, [data])
   } catch (err) {
-    ;(self as any).postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) } satisfies CogContourResponse)
+    ;workerScope.postMessage({ id: req.id, error: err instanceof Error ? err.message : String(err) })
   }
 }
