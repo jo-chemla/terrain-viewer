@@ -10,7 +10,7 @@ description: "Open building footprints (Overture, VIDA, OpenStreetMap), heritage
 
 ![Overture Maps buildings over Midtown Manhattan, extruded and colored by height over the hillshade](/screenshots/vector-overlays-overture-nyc-3d.jpg)
 
-**Vector overlays** draw vector data over the terrain layers: above the hillshade and the shadows, under the contours. There are open building footprints, heritage sites and monuments, land use and land cover, and OpenStreetMap's roads and labels as a hybrid layer. They are in **Sources › Basemaps and Overlays › Bring Your Own Data › Vector overlays**, each with a switch, an opacity, a **Zoom to** button and a settings button. **Vector library** lists every source by group, and **Add vector** takes [your own](#your-own-vector-sources). A click on a feature opens [its card](#click-a-feature).
+**Vector overlays** draw vector data over the terrain layers: above the hillshade and the shadows, under the contours. There are open building footprints, heritage sites and monuments, the historical layers of Venice from [TimeAtlas](#history-venice-and-timeatlas), land use and land cover, and OpenStreetMap's roads and labels as a hybrid layer. They are in **Sources › Basemaps and Overlays › Bring Your Own Data › Vector overlays**, each with a switch, an opacity, a **Zoom to** button and a settings button. **Vector library** lists every source by group, and **Add vector** takes [your own](#your-own-vector-sources). A click on a feature opens [its card](#click-a-feature).
 
 ## The Vector library
 
@@ -102,6 +102,43 @@ OCS GE's legend is IGN's: each of the 14 cover codes (`CS…`) and 20 use codes 
 **Why OCS GE shows nothing over Lyon, Rennes, Nice, Auch or Toulon.** IGN produces OCS GE department by department, about every three years, and the Géoplateforme serves one tile set per period. The 2021-2023 set holds only the departments surveyed in those years. Five were not: Rhône, Ille-et-Vilaine, Alpes-Maritimes, Gers and Var, whose latest survey is of 2019 or 2020. Their tiles answer 404 in the 2021-2023 set (checked again on 2026-11-27 at zoom 14 over the five cities, for both cover and use) and 200 in the 2017-2020 set, which covers the whole of mainland France and Corsica. Use the 2017-2020 sources there; where both exist, one on each view of a split shows what changed in three years. The class names are IGN's own, in French ("Zones bâties", "Peuplements de feuillus", "Usage résidentiel"), with the code on the card.
 
 Corine Land Cover has no entry: its vector form is a WFS, not tiles. It stays an imagery overlay.
+
+## History: Venice and TimeAtlas
+
+<OpenInApp href="/?appMode=terrain&zoom=15.6&lat=45.4380&lng=12.3359&vectorOverlayIds=timeatlas-venice-parishes-1740,timeatlas-venice-dorigo-zones">The parishes of 1740 over the medieval ownership zones of Venice</OpenInApp>
+
+[TimeAtlas](https://timeatlas.eu/) is the successor of EPFL's Venice Time Machine: maps, land registers, census rolls, contracts and photographs aligned in space and time, first of Venice, now of other European cities too. Its vector layers are a group of the Vector library (search "timeatlas" or "venice"), none in the default list. The map facsimiles of the same set are raster overlays and timeline ticks: see [Old maps of Venice](/features/basemaps#old-maps-of-venice-timeatlas).
+
+| Overlay | What it holds | Dates | Drawn from |
+|---|---|---|---|
+| **Venice, ownership zones after Dorigo** | Zones of property ownership in the medieval city, reconstructed from Wladimiro Dorigo's *Venezia Romanica*: an interpretation of written sources, geolocated by machine learning | 946-1408 | Zoom 11 |
+| **Venice, parish boundaries** | The parishes named in the 1740 Catastici (the census of rents), drawn by hand; outlines only | 1740 | Zoom 11 |
+| **Venice, parcels of the Napoleonic cadaster** | The parcels of the 1808 cadastral map, vectorized by computer vision and corrected by hand | 1808 | Zoom 14 |
+| **Venice, street network** | The streets of the 1808 cadastral map, as lines | 1808-1848 | Zoom 11 |
+| **Venice, building footprints** | Today's buildings, TimeAtlas's reference for comparing with the past; no height | 2024 | Zoom 14 |
+| **Francesco Scoto's travel manuals, itinerary places** | The places of the *Itinerario d'Italia*, from the tables of four editions: points from Piedmont to Sicily | 1650-1700 | Zoom 0 |
+| **TimeAtlas points of interest** | Every place a historical record is tied to (Venice's 1740 census and 1808 registers, apprenticeship contracts, commercial directories, postcards and photographs of Venice, Amsterdam, Lausanne, Dresden, Paris), colored by its number of records | 940 to today | Zoom 14 |
+
+The polygons, lines and places carry an identifier and nothing else: a card shows the layer's name and a link to the feature's record in TimeAtlas's API. A point of interest's card adds its number of historical records. Names, owners and transcriptions are in the records, which the app does not read: open timeatlas.eu for them.
+
+The tiles are not thinned by zoom: one tile of the parcels at zoom 11 to 13 holds the whole city (1.5 MB), hence the first zooms above. A point tile of the center of Venice weighs up to 0.9 MB at zoom 14.
+
+**Licence.** TimeAtlas's [terms of use](https://timeatlas.eu/terms) (updated 2025-11-10) put its "enrichments" (vector layers, georeferencing) under CC BY-SA 4.0 and its metadata under CC0 unless stated otherwise, and allow the service for research, education and non-commercial purposes; mass downloading and commercial use without an agreement are forbidden. The app reads the tiles from EPFL's servers as you look at them and stores nothing. Cite the data owner and timeatlas.eu.
+
+**The API**, for reference (no key, CORS open to any origin; checked 2026-12-04). The tiles allow 3,000 requests per rate window, the JSON routes 600 (`X-Ratelimit-Limit`).
+
+| Request | Answer |
+|---|---|
+| `https://timeatlas.eu/api/maps?uuids=<uuid>,<uuid>` | The maps: names, dates, extent, and for each layer its kind (`raster` or `vector`), its tile address and zoom range. No CORS header: read from a script, not from a page |
+| `https://api.timeatlas.eu/v1/mvt/geometries/<layer uuid>/{z}/{x}/{y}` | A vector layer's tiles: one MVT layer, `geometries`, each feature with an `id` |
+| `https://api.timeatlas.eu/v1/geometries/<id>` | One feature as GeoJSON, with its layer and its map |
+| `https://api.timeatlas.eu/v1/mvt/poi/{z}/{x}/{y}?not_before=0940-01-01&not_after=2026-12-31` | The points of interest (an Elasticsearch vector tile): `hits` (the points: `_id`, `matching_historical_record_count`, 10,000 a tile at most), `aggs` (the same counted per grid cell: `_count`) and `meta`. Both dates are optional and filter the records counted |
+| `https://api.timeatlas.eu/v1/points-of-interest/<id>` | One point as GeoJSON, with its observations |
+| `https://api.timeatlas.eu/v1/historical-records?query=&not_before=&not_after=&bbox=<w,s,e,n>&dataset_slug=&per_page=50&page=1` | The records of an area and a period, paged: dates, dataset, thumbnail (IIIF), transcribed fields |
+| `https://api.timeatlas.eu/v1/historical-records/timerange?…&bbox=<w,s,e,n>&interval=decade` | The number of records per decade in the area: `[{ "date": "1740-01-01", "count": 12345 }, …]` |
+| `https://api.timeatlas.eu/v1/datasets`, `/v1/datasets/<uuid>` | The 22 datasets: description, how it was made, archival reference, DOI or repository, and for some a licence (CC0, CC BY 4.0) |
+
+Not built yet: a date range on the points (the tile address takes one; the overlays have no date control, so the app asks for every date), and the per-decade counts as a histogram on the timeline.
 
 ## Reference
 

@@ -75,7 +75,8 @@ export interface SourceEntryBase {
   /** Deepest native zoom: overrides the auto-detected (COG header, VRT index)
    *  or fallback range; MapLibre overzooms past it. */
   maxzoom?: number
-  /** Tile size in pixels of a tiled source (default 256). */
+  /** Tile size in pixels of a tiled source (default 256). A raster entry's
+   *  is honored for a "tms" template of 512 px tiles only (rasterTileSize). */
   tileSize?: number
   /** [west, south, east, north] in degrees: Fit to bounds, the coverage
    *  footprints, the Library's scope sections, the camera fence. */

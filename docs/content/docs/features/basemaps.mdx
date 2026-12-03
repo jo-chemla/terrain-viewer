@@ -52,6 +52,23 @@ Each entry carries the publisher's credit and licence (the info link opens its p
 
 Two source settings fix what some of these services publish. ArcGIS Online serves an 8-bit layer (a sky view factor, a local dominance) with an alpha of about one half baked into every pixel, so at 100 % it still showed half the map through: the `alphaMode` "opaque" (formerly `forceOpaque`) draws every pixel with data fully opaque, and the overlay's [Transparency](#transparency) menu offers the other modes. A service with no overview tiles (the Maya renders start at zoom 11, 12 or 15) vanished when the view zoomed out: `underzoom` assembles the tiles of up to three zoom levels below its first one from the tiles at that level, fetching only those inside the source's extent. See the [source schema](/dev/source-schema#the-record).
 
+## Old maps of Venice (TimeAtlas)
+
+<OpenInApp href="/?appMode=terrain&zoom=14.6&lat=45.4380&lng=12.3359&openLibrary=basemap">Venice, with the Basemap library open (search "timeatlas")</OpenInApp>
+
+Six georeferenced map facsimiles of Venice from [TimeAtlas](https://timeatlas.eu/), the successor of EPFL's Venice Time Machine, are a group of the Basemap library (search "timeatlas" or "venice"):
+
+| Map | Date |
+|---|---|
+| Map of Venice held by Harvard's library | around 1729 |
+| Ludovico Ughi's map | around 1729 |
+| The Napoleonic cadaster (the cadastral map behind the Sommarioni land registers) | 1808-1848 |
+| Bertoja's map, engraved by A. Lazzari, published by D. Gallo | 1834 |
+| William Branwhite Clarke's map | 1838 |
+| The map TimeAtlas names after Norman B. Leventhal | 1846 |
+
+Each is an overlay (it can also stand as the basemap), with [Remove paper](#remove-paper), its extent in [Coverage under the cursor](/features/coverage-overlays) dated by the year in its name, and a tick of the timeline's **Venice old maps (TimeAtlas)** series (Catalogs, Mapping agencies national catalogs, Italy). The tiles come from EPFL's GeoServer: 512 px, to zoom 21, about half a megabyte each over the city. TimeAtlas's [terms](https://timeatlas.eu/terms) allow research, education and non-commercial use, with citation; the maps themselves are in the public domain. The vector layers of the same set (medieval ownership zones, the parishes of 1740, the parcels and streets of 1808) are [vector overlays](/features/vector-overlays#history-venice-and-timeatlas).
+
 ## A basemap per view
 
 In **split view** (grid layouts up to 4×2 / 8 views, labeled A–H), each basemap row shows an A–H button grid so a different source can be assigned per view. Clicking a row's **label** (not just its A–H buttons) sets *every* active view in the current grid layout to that source in one click — handy for putting a whole 4×2 comparison grid onto Historical Imagery without clicking each pane individually.

@@ -48,7 +48,7 @@ import { setColorFunction } from '@geomatico/maplibre-cog-protocol'
 import { useCogMetadata, zoomRangeFromMetadata, cogSourceMaxzoomCap } from "@/lib/cog-metadata"
 import { writeTerrainrgb, writeTerrarium, resolveCustomEncoding } from "@/lib/elevation-encoding"
 import { resolveNodata } from "@/lib/nodata"
-import { buildRasterTileSource } from "@/lib/source-builder"
+import { buildRasterTileSource, rasterTileSize } from "@/lib/source-builder"
 import { buildSlopeProtocolUrl } from "@/lib/slope-protocol"
 import { isCellRoutedUrl } from "@/lib/vrt-protocol"
 import { terrainTileSpec, terrainTileInputs, pyramidTileSize, makeElevationColorFunction, type TilejsonMetadata } from "@/lib/terrain-tile-spec"
@@ -577,7 +577,10 @@ export const RasterBasemapSource = memo(({
             // an edited custom source's new credit needs a fresh source.
             key={`raster-${basemapSource}-${resolvedCogUrl}-${(sourceProps as { attribution?: string }).attribution ?? ""}`}
             type="raster"
-            tileSize={256}
+            // 256, or a custom XYZ source's own 512 (lib/source-builder.ts);
+            // the dated and built-in branches state theirs in sourceProps,
+            // spread last.
+            tileSize={rasterTileSize(customBasemap)}
             // zoomRange.maxzoom (not a hardcoded 19) — buildRasterTileSource's
             // returned sourceProps never carries a custom source's own maxzoom
             // (only the built-in-basemap branch above adds one), so a hardcoded
@@ -667,7 +670,7 @@ export const OverlayBasemapSources = memo(({
                         key={`overlay-${id}-${resolvedCogUrl}-${credit ?? ""}`}
                         id={`overlay-basemap-source-${id}`}
                         type="raster"
-                        tileSize={256}
+                        tileSize={rasterTileSize(source)}
                         // See the matching comment on RasterBasemapSource — a
                         // hardcoded 19 here overrode this source's own (possibly
                         // narrower) maxzoom, since buildRasterTileSource never

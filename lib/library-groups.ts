@@ -25,6 +25,12 @@ export const LIBRARY_GROUPS: readonly LibraryGroup[] = [
     blurb: "Shaded and enhanced relief already rendered by the publisher from lidar or a national DEM: hillshades (single and multi-directional), sky view factor, local relief, local dominance, openness, red relief maps, hypsometric tints. Imagery, not elevation: each stacks as an overlay over any terrain, and the app's own visualization modes do not apply to it. Several are non-commercial (CC BY-NC); check the licence before re-use.",
     keywords: "relief archaeology lidar hillshade shaded relief visualization svf sky view factor lrm local relief model local dominance openness red relief rrim hypsometric",
   },
+  {
+    key: "timeatlas",
+    title: "Venice old maps (TimeAtlas, EPFL Time Machine)",
+    blurb: "Six georeferenced facsimiles of maps of Venice, 1729 to 1848, from TimeAtlas (timeatlas.eu), the successor of EPFL's Venice Time Machine: each stacks as an overlay or stands as the basemap, and is a tick of the timeline. Its vector layers (medieval ownership zones, the 1740 parishes, the 1808 parcels and streets, today's buildings, the points historical records are tied to) are in the Vector tab. TimeAtlas's terms allow research, education and non-commercial use, with citation.",
+    keywords: "venice venezia time machine timeatlas epfl old maps historical cadastre",
+  },
 ]
 
 const BY_KEY = new Map(LIBRARY_GROUPS.map((g) => [g.key, g]))

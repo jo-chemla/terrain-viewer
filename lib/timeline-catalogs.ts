@@ -332,7 +332,7 @@ export async function resolveCatalogSourceId(id: string): Promise<CustomBasemapS
     const l = (await loadNationalLayers(src)).find((l) => nationalLayerBasemapId(src.id, l.key) === id)
     const t = l && nationalLayerTiles(src, l)
     if (l && t) return {
-      id, name: `${src.label}: ${l.label}`, url: t.tiles[0], type: l.type, role: "basemap", bounds: t.bounds, maxzoom: l.maxzoom, minzoom: l.minzoom, transient: true,
+      id, name: `${src.label}: ${l.label}`, url: t.tiles[0], type: l.type, role: "basemap", bounds: t.bounds, maxzoom: l.maxzoom, minzoom: l.minzoom, ...(l.tileSize ? { tileSize: l.tileSize } : {}), transient: true,
       description: `${src.label}, ${l.label}. ${src.licence}.`, infoUrl: src.infoUrl,
     } as CustomBasemapSource
   }
@@ -956,7 +956,7 @@ async function nationalTicks(src: NatSource, bbox: Bbox, signal?: AbortSignal): 
     const gsdM = /(\d+(?:[.,]\d+)?)\s*cm/i.exec(l.label) ? Number(/(\d+(?:[.,]\d+)?)\s*cm/i.exec(l.label)![1].replace(",", ".")) / 100 : /(\d+(?:[.,]\d+)?)\s*m\b/i.exec(l.label) ? Number(/(\d+(?:[.,]\d+)?)\s*m\b/i.exec(l.label)![1].replace(",", ".")) : undefined
     const t = nationalLayerTiles(src, l)
     return register(src.id, l.key, dateMs, `${src.short} · ${l.label} · ${when}`, {
-      name: `${src.label}: ${l.label}`, url: t.tiles[0], type: l.type, role: "basemap", bounds: t.bounds, maxzoom: l.maxzoom, minzoom: l.minzoom,
+      name: `${src.label}: ${l.label}`, url: t.tiles[0], type: l.type, role: "basemap", bounds: t.bounds, maxzoom: l.maxzoom, minzoom: l.minzoom, ...(l.tileSize ? { tileSize: l.tileSize } : {}),
       description: `${src.label}, ${l.label}${flown ? `, flown ${flown}` : ""}. ${src.licence}.`, infoUrl: src.infoUrl,
     } as Omit<CustomBasemapSource, "id">, { licence: src.licence, provider: src.label, gsd: gsdM, date: flown })
   })
@@ -1235,7 +1235,7 @@ export async function searchCatalogs(ids: string[], text: string, signal?: Abort
     } else if (id in NATIONAL_SOURCE_BY_ID) {
       const src = NATIONAL_SOURCE_BY_ID[id]
       run(id, src.short, async () => (await loadNationalLayers(src)).filter((l) => `${src.label} ${l.label}`.toLowerCase().includes(lower)).slice(0, 40).map((l) => tickHit(register(src.id, l.key, Date.UTC(l.year, 0, 1), `${src.short} · ${l.label} · ${l.endYear ? `${l.year}-${l.endYear}` : l.year}`, {
-        name: `${src.label}: ${l.label}`, url: l.url, type: l.type, role: "basemap", bounds: l.bbox ?? src.bbox, maxzoom: l.maxzoom, minzoom: l.minzoom,
+        name: `${src.label}: ${l.label}`, url: l.url, type: l.type, role: "basemap", bounds: l.bbox ?? src.bbox, maxzoom: l.maxzoom, minzoom: l.minzoom, ...(l.tileSize ? { tileSize: l.tileSize } : {}),
         description: `${src.label}, ${l.label}. ${src.licence}.`, infoUrl: src.infoUrl,
       } as Omit<CustomBasemapSource, "id">, { licence: src.licence, provider: src.label }))))
     } else if (id === "qmsAll") {

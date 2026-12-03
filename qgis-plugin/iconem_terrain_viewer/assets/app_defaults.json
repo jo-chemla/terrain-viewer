@@ -212,6 +212,7 @@
   "remGamma": 0.5,
   "remOpacity": 1,
   "remShowLine": true,
+  "remLineAuto": true,
   "showRoughness": false,
   "roughnessOpacity": 1,
   "roughnessColorRamp": "roughness-default",
@@ -1273,6 +1274,281 @@
    "shortAttribution": "UNESCO WHC",
    "licenseName": "CC BY-SA 4.0",
    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "id": "timeatlas-poi",
+   "name": "TimeAtlas points of interest (historical records, 940 to today)",
+   "shortName": "TimeAtlas points",
+   "type": "mvt",
+   "url": "https://api.timeatlas.eu/v1/mvt/poi/{z}/{x}/{y}",
+   "minzoom": 14,
+   "maxzoom": 18,
+   "sourceLayers": [
+    "hits"
+   ],
+   "geometries": [
+    "point"
+   ],
+   "color": "#7f1d1d",
+   "categories": [
+    {
+     "label": "1 record",
+     "color": "#fbbf24",
+     "field": "matching_historical_record_count",
+     "value": "1"
+    },
+    {
+     "label": "2 to 5",
+     "color": "#f97316",
+     "field": "matching_historical_record_count",
+     "value": [
+      "2",
+      "3",
+      "4",
+      "5"
+     ]
+    },
+    {
+     "label": "6 to 20",
+     "color": "#dc2626",
+     "field": "matching_historical_record_count",
+     "value": [
+      "6",
+      "7",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20"
+     ]
+    }
+   ],
+   "categoryLabel": "Records",
+   "libraryGroup": "timeatlas",
+   "description": "Every place TimeAtlas ties historical records to: the households of Venice's 1740 census and 1808 land registers, apprenticeship contracts (1575-1772), the 1857 and 1947 commercial directories, postcards and photographs of Venice, Amsterdam, Lausanne, Dresden and Paris, an Ottoman gazetteer. A point's card gives its number of records and a link to its API record; the records themselves are on timeatlas.eu. Colored by number of records (the single color is for more than 20). The tiles hold every date (the service also takes not_before and not_after, which the app does not send yet) and are heavy in a city center, up to 0.9 MB at zoom 14, so the layer draws from zoom 14. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), CC BY-SA 4.0",
+   "shortAttribution": "TimeAtlas (EPFL), CC BY-SA",
+   "licenseName": "CC BY-SA 4.0 (TimeAtlas enrichments; non-commercial use under its terms)",
+   "licenseUrl": "https://timeatlas.eu/terms",
+   "sample": {
+    "lng": 12.3359,
+    "lat": 45.438,
+    "zoom": 16
+   }
+  },
+  {
+   "id": "timeatlas-venice-dorigo-zones",
+   "name": "ITA - Venice 946-1408, ownership zones of the medieval city after Dorigo (TimeAtlas)",
+   "shortName": "Venice 946-1408 zones",
+   "type": "mvt",
+   "url": "https://api.timeatlas.eu/v1/mvt/geometries/7196ba69-2b1b-5cf8-867a-b48a90273964/{z}/{x}/{y}",
+   "minzoom": 11,
+   "maxzoom": 16,
+   "bounds": [
+    12.31262,
+    45.423808,
+    12.360562,
+    45.447082
+   ],
+   "sourceLayers": [
+    "geometries"
+   ],
+   "geometries": [
+    "polygon"
+   ],
+   "color": "#a855f7",
+   "libraryGroup": "timeatlas",
+   "description": "Zones of property ownership in medieval Venice (946 to 1408), reconstructed at EPFL from Wladimiro Dorigo's study Venezia Romanica: a reading of written sources, geolocated by machine learning and checked automatically, so an interpretation rather than a survey. The features carry an identifier only. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), after W. Dorigo, Venezia Romanica, CC BY-SA 4.0",
+   "shortAttribution": "TimeAtlas (EPFL), CC BY-SA",
+   "licenseName": "CC BY-SA 4.0 (TimeAtlas enrichments; non-commercial use under its terms)",
+   "licenseUrl": "https://timeatlas.eu/terms",
+   "sample": {
+    "lng": 12.3359,
+    "lat": 45.438,
+    "zoom": 15
+   }
+  },
+  {
+   "id": "timeatlas-venice-parishes-1740",
+   "name": "ITA - Venice 1740, parish boundaries (TimeAtlas)",
+   "shortName": "Venice 1740 parishes",
+   "type": "mvt",
+   "url": "https://api.timeatlas.eu/v1/mvt/geometries/53506042-d8ad-514d-9ddf-71475322275b/{z}/{x}/{y}",
+   "minzoom": 11,
+   "maxzoom": 16,
+   "bounds": [
+    12.310305,
+    45.423053,
+    12.36139,
+    45.449556
+   ],
+   "sourceLayers": [
+    "geometries"
+   ],
+   "geometries": [
+    "polygon"
+   ],
+   "color": "#2563eb",
+   "polygonFill": false,
+   "libraryGroup": "timeatlas",
+   "description": "The parishes of Venice named in the 1740 Catastici (the census of rents), drawn by hand at EPFL from the historical descriptions. Outlines only; the features carry an identifier only, not the parish's name. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), CC BY-SA 4.0",
+   "shortAttribution": "TimeAtlas (EPFL), CC BY-SA",
+   "licenseName": "CC BY-SA 4.0 (TimeAtlas enrichments; non-commercial use under its terms)",
+   "licenseUrl": "https://timeatlas.eu/terms",
+   "sample": {
+    "lng": 12.3359,
+    "lat": 45.438,
+    "zoom": 15
+   }
+  },
+  {
+   "id": "timeatlas-venice-parcels-1808",
+   "name": "ITA - Venice 1808, parcels of the Napoleonic cadaster (TimeAtlas)",
+   "shortName": "Venice 1808 parcels",
+   "type": "mvt",
+   "url": "https://api.timeatlas.eu/v1/mvt/geometries/524373ad-2701-5c13-8f4c-b2d1b0cb394a/{z}/{x}/{y}",
+   "minzoom": 14,
+   "maxzoom": 16,
+   "bounds": [
+    12.306505,
+    45.424156,
+    12.369838,
+    45.452206
+   ],
+   "sourceLayers": [
+    "geometries"
+   ],
+   "geometries": [
+    "polygon"
+   ],
+   "color": "#b45309",
+   "libraryGroup": "timeatlas",
+   "description": "The parcels of the 1808 cadastral map of Venice, vectorized at EPFL by computer vision, then corrected and completed by hand: the geometry of the Sommarioni land registers (doi.org/10.5281/zenodo.16761169). Drawn over the facsimile of the same map (Library, basemaps: Venice 1808-1848). The features carry an identifier only. A tile of the whole city weighs 1.5 MB, so the layer draws from zoom 14. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), CC BY-SA 4.0",
+   "shortAttribution": "TimeAtlas (EPFL), CC BY-SA",
+   "licenseName": "CC BY-SA 4.0 (TimeAtlas enrichments; non-commercial use under its terms)",
+   "licenseUrl": "https://timeatlas.eu/terms",
+   "sample": {
+    "lng": 12.3359,
+    "lat": 45.438,
+    "zoom": 15
+   }
+  },
+  {
+   "id": "timeatlas-venice-streets-1808",
+   "name": "ITA - Venice 1808, street network (TimeAtlas)",
+   "shortName": "Venice 1808 streets",
+   "type": "mvt",
+   "url": "https://api.timeatlas.eu/v1/mvt/geometries/2dc0e78c-86ac-5a07-9173-080e81298797/{z}/{x}/{y}",
+   "minzoom": 11,
+   "maxzoom": 16,
+   "bounds": [
+    12.306505,
+    45.424156,
+    12.369838,
+    45.452206
+   ],
+   "sourceLayers": [
+    "geometries"
+   ],
+   "geometries": [
+    "line"
+   ],
+   "color": "#0f766e",
+   "libraryGroup": "timeatlas",
+   "description": "The streets of Venice as the 1808 cadastral map shows them, as a network of lines. The features carry an identifier only. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), CC BY-SA 4.0",
+   "shortAttribution": "TimeAtlas (EPFL), CC BY-SA",
+   "licenseName": "CC BY-SA 4.0 (TimeAtlas enrichments; non-commercial use under its terms)",
+   "licenseUrl": "https://timeatlas.eu/terms",
+   "sample": {
+    "lng": 12.3359,
+    "lat": 45.438,
+    "zoom": 15
+   }
+  },
+  {
+   "id": "timeatlas-venice-buildings-2024",
+   "name": "ITA - Venice 2024, building footprints (TimeAtlas)",
+   "shortName": "Venice 2024 buildings",
+   "type": "mvt",
+   "url": "https://api.timeatlas.eu/v1/mvt/geometries/980e7390-9c4e-5e56-a6ce-ab141a7fff5a/{z}/{x}/{y}",
+   "minzoom": 14,
+   "maxzoom": 16,
+   "bounds": [
+    12.303246,
+    45.399634,
+    12.36649,
+    45.461707
+   ],
+   "sourceLayers": [
+    "geometries"
+   ],
+   "geometries": [
+    "polygon"
+   ],
+   "color": "#64748b",
+   "libraryGroup": "timeatlas",
+   "description": "Today's building footprints of Venice (2024), which TimeAtlas gives as the reference to compare the historical layers with; from the city's public GIS data according to TimeAtlas's own note. No height: flat only. The features carry an identifier only. Drawn from zoom 14 (a tile of the whole city weighs 0.7 MB). Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), CC BY-SA 4.0",
+   "shortAttribution": "TimeAtlas (EPFL), CC BY-SA",
+   "licenseName": "CC BY-SA 4.0 (TimeAtlas enrichments; non-commercial use under its terms)",
+   "licenseUrl": "https://timeatlas.eu/terms",
+   "sample": {
+    "lng": 12.3359,
+    "lat": 45.438,
+    "zoom": 15
+   }
+  },
+  {
+   "id": "timeatlas-scoto-itinerary",
+   "name": "ITA - Francesco Scoto's travel manuals 1650-1700, itinerary places (TimeAtlas)",
+   "shortName": "Scoto itinerary 1650-1700",
+   "type": "mvt",
+   "url": "https://api.timeatlas.eu/v1/mvt/geometries/d74089f1-1387-5472-ae38-7c2640262d66/{z}/{x}/{y}",
+   "minzoom": 0,
+   "maxzoom": 8,
+   "bounds": [
+    7.68682,
+    37.78437,
+    18.48682,
+    46.0693
+   ],
+   "sourceLayers": [
+    "geometries"
+   ],
+   "geometries": [
+    "point"
+   ],
+   "color": "#be123c",
+   "libraryGroup": "timeatlas",
+   "description": "The places of Francesco Scoto's Itinerario d'Italia, a travel guide of Italy, as located from the tables of four editions of 1650 to 1700: points from Piedmont to Sicily. The features carry an identifier only. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), CC BY-SA 4.0",
+   "shortAttribution": "TimeAtlas (EPFL), CC BY-SA",
+   "licenseName": "CC BY-SA 4.0 (TimeAtlas enrichments; non-commercial use under its terms)",
+   "licenseUrl": "https://timeatlas.eu/terms",
+   "sample": {
+    "lng": 12.2,
+    "lat": 43.3,
+    "zoom": 6
+   }
   },
   {
    "id": "overture-land-cover",
@@ -4726,6 +5002,150 @@
    "opacity": 70,
    "description": "BRGM's harmonised vector geological map of France at 1:50 000, one legend across the former sheet boundaries, drawn from zoom 6 to 15 (empty tiles beyond). CORS open, no key. Licence Ouverte / Etalab. (c) BRGM.",
    "infoUrl": "https://www.brgm.fr/fr/ressource/carte-geologique-france"
+  },
+  {
+   "id": "timeatlas-venice-1729-harvard",
+   "name": "ITA - Venice 1729, map held by Harvard's library (old map, TimeAtlas)",
+   "type": "tms",
+   "url": "https://geo-timemachine.epfl.ch/geoserver/gwc/service/wmts/rest/TimeMachine:venice-1729-hlibrary/raster/EPSG:900913x2/EPSG:900913x2:{z}/{y}/{x}?format=image/png",
+   "role": "overlay",
+   "minzoom": 10,
+   "maxzoom": 21,
+   "bounds": [
+    12.297567,
+    45.407572,
+    12.373091,
+    45.456241
+   ],
+   "tileSize": 512,
+   "oldMap": true,
+   "libraryGroup": "timeatlas",
+   "description": "A map of Venice dated around 1729, from the copy conserved at Harvard University's library, with the toponyms of its time. A facsimile scanned and georeferenced at EPFL for the Venice Time Machine, served by EPFL's GeoServer as 512 px tiles (zoom 10 to 21, half a megabyte a tile in the city). Listed on timeatlas.eu; also a tick of the timeline's \"Venice old maps (TimeAtlas)\" series. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), facsimile georeferenced at EPFL",
+   "shortAttribution": "TimeAtlas (EPFL)",
+   "licenseName": "TimeAtlas terms of use: research, education and non-commercial use, with citation (the original map is in the public domain)",
+   "licenseUrl": "https://timeatlas.eu/terms"
+  },
+  {
+   "id": "timeatlas-venice-1729-ughi",
+   "name": "ITA - Venice 1729, Ludovico Ughi's map (old map, TimeAtlas)",
+   "type": "tms",
+   "url": "https://geo-timemachine.epfl.ch/geoserver/gwc/service/wmts/rest/TimeMachine:venice-1729-lughi/raster/EPSG:900913x2/EPSG:900913x2:{z}/{y}/{x}?format=image/png",
+   "role": "overlay",
+   "minzoom": 10,
+   "maxzoom": 21,
+   "bounds": [
+    12.299609,
+    45.415541,
+    12.371319,
+    45.455787
+   ],
+   "tileSize": 512,
+   "oldMap": true,
+   "libraryGroup": "timeatlas",
+   "description": "Ludovico Ughi's map of Venice, dated around 1729: the first plan of the city drawn from a survey, the reference of every map of Venice for a century. A facsimile scanned and georeferenced at EPFL for the Venice Time Machine, served by EPFL's GeoServer as 512 px tiles (zoom 10 to 21, half a megabyte a tile in the city). Listed on timeatlas.eu; also a tick of the timeline's \"Venice old maps (TimeAtlas)\" series. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), facsimile georeferenced at EPFL",
+   "shortAttribution": "TimeAtlas (EPFL)",
+   "licenseName": "TimeAtlas terms of use: research, education and non-commercial use, with citation (the original map is in the public domain)",
+   "licenseUrl": "https://timeatlas.eu/terms"
+  },
+  {
+   "id": "timeatlas-venice-1808-cadaster",
+   "name": "ITA - Venice 1808-1848, Napoleonic cadaster (old map, TimeAtlas)",
+   "type": "tms",
+   "url": "https://geo-timemachine.epfl.ch/geoserver/www/tilesets/venice/sommarioni/{z}/{x}/{y}.png",
+   "role": "overlay",
+   "minzoom": 10,
+   "maxzoom": 21,
+   "bounds": [
+    12.306506,
+    45.424157,
+    12.369838,
+    45.452203
+   ],
+   "tileSize": 512,
+   "oldMap": true,
+   "libraryGroup": "timeatlas",
+   "description": "The cadastral map of Venice drawn from 1808, the \"Napoleonic cadaster\": every parcel with its number, the key of the land registers (Sommarioni). The same parcels and the street network of 1808 are vector overlays (Library, Vector tab). A facsimile scanned and georeferenced at EPFL for the Venice Time Machine, served by EPFL's GeoServer as 512 px tiles (zoom 10 to 21, half a megabyte a tile in the city). Listed on timeatlas.eu; also a tick of the timeline's \"Venice old maps (TimeAtlas)\" series. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), facsimile georeferenced at EPFL",
+   "shortAttribution": "TimeAtlas (EPFL)",
+   "licenseName": "TimeAtlas terms of use: research, education and non-commercial use, with citation (the original map is in the public domain)",
+   "licenseUrl": "https://timeatlas.eu/terms"
+  },
+  {
+   "id": "timeatlas-venice-1834-bertoja",
+   "name": "ITA - Venice 1834, Bertoja's map (old map, TimeAtlas)",
+   "type": "tms",
+   "url": "https://geo-timemachine.epfl.ch/geoserver/gwc/service/wmts/rest/TimeMachine:venice-1834-bggallo/raster/EPSG:900913x2/EPSG:900913x2:{z}/{y}/{x}?format=image/png",
+   "role": "overlay",
+   "minzoom": 10,
+   "maxzoom": 21,
+   "bounds": [
+    12.305246,
+    45.418043,
+    12.365778,
+    45.452385
+   ],
+   "tileSize": 512,
+   "oldMap": true,
+   "libraryGroup": "timeatlas",
+   "description": "The 1834 map of Venice drawn by Bertoja, engraved by A. Lazzari and published by D. Gallo. A facsimile scanned and georeferenced at EPFL for the Venice Time Machine, served by EPFL's GeoServer as 512 px tiles (zoom 10 to 21, half a megabyte a tile in the city). Listed on timeatlas.eu; also a tick of the timeline's \"Venice old maps (TimeAtlas)\" series. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), facsimile georeferenced at EPFL",
+   "shortAttribution": "TimeAtlas (EPFL)",
+   "licenseName": "TimeAtlas terms of use: research, education and non-commercial use, with citation (the original map is in the public domain)",
+   "licenseUrl": "https://timeatlas.eu/terms"
+  },
+  {
+   "id": "timeatlas-venice-1838-clarke",
+   "name": "ITA - Venice 1838, W. B. Clarke's map (old map, TimeAtlas)",
+   "type": "tms",
+   "url": "https://geo-timemachine.epfl.ch/geoserver/gwc/service/wmts/rest/TimeMachine:venice-1838-wbclarke/raster/EPSG:900913x2/EPSG:900913x2:{z}/{y}/{x}?format=image/png",
+   "role": "overlay",
+   "minzoom": 10,
+   "maxzoom": 21,
+   "bounds": [
+    12.297075,
+    45.414573,
+    12.373504,
+    45.457446
+   ],
+   "tileSize": 512,
+   "oldMap": true,
+   "libraryGroup": "timeatlas",
+   "description": "William Branwhite Clarke's 1838 map of Venice. A facsimile scanned and georeferenced at EPFL for the Venice Time Machine, served by EPFL's GeoServer as 512 px tiles (zoom 10 to 21, half a megabyte a tile in the city). Listed on timeatlas.eu; also a tick of the timeline's \"Venice old maps (TimeAtlas)\" series. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), facsimile georeferenced at EPFL",
+   "shortAttribution": "TimeAtlas (EPFL)",
+   "licenseName": "TimeAtlas terms of use: research, education and non-commercial use, with citation (the original map is in the public domain)",
+   "licenseUrl": "https://timeatlas.eu/terms"
+  },
+  {
+   "id": "timeatlas-venice-1846-leventhal",
+   "name": "ITA - Venice 1846, map of the Leventhal collection (old map, TimeAtlas)",
+   "type": "tms",
+   "url": "https://geo-timemachine.epfl.ch/geoserver/gwc/service/wmts/rest/TimeMachine:venice-1846-nbleventhal/raster/EPSG:900913x2/EPSG:900913x2:{z}/{y}/{x}?format=image/png",
+   "role": "overlay",
+   "minzoom": 10,
+   "maxzoom": 21,
+   "bounds": [
+    12.302483,
+    45.416118,
+    12.369335,
+    45.453939
+   ],
+   "tileSize": 512,
+   "oldMap": true,
+   "libraryGroup": "timeatlas",
+   "description": "An 1846 map of Venice that TimeAtlas names after Norman B. Leventhal (the collector, not the mapmaker). A facsimile scanned and georeferenced at EPFL for the Venice Time Machine, served by EPFL's GeoServer as 512 px tiles (zoom 10 to 21, half a megabyte a tile in the city). Listed on timeatlas.eu; also a tick of the timeline's \"Venice old maps (TimeAtlas)\" series. Checked 2026-12-04: tiles answer with CORS.",
+   "infoUrl": "https://timeatlas.eu/",
+   "attribution": "TimeAtlas / Venice Time Machine (EPFL), facsimile georeferenced at EPFL",
+   "shortAttribution": "TimeAtlas (EPFL)",
+   "licenseName": "TimeAtlas terms of use: research, education and non-commercial use, with citation (the original map is in the public domain)",
+   "licenseUrl": "https://timeatlas.eu/terms"
   },
   {
    "id": "custom-basemap-allmaps-ac79c53138d6b057",
