@@ -6,7 +6,7 @@ Repo: https://github.com/jo-chemla/terrain-viewer
 Live: https://terrain-viewer.iconem.com (Iconem fork, blue favicon) and https://historical-satellite.iconem.com (this repo's Pages site, historical mode default; jo-chemla.github.io/terrain-viewer redirects there)
 
 Two co-located apps share this repo:
-- **Main app** — Vite SPA, root. `pnpm app` → port 5173 (or 5174 in a worktree).
+- **Main app** — Vite SPA, root. `pnpm app` → port 5173 (a worktree gets its own ports, see below).
 - **Docs** — Next.js 16 (Fumadocs), `docs/`. `pnpm docs` → port 3100, proxied at `/docs` by the Vite dev server. Like `slides/` and `theme-editor/` (the theme-token editor library, imported as `theme-editor`), a package of the root pnpm workspace: one `pnpm install` at the root covers them all (one lockfile). `video/` is a standalone pnpm root with its own install.
 
 ## Dev servers
@@ -21,14 +21,18 @@ pnpm slides:pdf     # the static decks plus five PDFs in .cache/slides-site/ (th
 pnpm dev:all        # app, docs and slides together
 ```
 
-```bash
-# In a git worktree alongside the main checkout, every fixed port is already
-# taken by the main checkout's servers — override all three (TanStack
-# devtools event-bus 42169, app 5173, docs 3100; DOCS_PORT retargets
-# vite.config.ts's /docs proxy):
-DEVTOOLS_EVENT_BUS_PORT=42170 DOCS_PORT=3101 pnpm app --port 5174
-cd docs && pnpm exec next dev -p 3101
-```
+Ports: the main checkout keeps app 5173, docs 3100, Fumadocs Studio 5180,
+slides 3200, TanStack devtools event bus 42169. A git worktree gets ports of
+its own, derived from its name by `scripts/dev-ports.mjs` (app 45000+n, docs
+46000+n, studio 47000+n, slides 48000+n, bus 44000+n, n = 1-899), so `pnpm app`,
+`pnpm docs`, `pnpm dev` and `pnpm slides` work there as they are, beside the
+main checkout's servers. vite.config.ts (server port, `/docs` and
+`/docs/slides/` proxies, event bus), `docs/package.json` (`next dev -p {docs}`
+through `dev-ports.mjs exec`) and `slides/scripts/dev.mjs` read the same
+numbers. The event bus also moves to the next free port when its own is taken.
+`node scripts/dev-ports.mjs` prints this checkout's ports. `DOCS_PORT`,
+`SLIDES_PORT`, `DEVTOOLS_EVENT_BUS_PORT` still override; `pnpm app --port <n>`
+sets the app's port (Vite takes the next free one when its own is taken).
 
 The preview browser available to agents does NOT fire `requestAnimationFrame` — MapLibre never loads a style there. Do not try to verify map behavior in the agent browser; ask the user to test in a real browser. What CAN be checked there: map instances and app state exist, and in dev builds `window.__tv = { mapRefs, state, setState }` (TerrainViewer.tsx) lets `preview_evaluate` read `getMaxBounds()`, zoom limits, the transform, and drive nuqs state - used to prove the Map Bounds "None" path releases the fence.
 
