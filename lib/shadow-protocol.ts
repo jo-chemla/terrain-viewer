@@ -40,9 +40,36 @@ export function buildShadowProtocolUrl(
   return base.replace("shadow://", `shadow://${formatUrlNumber(azimuthDeg)}/${formatUrlNumber(altitudeDeg)}/${radiusPx}/`)
 }
 
+// The light the map's shadow source draws now (noteMapShadowLight, called by
+// MapSources.tsx's ShadowSource as it builds its template): a request made
+// under another light is dropped before it computes and before it resolves. MapLibre does
+// not abort the requests of a source whose tile template changed, and its
+// raster tiles are keyed by z/x/y, so a late tile of the old light would
+// otherwise repaint a slot the new light already filled (phong-protocol.ts
+// has the same guard, and its reasoning). It is what lets the light be
+// debounced only 50 ms (TerrainViewer.tsx): requests superseded mid-drag stop.
+// The map's handler only (shadowProtocolLatestLight): the tile service serves
+// clients that may each ask for their own light at once. Set from the source,
+// not from each request: a request retried under the old light (the tile
+// cache's waiter of an aborted leader) must not move it back.
+let currentLightKey = ""
+const lightKeyOf = (az: string, alt: string, radius: string | number) => `${az}/${alt}/${radius}`
+
+/** The light the map's shadow source is drawn with now (its newest template);
+ *  null when no shadow source is mounted (nothing is then dropped). */
+export function noteMapShadowLight(light: { azimuthDeg: number; altitudeDeg: number; radiusPx: number } | null): void {
+  currentLightKey = light ? lightKeyOf(formatUrlNumber(light.azimuthDeg), formatUrlNumber(light.altitudeDeg), light.radiusPx) : ""
+}
+
+/** shadowProtocol for the map: a request whose light is no longer the newest is dropped. */
+export function shadowProtocolLatestLight(params: { url: string }, abortController: AbortController): Promise<{ data: TileImage }> {
+  return shadowProtocol(params, abortController, true)
+}
+
 export async function shadowProtocol(
   params: { url: string },
   abortController: AbortController,
+  latestLightOnly = false,
 ): Promise<{ data: TileImage }> {
   const match = params.url.match(SHADOW_URL_RE)
   if (!match) throw new Error(`Invalid shadow protocol URL: ${params.url}`)
@@ -57,6 +84,8 @@ export async function shadowProtocol(
   const upstreamTemplate = decodeURIComponent(encodedTemplate)
   const z = parseInt(zStr, 10), x = parseInt(xStr, 10), y = parseInt(yStr, 10)
   const signal = abortController.signal
+  const lightKey = lightKeyOf(azimuthDegStr, altitudeDegStr, radiusStr)
+  const stale = () => signal.aborted || (latestLightOnly && !!currentLightKey && lightKey !== currentLightKey)
 
   const { padded, stride } = await fetchPaddedElevationGrid(sharedTileCache, upstreamTemplate, encoding, z, x, y, n, signal, radiusPx)
 
@@ -79,9 +108,13 @@ export async function shadowProtocol(
   // 100 ms at a time on the main thread (2026-11-18: 12 tiles, 19 frames
   // missed); the sweep takes a few ms a tile, in one piece (it is not
   // row-separable, so no yielding inside a tile).
-  if (rasterComputeInWorker()) return { data: await toTileImage(await computeInWorker("shadow", input), n, n) }
+  if (stale()) throw new DOMException("Aborted", "AbortError")
+  if (rasterComputeInWorker()) {
+    const pixels = await computeInWorker("shadow", input)
+    if (stale()) throw new DOMException("Aborted", "AbortError")
+    return { data: await toTileImage(pixels, n, n) }
+  }
 
-  if (signal.aborted) throw new Error("Aborted")
   const outData = new Uint8ClampedArray(n * n * 4)
   computeShadowTile(input, outData)
 

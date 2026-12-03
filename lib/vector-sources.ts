@@ -168,9 +168,12 @@ export function vectorSourceSpec(entry: VectorSourceEntry, url: string): VectorS
 export const HEIGHT_RAMP: readonly [number, string][] = [[0, "#fde725"], [6, "#90d743"], [12, "#35b779"], [25, "#21918c"], [50, "#31688e"], [100, "#443983"], [200, "#440154"]]
 /** Feature without a height, in color by height. */
 export const NO_HEIGHT_COLOR = "#9ca3af"
-/** Metres per floor, and the height of a feature that states neither. */
+/** Metres per floor, and the height of a feature that states neither (the
+ *  default of buildingDefaultHeightAtom, which the user sets from 0 to
+ *  DEFAULT_HEIGHT_MAX_M; 0 leaves such a feature out). */
 export const FLOOR_M = 3.2
 export const DEFAULT_HEIGHT_M = 4
+export const DEFAULT_HEIGHT_MAX_M = 20
 
 type Expr = unknown[]
 const num = (field: string): Expr => ["to-number", ["get", field], -1]
@@ -276,13 +279,18 @@ export function pointRadiusExpression(radius: number = VECTOR_STYLE_DEFAULT.poin
  *  (and per part layer, the buildings that have parts left out), with the
  *  outline under it as the footprint on the ground. Polygons only: a point
  *  or a line in the same layer is not drawn. */
-export function vectorLayerSpecs(entry: VectorSourceEntry, style: VectorOverlayStyle, prefix: string): VectorLayerSpec[] {
+export function vectorLayerSpecs(entry: VectorSourceEntry, style: VectorOverlayStyle, prefix: string, defaultHeight: number = DEFAULT_HEIGHT_M): VectorLayerSpec[] {
   if (entry.type === "style") return []
   const out: VectorLayerSpec[] = []
+  const threeD = style.mode === "3d" && !!entry.heightField && entry.polygonFill !== false
+  // In 3D with a default height of 0, a feature stating neither a height nor
+  // floors is left out (its extrusion and its outline).
+  const hideUnknown = threeD && !(defaultHeight > 0)
   // The entry's own filter joins the geometry test of every layer.
-  const own = Array.isArray(entry.filter) && entry.filter.length ? (entry.filter as Expr) : null
-  const only = (test: Expr): Expr => (own ? ["all", test, own] : test)
-  const polygon = only(["match", ["geometry-type"], ["Polygon", "MultiPolygon"], true, false])
+  const ownFilter = Array.isArray(entry.filter) && entry.filter.length ? (entry.filter as Expr) : null
+  const only = (test: Expr): Expr => (ownFilter ? ["all", test, ownFilter] : test)
+  const isPolygon: Expr = ["match", ["geometry-type"], ["Polygon", "MultiPolygon"], true, false]
+  const polygon = hideUnknown ? only(["all", isPolygon, [">", heightExpression(entry, -1), 0]]) : only(isPolygon)
   const color = colorExpression(entry, style)
   const filled = entry.polygonFill !== false
   // A darker shade of the one color; over a color per feature, a dark line
@@ -292,7 +300,6 @@ export function vectorLayerSpecs(entry: VectorSourceEntry, style: VectorOverlayS
   // from its own first zoom.
   const footprints = entry.section !== "custom" && entry.libraryGroup === "buildings"
   const minzoom = footprints ? Math.max(VECTOR_FOOTPRINT_MINZOOM, entry.minzoom ?? 0) : (entry.minzoom ?? 0)
-  const threeD = style.mode === "3d" && !!entry.heightField && entry.polygonFill !== false
   const geometries = new Set(entry.geometries ?? ["polygon"])
   const lineOpacity = Math.min(1, style.opacity + 0.25)
   // A GeoJSON source has no layers: one nameless one, with no source-layer.
@@ -331,7 +338,7 @@ export function vectorLayerSpecs(entry: VectorSourceEntry, style: VectorOverlayS
       id: `${prefix}-${layer}-3d`, type: "fill-extrusion", ...sl(layer), minzoom: footprints ? Math.max(minzoom, 13) : minzoom, filter,
       paint: {
         "fill-extrusion-color": color, "fill-extrusion-opacity": style.opacity,
-        "fill-extrusion-height": heightExpression(entry),
+        "fill-extrusion-height": heightExpression(entry, Math.max(0, defaultHeight)),
         "fill-extrusion-base": entry.minHeightField ? ["max", 0, ["to-number", ["get", entry.minHeightField], 0]] : 0,
       },
     })

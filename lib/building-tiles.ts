@@ -28,7 +28,7 @@
 import Pbf from "pbf"
 import { VectorTile } from "@mapbox/vector-tile"
 import { sourceSection, type VectorSourceEntry } from "./source-schema"
-import { DEFAULT_HEIGHT_M, featureHeight, findVectorSource, propertyNumber, resolveVectorUrl } from "./vector-sources"
+import { DEFAULT_HEIGHT_M, DEFAULT_HEIGHT_MAX_M, featureHeight, findVectorSource, propertyNumber, resolveVectorUrl } from "./vector-sources"
 import { pmtilesReader } from "./pmtiles-readers"
 
 /** The deepest zoom tiles are read at (and the zoom of both built-in sources). */
@@ -82,6 +82,10 @@ export interface BuildingTile {
   /** Per polygon: 1 when it reaches the tile's edge or buffer, so a
    *  neighbouring tile may hold it again (whole, or its other half). */
   edge: Uint8Array
+  /** Per polygon: 1 when its height is the fallback (it states neither a
+   *  height nor floors), so a drawer can give it another default height
+   *  (buildingDefaultHeightAtom) without decoding the tile again. */
+  guessed: Uint8Array
   /** Features of the building layers, and how many state a height, or only
    *  floors (the rest take the default height). */
   buildings: number
@@ -103,6 +107,7 @@ let sPoly = new Uint32Array(1 << 12)
 let sHeight = new Float32Array(1 << 12)
 let sBase = new Float32Array(1 << 12)
 let sEdge = new Uint8Array(1 << 12)
+let sGuess = new Uint8Array(1 << 12)
 
 function grown<T extends Float64Array | Float32Array | Uint32Array | Uint8Array>(a: T, used: number, need: number): T {
   if (need <= a.length) return a
@@ -117,7 +122,9 @@ type RawFeature = { type: number; properties: Record<string, unknown>; _pbf?: Pb
  * Decodes a vector tile to the buildings of `entry`: its `sourceLayers`
  * (minus the buildings `hasPartsField` marks, when the entry has part
  * layers) and its `partLayers`. `fallback` is the height of a feature that
- * states neither a height nor floors (0 leaves it out).
+ * states neither a height nor floors (0 leaves it out); such a feature is
+ * marked in `guessed`, and kept while its base is under DEFAULT_HEIGHT_MAX_M
+ * (the highest default a drawer may give it instead).
  */
 export function decodeBuildingTile(buf: ArrayBuffer | Uint8Array, x: number, y: number, z: number, entry: VectorSourceEntry, fallback: number = DEFAULT_HEIGHT_M): BuildingTile {
   const t0 = performance.now()
@@ -151,9 +158,11 @@ export function decodeBuildingTile(buf: ArrayBuffer | Uint8Array, x: number, y: 
         // Replaced by its parts, which the part layers hold.
         if (hasPartsField && props[hasPartsField] === true) continue
       }
-      const height = featureHeight(entry, props, fallback)
+      const known = featureHeight(entry, props, -1)
+      const guessed = !(known > 0)
+      const height = guessed ? fallback : known
       const base = minHeightField ? Math.max(0, propertyNumber(props[minHeightField])) : 0
-      if (!(height > 0) || base >= height) continue
+      if (!(height > 0) || base >= (guessed ? Math.max(height, DEFAULT_HEIGHT_MAX_M) : height)) continue
 
       // The geometry commands read straight into the scratch (what
       // loadGeometry does, without a Point per vertex and an array per
@@ -180,7 +189,7 @@ export function decodeBuildingTile(buf: ArrayBuffer | Uint8Array, x: number, y: 
               if (inRing) {
                 const kind = closeRing(ringFirst, vn, open)
                 if (kind === 0) vn = ringFirst
-                else { if (kind === 1) { if (open) pn++; startPolygon(pn, rn, height, base); open = true } sRing = grown(sRing, rn, rn + 2); sRing[rn++] = ringFirst }
+                else { if (kind === 1) { if (open) pn++; startPolygon(pn, rn, height, base, guessed); open = true } sRing = grown(sRing, rn, rn + 2); sRing[rn++] = ringFirst }
               }
               ringFirst = vn
               inRing = true
@@ -204,7 +213,7 @@ export function decodeBuildingTile(buf: ArrayBuffer | Uint8Array, x: number, y: 
           if (inRing) {
             const kind = closeRing(ringFirst, vn, open)
             if (kind === 0) vn = ringFirst
-            else { if (kind === 1) { if (open) pn++; startPolygon(pn, rn, height, base); open = true } sRing = grown(sRing, rn, rn + 2); sRing[rn++] = ringFirst }
+            else { if (kind === 1) { if (open) pn++; startPolygon(pn, rn, height, base, guessed); open = true } sRing = grown(sRing, rn, rn + 2); sRing[rn++] = ringFirst }
           }
           ringFirst = vn
           inRing = true
@@ -215,7 +224,7 @@ export function decodeBuildingTile(buf: ArrayBuffer | Uint8Array, x: number, y: 
       if (inRing) {
         const kind = closeRing(ringFirst, vn, open)
         if (kind === 0) vn = ringFirst
-        else { if (kind === 1) { if (open) pn++; startPolygon(pn, rn, height, base); open = true } sRing = grown(sRing, rn, rn + 2); sRing[rn++] = ringFirst }
+        else { if (kind === 1) { if (open) pn++; startPolygon(pn, rn, height, base, guessed); open = true } sRing = grown(sRing, rn, rn + 2); sRing[rn++] = ringFirst }
       }
       if (open) pn++
     }
@@ -257,12 +266,13 @@ export function decodeBuildingTile(buf: ArrayBuffer | Uint8Array, x: number, y: 
     height: sHeight.slice(0, pn),
     base: sBase.slice(0, pn),
     edge: sEdge.slice(0, pn),
+    guessed: sGuess.slice(0, pn),
     buildings, stated, floors,
     bytes: 0, fetchMs: 0, decodeMs: 0,
   }
   out.ringStart.set(sRing.subarray(0, rn)); out.ringStart[rn] = vn
   out.polyStart.set(sPoly.subarray(0, pn)); out.polyStart[pn] = rn
-  out.bytes = out.coords.byteLength + out.cut.byteLength + out.ringStart.byteLength + out.polyStart.byteLength + out.height.byteLength + out.base.byteLength + out.edge.byteLength
+  out.bytes = out.coords.byteLength + out.cut.byteLength + out.ringStart.byteLength + out.polyStart.byteLength + out.height.byteLength + out.base.byteLength + out.edge.byteLength + out.guessed.byteLength
   out.decodeMs = performance.now() - t0
   return out
 }
@@ -279,9 +289,9 @@ function closeRing(first: number, end: number, open: boolean): 0 | 1 | 2 {
   return open ? 2 : 0
 }
 
-function startPolygon(p: number, ring: number, height: number, base: number): void {
-  sPoly = grown(sPoly, p, p + 1); sHeight = grown(sHeight, p, p + 1); sBase = grown(sBase, p, p + 1); sEdge = grown(sEdge, p, p + 1)
-  sPoly[p] = ring; sHeight[p] = height; sBase[p] = base
+function startPolygon(p: number, ring: number, height: number, base: number, guessed: boolean): void {
+  sPoly = grown(sPoly, p, p + 1); sHeight = grown(sHeight, p, p + 1); sBase = grown(sBase, p, p + 1); sEdge = grown(sEdge, p, p + 1); sGuess = grown(sGuess, p, p + 1)
+  sPoly[p] = ring; sHeight[p] = height; sBase[p] = base; sGuess[p] = guessed ? 1 : 0
 }
 
 // ── Sources ─────────────────────────────────────────────────────────────────
@@ -442,6 +452,8 @@ export type BuildingPolygon = {
 export function buildingPolygons(tile: BuildingTile): BuildingPolygon[] {
   const out: BuildingPolygon[] = []
   for (let p = 0; p < tile.count; p++) {
+    // A default-height building whose base reaches its default height stands nowhere.
+    if (tile.guessed[p] && tile.base[p] >= tile.height[p]) continue
     const rings: [number, number][][] = []
     for (let r = tile.polyStart[p]; r < tile.polyStart[p + 1]; r++) {
       const ring: [number, number][] = []

@@ -4,7 +4,7 @@ import { Layer, Source, useMap } from "react-map-gl/maplibre"
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from "maplibre-gl"
 import { useAtomValue } from "jotai"
 import { LAYER_SLOTS } from "./MapLayers"
-import { customVectorSourcesAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
+import { buildingDefaultHeightAtom, customVectorSourcesAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { appFileUrl, expandCompactGeoJSON, findVectorSource, needsResolving, resolveVectorUrl, vectorLayerSpecs, vectorParts, vectorSourceSpec, vectorStyleOf, type VectorOverlayStyle } from "@/lib/vector-sources"
 import { acquireSprite, releaseSprite, routeGlyphs, spriteIdOf, spriteUrl, withSprite } from "@/lib/style-overlay"
@@ -105,7 +105,9 @@ const TileOverlay: React.FC<{ entry: VectorSourceEntry; style: VectorOverlayStyl
   const sourceId = `vector-overlay-${entry.id}`
   const data = useConvertedData(entry, url)
   const source = useMemo(() => (!url || data === null ? null : data ? { ...vectorSourceSpec(entry, url), data } : vectorSourceSpec(entry, url)), [entry, url, data])
-  const layers = useMemo(() => vectorLayerSpecs(entry, style, sourceId), [entry, style, sourceId])
+  // A building with neither a height nor floors, in 3D: this many metres (0: left out).
+  const defaultHeight = useAtomValue(buildingDefaultHeightAtom)
+  const layers = useMemo(() => vectorLayerSpecs(entry, style, sourceId, defaultHeight), [entry, style, sourceId, defaultHeight])
   if (!source) return null
   // Keyed on the address: react-map-gl does not move a mounted source to
   // another URL, and a <Layer>'s source is fixed when it is created. The

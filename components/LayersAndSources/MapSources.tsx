@@ -69,7 +69,7 @@ import { buildLocalDominanceProtocolUrl } from "@/lib/local-dominance-protocol"
 import { buildTellsProtocolUrl, type TellsOptions } from "@/lib/tells-protocol"
 import { buildMatcapProtocolUrl } from "@/lib/matcap-protocol"
 import { buildPhongProtocolUrl } from "@/lib/phong-protocol"
-import { buildShadowProtocolUrl } from "@/lib/shadow-protocol"
+import { buildShadowProtocolUrl, noteMapShadowLight } from "@/lib/shadow-protocol"
 import { useResolvedWaybackRelease } from "@/lib/wayback"
 import { STATIC_BASEMAP_ATTRIBUTIONS } from "@/lib/basemap-attribution"
 import { sourceCredit } from "@/lib/source-credit"
@@ -1309,7 +1309,12 @@ export const ShadowSource = memo(({
     titilerEndpoint: string
 }) => {
     const clientUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint)
-    if (!enabled || !clientUpstream) return null
+    const drawn = enabled && !!clientUpstream
+    useEffect(() => { if (!drawn) noteMapShadowLight(null) }, [drawn])
+    useEffect(() => () => noteMapShadowLight(null), [])
+    if (!drawn) return null
+    // Requests of an older light are dropped by the protocol (lib/shadow-protocol.ts).
+    noteMapShadowLight({ azimuthDeg: lightDir, altitudeDeg: lightAlt, radiusPx })
     const url = buildShadowProtocolUrl(lightDir, lightAlt, radiusPx, clientUpstream.template, clientUpstream.encoding, clientUpstream.tileSize)
     return (
         <Source

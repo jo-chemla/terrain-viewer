@@ -98,13 +98,24 @@ test("layers: flat is fill plus line, 3D is extrusions with the parts and withou
   assert.deepEqual(vectorLayerSpecs(liberty, vectorStyleOf(liberty), "p"), [])
 })
 
+test("the default height: the extrusions' fallback, and 0 leaves the buildings without one out", () => {
+  const style = vectorStyleOf(overture, { mode: "3d" })
+  const at = (m: number) => vectorLayerSpecs(overture, style, "p", m)
+  assert.match(JSON.stringify(at(12)[1].paint["fill-extrusion-height"]), /,12]]$/)
+  assert.doesNotMatch(JSON.stringify(at(12)[1].filter), /"height"/, "a height of its own is not required")
+  for (const l of at(0)) assert.match(JSON.stringify(l.filter), /"height"/, `${l.id} keeps only buildings with a height or floors`)
+  assert.doesNotMatch(JSON.stringify(vectorLayerSpecs(overture, vectorStyleOf(overture), "p", 0)[0].filter), /"height"/, "footprints: all of them")
+})
+
 test("every layer of every entry and style is valid MapLibre style", () => {
   for (const entry of VECTOR_LIBRARY) {
     if (entry.type === "style") continue
     for (const mode of ["flat", "3d"] as const) for (const colorBy of ["single", "source", "height"] as const) for (const outline of [true, false]) {
-      const layers = vectorLayerSpecs(entry, vectorStyleOf(entry, { mode, colorBy, outline }), "p").map((l) => ({ ...l, source: "s" }))
-      const errors = validateStyleMin({ version: 8, sources: { s: vectorSourceSpec(entry, "https://example.com/a.pmtiles") }, layers })
-      assert.deepEqual(errors.map((e) => e.message), [], `${entry.id} ${mode} ${colorBy}`)
+      for (const defaultHeight of [4, 0]) {
+        const layers = vectorLayerSpecs(entry, vectorStyleOf(entry, { mode, colorBy, outline }), "p", defaultHeight).map((l) => ({ ...l, source: "s" }))
+        const errors = validateStyleMin({ version: 8, sources: { s: vectorSourceSpec(entry, "https://example.com/a.pmtiles") }, layers })
+        assert.deepEqual(errors.map((e) => e.message), [], `${entry.id} ${mode} ${colorBy} ${defaultHeight} m`)
+      }
     }
   }
 })

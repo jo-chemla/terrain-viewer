@@ -35,7 +35,8 @@ import type { CustomLayerInterface, CustomRenderMethodInput } from "maplibre-gl"
 import earcut from "earcut"
 import { LAYER_SLOTS } from "./MapLayers"
 import { abortBuildingTilesExcept, buildingSourceEntry, cachedBuildingTile, openBuildingSource, requestBuildingTile, tileKey, type BuildingSource, type BuildingTile } from "@/lib/building-tiles"
-import { buildingShadowStatsAtom, customVectorSourcesAtom, type BuildingShadowStats } from "@/lib/settings-atoms"
+import { buildingDefaultHeightAtom, buildingShadowStatsAtom, customVectorSourcesAtom, type BuildingShadowStats } from "@/lib/settings-atoms"
+import { DEFAULT_HEIGHT_M } from "@/lib/vector-sources"
 import { sourceCredit } from "@/lib/source-credit"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 
@@ -127,8 +128,9 @@ function neededTiles(map: maplibregl.Map, altitude: number, zoom: number): TileR
   return range
 }
 
-/** Sweep geometry for the buildings of the given tiles. */
-function buildGeometry(map: maplibregl.Map, tiles: BuildingTile[]): Geometry | null {
+/** Sweep geometry for the buildings of the given tiles; a building stating
+ *  neither a height nor floors stands `defaultHeight` metres tall (0: left out). */
+function buildGeometry(map: maplibregl.Map, tiles: BuildingTile[], defaultHeight: number): Geometry | null {
   const c = maplibregl.MercatorCoordinate.fromLngLat(map.getCenter())
   const origin: [number, number] = [c.x, c.y]
   const [ox, oy] = origin
@@ -150,11 +152,12 @@ function buildGeometry(map: maplibregl.Map, tiles: BuildingTile[]): Geometry | n
   // refilled building after building; holes[k] is ring k+1's first vertex.
   const vertices: number[] = [], holes: number[] = []
   for (const tile of tiles) {
-    const { coords, cut, ringStart, polyStart, height, base, edge } = tile
+    const { coords, cut, ringStart, polyStart, height, base, edge, guessed } = tile
     for (let p = 0; p < tile.count; p++) {
+      const h = guessed?.[p] ? defaultHeight : height[p], b = base[p]
+      if (!(h > b)) continue
       const r0 = polyStart[p], r1 = polyStart[p + 1]
       const first = ringStart[r0]
-      const h = height[p], b = base[p]
       if (edge[p]) {
         const key = `${(coords[first * 2] - ox).toFixed(9)},${(coords[first * 2 + 1] - oy).toFixed(9)},${ringStart[r0 + 1] - first},${h},${b}`
         if (seen.has(key)) continue
@@ -239,6 +242,15 @@ class ShadowLayer implements CustomLayerInterface {
   // opened form (TileJSON, archive or release resolved) once it answers.
   private entry: VectorSourceEntry | null = null
   private source: BuildingSource | null = null
+  /** Metres of a building stating neither a height nor floors (buildingDefaultHeightAtom; 0: no shadow). */
+  private defaultHeight = DEFAULT_HEIGHT_M
+  setDefaultHeight(metres: number) {
+    const m = Number.isFinite(metres) ? Math.max(0, metres) : DEFAULT_HEIGHT_M
+    if (m === this.defaultHeight) return
+    this.defaultHeight = m
+    // The cached tiles hold which heights are guessed: no fetch, a new sweep.
+    if (this.map) this.rebuild()
+  }
   /** Told after each rebuild what the loaded tiles hold (the panel's line on heights). */
   onStats: ((stats: BuildingShadowStats) => void) | null = null
   /** The last of them. */
@@ -345,7 +357,7 @@ class ShadowLayer implements CustomLayerInterface {
     }
     abortBuildingTilesExcept(this, keep)
     const t0 = performance.now()
-    this.geometry = tiles.length ? buildGeometry(map, tiles) : null
+    this.geometry = tiles.length ? buildGeometry(map, tiles, this.defaultHeight) : null
     if (source) {
       const timings = this.timings
       if (timings && range) {
@@ -529,6 +541,9 @@ export const BuildingShadowLayer = memo(({ enabled, opacity, sunAzimuth, sunAlti
   const { current: mapRef } = useMap()
   const layerRef = useRef<ShadowLayer | null>(null)
   const customs = useAtomValue(customVectorSourcesAtom)
+  const defaultHeight = useAtomValue(buildingDefaultHeightAtom)
+  const defaultHeightRef = useRef(defaultHeight)
+  defaultHeightRef.current = defaultHeight
   const entry = buildingSourceEntry(sourceId, customs)
   const entryRef = useRef(entry)
   entryRef.current = entry
@@ -542,6 +557,7 @@ export const BuildingShadowLayer = memo(({ enabled, opacity, sunAzimuth, sunAlti
     const layer = new ShadowLayer()
     layerRef.current = layer
     layer.onStats = (stats) => setStats((all) => ({ ...all, [viewKey]: stats }))
+    layer.setDefaultHeight(defaultHeightRef.current)
     layer.setSource(entryRef.current)
     const schedule = () => layer.schedule()
     const add = () => {
@@ -564,6 +580,7 @@ export const BuildingShadowLayer = memo(({ enabled, opacity, sunAzimuth, sunAlti
 
   // Another source: the same layer and map, other tiles.
   useEffect(() => { layerRef.current?.setSource(entry) }, [entry, enabled])
+  useEffect(() => { layerRef.current?.setDefaultHeight(defaultHeight) }, [defaultHeight, enabled])
 
   useEffect(() => {
     const layer = layerRef.current
