@@ -1,7 +1,7 @@
 import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useAtom, useSetAtom } from "jotai"
+import { useAtom, useSetAtom, type ExtractAtomValue } from "jotai"
 import { Coachmark, useCoachmark } from "coachmark"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -43,14 +43,17 @@ const PORTAL_CONTENT_SELECTOR = '[data-slot="select-content"], [data-slot="popov
 
 type TourBranch = "terrain" | "historical" | "tools" | "byod" | "ndsm" | null
 
+type SectionOpen = ExtractAtomValue<typeof sectionOpenAtom>
+type MacroGroupOpen = ExtractAtomValue<typeof macroGroupOpenAtom>
+
 type TourActions = {
   state: AppState
   setState: SetAppState
   switchAppMode: (mode: AppMode) => void
-  sectionOpen: any
-  setSectionOpen: (updater: (prev: any) => any) => void
-  macroGroupOpen: any
-  setMacroGroupOpen: (updater: (prev: any) => any) => void
+  sectionOpen: SectionOpen
+  setSectionOpen: (updater: (prev: SectionOpen) => SectionOpen) => void
+  macroGroupOpen: MacroGroupOpen
+  setMacroGroupOpen: (updater: (prev: MacroGroupOpen) => MacroGroupOpen) => void
   isSidebarOpen: boolean
   setIsSidebarOpen: (open: boolean) => void
   hillshadeXYPadOpen: boolean
@@ -1526,7 +1529,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
   // or call — updated every render (a plain assignment, not an effect) so
   // the async goToIndex/close handlers below never close over stale props or
   // atom values, without needing a sprawling useCallback dependency array.
-  const actionsRef = useRef<TourActions>(null as any)
+  const actionsRef = useRef<TourActions | null>(null)
   actionsRef.current = {
     state, setState, switchAppMode,
     sectionOpen, setSectionOpen, macroGroupOpen, setMacroGroupOpen,
@@ -1568,8 +1571,8 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
   // regardless of which branch they ended up exploring.
   const snapshotRef = useRef<null | {
     isSidebarOpen: boolean
-    sectionOpen: Record<string, boolean>
-    macroGroupOpen: Record<string, boolean>
+    sectionOpen: SectionOpen
+    macroGroupOpen: MacroGroupOpen
     hillshadeXYPadOpen: boolean
     taAdvanced: boolean
     rvAdvanced: boolean
@@ -1636,7 +1639,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
     setIsTransitioning(true)
     currentStepKeyRef.current = step.key
     returnStepLoans(step.key)
-    step.onEnter?.(actionsRef.current)
+    step.onEnter?.(actionsRef.current!)
     void waitForTarget(step.domId).then(() => {
       scrollTargetIntoView(step.scrollTargetId ?? step.domId, step.scrollBlock)
     }).then(() => waitForStableRect(step.domId)).then(() => {
@@ -1672,7 +1675,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
     setBranch(next)
     currentStepKeyRef.current = step?.key
     returnStepLoans(step?.key)
-    step?.onEnter?.(actionsRef.current)
+    step?.onEnter?.(actionsRef.current!)
     void waitForTarget(step?.domId ?? "").then(() => {
       if (step) scrollTargetIntoView(step.scrollTargetId ?? step.domId, step.scrollBlock)
     }).then(() => waitForStableRect(step?.domId ?? "")).then(() => {
@@ -1690,7 +1693,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
    *  it. Both start() and a direct level-2 entry need this. */
   const ensureSnapshot = useCallback(() => {
     if (snapshotRef.current) return
-    const a = actionsRef.current
+    const a = actionsRef.current!
     snapshotRef.current = {
       isSidebarOpen: a.isSidebarOpen,
       sectionOpen: a.sectionOpen,
@@ -1732,7 +1735,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
     if (branch && stepIndex === activeSteps.length - 1) setTourProgress((prev) => ({ ...prev, [branch]: true }))
     setOpen(false)
     const snap = snapshotRef.current
-    const a = actionsRef.current
+    const a = actionsRef.current!
     if (snap) {
       a.setState(snap.stateFields)
       // ...and put the MAP back, not just the URL. Same asymmetry as setCamera:

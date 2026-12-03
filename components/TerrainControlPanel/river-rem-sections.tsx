@@ -10,6 +10,7 @@
 // found, what the last computation used) come from lib/river-rem-atoms.ts,
 // written by the engine in components/RiverRem/RiverRemLayers.tsx.
 
+import type { RampColors } from "@/lib/color-ramp-types"
 import { type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useMemo, useRef } from "react"
@@ -83,8 +84,8 @@ const DETAIL_OPTIONS = [
 ]
 
 // The REM ramps first, then every other single-registry ramp.
-const REM_RAMPS: Record<string, { name: string; colors: any[] }> = (() => {
-  const all = colorRampsClassic as Record<string, { name: string; colors: any[] }>
+const REM_RAMPS: Record<string, { name: string; colors: RampColors }> = (() => {
+  const all = colorRampsClassic as Record<string, { name: string; colors: RampColors }>
   const first = ["rem-mako", "rem-blues", "rem-magma", "rem-glacier", "rem-lavender", "rem-copper"]
   return Object.fromEntries([...first.map((k) => [k, all[k]] as const), ...Object.entries(all).filter(([k]) => !first.includes(k))])
 })()
@@ -95,7 +96,7 @@ const ResetButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   </Button></Tip>
 )
 
-const Swatch: React.FC<{ colors: any[] }> = ({ colors }) => (
+const Swatch: React.FC<{ colors: RampColors }> = ({ colors }) => (
   <div className="w-12 h-4 shrink-0 rounded-sm" style={{ background: `linear-gradient(to right, ${getGradientColors(colors)})` }} />
 )
 

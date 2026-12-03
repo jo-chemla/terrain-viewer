@@ -69,6 +69,10 @@ const rowText = (s: SampleLike | BrowseRow) => {
 
 export type LibraryKind = "terrain" | "basemap"
 
+/** The two operand ids of a difference ("dem-diff") entry; none for others. */
+const diffOperandsOf = (s: object): string[] =>
+  [("diffMinuendId" in s ? s.diffMinuendId : undefined), ("diffSubtrahendId" in s ? s.diffSubtrahendId : undefined)].filter((id): id is string => typeof id === "string" && id !== "")
+
 /** Every row a library lists, Browse-only ones included, for the count the
  *  other tab shows. Read straight from the library file: the other library's
  *  section may not be mounted (a folded Raster Basemap section unmounts its
@@ -76,7 +80,7 @@ export type LibraryKind = "terrain" | "basemap"
 const LIBRARY_ROWS: Record<LibraryKind, readonly (SampleLike | BrowseRow)[]> = {
   terrain: [
     ...(customSources.SAMPLE_TERRAIN_SOURCES as SampleLike[]),
-    ...(((customSources as any).SAMPLE_TERRAIN_BROWSE_ONLY ?? []) as LibraryBrowseEntry[]).map((s) => ({ ...s, browseOnly: true as const })),
+    ...((customSources.SAMPLE_TERRAIN_BROWSE_ONLY ?? []) as LibraryBrowseEntry[]).map((s) => ({ ...s, browseOnly: true as const })),
   ],
   basemap: customSources.SAMPLE_BASEMAPS_SOURCES as SampleLike[],
 }
@@ -455,7 +459,7 @@ export function SampleSourcesModal<T extends SampleLike>({
   // against Mapterhorn. A national DSM behind an nDSM stays with the nationals.
   const eventOperands = useMemo(() => new Set(samples
     .filter((s) => s.type === "dem-diff" && /\bChange:/.test(s.name))
-    .flatMap((s) => [(s as any).diffMinuendId, (s as any).diffSubtrahendId])
+    .flatMap(diffOperandsOf)
     .filter((id): id is string => typeof id === "string" && samples.some((x) => x.id === id && x.loadWithSamples === false))), [samples])
   // tier -> section -> rows. Without comparison everything sits in one tier.
   // A row with a libraryGroup goes to that group instead (`groups`).
@@ -503,7 +507,7 @@ export function SampleSourcesModal<T extends SampleLike>({
   const add = (entries: readonly T[]) => {
     // A "dem-diff" entry is nothing without its two operands: add those from
     // the library too (unless already loaded), before it in the list.
-    const operands = entries.flatMap((s) => [(s as any).diffMinuendId, (s as any).diffSubtrahendId].filter(Boolean) as string[])
+    const operands = entries.flatMap(diffOperandsOf)
       .filter((id, i, arr) => arr.indexOf(id) === i && !presentIds.has(id) && !entries.some((e) => e.id === id))
       .map((id) => samples.find((s) => s.id === id)).filter((s): s is T => !!s)
     const all = [...operands, ...entries]
