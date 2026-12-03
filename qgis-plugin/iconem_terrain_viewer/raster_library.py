@@ -189,6 +189,8 @@ def plan(entry, service=None, fetch=_get):
         return {"why": "a picture placed by its corners or a local file is drawn by the app alone"}
     if entry.get("apiKey") or re.search(r"\{API_KEY\}|\{key\}|\$\{", url):
         return {"why": "this source needs an API key"}
+    if entry.get("domainLocked"):
+        return {"why": "the provider authorizes the app's own sites by domain (401 in QGIS)"}
     if typ == "iiif":
         if not url.startswith(("http://", "https://")):
             return {"why": "a IIIF map is given by its annotation's address"}

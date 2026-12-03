@@ -104,3 +104,12 @@ test("built-in basemaps: /basemap-tiles by id", () => {
   assert.equal(e.service.value, `${base}/basemap-tiles/esri/{z}/{x}/{y}.jpg`)
   assert.match(by({ kind: "basemap", id: "mapbox" }).service.note, /mapboxKey/)
 })
+
+test("a domain-locked source: its address with the reason; not from the tile service", () => {
+  const s = (customSources.SAMPLE_BASEMAPS_SOURCES as any[]).find((x) => x.id === "stadia-stamen-watercolor")
+  const r = by({ kind: "raster", source: s })
+  assert.equal(r.own.value, s.url)
+  assert.match(r.own.note, /Domain-locked/)
+  assert.equal(r.service.value, null)
+  assert.match(r.service.note, /Domain-locked/)
+})

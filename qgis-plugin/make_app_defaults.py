@@ -86,7 +86,7 @@ def vector_sources():
     return [{k: e[k] for k in VECTOR_FIELDS if k in e} for e in entries]
 
 
-RASTER_FIELDS = ("id", "name", "shortName", "type", "url", "role", "scheme", "minzoom", "maxzoom", "bounds", "tileSize", "apiKey",
+RASTER_FIELDS = ("id", "name", "shortName", "type", "url", "role", "scheme", "minzoom", "maxzoom", "bounds", "tileSize", "apiKey", "domainLocked",
                  "opacity", "oldMap", "categorical", "libraryGroup", "description", "infoUrl", "attribution", "shortAttribution",
                  "licenseName", "licenseUrl", "citation", "doi")
 

@@ -26,7 +26,7 @@ export interface TileUrlRow {
   note: string
 }
 
-type SourceLike = { id?: string; type?: string; url?: string; scheme?: string; apiKey?: string }
+type SourceLike = { id?: string; type?: string; url?: string; scheme?: string; apiKey?: string; domainLocked?: boolean }
 
 export type TileUrlRef =
   | { kind: "raster" | "terrain" | "vector"; source: SourceLike }
@@ -73,6 +73,10 @@ export function ownTileUrl(src: SourceLike, kind: "raster" | "terrain" | "vector
   if (raw.startsWith("local://") || type === "cog-local" || type === "image-local") return { value: null, note: "A file on this computer: no public tile URL" }
   if (raw.startsWith("data:") || raw.startsWith("blob:")) return { value: null, note: "Data held in the browser: no public tile URL" }
   if (raw === "ion/1" || raw.startsWith("ion/")) return { value: null, note: APP_SCHEMES.ion }
+  if (src.domainLocked) {
+    const own = ownTileUrl({ ...src, domainLocked: false }, kind)
+    return { value: own.value, note: `${own.note.replace(/\.$/, "")}. Domain-locked: the provider answers the app's own sites only (401 in QGIS or elsewhere without your own key).` }
+  }
   if (type === "iiif" && /^https?:\/\//.test(raw)) return { value: allmapsTileUrl(raw), note: "Allmaps' tile server: the map warped and cached as 256 px XYZ tiles (what 3D views drape)" }
   // A file the app serves itself (a vector overlay's GeoJSON, a style).
   if (raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/vsicurl/")) {
@@ -118,6 +122,7 @@ function serviceRaster(src: SourceLike, root: string): { value: string | null; n
   if (!url || url.startsWith("local://") || type === "cog-local" || type === "image-local") return { value: null, note: "The tile service cannot read a file on this computer" }
   if (type === "image") return { value: null, note: "A picture placed by its corners is drawn by the app alone" }
   if (KEYED.test(url) || src.apiKey) return { value: null, note: "Needs your key: the tile service holds none" }
+  if (src.domainLocked) return { value: null, note: "Domain-locked: the provider answers the app's own sites only, not the tile service" }
   if (src.id && LIBRARY_RASTER.get(src.id) === url) return { value: `${root}/raster-tiles/${encodeURIComponent(src.id)}/{z}/{x}/{y}.png`, note: "The Library source retiled by the service as Web Mercator PNG (.jpg or .webp also)" }
   const scheme = schemeOf(url)
   const bare = withHttps(url)
