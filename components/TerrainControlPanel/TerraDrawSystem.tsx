@@ -35,6 +35,8 @@ import { track } from "@/lib/analytics"
 import { persistVectorLayerFeatures, readPersistedVectorLayerFeatures, deletePersistedVectorLayer } from "@/lib/opfs-vector-store"
 
 import { Tip } from "@/components/ui/tooltip"
+import { styleLoaded } from "@/lib/maplibre-internals"
+import type { Feature as GeoFeature, FeatureCollection as GeoFeatureCollection, Geometry, LineString, Point, Polygon } from "geojson"
 
 
 // import { load } from '@loaders.gl/core';
@@ -197,9 +199,11 @@ async function hydratePersistedVectorLayers(layers: DrawLayer[]): Promise<GeoJSO
 
 // --- HELPERS ---
 
-function to2DCoords(coords: any): any {
-    if (typeof coords[0] === 'number') return coords.slice(0, 2)
-    return coords.map(to2DCoords)
+/** A geometry's coordinates at any depth (a position, a ring, rings...). */
+type NestedCoords = number[] | NestedCoords[]
+function to2DCoords(coords: NestedCoords): NestedCoords {
+    if (typeof coords[0] === 'number') return (coords as number[]).slice(0, 2)
+    return (coords as NestedCoords[]).map(to2DCoords)
 }
 
 function geometryTypeToMode(geometryType: string): string | null {
@@ -226,7 +230,7 @@ function geometryTypeToMode(geometryType: string): string | null {
  * `f.properties.layerId === someLayer.id`, saw none of them. A 1 470-feature
  * file imported as "0 features".
  */
-function parseFeatures(rawFeatures: any[], resolveLayerId: (fileLayerId: unknown) => string): GeoJSONFeature[] {
+function parseFeatures(rawFeatures: RawFeature[], resolveLayerId: (fileLayerId: unknown) => string): GeoJSONFeature[] {
     return flattenFeatures(rawFeatures)
         .filter((f) => f?.geometry)
         .flatMap((f) => {
@@ -236,7 +240,7 @@ function parseFeatures(rawFeatures: any[], resolveLayerId: (fileLayerId: unknown
             return [{
                 type: 'Feature' as const,
                 id: uuidv4(),
-                geometry: { ...f.geometry, coordinates: to2DCoords(f.geometry.coordinates) },
+                geometry: { ...f.geometry, coordinates: to2DCoords(f.geometry.coordinates as NestedCoords) },
                 properties: { ...rest, layerId: resolveLayerId(_fileLayerId), mode },
             }]
         })
@@ -257,14 +261,16 @@ let drawAdapter: TerraDrawMultiMapAdapter | null = null
 // just a lookup from feature.properties.layerId into the current layers list.
 // Features predating this layerId property (or with a stale/unknown id) fall
 // back to the first layer rather than a hardcoded default.
-export function resolveLayer(layers: DrawLayer[], feature: any): DrawLayer {
+/** Anything with a feature's properties: a Terra Draw store feature, a stored GeoJSONFeature. */
+type LayerTagged = { properties?: { layerId?: unknown } | null } | null | undefined
+export function resolveLayer(layers: DrawLayer[], feature: LayerTagged): DrawLayer {
     return layers.find((l) => l.id === feature?.properties?.layerId) ?? layers[0] ?? DEFAULT_LAYER
 }
 
 // Terra Draw's HexColorStyling type demands a `#${string}` template literal
 // return type, which is more rigor than a user-editable color value can
-// statically guarantee — these are typed `any` so the styles objects below
-// satisfy each mode's styling interface without a wall of casts.
+// statically guarantee — the color helpers cast their result to it once, so
+// the styles objects below satisfy each mode's styling interface.
 //
 // fillColor is the "marker fill" — a point/marker's own dot, a polygon's
 // interior, a drawn circle's interior, AND a linestring's only color (a line
@@ -278,19 +284,20 @@ const AREA_FILL_OPACITY = 0.5
 function buildModeStyles(layersRef: { current: DrawLayer[] }) {
     // A hidden layer is drawn at zero opacity AND zero width — opacity alone
     // leaves a 1px hairline on some GPUs, width alone leaves polygon fills.
-    const hiddenOf = (feature: any) => !!resolveLayer(layersRef.current, feature).hidden
+    type Hex = `#${string}`
+    const hiddenOf = (feature: LayerTagged) => !!resolveLayer(layersRef.current, feature).hidden
     const SELECT_ACCENT = "#f59e0b" as `#${string}`
     const SELECT_WHITE = "#ffffff" as `#${string}`
-    const fillOf = (feature: any): any => splitHexAlpha(resolveLayer(layersRef.current, feature).fillColor).color
-    const fillOpacityOf = (feature: any): any => hiddenOf(feature) ? 0 : splitHexAlpha(resolveLayer(layersRef.current, feature).fillColor).opacity
+    const fillOf = (feature: LayerTagged): Hex => splitHexAlpha(resolveLayer(layersRef.current, feature).fillColor).color as Hex
+    const fillOpacityOf = (feature: LayerTagged): number => hiddenOf(feature) ? 0 : splitHexAlpha(resolveLayer(layersRef.current, feature).fillColor).opacity
     // An area's interior (polygon, rectangle, circle, the nDSM change volume's
     // polygon) is drawn at half the layer's fill alpha, so the map under it
     // shows through; points, lines and outlines keep the full alpha.
-    const areaFillOpacityOf = (feature: any): any => fillOpacityOf(feature) * AREA_FILL_OPACITY
-    const strokeOf = (feature: any): any => splitHexAlpha(resolveLayer(layersRef.current, feature).strokeColor).color
-    const strokeOpacityOf = (feature: any): any => hiddenOf(feature) ? 0 : splitHexAlpha(resolveLayer(layersRef.current, feature).strokeColor).opacity
-    const strokeWidthOf = (feature: any): any => hiddenOf(feature) ? 0 : resolveLayer(layersRef.current, feature).strokeWidth
-    const pointWidthOf = (feature: any): any => hiddenOf(feature) ? 0 : 6
+    const areaFillOpacityOf = (feature: LayerTagged): number => fillOpacityOf(feature) * AREA_FILL_OPACITY
+    const strokeOf = (feature: LayerTagged): Hex => splitHexAlpha(resolveLayer(layersRef.current, feature).strokeColor).color as Hex
+    const strokeOpacityOf = (feature: LayerTagged): number => hiddenOf(feature) ? 0 : splitHexAlpha(resolveLayer(layersRef.current, feature).strokeColor).opacity
+    const strokeWidthOf = (feature: LayerTagged): number => hiddenOf(feature) ? 0 : resolveLayer(layersRef.current, feature).strokeWidth
+    const pointWidthOf = (feature: LayerTagged): number => hiddenOf(feature) ? 0 : 6
 
     return {
         point: {
@@ -315,11 +322,11 @@ function buildModeStyles(layersRef: { current: DrawLayer[] }) {
         // nothing). Selection is a saturated accent stroke, wider than the
         // layer's, with the vertex and midpoint handles in the same accent.
         select: {
-            selectedPointColor: fillOf, selectedPointOpacity: fillOpacityOf, selectedPointWidth: (f: any) => pointWidthOf(f) + 2,
-            selectedPointOutlineColor: SELECT_ACCENT, selectedPointOutlineOpacity: strokeOpacityOf, selectedPointOutlineWidth: (f: any) => strokeWidthOf(f) + 2,
-            selectedLineStringColor: SELECT_ACCENT, selectedLineStringOpacity: fillOpacityOf, selectedLineStringWidth: (f: any) => strokeWidthOf(f) + 2,
+            selectedPointColor: fillOf, selectedPointOpacity: fillOpacityOf, selectedPointWidth: (f: LayerTagged) => pointWidthOf(f) + 2,
+            selectedPointOutlineColor: SELECT_ACCENT, selectedPointOutlineOpacity: strokeOpacityOf, selectedPointOutlineWidth: (f: LayerTagged) => strokeWidthOf(f) + 2,
+            selectedLineStringColor: SELECT_ACCENT, selectedLineStringOpacity: fillOpacityOf, selectedLineStringWidth: (f: LayerTagged) => strokeWidthOf(f) + 2,
             selectedPolygonColor: fillOf, selectedPolygonFillOpacity: areaFillOpacityOf,
-            selectedPolygonOutlineColor: SELECT_ACCENT, selectedPolygonOutlineOpacity: strokeOpacityOf, selectedPolygonOutlineWidth: (f: any) => strokeWidthOf(f) + 2,
+            selectedPolygonOutlineColor: SELECT_ACCENT, selectedPolygonOutlineOpacity: strokeOpacityOf, selectedPolygonOutlineWidth: (f: LayerTagged) => strokeWidthOf(f) + 2,
             selectionPointColor: SELECT_WHITE, selectionPointOutlineColor: SELECT_ACCENT, selectionPointWidth: 5, selectionPointOutlineWidth: 2,
             midPointColor: SELECT_ACCENT, midPointOutlineColor: SELECT_WHITE, midPointWidth: 4, midPointOutlineWidth: 1,
         },
@@ -499,7 +506,7 @@ function useDrawingImport(draw: TerraDraw | null, mapRef: RefObject<MapRef | nul
     const layersRef = useRef(layers)
     layersRef.current = layers
 
-    return useCallback((geojson: any, name: string, format: string, opts: { sourceUrl?: string; fit?: boolean } = {}): number => {
+    return useCallback((geojson: GeoFeature | GeoFeatureCollection | null | undefined, name: string, format: string, opts: { sourceUrl?: string; fit?: boolean } = {}): number => {
         // A bare .json also matches unrelated exports (a bookmarks file...):
         // check the obvious shape first, turf_truncate's own "Unknown Geometry
         // Type" is accurate but opaque.
@@ -768,7 +775,7 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
                 newDraw.setMode('select')
                 // Dev builds only, like window.__tv (TerrainViewer.tsx): lets an
                 // automated browser add features and test hover and selection.
-                if (import.meta.env.DEV) { (window as any).__draw = newDraw; (window as any).__drawPerf = drawPerf; (window as any).__drawAdapter = adapter }
+                if (import.meta.env.DEV) { window.__draw = newDraw; window.__drawPerf = drawPerf; window.__drawAdapter = adapter }
                 // terra-draw's select mode only sets a hover cursor on the
                 // feature that is ALREADY selected (its "move" hand), and on
                 // every other pointer move it clears the cursor. An unselected
@@ -811,7 +818,7 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
                     const live = new Set<maplibregl.Map>([map])
                     for (const ref of viewMapRefsRef.current ?? []) {
                         const m = ref.current?.getMap() as maplibregl.Map | undefined
-                        if (m && (m as any).style?._loaded) live.add(m)
+                        if (m && styleLoaded(m)) live.add(m)
                     }
                     for (const m of adapter.maps) {
                         if (live.has(m)) continue
@@ -921,7 +928,7 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
 
             // The style document, not isStyleLoaded(): that one waits for
             // every tile of every source, which a slow source holds off.
-            if (!(map as any).style?._loaded) return false
+            if (!styleLoaded(map)) return false
             requestAnimationFrame(() => createDraw(map))
             return true
         }
@@ -1207,7 +1214,7 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
         const map = mapRef.current?.getMap()
         if (layerFeatures.length === 0 || !map) return
         try {
-            const bounds = bbox({ type: 'FeatureCollection', features: layerFeatures } as any)
+            const bounds = bbox({ type: 'FeatureCollection', features: layerFeatures } as GeoFeatureCollection)
             if (bounds.length === 4 && !bounds.some((n: number) => Number.isNaN(n))) {
                 fitBoundsWithinFence(map, bounds, { padding: 40, duration: 800 }, "This layer")
             }
@@ -1311,7 +1318,7 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
             return
         }
         try {
-            const bounds = bbox(feature as any)
+            const bounds = bbox(feature as GeoFeature)
             if (bounds.length === 4 && !bounds.some((n: number) => Number.isNaN(n))) {
                 const container = map.getContainer()
                 const padX = container.clientWidth * 0.2
@@ -1843,7 +1850,11 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
 }
 
 // --- ACTIONS COMPONENT ---
-function flattenGeometry(geometry: any): any[] {
+/** A feature as read from a file: any geometry, perhaps none. */
+type RawFeature = { geometry?: Geometry | null; properties?: Record<string, unknown> | null }
+/** A single-part geometry: what Terra Draw can hold. */
+type SingleGeometry = Point | LineString | Polygon
+function flattenGeometry(geometry: Geometry | null | undefined): SingleGeometry[] {
     if (!geometry) return []
     switch (geometry.type) {
         case 'Point':
@@ -1851,20 +1862,20 @@ function flattenGeometry(geometry: any): any[] {
         case 'Polygon':
             return [geometry]
         case 'MultiPoint':
-            return geometry.coordinates.map((c: any) => ({ type: 'Point', coordinates: c }))
+            return geometry.coordinates.map((c): Point => ({ type: 'Point', coordinates: c }))
         case 'MultiLineString':
-            return geometry.coordinates.map((c: any) => ({ type: 'LineString', coordinates: c }))
+            return geometry.coordinates.map((c): LineString => ({ type: 'LineString', coordinates: c }))
         case 'MultiPolygon':
-            return geometry.coordinates.map((c: any) => ({ type: 'Polygon', coordinates: c }))
+            return geometry.coordinates.map((c): Polygon => ({ type: 'Polygon', coordinates: c }))
         case 'GeometryCollection':
             return geometry.geometries.flatMap(flattenGeometry)
         default:
-            console.warn('Skipping unsupported geometry type:', geometry.type)
+            console.warn('Skipping unsupported geometry type:', (geometry as { type?: string }).type)
             return []
     }
 }
 
-function flattenFeatures(features: any[]): any[] {
+function flattenFeatures(features: RawFeature[]): (RawFeature & { geometry: SingleGeometry; properties: Record<string, unknown> })[] {
     return features.flatMap((f) => {
         if (!f?.geometry) return []
         return flattenGeometry(f.geometry).map((geom) => ({

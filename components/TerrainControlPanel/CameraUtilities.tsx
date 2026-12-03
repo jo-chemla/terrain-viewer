@@ -842,7 +842,7 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
       pose: {
         lat: c.lat, lng: c.lng, zoom: map.getZoom(),
         pitch: map.getPitch(), bearing: map.getBearing(),
-        roll: (map as any).getRoll?.() ?? 0,
+        roll: map.getRoll?.() ?? 0,
         vfov: map.getVerticalFieldOfView(),
         refWidth: canvas.clientWidth,
         elevation: (map as unknown as { getCameraTargetElevation?: () => number }).getCameraTargetElevation?.() ?? NaN,

@@ -359,14 +359,18 @@ const cogSource = (name: string, href: string, bbox: Bbox | undefined, descripti
   // Catalog COGs are mostly in UTM: titiler reprojects them.
   ({ name, url: href, type: "cog", cogViaTitiler: true, role: "basemap", bounds: bbox, description, infoUrl, maxzoom: 21 } as Omit<CustomBasemapSource, "id">)
 
-function cogAssetHref(assets: Record<string, any> | undefined, prefer: string[]): string | null {
+/** An asset of a STAC item read as raw JSON (a static catalog's file). */
+type RawAsset = { href?: string; type?: string }
+function cogAssetHref(assets: Record<string, RawAsset | undefined> | undefined, prefer: string[]): string | null {
   if (!assets) return null
-  for (const k of prefer) if (assets[k]?.href) return assets[k].href
-  const cog = Object.values(assets).find((a: any) => /cloud-optimized|image\/tiff/.test(String(a?.type ?? "")) && a?.href)
-  return (cog as any)?.href ?? null
+  for (const k of prefer) if (assets[k]?.href) return assets[k]!.href!
+  const cog = Object.values(assets).find((a) => /cloud-optimized|image\/tiff/.test(String(a?.type ?? "")) && a?.href)
+  return cog?.href ?? null
 }
 
 // ── STAC: HOT's API and the catalogs the visitor attached ─────────────────
+/** The item properties read here (STAC core plus HOT's OAM fields). */
+type StacProps = { datetime?: string; start_datetime?: string; end_datetime?: string; catalog_id?: string; title?: string; event?: string; [k: string]: unknown }
 // HOT's collections are the dated STAC presets' (lib/stac-dated.ts): the same
 // endpoint, collection and licence, read here one tick per acquisition.
 const HOT_SPECS: Record<string, StacSpec> = Object.fromEntries(STAC_DATED_CATALOGS.filter((c) => c.timelineCatalog).map((c) =>
@@ -392,7 +396,7 @@ async function stacTicks(catalog: string, spec: StacSpec, bbox: Bbox, signal?: A
   const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2
   const groups = new Map<string, StacItem[]>()
   for (const f of features) {
-    const p: any = f.properties ?? {}
+    const p = (f.properties ?? {}) as StacProps
     const dt = p.datetime ?? p.start_datetime ?? p.end_datetime
     if (!dt) continue
     const g = `${isoFromUtcMs(parseUtcMs(String(dt)))}|${p.catalog_id ?? p.title ?? p.event ?? f.id}`
@@ -402,7 +406,7 @@ async function stacTicks(catalog: string, spec: StacSpec, bbox: Bbox, signal?: A
   const ticks: CatalogTick[] = []
   for (const [group, items] of groups) {
     const f = items.find((x) => Array.isArray(x.bbox) && containsPt(x.bbox as Bbox, cx, cy)) ?? items[0]
-    const p: any = f.properties ?? {}
+    const p = (f.properties ?? {}) as StacProps
     const href = stacAssetHref(f.assets, spec.assetKeys)
     if (!href) continue
     const dt = String(p.datetime ?? p.start_datetime ?? p.end_datetime)
@@ -437,7 +441,7 @@ const PLANET_ROOT = "https://data.source.coop/planet/disasterdata/catalog.json"
 type PlanetCollection = { url: string; bbox: Bbox; dt: string; title: string; items: string[] }
 let planetIndex: Promise<PlanetCollection[]> | null = null
 async function json(url: string, signal?: AbortSignal) { const r = await fetch(url, { signal }); if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json() }
-const childHrefs = (d: any, base: string, rel: string): string[] => (d.links ?? []).filter((l: any) => l.rel === rel).map((l: any) => new URL(l.href, base).href)
+const childHrefs = (d: { links?: { rel?: string; href: string }[] }, base: string, rel: string): string[] => (d.links ?? []).filter((l) => l.rel === rel).map((l) => new URL(l.href, base).href)
 async function loadPlanetIndex(): Promise<PlanetCollection[]> {
   const root = await json(PLANET_ROOT)
   const out: PlanetCollection[] = []
@@ -468,7 +472,7 @@ async function planetTicks(bbox: Bbox, signal?: AbortSignal): Promise<CatalogTic
   const ticks: CatalogTick[] = []
   for (const c of cols.slice(0, 30)) {
     // The scene under the view centre, from at most 8 item reads.
-    let pick: any = null
+    let pick: { it: { bbox?: number[]; assets?: Record<string, RawAsset>; properties?: Record<string, unknown>; id?: string; [k: string]: unknown }; href: string } | null = null
     for (const href of c.items.slice(0, 8)) {
       const it = await json(href, signal).catch(() => null)
       if (!it) continue
@@ -483,13 +487,15 @@ async function planetTicks(bbox: Bbox, signal?: AbortSignal): Promise<CatalogTic
     if (!Number.isFinite(dateMs)) continue
     const date = isoFromUtcMs(dateMs)
     const thumbRel = pick.it.assets?.thumbnail?.href
-    ticks.push(register("cat-planet", pick.it.id ?? c.url, dateMs, `Planet DD · ${c.title} · ${date}`, cogSource(`Planet · ${c.title} · ${date}`, hrefAbs, pick.it.bbox, `Planet disaster data, ${c.title}, ${date}`, "https://www.planet.com/disasterdata/"),
+    ticks.push(register("cat-planet", pick.it.id ?? c.url, dateMs, `Planet DD · ${c.title} · ${date}`, cogSource(`Planet · ${c.title} · ${date}`, hrefAbs, pick.it.bbox as Bbox | undefined, `Planet disaster data, ${c.title}, ${date}`, "https://www.planet.com/disasterdata/"),
       { thumb: thumbRel ? new URL(thumbRel, pick.href).href : undefined, provider: "Planet", licence: "CC BY-NC 4.0", gsd: Number(pick.it.properties?.gsd) || undefined }))
   }
   return ticks
 }
 
 // ── Map Warper, Wikimaps Warper ───────────────────────────────────────────
+/** A map of the Map Warper API (JSON:API record), the fields read here. */
+type WarperRecord = { id: string | number; attributes?: { title?: string; bbox?: string; status?: string; date_depicted?: string; thumb_url?: string }; links?: { thumb?: string } }
 const WARPERS: Record<string, { host: string; short: string }> = {
   "cat-mapwarper": { host: "https://mapwarper.net", short: "MapWarper" },
   "cat-wikimaps": { host: "https://warper.wmflabs.org", short: "Wikimaps" },
@@ -510,7 +516,9 @@ async function mapWarperTicks(catalog: string, bbox: Bbox, signal?: AbortSignal)
 // files per call from the Commons API's extmetadata (CORS-open with
 // origin=*), cached for the session.
 const commonsDateCache = new Map<string, ItemDate | null>()
-async function commonsDates(data: any[], signal?: AbortSignal): Promise<Map<string, ItemDate | null>> {
+/** The Commons API's imageinfo answer, the fields read here. */
+type CommonsAnswer = { query?: { normalized?: { from: string; to: string }[]; pages?: Record<string, { title: string; imageinfo?: { extmetadata?: Record<string, { value?: unknown }> }[] }> } }
+async function commonsDates(data: WarperRecord[], signal?: AbortSignal): Promise<Map<string, ItemDate | null>> {
   const titles = [...new Set(data.map((r) => String(r.attributes?.title ?? "")).filter((t) => t.startsWith("File:") && !commonsDateCache.has(t)))]
   for (let i = 0; i < titles.length; i += 50) {
     const batch = titles.slice(i, i + 50)
@@ -518,8 +526,9 @@ async function commonsDates(data: any[], signal?: AbortSignal): Promise<Map<stri
     const d = await fetch(`https://commons.wikimedia.org/w/api.php?${q}`, { signal }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
     if (!d) continue
     // The API answers under its normalized titles (spaces for underscores).
-    const back = new Map<string, string>((d.query?.normalized ?? []).map((n: any) => [n.to, n.from]))
-    for (const p of Object.values(d.query?.pages ?? {}) as any[]) commonsDateCache.set(back.get(p.title) ?? p.title, commonsDate(p.imageinfo?.[0]?.extmetadata))
+    const q2 = (d as CommonsAnswer).query
+    const back = new Map<string, string>((q2?.normalized ?? []).map((n) => [n.to, n.from]))
+    for (const p of Object.values(q2?.pages ?? {})) commonsDateCache.set(back.get(p.title) ?? p.title, commonsDate(p.imageinfo?.[0]?.extmetadata))
     for (const t of batch) if (!commonsDateCache.has(t)) commonsDateCache.set(t, null)
   }
   return commonsDateCache
@@ -528,12 +537,12 @@ async function commonsDates(data: any[], signal?: AbortSignal): Promise<Map<stri
  *  thumbnail (attributes.thumb_url), else the upload's own thumb
  *  (links.thumb, "/uploads/<id>/thumb/<file>"). Not /maps/thumb/<id>:
  *  mapwarper.net sends that to a "verify human" page (checked 2026-12-02). */
-function mapWarperThumb(host: string, r: any): string | undefined {
+function mapWarperThumb(host: string, r: WarperRecord): string | undefined {
   const t = r.attributes?.thumb_url || r.links?.thumb
   if (typeof t !== "string" || !t) return undefined
   try { return new URL(t, host).href } catch { return undefined }
 }
-function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated?: CatalogSearchHit[], dates?: Map<string, ItemDate | null>): CatalogTick[] {
+function mapWarperItems(catalog: string, data: WarperRecord[], bbox: Bbox | null, undated?: CatalogSearchHit[], dates?: Map<string, ItemDate | null>): CatalogTick[] {
   const { host, short } = WARPERS[catalog]
   const ticks: CatalogTick[] = []
   for (const r of data) {
@@ -741,6 +750,9 @@ async function ignTicks(bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]
 // edition; the geo.admin.ch identify service lists the editions covering a
 // point, so only years with imagery or a map there get a tick.
 const CH_BBOX: Bbox = [5.9, 45.8, 10.5, 47.85]
+/** The edition fields of the identify answer read here (metadata layers). */
+type SwisstopoProps = { flightyear?: number | string; bgdi_flugjahr?: number | string; release_year?: number | string; years?: number | string; produkt?: string; colormode?: string; gsd?: string; kbbez?: string; kbnum?: string }
+type SwisstopoResult = { properties?: SwisstopoProps; attributes?: SwisstopoProps }
 async function swisstopoTicks(catalog: "cat-swissimage" | "cat-swiss-maps", bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]> {
   const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2
   if (!containsPt(CH_BBOX, cx, cy)) return []
@@ -748,7 +760,7 @@ async function swisstopoTicks(catalog: "cat-swissimage" | "cat-swiss-maps", bbox
   const identify = async (timeInstant?: number) => {
     const res = await fetch(`https://api3.geo.admin.ch/rest/services/all/MapServer/identify?layers=all:${layer}&geometry=${cx.toFixed(5)},${cy.toFixed(5)}&geometryType=esriGeometryPoint&sr=4326&returnGeometry=false&tolerance=0&limit=500${timeInstant ? `&timeInstant=${timeInstant}` : ""}`, { signal })
     if (!res.ok) throw new Error(`swisstopo ${res.status}`)
-    return ((await res.json()).results ?? []) as any[]
+    return ((await res.json()).results ?? []) as SwisstopoResult[]
   }
   // Without a time the map series answers from 1954 on only: the Dufour and
   // Siegfried editions (1844-1953) are asked for every sixth year.
@@ -761,7 +773,7 @@ async function swisstopoTicks(catalog: "cat-swissimage" | "cat-swiss-maps", bbox
   // Several time values show the same edition (a sheet stays current for
   // years; a flight year feeds several yearly mosaics): one tick per edition,
   // drawn at the first time value that shows it.
-  const editions = new Map<number, { time: number; props: any; products: Set<string> }>()
+  const editions = new Map<number, { time: number; props: SwisstopoProps; products: Set<string> }>()
   for (const r of d.results ?? []) {
     const p = r.properties ?? r.attributes ?? {}
     const edition = Number(catalog === "cat-swissimage" ? p.flightyear : p.release_year || p.years)
@@ -909,12 +921,12 @@ async function agolTicks(bbox: Bbox | null, signal?: AbortSignal, text?: string,
   // continental and world layers do not.
   const minKm2 = viewKm2 / 2000, maxKm2 = Math.max(viewKm2 * 2000, 1_000_000)
   const ticks: CatalogTick[] = []
-  const candidates: { r: any; b: Bbox; year: number; base: string }[] = []
+  const candidates: { r: AgolItem; b: Bbox; year: number; base: string }[] = []
   let start = 1
   for (let page = 0; page < 3 && start > 0; page++) {
     const res = await fetch(`https://www.arcgis.com/sharing/rest/search?q=${encodeURIComponent(q)}${bbox ? `&bbox=${bbox.map((v) => v.toFixed(5)).join(",")}` : ""}&num=100&start=${start}&f=json`, { signal })
     if (!res.ok) throw new Error(`ArcGIS Online ${res.status}`)
-    const d = await res.json()
+    const d = (await res.json()) as { results?: AgolItem[]; nextStart?: number }
     for (const r of d.results ?? []) {
       const ext = r.extent as [[number, number], [number, number]] | undefined
       if (!r.url || !ext?.length) continue
@@ -946,8 +958,8 @@ async function agolTicks(bbox: Bbox | null, signal?: AbortSignal, text?: string,
     else if (isImage) { url = `${base}/exportImage?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&f=image`; type = "wms" }
     else { url = `${base}/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image`; type = "wms" }
     // Resolution: the finest cache level's, or the image service's pixel size.
-    const lods: any[] = info.tileInfo?.lods ?? []
-    const finest = lods.length ? Math.min(...lods.map((l: any) => Number(l.resolution)).filter(Number.isFinite)) : undefined
+    const lods = info.tileInfo?.lods ?? []
+    const finest = lods.length ? Math.min(...lods.map((l) => Number(l.resolution)).filter(Number.isFinite)) : undefined
     const px = Number(info.pixelSizeX)
     const gsd = finest ?? (Number.isFinite(px) && px > 0 ? px : undefined)
     ticks.push(register("cat-agol", r.id, Date.UTC(year, 0, 1), `ArcGIS · ${r.title} · ${year} · ${r.owner}`, {
@@ -959,12 +971,19 @@ async function agolTicks(bbox: Bbox | null, signal?: AbortSignal, text?: string,
   return ticks
 }
 
-const serviceInfoCache = new Map<string, Promise<any | null>>()
-function serviceInfo(base: string, signal?: AbortSignal): Promise<any | null> {
+/** An ArcGIS Online search result, the fields read here. */
+type AgolItem = { id: string; title: string; owner: string; type: string; url?: string; extent?: number[][]; licenseInfo?: string; thumbnail?: string }
+/** An ArcGIS REST service description (?f=json), the fields read here. */
+type ArcgisServiceInfo = {
+  capabilities?: string; pixelSizeX?: number | string
+  tileInfo?: { spatialReference?: { wkid?: number; latestWkid?: number }; lods?: { resolution?: number | string }[] }
+}
+const serviceInfoCache = new Map<string, Promise<ArcgisServiceInfo | null>>()
+function serviceInfo(base: string, signal?: AbortSignal): Promise<ArcgisServiceInfo | null> {
   let p = serviceInfoCache.get(base)
   if (!p) {
     const timeout = AbortSignal.timeout(5000)
-    const sig = signal && "any" in AbortSignal ? (AbortSignal as any).any([signal, timeout]) : timeout
+    const sig = signal && "any" in AbortSignal ? AbortSignal.any([signal, timeout]) : timeout
     p = fetch(`${base}?f=json`, { signal: sig }).then((res) => (res.ok ? res.json() : null)).then((d) => (d && !d.error ? d : null)).catch(() => null)
     serviceInfoCache.set(base, p)
   }
@@ -1023,7 +1042,7 @@ async function allmapsTicks(catalog: "cat-allmaps" | "cat-rumsey", bbox: Bbox, s
   const queue: { id: string; meta: AllmapsMeta }[] = []
   let fresh = 0
   for (const f of fc.features) {
-    const id = String((f.properties as any)?.overlay ?? "").replace(/^allmaps:/, "")
+    const id = String((f.properties as { overlay?: string } | null)?.overlay ?? "").replace(/^allmaps:/, "")
     const meta = allmapsMeta(id)
     if (!meta) continue
     if (meta.manifest && (manifestSettled.has(meta.manifest) || fresh++ < MANIFEST_READS_PER_LOAD)) queue.push({ id, meta })
@@ -1070,12 +1089,14 @@ const sha1IdImpl = async (s: string) => Array.from(new Uint8Array(await crypto.s
 /** David Rumsey's own catalog search, kept to the maps Allmaps has
  *  georeferenced (an Allmaps image id is the first 16 hex of the SHA-1 of
  *  the IIIF image address): those drape as overlays, dated by Rumsey. */
+/** A David Rumsey LUNA search result, the fields read here. */
+type RumseyResult = { id: string; displayName?: string; fieldValues?: Record<string, string[]>[] }
 async function rumseyAllmapsSearch(text: string, signal?: AbortSignal): Promise<{ hits: CatalogSearchHit[]; notGeoreferenced: number; total: number }> {
   const res = await fetch(`https://www.davidrumsey.com/luna/servlet/as/search?q=${encodeURIComponent(text)}&os=0&bs=60`, { signal })
   if (!res.ok) throw new Error(`David Rumsey ${res.status}`)
   const d = await res.json()
-  const results: any[] = d.results ?? []
-  const field = (r: any, name: string): string | undefined => { for (const f of r.fieldValues ?? []) if (f[name]) return String(f[name][0]); return undefined }
+  const results: RumseyResult[] = d.results ?? []
+  const field = (r: RumseyResult, name: string): string | undefined => { for (const f of r.fieldValues ?? []) if (f[name]) return String(f[name][0]); return undefined }
   let notGeoreferenced = 0
   const hits: CatalogSearchHit[] = []
   const queue = [...results]
@@ -1155,7 +1176,8 @@ export async function searchCatalogs(ids: string[], text: string, signal?: Abort
         const res = await fetch(`https://qms.nextgis.com/api/v1/geoservices/?search=${encodeURIComponent(q)}&cumulative_status=works&limit=40`, { signal })
         if (!res.ok) throw new Error(`QMS ${res.status}`)
         const d = await res.json()
-        return (d.results ?? d ?? []).filter((s: any) => s.type === "tms" || s.type === "wms").map((s: any) => ({
+        const services: { id: number; name: string; type: string }[] = d.results ?? d ?? []
+        return services.filter((s) => s.type === "tms" || s.type === "wms").map((s) => ({
           catalog: "qmsAll", label: `QMS · ${s.name}`, detail: `${String(s.type).toUpperCase()} · undated`, url: `https://qms.nextgis.com/geoservices/${s.id}/`, use: `qms:${s.id}`,
         }))
       })

@@ -21,6 +21,7 @@ import { DiffOffsetControl } from "./diff-auto-offset"
 import { getGradientColors } from "@/lib/controls-utils"
 import { useEffect } from "react"
 import type { MapRef } from "react-map-gl/maplibre"
+import { tileCachesOf, legacyTerrainCache, terrainTileCache, type DemTile } from "@/lib/maplibre-internals";
 
 function computeStep(min: number, max: number) {
   // return the magnitude order of the range divided by 100 (to get ~100 steps across the whole range), rounded down to the nearest power of 10
@@ -232,7 +233,7 @@ export const HypsometricTintOptionsSection: React.FC<{
     if (!mapRef.current) return null;
 
     const map = mapRef.current.getMap();
-    const terrain = (map as any).terrain;
+    const terrain = map.terrain as typeof map.terrain | null | undefined;
     // `map.terrain` only exists once 3D terrain is applied. In 2D there is no
     // Terrain object at all, but the raster-dem SOURCE is still loaded and
     // decoded (the hypsometric layer is drawn from it) — so fall back to that
@@ -248,13 +249,13 @@ export const HypsometricTintOptionsSection: React.FC<{
     // the raster-dem tile manager with the most decoded tiles in view. On 6
     // the terrain's own tile manager hands out render tiles without a dem,
     // so it is only a last resort.
-    const managers: Record<string, any> = (map as any).style?.tileManagers ?? (map as any).style?.sourceCaches ?? {};
+    const managers = tileCachesOf(map);
     const demCache = Object.values(managers)
-      .filter((tm: any) => tm?.getSource?.()?.type === "raster-dem" && tm.getVisibleCoordinates)
-      .map((tm: any) => ({ tm, n: tm.getVisibleCoordinates().map((c: any) => tm.getTile(c)).filter((t: any) => t?.dem).length }))
+      .filter((tm) => tm?.getSource?.()?.type === "raster-dem" && tm.getVisibleCoordinates)
+      .map((tm) => ({ tm, n: (tm.getVisibleCoordinates?.() ?? []).map((c) => tm.getTile?.(c)).filter((t) => t?.dem).length }))
       .sort((a, b) => b.n - a.n)[0]?.tm
-      ?? (map as any).style?._otherSourceCaches?.terrainSource;
-    const tileSource = demCache ?? terrain?.tileManager;
+      ?? legacyTerrainCache(map);
+    const tileSource = demCache ?? terrainTileCache(map);
     if (!tileSource) return null;
 
     const bounds = map.getBounds();
@@ -265,12 +266,12 @@ export const HypsometricTintOptionsSection: React.FC<{
 
     // getRenderableTiles() on the Terrain path; a plain SourceCache exposes
     // the same tiles through getVisibleCoordinates()/getTile().
-    const tiles: any[] = tileSource.getRenderableTiles?.()
+    const tiles: DemTile[] = tileSource.getRenderableTiles?.()
       ?? (tileSource.getVisibleCoordinates?.() ?? [])
-        .map((coord: any) => tileSource.getTile?.(coord))
-        .filter(Boolean)
+        .map((coord) => tileSource.getTile?.(coord))
+        .filter((t): t is DemTile => !!t)
       ?? [];
-    const inViewLoaded = tiles.filter((tile) => {
+    const inViewLoaded = tiles.filter((tile): tile is DemTile & { dem: NonNullable<DemTile["dem"]> } => {
       if (!tile.dem) return false;
       const { x, y, z } = tile.tileID.canonical;
       const n = 2 ** z;

@@ -31,6 +31,7 @@ import { track } from "@/lib/analytics"
 import { fetchRoute, resamplePath, type RoutingEngine, type RoutingProfile } from "@/lib/routing"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tip } from "@/components/ui/tooltip"
+import { styleOf } from "@/lib/maplibre-internals"
 
 const PROFILE_SAMPLES = 160
 
@@ -631,7 +632,7 @@ export const ElevationPickerSection: React.FC<{
       map.off("styledata", redraw)
       map.off("idle", redraw)
       // A map that left the layout is already removed: its style is gone.
-      if (!(map as any).style) return
+      if (!styleOf(map)) return
       if (map.getLayer(LYR)) map.removeLayer(LYR)
       if (map.getSource(SRC)) map.removeSource(SRC)
     }

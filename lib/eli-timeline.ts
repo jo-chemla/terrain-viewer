@@ -7,6 +7,13 @@
 // knows the view is on a dated ELI layer and keeps its handle.
 import type { CustomBasemapSource } from "./settings-atoms"
 import { loadEliCoverageFeatures } from "./eli-geometry"
+import type { Feature, Geometry, GeometryCollection } from "geojson"
+
+/** A coverage feature's layer id (the shard's properties.id). */
+const featureId = (f: Feature) => String((f.properties as { id?: unknown } | null)?.id)
+/** Nested coordinate arrays of any geometry but a collection. */
+type Coords = number | Coords[]
+const coordsOf = (g: Geometry): Coords => (g as Exclude<Geometry, GeometryCollection>).coordinates as Coords
 
 export const ELI_BASEMAP_PREFIX = "custom-basemap-eli-"
 export const isEliBasemapId = (id: string | undefined | null): boolean => !!id && id.startsWith(ELI_BASEMAP_PREFIX)
@@ -31,11 +38,11 @@ type DatedLayer = { id: string; name: string; category?: string; requiresKeys: s
  *  tile URL and a start date. Ticks keep a unique key: several layers can
  *  share a date, and the key is the list's React key. */
 export function eliLayersToTicks(layers: DatedLayer[]): EliTick[] {
-  const keep = new Set(["photo", "historicphoto", "map", "historicmap", undefined])
+  const keep = new Set<string | undefined>(["photo", "historicphoto", "map", "historicmap", undefined])
   const rows: EliTick[] = []
   const used = new Set<number>()
   for (const l of layers) {
-    if (!keep.has(l.category as any) || l.requiresKeys.length || !l.tiles?.length) continue
+    if (!keep.has(l.category) || l.requiresKeys.length || !l.tiles?.length) continue
     const dateMs = eliDateMs(l.startDate)
     if (dateMs === null) continue
     let key = dateMs
@@ -63,18 +70,18 @@ export async function datedEliLayersInView(bbox: [number, number, number, number
   const touching = new Set<string>()
   for (const f of fc.features) {
     if (!f.geometry) continue
-    try { if (booleanIntersects(f as any, view)) touching.add(String((f.properties as any)?.id)) } catch { touching.add(String((f.properties as any)?.id)) }
+    try { if (booleanIntersects(f as Feature<Geometry>, view)) touching.add(featureId(f)) } catch { touching.add(featureId(f)) }
   }
   // A layer with no polygon at all (none in the shard) keeps its box match.
-  const withPolygon = new Set(fc.features.map((f) => String((f.properties as any)?.id)))
+  const withPolygon = new Set(fc.features.map(featureId))
   // Each layer's polygon box: its footprint on the map and its extent in the lists.
   const boxes = new Map<string, [number, number, number, number]>()
   for (const f of fc.features) {
     if (!f.geometry) continue
-    const id = String((f.properties as any)?.id)
+    const id = featureId(f)
     const b = boxes.get(id) ?? [Infinity, Infinity, -Infinity, -Infinity]
-    const walk = (c: any) => { if (typeof c[0] === "number") { if (c[0] < b[0]) b[0] = c[0]; if (c[1] < b[1]) b[1] = c[1]; if (c[0] > b[2]) b[2] = c[0]; if (c[1] > b[3]) b[3] = c[1] } else c.forEach(walk) }
-    walk((f.geometry as any).coordinates)
+    const walk = (c: Coords): void => { if (!Array.isArray(c)) return; if (typeof c[0] === "number") { const [x, y] = c as number[]; if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y } else c.forEach(walk) }
+    walk(coordsOf(f.geometry))
     boxes.set(id, b)
   }
   return layers.filter((l) => touching.has(l.id) || !withPolygon.has(l.id)).map((l) => ({ ...l, bounds: boxes.get(l.id) }))
@@ -95,8 +102,8 @@ export async function eliLayerAsBasemap(layerId: string): Promise<CustomBasemapS
   try {
     const fc = await loadEliCoverageFeatures([layer])
     const pts: [number, number][] = []
-    const walk = (c: any) => { if (typeof c[0] === "number") pts.push(c as [number, number]); else c.forEach(walk) }
-    for (const f of fc.features) if (f.geometry) walk((f.geometry as any).coordinates)
+    const walk = (c: Coords): void => { if (!Array.isArray(c)) return; if (typeof c[0] === "number") pts.push(c as [number, number]); else c.forEach(walk) }
+    for (const f of fc.features) if (f.geometry) walk(coordsOf(f.geometry))
     if (pts.length) bounds = [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))]
   } catch { /* worldwide or no polygon */ }
   return {

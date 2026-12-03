@@ -44,7 +44,8 @@ const envPort = (name) => {
   return Number.isInteger(n) && n > 0 && n < 65536 ? n : undefined
 }
 
-/** { app, docs, studio, slides, bus, offset } of this checkout, env overrides applied. */
+/** The ports of this checkout, env overrides applied.
+ * @returns {{ app: number, docs: number, studio: number, slides: number, bus: number, offset: number }} */
 export function devPorts(dir = ROOT) {
   const offset = worktreeOffset(dir)
   const derived = Object.fromEntries(Object.entries(MAIN_PORTS).map(([k, v]) => [k, offset ? WORKTREE_BASE[k] + offset : v]))

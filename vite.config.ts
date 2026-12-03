@@ -1,4 +1,4 @@
-import { defineConfig } from "vite"
+import { defineConfig, type UserConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { devtools } from '@tanstack/devtools-vite'
@@ -34,9 +34,10 @@ const eliGeometries = () => (eliGeometriesPromise ??= (async () => {
 // own in a git worktree (scripts/dev-ports.mjs), so a worktree's servers run
 // beside the main checkout's with nothing to set. Only read in dev.
 const ports = devPorts()
-const eventBusPort = process.argv.includes("build") ? ports.bus : await freePort(ports.bus)
 
-export default defineConfig({
+export default defineConfig(async ({ command }): Promise<UserConfig> => {
+const eventBusPort = command === "serve" ? await freePort(ports.bus) : ports.bus
+return {
   define: {
     __BUILD_COMMIT__: JSON.stringify(buildCommit),
     __BUILD_DATE__: JSON.stringify(buildDate),
@@ -297,4 +298,5 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
+}
 })

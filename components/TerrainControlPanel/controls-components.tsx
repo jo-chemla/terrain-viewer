@@ -91,10 +91,11 @@ export function SegmentedToggle<T extends string>({
 // signature (same trick as Base UI's own SliderRoot declaration) — that's what
 // lets `value={[min, max]}` call sites get an array-typed onValueChange
 // instead of the raw `number | readonly number[]` union.
-const MobileSliderInner = forwardRef<
-  HTMLDivElement,
-  SliderPrimitive.Root.Props & { sliderId?: string }
->(({ sliderId, className, onPointerDown, onPointerUp, onPointerCancel, value, onValueChange, min = 0, max = 100, ...props }, ref) => {
+type MobileSliderProps = SliderPrimitive.Root.Props & { sliderId?: string }
+/** The arguments Base UI passes to onValueChange after the value. */
+type ValueChangeRest = Parameters<NonNullable<MobileSliderProps["onValueChange"]>> extends [unknown, ...infer R] ? R : never
+type SliderPointerHandler = NonNullable<MobileSliderProps["onPointerDown"]>
+const MobileSliderInner = forwardRef<HTMLDivElement, MobileSliderProps>(({ sliderId, className, onPointerDown, onPointerUp, onPointerCancel, value, onValueChange, min = 0, max = 100, ...props }, ref) => {
   const [transparentUi] = useAtom(transparentUiAtom)
 
   // A value outside [min, max] (typed into a bound field, or left behind by a
@@ -106,23 +107,23 @@ const MobileSliderInner = forwardRef<
   // so dragging one bound never silently snaps the other to the track edge.
   const clampOne = (v: number) => Math.min(max, Math.max(min, v))
   const displayValue = Array.isArray(value) ? value.map(clampOne) : typeof value === "number" ? clampOne(value) : value
-  const handleValueChange = (next: any, ...rest: any[]) => {
+  const handleValueChange = (next: number | readonly number[], ...rest: ValueChangeRest) => {
     if (Array.isArray(next) && Array.isArray(value)) {
       const restored = next.map((v: number, i: number) =>
         v === (displayValue as number[])[i] && value[i] !== (displayValue as number[])[i] ? value[i] : v)
-      ;(onValueChange as any)?.(restored, ...rest)
+      onValueChange?.(restored, ...rest)
       return
     }
-    ;(onValueChange as any)?.(next, ...rest)
+    onValueChange?.(next, ...rest)
   }
   
   const [, setActiveSlider] = useAtom(activeSliderAtom)
-  const id = sliderId ?? (props as any)["aria-label"] ?? "slider"
+  const id = sliderId ?? props["aria-label"] ?? "slider"
 
   // Base UI's Slider Root types onPointerDown/Up/Cancel as BaseUIEvent<PointerEvent>
   // (a plain PointerEvent plus a preventBaseUIHandler() method Base UI attaches
-  // at runtime). We only forward the event through, never call that method, so
-  // the `any` cast is a safe pass-through rather than a real type mismatch.
+  // at runtime). The handlers below take that very type and forward the event
+  // unchanged.
   // The release is listened for on the window, not only on the slider: Base
   // UI tracks the drag on the document without capturing the pointer, so a
   // fast drag that ends off the slider (seen on Firefox / macOS) delivers its
@@ -134,7 +135,7 @@ const MobileSliderInner = forwardRef<
   const releaseHoldRef = useRef<(() => void) | null>(null)
   const releaseHold = () => { releaseHoldRef.current?.(); releaseHoldRef.current = null }
   useEffect(() => releaseHold, [])
-  const handlePointerDown = (e: React.PointerEvent<HTMLSpanElement>) => {
+  const handlePointerDown: SliderPointerHandler = (e) => {
     if (transparentUi) {
       setActiveSlider(id)
       releaseHold()
@@ -150,17 +151,17 @@ const MobileSliderInner = forwardRef<
       window.addEventListener("pointercancel", release, true)
       window.addEventListener("blur", release)
     }
-    onPointerDown?.(e as any)
+    onPointerDown?.(e)
   }
-  const handlePointerUp = (e: React.PointerEvent<HTMLSpanElement>) => {
+  const handlePointerUp: SliderPointerHandler = (e) => {
     releaseHold()
     if (transparentUi) setActiveSlider(null)
-    onPointerUp?.(e as any)
+    onPointerUp?.(e)
   }
-  const handlePointerCancel = (e: React.PointerEvent<HTMLSpanElement>) => {
+  const handlePointerCancel: SliderPointerHandler = (e) => {
     releaseHold()
     if (transparentUi) setActiveSlider(null)
-    onPointerCancel?.(e as any)
+    onPointerCancel?.(e)
   }
 
   return (
@@ -172,8 +173,8 @@ const MobileSliderInner = forwardRef<
       onPointerCancel={handlePointerCancel}
       min={min}
       max={max}
-      value={displayValue as any}
-      onValueChange={handleValueChange as any}
+      value={displayValue}
+      onValueChange={handleValueChange}
       {...props}
     />
   )
