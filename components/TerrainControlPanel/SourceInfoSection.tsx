@@ -32,7 +32,7 @@ import { coverageOverlaysAtom, coverageGroups, type EliLike } from "@/lib/covera
 import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEntries } from "./historical-catalog-tree"
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
-import { builtinBasemap } from "@/lib/basemap-sources"
+import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
 import { coverageVisibleAtom, coverageOutlineOnlyAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom } from "@/lib/settings-atoms"
 import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -284,7 +284,7 @@ const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObjec
     const gsd = custom ? sourceGsd(custom, state.lat) : null
     // A built-in dated source (HLS) carries its citation in the registry.
     const cite = custom ?? findDatedImagery(id)
-    const builtinKnown = !custom && (!!findDatedImagery(id) || !!builtinBasemap(id))
+    const builtinKnown = !custom && hasBuiltinSourceInfo(id)
     return (
       <div key={prefix || "single"} className="px-2 py-1.5 rounded bg-muted/50 text-xs space-y-0.5">
         <div className="flex items-start gap-2">
@@ -342,28 +342,13 @@ const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObjec
     else grouped.push({ ids: [side], source, ge, wayback, text })
   }
   const infoSource = info.infoId ? customBasemapById(info.infoId) ?? null : null
-  const builtinRecord = (() => {
-    if (!builtinInfo) return null
-    const dated = findDatedImagery(builtinInfo.id)
-    const fixed = builtinBasemap(builtinInfo.id)
-    const e = dated ?? fixed
-    if (!e) return null
-    const date = dated && dated.granularity !== "current" && builtinInfo.dateMs ? new Date(builtinInfo.dateMs).toISOString().slice(0, 10) : undefined
-    return { id: e.id, name: e.name, description: e.description, ...(date ? { imageryDate: date } : {}), infoUrl: e.infoUrl, attribution: e.attribution, maxzoom: e.maxzoom, tileSize: e.tileSize, ...(e.bounds ? { bounds: e.bounds } : {}), ...(e.apiKey ? { apiKey: e.apiKey } : {}) }
-  })()
-
   return (
     <div className="space-y-1.5">
       <p className="text-xs text-muted-foreground">
         Esri/Wayback, Google Earth and Bing resolve live for the current view; every other source is fixed. The info button opens every field a source carries.
       </p>
       {grouped.map((g) => row(g.source, g.ge, g.wayback, activeViews.length > 1 ? `${g.ids.join("/")}: ` : "", dateFor(g.ids[0])))}
-      <SourceMetadataDialog
-        source={builtinRecord}
-        onClose={() => setBuiltinInfo(null)}
-        tileRef={builtinInfo ? (findDatedImagery(builtinInfo.id) ? { kind: "dated", id: builtinInfo.id, dateMs: builtinInfo.dateMs } : { kind: "basemap", id: builtinInfo.id }) : undefined}
-        description="A built-in source: its tile URL and the tile service's equivalent."
-      />
+      <BuiltinSourceInfoDialog info={builtinInfo} onClose={() => setBuiltinInfo(null)} />
       <SourceMetadataDialog source={infoSource} onClose={info.close} onFit={(s) => { const b = s.bounds; if (b) mapRef.current?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }) }} />
     </div>
   )
@@ -490,8 +475,8 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
     const children = groups.filter((c) => c.parent === g.key && (!search || search.has(c)))
     const shownLeaves = search ? g.leaves.filter((l) => search.leaves.has(`${g.key}\u0000${l.id}`)) : g.leaves
     return (
-      <div key={g.key} className={depth ? "pl-[21px]" : undefined}>
-        <div className="flex items-center gap-1.5 py-0.5">
+      <div key={g.key} className={depth ? "pl-[21px] min-w-0" : "min-w-0"}>
+        <div className="flex items-center gap-1.5 py-0.5 min-w-0">
           <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground p-0.5 shrink-0" aria-label={isOpen ? "Collapse" : "Expand"}
             onClick={() => setFolds((prev) => ({ ...prev, [`cov:${g.key}`]: !isOpen }))}>
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isOpen ? "" : "-rotate-90"}`} />
@@ -503,19 +488,22 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
               setMany(leaves.map((l) => l.id), v === true)
             }} className="cursor-pointer" />
           {!mixed && !children.length && <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: g.color }} />}
-          <Label htmlFor={`cov-g-${g.key}`} className="text-[10px] uppercase tracking-wide text-muted-foreground cursor-pointer truncate flex-1" title={g.note}>{g.label}</Label>
-          {leaves.length > 0 && <span className="text-[10px] text-muted-foreground tabular-nums">{on}/{leaves.length}</span>}
+          <Label htmlFor={`cov-g-${g.key}`} className="text-[10px] uppercase tracking-wide text-muted-foreground cursor-pointer block truncate flex-1 min-w-0" title={g.note ? `${g.label}: ${g.note}` : g.label}>{g.label}</Label>
+          {leaves.length > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on}/{leaves.length}</span>}
         </div>
         {isOpen && (
           <>
             {shownLeaves.length > 0 && (
-              <div className="pl-[42px] space-y-0.5">
+              <div className="pl-[42px] space-y-0.5 min-w-0">
+                {/* A row never grows past the tree (ui-overflow-rules): the
+                    label shrinks and truncates, the detail takes what is
+                    left, and the zoom button keeps the right edge. */}
                 {shownLeaves.map((l) => (
-                  <div key={l.id} className="flex items-center gap-1.5">
+                  <div key={l.id} className="flex items-center gap-1.5 min-w-0">
                     <Checkbox id={`cov-${l.id}`} checked={set.has(l.id)} onCheckedChange={(v) => setMany([l.id], v === true)} className="cursor-pointer" />
                     {(mixed || children.length > 0) && <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: l.color }} />}
-                    <Label htmlFor={`cov-${l.id}`} className="text-xs cursor-pointer truncate shrink-0 max-w-full" title={l.label}>{l.label}</Label>
-                    {l.detail && <span className="text-[10px] text-muted-foreground truncate min-w-0" title={l.detail}>{l.detail}</span>}
+                    <Label htmlFor={`cov-${l.id}`} className="text-xs cursor-pointer block truncate min-w-0" title={l.label}>{l.label}</Label>
+                    {l.detail && <span className="text-[10px] text-muted-foreground truncate min-w-0 flex-1" title={l.detail}>{l.detail}</span>}
                     {l.bounds && (
                       <Tip content="Zoom to its extent"><button aria-label="Zoom to its extent" type="button" className="cursor-pointer ml-auto shrink-0 text-muted-foreground hover:text-foreground"
                         onClick={() => { const b = l.bounds!; mapRef.current?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }) }}>
@@ -588,13 +576,13 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const sectionHeader = (key: string, label: string) => {
     const { on, total, toggle } = sectionState(key)
     return (
-      <div className={`flex w-full items-center gap-1 py-0.5 ${key === "Terrain" ? "" : "mt-1.5 border-t-2 pt-1.5"}`}>
+      <div className={`flex w-full min-w-0 items-center gap-1 py-0.5 ${key === "Terrain" ? "" : "mt-1.5 border-t-2 pt-1.5"}`}>
         <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground p-0.5 shrink-0" aria-label={secOpen(key) ? "Collapse" : "Expand"} disabled={!!search} onClick={() => setFolds((prev) => ({ ...prev, [`sec:${key}`]: !(prev[`sec:${key}`] ?? true) }))}>
           <ChevronDown className={`h-3.5 w-3.5 transition-transform ${secOpen(key) ? "" : "-rotate-90"}`} />
         </button>
         <Checkbox id={`cov-sec-${key}`} checked={total > 0 && on === total} indeterminate={on > 0 && on < total} disabled={total === 0} onCheckedChange={(v) => toggle(v === true)} className="cursor-pointer" />
-        <Label htmlFor={`cov-sec-${key}`} className="text-[11px] font-semibold uppercase tracking-wide text-foreground/80 cursor-pointer flex-1">{label}</Label>
-        {total > 0 && <span className="text-[10px] text-muted-foreground tabular-nums">{on}/{total}</span>}
+        <Label htmlFor={`cov-sec-${key}`} className="text-[11px] font-semibold uppercase tracking-wide text-foreground/80 cursor-pointer block truncate flex-1 min-w-0" title={label}>{label}</Label>
+        {total > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on}/{total}</span>}
       </div>
     )
   }
@@ -619,7 +607,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
     </div>
   )
   return (
-    <div id="tour-coverage-overlays" className="space-y-1.5 scroll-mt-[100px]">
+    <div id="tour-coverage-overlays" className="space-y-1.5 scroll-mt-[100px] min-w-0">
       <div className="relative min-w-0">
         <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground pointer-events-none" />
         <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter terrain, basemaps and catalogs…" aria-label="Filter the coverage sources" className="h-7 pl-6 text-xs md:text-xs cursor-text" />
@@ -673,15 +661,15 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
           <TooltipContent><p>{allOpen ? "Fold the three sections" : "Open Terrain, Basemaps · Static and the historical tree's four groups, everything under them folded"}</p></TooltipContent>
         </Tooltip>
       ))}
-      {secOpen("catalogs") && <div className="pl-1 space-y-0.5">
+      {secOpen("catalogs") && <div className="pl-1 space-y-0.5 min-w-0">
       {search && search.total === 0 && <p className="px-0.5 text-xs text-muted-foreground break-words">Nothing matches “{q}”.</p>}
       {shownTerrain.length > 0 && sectionHeader("Terrain", "Terrain")}
-      {shownTerrain.length > 0 && secOpen("Terrain") && <div className="pl-1">{shownTerrain.map((g) => renderGroup(g, 0))}</div>}
+      {shownTerrain.length > 0 && secOpen("Terrain") && <div className="pl-1 min-w-0">{shownTerrain.map((g) => renderGroup(g, 0))}</div>}
       {shownStatic.length > 0 && sectionHeader("Static", "Basemaps · Static")}
-      {shownStatic.length > 0 && secOpen("Static") && <div className="pl-1">{shownStatic.map((g) => renderGroup(g, 0))}</div>}
+      {shownStatic.length > 0 && secOpen("Static") && <div className="pl-1 min-w-0">{shownStatic.map((g) => renderGroup(g, 0))}</div>}
       {(!search || search.catalogs.size > 0) && sectionHeader("Historical", "Basemaps · Historical")}
       {(!search || search.catalogs.size > 0) && secOpen("Historical") && (
-        <div className="pl-1">
+        <div className="pl-1 min-w-0">
           <HistoricalCatalogTree compact roots={HISTORICAL_TREE_ROOTS} selected={timelineCatalogs} onChange={(ids) => setState?.({ timelineCatalogs: ids })} center={state.lng != null && state.lat != null ? [state.lng, state.lat] : undefined}
             filter={search ? { query: q, ids: search.catalogs } : undefined} />
         </div>

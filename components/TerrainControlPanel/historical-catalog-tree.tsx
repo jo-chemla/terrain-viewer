@@ -178,16 +178,16 @@ export const HistoricalCatalogTree: React.FC<{
     const regional = cats.every((c) => c.bbox)
     const here = regional ? cats.filter((c) => covers(c, center)).length : 0
     return (
-      <div className="flex items-center gap-1.5 py-0.5">
+      <div className="flex items-center gap-1.5 py-0.5 min-w-0">
         <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground p-0.5 shrink-0" aria-label={openNow ? "Collapse" : "Expand"} onClick={() => toggleFold(key, openNow)}>
           <ChevronDown className={`h-3.5 w-3.5 transition-transform ${openNow ? "" : "-rotate-90"}`} />
         </button>
         <Checkbox id={`tlcat-g-${key}`} checked={on === usable.length && usable.length > 0} indeterminate={on > 0 && on < usable.length} disabled={!usable.length}
           onCheckedChange={(v) => setMany(usable, v === true)} className="cursor-pointer" />
         {loadingHere(cats) && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />}
-        <Label htmlFor={`tlcat-g-${key}`} className={cn("cursor-pointer flex-1 tracking-wide text-muted-foreground", depth === 0 ? "uppercase text-[11px] font-semibold text-foreground/80" : depth === 1 ? "uppercase text-[10px]" : "text-[10px]")}>{label}</Label>
-        {on > 0 && <span className="text-[10px] text-muted-foreground tabular-nums">{on} on</span>}
-        {regional && here > 0 && <Tip content="Sources covering the view centre"><span className="text-[10px] text-muted-foreground tabular-nums">{here} here</span></Tip>}
+        <Label htmlFor={`tlcat-g-${key}`} title={label} className={cn("cursor-pointer block truncate flex-1 min-w-0 tracking-wide text-muted-foreground", depth === 0 ? "uppercase text-[11px] font-semibold text-foreground/80" : depth === 1 ? "uppercase text-[10px]" : "text-[10px]")}>{label}</Label>
+        {on > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on} on</span>}
+        {regional && here > 0 && <Tip content="Sources covering the view centre"><span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{here} here</span></Tip>}
       </div>
     )
   }
@@ -195,19 +195,19 @@ export const HistoricalCatalogTree: React.FC<{
     const away = !covers(c, center)
     const on = isOn(c)
     return (
-      <div key={c.id} className={cn("flex items-center gap-1.5", (c.disabled || away) && "opacity-50")}>
+      <div key={c.id} className={cn("flex items-center gap-1.5 min-w-0", (c.disabled || away) && "opacity-50")}>
         <Checkbox id={`tlcat-${c.id}`} checked={on} disabled={!!c.disabled} onCheckedChange={(v) => setMany([c], v === true)} className="cursor-pointer" />
         <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: c.color }} />
         <Tooltip>
-          <TooltipTrigger render={<Label htmlFor={`tlcat-${c.id}`} className="text-xs cursor-pointer truncate flex-1">{c.label}</Label>} />
+          <TooltipTrigger render={<Label htmlFor={`tlcat-${c.id}`} className="text-xs cursor-pointer block truncate flex-1 min-w-0">{c.label}</Label>} />
           <TooltipContent className="max-w-80"><p>{c.disabled ?? c.note}{away && !c.disabled ? " (nothing at the view centre)" : ""}</p></TooltipContent>
         </Tooltip>
-        {c.coverageOnly && <span className="text-[10px] text-muted-foreground">footprints</span>}
+        {c.coverageOnly && <span className="text-[10px] text-muted-foreground shrink-0">footprints</span>}
         {on && !c.coverageOnly && (loading[c.id]
-          ? <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+          ? <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />
           : errors[c.id]
-          ? <Tip content={errors[c.id]}><span className="text-[10px] text-destructive">error</span></Tip>
-          : <span className="text-[10px] text-muted-foreground tabular-nums">{counts[c.id] ?? 0}</span>)}
+          ? <Tip content={errors[c.id]}><span className="text-[10px] text-destructive shrink-0">error</span></Tip>
+          : <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{counts[c.id] ?? 0}</span>)}
         {c.unlisted && (
           <Tip content="From the link you opened: keep it in My STAC catalogs"><button type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-foreground p-0.5" aria-label={`Keep ${c.label} in My STAC catalogs`} onClick={() => keepCustom(c)}>
             <BookmarkPlus className="h-3 w-3" />
@@ -230,10 +230,10 @@ export const HistoricalCatalogTree: React.FC<{
   const renderNode = (n: Node, withHeader: boolean): React.ReactNode => {
     const open = !withHeader || isOpen(n)
     return (
-      <div key={n.key} className={n.depth ? "pl-[21px]" : undefined}>
+      <div key={n.key} className={n.depth ? "pl-[21px] min-w-0" : "min-w-0"}>
         {withHeader && groupHeader(n.key, n.label, nodeCats(n), open, n.depth)}
         {open && (n.rows.length > 0 || n.key === MY_CATALOGS_ROOT) && (
-          <div className={withHeader ? "pl-[42px] space-y-0.5" : "space-y-0.5"}>
+          <div className={withHeader ? "pl-[42px] space-y-0.5 min-w-0" : "space-y-0.5 min-w-0"}>
             {n.rows.map(row)}
             {n.key === MY_CATALOGS_ROOT && !q && (n.rows.length ? addRow : <div className="space-y-0.5"><p className="text-[11px] text-muted-foreground">Your own STAC catalogs (an API or a static catalog.json), one tick per item in view.</p>{addRow}</div>)}
           </div>
@@ -243,7 +243,7 @@ export const HistoricalCatalogTree: React.FC<{
     )
   }
   return (
-    <div className={cn("space-y-1", className)}>
+    <div className={cn("space-y-1 min-w-0", className)}>
       {!compact && (
         <div className="flex items-start gap-2 px-0.5 pb-1">
           <p className="text-[11px] text-muted-foreground flex-1">Items covering the view become ticks; picking one makes it the view's basemap. Refreshed as you move. Dimmed sources have nothing here.</p>

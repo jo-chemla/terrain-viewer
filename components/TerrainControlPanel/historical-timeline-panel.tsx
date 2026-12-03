@@ -11,7 +11,7 @@ import type React from "react"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAtom, useSetAtom, useAtomValue } from "jotai"
 import { atomWithStorage } from "jotai/utils"
-import { ChevronDown, ChevronLeft, ChevronRight, Link2, Settings2, Loader2, TriangleAlert, ArrowDownNarrowWide, History, Columns2, Layers2, X } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, Link2, Settings2, Loader2, TriangleAlert, ArrowDownNarrowWide, History, Columns2, Layers2, X, Info } from "lucide-react"
 import type { MapRef } from "react-map-gl/maplibre"
 import { cn } from "@/lib/utils"
 import { formatUtcDate, hasUtcTime } from "@/lib/date-input"
@@ -32,6 +32,7 @@ import { GRID_LAYOUTS, viewFieldName, VIEW_IDS, effectiveSideColor, tintedCompos
 import { isSidebarOpenAtom } from "@/components/TerrainControlPanel/TerrainControlPanel"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Tip } from "@/components/ui/tooltip"
+import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo, type BuiltinSourceRef } from "./builtin-source-info"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
 
@@ -856,6 +857,11 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const [sourcePillsMeasureEl, setSourcePillsMeasureEl] = useState<HTMLSpanElement | null>(null)
   const sourcePillsFit = useFitsIn(sourcePillsBoxEl, sourcePillsMeasureEl)
   const shownSourcePills = timelineSourcesForPills.filter((id) => SOURCE_CONFIG[id])
+  // The source whose info dialog is open (the (i) of a pill in the Sources
+  // popover). Held here, and the dialog mounted beside the popover rather
+  // than inside it: the popover closes on a press outside it, and the
+  // dialog is outside it.
+  const [sourceInfo, setSourceInfo] = useState<BuiltinSourceRef | null>(null)
   const sourceLoading = (id: string) => (id === "wayback" && waybackDatesLoading) || (id === "ge-historical" && geDatesLoading) || (id === "bing" && bingLoading)
   const resolutionClasses: string[] = useMemo(() => (state.resolutionClasses?.length ? state.resolutionClasses : ["vhr"]), [state.resolutionClasses])
   const toggleResolutionClass = useCallback((id: string) => {
@@ -2142,21 +2148,49 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                       const cfg = SOURCE_CONFIG[id]
                       const on = timelineSourcesForPills.includes(id)
                       return (
-                        <Tip key={id} content={`${cfg.fullLabel}: click to ${on ? "take it off" : "add it"}`}>
-                          <button
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() => toggleSource(id)}
-                            className={cn(
-                              "cursor-pointer inline-flex items-center gap-1 max-w-full min-w-0 rounded-full border px-2 h-[22px] text-[11px] font-medium transition-[filter,background-color] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
-                              on ? "text-slate-900 hover:brightness-95" : "bg-transparent text-foreground hover:bg-accent",
-                            )}
-                            style={on ? { backgroundColor: cfg.color, borderColor: cfg.color } : { borderColor: cfg.color }}
-                          >
-                            <span className="truncate">{cfg.label}</span>
-                            {sourceLoading(id) && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
-                          </button>
-                        </Tip>
+                        // One pill, two buttons: the label toggles the
+                        // source, the (i) opens its record and tile URLs
+                        // (builtin-source-info.tsx). The pill's box carries the
+                        // color, so the two read as one control.
+                        <span
+                          key={id}
+                          className={cn(
+                            "inline-flex items-center max-w-full min-w-0 rounded-full border h-[22px] text-[11px] font-medium transition-[filter,background-color]",
+                            on ? "text-slate-900" : "bg-transparent text-foreground",
+                          )}
+                          style={on ? { backgroundColor: cfg.color, borderColor: cfg.color } : { borderColor: cfg.color }}
+                        >
+                          <Tip content={`${cfg.fullLabel}: click to ${on ? "take it off" : "add it"}`}>
+                            <button
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => toggleSource(id)}
+                              className={cn(
+                                "cursor-pointer inline-flex items-center gap-1 min-w-0 h-full rounded-l-full pl-2 pr-1 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                                on ? "hover:bg-black/10" : "hover:bg-accent",
+                              )}
+                            >
+                              <span className="truncate">{cfg.label}</span>
+                              {sourceLoading(id) && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                            </button>
+                          </Tip>
+                          {hasBuiltinSourceInfo(id) && (
+                            <Tip content={`${cfg.fullLabel}: details and tile URLs`}>
+                              <button
+                                type="button"
+                                aria-label={`${cfg.fullLabel}: details`}
+                                data-source-info={id}
+                                onClick={() => setSourceInfo({ id, dateMs: stateField<number>(state, viewFieldName(activeSide, "date", state.basemapPerView)) })}
+                                className={cn(
+                                  "cursor-pointer inline-flex items-center justify-center shrink-0 h-full w-5 rounded-r-full pr-0.5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                                  on ? "hover:bg-black/10" : "hover:bg-accent",
+                                )}
+                              >
+                                <Info className="h-3 w-3" />
+                              </button>
+                            </Tip>
+                          )}
+                        </span>
                       )
                     })}
                   </div>
@@ -2170,6 +2204,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                 </div>
               </PopoverContent>
             </Popover>
+            <BuiltinSourceInfoDialog info={sourceInfo} onClose={() => setSourceInfo(null)} />
             <TimelineCatalogPicker
               selected={selectedCatalogs}
               onChange={(ids) => setState({ timelineCatalogs: ids })}
