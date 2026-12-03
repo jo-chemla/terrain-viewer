@@ -12,6 +12,11 @@ export { nationalLayerBasemapId } from "../lib/national-dated"
 // A Wayback release by its number (/basemap-tiles/wayback/...?imageryRelease=).
 export { waybackItemByRelease, waybackTileUrl } from "../lib/wayback"
 export { STAC_DATED_CATALOGS, stacItemHref } from "../lib/stac-dated"
+// A STAC catalog's day and Planetary Computer's mosaics, retiled by the tile
+// service (dated-mosaics.mjs) with the app's own search, grouping, signing
+// and mosaic registration.
+export { searchStacItems, groupStacItemsByDay, ensurePcToken } from "../lib/stac-dated"
+export { PC_COLLECTIONS, fetchPcMosaicTile } from "../lib/pc-mosaic"
 export { TIMELAPSE_FIRST_YEAR, TIMELAPSE_LAST_YEAR } from "../lib/google-timelapse"
 // The colour ramps and their rescaling, for the tile service's direct engine
 // (direct.mjs), which colours elevation and slope grids without a map.

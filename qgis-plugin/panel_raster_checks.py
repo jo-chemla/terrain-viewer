@@ -33,11 +33,17 @@ _qk = rl.plan({"id": "b", "name": "B", "type": "tms", "url": "https://t.test/a/{
 check("why" in _qk or "{q}" in _qk["uri"].replace("%7B", "{").replace("%7D", "}"), "a quadkey template: {q} for QGIS")
 _w = rl.plan({"id": "c", "name": "C", "type": "wms", "url": "https://w.test/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=a,b&STYLES=&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/png&map=/x.map"})
 _wu = _unq(_w["uri"])
-check(_w["provider"] == "wms" and "layers=a&layers=b" in _wu and "crs=EPSG:3857" in _wu
-      and "type=xyz" not in _wu and "map" in _wu, f"a WMS GetMap template: the wms provider, its layers in order, its CRS, a vendor parameter kept ({_wu})")
+check(_w["provider"] == "wms" and "layers=a&layers=b" in _wu and "crs=EPSG:3857" in _wu and "IgnoreGetMapUrl=1" in _wu
+      and "type=xyz" not in _wu and "map" in _wu,
+      f"a WMS GetMap template: the wms provider, its layers in order, its CRS, a vendor parameter kept, GetMap to the template's host ({_wu})")
+_qld = rl.plan(_rentries["aus-qld-dem-hillshade"])
+check(_qld["provider"] == "gdal" and _qld["uri"].startswith("<GDAL_WMS><Service name=\"AGS\">")
+      and "/ImageServer/exportImage?renderingRule=%7B%22rasterFunction%22%3A%22Hillshade%22%7D</ServerUrl>" in _qld["uri"]
+      and "{bbox" not in _qld["uri"] and "<SizeX>134217728</SizeX>" in _qld["uri"],
+      "an ImageServer exportImage: GDAL's AGS driver on the template's own exportImage, its renderingRule kept, to its deepest zoom (19)")
 _a = rl.plan({"id": "d", "name": "D", "type": "wms", "url": "https://a.test/arcgis/rest/services/X/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&size=256,256&f=image"})
 check(_a["provider"] == "arcgismapserver" and "url='https://a.test/arcgis/rest/services/X/MapServer'" in _a["uri"],
-      "an ArcGIS export: the arcgismapserver provider on the MapServer")
+      "an ArcGIS MapServer export: the arcgismapserver provider on the MapServer")
 _c = rl.plan({"id": "e", "name": "E", "type": "cog", "url": "https://c.test/a.tif"})
 check(_c == {"provider": "gdal", "uri": "/vsicurl/https://c.test/a.tif", "name": "E", "how": "GDAL"}, "a COG: GDAL over /vsicurl/")
 _pm = rl.plan({"id": "f", "name": "F", "type": "tms", "url": "pmtiles://https://p.test/a.pmtiles/{z}/{x}/{y}"})

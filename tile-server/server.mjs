@@ -105,6 +105,7 @@ import { gunzipSync, gzip as gzipCb } from "node:zlib"
 import { promisify } from "node:util"
 const gzipAsync = promisify(gzipCb)
 import { runDirect, poolStats, closePool, startPool, POOL_SIZE } from "./direct-pool.mjs"
+import { parsePcMosaic, stacDayUrl } from "./dated-mosaics.mjs"
 import { rasterSources, whyNotRetile, typeOf as rasterTypeOf, guessType as guessRasterType, RASTER_TYPES, RASTER_FORMATS } from "./raster.mjs"
 import { library, whyNotDirect, needsKey, keysOf, KEY_PARAMS } from "./dem.mjs"
 import { handleProxy } from "./proxy.mjs"
@@ -585,7 +586,7 @@ export async function basemaps() {
  *  Earth's are read here (ge-historical.mjs); the others through the app's
  *  own listing (lib/dated-imagery.ts listDates), as the MCP server's
  *  imagery_dates does. Planet needs a key the service does not hold. */
-export const IMAGERY_DATE_SOURCES = ["ge-historical", "wayback", "eox-s2", "hls", "bing"]
+export const IMAGERY_DATE_SOURCES = ["ge-historical", "wayback", "eox-s2", "hls", "bing", "cat-nat-mspc-s2", "cat-nat-mspc-landsat", "stac-oam", "stac-maxar", "stac-vantor", "stac-noaa", "stac-pc-s2"]
 
 /** /imagery-dates/{source}: the dates at lat, lng and a tile zoom, newest
  *  first, with the tile template that draws one ({date} to fill in). */
@@ -642,9 +643,10 @@ async function geHistoricalTile(z, x, y, dateText, size, ext) {
  *  the place resolved from the date), HLS, EOX Sentinel-2, Bing, and the
  *  national and regional series (cat-nat-*) whose layers are https.
  *  Google Earth historical has its own reader (ge-historical.mjs); Planet
- *  needs a key; a STAC catalog's date is a mosaic of items; Google Earth
- *  Timelapse and Planetary Computer's mosaics are drawn by the app's own
- *  schemes. */
+ *  needs a key; Google Earth Timelapse is drawn by the app's own scheme.
+ *  Planetary Computer's mosaics (pcmosaic://, the window holding the date)
+ *  and a STAC catalog's day (stacday://, its items mosaicked) are read by
+ *  dated-mosaics.mjs. */
 export const DIRECT_DATED = ["wayback", "hls", "eox-s2", "bing"]
 const waybackTicks = new Map()
 
@@ -664,9 +666,14 @@ export async function datedRasterSource(id, dateText, z, x, y, release = null) {
   if (!src) return null
   if (id === "ge-historical") return { why: "Google Earth historical is /basemap-tiles/ge-historical/{z}/{x}/{y}.jpg?imageryDate=..." }
   if (src.apiKey) return { why: `${src.name} needs a key the service does not hold` }
-  if (src.section === "catalog") return { why: "a STAC catalog's date is a mosaic of its items, drawn by the app" }
   let dateMs = dateMsOf(dateText)
   if (dateText && dateMs == null) throw status(400, "imageryDate is YYYY-MM-DD (or YYYY)")
+  // A STAC catalog's day: its items over each tile, found and mosaicked
+  // per tile (dated-mosaics.mjs).
+  if (src.section === "catalog") {
+    if (dateMs == null) return { why: `give imageryDate, a day of /imagery-dates/${id}` }
+    return { url: stacDayUrl(id, dateMs), type: "stacday", tileSize: 256, maxzoom: src.maxzoom }
+  }
   if (dateMs == null && src.granularity !== "current") return { why: `give imageryDate (see /imagery-dates/${id})` }
   let ref
   // A Wayback release named (/imagery-dates gives each date's): no walk.
@@ -693,14 +700,16 @@ export async function datedRasterSource(id, dateText, z, x, y, release = null) {
     // The tick of that date, else the newest before it, else the oldest.
     const year = new Date(dateMs).getUTCFullYear()
     const exact = list.find((t) => t.dateMs === dateMs) ?? (/^\d{4}$/.test(String(dateText).trim()) ? list.find((t) => new Date(t.dateMs).getUTCFullYear() === year) : undefined)
-    const tick = exact ?? [...list].reverse().find((t) => t.dateMs <= dateMs) ?? list[0]
+    // A window (Planetary Computer's quarters and months) holds the date.
+    const held = list.find((t) => { const w = parsePcMosaic(t.ref?.url); return w && Date.parse(w.from) <= dateMs && dateMs < Date.parse(w.to) + 864e5 })
+    const tick = exact ?? held ?? [...list].reverse().find((t) => t.dateMs <= dateMs) ?? list[0]
     ref = tick.ref
     dateMs = tick.dateMs
   }
   const t = src.tiles({ dateMs: dateMs ?? 0, ref }, { keys: {} })
   const url = t?.tiles?.[0]
   if (!url) return { why: `${src.name} names no tiles for that date` }
-  if (!/^https?:\/\//i.test(url)) return { why: `${src.name} is drawn by the app's own scheme (${url.split(":")[0]}://)` }
+  if (!/^https?:\/\//i.test(url) && !parsePcMosaic(url)) return { why: `${src.name} is drawn by the app's own scheme (${url.split(":")[0]}://)` }
   const type = guessRasterType(url) ?? "xyz"
   return { url, type, ...(t.maxzoom != null ? { maxzoom: t.maxzoom } : {}), ...(t.minzoom != null ? { minzoom: t.minzoom } : {}), ...(t.tileSize ? { tileSize: t.tileSize } : {}), ...((t.bounds ?? src.bounds) ? { bounds: t.bounds ?? src.bounds } : {}) }
 }
@@ -948,7 +957,7 @@ async function handle(req, res) {
       }
       // One raster source retiled in Web Mercator (raster.mjs): COG, VRT,
       // WMS / WCS / ArcGIS exports, WMTS in any matrix set, XYZ, PMTiles.
-      if (u.pathname === "/raster-sources") return send(200, "application/json", JSON.stringify({ sources: rasterSources().map((r) => [r, rasterTypeOf(r) ?? r.type]).map(([{ id, name, role, retile, minzoom, maxzoom, bounds }, type]) => ({ id, name, type, ...(role ? { role } : {}), ...(minzoom != null ? { minzoom } : {}), ...(maxzoom != null ? { maxzoom } : {}), ...(bounds ? { bounds } : {}), direct: !retile, ...(retile ? { why: retile } : {}) })), note: "The Library's basemaps and overlays, each retiled as Web Mercator XYZ tiles: /raster-tiles/{id}/{z}/{x}/{y}.png|jpg|webp (also /basemap-tiles/{id}/...). A dated source at a date: /raster-tiles/{wayback|hls|eox-s2|bing|cat-nat-...}/{z}/{x}/{y}.png?imageryDate=YYYY-MM-DD (/imagery-dates/{source} lists them). Any other address: /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=cog|vrt|wms|wcs|arcgis|wmts|xyz|tms|pmtiles|tilejson|iiif (a Georeference Annotation)|gliht." }, null, 2))
+      if (u.pathname === "/raster-sources") return send(200, "application/json", JSON.stringify({ sources: rasterSources().map((r) => [r, rasterTypeOf(r) ?? r.type]).map(([{ id, name, role, retile, minzoom, maxzoom, bounds }, type]) => ({ id, name, type, ...(role ? { role } : {}), ...(minzoom != null ? { minzoom } : {}), ...(maxzoom != null ? { maxzoom } : {}), ...(bounds ? { bounds } : {}), direct: !retile, ...(retile ? { why: retile } : {}) })), note: "The Library's basemaps and overlays, each retiled as Web Mercator XYZ tiles: /raster-tiles/{id}/{z}/{x}/{y}.png|jpg|webp (also /basemap-tiles/{id}/...). A dated source at a date: /raster-tiles/{wayback|hls|eox-s2|bing|cat-nat-...}/{z}/{x}/{y}.png?imageryDate=YYYY-MM-DD (/imagery-dates/{source} lists them; also cat-nat-mspc-s2, cat-nat-mspc-landsat and the STAC catalogs stac-oam, stac-maxar, stac-vantor, stac-noaa, stac-pc-s2). Any other address: /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=cog|vrt|wms|wcs|arcgis|wmts|xyz|tms|pmtiles|tilejson|iiif (a Georeference Annotation)|gliht." }, null, 2))
       const rs = u.pathname.match(/^\/raster-sources\/([^/]+)$/)
       if (rs) {
         const found = rasterSources().find((x) => x.id === decodeURIComponent(rs[1]))

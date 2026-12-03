@@ -1200,7 +1200,7 @@
         ],
         "operationId": "imageryDates",
         "summary": "The dates of a dated source at a place",
-        "description": "The dates a dated imagery source holds at a point, newest first, each as `date` (YYYY-MM-DD) and `dateMs`, with `tiles`, the `/basemap-tiles` template that draws one (`{date}` to fill in). `ge-historical`: the dated captures of Google Earth's Keyhole node at the point and level, read from its quadtree packets in the service (no browser engine), each with its `provider` when Google names one; `zoom` is the Web Mercator tile zoom of the 256 px tiles drawn, which is the Keyhole level read (a finer level lists that level's own captures, often fewer and sharper). `wayback`, `eox-s2`, `hls`, `bing`: the app's own listing (as the MCP server's `imagery_dates`), with `from` and `to`; Wayback's dates each carry the `release` serving it here, which its `tiles` template takes (`{release}`). `/imagery-dates` lists the sources.",
+        "description": "The dates a dated imagery source holds at a point, newest first, each as `date` (YYYY-MM-DD) and `dateMs`, with `tiles`, the `/basemap-tiles` template that draws one (`{date}` to fill in). `ge-historical`: the dated captures of Google Earth's Keyhole node at the point and level, read from its quadtree packets in the service (no browser engine), each with its `provider` when Google names one; `zoom` is the Web Mercator tile zoom of the 256 px tiles drawn, which is the Keyhole level read (a finer level lists that level's own captures, often fewer and sharper). `wayback`, `eox-s2`, `hls`, `bing`, Planetary Computer's windows (`cat-nat-mspc-s2`, `cat-nat-mspc-landsat`) and the STAC catalogs' days (`stac-oam`, `stac-maxar`, `stac-vantor`, `stac-noaa`, `stac-pc-s2`, a search around the point): the app's own listing (as the MCP server's `imagery_dates`), with `from` and `to`; Wayback's dates each carry the `release` serving it here, which its `tiles` template takes (`{release}`). `/imagery-dates` lists the sources.",
         "parameters": [
           {
             "name": "source",
@@ -1213,7 +1213,14 @@
                 "wayback",
                 "eox-s2",
                 "hls",
-                "bing"
+                "bing",
+                "cat-nat-mspc-s2",
+                "cat-nat-mspc-landsat",
+                "stac-oam",
+                "stac-maxar",
+                "stac-vantor",
+                "stac-noaa",
+                "stac-pc-s2"
               ]
             },
             "description": "A dated source.",
@@ -1397,7 +1404,7 @@
         ],
         "operationId": "rasterTile",
         "summary": "One XYZ tile of a raster source, retiled",
-        "description": "A raster source cut into Web Mercator tiles by the service (`x-tv-engine: direct`): a Library id of `/raster-sources` (also answered at `/basemap-tiles/{id}/...`), a dated source at `imageryDate` (`wayback`, `hls`, `eox-s2`, `bing`, and the national and regional series `cat-nat-*` whose layers are https: Spain's PNOA, Catalonia's ICGC, NRW, Hamburg, Bavaria, PDOK, Vienna...; not Google Earth Timelapse or Planetary Computer's mosaics, drawn by the app's own schemes), or `custom` with the address as `url` and its `type`. Reprojected when the source is in another CRS: the tile's pixels projected to the source's CRS on a 17 x 17 grid, sampled bilinearly from the overview (COG), the matrix (WMTS, XYZ) or the GetMap at the tile's resolution. 404 where the source has nothing (outside its extent, a tile of no data); a JPEG has no transparency, no data is black. Kept a week.",
+        "description": "A raster source cut into Web Mercator tiles by the service (`x-tv-engine: direct`): a Library id of `/raster-sources` (also answered at `/basemap-tiles/{id}/...`), a dated source at `imageryDate` (`wayback`, `hls`, `eox-s2`, `bing`, and the national and regional series `cat-nat-*` whose layers are https: Spain's PNOA, Catalonia's ICGC, NRW, Hamburg, Bavaria, PDOK, Vienna...; Planetary Computer's mosaics `cat-nat-mspc-s2` (a month) and `cat-nat-mspc-landsat` (a quarter), the window holding the date, from zoom 9 and 8; the STAC catalogs `stac-oam`, `stac-maxar`, `stac-vantor`, `stac-noaa`, `stac-pc-s2`, that day's items over the tile mosaicked, from zoom 6; not Google Earth Timelapse, drawn by the app's own scheme), or `custom` with the address as `url` and its `type`. Reprojected when the source is in another CRS: the tile's pixels projected to the source's CRS on a 17 x 17 grid, sampled bilinearly from the overview (COG), the matrix (WMTS, XYZ) or the GetMap at the tile's resolution. 404 where the source has nothing (outside its extent, a tile of no data); a JPEG has no transparency, no data is black. Kept a week.",
         "parameters": [
           {
             "name": "source",
@@ -1483,10 +1490,12 @@
                 "tilejson",
                 "iiif",
                 "allmaps",
-                "gliht"
+                "gliht",
+                "pcmosaic",
+                "stacday"
               ]
             },
-            "description": "With `custom`: the transport; guessed from the address when left out. `gliht`: NASA G-LiHT's DTM KMZs, `gliht://<campaign>/{z}/{x}/{y}`, their grey picture read from NASA's host. `iiif` (or `allmaps`): `url` is a Georeference Annotation (an Allmaps annotation, or an Allmaps Viewer link), its IIIF image warped by the annotation's transformation and clipped to its mask."
+            "description": "With `custom`: the transport; guessed from the address when left out. `pcmosaic`: `pcmosaic://<landsat-c2-l2|sentinel-2-l2a>/{z}/{x}/{y}?from=YYYY-MM-DD&to=YYYY-MM-DD`, Planetary Computer's mosaic of that window. `stacday`: `stacday://<stac-oam|stac-maxar|...>/{z}/{x}/{y}?date=YYYY-MM-DD`, a STAC catalog's day. `gliht`: NASA G-LiHT's DTM KMZs, `gliht://<campaign>/{z}/{x}/{y}`, their grey picture read from NASA's host. `iiif` (or `allmaps`): `url` is a Georeference Annotation (an Allmaps annotation, or an Allmaps Viewer link), its IIIF image warped by the annotation's transformation and clipped to its mask."
           },
           {
             "name": "imageryDate",

@@ -23,6 +23,9 @@
 //   iiif      a georeferenced IIIF map: its Georeference Annotation (Allmaps),
 //             the IIIF image warped by the annotation's transformation
 //             (iiif.mjs; type "allmaps" is the same)
+//   pcmosaic  Planetary Computer's mosaic of a date window (the app's
+//             pcmosaic:// scheme), stacday a STAC catalog's day of items
+//             mosaicked (dated-mosaics.mjs)
 //
 // One path for all of them: a reader answers the pixels of a rectangle in
 // its own CRS (`read(bbox, w, h)`); the output tile's pixel centres are
@@ -35,6 +38,7 @@ import { fromUrl, fromArrayBuffer } from "geotiff"
 import { installBrowserShim } from "./browser-shim.mjs"
 import { fetchSharedTile, library } from "./dem.mjs"
 import { iiifReader } from "./iiif.mjs"
+import { pcMosaicReader, stacDayReader, parsePcMosaic, parseStacDay } from "./dated-mosaics.mjs"
 
 const ORIGIN = 20037508.342789244
 const UA = "terrain-viewer-tiles/0.3 (+https://terrain-viewer.iconem.com)"
@@ -42,7 +46,7 @@ let appPromise
 const app = () => (appPromise ??= (installBrowserShim(), import("./generated/app-render.mjs")))
 
 /** The transports this file retiles (a source's `type`). */
-export const RASTER_TYPES = ["cog", "vrt", "wms", "wcs", "arcgis", "wmts", "tms", "xyz", "pmtiles", "tilejson", "iiif", "gliht"]
+export const RASTER_TYPES = ["cog", "vrt", "wms", "wcs", "arcgis", "wmts", "tms", "xyz", "pmtiles", "tilejson", "iiif", "gliht", "pcmosaic", "stacday"]
 
 const status = (code, message) => Object.assign(new Error(message), { status: code })
 const isTemplate = (u) => /\{z\}/.test(u) && /\{x\}/.test(u) && /\{-?y\}/.test(u)
@@ -51,6 +55,8 @@ const isTemplate = (u) => /\{z\}/.test(u) && /\{x\}/.test(u) && /\{-?y\}/.test(u
 export function guessType(url) {
   const u = String(url ?? "")
   if (/^gliht:\/\//i.test(u)) return "gliht"
+  if (/^pcmosaic:\/\//i.test(u)) return "pcmosaic"
+  if (/^stacday:\/\//i.test(u)) return "stacday"
   if (/^(iiif|allmaps):\/\//i.test(u) || /^https?:\/\/(annotations|viewer|editor)\.allmaps\.org\//i.test(u)) return "iiif"
   if (/^pmtiles:\/\//i.test(u) || /\.pmtiles(\?|$)/i.test(u)) return "pmtiles"
   if (/\.vrt(\?|$)/i.test(u) || /^vrt:\/\//i.test(u)) return "vrt"
@@ -79,6 +85,8 @@ export function whyNotRetile(s, keys = {}) {
   if (/\{API_KEY\}|\{key\}|\$\{/.test(url) && !keys.apiKey) return "this source needs an API key in its address"
   if (s.apiKey && !keys[s.apiKey]) return `this source needs ${s.apiKey}`
   const type = typeOf(s)
+  if (type === "pcmosaic") return parsePcMosaic(url) ? null : "a Planetary Computer mosaic is pcmosaic://<collection>/{z}/{x}/{y}?from=YYYY-MM-DD&to=YYYY-MM-DD"
+  if (type === "stacday") return parseStacDay(url) ? null : "a STAC day is stacday://<catalog>/{z}/{x}/{y}?date=YYYY-MM-DD"
   if (type === "gliht") return /^gliht:\/\/[^/?]+\//i.test(url) ? null : "a G-LiHT address is gliht://<campaign>/{z}/{x}/{y}"
   if (!type) return "unknown transport: give type (cog, vrt, wms, wcs, arcgis, wmts, xyz, tms, pmtiles, tilejson, iiif)"
   const bare = stripPrefix(url)
@@ -93,7 +101,7 @@ export function typeOf(s) {
   const url = String(s.url ?? "")
   const guess = guessType(url)
   if (s.type === "iiif" || s.type === "allmaps") return "iiif"
-  if (guess === "gliht") return "gliht"
+  if (guess === "gliht" || guess === "pcmosaic" || guess === "stacday") return guess
   if (s.type === "tms" || s.type === "xyz") return guess === "pmtiles" ? "pmtiles" : "xyz"
   if (s.type === "wms" || s.type === "wcs" || s.type === "arcgis") return guess === "arcgis" || guess === "wcs" ? guess : s.type
   if (s.type === "cog") return guess === "vrt" ? "vrt" : "cog"
@@ -596,6 +604,8 @@ export function readerOf(s) {
       if (type === "wmts") return isTemplate(url) && /TILEMATRIXSET=(PM(_\d+_\d+)?|GoogleMapsCompatible|WebMercatorQuad|EPSG:3857|3857)(&|$)/i.test(url) ? xyzReader(url.replace(/\{TileMatrix\}/i, "{z}").replace(/\{TileRow\}/i, "{y}").replace(/\{TileCol\}/i, "{x}"), s) : wmtsReader(url, s)
       if (type === "xyz") return xyzReader(url, s)
       if (type === "gliht") return glihtReader(url, s)
+      if (type === "pcmosaic") return pcMosaicReader(url, { gridReader, xyzMatrices })
+      if (type === "stacday") return stacDayReader(url, { readerOf, retileRgba })
       if (type === "iiif") return iiifReader(httpsOf(url), { app, getText, getBytes, decodeImage, resample })
       throw status(400, `cannot retile type ${s.type}`)
     })()
@@ -617,6 +627,8 @@ export async function retileRgba(reader, z, x, y, size = 256) {
   // Where the reader lands in Web Mercator, when it knows (a IIIF map).
   const mb = reader.mercBounds
   if (mb && (mx1 <= mb[0] || mx0 >= mb[2] || my1 <= mb[1] || my0 >= mb[3])) return null
+  // A reader that draws its own tiles (a STAC day's mosaic).
+  if (reader.tileRgba) return reader.tileRgba(z, x, y, size)
   // Several maps (a IIIF annotation page): each drawn over the ones before.
   if (reader.parts) {
     let out = null

@@ -70,6 +70,7 @@ pcmosaic://sentinel-2-l2a/{z}/{x}/{y}?from=2024-08-01&to=2024-08-31
 - **Sentinel-2** uses the L2A product's own true-color image, the `visual` asset, 10 m, declared to zoom 15. Planetary Computer holds Level-2A from 2016 for most of the world, with 2015 scenes in places.
 - **In the catalog** (`lib/national-historical.ts`) each window is a layer of a `complete` source: every layer covers the globe, so the timeline lists them all without probing a tile at the view's centre. The Landsat catalog has a layer a quarter, the Sentinel-2 one a layer a month, and both sit under the Medium res pill.
 - **Not in Export Multi.** The export dialog lists the timeline's own pills; catalog layers, these included, are picked on the map.
+- **In the tile service** (since 2026-12-02): `/raster-tiles/cat-nat-mspc-s2/{z}/{x}/{y}.png?imageryDate=2023-06-03` draws the window holding the date with the same reader (`lib/pc-mosaic.ts`, bundled for Node), so QGIS or any XYZ client gets these mosaics without the browser. See [the tile service](/dev/tile-service#dated-imagery-and-the-apps-own-schemes).
 
 ## Capture mosaics: one satellite pass from many COGs
 
@@ -88,6 +89,8 @@ capture://<catalog>|<date>|<catalog_id>/{z}/{x}/{y}
 - **Seams.** It is a mosaic of one pass, with no color balancing: within a pass the seams are slight, since it is one sensor at one time.
 
 The source is transient like every STAC tick: a shared link does not bring it back, since a catalog query would have to find it again.
+
+The tile service draws a catalog's day without the browser (`/raster-tiles/stac-maxar/{z}/{x}/{y}.png?imageryDate=2023-02-28`): it searches the day's items over each zoom-10 cell instead of following the view, and composites every COG that touches a tile (at most 12), finest GSD on top. See [the tile service](/dev/tile-service#dated-imagery-and-the-apps-own-schemes).
 
 ## What to expect of each
 
