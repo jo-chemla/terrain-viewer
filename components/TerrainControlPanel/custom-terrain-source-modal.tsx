@@ -101,7 +101,7 @@ export const CustomTerrainSourceModal: React.FC<{
   const loadFromLibrary = useCallback((id: string) => {
     setCustomTerrainSources((prev) => (prev.some((s2) => s2.id === id)
       ? prev
-      : [...prev, (customSources.SAMPLE_TERRAIN_SOURCES as any[]).find((e) => e.id === id) as CustomTerrainSource]))
+      : [...prev, (customSources.SAMPLE_TERRAIN_SOURCES as CustomTerrainSource[]).find((e) => e.id === id) as CustomTerrainSource]))
   }, [setCustomTerrainSources])
   /** Sits on the label row, right-aligned over the select it belongs to. */
   const LoadMissingOperand: React.FC<{ id: string }> = ({ id }) => {
@@ -355,7 +355,7 @@ export const CustomTerrainSourceModal: React.FC<{
             <Select
               key={detected ? `d:${detected.type}` : "manual"}
               value={type}
-              onValueChange={(value: any) => setType(value)}
+              onValueChange={(value) => value && setType(value as TerrainFormType)}
               items={{
                 auto: "Auto (detect from the URL)",
                 cog: "COG (Cloud Optimized GeoTIFF)",

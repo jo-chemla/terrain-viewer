@@ -641,8 +641,8 @@ const ShareModal: React.FC<{
 
       cachedShortUrlRef.current = shortUrl
       setShortenState({ status: "done", shortUrl })
-    } catch (err: any) {
-      setShortenState({ status: "error", message: err?.message ?? "Unknown error" })
+    } catch (err) {
+      setShortenState({ status: "error", message: err instanceof Error ? err.message : "Unknown error" })
     }
   }, [getOrCreateBlob, pageUrl])
 

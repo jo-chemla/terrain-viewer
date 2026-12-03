@@ -156,8 +156,8 @@ const TileUrlList: React.FC<{ base: string; state: AppState }> = ({ base, state 
           ? { status: "ok", detail: `${res.status}, ${ms} ms${engine ? `, ${engine} engine` : ""}` }
           : { status: "error", detail: `${res.status} ${(await res.text()).slice(0, 160)}` }
         setTests((prev) => ({ ...prev, [r.id]: result }))
-      } catch (e: any) {
-        setTests((prev) => ({ ...prev, [r.id]: { status: "error", detail: e?.name === "TimeoutError" ? "no answer within 60 s" : String(e?.message ?? e) } }))
+      } catch (e) {
+        setTests((prev) => ({ ...prev, [r.id]: { status: "error", detail: e instanceof Error && e.name === "TimeoutError" ? "no answer within 60 s" : e instanceof Error ? e.message : String(e) } }))
       }
     }))
   }, [rows, state?.lat, state?.lng, state?.zoom])

@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { stateField, type AppStateUpdater } from "./app-state"
 import { viewFieldName, type ViewId } from "./grid-layouts"
 import { atom, useAtom, useSetAtom } from "jotai"
 import customSources from "./custom-sources.json"
@@ -29,7 +30,7 @@ export const coverageUseKind = (overlay: string): "terrain" | "basemap" | null =
  *  instead of replacing it: selecting one as the basemap would point the
  *  picker at an id its list does not contain and look like nothing happened. */
 export function activateBasemapSource(
-  setState: (updates: Record<string, unknown> | ((prev: Record<string, any>) => Record<string, unknown>)) => void,
+  setState: AppStateUpdater,
   source: Pick<CustomBasemapSource, "id" | "role">,
   /** A view picked on a row's view grid: an overlay toggles on that view, a
    *  basemap becomes that view's (per-view basemaps on). */
@@ -38,7 +39,7 @@ export function activateBasemapSource(
   if (source.role === "overlay") {
     const field = !side || side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`
     setState((prev) => {
-      const ids: string[] = prev[field] ?? []
+      const ids = stateField<string[]>(prev, field) ?? []
       return { [field]: side && ids.includes(source.id) ? ids.filter((x) => x !== source.id) : ids.includes(source.id) ? ids : [...ids, source.id], showRasterBasemap: true }
     })
   } else if (side && side !== "A") {
@@ -65,7 +66,7 @@ export function glihtCampaignOverlay(key: string): CustomBasemapSource | null {
   }
 }
 
-export function useCoverageUseRequest(setState: (updates: Record<string, unknown> | ((prev: Record<string, any>) => Record<string, unknown>)) => void) {
+export function useCoverageUseRequest(setState: AppStateUpdater) {
   const [request, setRequest] = useAtom(coverageUseRequestAtom)
   const setTerrains = useSetAtom(customTerrainSourcesAtom)
   const [basemaps, setBasemaps] = useAtom(customBasemapSourcesAtom)

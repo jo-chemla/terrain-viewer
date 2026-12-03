@@ -10,7 +10,7 @@ import { track } from "@/lib/analytics"
 import {
   hasSeenTourAtom, isTourOpenAtom, tourProgressAtom, terrainAnalysisAdvancedAtom, reliefVisualizationAdvancedAtom,
   elevationPickerActiveAtom, elevationPickerPointsAtom, sunShadowActiveAtom, sunShadowModeAtom, sunShadowPicksAtom, sunShadowHeightAtom, orbitRequestAtom, type PickedLngLat,
-  isHillshadeXYPadOpenAtom, type AppMode, terrainLibraryOpenAtom, dataLayersModalOpenAtom, hypsoAutoRangeRequestAtom, customTerrainSourcesAtom, isHistoricalHostname } from "@/lib/settings-atoms"
+  isHillshadeXYPadOpenAtom, type AppMode, terrainLibraryOpenAtom, dataLayersModalOpenAtom, hypsoAutoRangeRequestAtom, customTerrainSourcesAtom, type CustomTerrainSource, isHistoricalHostname } from "@/lib/settings-atoms"
 import type { MapRef } from "react-map-gl/maplibre"
 import { coverageOverlaysAtom } from "@/lib/coverage-overlays"
 import customSources from "@/lib/custom-sources.json"
@@ -1399,15 +1399,15 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
   // exactly those and leave anything they already had alone.
   const borrowedSourceIdsRef = useRef<string[]>([])
   const loadLibrarySource = useCallback((id: string) => {
-    const samples = customSources.SAMPLE_TERRAIN_SOURCES as any[]
+    const samples = customSources.SAMPLE_TERRAIN_SOURCES as CustomTerrainSource[]
     const wanted = samples.find((s) => s.id === id)
     if (!wanted) return
     // A difference source is nothing without its two operands, exactly as the
     // Library's own add does.
     const needed = [wanted.diffMinuendId, wanted.diffSubtrahendId, id]
-      .filter(Boolean)
-      .map((k: string) => samples.find((s) => s.id === k))
-      .filter(Boolean)
+      .filter((k): k is string => !!k)
+      .map((k) => samples.find((s) => s.id === k))
+      .filter((s): s is CustomTerrainSource => !!s)
     setCustomTerrainSources((prev) => {
       const have = new Set(prev.map((s) => s.id))
       const missing = needed.filter((s) => !have.has(s.id))

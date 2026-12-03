@@ -666,10 +666,10 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
     animSmoothCamera: parseAsBoolean.withDefault(false),
     animPlaying:      parseAsBoolean.withDefault(false),
     animPlaying360:   parseAsBoolean.withDefault(false),
-    animPose1Delta:   parseAsSnapshot.withDefault(null as any),
+    animPose1Delta:   parseAsSnapshot,
     // Stored as a delta from pose1 (see subtractSnapshots/addSnapshots below), not an
     // absolute snapshot — deltas tend to be small so there's nothing extra to compress.
-    animPose2Delta:   parseAsSnapshot.withDefault(null as any),
+    animPose2Delta:   parseAsSnapshot,
   }, { shallow: true })
 
   const {
@@ -700,7 +700,7 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
     // Re-deriving pose1 keeps the existing pose2 delta, which shifts pose2's
     // absolute position along with it — that's the inherent trade-off of
     // storing pose2 relative to pose1.
-    setAnimParams({ animPose1Delta: v as any })
+    setAnimParams({ animPose1Delta: v })
   }
   // pose1 must exist first — pose2 is only meaningful as a delta from it.
   const setPose2 = (v: AppSnapshot | null) => {
@@ -725,8 +725,8 @@ function CameraButtons({ mapRef, appState, setAppState, setAppStateSafe }: Camer
       },
     }
     setAnimParams({
-      ...(missingKeys.length > 0 ? { animPose1Delta: pose1Backfilled as any } : {}),
-      animPose2Delta: subtractSnapshots(v, pose1Backfilled) as any,
+      ...(missingKeys.length > 0 ? { animPose1Delta: pose1Backfilled } : {}),
+      animPose2Delta: subtractSnapshots(v, pose1Backfilled),
     })
   }
 

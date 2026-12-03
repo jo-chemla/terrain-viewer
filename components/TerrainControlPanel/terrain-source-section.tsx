@@ -115,7 +115,7 @@ export const TerrainSourceSection: React.FC<{
     if (!wanted.length) return
     setCustomBasemapSources((prev) => {
       const have = new Set(prev.map((s) => s.id))
-      const add = wanted.filter((id) => !have.has(id)).map((id) => (customSources.SAMPLE_BASEMAPS_SOURCES as any[]).find((s) => s.id === id)).filter(Boolean) as CustomBasemapSource[]
+      const add = wanted.filter((id) => !have.has(id)).map((id) => (customSources.SAMPLE_BASEMAPS_SOURCES as CustomBasemapSource[]).find((s) => s.id === id)).filter(Boolean) as CustomBasemapSource[]
       return add.length ? [...prev, ...add] : prev
     })
   }, [setCustomBasemapSources])
@@ -124,7 +124,7 @@ export const TerrainSourceSection: React.FC<{
       const have = new Set(prev.map((s) => s.id))
       const add = ids
         .filter((id) => !have.has(id))
-        .map((id) => (customSources.SAMPLE_TERRAIN_SOURCES as any[]).find((s) => s.id === id))
+        .map((id) => (customSources.SAMPLE_TERRAIN_SOURCES as CustomTerrainSource[]).find((s) => s.id === id))
         .filter(Boolean) as CustomTerrainSource[]
       if (add.length) addLinkedBasemaps(add)
       return add.length ? [...prev, ...add] : prev

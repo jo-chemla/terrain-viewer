@@ -2,7 +2,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import customSources from "./custom-sources.json"
-import { sourceTileUrls, ownTileUrl, type TileUrlRef } from "./source-tile-urls"
+import { sourceTileUrls, ownTileUrl, type TileUrlRef, type SourceLike } from "./source-tile-urls"
 import { ALL_DATED_IMAGERY_SOURCES } from "./dated-imagery"
 import { BUILTIN_BASEMAP_SOURCES } from "./basemap-sources"
 import { BUILTIN_TERRAIN_SOURCES } from "./terrain-sources"
@@ -12,9 +12,9 @@ const by = (ref: TileUrlRef) => Object.fromEntries(sourceTileUrls(ref, base).map
 
 test("every source kind answers both rows, with an address or a reason", () => {
   const refs: TileUrlRef[] = [
-    ...(customSources.SAMPLE_BASEMAPS_SOURCES as any[]).map((source) => ({ kind: "raster" as const, source })),
-    ...(customSources.SAMPLE_TERRAIN_SOURCES as any[]).map((source) => ({ kind: "terrain" as const, source })),
-    ...(customSources.SAMPLE_VECTOR_SOURCES as any[]).map((source) => ({ kind: "vector" as const, source })),
+    ...(customSources.SAMPLE_BASEMAPS_SOURCES as SourceLike[]).map((source) => ({ kind: "raster" as const, source })),
+    ...(customSources.SAMPLE_TERRAIN_SOURCES as SourceLike[]).map((source) => ({ kind: "terrain" as const, source })),
+    ...(customSources.SAMPLE_VECTOR_SOURCES as SourceLike[]).map((source) => ({ kind: "vector" as const, source })),
     ...BUILTIN_TERRAIN_SOURCES.map((source) => ({ kind: "terrain" as const, source })),
     ...BUILTIN_BASEMAP_SOURCES.map((b) => ({ kind: "basemap" as const, id: b.id })),
     ...ALL_DATED_IMAGERY_SOURCES.map((s) => ({ kind: "dated" as const, id: s.id, dateMs: Date.UTC(2020, 5, 15) })),
@@ -31,7 +31,7 @@ test("every source kind answers both rows, with an address or a reason", () => {
 })
 
 test("a Library raster: its own address and /raster-tiles by id", () => {
-  const s = (customSources.SAMPLE_BASEMAPS_SOURCES as any[]).find((x) => x.id === "custom-basemap-ign-ortho")
+  const s = (customSources.SAMPLE_BASEMAPS_SOURCES as SourceLike[]).find((x) => x.id === "custom-basemap-ign-ortho")!
   const r = by({ kind: "raster", source: s })
   assert.equal(r.own.value, s.url)
   assert.equal(r.service.value, `${base}/raster-tiles/custom-basemap-ign-ortho/{z}/{x}/{y}.png`)
@@ -106,7 +106,7 @@ test("built-in basemaps: /basemap-tiles by id", () => {
 })
 
 test("a domain-locked source: its address with the reason; not from the tile service", () => {
-  const s = (customSources.SAMPLE_BASEMAPS_SOURCES as any[]).find((x) => x.id === "stadia-stamen-watercolor")
+  const s = (customSources.SAMPLE_BASEMAPS_SOURCES as SourceLike[]).find((x) => x.id === "stadia-stamen-watercolor")!
   const r = by({ kind: "raster", source: s })
   assert.equal(r.own.value, s.url)
   assert.match(r.own.note, /Domain-locked/)

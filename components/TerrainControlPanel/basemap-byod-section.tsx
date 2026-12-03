@@ -666,7 +666,7 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
           const wanted = next.filter((s) => !before.has(s.id)).map((s) => s.linkedTerrainId).filter((id): id is string => !!id)
           if (wanted.length) setCustomTerrainSources((prev) => {
             const have = new Set(prev.map((s) => s.id))
-            const add = wanted.filter((id) => !have.has(id)).map((id) => (customSources.SAMPLE_TERRAIN_SOURCES as any[]).find((s) => s.id === id)).filter(Boolean) as CustomTerrainSource[]
+            const add = wanted.filter((id) => !have.has(id)).map((id) => (customSources.SAMPLE_TERRAIN_SOURCES as CustomTerrainSource[]).find((s) => s.id === id)).filter(Boolean) as CustomTerrainSource[]
             return add.length ? [...prev, ...add] : prev
           })
           setCustomBasemapSources(next)

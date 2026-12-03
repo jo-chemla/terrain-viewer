@@ -374,7 +374,7 @@ export const CustomBasemapModal: React.FC<{
             <Select
               key={detected ? `d:${detected.type}` : "manual"}
               value={type}
-              onValueChange={(value: any) => setType(value)}
+              onValueChange={(value) => value && setType(value as BasemapFormType)}
               items={{
                 auto: "Auto (detect from the URL)",
                 tms: "TMS/XYZ (Raster Tile)",
