@@ -5,7 +5,7 @@ import { Minimize2, Map as MapIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { MapRef, LngLatBoundsLike, ControlPosition } from 'react-map-gl/maplibre';
-import type { Map as MapLibreMap, StyleSpecification, IControl } from 'maplibre-gl';
+import type { Map as MapLibreMap, StyleSpecification, IControl, GeoJSONSource } from 'maplibre-gl';
 import { useIsMobile } from '@/hooks/use-mobile'
 
 import * as turf from '@turf/turf';
@@ -357,7 +357,7 @@ export function MinimapInternal({
     try {
       // Update footprint source
       if (map.getSource('footprint-source')) {
-        const source = map.getSource('footprint-source') as any;
+        const source = map.getSource<GeoJSONSource>('footprint-source')!;
         if (footprintData) {
           source.setData(footprintData);
         }
@@ -385,7 +385,7 @@ export function MinimapInternal({
       // Update frustum source
       if (showFrustum) {
         if (map.getSource('frustum-source')) {
-          const source = map.getSource('frustum-source') as any;
+          const source = map.getSource<GeoJSONSource>('frustum-source')!;
           if (frustumData) {
             source.setData(frustumData);
           }

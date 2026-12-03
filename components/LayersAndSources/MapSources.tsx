@@ -8,7 +8,7 @@ import { builtinBasemap } from "@/lib/basemap-sources"
 import { findDatedImagery } from "@/lib/dated-imagery"
 import { entryUrl } from "@/lib/source-schema"
 import type { TerrainSource } from "@/lib/terrain-types"
-import { useCogProtocolVsTitilerAtom, highResTerrainAtom, viewportCenterAtom, cesiumDetailOffsetAtom, osmBuildings3dAtom, allmapsRemoveColorAtom, geHiDpiTilesAtom, type CustomTerrainSource, type AllmapsRemoveColor } from "@/lib/settings-atoms"
+import { useCogProtocolVsTitilerAtom, highResTerrainAtom, viewportCenterAtom, cesiumDetailOffsetAtom, osmBuildings3dAtom, allmapsRemoveColorAtom, geHiDpiTilesAtom, type CustomTerrainSource, type CustomBasemapSource, type AllmapsRemoveColor } from "@/lib/settings-atoms"
 import { buildUnpaperUrl, sampleTileFor } from "@/lib/unpaper-protocol"
 import { buildTileTransformUrl, resolveAlphaMode, wantsTileTransform } from "@/lib/tile-transform-protocol"
 import { LIBRARY_BASEMAPS } from "@/lib/source-alpha"
@@ -79,6 +79,9 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value"
 // Hook
 // -------------------------
 
+/** A source config's address, for a remount key: its tile list, else its URL. */
+const tilesOrUrl = (c: object): unknown => ("tiles" in c ? c.tiles : undefined) ?? ("url" in c ? c.url : undefined)
+
 export type { TilejsonMetadata }
 
 // Most TileJSON DEM manifests (e.g. Mapterhorn's) declare their own "encoding" —
@@ -117,7 +120,7 @@ export const TerrainSources = memo(({
     source: TerrainSource | string
     mapboxKey: string
     maptilerKey: string
-    customTerrainSources: any[]
+    customTerrainSources: CustomTerrainSource[]
     titilerEndpoint: string
     onZoomRangeChange?: (range: { minzoom: number; maxzoom: number; isCustom: boolean }) => void
     /** Viewport-center lat/lng — used only to probe real per-location tile
@@ -413,8 +416,8 @@ export const TerrainSources = memo(({
                 updateSource) — any other changed prop, maxzoom included, is silently
                 no-op'd with a console warning rather than actually applied, so a
                 probed maxzoom change has to force a remount to take effect. */}
-            <Source id="terrainSource"  key={`terrain-${source}-${highResTerrain}-${resolvedCogUrl}-${effectiveSourceConfig.maxzoom}-${JSON.stringify((effectiveSourceConfig as any).tiles ?? (effectiveSourceConfig as any).url)}`}  {...effectiveSourceConfig} />
-            <Source id="hillshadeSource" key={`hillshade-${source}-${highResTerrain}-${resolvedCogUrl}-${effectiveSourceConfig.maxzoom}-${JSON.stringify((effectiveSourceConfig as any).tiles ?? (effectiveSourceConfig as any).url)}`} {...effectiveSourceConfig} />
+            <Source id="terrainSource"  key={`terrain-${source}-${highResTerrain}-${resolvedCogUrl}-${effectiveSourceConfig.maxzoom}-${JSON.stringify(tilesOrUrl(effectiveSourceConfig))}`}  {...effectiveSourceConfig} />
+            <Source id="hillshadeSource" key={`hillshade-${source}-${highResTerrain}-${resolvedCogUrl}-${effectiveSourceConfig.maxzoom}-${JSON.stringify(tilesOrUrl(effectiveSourceConfig))}`} {...effectiveSourceConfig} />
         </>
     )
 })
@@ -466,7 +469,7 @@ export const RasterBasemapSource = memo(({
     latitude: number
     longitude: number
     zoom: number
-    customBasemapSources: any[]
+    customBasemapSources: CustomBasemapSource[]
     titilerEndpoint: string
     onZoomRangeChange?: (range: { minzoom: number; maxzoom: number; isCustom: boolean }) => void
 }) => {
@@ -503,10 +506,13 @@ export const RasterBasemapSource = memo(({
         if (basemapSource === "none") return null
         if (customBasemap) {
             if (isCogLocal && !resolvedCogUrl) return null // not (re-)picked yet this session
+            // A picture placed by its corners and a georeferenced IIIF map are
+            // overlays (OverlayBasemapSources, AllmapsOverlayLayer), not tiles.
+            if (customBasemap.type === "image" || customBasemap.type === "image-local" || customBasemap.type === "iiif") return null
             return {
                 ...withTileTransform(withPaperRemoval(buildRasterTileSource({
                     url: isCogLocal ? resolvedCogUrl! : customBasemap.url,
-                    type: isCogLocal ? "cog" : customBasemap.type,
+                    type: customBasemap.type === "cog-local" ? "cog" : customBasemap.type,
                     useCogProtocol: isCogLocal ? true : useCogProtocol && !customBasemap.cogViaTitiler,
                     titilerEndpoint,
                     scheme: customBasemap.scheme,
@@ -602,7 +608,7 @@ export const OverlayBasemapSources = memo(({
     overlayIds, customBasemapSources, titilerEndpoint,
 }: {
     overlayIds: string[]
-    customBasemapSources: any[]
+    customBasemapSources: CustomBasemapSource[]
     titilerEndpoint: string
 }) => {
     const [useCogProtocol] = useAtom(useCogProtocolVsTitilerAtom)
@@ -635,6 +641,10 @@ export const OverlayBasemapSources = memo(({
                         <Source key={`overlay-${id}-${imgUrl}`} id={`overlay-basemap-source-${id}`} type="image" url={imgUrl} coordinates={source.coordinates} />
                     )
                 }
+                // A picture not placed yet (no corners): nothing to draw. It
+                // used to fall through to a tile source whose "template" was
+                // the picture's own address.
+                if (source.type === "image" || source.type === "image-local") return null
                 const isCogLocal = source.type === "cog-local"
                 const resolvedCogUrl = isCogLocal ? resolveLocalFileUrl(localFileId(source.url)) : null
                 if (isCogLocal && !resolvedCogUrl) return null // not (re-)picked yet this session
@@ -642,7 +652,7 @@ export const OverlayBasemapSources = memo(({
                 // sources) overrides the minzoom prop below, as it is spread after.
                 const sourceProps = withTileTransform(withPaperRemoval(buildRasterTileSource({
                     url: isCogLocal ? resolvedCogUrl! : source.url,
-                    type: isCogLocal ? "cog" : source.type,
+                    type: source.type === "cog-local" ? "cog" : source.type,
                     // Same per-source titiler pin as the main basemap path -
                     // a 4326 / UTM COG stacked as an overlay was blank without it.
                     useCogProtocol: isCogLocal ? true : useCogProtocol && !source.cogViaTitiler,

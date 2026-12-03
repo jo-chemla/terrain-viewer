@@ -2,9 +2,9 @@ import { setHoverCursor, releaseHoverCursor } from "@/lib/map-cursor"
 import type React from "react"
 import { useEffect, useState, useMemo, useRef } from "react"
 import { Source, Layer, useMap } from "react-map-gl/maplibre"
-import type { MapLayerMouseEvent, ExpressionSpecification } from "maplibre-gl"
+import type { MapLayerMouseEvent, ExpressionSpecification, MapSourceDataEvent } from "maplibre-gl"
 import type * as maplibregl from "maplibre-gl"
-import type { FeatureCollection } from "geojson"
+import type { FeatureCollection, Geometry, GeoJsonProperties, Position } from "geojson"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { coverageOverlaysAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
 import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, coverageVisibleAtom, coverageOutlineOnlyAtom } from "@/lib/settings-atoms"
@@ -22,6 +22,9 @@ import { catalogFootprintsAtom } from "@/lib/timeline-catalogs"
 import { CATALOG_FOOTPRINTS_FILL_ID } from "./CatalogFootprintsLayer"
 
 const SOURCE_ID = "coverage-overlays"
+/** Coordinates at any depth (a ring, a polygon, a multipolygon). */
+type NestedPositions = Position | NestedPositions[]
+
 const FILL_ID = "coverage-overlays-fill"
 const LINE_ID = "coverage-overlays-line"
 const MH_SOURCE_ID = "mapterhorn-coverage"
@@ -189,20 +192,21 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
 
   // The whole footprint behind a rendered (tile-cut) feature, for the overlap.
   const geometryByKey = useMemo(() => {
-    const index = new Map<string, any>()
-    for (const f of data.features) { const p = f.properties as any; index.set(`${p?.label}|${p?.detail}`, f.geometry) }
+    const index = new Map<string, Geometry>()
+    for (const f of data.features) { const p = f.properties; index.set(`${p?.label}|${p?.detail}`, f.geometry) }
     return index
   }, [data])
   // Mapterhorn's coverage is vector tiles: its pieces in the loaded tiles,
   // per national source, stand in for the footprint.
   const mapterhornPieces = (m: maplibregl.Map) => {
-    const bySource = new Map<string, any[]>()
+    // Polygon rings per national source (a MultiPolygon's coordinates).
+    const bySource = new Map<string, Position[][][]>()
     if (!m.getSource(MH_SOURCE_ID)) return bySource
     for (const f of m.querySourceFeatures(MH_SOURCE_ID, { sourceLayer: MAPTERHORN_COVERAGE_LAYER })) {
-      const src = String((f.properties as any)?.source ?? "")
+      const src = String(f.properties?.source ?? "")
       if (!src) continue
       if (!bySource.has(src)) bySource.set(src, [])
-      const g = f.geometry as any
+      const g = f.geometry
       if (g.type === "Polygon") bySource.get(src)!.push(g.coordinates)
       else if (g.type === "MultiPolygon") bySource.get(src)!.push(...g.coordinates)
     }
@@ -227,7 +231,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
       const seen = new Set<string>()
       const out: Hit[] = []
       for (const f of m.queryRenderedFeatures(e.point, { layers })) {
-        const p = f.properties as Record<string, any>
+        const p = f.properties
         const gsd = coverageGsd(p, e.lngLat.lat)
         const hit: Hit = f.layer.id === MH_FILL_ID
           ? mapterhornHit(String(p.source), e.lngLat.lat)
@@ -259,7 +263,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
           } else {
             const geom = geometryByKey.get(`${p.label}|${p.detail}`)
             hit.stats = overlapStats(geom, bbox, centre)
-            if (geom) { const pts: [number, number][] = []; const walk = (c: any) => { if (typeof c[0] === "number") pts.push(c as [number, number]); else c.forEach(walk) }; walk(geom.coordinates); if (pts.length) hit.bounds = [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))] }
+            if (geom && "coordinates" in geom) { const pts: [number, number][] = []; const walk = (c: NestedPositions) => { if (typeof c[0] === "number") pts.push(c as [number, number]); else (c as NestedPositions[]).forEach(walk) }; walk(geom.coordinates); if (pts.length) hit.bounds = [Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1]))] }
           }
           if (hit.stats) hit.detail = `${hit.detail} · ${overlapLabel(hit.stats)}`
         }
@@ -306,7 +310,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
       const seen = new Set<string>()
       for (const id of geoIds) {
         for (const f of collections[id]?.features ?? []) {
-          const p = (f.properties ?? {}) as Record<string, any>
+          const p: NonNullable<GeoJsonProperties> = f.properties ?? {}
           const stats = overlapStats(f.geometry, bbox, centre)
           if (!stats || stats.cover <= 0) continue
           const key = `${p.label}|${p.detail}`
@@ -328,7 +332,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
       setInView({ items: items.sort(byOverlap), at: Date.now() })
     }
     const schedule = () => { if (timer) clearTimeout(timer); timer = setTimeout(publish, 300) }
-    const onData = (e: any) => { if (e.sourceId === MH_SOURCE_ID && e.isSourceLoaded) schedule() }
+    const onData = (e: MapSourceDataEvent) => { if (e.sourceId === MH_SOURCE_ID && e.isSourceLoaded) schedule() }
     schedule()
     m.on("moveend", schedule)
     m.on("sourcedata", onData)
