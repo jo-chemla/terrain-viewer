@@ -950,7 +950,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // The date field itself is just its own date<Side> (or date, single-view)
   // now, the same one regardless of source — no more per-source field name
   // to resolve.
-  const buildTickUpdates = useCallback((side: ViewId, tick: TimelineTick): Record<string, any> => {
+  const buildTickUpdates = useCallback((side: ViewId, tick: TimelineTick): Record<string, string | number> => {
     const sourceField = viewFieldName(side, "basemapSource", state.basemapPerView)
     const dateField = viewFieldName(side, "date", state.basemapPerView)
     // Whatever the tick (a provider's date, Bing, a dated ELI layer, a
@@ -2045,7 +2045,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
         onBottomSheet && "left-2 right-2 rounded-2xl pb-0",
       )}
       style={{
-        ["--timeline-right-offset" as any]: isSidebarOpen && !isMobile ? "26rem" : "1rem",
+        ["--timeline-right-offset" as string]: isSidebarOpen && !isMobile ? "26rem" : "1rem",
         // The docked elevation profile is the lowest panel: sit on it.
         ...(profileDockLift > 0 ? { bottom: (onBottomSheet ? BOTTOM_SHEET_STACK_GAP_PX : isMobile ? 0 : 16) + profileDockLift } : {}),
       }}

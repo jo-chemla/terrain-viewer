@@ -1,3 +1,4 @@
+import type { AppState } from "@/lib/app-state"
 import type React from "react"
 import { ExternalLink } from "lucide-react"
 import { Label } from "@/components/ui/label"
@@ -15,7 +16,7 @@ export function defaultsRowName(entry: TerrainSourceEntry): string {
 
 /** A Worldwide Default's row: its name, the info dialog, its documentation. */
 export const SourceDetails: React.FC<{
-  entry: TerrainSourceEntry; linkCallback: (link: string) => () => void; getMapBounds: () => Bounds; state?: any
+  entry: TerrainSourceEntry; linkCallback: (link: string) => () => void; getMapBounds: () => Bounds; state?: AppState
   /** Split layouts: the label click activates the source on every view
    *  (the grid toggle beside it picks single views). */
   onSelect?: (key: string) => void

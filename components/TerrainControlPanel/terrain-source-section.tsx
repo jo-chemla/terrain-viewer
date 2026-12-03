@@ -177,7 +177,7 @@ export const TerrainSourceSection: React.FC<{
   // mode on every view.
   const selectTerrainAll = useCallback((id: string) => {
     const linkedBasemapId = resolveLinkedBasemapId(id, customTerrainSources, customBasemapSources)
-    const patch: Record<string, any> = {}
+    const patch: Record<string, string> = {}
     for (const side of VIEW_IDS) {
       patch[sourceFieldName(side)] = id
       if (linkedBasemapId) patch[viewFieldName(side, "basemapSource", true)] = linkedBasemapId

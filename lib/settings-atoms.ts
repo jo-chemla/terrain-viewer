@@ -134,7 +134,8 @@ export const revealSectionAtom = atom<string | null>(null)
 // instead of describing what would happen if you clicked. Session-only.
 export interface PickedLngLat { lng: number; lat: number; elevation: number | null; error?: string; /** The view (A..H) the point was clicked on; absent means A. */ view?: string }
 export const elevationPickerPointsAtom = atom<PickedLngLat[]>([])
-export const sunShadowPicksAtom = atom<{ base: PickedLngLat | null; tip: PickedLngLat | null }>({ base: null, tip: null })
+// The sun shadow tool reads only the place of a pick (no elevation).
+export const sunShadowPicksAtom = atom<{ base: Pick<PickedLngLat, "lng" | "lat"> | null; tip: Pick<PickedLngLat, "lng" | "lat"> | null }>({ base: null, tip: null })
 // Whether each tool is armed for picking. Lifted for the same reason as the
 // picks themselves: a walkthrough step has to be able to switch the tool on.
 export const elevationPickerActiveAtom = atom(false)

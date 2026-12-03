@@ -342,9 +342,9 @@ export const DownloadSection: React.FC<{
     const encoding = sourceConfig.encoding
 
     const elevationData = new Float32Array(width * height)
-    const r = rasters[0] as any
-    const g = rasters[1] as any
-    const b = rasters[2] as any
+    const r = rasters[0]
+    const g = rasters[1]
+    const b = rasters[2]
 
     for (let i = 0; i < width * height; i++) {
       if (encoding === "terrainrgb") {

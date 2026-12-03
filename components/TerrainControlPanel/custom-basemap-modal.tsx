@@ -458,7 +458,7 @@ export const CustomBasemapModal: React.FC<{
             </Suspense>
           ) : type === "stac" ? (
             <Suspense fallback={<p className="text-sm text-muted-foreground py-4 text-center">Loading STAC search…</p>}>
-              <StacSearchPanel key={detected?.url ?? "manual"} initialUrl={detected?.type === "stac" ? detected.url : undefined} target="basemap" mapRef={mapRef} onSave={(source) => { onSave({ ...source, role: source.role ?? "basemap", opacity: 100 } as any); fitTo(source.bounds) }}
+              <StacSearchPanel key={detected?.url ?? "manual"} initialUrl={detected?.type === "stac" ? detected.url : undefined} target="basemap" mapRef={mapRef} onSave={(source) => { onSave({ ...source, role: source.role ?? "basemap", opacity: 100 }); fitTo(source.bounds) }}
                 onOpenWmts={(href, layer) => { setTypeState("wmts-picker"); setWmtsLayer(layer); setDetected({ type: "wmts-picker", url: href, label: "WMTS link of a STAC collection or item", note: layer ? `Opened on its layer ${layer}.` : "Its layers are listed below: pick one." }) }} />
             </Suspense>
           ) : type === "wmts-picker" ? (

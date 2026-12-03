@@ -173,7 +173,7 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
   // terrain on every view too (the terrain side's selectTerrainAll twin).
   const selectBasemapAll = useCallback((id: string) => {
     const linkedTerrainId = resolveLinkedTerrainId(id, customTerrainSources, customBasemapSources)
-    const patch: Record<string, any> = { basemapSource: id }
+    const patch: Record<string, string> = { basemapSource: id }
     for (const side of VIEW_IDS) {
       patch[viewFieldName(side, "basemapSource", true)] = id
       if (linkedTerrainId) patch[sourceFieldName(side)] = linkedTerrainId
@@ -186,7 +186,7 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
   const toggleOverlayAll = useCallback((id: string) => {
     const views = activeViewsOf(state)
     const everywhere = views.every((side) => overlayIdsOf(side).includes(id))
-    const patch: Record<string, any> = {}
+    const patch: Record<string, string[]> = {}
     for (const side of views) {
       const field = overlayField(side)
       const current: string[] = stateField(state, field) || []
@@ -376,7 +376,7 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
     setGeorefEditingId(source.id)
     setGeorefActive(true)
     setState({ georefBeta: true, georefGcps: g.gcps, georefType: g.type as AppState["georefType"], georefImage: source.type === "image" ? source.url : "", showGeoref: true })
-    setSectionOpen((prev: any) => ({ ...prev, georef: true }))
+    setSectionOpen((prev) => ({ ...prev, georef: true }))
   }, [georefEditingId, setGeorefImage, setGeorefEditingId, setGeorefActive, setSectionOpen, setState])
 
   // The overlays' order (edit mode's drag handle): a dragged overlay lands
@@ -412,7 +412,7 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
   // Per view, in split / grid with per-view basemaps: view A is the plain
   // overlayBasemapIds, the others overlayBasemapIds<side>.
   const overlayField = (side: ViewId) => (side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`)
-  const activeViewsOf = (st: Record<string, any>): ViewId[] => st.splitStyle === "off" ? ["A"] : GRID_LAYOUTS[(st.splitStyle === "overlay" ? "2x1" : (st.gridLayout ?? "2x1")) as GridLayoutId].grid.flat()
+  const activeViewsOf = (st: AppState): ViewId[] => st.splitStyle === "off" ? ["A"] : GRID_LAYOUTS[(st.splitStyle === "overlay" ? "2x1" : (st.gridLayout ?? "2x1")) as GridLayoutId].grid.flat()
   const overlayIdsOf = (side: ViewId): string[] => stateField(state, overlayField(side)) || []
   const toggleOverlaySide = useCallback((side: ViewId, id: string) => {
     const field = side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`
