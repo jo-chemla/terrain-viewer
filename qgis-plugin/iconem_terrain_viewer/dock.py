@@ -2774,14 +2774,44 @@ class TerrainViewerDock(QDockWidget):
             return
         b.setAutoSetupOnFirstLayer(False)
 
-        def restore(*_):
+        state = {"done": False, "waits": 0}
+
+        def restore():
+            if state["done"]:
+                return
+            state["done"] = True
             try:
-                b.canvasLayersChanged.disconnect(restore)
-            except (TypeError, RuntimeError):
-                return  # already restored
-            b.setAutoSetupOnFirstLayer(True)
-        b.canvasLayersChanged.connect(restore)
-        QTimer.singleShot(3000, restore)  # should the bridge not update
+                b.canvasLayersChanged.disconnect(seen)
+                b.setAutoSetupOnFirstLayer(True)
+            except (TypeError, RuntimeError):  # the bridge gone with QGIS
+                pass
+
+        def seen(layers):
+            # The bridge's update of the layers removed just before (the
+            # previous source's, the canvas empty) can come first: setup on
+            # again there, the next update, with the new layer, zoomed the
+            # canvas to the whole world. On again once the canvas has a layer.
+            if any(lyr is not None and lyr.isSpatial() for lyr in layers):
+                restore()
+
+        def fallback():
+            # Should the bridge not update. Not while a layer of the project
+            # waits for its first update (the event loop held a few seconds:
+            # a long listing): on again then, the canvas went to the world.
+            if state["done"]:
+                return
+            try:
+                waiting = (any(lyr.isSpatial() for lyr in QgsProject.instance().mapLayers().values())
+                           and self.canvas is not None and not any(lyr.isSpatial() for lyr in self.canvas.layers()))
+            except RuntimeError:
+                waiting = False
+            if waiting and state["waits"] < 20:
+                state["waits"] += 1
+                QTimer.singleShot(3000, fallback)
+                return
+            restore()
+        b.canvasLayersChanged.connect(seen)
+        QTimer.singleShot(3000, fallback)
 
     # -- the Python backend's view-dependent work -------------------------------
     def canvas_extent(self):

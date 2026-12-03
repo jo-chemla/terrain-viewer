@@ -224,6 +224,11 @@ def _opener(abort):
             def connect(self):
                 abort.add(self)
                 super().connect()
+                # Aborted while connecting: abort() found no socket to shut
+                # yet, and the request would wait for its whole timeout.
+                if abort.aborted:
+                    self.close()
+                    raise Cancelled("cancelled")
 
             def close(self):
                 abort.discard(self)

@@ -10,6 +10,7 @@ import { useQueryStates, parseAsBoolean, parseAsString, parseAsFloat, parseAsInt
 import Map, {
   type MapRef,
   ScaleControl,
+  type ViewStateChangeEvent,
 } from "react-map-gl/maplibre"
 import { TerrainControlPanel, isSidebarOpenAtom } from "./TerrainControlPanel/TerrainControlPanel"
 import { ToastHost, pushToast } from "@/components/ui/toast"
@@ -73,7 +74,7 @@ import { GRID_LAYOUTS, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, sourceFieldName
 import { cn } from "@/lib/utils"
 
 import * as maplibregl from 'maplibre-gl'
-import { getTransform, ensureLegacyTransform } from '@/lib/maplibre-internals'
+import { getTransform, ensureLegacyTransform, terrainTileCache } from '@/lib/maplibre-internals'
 import { registerProtocol } from '@/lib/protocol-registry'
 import { GLYPH_SCHEME, glyphProtocol } from '@/lib/style-overlay'
 // Region readers (WMS, VRT, difference) for exports: see lib/region-readers.ts.
@@ -2514,7 +2515,7 @@ export function TerrainViewer() {
   // Dev-only handle for poking the live maps and state from the console or
   // an automated browser (window.__tv): the agent preview cannot render a
   // style, but map instances and state exist, so constraints can be checked.
-  if (import.meta.env.DEV) (window as any).__tv = { mapRefs, state, setState }
+  if (import.meta.env.DEV) window.__tv = { mapRefs, state, setState }
   const setBookmarks = useSetAtom(bookmarksAtom)
   const setTerrainLibraryOpen = useSetAtom(terrainLibraryOpenAtom)
   const setBasemapLibraryOpen = useSetAtom(basemapLibraryOpenAtom)
@@ -2852,7 +2853,7 @@ export function TerrainViewer() {
   // view's own moves used to propagate to the other. Generalizes the old
   // onMoveA/onMoveB pair: whichever view moved jumps every OTHER active view
   // to match, instead of a hardcoded "the one other map".
-  const handleViewMove = useCallback((side: ViewId, evt: any) => {
+  const handleViewMove = useCallback((side: ViewId, evt: ViewStateChangeEvent) => {
     if (isSyncing.current || !isSplit) return
     isSyncing.current = true
     try {
@@ -2905,7 +2906,7 @@ export function TerrainViewer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSplit, activeViewsKey])
 
-  const commitViewState = useCallback((evt: any) => {
+  const commitViewState = useCallback((evt: ViewStateChangeEvent) => {
     if (viewStateUpdateTimer.current) clearTimeout(viewStateUpdateTimer.current)
     // Debounce URL update
     viewStateUpdateTimer.current = setTimeout(() => {
@@ -2923,7 +2924,7 @@ export function TerrainViewer() {
   // Identical regardless of which view moved (unlike handleViewMove, no
   // "jump every other view" side-effect here) — one shared handler for every
   // active view, replacing the old onMoveEndA/onMoveEndB pair.
-  const handleViewMoveEnd = useCallback((evt: any) => {
+  const handleViewMoveEnd = useCallback((evt: ViewStateChangeEvent) => {
     if (!isSyncing.current) commitViewState(evt)
   }, [commitViewState])
 
@@ -2966,7 +2967,7 @@ export function TerrainViewer() {
   // titiler.xyz, the default COG server, is a demo that throttles: say so
   // once when it does, instead of blank tiles.
   const titilerToastRef = useRef(0)
-  const onMapError = useCallback((e: any) => {
+  const onMapError = useCallback((e: { error?: { url?: string; message?: string; status?: number } }) => {
     const url: string = e?.error?.url ?? e?.error?.message ?? ""
     const status = e?.error?.status
     if (status === 429 && /titiler/i.test(String(url)) && Date.now() - titilerToastRef.current > 60000) {
@@ -2985,7 +2986,7 @@ export function TerrainViewer() {
       if (is2d) {
         map.dragRotate.disable()
         map.touchZoomRotate.disableRotation()
-        ;(map.keyboard as any)?.disableRotation?.()
+        ;map.keyboard?.disableRotation?.()
         // Only when there is something to level: an ease that changes
         // nothing still pins the centre to its starting screen point, and on
         // load the canvas is resized under it (see the padding effect).
@@ -3009,7 +3010,7 @@ export function TerrainViewer() {
       } else {
         map.dragRotate.enable()
         map.touchZoomRotate.enableRotation()
-        ;(map.keyboard as any)?.enableRotation?.()
+        ;map.keyboard?.enableRotation?.()
       }
     }
     activeViewIds.forEach(apply)
@@ -3240,11 +3241,10 @@ export function TerrainViewer() {
       if (!map || !mapLoaded[side]) continue
       let wasTransitioning = false
       const onRender = () => {
-        const terrain = (map as any).terrain
-        const transitioning = !!terrain && map.getLayersOrder().some((id) => map.getLayer(id)?.hasTransition())
+        const transitioning = !!map.terrain && map.getLayersOrder().some((id) => map.getLayer(id)?.hasTransition())
         // MapLibre 6 renamed freeRtt to releaseAllRTT.
         if (transitioning || wasTransitioning) {
-          const tm = terrain?.tileManager as { releaseAllRTT?: () => void; freeRtt?: () => void } | undefined
+          const tm = terrainTileCache(map)
           ;(tm?.releaseAllRTT ?? tm?.freeRtt)?.call(tm)
         }
         if (!transitioning && wasTransitioning) map.triggerRepaint()
@@ -3998,9 +3998,9 @@ export function TerrainViewer() {
           // the page (the MCP server's headless render, mcp/tools.mjs): the
           // maps with data on its way, and whether one has settled yet. Two
           // assignments per event, nothing reads them in the app.
-          const busyMaps: Set<unknown> = ((window as any).__tvBusy ??= new Set())
+          const busyMaps: Set<unknown> = (window.__tvBusy ??= new Set())
           mapInstance.on('dataloading', () => { busyMaps.add(mapInstance) })
-          mapInstance.on('idle', () => { busyMaps.delete(mapInstance); (window as any).__tvIdleSeen = true })
+          mapInstance.on('idle', () => { busyMaps.delete(mapInstance); window.__tvIdleSeen = true })
           mapInstance.on('remove', () => { busyMaps.delete(mapInstance) })
           mapInstance.on('idle', () => {
             // No terrain (2D historical mode): nothing to re-resolve, but the
@@ -5204,7 +5204,7 @@ export function TerrainViewer() {
                 // pill drag or a window resize, which must track 1:1.
                 transition: panelGeometryTransition,
                 clipPath: isBlendedOverlayPane ? `polygon(${overlayBoundaryPct}% 0%, ${overlayBoundaryPct}% 100%, 100% 100%, 100% 0%)` : undefined,
-                mixBlendMode: isBlendedOverlayPane ? ((state.splitBlendModeEnabled ? splitBlendCss(state.splitBlendMode) : "normal") as any) : undefined,
+                mixBlendMode: isBlendedOverlayPane ? ((state.splitBlendModeEnabled ? splitBlendCss(state.splitBlendMode) : "normal") as React.CSSProperties["mixBlendMode"]) : undefined,
                 opacity: isBlendedOverlayPane ? state.overlayOpacity : undefined,
                 // B on a compositor layer of its own, always. Without it,
                 // switching a composite on while the map is idle
@@ -5213,8 +5213,7 @@ export function TerrainViewer() {
                 // A's boxes were ignored until something else invalidated B
                 // (checked in Chrome, 2026-11-26).
                 willChange: isBlendedOverlayPane ? "opacity" : undefined,
-                ["--scale-offset" as any]: scaleBottomOffset,
-                ["--scale-right-offset" as any]: scaleRightOffset,
+                ...({ "--scale-offset": scaleBottomOffset, "--scale-right-offset": scaleRightOffset } as React.CSSProperties),
               }}
               // Records which view the terrain settle should treat as
               // authoritative (see lastInteractedViewRef). Capture phase, and on

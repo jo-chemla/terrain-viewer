@@ -19,6 +19,7 @@ import { activeDrawModeAtom } from "./TerraDrawSystem"
 import { sunShadowPicksAtom, sunShadowActiveAtom, sunShadowModeAtom, sunShadowHeightAtom } from "@/lib/settings-atoms"
 import { inverseSunPosition, formatDayOfYear, formatHour } from "@/lib/solar-position"
 import { utcOffsetHoursAt, utcInstantForDayOfYear } from "@/lib/timezone"
+import { styleLoaded, styleOf } from "@/lib/maplibre-internals"
 
 interface PickedPoint {
   lng: number
@@ -251,7 +252,7 @@ export const SunShadowCalculatorSection: React.FC<{
       const ensure = () => {
         // `style._loaded`, not isStyleLoaded(): the latter is false while any
         // source loads tiles, and no later styledata is guaranteed.
-        if (!(map as any).style?._loaded) return
+        if (!styleLoaded(map)) return
         let added = false
         if (!map.getSource(SRC)) { map.addSource(SRC, { type: "geojson", data: EMPTY_LINE }); added = true }
         if (!map.getLayer(LYR)) {
@@ -271,7 +272,7 @@ export const SunShadowCalculatorSection: React.FC<{
       return () => {
         map.off("styledata", ensure)
         // A map that left the layout is already removed: its style is gone.
-        if (!(map as any).style) return
+        if (!styleOf(map)) return
         if (map.getLayer(LYR)) map.removeLayer(LYR)
         if (map.getSource(SRC)) map.removeSource(SRC)
       }

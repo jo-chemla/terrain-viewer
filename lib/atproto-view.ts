@@ -220,13 +220,19 @@ const PLC_DIRECTORY = "https://plc.directory"
 const HANDLE_RESOLVER = "https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle"
 const DOH = "https://cloudflare-dns.com/dns-query"
 
-async function getJson(url: string, opts: LoadOptions, headers?: Record<string, string>): Promise<{ status: number; body: any }> {
+/** The JSON answers read here (handle resolution, DNS over HTTPS, a DID
+ *  document, getRecord, listRecords): every field checked before use. */
+type JsonAnswer = {
+  did?: unknown; Answer?: { data?: string }[]; error?: unknown; uri?: unknown; cid?: unknown; value?: unknown
+  records?: unknown; cursor?: unknown; service?: unknown; alsoKnownAs?: unknown
+} | null
+async function getJson(url: string, opts: LoadOptions, headers?: Record<string, string>): Promise<{ status: number; body: JsonAnswer }> {
   const f = opts.fetch ?? fetch
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 10_000)
   try {
     const res = await f(url, { signal: controller.signal, headers })
-    let body: any = null
+    let body: JsonAnswer = null
     try { body = await res.json() } catch { /* not JSON */ }
     return { status: res.status, body }
   } finally {
@@ -259,7 +265,7 @@ export async function resolveHandle(handle: string, opts: LoadOptions = {}): Pro
 }
 
 /** A DID's document: PLC directory, or the did:web host. */
-async function fetchDidDocument(did: string, opts: LoadOptions): Promise<any> {
+async function fetchDidDocument(did: string, opts: LoadOptions): Promise<NonNullable<JsonAnswer>> {
   let url: string
   if (did.startsWith("did:plc:")) url = `${PLC_DIRECTORY}/${did}`
   else {
@@ -267,7 +273,7 @@ async function fetchDidDocument(did: string, opts: LoadOptions): Promise<any> {
     const [host, ...path] = did.slice("did:web:".length).split(":")
     url = `https://${decodeURIComponent(host)}/${path.length ? `${path.map(decodeURIComponent).join("/")}/did.json` : ".well-known/did.json"}`
   }
-  let res: { status: number; body: any }
+  let res: { status: number; body: JsonAnswer }
   try { res = await getJson(url, opts) } catch {
     throw new ViewLoadError("identity", `The identity directory did not answer for ${did} (${new URL(url).host}). Check the connection and try again.`)
   }
@@ -303,7 +309,7 @@ export async function fetchRecord(ref: ViewRef, collection: string, opts: LoadOp
   const did = isDid(ref.repo) ? ref.repo : await resolveHandle(ref.repo, opts)
   const pds = await resolvePds(did, opts)
   const host = new URL(pds).host
-  let res: { status: number; body: any }
+  let res: { status: number; body: JsonAnswer }
   try {
     res = await getJson(`${pds}/xrpc/com.atproto.repo.getRecord?repo=${encodeURIComponent(did)}&collection=${encodeURIComponent(collection)}&rkey=${encodeURIComponent(ref.rkey)}`, opts)
   } catch {
@@ -344,7 +350,7 @@ export async function listViews(repo: string, opts: LoadOptions & { limit?: numb
   const pds = await resolvePds(did, opts)
   const host = new URL(pds).host
   const limit = Math.min(100, Math.max(1, opts.limit ?? 50))
-  let res: { status: number; body: any }
+  let res: { status: number; body: JsonAnswer }
   try {
     res = await getJson(`${pds}/xrpc/com.atproto.repo.listRecords?repo=${encodeURIComponent(did)}&collection=${encodeURIComponent(VIEW_COLLECTION)}&limit=${limit}${opts.cursor ? `&cursor=${encodeURIComponent(opts.cursor)}` : ""}`, opts)
   } catch {
@@ -424,7 +430,7 @@ export interface PostRecord {
 /** A post's length limit: 300 graphemes (and 3000 bytes). */
 export const POST_MAX_GRAPHEMES = 300
 export function graphemeLength(text: string): number {
-  const Seg = (Intl as any).Segmenter
+  const Seg = (Intl as { Segmenter?: typeof Intl.Segmenter }).Segmenter
   if (typeof Seg !== "function") return Array.from(text).length
   let n = 0
   for (const _ of new Seg().segment(text)) n++

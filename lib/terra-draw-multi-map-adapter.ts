@@ -1,6 +1,7 @@
 import { setToolCursor } from "./map-cursor"
 import type * as maplibregl from "maplibre-gl"
 import { TerraDrawExtend, type TerraDrawChanges, type TerraDrawStylingFunction, type SetCursor } from "terra-draw"
+import { styleLoaded } from "./maplibre-internals"
 
 /**
  * One Terra Draw adapter over every view of the split.
@@ -108,7 +109,7 @@ export class TerraDrawMultiMapAdapter extends TerraDrawExtend.TerraDrawBaseAdapt
 
   /** The style document is in (not isStyleLoaded(), which waits for every tile). */
   private styleReady(map: maplibregl.Map): boolean {
-    return !!(map as any).style?._loaded
+    return styleLoaded(map)
   }
 
   private registerMap(entry: AttachedMap): void {

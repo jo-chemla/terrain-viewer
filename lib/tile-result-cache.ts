@@ -37,7 +37,7 @@ function getTileResultCacheStats() {
 // global is the only reliable way to inspect the live cache.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- vite/client types aren't in this tsconfig
 if (typeof window !== "undefined" && (import.meta as any).env?.DEV) {
-  ;(window as any).__tileResultCacheStats = getTileResultCacheStats
+  ;window.__tileResultCacheStats = getTileResultCacheStats
 }
 
 let hits = 0

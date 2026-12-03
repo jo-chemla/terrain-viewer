@@ -1,4 +1,4 @@
-import { defineConfig } from "vite"
+import { defineConfig, type UserConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { devtools } from '@tanstack/devtools-vite'
@@ -11,6 +11,7 @@ import path from "path"
 import http from "http"
 import net from "net"
 import { MODE_PAGES, modePageHtml } from "./scripts/mode-pages.mjs"
+import { devPorts, freePort } from "./scripts/dev-ports.mjs"
 
 // Build stamp for the About section: the commit and the build day. The
 // commit comes from git at build time (CI checks the repo out), "dev" when
@@ -29,7 +30,14 @@ const eliGeometries = () => (eliGeometriesPromise ??= (async () => {
   return Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id)))
 })())
 
-export default defineConfig({
+// The dev servers' ports: the fixed ones in the main checkout, ports of its
+// own in a git worktree (scripts/dev-ports.mjs), so a worktree's servers run
+// beside the main checkout's with nothing to set. Only read in dev.
+const ports = devPorts()
+
+export default defineConfig(async ({ command }): Promise<UserConfig> => {
+const eventBusPort = command === "serve" ? await freePort(ports.bus) : ports.bus
+return {
   define: {
     __BUILD_COMMIT__: JSON.stringify(buildCommit),
     __BUILD_DATE__: JSON.stringify(buildDate),
@@ -110,14 +118,11 @@ export default defineConfig({
       },
     },
     devtools({
-      // Fixed port, so two dev servers started from this repo at once (a git
-      // worktree alongside the main checkout, say) collide on it and the
-      // second one dies with EADDRINUSE — even though --port for the dev
-      // server itself was already unique. Overridable so those can coexist:
-      //   DEVTOOLS_EVENT_BUS_PORT=42170 pnpm dev --port 5173
-      // Default unchanged, so nothing has to be set for the usual single-
-      // server case.
-      eventBusConfig: { port: Number(process.env.DEVTOOLS_EVENT_BUS_PORT) || 42169 },
+      // A port of its own per checkout (scripts/dev-ports.mjs: 42169 in the
+      // main checkout, another in a git worktree, DEVTOOLS_EVENT_BUS_PORT to
+      // force one), moved to the next free port when taken: a second dev
+      // server on a fixed port died with EADDRINUSE.
+      eventBusConfig: { port: eventBusPort },
       // react-map-gl's <Source>/<Layer> spread ALL received JSX props
       // straight into the maplibre style-spec source/layer definition object
       // (addSource/addLayer), with no allowlist — the injected data-tsd-source
@@ -142,10 +147,10 @@ export default defineConfig({
       configureServer(server) {
         const site = fileURLToPath(new URL("./.cache/slides-site", import.meta.url))
         const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".pdf": "application/pdf", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".mp4": "video/mp4", ".webm": "video/webm" }
-        // The live editor (pnpm slides, port 3200, base /docs/slides/) wins
+        // The live editor (pnpm slides, port 3200 in the main checkout, base /docs/slides/) wins
         // when it is up: comments, inspector and inline edits are there. Its
         // reachability is checked at most every few seconds.
-        const editorPort = Number(process.env.SLIDES_PORT) || 3200
+        const editorPort = ports.slides
         let editorUp = false, editorCheckedAt = 0
         const probeEditor = () => new Promise<boolean>((resolve) => {
           const sock = net.connect({ port: editorPort, host: "127.0.0.1" })
@@ -202,6 +207,7 @@ export default defineConfig({
   base: "./",
   publicDir: 'public',
   server: {
+    port: ports.app, // 5173 in the main checkout; when taken, Vite takes the next free one
     host: true, // bind to 0.0.0.0 so the dev server is reachable on the LAN, not just localhost
     // The coverage build scripts leave their crawls under .cache/ - one Google
     // 3D crawl to z12 is ~116 000 tile files and a few hundred MB of GeoJSON.
@@ -216,8 +222,8 @@ export default defineConfig({
     // without this, a request for e.g. /docs/getting-started/ falls through
     // Vite's own SPA history-fallback and silently serves this app's
     // index.html instead, reading as "/docs/ redirects to the app". Run the
-    // docs dev server alongside this one (`pnpm run docs:dev`, fixed port
-    // 3100) for /docs to work here too; if it isn't running, this proxy
+    // docs dev server alongside this one (`pnpm docs`, port 3100 in the
+    // main checkout) for /docs to work here too; if it isn't running, this proxy
     // fails loudly (connection refused) instead of that silent wrong page.
     proxy: {
       // ws: true also forwards the WebSocket upgrade for Next/Turbopack's
@@ -226,13 +232,12 @@ export default defineConfig({
       // component stayed inert (theme toggle, search, sidebar sections all
       // no-op with zero DOM change and no thrown error) since Next's dev
       // client apparently gates finishing its own setup on that socket.
-      // DOCS_PORT env override mirrors DEVTOOLS_EVENT_BUS_PORT's purpose: in
-      // a git worktree running alongside the main checkout, 3100 is already
-      // taken by the main checkout's docs server — which would silently serve
-      // ITS content here. Run e.g. `pnpm --dir docs exec next dev -p 3101`
-      // and `DOCS_PORT=3101 pnpm dev --port 5174` instead.
+      // The docs server of this checkout (scripts/dev-ports.mjs, which
+      // `pnpm docs` uses too): 3100 in the main checkout, another port in a
+      // git worktree, where 3100 is the main checkout's docs server and would
+      // silently serve ITS content here. DOCS_PORT overrides both sides.
       "/docs": {
-        target: `http://localhost:${process.env.DOCS_PORT ?? 3100}`,
+        target: `http://localhost:${ports.docs}`,
         changeOrigin: true,
         ws: true,
         // docs/content/docs/*.mdx files are also imported here (via `?raw`)
@@ -293,4 +298,5 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
+}
 })

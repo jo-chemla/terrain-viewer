@@ -22,6 +22,8 @@ pnpm run build    # bundles to dist/
 pnpm lint         # ESLint over components, lib, hooks and src (eslint.config.js)
 ```
 
+In a git worktree beside the main checkout, `pnpm app`, `pnpm docs`, `pnpm dev` and `pnpm slides` work as they are: the main checkout keeps ports 5173 (app), 3100 (docs), 5180 (Fumadocs Studio), 3200 (slides) and 42169 (TanStack devtools event bus), and a worktree gets ports of its own, derived from its name (`node scripts/dev-ports.mjs` prints them). The app's `/docs` proxy and the docs server read the same numbers. `DOCS_PORT`, `SLIDES_PORT` and `DEVTOOLS_EVENT_BUS_PORT` still override, and `pnpm app --port <n>` sets the app's port.
+
 `pnpm lint` runs typescript-eslint's recommended rules and the React hooks rules. Only `rules-of-hooks` is an error (a hook after an early return is a real bug); everything else, `no-explicit-any` and `exhaustive-deps` included, is a warning, so the command reports without failing. It is not in CI. `pnpm exec tsc --noEmit` stays the type check.
 
 ## The URL as app state

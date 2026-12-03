@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react"
 import type * as maplibregl from "maplibre-gl"
 import type { MapRef } from "react-map-gl/maplibre"
+import { styleLoaded } from "./maplibre-internals"
 
 type Refs = RefObject<MapRef | null>[] | undefined
 
@@ -10,7 +11,7 @@ function liveMaps(primary: RefObject<MapRef | null> | undefined, views: Refs): m
     const m = ref?.current?.getMap() as maplibregl.Map | undefined
     // `style._loaded`, not isStyleLoaded(): the latter is false whenever a
     // source is still loading tiles, which is most of the time.
-    if (m && (m as any).style?._loaded && !out.includes(m)) out.push(m)
+    if (m && styleLoaded(m) && !out.includes(m)) out.push(m)
   }
   add(primary)
   for (const ref of views ?? []) add(ref)

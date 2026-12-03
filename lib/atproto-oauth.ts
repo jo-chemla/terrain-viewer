@@ -13,6 +13,12 @@
 // that, sign in again.
 import { configureOAuth, createAuthorizationUrl, finalizeAuthorization, getSession, deleteStoredSession, OAuthUserAgent } from "@atcute/oauth-browser-client"
 import { CompositeDidDocumentResolver, CompositeHandleResolver, DohJsonHandleResolver, LocalActorResolver, PlcDidDocumentResolver, WebDidDocumentResolver, XrpcHandleResolver } from "@atcute/identity-resolver"
+// The library's branded string types, taken from its own signatures (a DID
+// and a handle or DID, checked by parseSignInTarget before they get here).
+type SessionDid = Parameters<typeof getSession>[0]
+type AccountIdentifier = Extract<Parameters<typeof createAuthorizationUrl>[0]["target"], { type: "account" }>["identifier"]
+/** What the repo XRPC calls used here answer (or their error body). */
+type XrpcAnswer = { blob?: unknown; uri?: string; cid?: string; message?: string; error?: string } | null
 import { BLUESKY_ENTRYWAY, OAUTH_SCOPE, OAUTH_SCOPE_WITH_POST, POST_COLLECTION, VIEW_COLLECTION, handleOfDid, oauthClientConfig, parseSignInTarget, scopeAllowsPost, type BlobRef, type PostRecord, type ViewRecord, type ViewRef } from "./atproto-view"
 
 export interface Account { did: string; handle: string | null }
@@ -65,11 +71,11 @@ export async function authorizationUrl(who: SignInWho, returnTo: string, withPos
   if (who === null) return createAuthorizationUrl({ target: { type: "pds", serviceUrl: BLUESKY_ENTRYWAY }, ...options })
   const target = parseSignInTarget(who)
   if (!target) throw new Error("Enter a handle (alice.example.com), a DID, or the https address of your server.")
-  if (target.kind === "account") return createAuthorizationUrl({ target: { type: "account", identifier: target.identifier as any }, ...options })
+  if (target.kind === "account") return createAuthorizationUrl({ target: { type: "account", identifier: target.identifier as AccountIdentifier }, ...options })
   if (target.kind === "server") return createAuthorizationUrl({ target: { type: "pds", serviceUrl: target.url }, ...options })
   // A bare host name: a handle most of the time, else the server itself.
   try {
-    return await createAuthorizationUrl({ target: { type: "account", identifier: target.identifier as any }, ...options })
+    return await createAuthorizationUrl({ target: { type: "account", identifier: target.identifier as AccountIdentifier }, ...options })
   } catch (asHandle) {
     try {
       return await createAuthorizationUrl({ target: { type: "pds", serviceUrl: target.url }, ...options })
@@ -85,14 +91,14 @@ export async function completeSignIn(hash: string): Promise<{ account: Account; 
   configure()
   const { session, state } = await finalizeAuthorization(new URLSearchParams(hash.replace(/^#/, "")))
   const did = session.info.sub
-  const returnTo = typeof (state as any)?.returnTo === "string" ? (state as any).returnTo as string : null
-  return { account: { did, handle: await handleOfDid(did) }, returnTo }
+  const returnTo = (state as { returnTo?: unknown } | null)?.returnTo
+  return { account: { did, handle: await handleOfDid(did) }, returnTo: typeof returnTo === "string" ? returnTo : null }
 }
 
 async function agentFor(did: string): Promise<OAuthUserAgent> {
   configure()
   try {
-    return new OAuthUserAgent(await getSession(did as any, { allowStale: false }))
+    return new OAuthUserAgent(await getSession(did as SessionDid, { allowStale: false }))
   } catch {
     throw new SessionExpiredError()
   }
@@ -109,16 +115,16 @@ export class SessionExpiredError extends Error {
 export async function signOut(did: string): Promise<void> {
   configure()
   try {
-    const agent = new OAuthUserAgent(await getSession(did as any, { allowStale: true }))
+    const agent = new OAuthUserAgent(await getSession(did as SessionDid, { allowStale: true }))
     await agent.signOut()
   } catch {
-    deleteStoredSession(did as any)
+    deleteStoredSession(did as SessionDid)
   }
 }
 
-async function xrpc(agent: OAuthUserAgent, method: string, init: RequestInit): Promise<any> {
+async function xrpc(agent: OAuthUserAgent, method: string, init: RequestInit): Promise<XrpcAnswer> {
   const res = await agent.handle(`/xrpc/${method}`, init)
-  let body: any = null
+  let body: XrpcAnswer = null
   try { body = await res.json() } catch { /* empty or not JSON */ }
   if (res.status === 401) throw new SessionExpiredError()
   if (!res.ok) throw new Error(`${method}: ${body?.message ?? body?.error ?? `HTTP ${res.status}`}`)
@@ -181,7 +187,7 @@ export async function putView(did: string, rkey: string, record: ViewRecord): Pr
 export async function canPost(did: string): Promise<boolean> {
   configure()
   try {
-    return scopeAllowsPost((await getSession(did as any, { allowStale: true })).token.scope)
+    return scopeAllowsPost((await getSession(did as SessionDid, { allowStale: true })).token.scope)
   } catch { return false }
 }
 

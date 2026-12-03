@@ -54,8 +54,10 @@ for _c in _clients:
 check(_busy == 4 and _left == 0 and _got == [b"tile"] * 4 and 0.2 < _took < _sv.HANDLER_GRACE_S,
       f"the Python backend's server stopped while 4 tiles are being answered: it waits for them ({_took:.2f} s), "
       f"none left working, the 4 answered")
-_busy, _left, _took, _got, _clients = _sv_run(_sv.HANDLER_GRACE_S + 2.0, n=2)
-check(_busy == 2 and _left == 2 and _sv.HANDLER_GRACE_S - 0.2 < _took < _sv.HANDLER_GRACE_S + 1.0,
+# The tile outlasts the grace by 8 s: stop() giving up is told from stop()
+# waiting with room for a loaded machine (3.3 s measured once for 2 s).
+_busy, _left, _took, _got, _clients = _sv_run(_sv.HANDLER_GRACE_S + 8.0, n=2)
+check(_busy == 2 and _left == 2 and _sv.HANDLER_GRACE_S - 0.2 < _took < _sv.HANDLER_GRACE_S + 3.0,
       f"a tile that does not end: stop() gives up after {_sv.HANDLER_GRACE_S:g} s ({_took:.2f} s), QGIS is not held")
 for _c in _clients:
     _c.join(6)

@@ -1,7 +1,13 @@
 import { setHoverCursor, releaseHoverCursor } from "@/lib/map-cursor"
 import { memo, useEffect, useMemo, useState, type RefObject } from "react"
 import { AllmapsOverlayLayer } from "./AllmapsOverlayLayer"
-import { Layer, Source, type MapRef } from "react-map-gl/maplibre"
+import { Layer, Source, type MapRef, type LayerProps } from "react-map-gl/maplibre"
+
+/** The paint objects of the layer kinds below, as react-map-gl's <Layer> types them. */
+type PaintOf<T extends LayerProps["type"]> = Extract<LayerProps, { type: T }> extends { paint?: infer P } ? NonNullable<P> : never
+type CirclePaint = PaintOf<"circle">
+/** A paint object built in TerrainViewer (expressions as plain arrays), handed to <Layer> as is. */
+type BuiltPaint = Record<string, unknown>
 import * as maplibregl from "maplibre-gl"
 import type { MapMouseEvent } from "maplibre-gl"
 import { useAtom } from "jotai"
@@ -199,7 +205,7 @@ export const HillshadeLayer = memo(
     hillshadePaint,
   }: {
     showHillshade: boolean
-    hillshadePaint: any
+    hillshadePaint: BuiltPaint
   }) => {
     const [highResTerrain] = useAtom(highResTerrainAtom)
 
@@ -208,7 +214,7 @@ export const HillshadeLayer = memo(
     // Keying on array-mode + length forces a full layer unmount/remount, bypassing interpolation.
     const isArrayMode = Array.isArray(hillshadePaint["hillshade-highlight-color"])
     const arrayLength = isArrayMode
-      ? (hillshadePaint["hillshade-highlight-color"] as any[]).length
+      ? (hillshadePaint["hillshade-highlight-color"] as unknown[]).length
       : 1
 
     return (
@@ -300,7 +306,7 @@ export const ColorReliefLayer = memo(
     colorReliefPaint,
   }: {
     showColorRelief: boolean
-    colorReliefPaint: any
+    colorReliefPaint: BuiltPaint
   }) => {
     const [highResTerrain] = useAtom(highResTerrainAtom)
 
@@ -344,7 +350,7 @@ ColorReliefLayer.displayName = "ColorReliefLayer"
 // not mounting — switching sub-modes on/off while the master stays on keeps
 // maplibre's tile cache warm instead of forcing a slow re-fetch/re-decode the
 // next time this sub-mode is re-checked.
-export const SlopeReliefLayer = memo(({ enabled, showSlope, slopeReliefPaint }: { enabled: boolean; showSlope: boolean; slopeReliefPaint: any }) => {
+export const SlopeReliefLayer = memo(({ enabled, showSlope, slopeReliefPaint }: { enabled: boolean; showSlope: boolean; slopeReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -363,7 +369,7 @@ SlopeReliefLayer.displayName = "SlopeReliefLayer"
 // Same color-relief-over-a-reinterpreted-DEM trick as SlopeReliefLayer above, one
 // per normal-derived attribute (see AspectSource/TriSource/CurvatureSource in
 // MapSources.tsx for how each source gets its values).
-export const AspectReliefLayer = memo(({ enabled, showAspect, aspectReliefPaint }: { enabled: boolean; showAspect: boolean; aspectReliefPaint: any }) => {
+export const AspectReliefLayer = memo(({ enabled, showAspect, aspectReliefPaint }: { enabled: boolean; showAspect: boolean; aspectReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -378,7 +384,7 @@ export const AspectReliefLayer = memo(({ enabled, showAspect, aspectReliefPaint 
 })
 AspectReliefLayer.displayName = "AspectReliefLayer"
 
-export const TriReliefLayer = memo(({ enabled, showTri, triReliefPaint }: { enabled: boolean; showTri: boolean; triReliefPaint: any }) => {
+export const TriReliefLayer = memo(({ enabled, showTri, triReliefPaint }: { enabled: boolean; showTri: boolean; triReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -393,7 +399,7 @@ export const TriReliefLayer = memo(({ enabled, showTri, triReliefPaint }: { enab
 })
 TriReliefLayer.displayName = "TriReliefLayer"
 
-export const CurvatureReliefLayer = memo(({ enabled, showCurvature, curvatureReliefPaint }: { enabled: boolean; showCurvature: boolean; curvatureReliefPaint: any }) => {
+export const CurvatureReliefLayer = memo(({ enabled, showCurvature, curvatureReliefPaint }: { enabled: boolean; showCurvature: boolean; curvatureReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -408,7 +414,7 @@ export const CurvatureReliefLayer = memo(({ enabled, showCurvature, curvatureRel
 })
 CurvatureReliefLayer.displayName = "CurvatureReliefLayer"
 
-export const TpiReliefLayer = memo(({ enabled, showTpi, tpiReliefPaint }: { enabled: boolean; showTpi: boolean; tpiReliefPaint: any }) => {
+export const TpiReliefLayer = memo(({ enabled, showTpi, tpiReliefPaint }: { enabled: boolean; showTpi: boolean; tpiReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -423,7 +429,7 @@ export const TpiReliefLayer = memo(({ enabled, showTpi, tpiReliefPaint }: { enab
 })
 TpiReliefLayer.displayName = "TpiReliefLayer"
 
-export const LrmReliefLayer = memo(({ enabled, showLrm, lrmReliefPaint }: { enabled: boolean; showLrm: boolean; lrmReliefPaint: any }) => {
+export const LrmReliefLayer = memo(({ enabled, showLrm, lrmReliefPaint }: { enabled: boolean; showLrm: boolean; lrmReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -446,7 +452,7 @@ LrmReliefLayer.displayName = "LrmReliefLayer"
 // with its neighbours into values far below the range, drawn in the ramp's
 // lowest color: an outline around every hidden patch. Nearest keeps each
 // pixel its own value.
-export const NdsmReliefLayer = memo(({ enabled, ndsmReliefPaint, nearest = false }: { enabled: boolean; ndsmReliefPaint: any; nearest?: boolean }) => {
+export const NdsmReliefLayer = memo(({ enabled, ndsmReliefPaint, nearest = false }: { enabled: boolean; ndsmReliefPaint: BuiltPaint; nearest?: boolean }) => {
   const paint = useMemo(() => (nearest ? { ...ndsmReliefPaint, resampling: "nearest" } : ndsmReliefPaint), [ndsmReliefPaint, nearest])
   if (!enabled) return null
   return (
@@ -466,7 +472,7 @@ NdsmReliefLayer.displayName = "NdsmReliefLayer"
 // protocol of its own. Rendered above every other analysis layer (its own
 // topmost LAYER_SLOTS.PLANE_SLICER slot) since it's a Tools overlay, not a
 // visualization mode users would layer other analyses on top of.
-export const PlaneSlicerLayer = memo(({ enabled, referenceMode, planeSlicerPaint }: { enabled: boolean; referenceMode: "absolute" | "lrm"; planeSlicerPaint: any }) => {
+export const PlaneSlicerLayer = memo(({ enabled, referenceMode, planeSlicerPaint }: { enabled: boolean; referenceMode: "absolute" | "lrm"; planeSlicerPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     // key={referenceMode} forces a full remount when the reference mode flips.
@@ -536,7 +542,7 @@ export const GeorefImageLayer = memo(({ imageUrl, gcpsParam, type, opacity, visi
 })
 GeorefImageLayer.displayName = "GeorefImageLayer"
 
-export const RoughnessReliefLayer = memo(({ enabled, showRoughness, roughnessReliefPaint }: { enabled: boolean; showRoughness: boolean; roughnessReliefPaint: any }) => {
+export const RoughnessReliefLayer = memo(({ enabled, showRoughness, roughnessReliefPaint }: { enabled: boolean; showRoughness: boolean; roughnessReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -551,7 +557,7 @@ export const RoughnessReliefLayer = memo(({ enabled, showRoughness, roughnessRel
 })
 RoughnessReliefLayer.displayName = "RoughnessReliefLayer"
 
-export const ShapeIndexReliefLayer = memo(({ enabled, showShapeIndex, shapeIndexReliefPaint }: { enabled: boolean; showShapeIndex: boolean; shapeIndexReliefPaint: any }) => {
+export const ShapeIndexReliefLayer = memo(({ enabled, showShapeIndex, shapeIndexReliefPaint }: { enabled: boolean; showShapeIndex: boolean; shapeIndexReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -566,7 +572,7 @@ export const ShapeIndexReliefLayer = memo(({ enabled, showShapeIndex, shapeIndex
 })
 ShapeIndexReliefLayer.displayName = "ShapeIndexReliefLayer"
 
-export const BlobnessReliefLayer = memo(({ enabled, showBlobness, blobnessReliefPaint }: { enabled: boolean; showBlobness: boolean; blobnessReliefPaint: any }) => {
+export const BlobnessReliefLayer = memo(({ enabled, showBlobness, blobnessReliefPaint }: { enabled: boolean; showBlobness: boolean; blobnessReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -581,7 +587,7 @@ export const BlobnessReliefLayer = memo(({ enabled, showBlobness, blobnessRelief
 })
 BlobnessReliefLayer.displayName = "BlobnessReliefLayer"
 
-export const EigenRatioReliefLayer = memo(({ enabled, showEigenRatio, eigenRatioReliefPaint }: { enabled: boolean; showEigenRatio: boolean; eigenRatioReliefPaint: any }) => {
+export const EigenRatioReliefLayer = memo(({ enabled, showEigenRatio, eigenRatioReliefPaint }: { enabled: boolean; showEigenRatio: boolean; eigenRatioReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -596,7 +602,7 @@ export const EigenRatioReliefLayer = memo(({ enabled, showEigenRatio, eigenRatio
 })
 EigenRatioReliefLayer.displayName = "EigenRatioReliefLayer"
 
-export const OrientationReliefLayer = memo(({ enabled, showOrientation, orientationReliefPaint }: { enabled: boolean; showOrientation: boolean; orientationReliefPaint: any }) => {
+export const OrientationReliefLayer = memo(({ enabled, showOrientation, orientationReliefPaint }: { enabled: boolean; showOrientation: boolean; orientationReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -611,7 +617,7 @@ export const OrientationReliefLayer = memo(({ enabled, showOrientation, orientat
 })
 OrientationReliefLayer.displayName = "OrientationReliefLayer"
 
-export const SvfReliefLayer = memo(({ enabled, showSvf, svfReliefPaint }: { enabled: boolean; showSvf: boolean; svfReliefPaint: any }) => {
+export const SvfReliefLayer = memo(({ enabled, showSvf, svfReliefPaint }: { enabled: boolean; showSvf: boolean; svfReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -626,7 +632,7 @@ export const SvfReliefLayer = memo(({ enabled, showSvf, svfReliefPaint }: { enab
 })
 SvfReliefLayer.displayName = "SvfReliefLayer"
 
-export const OpennessReliefLayer = memo(({ enabled, showOpenness, opennessReliefPaint }: { enabled: boolean; showOpenness: boolean; opennessReliefPaint: any }) => {
+export const OpennessReliefLayer = memo(({ enabled, showOpenness, opennessReliefPaint }: { enabled: boolean; showOpenness: boolean; opennessReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -641,7 +647,7 @@ export const OpennessReliefLayer = memo(({ enabled, showOpenness, opennessRelief
 })
 OpennessReliefLayer.displayName = "OpennessReliefLayer"
 
-export const LocalDominanceReliefLayer = memo(({ enabled, showLocalDominance, localDominanceReliefPaint }: { enabled: boolean; showLocalDominance: boolean; localDominanceReliefPaint: any }) => {
+export const LocalDominanceReliefLayer = memo(({ enabled, showLocalDominance, localDominanceReliefPaint }: { enabled: boolean; showLocalDominance: boolean; localDominanceReliefPaint: BuiltPaint }) => {
   if (!enabled) return null
   return (
     <Layer
@@ -754,7 +760,7 @@ export const TellsMarkersLayer = memo(({ enabled, visible, style, outlineColor, 
   /** circle-color expressions for the color-by styles, built in TerrainViewer
    *  from the SAME ramp/min-max/invert state as the corresponding Slope-and-More
    *  layer (computePropertyRampExpression), so both visualizations always agree. */
-  colorByPaints: Partial<Record<TellsMarkerStyle, any[] | undefined>>
+  colorByPaints: Partial<Record<TellsMarkerStyle, unknown[] | undefined>>
 }) => {
   if (!enabled) return null
   const colorByPaint = colorByPaints[style]
@@ -803,7 +809,7 @@ export const TellsMarkersLayer = memo(({ enabled, visible, style, outlineColor, 
       source={frozen ? "tellsSourceFrozen" : "tellsSource"}
       source-layer={frozen ? undefined : "tells"}
       layout={{ visibility: "visible" }}
-      paint={paint as any}
+      paint={paint as CirclePaint}
     />
   )
 })

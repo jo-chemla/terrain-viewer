@@ -4,12 +4,12 @@
   "private": true,
   "scripts": {
     "build": "node ../scripts/docs-media.mjs pull --strict && node ../scripts/build-redirects.mjs --check && node scripts/build-url-params.mjs && node ../tile-server/openapi.mjs && node scripts/build-stac-catalog.mjs && next build",
-    "dev": "node ../scripts/docs-media.mjs pull && node scripts/build-url-params.mjs && concurrently -k -n next,studio -c magenta,blue \"next dev -p 3100\" \"fumadocs-studio --no-open\"",
+    "dev": "node ../scripts/docs-media.mjs pull && node scripts/build-url-params.mjs && node ../scripts/dev-ports.mjs exec -- concurrently -k -n next,studio -c magenta,blue \"next dev -p {docs}\" \"fumadocs-studio --no-open --port {studio}\"",
     "start": "serve out -l 3100",
     "types:check": "next typegen && tsc --noEmit",
     "lint": "eslint",
     "studio": "fumadocs-studio",
-    "dev:next": "node ../scripts/docs-media.mjs pull && node scripts/build-url-params.mjs && next dev -p 3100"
+    "dev:next": "node ../scripts/docs-media.mjs pull && node scripts/build-url-params.mjs && node ../scripts/dev-ports.mjs exec -- next dev -p {docs}"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
