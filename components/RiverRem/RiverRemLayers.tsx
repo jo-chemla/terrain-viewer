@@ -1,4 +1,4 @@
-// The River REM on the map (appMode=rem, or showRiverRem in terrain mode): one raster-dem source of
+// The River REM on the map (appMode=rem only; showRiverRem=false hides it there): one raster-dem source of
 // riverrem:// tiles drawn with a color-relief ramp, the centerline over it,
 // optional contours of the same heights and, in view A only, the engine that
 // finds the river, samples the DEM along it and builds the trend surface.

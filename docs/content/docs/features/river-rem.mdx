@@ -60,7 +60,7 @@ The same reach from IGN's LiDAR HD terrain (0.5 m, read as raw floats from the n
 
 Click the sidebar's title and choose **River REM**, or open a link with `appMode=rem`. The sidebar keeps General Settings, the terrain source and the tools, and gets a **River REM** group of three panels in place of the Options group: **River Centerline**, **Detrending** (folded until wanted: its defaults rarely need a hand) and **REM Symbology**. The sidebar's fold all / expand all button moves them with the other sections.
 
-**Turning it off.** **River REM** in Visualization Modes, right under Hillshade, hides the REM, its contours and its centerline, and its slider is the REM's opacity. In rem mode it is on unless the link says `showRiverRem=false`; the river and its trend keep being followed while it is off, so ticking it back shows the REM at once. In the terrain mode it is off by default; ticking it there draws the REM over the other modes and brings the River REM panels into the sidebar.
+**Turning it off.** **River REM** in Visualization Modes, right under Hillshade, hides the REM, its contours and its centerline, and its slider is the REM's opacity. In rem mode it is on unless the link says `showRiverRem=false`; the river and its trend keep being followed while it is off, so ticking it back shows the REM at once. The row is offered in rem mode only: the terrain mode has no River REM row and draws no REM, and a terrain link carrying `showRiverRem=true` ignores it.
 
 While the first REM of a place is computed, a note at the bottom of the map shows the four steps and how far each is: **1/4 finding the river**, **2/4 reading heights along it** (terrain tiles read out of those needed), **3/4 detrending**, **4/4 drawing** (tiles). It goes away when the first tiles are drawn, and comes back only for a recompute that takes more than a second.
 
@@ -283,7 +283,7 @@ The tile service and the Python backend give the same heights: on the Allier (Ma
 - the package's **own numbers**, for a figure that must match a RiverREM run;
 - other **centerline sources** (OpenStreetMap vector tiles, a shapefile import).
 
-**Open In → Iconem River-REM** in the sidebar hands the current view over (`https://rem.prod.heritagewatch.ai/?lng=…&lat=…&zoom=…`).
+The **Open In** list no longer carries it (December 2026, since this mode computes REMs in the app); add `https://rem.prod.heritagewatch.ai/?lng={lng}&lat={lat}&zoom={zoom}` under **Open In → Add custom…** to hand the current view over.
 
 **LRM is the generic cousin.** The [Local Relief Model](/dev/lrm) mode also subtracts a trend from the DEM, but its trend is a blur with no notion of a river: it shows "higher or lower than the neighborhood", where a REM shows "metres above the water".
 
