@@ -920,10 +920,24 @@
             "name": "landmarksRoofs",
             "in": "query",
             "required": false,
-            "description": "State. Overture buildings extruded, with their roof shapes and roof colors",
+            "description": "State. Buildings: Overture buildings extruded (the name predates flat roofs)",
             "schema": {
               "type": "boolean",
               "default": true
+            }
+          },
+          {
+            "name": "landmarksRoofStyle",
+            "in": "query",
+            "required": false,
+            "description": "State. Roofs of the buildings: real shapes and colors where Overture has them, or flat",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "real",
+                "flat"
+              ],
+              "default": "real"
             }
           },
           {

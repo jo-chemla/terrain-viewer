@@ -166,6 +166,8 @@ test("heights, floors, defaults and bases of a written tile", () => {
   assert.ok(tile.cut.every((c) => c === 0))
   // Without a default height, the building that states nothing is left out.
   assert.deepEqual([...decodeBuildingTile(mvt([{ name: "building", features: [{ props: {}, rings: [box(0, 0, 9, 9)] }, { props: { height: 7 }, rings: [box(20, 0, 29, 9)] }] }]), 0, 0, Z, overture, 0).height], [7])
+  // The default heights are marked, so the shadows can give them another one without decoding again.
+  assert.deepEqual([...tile.guessed], [0, 0, 1, 0])
 })
 
 test("a building with parts is replaced by its parts", () => {

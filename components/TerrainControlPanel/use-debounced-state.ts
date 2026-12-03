@@ -18,6 +18,16 @@ import { useState, useRef, useEffect, useCallback } from "react"
 // Generic over the value type (numbers for sliders, strings for e.g. the
 // matcap material id) — `null` doubles as the no-pending sentinel, so null
 // itself isn't a usable T (no current call site needs it).
+// The light direction's debounce for what recomputes tiles (shadow:// and
+// phong:// raster tiles): 50 ms, down from 150 on 2026-12-03. The shadow
+// kernel takes 4 to 10 ms a 256 px tile (scripts/bench-shadow.mjs
+// --tiles-only: 24 tiles of a Chamonix view in 130 to 230 ms on one core,
+// spread over the worker pool), so a pause of 50 ms in a drag is enough to
+// redraw; the tiles of a light superseded meanwhile are dropped by the
+// protocols (shadow-protocol.ts, phong-protocol.ts). Read side
+// (TerrainViewer.tsx) and the shadows' light pad (write side) both use it.
+export const LIGHT_TILE_DEBOUNCE_MS = 50
+
 export function useDebouncedState<T extends number | string>(value: T, setValue: (v: T) => void, delayMs = 150) {
   const [pending, setPending] = useState<T | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)

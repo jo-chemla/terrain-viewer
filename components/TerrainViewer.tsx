@@ -50,7 +50,7 @@ import { isHistoricalSourceActive, resolveActiveHistoricalSource, TIMELINE_SOURC
 import { isEliBasemapId } from "@/lib/eli-timeline"
 import { isCatalogBasemapId, resolveCatalogSourceId } from "@/lib/timeline-catalogs"
 import { useEsriLiveCaptureDate } from "@/lib/wayback"
-import { useDebouncedValue } from "./TerrainControlPanel/use-debounced-state"
+import { LIGHT_TILE_DEBOUNCE_MS, useDebouncedValue } from "./TerrainControlPanel/use-debounced-state"
 import customSourcesData from "@/lib/custom-sources.json"
 
 const SAMPLE_TERRAIN_SOURCES = customSourcesData["SAMPLE_TERRAIN_SOURCES"] as CustomTerrainSource[]
@@ -118,7 +118,7 @@ import { tellsProtocol } from '@/lib/tells-protocol'
 import { normalsProtocol } from '@/lib/normals-protocol'
 import { matcapProtocol } from '@/lib/matcap-protocol'
 import { phongProtocol } from '@/lib/phong-protocol'
-import { shadowProtocol } from '@/lib/shadow-protocol'
+import { shadowProtocolLatestLight } from '@/lib/shadow-protocol'
 import { MATCAP_TEXTURES, DEFAULT_MATCAP_ID } from '@/lib/matcap-textures'
 
 import { TerrainSources, RasterBasemapSource, OverlayBasemapSources, SlopeSource, AspectSource, TriSource, CurvatureSource, TpiSource, LrmSource, NdsmSource, RoughnessSource, ShapeIndexSource, BlobnessSource, EigenRatioSource, OrientationSource, SvfSource, OpennessSource, LocalDominanceSource, TellsSource, MatcapSource, PhongSource, ShadowSource } from "./LayersAndSources/MapSources"
@@ -428,7 +428,8 @@ export const QUERY_STATE_PARSERS = {
     // and trees from Protomaps tiles. Bring Your Own Data, Landmarks.
     showLandmarks: parseAsBoolean.withDefault(false),
     landmarksModels: parseAsBoolean.withDefault(true), // Open Landmarks models (Paris, San Francisco, London …)
-    landmarksRoofs: parseAsBoolean.withDefault(true), // Overture buildings extruded, with their roof shapes and roof colors
+    landmarksRoofs: parseAsBoolean.withDefault(true), // Buildings: Overture buildings extruded (the name predates flat roofs)
+    landmarksRoofStyle: parseAsStringLiteral(["real", "flat"] as const).withDefault("real"), // Roofs of the buildings: real shapes and colors where Overture has them, or flat
     landmarksFacades: parseAsBoolean.withDefault(true), // Overture facade colors on the walls
     landmarksTrees: parseAsBoolean.withDefault(true), // Trees from Protomaps tiles (needs a Protomaps key)
     landmarksSeason: parseAsStringLiteral(["sun", "today", "spring", "summer", "autumn", "winter"] as const).withDefault("sun"), // Tree season; sun follows the light's day of year
@@ -1986,7 +1987,7 @@ export function TerrainViewer() {
     // layer with its own mesh/projection matrix.
     registerProtocol('matcap', withTileResultCache(matcapProtocol))
     registerProtocol('phong', withTileResultCache(phongProtocol))
-    registerProtocol('shadow', withTileResultCache(shadowProtocol))
+    registerProtocol('shadow', withTileResultCache(shadowProtocolLatestLight))
   }, [])
 
   // Keep the module-level cache flag in sync with the persisted Settings switch
@@ -3836,14 +3837,15 @@ export function TerrainViewer() {
   // phong:// tile on every pointer-move frame. "live" (2D Fast) is itself a
   // cheap GPU uniform update, so it gets debounceMs 0 — a same-render
   // passthrough of the raw state, per useDebouncedValue.
-  const phongRasterLightDebounceMs = state.phongRenderer === "raster" ? 150 : 0
+  const phongRasterLightDebounceMs = state.phongRenderer === "raster" ? LIGHT_TILE_DEBOUNCE_MS : 0
   const phongLightDir = useDebouncedValue(state.illuminationDir, phongRasterLightDebounceMs)
   const phongLightAlt = useDebouncedValue(state.illuminationAlt, phongRasterLightDebounceMs)
-  // The shadow:// tiles (and building shadows, the Iso-line) read the light
-  // debounced 150 ms, as Phong's raster path; the live GPU shadow layer reads
-  // state.illuminationDir/Alt raw (a uniform write per slider frame).
-  const shadowLightDir = useDebouncedValue(state.illuminationDir, 150)
-  const shadowLightAlt = useDebouncedValue(state.illuminationAlt, 150)
+  // The shadow:// tiles (and the Iso-line) read the light debounced
+  // LIGHT_TILE_DEBOUNCE_MS (50 ms), as Phong's raster path; the live GPU
+  // shadow layer and the building shadows read state.illuminationDir/Alt raw
+  // (uniform writes per slider frame).
+  const shadowLightDir = useDebouncedValue(state.illuminationDir, LIGHT_TILE_DEBOUNCE_MS)
+  const shadowLightAlt = useDebouncedValue(state.illuminationAlt, LIGHT_TILE_DEBOUNCE_MS)
   const shadowLiveUnsupported = useAtomValue(shadowLiveUnsupportedAtom)
   const shadowLive = state.shadowRenderer === "live" && !shadowLiveUnsupported
   // The Iso-line's measure tiles take the same settings as the mounted
@@ -4561,14 +4563,15 @@ export function TerrainViewer() {
           <BuildingShadowLayer
             enabled={state.showLightingEffects && vm("showLightingEffects") && state.showBuildingShadows && vm("showBuildingShadows") && !isHistoricalMode}
             opacity={state.lightingEffectsOpacity * state.buildingShadowOpacity}
-            sunAzimuth={shadowLightDir}
-            sunAltitude={shadowLightAlt}
+            sunAzimuth={state.illuminationDir}
+            sunAltitude={state.illuminationAlt}
             sourceId={state.buildingShadowSource}
           />
           <LandmarksLayers
             enabled={state.showLandmarks}
             models={state.landmarksModels}
             roofs={state.landmarksRoofs}
+            roofStyle={state.landmarksRoofStyle}
             facades={state.landmarksFacades}
             trees={state.landmarksTrees}
             season={state.landmarksSeason}

@@ -18,6 +18,7 @@ import { findVectorSource } from "@/lib/vector-sources"
 import { VIEW_IDS } from "@/lib/grid-layouts"
 import { LANDMARKS_MIN_ZOOM } from "@/components/LayersAndSources/LandmarksLayers"
 import { GroupHeading, PasswordInput, SliderControl } from "./controls-components"
+import { BuildingDefaultHeightSlider } from "./building-default-height"
 
 const SEASONS = {
   sun: "Season of the sun date",
@@ -28,6 +29,7 @@ const SEASONS = {
   winter: "Winter",
 } as const
 const THEMES = { day: "Day", dawn: "Dawn", dusk: "Dusk", night: "Night" } as const
+const ROOF_STYLES = { real: "Real roof shapes", flat: "Flat" } as const
 
 /** A 3D buildings layer drawn under the Landmarks roofs, with the way to turn it off. */
 type OtherBuildings = { key: string; name: string; off?: () => void }
@@ -102,16 +104,32 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
         <div className="space-y-2 pl-1">
           <Row id="landmarks-models" label="Landmark models" checked={state.landmarksModels} onChange={(v) => setState({ landmarksModels: v })}
             tip="Open Landmarks: about 90 hand-made 3D models of landmarks, mostly in Paris, San Francisco and London, shown from zoom 15. Each hides the Overture walls under it." />
-          <Row id="landmarks-roofs" label="Roofs (Overture buildings)" checked={state.landmarksRoofs} onChange={(v) => setState({ landmarksRoofs: v })}
-            tip="Overture's buildings extruded by their height, with their roof shape (gabled, hipped, dome …) and roof color where Overture has one. From zoom 15; heavy tiles in dense cities." />
-          {state.landmarksRoofs && others.map((o) => (
-            <p key={o.key} className="text-[11px] text-amber-700 dark:text-amber-400 break-words pl-1">
-              {o.name} is also on: buildings are drawn twice.
-              {o.off && <>{" "}<button type="button" className="underline cursor-pointer" onClick={o.off}>Turn it off</button></>}
-            </p>
-          ))}
-          <Row id="landmarks-facades" label="Facade colors" checked={state.landmarksFacades} disabled={!state.landmarksRoofs} onChange={(v) => setState({ landmarksFacades: v })}
-            tip="Paint the walls in Overture's facade color or material, toned down. Needs Roofs." />
+          <Row id="landmarks-roofs" label="Buildings (Overture)" checked={state.landmarksRoofs} onChange={(v) => setState({ landmarksRoofs: v })}
+            tip="Overture's buildings extruded by their height (else floors × 3 m, else the height when unknown below). From zoom 15; heavy tiles in dense cities." />
+          {state.landmarksRoofs && (
+            <div className="space-y-2 pl-3 border-l ml-1">
+              {others.map((o) => (
+                <p key={o.key} className="text-[11px] text-amber-700 dark:text-amber-400 break-words">
+                  {o.name} is also on: buildings are drawn twice.
+                  {o.off && <>{" "}<button type="button" className="underline cursor-pointer" onClick={o.off}>Turn it off</button></>}
+                </p>
+              ))}
+              <div className="flex items-center gap-2 min-w-0">
+                <Label className="text-sm shrink-0">Roofs</Label>
+                <Select value={state.landmarksRoofStyle} items={ROOF_STYLES} onValueChange={(v) => v && setState({ landmarksRoofStyle: v })}>
+                  <Tip content="Real: the roof shape (gabled, hipped, mansard, dome, onion …) and roof color Overture has from OpenStreetMap's roof:shape. Few buildings have one: in Paris, 4 % of OpenStreetMap's buildings and 40 % of its building parts; the others stay flat. Flat: every building flat-topped.">
+                    <SelectTrigger id="landmarks-roof-style" className="h-7 flex-1 min-w-0 text-xs cursor-pointer"><SelectValue /></SelectTrigger>
+                  </Tip>
+                  <SelectContent>
+                    {Object.entries(ROOF_STYLES).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Row id="landmarks-facades" label="Facade colors" checked={state.landmarksFacades} onChange={(v) => setState({ landmarksFacades: v })}
+                tip="Paint the walls in Overture's facade color or material, toned down." />
+              <BuildingDefaultHeightSlider sliderId="landmarks-default-height" />
+            </div>
+          )}
           <Row id="landmarks-trees" label="Trees" checked={state.landmarksTrees} onChange={(v) => setState({ landmarksTrees: v })}
             tip="Trees mapped in OpenStreetMap, plus trees scattered in parks and woods, from Protomaps tiles. From zoom 16. Needs a Protomaps API key." />
           {state.landmarksTrees && (

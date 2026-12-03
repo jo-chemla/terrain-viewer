@@ -10,10 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Section, CheckboxWithSlider, SliderControl, SegmentedToggle, AdvancedModeToggle } from "./controls-components"
 import { LightDirectionControl } from "./light-direction-control"
-import { useDebouncedState } from "./use-debounced-state"
-import { activeProjectConfigAtom, buildingShadowStatsAtom, customVectorSourcesAtom, lightingEffectsAdvancedAtom, shadowLiveUnsupportedAtom } from "@/lib/settings-atoms"
+import { LIGHT_TILE_DEBOUNCE_MS, useDebouncedState } from "./use-debounced-state"
+import { activeProjectConfigAtom, buildingDefaultHeightAtom, buildingShadowStatsAtom, customVectorSourcesAtom, lightingEffectsAdvancedAtom, shadowLiveUnsupportedAtom } from "@/lib/settings-atoms"
 import { buildingSourceEntry, isBuildingSource, DEFAULT_BUILDING_SOURCE_ID } from "@/lib/building-tiles"
-import { allVectorSources, DEFAULT_HEIGHT_M } from "@/lib/vector-sources"
+import { allVectorSources } from "@/lib/vector-sources"
+import { BuildingDefaultHeightSlider } from "./building-default-height"
 import { MATCAP_TEXTURES } from "@/lib/matcap-textures"
 import { SHADOW_RADIUS_MAX_PX } from "@/lib/shadow-protocol"
 import { Tip } from "@/components/ui/tooltip"
@@ -41,6 +42,7 @@ const FEW_HEIGHTS = 0.5
  *  stated height, said louder when it is low (Overture outside North
  *  America: most buildings then cast the shadow of the default height). */
 function BuildingHeightsLine({ heights, hasFloors, derived }: { heights: { buildings: number; stated: number; floors: number; pending: number; error?: string }; hasFloors: boolean; derived: boolean }) {
+  const defaultHeight = useAtomValue(buildingDefaultHeightAtom)
   if (heights.error) return <p className="text-[11px] leading-snug text-amber-600 dark:text-amber-400 break-words">This source could not be read ({heights.error}).</p>
   if (!heights.buildings) return heights.pending ? <p className="text-[11px] leading-snug text-muted-foreground">Loading buildings…</p> : null
   // OpenFreeMap's tiles give every building a rendering height (5 m when OSM
@@ -52,7 +54,7 @@ function BuildingHeightsLine({ heights, hasFloors, derived }: { heights: { build
   const floors = hasFloors && heights.floors > 0 ? `, ${percent(heights.floors / heights.buildings)} only floors (3.2 m each)` : ""
   return (
     <p data-building-heights={share.toFixed(3)} className={`text-[11px] leading-snug break-words ${few ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>
-      {few ? "Few heights here: " : "Heights: "}{percent(share)} of {heights.buildings.toLocaleString("en-US")} buildings state one{floors}{few ? `; the others cast the shadow of a ${DEFAULT_HEIGHT_M} m building.` : "."}{heights.pending ? " Loading more…" : ""}
+      {few ? "Few heights here: " : "Heights: "}{percent(share)} of {heights.buildings.toLocaleString("en-US")} buildings state one{floors}{few ? (defaultHeight > 0 ? `; the others cast the shadow of a ${defaultHeight} m building.` : "; the others cast none.") : "."}{heights.pending ? " Loading more…" : ""}
     </p>
   )
 }
@@ -145,7 +147,7 @@ export const LightingEffectsOptionsSection: React.FC<{
   // refetch, so it isn't debounced at all (0ms — every drag frame applies
   // immediately); "raster" (3D Slow) re-fetches every visible tile per change,
   // so it keeps the gentler 150ms debounce.
-  const phongDebounceMs = state.phongRenderer === "live" ? 0 : 150
+  const phongDebounceMs = state.phongRenderer === "live" ? 0 : LIGHT_TILE_DEBOUNCE_MS
   const [phongDiffuseStrength, setPhongDiffuseStrength] = useDebouncedState(
     state.phongDiffuseStrength, useCallback((v: number) => setState({ phongDiffuseStrength: v }), [setState]), phongDebounceMs,
   )
@@ -158,8 +160,8 @@ export const LightingEffectsOptionsSection: React.FC<{
   const [phongFresnelPower, setPhongFresnelPower] = useDebouncedState(
     state.phongFresnelPower, useCallback((v: number) => setState({ phongFresnelPower: v }), [setState]), phongDebounceMs,
   )
-  // Live terrain shadows take every slider frame (uniforms); tiles and
-  // building shadows keep the 150 ms debounce.
+  // Live terrain shadows and building shadows take every slider frame
+  // (uniforms); shadow tiles get LIGHT_TILE_DEBOUNCE_MS (50 ms).
   const shadowLiveDraws = state.showShadows && state.shadowRenderer === "live" && !shadowLiveUnsupported
   if (!state.showLightingEffects) return null
 
@@ -411,11 +413,12 @@ export const LightingEffectsOptionsSection: React.FC<{
                 </Select>
               </div>
               <BuildingHeightsLine heights={buildingHeights} hasFloors={!!buildingSource.floorsField} derived={buildingSource.id === DEFAULT_BUILDING_SOURCE_ID} />
+              {buildingSource.id !== DEFAULT_BUILDING_SOURCE_ID && <BuildingDefaultHeightSlider sliderId="building-shadow-default-height" />}
             </div>
           )}
           {/* Same shared illuminationDir/illuminationAlt pad Phong shows,
               for both kinds of shadow, so either works standalone. Debounced
-              150 ms: terrain shadows recompute tiles per change. */}
+              50 ms when terrain shadow tiles recompute per change. */}
           {(modeOnVisibleView(state, "showShadows") || modeOnVisibleView(state, "showBuildingShadows")) && advanced && (
             <Collapsible id="shadow-light-direction" data-slider-group="shadow-light" open={isShadowLightDirOpen} onOpenChange={setIsShadowLightDirOpen}>
               <CollapsibleTrigger className="flex items-center justify-between w-full py-0.5 text-sm font-medium cursor-pointer">
@@ -426,7 +429,7 @@ export const LightingEffectsOptionsSection: React.FC<{
                   state={state}
                   setState={setState}
                   sliderId="shadow-light"
-                  debounceMs={shadowLiveDraws ? 0 : 150}
+                  debounceMs={shadowLiveDraws || !state.showShadows ? 0 : LIGHT_TILE_DEBOUNCE_MS}
                 />
               </CollapsibleContent>
             </Collapsible>

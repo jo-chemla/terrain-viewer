@@ -397,6 +397,11 @@ export const landmarksOtherBuildingsAtom = atom<Record<string, { layer: string; 
 /** What every vector overlay shares: footprints or 3D, and what colors them
  *  (lib/vector-sources.ts's VectorSharedStyle). */
 export const vectorOverlaySharedAtom = atomWithStorage<import("./vector-sources").VectorSharedStyle>("vectorOverlayShared", { mode: "flat", colorBy: "auto" })
+/** Metres given to a building that states neither a height nor floors, 0 to
+ *  20 (lib/vector-sources.ts's DEFAULT_HEIGHT_M, 4, by default): the vector
+ *  overlays in 3D, the building shadows and the Landmarks walls. 0 leaves
+ *  such buildings out, with their shadows. Local, like the overlays' 3D mode. */
+export const buildingDefaultHeightAtom = atomWithStorage("buildingDefaultHeight", 4)
 /** The Library's vector sources listed in the sidebar (the Vector library
  *  dialog ticks them); one switched on by a link shows too. */
 /** The vector sources listed until the user chooses otherwise: the three

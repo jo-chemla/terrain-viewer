@@ -28,6 +28,7 @@ import { allVectorSources, drawsPoints, hasCategories, POINT_RADIUS_MAX, POINT_R
 import { detectVectorSource, heightFieldsOf, type DetectedVectorSource } from "@/lib/vector-source-detect"
 import { GroupHeading, SourceGridToggle, TooltipButton } from "./controls-components"
 import { ColorAlphaSwatch } from "./color-picker"
+import { BuildingDefaultHeightSlider } from "./building-default-height"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Slider } from "@/components/ui/slider"
 import { vectorOverlayField as fieldOf, zoomToVectorSource } from "./vector-library-panel"
@@ -100,6 +101,7 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
               </SelectContent>
             </Select>
           </div>
+          {anyHeight && shared.mode === "3d" && <BuildingDefaultHeightSlider sliderId="vector-overlay-default-height" />}
           {(state.zoom ?? 0) < VECTOR_FOOTPRINT_MINZOOM && shown.some((s) => s.section !== "custom" && s.libraryGroup === "buildings") && (
             <p className="text-[11px] text-muted-foreground">Building footprints draw from zoom {VECTOR_FOOTPRINT_MINZOOM}: zoom in to see them.</p>
           )}

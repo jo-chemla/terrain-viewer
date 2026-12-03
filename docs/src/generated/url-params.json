@@ -596,7 +596,20 @@
       "enum": null,
       "default": true,
       "defaultSource": "true",
-      "note": "Overture buildings extruded, with their roof shapes and roof colors"
+      "note": "Buildings: Overture buildings extruded (the name predates flat roofs)"
+    },
+    {
+      "key": "landmarksRoofStyle",
+      "stateKey": "landmarksRoofStyle",
+      "type": "enum",
+      "items": null,
+      "enum": [
+        "real",
+        "flat"
+      ],
+      "default": "real",
+      "defaultSource": "\"real\"",
+      "note": "Roofs of the buildings: real shapes and colors where Overture has them, or flat"
     },
     {
       "key": "landmarksFacades",
@@ -4776,6 +4789,12 @@
       "file": "lib/settings-atoms.ts",
       "key": "vectorOverlayShared",
       "default": "{ mode: \"flat\", colorBy: \"auto\" }",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "buildingDefaultHeight",
+      "default": "4",
       "note": ""
     },
     {
