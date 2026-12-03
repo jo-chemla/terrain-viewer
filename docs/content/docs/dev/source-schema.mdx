@@ -13,7 +13,7 @@ A terrain source is the same record wherever it is listed: a Worldwide Default s
 |---|---|
 | `SourceEntryBase` | What every source has: `id`, `name`, `url`, zoom range, `tileSize`, `bounds`, documentation, licence, and `apiKey` when the tiles need one |
 | `TerrainSourceEntry` | An elevation transport (`type`: terrarium, terrainrgb, cog, vrt, wms-raw, lerc, quantized-mesh, dem-diff, ...) and its decoding settings (nodata, RGB packing, difference operands) |
-| `RasterSourceEntry` | An imagery transport (`type`: tms, wms, wmts, cog, iiif, ...) and its display settings (role, opacity, scheme) |
+| `RasterSourceEntry` | An imagery transport (`type`: tms, wms, wmts, cog, iiif, ...) and its display settings (role, opacity, scheme). A `tms` template whose tiles are 512 px says `tileSize: 512` (`rasterTileSize` in `lib/source-builder.ts`: TimeAtlas's maps of Venice); every other raster source is drawn at 256 |
 
 `section` says where an entry surfaces: `defaults` (Worldwide Defaults, the built-in basemaps), `library` (the Library dialogs) or `custom` (your own list). The saved lists in your browser and the library file predate the field, so an entry without it is read from the list it sits in.
 

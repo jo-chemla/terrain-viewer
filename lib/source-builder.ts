@@ -36,6 +36,15 @@ export type RasterSourceType =
   | "lerc"
   | "quantized-mesh"
 
+/** The pixels MapLibre draws a tile of a raster source at: the entry's own
+ *  `tileSize` for an XYZ / TMS template whose tiles are 512 px (TimeAtlas's
+ *  Venice maps: at 256 the view asks four times the tiles, each half a
+ *  megabyte), 256 for everything else (a WMS template states its own size,
+ *  a COG or a TileJSON brings its own). */
+export function rasterTileSize(source: { type?: string; tileSize?: number } | null | undefined): number {
+  return source?.type === "tms" && source.tileSize === 512 ? 512 : 256
+}
+
 export function buildRasterTileSource(params: {
   url: string
   type: RasterSourceType

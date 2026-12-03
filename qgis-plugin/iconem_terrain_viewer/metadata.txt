@@ -16,6 +16,7 @@ icon=icon.svg
 tags=terrain,dem,elevation,hillshade,slope,sky view factor,openness,contours,lidar,archaeology,xyz,vector tiles,web,ogc api,historical imagery,wayback,satellite,temporal,time series
 changelog=0.12.14
     * A link naming a source nothing knows (a Library entry removed or renamed since, a typo) says so in the message bar ("Unknown source ... in the link: ignored"), keeps the panel's source and uses the default basemap, instead of an empty layer; the replacements of removed Library ids (0.12.13's aliases) are gone, as in the app
+    * Library: TimeAtlas (EPFL Venice Time Machine), six old maps of Venice 1729-1848 in the Raster library and seven vector layers (medieval ownership zones, 1740 parishes, 1808 parcels and streets, 2024 buildings, Scoto itinerary places, points of interest)
     0.12.13
     * River REM: a collapsible section of its own in the panel, right under Hillshade as in the app's Visualization Modes (it was a row of Relief Visualization); its layers keep their place in the layer tree
     0.12.12

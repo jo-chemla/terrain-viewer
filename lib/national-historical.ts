@@ -39,6 +39,8 @@ export interface NatLayer {
   type: "tms" | "wms"
   maxzoom?: number
   minzoom?: number
+  /** Pixels of a tile when not 256 (TimeAtlas's 512 px tiles). */
+  tileSize?: number
   /** Narrower than the source's own extent (a city layer in a state series). */
   bbox?: Bbox
 }
@@ -151,6 +153,22 @@ const GSI_LAYERS: [string, string, number, number, string][] = [
 // 2001, 2020 and 2022 answer 490 (checked 2026-10-05); 2024 redirects to http.
 const NYC_YEARS = [1924, 1951, 1996, 2004, 2006, 2008, 2010, 2012, 2014, 2016, 2018]
 
+// ── Venice: TimeAtlas (EPFL Time Machine) map facsimiles ─────────────────
+// The raster maps of timeatlas.eu's Venice set (GET timeatlas.eu/api/maps),
+// served by EPFL's GeoServer: 512 px tiles on the Web Mercator grid, declared
+// zoom 11 to 21 (tiles answer from 9), CORS open (checked 2026-12-04). The same six are Library entries
+// (timeatlas-venice-* in custom-sources.json); the set's vector layers are
+// vector overlays (the "history" group of the Library's Vector tab).
+const TIMEATLAS_GWC = (layer: string) => `https://geo-timemachine.epfl.ch/geoserver/gwc/service/wmts/rest/TimeMachine:${layer}/raster/EPSG:900913x2/EPSG:900913x2:{z}/{y}/{x}?format=image/png`
+export const TIMEATLAS_VENICE_MAPS: { key: string; label: string; year: number; endYear?: number; url: string; bbox: Bbox }[] = [
+  { key: "venice-1729-harvard", label: "Map of Venice, Harvard library", year: 1729, url: TIMEATLAS_GWC("venice-1729-hlibrary"), bbox: [12.297567, 45.407572, 12.373091, 45.456241] },
+  { key: "venice-1729-ughi", label: "Ludovico Ughi's map of Venice", year: 1729, url: TIMEATLAS_GWC("venice-1729-lughi"), bbox: [12.299609, 45.415541, 12.371319, 45.455787] },
+  { key: "venice-1808-cadaster", label: "Napoleonic cadaster (Sommarioni)", year: 1808, endYear: 1848, url: "https://geo-timemachine.epfl.ch/geoserver/www/tilesets/venice/sommarioni/{z}/{x}/{y}.png", bbox: [12.306506, 45.424157, 12.369838, 45.452203] },
+  { key: "venice-1834-bertoja", label: "Bertoja's map of Venice", year: 1834, url: TIMEATLAS_GWC("venice-1834-bggallo"), bbox: [12.305246, 45.418043, 12.365778, 45.452385] },
+  { key: "venice-1838-clarke", label: "W. B. Clarke's map of Venice", year: 1838, url: TIMEATLAS_GWC("venice-1838-wbclarke"), bbox: [12.297075, 45.414573, 12.373504, 45.457446] },
+  { key: "venice-1846-leventhal", label: "Map of Venice, Leventhal collection", year: 1846, url: TIMEATLAS_GWC("venice-1846-nbleventhal"), bbox: [12.302483, 45.416118, 12.369335, 45.453939] },
+]
+
 // ── NASA GIBS: Landsat WELD annual ───────────────────────────────────────
 const WELD_YEARS = [1983, 1984, 1985, 1988, 1989, 1990, 1998, 1999, 2000]
 
@@ -255,6 +273,12 @@ export const NATIONAL_SOURCES: NatSource[] = [
       { key: "mv_dop1953", year: 1953, label: "Mecklenburg-Vorpommern 1953", url: wms("https://www.geodaten-mv.de/dienste/dop1953_wms", "mv_dop1953"), type: "wms" as const, maxzoom: 19, bbox: [10.55, 53.1, 14.45, 54.7] },
       { key: "bb_dop100g_1953", year: 1953, label: "Brandenburg 1953", url: wms("https://isk.geobasis-bb.de/mapproxy/dop100g_1953/service/wms", "bb_dop100g_1953"), type: "wms" as const, maxzoom: 19, bbox: [11.26, 51.35, 14.77, 53.56] },
     ],
+  },
+  {
+    id: "cat-nat-timeatlas-venice", group: "Historical · Italy", label: "Venice old maps (TimeAtlas, EPFL Time Machine)", short: "TimeAtlas", color: "#fcd34d", bbox: [12.297, 45.407, 12.374, 45.458], resClass: "vhr",
+    note: "Six georeferenced map facsimiles of Venice from TimeAtlas, the Venice Time Machine's successor (EPFL): two maps of 1729 (Harvard's and Ludovico Ughi's), the Napoleonic cadaster (1808-1848), Bertoja 1834, Clarke 1838 and the 1846 map of the Leventhal collection. Tiles from EPFL's GeoServer, to zoom 21.",
+    infoUrl: "https://timeatlas.eu/", licence: "TimeAtlas terms of use (research, education, non-commercial); originals in the public domain",
+    layers: TIMEATLAS_VENICE_MAPS.map((m) => ({ key: m.key, year: m.year, endYear: m.endYear, label: m.label, url: m.url, type: "tms" as const, minzoom: 10, maxzoom: 21, tileSize: 512, bbox: m.bbox })),
   },
   {
     id: "cat-nat-weld", group: "Historical · Global", label: "Landsat WELD annual (NASA GIBS)", short: "WELD", color: "#ddd6fe", bbox: [-180, -85, 180, 85], resClass: "medium",

@@ -33,7 +33,7 @@ export const nationalLayerBasemapId = (sourceId: string, key: string) =>
  *  (both a MapLibre raster source as is), or one of the app's schemes
  *  (gtimelapse://, pcmosaic://). */
 export function nationalLayerTiles(src: NatSource, l: NatLayer): DatedImageryTiles {
-  return { tiles: [l.url], tileSize: 256, maxzoom: l.maxzoom ?? 20, ...(l.minzoom ? { minzoom: l.minzoom } : {}), bounds: l.bbox ?? src.bbox }
+  return { tiles: [l.url], tileSize: l.tileSize ?? 256, maxzoom: l.maxzoom ?? 20, ...(l.minzoom ? { minzoom: l.minzoom } : {}), bounds: l.bbox ?? src.bbox }
 }
 
 function tick(l: NatLayer): DatedImageryTick {

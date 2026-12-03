@@ -90,3 +90,4 @@
 - [Mound detector DoG TODO](mound-detector-dog-todo.md) — later: megalith-lidar-style DoG mode with user params, or their U-Net weights on our DoG tiles
 - [Tip trigger composition](tip-trigger-composition.md) — Tip forwards props/ref so a Base UI trigger can render it (the vector legend/credit popover was dead); flex-wrap overflow boxes need padding-free lines; `Tip hoverOnly` for elements that get focus back from a dialog (a focus-opened tip ate Escape)
 - [REM headless renders](rem-headless-renders.md) — loading hillshade until the REM draws; REM renders in swiftshader Playwright (thumbnails, framing checks); river search capped at 7 equal-area deg²; 2D keeps a link bearing; Dan Coe page method and drops
+- [TimeAtlas / Venice Time Machine](timeatlas-venice.md) — endpoints and CORS, 512 px raster tiles (rasterTileSize), id-only vector tiles and their weights, licence reading, follow-ups (POI date range, timerange histogram)
