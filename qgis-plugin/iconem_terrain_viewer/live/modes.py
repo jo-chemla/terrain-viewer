@@ -370,6 +370,17 @@ MODES = {
     "ndsm": {"label": "nDSM / DEM difference", "unit": "m", "kind": "ramp", "ramp": "RdBu", "invert": True,
              "range": (-25, 25), "defaults": {"subtrahend": "", "invert": False, "offset": 0.0, "deadband": 0.0},
              "outputs": ("colour", "values"), "service": "ndsm"},
+    # The River REM (the app's appMode=rem, live/rem.py): metres above the
+    # river's water surface, rivers from OpenStreetMap per zoom-10 region,
+    # coloured with the app's REM ramps and their stretch (ramps.py).
+    "rem": {"label": "River REM", "unit": "m above the river", "kind": "ramp", "ramp": "Blues", "invert": True,
+            "range": (0, 10),
+            "defaults": {"river": "all", "riverName": "", "waterways": "river", "line": "", "spacing": 0.0, "power": 1.0,
+                         "neighbors": 0, "monotone": "min", "interp": "edt", "blend": 0.5, "grid": 0, "smooth": True,
+                         "show": "rem"},
+            "enums": {"river": ("all", "named", "drawn"), "waterways": ("river", "all"), "monotone": ("min", "fit", "none"),
+                      "interp": ("edt", "nearest", "idw"), "show": ("rem", "elevation")},
+            "outputs": ("colour", "values"), "service": "rem"},
     "svf": {"label": "Sky view factor", "unit": "0-1", "kind": "ramp", "ramp": "Greys", "invert": True, "range": (0.6, 1),
             "defaults": {"radius": 8, "precision": "fast"}, "enums": {"precision": HORIZON_PRECISIONS}, "opacity": 0.8},
     "openness": {"label": "Openness", "unit": "°", "kind": "ramp", "ramp": "Greys", "invert": True, "range": (75, 105),
@@ -444,7 +455,7 @@ DEFAULTS = {m: d["defaults"] for m, d in MODES.items()}
 # x-tv-stack-rank, highest first); multidirectional with the hillshade.
 ORDER = ["contours", "planeSlicer", "moundDetector", "graticules", "isoline", "buildingShadows", "shadows", "phong",
          "matcap", "hillshade", "multihillshade", "localDominance", "openness", "svf", "orientation", "eigenRatio",
-         "blobness", "shapeIndex", "roughness", "ndsm", "lrm", "tpi", "curvature", "tri", "aspect", "slope", "elevation"]
+         "blobness", "shapeIndex", "roughness", "rem", "ndsm", "lrm", "tpi", "curvature", "tri", "aspect", "slope", "elevation"]
 PYTHON_MODES = tuple(m for m in ORDER if MODES[m]["python_supported"])
 
 
@@ -504,7 +515,7 @@ def halo_of(mode, opts):
     if mode == "contours" and opts.get("reference") == "lrm":
         return 0
     if mode in ("elevation", "lrm", "localDominance", "planeSlicer", "graticules", "buildingShadows", "moundDetector",
-                "ndsm"):
+                "ndsm", "rem"):
         return 0
     if mode in ("blobness", "eigenRatio", "orientation"):
         return 2
@@ -533,7 +544,10 @@ def prefetch(mode, grid, opts):
     """Fetches what values() will read (outside the compute slots)."""
     if mode in ("graticules", "buildingShadows", "moundDetector"):
         return
-    if mode == "lrm":
+    if mode == "rem":
+        from .rem import prefetch as rem_prefetch
+        rem_prefetch(grid, opts)
+    elif mode == "lrm":
         grid(0)
         k = min(lrm_levels(float(opts["radius"])), grid.z)
         if k:
@@ -624,6 +638,9 @@ def values(mode, grid, res_m, opts, n=256, xp=np):
         return lrm(grid(0), grid.ancestor(k), n, k, grid.x, grid.y, xp)
     if mode == "ndsm":
         return ndsm(grid(0), getattr(grid, "subtrahend", None), opts, n, xp)
+    if mode == "rem":
+        from .rem import values as rem_values
+        return rem_values(grid, opts, n, xp)
     if mode == "localDominance":
         levels = [(grid.ancestor(k), k) for k in ld_levels(opts, grid.z)]
         return kernels.local_dominance(grid(0), levels, n, grid.x, grid.y, res_m, xp)

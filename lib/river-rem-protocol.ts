@@ -14,6 +14,11 @@
 // remounted. A tile asked under an older revision is answered from the
 // current grid: it is on its way out of the screen anyway.
 //
+// The tile service (tile-server/rem.mjs) holds one trend per region at once:
+// it registers each under a revision of its own (registerRiverRemTrend),
+// which the protocol reads before the current grid, and releases it when the
+// region leaves its cache.
+//
 // `abs=1` is the mode's Elevation display: the terrain source's own heights
 // through the same kernel (and the same smoothing of a rounded DEM), so the
 // REM / Elevation switch changes the picture and nothing else. It needs no
@@ -43,8 +48,11 @@ type Slot = {
   /** A 16 x 16 sample of the heights of each Elevation tile, newest last. */
   ranges: Map<string, TileRange>
   listeners: Set<() => void>
+  /** Trends registered by revision (the tile service's regions). */
+  byRev: Map<number, TrendGrid>
 }
-const slot: Slot = ((globalThis as { __tvRiverRemTrend?: Slot }).__tvRiverRemTrend ??= { grid: null, revision: 0, stats: { tiles: 0, ms: 0, step: 0 }, ranges: new Map(), listeners: new Set() })
+const slot: Slot = ((globalThis as { __tvRiverRemTrend?: Slot }).__tvRiverRemTrend ??= { grid: null, revision: 0, stats: { tiles: 0, ms: 0, step: 0 }, ranges: new Map(), listeners: new Set(), byRev: new Map() })
+slot.byRev ??= new Map()
 slot.stats ??= { tiles: 0, ms: 0, step: 0 }
 slot.ranges ??= new Map()
 slot.listeners ??= new Set()
@@ -55,6 +63,16 @@ export function setRiverRemTrend(grid: TrendGrid | null): number {
   slot.revision++
   return slot.revision
 }
+
+/** Keeps a trend under a revision of its own, beside the current one: tiles
+ *  asked with that revision read it. For several trends at once (the tile
+ *  service's regions); `releaseRiverRemTrend` forgets it. */
+export function registerRiverRemTrend(grid: TrendGrid): number {
+  slot.revision++
+  slot.byRev.set(slot.revision, grid)
+  return slot.revision
+}
+export function releaseRiverRemTrend(revision: number): void { slot.byRev.delete(revision) }
 
 /** Tiles computed since `resetRiverRemTileStats`, the time they took, and the
  *  vertical step of the last rounded DEM tile met (0: none). */
@@ -223,10 +241,10 @@ export async function riverRemProtocol(
 ): Promise<{ data: TileImage }> {
   const match = params.url.match(RIVER_REM_URL_RE)
   if (!match) throw new Error(`Invalid River REM protocol URL: ${params.url}`)
-  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, , absolute] = match
+  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, revStr, absolute] = match
   const n = parseInt(tileSizeStr, 10)
   const z = parseInt(zStr, 10), x = parseInt(xStr, 10), y = parseInt(yStr, 10)
-  const grid = absolute ? null : slot.grid
+  const grid = absolute ? null : slot.byRev.get(parseInt(revStr, 10)) ?? slot.grid
   if (!absolute && !grid) throw new Error("River REM: no trend surface yet")
   const template = decodeURIComponent(encodedTemplate)
   const encoding = encodingRaw as UpstreamEncoding

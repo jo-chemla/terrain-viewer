@@ -25,7 +25,7 @@ export const QGIS_TREE = [
   { group: "Overlays", items: [["contours", "Contours", "both"], ["planeSlicer", "Plane slicer", "both"], ["moundDetector", "Mound candidates", "both"], ["graticules", "Graticule", "both"], ["isoline", "Iso-line", "both"]] },
   { group: "Lighting Effects", items: [["buildingShadows", "Building shadows"], ["shadows", "Terrain shadows"], ["phong", "Phong"], ["matcap", "Matcap"]] },
   { items: [["hillshade", "Hillshade"]] },
-  { group: "Relief Visualization", items: [["localDominance", "Local Dominance"], ["openness", "Openness"], ["svf", "Sky View Factor"], ["ndsm", "nDSM / DEM difference"], ["lrm", "Local Relief Model"]] },
+  { group: "Relief Visualization", items: [["localDominance", "Local Dominance"], ["openness", "Openness"], ["svf", "Sky View Factor"], ["rem", "River REM"], ["ndsm", "nDSM / DEM difference"], ["lrm", "Local Relief Model"]] },
   { group: "Terrain Analysis", groups: [
     { group: "Principal Components", items: [["orientation", "Dominant Orientation"], ["eigenRatio", "Eigenvalue Ratio"], ["blobness", "Blobness"]] },
     { group: "Neighborhood statistics", items: [["shapeIndex", "Shape Index"], ["roughness", "Roughness"], ["tpi", "Topographic Position"], ["tri", "Terrain Ruggedness"]] },
@@ -148,7 +148,7 @@ export const VALUE_LAYERS = [
   ["curvature", "Curvature", [-0.01, 0.01]], ["tri", "Terrain Ruggedness (m)", [0, 50]], ["tpi", "Topographic Position (m)", [-20, 20]],
   ["roughness", "Roughness (m)", [0, 50]], ["shapeIndex", "Shape Index", [-1, 1]], ["blobness", "Blobness", [0, 0.5]],
   ["eigenRatio", "Eigenvalue Ratio", [0, 1]], ["orientation", "Dominant Orientation (°)", [0, 180]], ["lrm", "Local Relief Model (m)", [-20, 20]],
-  ["ndsm", "nDSM / DEM difference (m)", [-25, 25]], ["svf", "Sky View Factor", [0.6, 1]], ["openness", "Openness (°)", [75, 105]], ["localDominance", "Local Dominance (°)", [-5, 15]],
+  ["ndsm", "nDSM / DEM difference (m)", [-25, 25]], ["rem", "River REM (m above the river)", [0, 10]], ["svf", "Sky View Factor", [0.6, 1]], ["openness", "Openness (°)", [75, 105]], ["localDominance", "Local Dominance (°)", [-5, 15]],
 ]
 /** A mode's typical range of values, for a display stretch (a GIS's own
  *  estimate, from the coarsest overview, is far too narrow). */
@@ -278,6 +278,18 @@ const MODE_PARAMS = {
   moundDetector: /^tells?[A-Z]/,
   shadows: /^(shadow(?!Color)|light[A-Z])/,
   buildingShadows: /^(buildingShadow|light[A-Z])/,
+  // The River REM's settings the service reads (rem.mjs); the map's own
+  // display ones (the centerline drawn over it, its contours, the detail,
+  // the Elevation range that follows the view) are left out.
+  rem: /^rem(River|RiverName|Waterways|Line|Spacing|Power|Neighbors|Monotone|Interp|Blend|Grid|Smooth|Show|ElevMin|ElevMax|Min|Max|ColorRamp|InvertColorRamp|Stretch|Gamma|Opacity)$/,
+}
+// Where the service reads a setting more narrowly than the app: the choices
+// it offers and the default it falls back to (rem.mjs remSettings: "main"
+// and "longest" pick one river per area, read as "all"; the GPU's jump
+// flood is the distance transform's labels).
+const SETTING_OVERRIDE = {
+  remRiver: { enum: ["all", "named", "drawn"], default: "all" },
+  remInterp: { enum: ["edt", "nearest", "idw"], default: "edt" },
 }
 // Left out: the switches (but the label ones), the hand-drawn ramps (stops
 // as JSON), the panel's own state.
@@ -295,7 +307,7 @@ export function modesCatalog(params, valueModes = {}) {
   const forMode = (mode) => {
     const re = MODE_PARAMS[mode] ?? new RegExp(`^${mode}(?=[A-Z])`)
     return params.filter((p) => re.test(p.key) && !NOT_A_SETTING.test(p.key) && p.type !== "ramp-stops")
-      .map(({ key, type, enum: values, default: d, note }) => ({ key, type, ...(values ? { enum: values } : {}), ...(d !== undefined && d !== null && !constant(d) ? { default: d } : {}), ...(note ? { note } : {}) }))
+      .map(({ key, type, enum: values, default: d, note }) => ({ key, type, ...(values ? { enum: values } : {}), ...(d !== undefined && d !== null && !constant(d) ? { default: d } : {}), ...(note ? { note } : {}), ...SETTING_OVERRIDE[key] }))
   }
   const item = ([mode, name, form = "raster"]) => {
     const settings = forMode(mode)

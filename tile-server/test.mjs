@@ -377,7 +377,7 @@ function assertStacItem(item) {
   assert.match(xml, /<TileLevel>17<\/TileLevel>.*<DataType>Float32<\/DataType>/)
   const project = qgisProjectXml("http://t", { ...(await readView({}, new URLSearchParams(), null)), valueLevel: 16 })
   assert.match(project, /<layer-tree-group name="Values \(Float32, for analysis\)" checked="Qt::Unchecked" expanded="0">/)
-  assert.equal([...project.matchAll(/<provider>gdal<\/provider>/g)].length, 15)
+  assert.equal([...project.matchAll(/<provider>gdal<\/provider>/g)].length, 16, "the values of every mode but the nDSM (no subtrahend), the River REM among them")
 }
 
 // Quantized mesh, offline: a synthetic DEM (an analytic surface) served as
@@ -598,6 +598,117 @@ function assertStacItem(item) {
     assert.equal(count(qgisProjectXml("http://t", await readView({}, new URLSearchParams(), null))), 0)
     assert.equal(count(qgisProjectXml("http://t", await readView({}, new URLSearchParams("ndsmSubtrahend=custom-global-gem15-dtm"), null))), 4, "a layer and a values layer (name and tree entry each)")
     console.log(`ndsm: block ${at(v, 128, 128).toFixed(2)} m, ground ${at(v, 10, 10).toFixed(2)} m, inverted with +1.5 m ${at(inv, 128, 128).toFixed(2)} m, drawn rgb(${px(128, 128).slice(0, 3)}), subtrahend tiles read ${asked.dtm} (0 while off)`)
+  } finally {
+    globalThis.fetch = realFetch
+  }
+}
+
+// The River REM (appMode=rem, rem.mjs), offline: a valley whose floor rises
+// 0.5 m a kilometre away from a straight river (its water falling 1 m a
+// kilometre downstream), served as Terrarium tiles by a stubbed fetch, and
+// the river (and a second one, east) as QLever's answer. Metres above the
+// river at the water and 1 km out, a named river, one waterway query for the
+// tiles of a region, a busy server reported (503), the Elevation display,
+// the ramp drawn, and the settings the QGIS panel is built from.
+{
+  const sharp = (await import("sharp")).default
+  const { valuesOf, draw } = await import("./direct.mjs")
+  const { remRegion, remSearchBox, remCacheStats } = await import("./rem.mjs")
+  const { modesCatalog } = await import("./qgis-project.mjs")
+  const realFetch = globalThis.fetch
+  const Z = 13, LNG = 3.333, LAT = 46.565
+  const tileX = (lng, z) => ((lng + 180) / 360) * 2 ** z
+  const tileY = (lat, z) => { const r = (lat * Math.PI) / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z }
+  const lngAt = (x, z) => (x / 2 ** z) * 360 - 180
+  const latAt = (y, z) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** z))) * 180) / Math.PI
+  const TX = Math.floor(tileX(LNG, Z)), TY = Math.floor(tileY(LAT, Z))
+  // The river runs south through the middle of the tile; the second one 0.1 degree east.
+  const RIVER = lngAt(TX + 0.5, Z), OTHER = RIVER + 0.1
+  const KM_PER_DEG_LNG = 111.32 * Math.cos((LAT * Math.PI) / 180)
+  const water = (lat) => 100 + (lat - LAT) * 111.32 // 1 m a kilometre
+  // The second river's valley floor sits 5 m higher.
+  const ground = (lng, lat) => water(lat) + (lng < (RIVER + OTHER) / 2 ? 0.5 * Math.abs(lng - RIVER) : 5 / KM_PER_DEG_LNG + 0.5 * Math.abs(lng - OTHER)) * KM_PER_DEG_LNG
+  const asked = { qlever: 0, dem: 0 }
+  let busy = false
+  const way = (id, name, lng) => ({ way: { value: `https://www.openstreetmap.org/way/${id}` }, kind: { value: "river" }, name: { value: name }, facts: { value: "12" }, wkt: { value: `LINESTRING(${lng} ${LAT + 0.6},${lng} ${LAT},${lng} ${LAT - 0.6})` } })
+  globalThis.fetch = async (url, init) => {
+    const u = String(url)
+    if (/qlever\.dev|overpass/.test(u)) {
+      asked.qlever++
+      if (busy) return new Response("", { status: 429 })
+      return new Response(JSON.stringify({ results: { bindings: [way(1, "Teststream", RIVER), way(2, "Other", OTHER)] } }), { headers: { "content-type": "application/json" } })
+    }
+    const m = u.match(/^https:\/\/rem-stub\.test\/(\d+)\/(\d+)\/(\d+)\.png$/)
+    if (!m) return realFetch(url, init)
+    asked.dem++
+    const [z, x, y] = m.slice(1).map(Number)
+    const rgba = Buffer.alloc(256 * 256 * 4)
+    for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
+      const t = ground(lngAt(x + (i + 0.5) / 256, z), latAt(y + (j + 0.5) / 256, z)) + 32768, o = (j * 256 + i) * 4, whole = Math.floor(t)
+      rgba[o] = whole >> 8; rgba[o + 1] = whole & 255; rgba[o + 2] = Math.floor((t - whole) * 256); rgba[o + 3] = 255
+    }
+    return new Response(await sharp(rgba, { raw: { width: 256, height: 256, channels: 4 } }).png().toBuffer(), { headers: { "content-type": "image/png" } })
+  }
+  const SRC = JSON.stringify({ url: "https://rem-stub.test/{z}/{x}/{y}.png", type: "terrarium", maxzoom: 14 })
+  const rect = { world: 256 * 2 ** Z, x0: TX * 256, y0: TY * 256, width: 256, height: 256 }
+  const at = (v, i, j) => v[j * 256 + i]
+  const how = async (q = "") => plan({ terrainSource: SRC, modes: ["rem"] }, new URLSearchParams(q))
+  try {
+    // Regions: zoom 10 ancestors, the tile itself at 8 and 9, none below.
+    assert.deepEqual(remRegion(13, 4168, 2888), { z: 10, x: 521, y: 361 })
+    assert.deepEqual(remRegion(9, 260, 180), { z: 9, x: 260, y: 180 })
+    assert.equal(remRegion(7, 65, 45), null)
+    const box = remSearchBox({ z: 10, x: 521, y: 361 })
+    assert.ok(box[0] < lngAt(521, 10) && box[2] > lngAt(522, 10), "the rivers are asked for the region grown on each side")
+    const p = await how()
+    assert.equal(p.engine, "direct", p.why)
+    assert.deepEqual(p.layers, ["rem"])
+    const t0 = performance.now()
+    const v = await valuesOf(p, "rem", rect)
+    const firstMs = performance.now() - t0
+    // The river crosses the tile's middle column; 1 km east of it the floor is 0.5 m up.
+    const oneKm = Math.round(128 + (1 / KM_PER_DEG_LNG / (lngAt(TX + 1, Z) - lngAt(TX, Z))) * 256)
+    assert.ok(oneKm < 256, `1 km is inside the tile (${oneKm})`)
+    assert.ok(Math.abs(at(v, 128, 128)) < 0.15, `0 m at the river (${at(v, 128, 128)})`)
+    assert.ok(Math.abs(at(v, oneKm, 128) - 0.5) < 0.15, `0.5 m a kilometre out (${at(v, oneKm, 128)})`)
+    assert.ok(Math.abs(at(v, oneKm, 10) - at(v, oneKm, 245)) < 0.1, "the water's fall downstream is taken out")
+    assert.equal(asked.qlever, 1)
+    // A neighbour in the same region asks OpenStreetMap nothing more.
+    await valuesOf(p, "rem", { ...rect, x0: rect.x0 + 256 })
+    assert.equal(asked.qlever, 1, "one waterway query per region")
+    assert.equal(remCacheStats().builds, 1)
+    // A named river: only it shapes the trend (the Teststream reads 5 m below the Other's water).
+    const named = await valuesOf(await how("remRiver=named&remRiverName=Other"), "rem", rect)
+    assert.ok(Math.abs(at(named, 128, 128) + 5) < 0.3, `the Teststream is ${at(named, 128, 128).toFixed(2)} m from the Other's level here`)
+    await assert.rejects(valuesOf(await how("remRiver=named&remRiverName=Nope"), "rem", rect), /no river here/)
+    // Below zoom 8, nothing.
+    await assert.rejects(valuesOf(p, "rem", { world: 256 * 2 ** 7, x0: Math.floor(tileX(LNG, 7)) * 256, y0: Math.floor(tileY(LAT, 7)) * 256, width: 256, height: 256 }), /no river here/)
+    // A busy OpenStreetMap: 503 (streams and canals too, a query not asked
+    // yet), and asked again once the servers answer.
+    busy = true
+    const every = await how("remWaterways=all")
+    await assert.rejects(valuesOf(every, "rem", rect), (e) => e.status === 503 && /busy/.test(e.message))
+    busy = false
+    const later = await valuesOf(every, "rem", rect)
+    assert.ok(later.some(Number.isFinite), "the region is asked again once the servers answer")
+    // The Elevation display: the terrain's own heights, no river needed.
+    const abs = await valuesOf(await how("remShow=elevation"), "rem", rect)
+    assert.ok(Math.abs(at(abs, 128, 128) - ground(lngAt(TX + 0.5, Z), latAt(TY + 0.5, Z))) < 0.1)
+    // Drawn with rem-magma over 0 to 10 m: the river the ramp's first colour.
+    const png = await draw(await how("remColorRamp=rem-magma&background=none"), rect)
+    const { data } = await sharp(png).raw().toBuffer({ resolveWithObject: true })
+    const px = [...data.subarray((128 * 256 + 128) * 4, (128 * 256 + 128) * 4 + 4)]
+    assert.ok(Math.abs(px[0] - 252) < 6 && Math.abs(px[1] - 253) < 6 && Math.abs(px[2] - 191) < 12 && px[3] === 255, `the river #fcfdbf (${px})`)
+    // The QGIS panel's settings: the service's choices, not the map's display ones.
+    const { params } = JSON.parse(readFileSync(new URL("./generated/url-params.json", import.meta.url), "utf8"))
+    const rem = modesCatalog(params, { rem: { unit: "m", description: "" } }).flatMap((g) => [...(g.items ?? []), ...(g.groups ?? []).flatMap((s) => s.items ?? [])]).find((m) => m.id === "rem")
+    assert.ok(rem, "the River REM is a mode of the panel")
+    const keys = rem.settings.map((s) => s.key)
+    for (const k of ["remRiver", "remRiverName", "remMax", "remColorRamp", "remInterp"]) assert.ok(keys.includes(k), k)
+    for (const k of ["remShowLine", "remContours", "remDetail", "remElevAuto"]) assert.ok(!keys.includes(k), k)
+    assert.deepEqual(rem.settings.find((s) => s.key === "remRiver").enum, ["all", "named", "drawn"])
+    assert.equal(rem.opacityKey, "remOpacity")
+    console.log(`rem: 0 m at the river (${at(v, 128, 128).toFixed(2)}), ${at(v, oneKm, 128).toFixed(2)} m at 1 km, first tile ${Math.round(firstMs)} ms (waterways, ${remCacheStats().builds} trends), drawn rgb(${px.slice(0, 3)})`)
   } finally {
     globalThis.fetch = realFetch
   }

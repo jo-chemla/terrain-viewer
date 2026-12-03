@@ -43,3 +43,12 @@ export { GeneralGcpTransformer } from "@allmaps/transform"
 // NASA G-LiHT's DTM KMZs (the gliht:// protocol's reader, lib/gliht-kmz.ts),
 // for the imagery retiler: read from NASA's host itself (no CORS in Node).
 export { readGreyTile as readGlihtGreyTile, parseGlihtUrl } from "../lib/gliht-kmz"
+// River REM (rem.mjs): the waterways from OpenStreetMap, the heights along
+// them and the trend grid (the map's own steps), the riverrem:// kernel, and
+// the ramp spread with its stretch.
+export { buildRiverRemProtocolUrl, riverRemProtocol, registerRiverRemTrend, releaseRiverRemTrend } from "../lib/river-rem-protocol"
+export { sampleRiverLines, riverTrendPoints, fillRiverTrend } from "../lib/river-rem-pipeline"
+export { mergeWaterways, chooseRiverLines, decodeLines, createTrendGrid, lngToMercX, latToMercY, REM_GRID_SIZE } from "../lib/river-rem"
+export { fetchWaterways, OverpassError } from "../lib/overpass-rivers"
+export { buildRemColorExpression } from "../lib/river-rem-style"
+export { colorRampsFlat } from "../lib/color-ramps"

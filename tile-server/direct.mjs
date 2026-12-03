@@ -38,6 +38,7 @@ import { installBrowserShim, pixelsOf } from "./browser-shim.mjs"
 import { encodeTile, tileBounds, levelGeometricError } from "./quantized-mesh.mjs"
 import { addUndulation, undulation, warmUpGeoid } from "./geoid.mjs"
 import { openBuildings, BUILDING_PARAMS } from "./buildings.mjs"
+import { remProtocol, remPaint, remReady } from "./rem.mjs"
 
 let appPromise
 // dem.mjs's start registers the source protocols and hands every protocol
@@ -119,7 +120,11 @@ function layersOf(s) {
   const out = []
   if (s.showColorRelief) out.push("colorRelief")
   // The nDSM mode draws nothing without its subtrahend, as on the map.
-  for (const [m, flag, group] of DERIVED) if (s[GROUP[group]] && s[flag] && (m !== "ndsm" || s.ndsmSubtrahend)) out.push(m)
+  for (const [m, flag, group] of DERIVED) {
+    if (s[GROUP[group]] && s[flag] && (m !== "ndsm" || s.ndsmSubtrahend)) out.push(m)
+    // The River REM (appMode=rem) in its map slot, above the nDSM.
+    if (m === "ndsm" && s.appMode === "rem") out.push("rem")
+  }
   if (s.showHillshade) out.push("hillshade")
   if (s.showLightingEffects) { if (s.showMatcap) out.push("matcap"); if (s.showPhong) out.push("phong"); if (s.showShadows) out.push("shadows"); if (s.showBuildingShadows) out.push("buildingShadows") }
   // Above the lighting, in the map's order: the iso-line and the graticule
@@ -183,7 +188,7 @@ export async function activeLayers(view, rest) {
 }
 
 /** The modes the direct engine draws, by the names of url.mjs. */
-export const DIRECT_MODES = ["hillshade", "colorRelief", "contours", "slope", "aspect", "tri", "curvature", "tpi", "roughness", "shapeIndex", "blobness", "eigenRatio", "orientation", "lrm", "ndsm", "svf", "openness", "localDominance", "matcap", "phong", "shadows", "buildingShadows", "moundDetector", "isoline", "graticules", "planeSlicer"]
+export const DIRECT_MODES = ["hillshade", "colorRelief", "contours", "slope", "aspect", "tri", "curvature", "tpi", "roughness", "shapeIndex", "blobness", "eigenRatio", "orientation", "lrm", "ndsm", "rem", "svf", "openness", "localDominance", "matcap", "phong", "shadows", "buildingShadows", "moundDetector", "isoline", "graticules", "planeSlicer"]
 
 /** The elevation and intervals of the contour lines: the terrain, or with
  *  contourReferenceMode=lrm its local relief model (ContoursLayer.tsx). */
@@ -383,6 +388,8 @@ function protocolOf(A, layer, dem, s, base) {
       const op = (d) => ({ template: d.tiles, encoding: d.encoding, tileSize: d.tileSize, minzoom: d.minzoom, maxzoom: d.maxzoom })
       return { url: A.ndsmTileSpec(op(dem), op(sub), { invert: s.ndsmInvert, offsetM: s.ndsmOffset, deadbandM: s.ndsmDeadband }).template, run: A.demDiffProtocol, enc: "mapbox", holes: true }
     }
+    // The River REM: the region's trend, then the app's kernel (rem.mjs).
+    case "rem": return { ...remProtocol(A, dem, s), paint: remPaint(A, s) }
     case "svf": return { url: A.buildSvfProtocolUrl(t, e, n, s.svfRadius, s.svfPrecision), run: A.svfProtocol }
     case "openness": return { url: A.buildOpennessProtocolUrl(t, e, n, s.opennessRadius, s.opennessMode, s.opennessPrecision), run: A.opennessProtocol }
     case "localDominance": return { url: A.buildLocalDominanceProtocolUrl(t, e, n, s.localDominanceMinRadius, s.localDominanceMaxRadius), run: A.localDominanceProtocol }
@@ -559,6 +566,7 @@ export const VALUE_MODES = {
   eigenRatio: { unit: "1", description: "Eigenvalue ratio λmin/λmax of the gradient structure tensor, 0 (linear: slope, ridge, valley) to 1 (isotropic: peak, pit, saddle); the app's ramp reads it as a percentage", to: () => ({ a: 1 / 100, b: 0 }) },
   orientation: { unit: "degree", description: "Direction a ridge or valley runs (the dominant gradient axis turned by 90 degrees), clockwise from north, 0 to 180" },
   lrm: { unit: "m", description: "Local Relief Model: elevation minus its low-pass trend (lrmRadius)" },
+  rem: { unit: "m", description: "River REM (relative elevation model): elevation above the river's water surface, the terrain minus a trend surface interpolated from the heights read along the river's centerline (OpenStreetMap waterways, remRiver all or named, or a drawn remLine); with remShow=elevation the terrain's own heights" },
   ndsm: { unit: "m", description: "nDSM / DEM difference: the terrain source minus ndsmSubtrahend (another terrain source), or the reverse with ndsmInvert, plus ndsmOffset (differences smaller than ndsmDeadband either way are no data); building and canopy heights for a DSM minus a DTM" },
   svf: { unit: "1", description: "Sky View Factor, the visible share of the sky, 0 to 1 (1: flat open ground); the app's ramp reads it as a percentage", to: () => ({ a: 1 / 100, b: 0 }) },
   openness: { unit: "degree", description: "Openness (opennessMode positive or negative): mean zenith angle to the horizon, 90 on flat ground, more on summits (positive) or in valleys (negative); the app's ramp reads it minus 90", to: () => ({ a: 1, b: 90 }) },
@@ -589,6 +597,7 @@ export async function valuesOf({ dem, state: s }, mode, { world, x0, y0, width, 
     G = await demWindow(dem, zd, side, gx0, gy0, gw, gh)
     at = (i, j) => G[Math.min(gh - 1, Math.max(0, j)) * gw + Math.min(gw - 1, Math.max(0, i))]
   } else {
+    if (mode === "rem" && !(await remReady(A, dem, s, zd, (x0 + width / 2) / world, (y0 + height / 2) / world))) throw Object.assign(new Error("River REM: no river here (no REM below zoom 8, or no waterway of the kind asked in OpenStreetMap near this tile)"), { status: 404 })
     // The pixels read (nearest: the ones rounded to), not the margin.
     const range = (F, n) => (nearest ? [Math.round(F[0]), Math.round(F[n - 1])] : readRange(F, 0, n))
     ;({ G, at, lx, ly, w, h } = await protocolSampler(protocolOf(A, mode, dem, s, baseUrl), zd, side, gx0, gy0, range(FX, width), range(FY, height)))
@@ -837,6 +846,9 @@ export async function draw({ dem, layers, state: s }, { world, x0, y0, width, he
       } else paintValues(resampleE(E), paint, dem.encoding)
     } else {
       const p = protocolOf(A, layer, dem, s, baseUrl)
+      // The River REM: nothing to draw without a river; a busy OpenStreetMap
+      // server is an error (503), not an empty tile.
+      if (layer === "rem" && !(await remReady(A, dem, s, zd, (x0 + width / 2) / world, (y0 + height / 2) / world))) continue
       const S = await protocolSampler(p, zd, side, gx0, gy0, readX, readY), G = S.G
       if (p.rgba) {
         // bil() on each channel, its four reads and their clamping done once
@@ -854,7 +866,7 @@ export async function draw({ dem, layers, state: s }, { world, x0, y0, width, he
           }
         }
       } else {
-        paintValues(resampleS(S), A.computeColorReliefPaint(A.MODE_RELIEF[layer](s)), p.enc ?? "terrarium")
+        paintValues(resampleS(S), p.paint ?? A.computeColorReliefPaint(A.MODE_RELIEF[layer](s)), p.enc ?? "terrarium")
       }
     }
   }

@@ -241,6 +241,22 @@ In **3D** the REM is draped on the terrain like any other layer, with its contou
 - Dams, weirs and tight meanders: see what remains under [Heights along the river](#heights-along-the-river) and [IDW, a distance transform or a jump flood?](#idw-a-distance-transform-or-a-jump-flood).
 - The public OpenStreetMap services can be slow or refuse; the last rivers found stay in use.
 
+## In QGIS and through the tile service
+
+The REM is also served outside the browser, by the same steps (the waterways, the heights read along them, the trend, the subtraction, ported or bundled from the app's code):
+
+- the [tile service](/dev/tile-service#river-rem-modesrem) draws it as XYZ tiles, colored or as Float32 values: `modes=rem` with the app's parameters (`remRiver`, `remRiverName`, `remMax`, `remColorRamp`, ...);
+- the [QGIS plugin](/dev/qgis-plugin#the-river-rem) has a **River REM** row (Relief Visualization), drawn by a tile server or computed by its Python backend in numpy.
+
+Neither has a view to build the trend for, so both cut the map into **regions**: a tile belongs to its ancestor at zoom 10 (about 40 km at the equator; the tile itself at zoom 8 and 9, nothing below 8). The rivers are asked of OpenStreetMap for the region grown by a quarter on each side, the trend covers that grown box, and a region's trend is built once and kept. What differs from the map:
+
+- **Which river**: every river found (`remRiver=all`, the default there), one by its name (`named`, with `remRiverName`), or a drawn line (`drawn`, with the app's `remLine`). The map's **main** and **longest** pick one river per area, which a region would pick on its own: they read as `all`. With every river or a named one, the trend at a place is the level of the nearest river, which the grown boxes of two neighbouring regions both hold: they agree along their edge.
+- **The grid**: 1024 cells on the grown box (about 60 m a cell) unless `remGrid` sets it; the jump flood (`remInterp=jfa`) is the distance transform's labels.
+- **The display**: the centerline drawn over the REM, its contours, the detail and the Elevation range that follows the view are the map's; `remShow=elevation` draws the terrain over the fixed `remElevMin` to `remElevMax`.
+- The first tile of a region waits for the river search and the heights along the rivers: 2 to 12 s on the Allier at Moulins (QLever answered in 0.1 to 5 s); its neighbours then take tens of milliseconds. A region with no river is left empty; when the OpenStreetMap servers are busy the service answers 503 and the region is asked again on the next tile.
+
+The tile service and the Python backend give the same heights: on the Allier (Mapterhorn, a z13 tile) they differ by 7 mm at the median, 3.5 cm at the 95th percentile.
+
 ## The companion app and the Python package
 
 ![River-REM over a meandering floodplain — REM color-relief styling with the run controls sidebar](/screenshots/river-rem.jpg)
