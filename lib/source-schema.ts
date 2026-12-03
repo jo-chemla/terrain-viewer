@@ -200,6 +200,10 @@ export interface RasterSourceEntry extends SourceEntryBase {
   coordinates?: [[number, number], [number, number], [number, number], [number, number]]
   /** "image" / "image-local": what produced the corners. */
   georef?: { gcps: string; type: string; width: number; height: number }
+  /** The provider authorizes the app's own sites by domain (Stadia Maps):
+   *  the tiles answer 401 anywhere else (QGIS, the tile service, another
+   *  site), so neither offers it. */
+  domainLocked?: boolean
   /** Paired terrain id (see TerrainSourceEntry.linkedBasemapId). */
   linkedTerrainId?: string
   /** Registered by a timeline catalog pick, not by the user: listed on the

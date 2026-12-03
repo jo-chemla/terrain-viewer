@@ -17,9 +17,8 @@ import { GRID_LAYOUTS, sourceFieldName, viewFieldName, type GridLayoutId, type V
 import { cn } from "@/lib/utils"
 import { Tip } from "@/components/ui/tooltip"
 
-/** The address used when the field is empty: the tile service on this
- *  computer (the desktop app's or the QGIS plugin's). */
-export const DEFAULT_TILE_SERVICE = "http://localhost:3400"
+import { DEFAULT_TILE_SERVICE } from "@/lib/source-tile-urls"
+export { DEFAULT_TILE_SERVICE }
 
 type TestState = { status: "testing" } | { status: "ok"; detail: string } | { status: "error"; detail: string }
 

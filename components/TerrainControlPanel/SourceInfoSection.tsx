@@ -24,13 +24,15 @@ import { coverageInViewAtom, coverageGroupOfLeaf, overlapLabel, overlapStats, by
 import { coverageUseRequestAtom } from "@/lib/use-coverage-use-request"
 import { ExternalLink, ChevronDown, Maximize2, Info, ChevronsDownUp, ChevronsUpDown, Copy, Check } from "lucide-react"
 import { allmapsTileUrl } from "@/lib/tile-service-urls"
+import { ownTileUrl } from "@/lib/source-tile-urls"
 import { pushToast } from "@/components/ui/toast"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { coverageOverlaysAtom, coverageGroups, type EliLike } from "@/lib/coverage-overlays"
 import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEntries } from "./historical-catalog-tree"
 import { searchLibrary } from "@/lib/library-search"
-import { SourceMetadataDialog, useSourceInfoDialog } from "./source-metadata"
+import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
+import { builtinBasemap } from "@/lib/basemap-sources"
 import { coverageVisibleAtom, coverageOutlineOnlyAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom } from "@/lib/settings-atoms"
 import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -59,11 +61,14 @@ const TERRAIN_SERVING: Record<string, string> = {
 const hostOf = (u: string) => u.replace(/^[a-z]+:\/\/\/vsicurl\//i, "").replace(/^WMS:/i, "").replace(/^https?:\/\//, "").split(/[/?]/)[0]
 const PROVIDER_SHORT: Record<string, string> = { qms: "QMS", eli: "ELI", allmaps: "Allmaps" }
 
-/** A catalog row's Allmaps tile URL: a tick or hit whose basemap is a
- *  georeferenced IIIF map, or an Allmaps footprint ("allmaps:<map id>"). */
-function allmapsRowTileUrl(ref: string | undefined, overlay?: string): string | undefined {
+/** A catalog row's tile URL: a tick or hit whose basemap has a public
+ *  address (a georeferenced IIIF map through Allmaps' tile server, a Map
+ *  Warper or Wikimaps template, a WMS...), or an Allmaps footprint
+ *  ("allmaps:<map id>"). */
+function catalogRowTileUrl(ref: string | undefined, overlay?: string): string | undefined {
   const b = ref ? catalogBasemap(ref) : undefined
-  if (b?.type === "iiif" && /^https?:\/\//.test(b.url)) return allmapsTileUrl(b.url)
+  const own = b ? ownTileUrl(b, "raster").value : null
+  if (own) return own
   const m = overlay ? /^allmaps:([0-9a-f]{16})$/.exec(overlay) : null
   return m ? allmapsTileUrl(`https://annotations.allmaps.org/maps/${m[1]}`) : undefined
 }
@@ -81,7 +86,7 @@ const CopyTileUrlButton: React.FC<{ url: string }> = ({ url }) => {
     }
   }
   return (
-    <Tip content={copied ? "Copied" : <span className="break-all">Copy the tile URL (Allmaps' tile server): {url}</span>}>
+    <Tip content={copied ? "Copied" : <span className="break-all">Copy the tile URL: {url}</span>}>
       <button aria-label="Copy the tile URL" type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-foreground" onClick={copy}>
         {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
       </button>
@@ -118,10 +123,18 @@ const CustomTerrainInfo: React.FC<{ source: CustomTerrainSource }> = ({ source }
         <Row k="Dataset page" v={<a href={merged.infoUrl} target="_blank" rel="noopener noreferrer" className="underline inline-flex items-center gap-1">{hostOf(merged.infoUrl)} <ExternalLink className="h-3 w-3" /></a>} />
       )}
       {hasCitation(merged) && <Row k="Cite" v={<SourceCite citation={merged.citation} doi={merged.doi} label={false} className="inline-flex flex-wrap items-center justify-end gap-x-1.5 min-w-0" />} />}
+      <TileUrlGrid tileRef={{ kind: "terrain", source: merged }} />
       {merged.description && <p className="text-[11px] text-muted-foreground leading-snug pt-0.5">{merged.description}</p>}
     </div>
   )
 }
+
+/** A card's tile addresses: its own and the tile service's, copyable. */
+const TileUrlGrid: React.FC<{ tileRef: React.ComponentProps<typeof TileUrlRows>["tileRef"] }> = ({ tileRef }) => (
+  <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 text-xs pt-0.5">
+    <TileUrlRows tileRef={tileRef} />
+  </dl>
+)
 
 /** True for every basemap id whose real attribution is resolved dynamically
  *  (as opposed to a fixed string) — shared between the sidebar list below and
@@ -154,6 +167,10 @@ const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObjec
   const customBasemaps = useAtomValue(customBasemapSourcesAtom)
   const customBasemapById = (id: string): CustomBasemapSource | undefined => customBasemaps.find((b) => b.id === id)
   const info = useSourceInfoDialog()
+  // A built-in basemap or a dated source (Wayback, HLS, Google Earth
+  // historical, Planet, EOX, Bing, a national series, a STAC catalog): no
+  // record to edit, but its tile addresses at the view's date.
+  const [builtinInfo, setBuiltinInfo] = useState<{ id: string; dateMs: number } | null>(null)
   // Every active view (A-F), not just A/B — generalizes the old fixed pair
   // the same way TerrainViewer.tsx's own perViewResolved does. "overlay"
   // always compares exactly 2 views regardless of state.gridLayout's own
@@ -256,7 +273,7 @@ const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObjec
   // itself (still used as-is for the corner-attribution push above).
   const stripSourcePrefix = (text: string) => text.replace(/^(Esri|Google Earth) - /, "")
 
-  const row = (id: string, geAttribution: string, waybackAttribution: { srcDesc: string; niceDesc: string }, prefix: string) => {
+  const row = (id: string, geAttribution: string, waybackAttribution: { srcDesc: string; niceDesc: string }, prefix: string, dateMs: number) => {
     const custom = customBasemapById(id)
     // A provider prefix on the left: the index it came from (QMS, ELI,
     // Allmaps) or a library name's "FRA - IGN …" country code.
@@ -267,6 +284,7 @@ const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObjec
     const gsd = custom ? sourceGsd(custom, state.lat) : null
     // A built-in dated source (HLS) carries its citation in the registry.
     const cite = custom ?? findDatedImagery(id)
+    const builtinKnown = !custom && (!!findDatedImagery(id) || !!builtinBasemap(id))
     return (
       <div key={prefix || "single"} className="px-2 py-1.5 rounded bg-muted/50 text-xs space-y-0.5">
         <div className="flex items-start gap-2">
@@ -276,6 +294,12 @@ const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObjec
             <Tooltip>
               <TooltipTrigger render={<Button size="icon" variant="ghost" className="h-5 w-5 shrink-0 cursor-pointer -my-0.5" onClick={() => info.open(custom.id)}><Info className="h-3.5 w-3.5" /></Button>} />
               <TooltipContent><p>Every field this source carries</p></TooltipContent>
+            </Tooltip>
+          )}
+          {builtinKnown && (
+            <Tooltip>
+              <TooltipTrigger render={<Button size="icon" variant="ghost" className="h-5 w-5 shrink-0 cursor-pointer -my-0.5" aria-label={`${fullName}: tile URLs`} onClick={() => setBuiltinInfo({ id, dateMs })}><Info className="h-3.5 w-3.5" /></Button>} />
+              <TooltipContent><p>Its tile URL and the tile service's</p></TooltipContent>
             </Tooltip>
           )}
         </div>
@@ -318,13 +342,28 @@ const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObjec
     else grouped.push({ ids: [side], source, ge, wayback, text })
   }
   const infoSource = info.infoId ? customBasemapById(info.infoId) ?? null : null
+  const builtinRecord = (() => {
+    if (!builtinInfo) return null
+    const dated = findDatedImagery(builtinInfo.id)
+    const fixed = builtinBasemap(builtinInfo.id)
+    const e = dated ?? fixed
+    if (!e) return null
+    const date = dated && dated.granularity !== "current" && builtinInfo.dateMs ? new Date(builtinInfo.dateMs).toISOString().slice(0, 10) : undefined
+    return { id: e.id, name: e.name, description: e.description, ...(date ? { imageryDate: date } : {}), infoUrl: e.infoUrl, attribution: e.attribution, maxzoom: e.maxzoom, tileSize: e.tileSize, ...(e.bounds ? { bounds: e.bounds } : {}), ...(e.apiKey ? { apiKey: e.apiKey } : {}) }
+  })()
 
   return (
     <div className="space-y-1.5">
       <p className="text-xs text-muted-foreground">
         Esri/Wayback, Google Earth and Bing resolve live for the current view; every other source is fixed. The info button opens every field a source carries.
       </p>
-      {grouped.map((g) => row(g.source, g.ge, g.wayback, activeViews.length > 1 ? `${g.ids.join("/")}: ` : ""))}
+      {grouped.map((g) => row(g.source, g.ge, g.wayback, activeViews.length > 1 ? `${g.ids.join("/")}: ` : "", dateFor(g.ids[0])))}
+      <SourceMetadataDialog
+        source={builtinRecord}
+        onClose={() => setBuiltinInfo(null)}
+        tileRef={builtinInfo ? (findDatedImagery(builtinInfo.id) ? { kind: "dated", id: builtinInfo.id, dateMs: builtinInfo.dateMs } : { kind: "basemap", id: builtinInfo.id }) : undefined}
+        description="A built-in source: its tile URL and the tile service's equivalent."
+      />
       <SourceMetadataDialog source={infoSource} onClose={info.close} onFit={(s) => { const b = s.bounds; if (b) mapRef.current?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }) }} />
     </div>
   )
@@ -739,7 +778,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     const ref = h.ref ?? (h.use?.startsWith("catalog-basemap:") ? h.use.slice("catalog-basemap:".length) : undefined)
     const overlay = ref ? (asOverlay ? `catalog-overlay:${ref}` : (h.ref ? `catalog:${ref}` : `catalog-basemap:${ref}`)) : h.use
     push({ key: `search:${h.catalog}`, label, color: cfg?.color ?? (h.catalog === "qmsAll" ? "#0891b2" : h.catalog === "cat-allmaps" ? "#d946ef" : "#888") }, {
-      key: `${h.ref ?? h.use ?? h.label}`, label: h.label, detail: h.detail, url: h.url, tileUrl: allmapsRowTileUrl(ref), bounds: h.bounds, thumb: h.thumb ?? (h.ref ? catalogTick(h.ref)?.meta?.thumb : undefined),
+      key: `${h.ref ?? h.use ?? h.label}`, label: h.label, detail: h.detail, url: h.url, tileUrl: catalogRowTileUrl(ref), bounds: h.bounds, thumb: h.thumb ?? (h.ref ? catalogTick(h.ref)?.meta?.thumb : undefined),
       use: overlay ? () => { requestUse({ overlay, nonce: Date.now() }); if (h.bounds) fit(h.bounds) } : undefined,
       useLabel: overlay?.startsWith("catalog-overlay:") ? "Add as an overlay on the basemap" : "Use as the view's basemap",
       useOn: overlay && ref ? (side) => { requestUse({ overlay, nonce: Date.now(), side }); if (h.bounds) fit(h.bounds) } : undefined,
@@ -747,7 +786,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     })
   }
   for (const it of (search ? [] : centreOnly ? (inView?.items ?? []).filter((i) => i.stats.atCentre) : inView?.items ?? [])) {
-    push(coverageGroupOfLeaf(it.leaf), { key: `${it.leaf}|${it.label}|${it.detail}`, label: it.label, detail: it.detail, url: it.url, tileUrl: allmapsRowTileUrl(undefined, it.overlay), thumb: it.thumb, stats: it.stats, needsKey: it.needsKey,
+    push(coverageGroupOfLeaf(it.leaf), { key: `${it.leaf}|${it.label}|${it.detail}`, label: it.label, detail: it.detail, url: it.url, tileUrl: catalogRowTileUrl(undefined, it.overlay), thumb: it.thumb, stats: it.stats, needsKey: it.needsKey,
       use: it.overlay && it.useAs ? () => requestUse({ overlay: it.overlay!, nonce: Date.now() }) : undefined, useLabel: it.useAs ? `Use as ${it.useAs}` : undefined })
   }
   for (const { item, stats } of (search ? [] : catalogRows)) {
@@ -755,7 +794,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     const cfg = SOURCE_CONFIG[item.source]
     push({ key: `cat:${item.source}`, label: cfg?.label ?? item.source, color: cfg?.color ?? "#888" }, {
       key: item.ref, label: item.label, detail: [item.meta?.date, item.meta?.gsd ? `${item.meta.gsd < 1 ? `${Math.round(item.meta.gsd * 100)} cm` : `${+item.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · "),
-      url: item.meta?.url, tileUrl: allmapsRowTileUrl(item.ref), thumb: item.meta?.thumb, stats, use: () => requestPick({ ref: item.ref, nonce: Date.now() }), useLabel: picksKeep ? "Add as an overlay on the view" : "Put on the view as its basemap",
+      url: item.meta?.url, tileUrl: catalogRowTileUrl(item.ref), thumb: item.meta?.thumb, stats, use: () => requestPick({ ref: item.ref, nonce: Date.now() }), useLabel: picksKeep ? "Add as an overlay on the view" : "Put on the view as its basemap",
       useOn: (side) => requestPick({ ref: item.ref, nonce: Date.now(), side }),
       isOn: (side) => (picksKeep ? overlaysOn(side).includes(item.ref) : basemapOn(side) === item.ref),
     })
@@ -977,10 +1016,13 @@ export const SourceInfoSection: React.FC<{
               {subHeader("terrain", "Terrain")}
               <CollapsibleContent className="space-y-2">
                 {customTerrain && <CustomTerrainInfo source={customTerrain} />}
-                {builtinTerrain && hasCitation(builtinTerrain) && (
-                  <div className="px-2 py-1.5 rounded bg-muted/50 text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground/80">{builtinTerrain.name}</span>{" "}
-                    <SourceCite citation={builtinTerrain.citation} doi={builtinTerrain.doi} />
+                {builtinTerrain && (
+                  <div className="px-2 py-1.5 rounded bg-muted/50 text-xs text-muted-foreground space-y-1">
+                    <div>
+                      <span className="font-medium text-foreground/80">{builtinTerrain.name}</span>{" "}
+                      {hasCitation(builtinTerrain) && <SourceCite citation={builtinTerrain.citation} doi={builtinTerrain.doi} />}
+                    </div>
+                    <TileUrlGrid tileRef={{ kind: "terrain", source: builtinTerrain }} />
                   </div>
                 )}
                 {!sourceKind && (

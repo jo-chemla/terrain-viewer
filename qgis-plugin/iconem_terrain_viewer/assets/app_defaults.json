@@ -40,8 +40,8 @@
   "showLandmarks": false,
   "landmarksModels": true,
   "landmarksRoofs": true,
-  "landmarksFacades": false,
-  "landmarksTrees": false,
+  "landmarksFacades": true,
+  "landmarksTrees": true,
   "landmarksSeason": "sun",
   "landmarksTreeDensity": 0.6,
   "landmarksTheme": "day",
@@ -2135,7 +2135,8 @@
    "name": "Stadia Maps - Stamen Watercolor",
    "type": "tilejson",
    "url": "https://tiles.stadiamaps.com/styles/stamen_watercolor/rendered.json",
-   "description": "Stamen's hand-painted watercolor style, served by Stadia Maps as a rendered raster TileJSON"
+   "domainLocked": true,
+   "description": "Stamen's hand-painted watercolor style, served by Stadia Maps as a rendered raster TileJSON. Domain-locked: Stadia authorizes the app's own sites by domain, so the tiles answer 401 anywhere else (QGIS, the tile service, another site) unless you add your own Stadia key."
   },
   {
    "id": "waymarked-trails-hiking",
@@ -2146,12 +2147,17 @@
    "description": "Hiking route overlay from waymarkedtrails.org, meant to stack on top of another basemap"
   },
   {
-   "id": "openweathermap-radar",
-   "name": "OpenWeatherMap - Precipitation Radar",
+   "id": "nasa-gibs-imerg-precipitation-30min",
+   "name": "Global - NASA IMERG precipitation rate, latest 30 minutes (GIBS)",
    "type": "tms",
-   "url": "https://openweathermap.org/api/proxy/maps/2.0/radar/{z}/{x}/{y}?date=1783603800",
+   "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/default/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png",
    "role": "overlay",
-   "description": "CORS-open, no API key needed via this proxy endpoint \u2014 but the ?date= param is a fixed radar-frame timestamp captured at add-time, so this will show an increasingly stale frame; re-grab a fresh `date` value from openweathermap.org/weathermap periodically"
+   "maxzoom": 6,
+   "description": "Global precipitation rate from NASA's IMERG (GPM), the 30-minute average, served by GIBS as WMTS with the time left to its default: always the latest frame (about six hours behind real time), never a stale fixed date. Replaces the OpenWeatherMap radar proxy, gone in 2026 (404 at any date). CORS-open, no key. 10 km grid, so zoom 6 at most.",
+   "infoUrl": "https://gpm.nasa.gov/data/imerg",
+   "attribution": "NASA GIBS, IMERG (GPM)",
+   "licenseName": "NASA open data (no restrictions)",
+   "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
   },
   {
    "id": "esa-worldcover-2021-map-tms",
@@ -3614,27 +3620,6 @@
    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/at/deed.de"
   },
   {
-   "id": "aut-oo-dgm-hillshade",
-   "name": "AUT - Upper Austria DGM 0.5 m hillshade (DORIS ImageServer) - ArcGIS",
-   "type": "wms",
-   "url": "https://ags.doris.at/arcgis/rest/services/Rasterdaten/Gelaendemodell/ImageServer/exportImage?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&renderingRule=%7B%22rasterFunction%22%3A%22Hillshade%22%2C%22rasterFunctionArguments%22%3A%7B%22Azimuth%22%3A315%2C%22Altitude%22%3A45%2C%22ZFactor%22%3A1%7D%7D&f=image",
-   "role": "overlay",
-   "minzoom": 10,
-   "maxzoom": 18,
-   "bounds": [
-    12.738,
-    47.448,
-    15.013,
-    48.774
-   ],
-   "libraryGroup": "relief",
-   "description": "Hillshade computed on the fly (ArcGIS standard Hillshade raster function, azimuth 315, altitude 45) from the 0.5 m airborne-laser terrain model ImageServer of Land Ober\u00f6sterreich (DORIS). The service has no published hillshade template, so this relies on ad-hoc rendering rules staying allowed; responses take 2-3 s. Land O\u00d6 publishes its geodata as OGD under CC BY 4.0, but this ImageServer is not documented as an OGD endpoint.",
-   "infoUrl": "https://www.land-oberoesterreich.gv.at/261065.htm",
-   "attribution": "\u00a9 Land Ober\u00f6sterreich (DORIS)",
-   "licenseName": "CC BY 4.0 (Land O\u00d6 OGD; endpoint not formally documented)",
-   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
-  },
-  {
    "id": "deu-basemapde-hillshade",
    "name": "DEU - basemap.de Web Raster hillshade (BKG / AdV) - WMTS",
    "type": "tms",
@@ -4040,10 +4025,10 @@
    "id": "fra-ign-slopes-mountain",
    "name": "FRA - IGN slope map of mountain areas (Carte des pentes, G\u00e9oplateforme) - WMTS",
    "type": "tms",
-   "url": "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&LAYER=GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN&FORMAT=image/png&TILEMATRIXSET=PM_0_17",
+   "url": "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&STYLE=normal&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&LAYER=GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN&FORMAT=image/png&TILEMATRIXSET=PM_0_16",
    "role": "overlay",
    "minzoom": 6,
-   "maxzoom": 17,
+   "maxzoom": 16,
    "bounds": [
     -5.15,
     41.325,
@@ -4051,7 +4036,7 @@
     51.099
    ],
    "libraryGroup": "relief",
-   "description": "IGN slope-class map (Carte des pentes) for mountain areas: zones with slopes above 30, 35, 40 and 45 degrees, from the RGE ALTI terrain model at 5 m, served as WMTS (PM_0_17). Coloured slope classes on a transparent background, drawn only where slopes are steep (mostly the Alps, Pyrenees, Massif Central and Corsica); flat ground stays transparent. Useful for reading terraces and slope features in upland archaeology; it is not a hillshade. Licence Ouverte 2.0 (Etalab).",
+   "description": "IGN slope-class map (Carte des pentes) for mountain areas: zones with slopes above 30, 35, 40 and 45 degrees, from the RGE ALTI terrain model at 5 m, served as WMTS (matrix set PM_0_16, zooms 0 to 16; PM_0_17 was retired by the G\u00e9oplateforme in 2026). Coloured slope classes on a transparent background, drawn only where slopes are steep (mostly the Alps, Pyrenees, Massif Central and Corsica); flat ground stays transparent. Useful for reading terraces and slope features in upland archaeology; it is not a hillshade. Licence Ouverte 2.0 (Etalab).",
    "infoUrl": "https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_RGE-ALTI",
    "attribution": "IGN",
    "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",

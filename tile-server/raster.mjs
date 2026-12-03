@@ -84,6 +84,7 @@ export function whyNotRetile(s, keys = {}) {
   if (s.type === "image" || s.type === "image-local" || s.type === "cog-local") return "a picture placed by its corners or a local file is drawn by the app alone"
   if (/\{API_KEY\}|\{key\}|\$\{/.test(url) && !keys.apiKey) return "this source needs an API key in its address"
   if (s.apiKey && !keys[s.apiKey]) return `this source needs ${s.apiKey}`
+  if (s.domainLocked) return "the provider authorizes the app's own sites by domain (401 from here)"
   const type = typeOf(s)
   if (type === "pcmosaic") return parsePcMosaic(url) ? null : "a Planetary Computer mosaic is pcmosaic://<collection>/{z}/{x}/{y}?from=YYYY-MM-DD&to=YYYY-MM-DD"
   if (type === "stacday") return parseStacDay(url) ? null : "a STAC day is stacday://<catalog>/{z}/{x}/{y}?date=YYYY-MM-DD"

@@ -59,12 +59,13 @@ check(_ii["how"] == "Allmaps tile server" and "allmaps.xyz" in _ii["uri"], "a II
 _wm = rl.plan({"id": "g", "name": "G", "type": "wmts", "url": "https://m.test/wmts?SERVICE=WMTS&REQUEST=GetTile&LAYER=L&TILEMATRIXSET=LAMB93&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}"})
 check(_wm["provider"] == "gdal" and _wm["uri"].startswith("WMTS:https://m.test/wmts?SERVICE=WMTS&REQUEST=GetCapabilities,layer=L,tilematrixset=LAMB93"),
       "a WMTS in another matrix set: GDAL's WMTS driver on its capabilities")
-_tj = rl.plan(_rentries[next(i for i, e in _rentries.items() if e.get("type") == "tilejson")], None,
+_tj = rl.plan({"id": "j", "name": "J", "type": "tilejson", "url": "https://tj.test/tiles.json"}, None,
               lambda u: b'{"tiles": ["https://tj.test/{z}/{x}/{y}.png"], "maxzoom": 16}')
 check(_tj["how"] == "XYZ (TileJSON)" and "tj.test" in _tj["uri"] and "zmax=16" in _tj["uri"], "a TileJSON: XYZ of the tiles it names")
 check("why" in rl.plan({"id": "h", "name": "H", "type": "image", "url": "https://x/a.png"}) and
       "why" in rl.plan({"id": "i", "name": "I", "type": "tms", "url": "https://x/{z}/{x}/{y}.png?key={API_KEY}"}),
       "a picture placed by its corners, a keyed source: refused, said why")
+check("why" in rl.plan(_rentries["stadia-stamen-watercolor"]), "a domain-locked source (Stadia: 401 off the app's sites): refused, said why")
 # The panel: the select lists them; Add puts a layer in the group (an XYZ
 # layer is valid without a request).
 check(dock.raster_pick.count() >= len(_rentries), "the panel's Raster library select lists every entry")

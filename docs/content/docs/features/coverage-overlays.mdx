@@ -16,10 +16,20 @@ description: "See on the map where each elevation or imagery source has data bef
 - the dataset's name, provider and **licence**, with attribution text ready to copy;
 - its **resolution** — a declared native grid where the dataset states one, otherwise the ground size of one pixel at its maximum zoom *at the current latitude* (`z19 ≈ 30 cm/px`), which is the only honest figure a tile service can give;
 - the **endpoint** actually being requested, and a link to the dataset's own page;
+- its **Tile URL** and its **Tile service** equivalent, each with a copy button (see below);
 - for COGs, links to open the same file in an external viewer (source.coop, GeoLibre);
 - and the coverage picker described below.
 
 Source info has two folds, **Basemap** above and **Terrain** below. Each basemap row shows its provider prefix, its type and its resolution, with an info button that opens the full metadata dialog. The terrain fold's **Show data provenance at map center** lists the datasets covering the tile at the centre of the view; it waits until zoom 5, since a coarser tile spans half a continent.
+
+### Tile URLs
+
+Every source's info (a basemap or overlay's dialog, the terrain card, a vector overlay's settings popover, and the info button of a built-in basemap or dated source in the Basemap fold) has two rows:
+
+- **Tile URL**: the source's own address, for QGIS, GDAL or any XYZ viewer: the XYZ template (`{-y}` for TMS rows, `{quadkey}` for Bing), the WMS GetMap or ArcGIS export with `{bbox-epsg-3857}`, the WMTS, the COG or VRT address (open it as `/vsicurl/<address>`), the PMTiles archive, a georeferenced IIIF map through Allmaps' tile server. A keyed source shows its template with the key left as a placeholder (`{API_KEY}`, `{PLANET_API_KEY}`).
+- **Tile service**: the same imagery from the [tile service](/dev/tile-service) at the address set in Settings → Tile service: `/raster-tiles/{id}/{z}/{x}/{y}.png` for a Library raster, `/raster-tiles/custom/...?url=...&type=...` for your own, `/raster-tiles/{wayback|hls|eox-s2|bing|stac-oam|cat-nat-...}/{z}/{x}/{y}.png?imageryDate=YYYY-MM-DD` for dated imagery at the view's date, `/basemap-tiles/ge-historical/...` for Google Earth historical, `/basemap-tiles/{id}/...` for a built-in basemap, `/terrain-tiles/{id}/{z}/{x}/{y}.png?modes=elevation&encoding=terrarium` for a terrain.
+
+Where there is no address the row says why instead: a file on this computer, Planet's key (the service holds none), Google Earth historical's own quadtree packets, a STAC day's items mosaicked by the app, Cesium ion's signed session, or one of the app's own schemes (`gem15://`, `openbuildings://`, `diff://`...). Vector overlays are not served by the tile service. Rows of the historical catalogs' search results (Allmaps, Map Warper, Wikimaps...) copy the map's tile URL from a small icon.
 
 Sources that arrived from a catalog keep their provenance: an [Editor Layer Index](/features/catalog-search#basemap-catalog-search) layer carries its index entry and licence, a STAC item carries its collection.
 
