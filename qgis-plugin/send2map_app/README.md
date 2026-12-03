@@ -53,7 +53,7 @@ out elsewhere.
 |---|---|---|
 | `terrain-viewer` | Terrain Viewer | plugin |
 | `iconem-historical` | Iconem Historical Satellite (Terrain Viewer's historical mode) | plugin |
-| `iconem-river-rem` | Iconem River-REM | web app |
+| `heritage-map` | Heritage Map (Iconem's TerriaMap) | web app |
 | `iconem-search-eo` | Iconem Search-EO | web app |
 | `esri-wayback` | ESRI Wayback Machine | web app |
 | `google-maps-3d` | Google Maps 3D | web app |
@@ -62,6 +62,7 @@ out elsewhere.
 | `bing-maps-3d` | Bing Maps 3D | web app |
 | `shademap` | ShadeMap (sun and shadows) | web app |
 | `lidarlens` | LiDAR Lens (Britain and Ireland) | web app |
+| `openstreetmap` | OpenStreetMap | web app |
 | `bbbike-mapcompare` | BBBike MapCompare | web app |
 | `maxar` | Maxar (pro.maxar.com) | plugin |
 | `google-earth-pro` | Google Earth Pro (desktop), through a KML file | plugin |

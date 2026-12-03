@@ -23,6 +23,7 @@ on the desktop).
 Pure Python, no QGIS import, so the test runs without QGIS."""
 import math
 import time
+from urllib.parse import quote
 from decimal import ROUND_HALF_UP, Decimal
 
 
@@ -115,6 +116,32 @@ def _terrain_viewer(host):
     return build
 
 
+def terria_rectangle(c):
+    """terriaRectangle of open-in-links.tsx: the view as a rectangle in
+    degrees, the canvas's bounds when they are a plain rectangle, else the
+    extent of a 1024 x 768 map at this center and zoom."""
+    def r5(v):
+        return js_round(v * 1e5) / 1e5
+    lng_span = (360 * 1024) / (512 * 2 ** c.zoom)
+    b = c.bounds
+    ok = (b and b["west"] >= -180 and b["east"] <= 180 and b["west"] < b["east"] and b["south"] < b["north"]
+          and b["east"] - b["west"] <= lng_span * 3)
+    if not ok:
+        half_lng = min(180, lng_span / 2)
+        half_lat = min(85, (lng_span * 0.75 * math.cos((c.lat * math.pi) / 180)) / 2)
+        b = {"west": c.lng - half_lng, "east": c.lng + half_lng, "south": c.lat - half_lat, "north": c.lat + half_lat}
+    return [("west", r5(max(-180, b["west"]))), ("south", r5(max(-85, b["south"]))),
+            ("east", r5(min(180, b["east"]))), ("north", r5(min(85, b["north"])))]
+
+
+def _heritage_map(c):
+    # Terria has no lat/lng/zoom parameter: the view goes in through #start=,
+    # a URL-encoded init JSON (JSON.stringify + encodeURIComponent in the app).
+    camera = ",".join(f'"{k}":{js_str(v)}' for k, v in terria_rectangle(c))
+    start = '{"version":"8.0.0","initSources":[{"initialCamera":{' + camera + "}}]}"
+    return "https://terria-catalog.prod.heritagewatch.ai/#start=" + quote(start, safe="-_.!~*'()")
+
+
 def google_earth_kml(c):
     """A placemark Google Earth Pro flies to, the original send2google_earth
     behaviour."""
@@ -150,8 +177,7 @@ DESTINATIONS = [
     Destination("iconem-historical", "Iconem Historical Satellite", _terrain_viewer("historical-satellite.iconem.com"),
                 icon="icon-calendar_22.png", plugin_only=True),
     # The web app's list (open-in-links.tsx), in its order.
-    Destination("iconem-river-rem", "Iconem River-REM",
-                lambda c: f"https://rem.prod.heritagewatch.ai/?lng={js_str(c.lng)}&lat={js_str(c.lat)}&zoom={js_str(c.zoom)}"),
+    Destination("heritage-map", "Heritage Map", _heritage_map),
     Destination("iconem-search-eo", "Iconem Search-EO",
                 lambda c: f"https://search-eo-imagery.iconem.com/#{js_round(c.zoom)}/{js_str(c.lat)}/{js_str(c.lng)}",
                 icon="icon-search-eo_22.png"),
@@ -170,6 +196,8 @@ DESTINATIONS = [
     Destination("bing-maps-3d", "Bing Maps 3D", _bing, icon=THEME_3D),
     Destination("shademap", "ShadeMap (sun and shadows)",
                 lambda c: f"https://shademap.app/@{to_fixed(c.lat, 5)},{to_fixed(c.lng, 5)},{to_fixed(c.zoom, 2)}z,{c.now_ms}t,{to_fixed(c.bearing, 1)}b,{to_fixed(c.pitch, 1)}p,0m"),
+    Destination("openstreetmap", "OpenStreetMap",
+                lambda c: f"https://www.openstreetmap.org/#map={max(0, min(19, js_round(c.zoom + 1)))}/{to_fixed(c.lat, 5)}/{to_fixed(c.lng, 5)}"),
     Destination("bbbike-mapcompare", "BBBike MapCompare",
                 lambda c: f"https://mc.bbbike.org/mc/?lon={js_str(c.lng)}&lat={js_str(c.lat)}&zoom={js_round(c.zoom)}&num=4&mt0=mapnik-german&mt1=cyclemap&mt2=bing-hybrid"),
     Destination("lidarlens", "LiDAR Lens (Britain and Ireland)",
