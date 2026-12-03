@@ -29,7 +29,7 @@ const SEASONS = {
   winter: "Winter",
 } as const
 const THEMES = { day: "Day", dawn: "Dawn", dusk: "Dusk", night: "Night" } as const
-const ROOF_STYLES = { real: "Real roof shapes", flat: "Flat" } as const
+const ROOF_STYLES = { real: "Real roof shapes", inferred: "Real + inferred (guessed)", flat: "Flat" } as const
 
 /** A 3D buildings layer drawn under the Landmarks roofs, with the way to turn it off. */
 type OtherBuildings = { key: string; name: string; off?: () => void }
@@ -117,7 +117,7 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
               <div className="flex items-center gap-2 min-w-0">
                 <Label className="text-sm shrink-0">Roofs</Label>
                 <Select value={state.landmarksRoofStyle} items={ROOF_STYLES} onValueChange={(v) => v && setState({ landmarksRoofStyle: v })}>
-                  <Tip content="Real: the roof shape (gabled, hipped, mansard, dome, onion …) and roof color Overture has from OpenStreetMap's roof:shape. Few buildings have one: in Paris, 4 % of OpenStreetMap's buildings and 40 % of its building parts; the others stay flat. Flat: every building flat-topped.">
+                  <Tip content="Real: the roof shape (gabled, hipped, mansard, dome, onion …) and roof color Overture has from OpenStreetMap's roof:shape. Few buildings have one: in Paris, 4 % of OpenStreetMap's buildings and 40 % of its building parts; the others stay flat. Real + inferred: the same, and a guessed shape on the others (houses and churches gabled, blocks of 4 to 9 floors mansard, lower buildings hipped, towers, industry and large footprints flat): not data, a guess. Flat: every building flat-topped.">
                     <SelectTrigger id="landmarks-roof-style" className="h-7 flex-1 min-w-0 text-xs cursor-pointer"><SelectValue /></SelectTrigger>
                   </Tip>
                   <SelectContent>
@@ -125,21 +125,24 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
                   </SelectContent>
                 </Select>
               </div>
+              {state.landmarksRoofStyle === "inferred" && (
+                <p className="text-[11px] text-muted-foreground break-words">Inferred roofs are guessed from each building's class, floors and footprint, not mapped: right for a Paris block or a house, wrong often enough elsewhere.</p>
+              )}
               <Row id="landmarks-facades" label="Facade colors" checked={state.landmarksFacades} onChange={(v) => setState({ landmarksFacades: v })}
                 tip="Paint the walls in Overture's facade color or material, toned down." />
               <BuildingDefaultHeightSlider sliderId="landmarks-default-height" />
             </div>
           )}
           <Row id="landmarks-trees" label="Trees" checked={state.landmarksTrees} onChange={(v) => setState({ landmarksTrees: v })}
-            tip="Trees mapped in OpenStreetMap, plus trees scattered in parks and woods, from Protomaps tiles. From zoom 16. Needs a Protomaps API key." />
+            tip="Trees mapped in OpenStreetMap, plus trees scattered in parks and woods. From Protomaps tiles with a Protomaps API key, else from Overture's base theme (keyless, the same mapped trees; heavier tiles in dense cities)." />
           {state.landmarksTrees && (
             <div className="space-y-2 pl-1">
               {!protomapsKey && (
                 <div className="space-y-1">
-                  <Label htmlFor="landmarks-protomaps-key" className="text-xs">Protomaps API key</Label>
+                  <Label htmlFor="landmarks-protomaps-key" className="text-xs">Protomaps API key (optional)</Label>
                   <PasswordInput id="landmarks-protomaps-key" value={protomapsKey} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setProtomapsKey(e.target.value)} className="h-8 text-xs cursor-text" />
                   <p className="text-[11px] text-muted-foreground break-words">
-                    The trees read Protomaps tiles. A free key is at{" "}
+                    Without a key the trees come from Overture's tiles (keyless, heavier: about 4 MB a tile in central Paris). With one, from Protomaps' lighter tiles. A free key is at{" "}
                     <a href="https://protomaps.com/account" target="_blank" rel="noopener noreferrer" className="underline">protomaps.com/account</a>; it stays in this browser (also in Settings, API keys).
                   </p>
                 </div>

@@ -605,11 +605,12 @@
       "items": null,
       "enum": [
         "real",
+        "inferred",
         "flat"
       ],
       "default": "real",
       "defaultSource": "\"real\"",
-      "note": "Roofs of the buildings: real shapes and colors where Overture has them, or flat"
+      "note": "Roofs of the buildings: real shapes and colors where Overture has them, the same plus a guessed shape on untagged buildings (inferred), or flat"
     },
     {
       "key": "landmarksFacades",
@@ -629,7 +630,7 @@
       "enum": null,
       "default": true,
       "defaultSource": "true",
-      "note": "Trees from Protomaps tiles (needs a Protomaps key)"
+      "note": "Trees from Protomaps tiles with a Protomaps key, else from Overture's base theme (keyless)"
     },
     {
       "key": "landmarksSeason",
