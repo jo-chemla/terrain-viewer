@@ -1,4 +1,4 @@
-# Changelog — River REM in QGIS, Imagery Mosaics, 100 Rivers after Dan Coe
+# Changelog — River REM in QGIS, Old Maps Gallery, 100 Rivers after Dan Coe
 
 <!-- released: 2026-12-03T18:00 -->
 
@@ -7,7 +7,9 @@
 - **[River REM in QGIS and the tile service](/docs/features/river-rem)**: the relative elevation model computed outside the browser, by the tile service and the QGIS plugin's Python backend.
 - **[Imagery mosaics in the tile service](/docs/dev/tile-service)**: Planetary Computer Sentinel-2 and Landsat by date, and STAC catalog days (Maxar, OpenAerialMap, NOAA) as XYZ tiles.
 - **[REMs after Dan Coe](/docs/features/rems-after-dan-coe)**: 100 of his rivers, turned like his pictures.
-- **[Coverage gallery](/docs/features/coverage-overlays)**: the maps under the cursor in a list or a grid, enlarged, filtered and ordered, with a preview that steps through them.
+- **[Old maps and coverage gallery](/docs/features/coverage-overlays)**: the maps and sources under the cursor in a list or a grid, enlarged, filtered and ordered (old maps by date, terrain by resolution), with a lightbox that steps through them and loads one as an overlay.
+- **[Landmarks](/docs/features/vector-overlays#landmarks-3d-models-roofs-and-trees)**: [Open Landmarks](https://open-landmarks.benmaps.fr/) models of famous buildings, Overture's roof shapes (stated, or inferred for the rest), and trees from Protomaps or, without a key, Overture.
+- **[River REM toggle](/docs/features/river-rem)**: River REM is a visualization mode under Hillshade, on and off like the others, in the app and as its own section in QGIS.
 - **[Tile URLs everywhere](/docs/features/coverage-overlays)**: every source's info gives its own tile address and the tile service's.
 
 #### Details
@@ -16,6 +18,8 @@
 
 - **0.12.11** on `qgis-plugins-2026-12-03` with the tile service on `tile-service-2026-12-03`: a River REM row (Relief Visualization), served by the tile service's `modes=rem` or computed by the Python backend (`live/rem.py`; regions of a zoom-10 tile, rivers asked once per region, trend kept); Raster library: WMS GetMap sent to each entry's own host (Sweden), ArcGIS ImageServers through GDAL's AGS driver with their rendering rule (Queensland and every hillshade or slope service), `test_rasters_live.py` drawing each entry where it has data (135 of 146 draw on 4.2, the rest down at the source). 560 headless checks pass on QGIS 4.2.
 - **0.12.12** on `qgis-plugins-2026-12-03b` with the tile service on `tile-service-2026-12-03b`: River REM picks its river (main by default, longest, named, all) once per zoom-8 cell, shared by every tile; an unnamed stretch continuing a named river takes its name; the map no longer jumps to the whole world when Historical sources are switched (the zoom-to-first-layer setup came back too early); Stadia's domain-locked entry refused with its reason.
+- **0.12.13** on `qgis-plugins-2026-12-03c` with the tile service on `tile-service-2026-12-03c`: River REM is a collapsible section of its own, right under Hillshade (its layers stay in the Relief Visualization group); links with a removed Library id open its replacement.
+- Tile service `tile-service-2026-12-03c`: removed Library ids answered by their replacement (`openweathermap-radar` → NASA IMERG, `aut-oo-dgm-hillshade` → basemap.at Gelände).
 - Tile service `tile-service-2026-12-03b`: River REM's river picked once per zoom-8 cell in the main thread and sent to the workers, `remRiver=main` by default; Library fixes (IGN slopes on `PM_0_16`, NASA GIBS precipitation instead of the OpenWeatherMap radar, Upper Austria removed, `domainLocked`).
 - Tile service `tile-service-2026-12-03`: `modes=rem` (color and Float32 values, the app's River REM code bundled, OpenStreetMap queries shared across workers); Planetary Computer mosaics (`cat-nat-mspc-s2` by month, `cat-nat-mspc-landsat` by quarter) and STAC days (`stac-maxar`, `stac-oam`, `stac-vantor`, `stac-noaa`, `stac-pc-s2`) at `imageryDate` in `/raster-tiles` and `/imagery-dates`.
 
@@ -29,6 +33,11 @@
 - Dev: each worktree gets its own ports (`scripts/dev-ports.mjs`); lint warnings 399 to 245.
 - 2D links keep their `bearing` (map creation turned every 2D view north); switching from 3D to 2D still turns north.
 - REMs after Dan Coe: 100 rivers, 31 turned like his pictures, the rivers left out listed.
+- Coverage under the cursor: opens enlarged and in a grid when most results are old maps; old maps ordered by date (undated last), terrain by finest resolution; "Load as overlay" (or basemap) in the lightbox closes it and the gallery; Map Warper maps found when the view is smaller than the plan (the query box is at least 0.5° × 0.35°, three pages read: Venice 1729 by Ughi); Map Warper previews from the unwarped scan at 1600 px (sharp also when the warped image is gone, as Venice 1500); OSM imagery index (ELI) layers get a thumbnail from one of their own tiles.
+- Landmarks: roofs Real, Real + inferred (guessed: houses and churches gabled, 4 to 9 floors mansard, lower hipped; towers, industry and large footprints flat) or Flat, Overture tiles rewritten in a worker; trees from Overture's base theme without a Protomaps key.
+- River REM: a River REM row under Hillshade (`showRiverRem`, on in REM mode, usable in terrain mode); River centerline in REM Symbology with "Hide once the REM is drawn" (`remLineAuto`, on). Shadow and Phong light tiles throttled at 50 ms (the first change at once, then one light per 50 ms while dragging).
+- Removed Library ids in links and bookmarks open their replacement, with a notice (`lib/library-id-aliases.json`). Lint warnings 251 to 24; found on the way: ELI layers in Source info had no info link, a failed video export resize hid its error and left the map locked, a picture overlay without corners was drawn as a tile source.
+- Docs: the tile service can be seen as the app's engine, or simply the Terrain Viewer server.
 - Fixes found by lint: raster phong and matcap followed their sliders one change late; a source added right after turning split on or off went to the wrong views; "Allmaps tiles" alone did not save. Lint warnings 703 to 398; `pnpm lint --quiet` in the deploy; `wkx` removed.
 
 # Changelog — Landmarks, Raster Tiles from Any Source, REMs after Dan Coe
