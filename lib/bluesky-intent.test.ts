@@ -3,7 +3,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { BLUESKY_MAX_GRAPHEMES, blueskyComposeText, blueskyIntentUrl } from "./bluesky-intent.ts"
 
-const count = (s: string) => Array.from(new (Intl as any).Segmenter(undefined, { granularity: "grapheme" }).segment(s)).length
+const count = (s: string) => Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)).length
 const LINK = "https://terrain-viewer.iconem.com/?view=at/did:plc:abcdefghijklmnopqrstuvwx/3m7abcdefgh2k"
 
 test("title, newline, link when it fits", () => {

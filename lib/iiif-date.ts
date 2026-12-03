@@ -87,20 +87,29 @@ const DATE_LABEL = /\bdate\b|\bdates\b|\bdatum\b|\bdatering\b|\bdata\b|année|an
 const NOT_MAP_DATE = /online|en ligne|digiti|numéris|numeris|scan|added|upload|modif|creat|catalog|record|accession|harvest|issued|licen|rights|access|available|indexed|update|metadata|source|place|location|lieu|ort\b|author|auteur|publisher|éditeur|editeur|uitgever|verlag|note|title|titre/i
 
 interface Row { label: string; value: string }
+/** What is read of a IIIF Presentation 2 or 3 manifest (untrusted JSON:
+ *  language maps and strings both pass through iiifText). */
+export interface IiifManifestLike {
+  label?: unknown
+  navDate?: unknown
+  metadata?: unknown
+  sequences?: { canvases?: { metadata?: unknown }[] }[]
+  items?: unknown
+}
 function rowsOf(list: unknown): Row[] {
   if (!Array.isArray(list)) return []
-  return list.map((r: any) => ({ label: iiifText(r?.label), value: iiifText(r?.value) })).filter((r) => r.label && r.value)
+  return list.map((r: { label?: unknown; value?: unknown } | null) => ({ label: iiifText(r?.label), value: iiifText(r?.value) })).filter((r) => r.label && r.value)
 }
 /** The metadata rows of a manifest and of its first canvas (IIIF 2 and 3). */
-export function iiifMetadataRows(m: any): Row[] {
+export function iiifMetadataRows(m: IiifManifestLike | null | undefined): Row[] {
   if (!m || typeof m !== "object") return []
-  const canvas = m.sequences?.[0]?.canvases?.[0] ?? (Array.isArray(m.items) ? m.items[0] : undefined)
+  const canvas: { metadata?: unknown } | undefined = m.sequences?.[0]?.canvases?.[0] ?? (Array.isArray(m.items) ? m.items[0] : undefined)
   return [...rowsOf(m.metadata), ...rowsOf(canvas?.metadata)]
 }
 
 /** The map's date from its manifest: navDate, else the earliest year of its
  *  dated metadata rows (manifest, then first canvas); null when it names none. */
-export function iiifManifestDate(m: any): ItemDate | null {
+export function iiifManifestDate(m: IiifManifestLike | null | undefined): ItemDate | null {
   if (!m || typeof m !== "object") return null
   let best: ItemDate | null = null
   const consider = (text: string, source: string) => {
@@ -120,7 +129,7 @@ export function iiifManifestDate(m: any): ItemDate | null {
 
 /** The manifest's title (IIIF 2 or 3 label), for maps whose Allmaps record
  *  carries none (David Rumsey's). */
-export function iiifManifestTitle(m: any): string | undefined {
+export function iiifManifestTitle(m: IiifManifestLike | null | undefined): string | undefined {
   const t = iiifText(m?.label).split(" | ")[0]
   return t || undefined
 }

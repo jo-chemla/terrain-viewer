@@ -15,6 +15,7 @@ import Map, {
 import { TerrainControlPanel, isSidebarOpenAtom } from "./TerrainControlPanel/TerrainControlPanel"
 import { ToastHost, pushToast } from "@/components/ui/toast"
 import { setAliasNoticeHandler } from "@/lib/library-id-aliases"
+import { stateField } from "@/lib/app-state"
 import { ensureTitilerReachable, needsTitiler, TITILER_CACHE_KEY } from "@/lib/titiler-health"
 
 import GeocoderControl from "./MapControls/GeocoderControl"
@@ -1368,8 +1369,8 @@ export function TerrainViewer() {
       return rest as Partial<typeof queryState>
     }
     return typeof updates === "function"
-      ? setQueryState((prev) => takeBetas(updates({ ...prev, ...betaRef.current })) as any, options)
-      : setQueryState(takeBetas(updates) as any, options)
+      ? setQueryState((prev) => takeBetas(updates({ ...prev, ...betaRef.current })), options)
+      : setQueryState(takeBetas(updates), options)
   }, [setQueryState, setTellsBeta, setGeorefBeta])
   // colorizeMapBorders <-> colorizeMapBordersAtom (an in-memory atom seeded
   // from the URL, no localStorage): the URL field is the only state, the atom
@@ -1588,7 +1589,7 @@ export function TerrainViewer() {
   // Rumsey sheet, a Map Warper map on another machine's list): rebuilt from
   // its id, once, so the shared view shows it.
   const resolvedCatalogIds = useRef(new Set<string>())
-  const linkedSourceIds = [state.basemapSource, ...VIEW_IDS.map((s) => (state as any)[`basemapSource${s}`]), ...(state.overlayBasemapIds ?? []), ...VIEW_IDS.filter((s) => s !== "A").flatMap((s) => ((state as any)[`overlayBasemapIds${s}`] as string[] | undefined) ?? [])].filter((x): x is string => typeof x === "string" && /^custom-basemap-(cat-|allmaps-)/.test(x))
+  const linkedSourceIds = [state.basemapSource, ...VIEW_IDS.map((s) => stateField(state, `basemapSource${s}`)), ...(state.overlayBasemapIds ?? []), ...VIEW_IDS.filter((s) => s !== "A").flatMap((s) => stateField<string[]>(state, `overlayBasemapIds${s}`) ?? [])].filter((x): x is string => typeof x === "string" && /^custom-basemap-(cat-|allmaps-)/.test(x))
   const linkedSourceKey = linkedSourceIds.join(",")
   useEffect(() => {
     for (const id of linkedSourceIds) {
@@ -2419,7 +2420,7 @@ export function TerrainViewer() {
       const pool = key === "sourceA" ? projectConfig.customTerrainSources : projectConfig.customBasemapSources
       const source = pool?.find((s) => s.id === sourceId)
       if (source?.type === "cog") {
-        getCogMetadata(source.url).then((metadata: any) => {
+        getCogMetadata(source.url).then((metadata) => {
           const bbox = metadata.bbox
           if (bbox && mapRefs.A.current) {
             const [west, south, east, north] = bbox
@@ -2650,8 +2651,8 @@ export function TerrainViewer() {
         // A titiler-pinned file is not in Web Mercator: ask titiler for the
         // WGS84 footprint instead of the in-browser reader.
         const bounds: Promise<number[] | undefined> = cogViaTitiler
-          ? fetch(`${titilerEndpoint}/cog/info.geojson?${TITILER_CACHE_KEY}&url=${encodeURIComponent(viewA)}`).then((r) => r.json()).then((g: any) => g?.bbox ?? g?.properties?.bounds)
-          : getCogMetadata(viewA).then((metadata: any) => metadata?.bbox)
+          ? fetch(`${titilerEndpoint}/cog/info.geojson?${TITILER_CACHE_KEY}&url=${encodeURIComponent(viewA)}`).then((r) => r.json()).then((g: { bbox?: number[]; properties?: { bounds?: number[] } } | null) => g?.bbox ?? g?.properties?.bounds)
+          : getCogMetadata(viewA).then((metadata) => metadata?.bbox)
         bounds.then((bbox) => {
           if (!bbox) return
           const [west, south, east, north] = bbox
@@ -2969,7 +2970,7 @@ export function TerrainViewer() {
     if (state.splitStyle !== "off" || was === "off" || state.vizSync !== false || !state.vizViews) return
     const mask = parseVizViews(state.vizViews)
     const patch: Record<string, boolean> = {}
-    for (const key of Object.keys(mask)) if ((state as any)[key] === true && !viewDrawsMode(mask, key, "A")) patch[key] = false
+    for (const key of Object.keys(mask)) if (stateField(state, key) === true && !viewDrawsMode(mask, key, "A")) patch[key] = false
     if (Object.keys(patch).length) setState(patch)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.splitStyle])
@@ -4490,7 +4491,7 @@ export function TerrainViewer() {
               the mapRef prop itself is currently dead code inside
               BackgroundLayer (getBeforeId defined but unused). */}
           {state.backgroundLayerActive && vm("backgroundLayerActive") && !isHistoricalMode && (
-            <BackgroundLayer theme={theme as any} mapRef={mapRefs[side] as any} />
+            <BackgroundLayer theme={theme} mapRef={mapRefs[side]} />
           )}
           {/* Historical mode forces the basemap viz-layer opacity to 100% —
               the imagery IS the content there, and a leftover sub-100%
@@ -4548,7 +4549,7 @@ export function TerrainViewer() {
           />
           {isPrimary && <TellsUnfilteredLoaderLayer enabled={state.tellsBeta && tellsEverActivated} />}
           <TellsInspectPopup
-            mapRef={mapRefs[side] as any}
+            mapRef={mapRefs[side]}
             active={!!(mapLoaded[side] && state.tellsBeta)}
           />
           <MatcapRasterLayer
@@ -5381,7 +5382,7 @@ export function TerrainViewer() {
           )
         )}
       </div>
-      <LightControlOverlay state={state} setState={setState} mapRef={mapRefs.A as any} />
+      <LightControlOverlay state={state} setState={setState} mapRef={mapRefs.A} />
       {/* The edges composite's two filters (grid-layouts' edgeFilterPrimitives):
           the whole picture for B, and for A the edges right of the wipe
           only, merged over the untouched picture, so A alone keeps its
@@ -5481,7 +5482,7 @@ export function TerrainViewer() {
           />
         </div>
       )}
-      <HistoricalTimelinePanel state={state} setState={setState} mapRef={mapRefs.A as any} viewMapRefs={mapRefs as any} />
+      <HistoricalTimelinePanel state={state} setState={setState} mapRef={mapRefs.A} viewMapRefs={mapRefs} />
       {historicalTimelineActive && state.historicalTimelineCollapsed && (
         <HistoricalTimelineToggle onExpand={() => setState({ historicalTimelineCollapsed: false })} widthPx={state.minimapMinimized ? 40 : undefined} bottomPx={timelineDockGapPx + profileDockLift} leftPx={ctrlSideMarginPx} />
       )}
@@ -5489,7 +5490,7 @@ export function TerrainViewer() {
         state={state}
         setState={setState}
         getMapBounds={getMapBounds}
-        mapRef={mapRefs.A as any}
+        mapRef={mapRefs.A}
         viewMapRefs={viewMapRefList}
       />
       <ToastHost />

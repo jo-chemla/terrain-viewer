@@ -11,9 +11,9 @@ export const BLUESKY_COMPOSE_URL = "https://bsky.app/intent/compose"
 export const BLUESKY_MAX_GRAPHEMES = 300
 
 function graphemes(text: string): string[] {
-  const Seg = (Intl as any).Segmenter
-  if (typeof Seg !== "function") return Array.from(text)
-  return Array.from(new Seg(undefined, { granularity: "grapheme" }).segment(text) as Iterable<{ segment: string }>, (s) => s.segment)
+  // Not in every engine yet (Firefox before 125).
+  if (typeof Intl.Segmenter !== "function") return Array.from(text)
+  return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment)
 }
 
 /** The text of the post: `text`, then `separator`, then `url`, with `text`

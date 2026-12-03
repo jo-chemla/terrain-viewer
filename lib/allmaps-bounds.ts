@@ -1,3 +1,5 @@
+import { annotationsOf } from "./georef-annotation-types"
+
 // The extent of a georeferenced IIIF map, from its Georeference Annotation:
 // the box of the control points' geographic coordinates (the warped image
 // reaches a little past them, enough for zoom-to-fit). One annotation, or
@@ -6,8 +8,7 @@ export async function allmapsAnnotationBounds(url: string, signal?: AbortSignal)
   try {
     const res = await fetch(url, { signal })
     if (!res.ok) return undefined
-    const d = await res.json()
-    const items: any[] = d.type === "AnnotationPage" ? d.items ?? [] : [d]
+    const items = annotationsOf(await res.json())
     const pts: [number, number][] = []
     for (const a of items) for (const f of a.body?.features ?? []) {
       const c = f.geometry?.coordinates

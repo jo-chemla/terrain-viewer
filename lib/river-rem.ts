@@ -152,7 +152,7 @@ export function fillNameGaps(ways: Waterway[]): Waterway[] {
   ways.forEach((w, i) => { if (w.coords.length >= 2) { push(starting, head(w), i); push(ending, tail(w), i) } })
   const given = new Map<number, string>()
   const free = (i: number) => !ways[i].name && ways[i].kind === "river" && !given.has(i)
-  ways.forEach((w, i) => {
+  ways.forEach((w) => {
     if (!w.name || w.coords.length < 2) return
     // Upstream: at each step the node has this river starting alone and one
     // unnamed river way ending alone.
