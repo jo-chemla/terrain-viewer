@@ -1,3 +1,36 @@
+# Changelog — Avalanche Danger and Snow, Venice TimeAtlas, Heritage Map
+
+<!-- released: 2026-12-04T00:30 -->
+
+#### TL;DR
+
+- **[Avalanche danger, snow and weather](/docs/features/snow-avalanche-weather)**: the day's avalanche danger of every European warning region (the BERA level of the French massifs), with snow cover, radar and ski touring layers.
+- **[Venice old maps and vector layers (TimeAtlas)](/docs/features/vector-overlays#history-venice-and-timeatlas)**: six maps of Venice from 1729 to 1848 as overlays and timeline ticks, and seven vector layers from EPFL's Time Machine.
+- **[Open in Heritage Map and OpenStreetMap](/docs/features/advanced/open-in)**: two new destinations, at the same view.
+- **[Map Warper by view](/docs/features/coverage-overlays)**: the maps that intersect the view, undated ones included.
+
+#### Details
+
+##### QGIS Plugins
+
+- **0.12.14** on `qgis-plugins-2026-12-04` with the tile service on `tile-service-2026-12-04`: a link naming a source nothing knows says so in the message bar and keeps the panel's source (it drew an empty layer before); the replacements of removed Library ids (0.12.13) are gone, as in the app; the Raster library gains the six TimeAtlas maps of Venice and a Snow, avalanche and weather section; seven TimeAtlas vector layers. The daily avalanche danger overlay is not listed: the plugin does not join the day's ratings to the regions. 577+ headless checks pass on QGIS 4.2.
+- **Send2MapApp 0.5.2**: Heritage Map and OpenStreetMap added, Iconem River-REM removed, as in the app.
+- Tile service `tile-service-2026-12-04`: removed Library ids are no longer rewritten (an unknown id answers 404 naming the list to look in); the Library's new raster entries.
+
+##### App, docs
+
+- Snow, avalanche and weather: the vector overlay `eaws-avalanche-danger` (EAWS regions colored on the European scale 1 to 5; the levels fetched when the overlay is switched on, today's file or else the two days before; a card with the level, the day, the service and a link to the bulletin), through a new `join` field of vector entries (`lib/vector-join.ts`); twelve rasters (MODIS snow extent and monthly cover, Meteosat Snow RGB and GeoColour, DWD radar, ICON-EU snowfall and warnings, swisstopo slopes over 30 degrees, ski touring and snowshoe routes, quiet zones, modelled avalanche paths). Météo-France's own BERA files and AROME WMS need a key and are not read.
+- TimeAtlas: Harvard and Ughi 1729, the Napoleonic cadaster, Bertoja 1834, Clarke 1838 and the Leventhal collection's 1846 map as Library rasters (512 px tiles, `tileSize` now honored for custom XYZ entries) and as the timeline series `cat-nat-timeatlas-venice`; Dorigo's ownership zones, the 1740 parishes, the 1808 parcels and streets, the 2024 buildings, Scoto's itinerary places and the points of interest as vector overlays.
+- Open in: Heritage Map (Iconem's TerriaMap, the view passed as `#start=` with a camera rectangle) and OpenStreetMap; Iconem River-REM removed, the app computes REMs itself.
+- River REM: the row is offered in REM mode only; a terrain link with `showRiverRem` draws none.
+- Source info: an (i) on each Worldwide Defaults basemap row and inside each pill of the historical Sources selector (the earlier round had only added it in Sources Coverage).
+- Coverage tree: long labels truncate, the zoom button stays on the right edge; the historical catalog tree too.
+- Coverage under the cursor: the large grid opens only when more than half of the items have a picture, the compact list otherwise; a thumbnail that fails counts as missing.
+- Map Warper: `operation=intersect` on the real view, sorted so the maps closest to the view's size come first, three pages of 100; undated maps kept after the dated ones (the Dated filter hides them); stacked footprint fills capped at a quarter opacity.
+- OSM ELI thumbnails: the timeline catalog's footprints now carry their layer id (none had a picture in Historical mode), http templates asked over https.
+- Unknown source ids in a link (`terrainSource*`, `basemapSource*`, `overlayBasemapIds*`, `vectorOverlayIds*`) are dropped with a warning naming the id; the Library id aliases of 2026-12-03 are removed.
+- Docs: [Snow, Avalanche and Weather](/docs/features/snow-avalanche-weather); screenshots of the coverage gallery and of Landmarks roofs.
+
 # Changelog — River REM in QGIS, Old Maps Gallery, 100 Rivers after Dan Coe
 
 <!-- released: 2026-12-03T18:00 -->
