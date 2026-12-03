@@ -14,7 +14,6 @@ import Map, {
 } from "react-map-gl/maplibre"
 import { TerrainControlPanel, isSidebarOpenAtom } from "./TerrainControlPanel/TerrainControlPanel"
 import { ToastHost, pushToast } from "@/components/ui/toast"
-import { setAliasNoticeHandler } from "@/lib/library-id-aliases"
 import { stateField } from "@/lib/app-state"
 import { ensureTitilerReachable, needsTitiler, TITILER_CACHE_KEY } from "@/lib/titiler-health"
 
@@ -30,7 +29,7 @@ import { COLOR_RAMP_IDS, computePropertyRampExpression, parseAsCustomRampStops, 
 import {HILLSHADE_METHODS, type TerrainSource } from "@/lib/terrain-types"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import {
-  mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, highResTerrainAtom,
+  mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, customVectorSourcesAtom, highResTerrainAtom,
   viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom,
   appModeAtom, type AppMode, isHistoricalHostname, isRemHostname, isProdHostname,
   type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom } from "@/lib/settings-atoms"
@@ -70,6 +69,7 @@ import { getSidebarFootprintPx, MAP_CTRL_EDGE_MARGIN_PX, splitRatioAtom, SPLIT_R
 import { ArrowLeftRight, X } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { URL_KEYS, getUrlParam } from "@/lib/url-keys"
+import { findUnknownSourceIds, unknownSourceMessages } from "@/lib/unknown-source-ids"
 import { bookmarksAtom, mergeImportedBookmarks, type Bookmark } from "@/lib/bookmarks"
 import { coverageGroups, parseAsCoverageOverlays } from "@/lib/coverage-overlays"
 import { GRID_LAYOUTS, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, sourceFieldName, permuteViewsUpdates, bottomRightView, rightmostViewsPerRow, SPLIT_STYLES, splitBlendCss, compositeSteps, compositeUsesEdges, effectiveSideColor, tintedCompositeOn, edgeFilterPrimitives, EDGE_FILTER_ID, EDGE_FILTER_A_ID, BLEND_MODES, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
@@ -1256,6 +1256,7 @@ export function TerrainViewer() {
   const [planetKey] = useAtom(planetKeyAtom)
   const [customTerrainSources, setCustomTerrainSources] = useAtom(customTerrainSourcesAtom)
   const [customBasemapSources, setCustomBasemapSources] = useAtom(customBasemapSourcesAtom)
+  const customVectorSourcesForLinks = useAtomValue(customVectorSourcesAtom)
   const bumpLocalFileVersion = useSetAtom(localFileVersionAtom)
   // One-shot, on mount: repopulate this session's in-memory local-file-store
   // (see its header comment) from OPFS for every "cog-local" source already
@@ -1388,14 +1389,6 @@ export function TerrainViewer() {
     if (state.colorizeMapBorders !== colorizeMapBordersStored) setState({ colorizeMapBorders: colorizeMapBordersStored })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colorizeMapBordersStored])
-  // A link or bookmark that named a removed Library entry gets its
-  // replacement (lib/library-id-aliases.ts); a fallback that is other data
-  // says so, once.
-  useEffect(() => {
-    setAliasNoticeHandler((r) => pushToast({ key: `library-alias-${r.from}`, title: "Library entry replaced", body: r.notice ?? "", duration: 12000 }))
-    return () => setAliasNoticeHandler(null)
-  }, [])
-
   // A link that uses a beta feature switches its flag on, once, on arrival:
   // showTellsDetector=true (mound candidates), georefImage= (the Image
   // Georeferencer), appMode=historical. The flag stays on afterwards, as if
@@ -2384,6 +2377,22 @@ export function TerrainViewer() {
       // The section's fold is the visitor's own (sectionOpenAtom): a link
       // that wants Source Info open says so with ?openSections=sourceInfo.
       if (ids.size) stateOverrides.coverageOverlays = [...ids]
+    }
+
+    // Source ids the link names that nothing knows (a Library entry removed
+    // or renamed since, a typo, another browser's own source): dropped, so
+    // the view falls back to its default and the parameter leaves the
+    // address, with one warning per id (lib/unknown-source-ids.ts). Read
+    // here, where this browser's lists and the project's are at hand; an
+    // address used as an id or a catalog item's id is never unknown.
+    {
+      const { unknown, overrides } = findUnknownSourceIds(searchParams, {
+        terrain: [...customTerrainSources, ...(projectConfig?.customTerrainSources ?? [])],
+        raster: [...customBasemapSources, ...(projectConfig?.customBasemapSources ?? [])],
+        vector: customVectorSourcesForLinks,
+      })
+      for (const [key, value] of Object.entries(overrides)) stateOverrides[key] = value ?? projectConfig?.initialState?.[key] ?? null
+      for (const { id, message } of unknownSourceMessages(unknown)) pushToast({ key: `unknown-source-${id}`, tone: "warn", title: message, body: "The view uses its default instead.", duration: 15000 })
     }
 
     if (Object.keys(stateOverrides).length > 0) {

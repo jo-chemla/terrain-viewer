@@ -59,7 +59,7 @@ So a typical embed points `terrainSourceA` at one COG and lists the alternatives
 
 The older `terrainUrl=` / `basemapUrl=` parameters still work; they only target view A and register the source under a fixed id.
 
-A Library id that was renamed or removed after a link or bookmark was made (`openweathermap-radar`, now NASA IMERG precipitation; `aut-oo-dgm-hillshade`, now basemap.at's Gelände hillshade) is replaced on arrival, in any parameter that names Library ids; when the replacement is other data, a notice says so once. The list is `lib/library-id-aliases.json`.
+A source id that nothing knows (a Library entry removed or renamed since the link was made, a typo, a source of another browser's Bring Your Own Data) is ignored on arrival: the view falls back to its default, the parameter leaves the address, and a warning names the id and the parameter, once per id (`Unknown source "xyz" in the link (terrainSourceB): ignored`). This covers the terrain sources (`terrainSourceA` to `H`), the basemaps (`basemapSource`, `basemapSourceA` to `H`), the overlays (`overlayBasemapIds`, `overlayBasemapIdsB` to `H`) and the vector overlays (`vectorOverlayIds`, `vectorOverlayIdsB` to `H`); a list keeps its known ids. An address used as an id and a catalog item's id (`custom-basemap-cat-…`, `custom-basemap-allmaps-…`, `cat-stac-…`) describe themselves and are never unknown. There is no list of old ids and their replacements: an old link opens on the defaults, with the warning.
 
 ## Parameters that are instructions, not state
 

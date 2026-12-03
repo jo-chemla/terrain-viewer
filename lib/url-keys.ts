@@ -1,5 +1,4 @@
 import { VIEW_IDS } from "./grid-layouts"
-import { rewriteAliasedLibraryIds } from "./library-id-aliases"
 
 /**
  * State key -> URL key, where the two differ. The terrain source fields are
@@ -21,9 +20,7 @@ export const LEGACY_URL_KEYS: Record<string, string> = Object.fromEntries(Object
 export const urlKeyOf = (stateKey: string): string => URL_KEYS[stateKey] ?? stateKey
 
 /** Renames legacy keys in place (`sourceA` -> `terrainSourceA`), the new key
- *  winning when both are present, and replaces the library ids that were
- *  renamed or removed (lib/library-id-aliases.ts). Returns true when
- *  something changed. */
+ *  winning when both are present. Returns true when something changed. */
 export function migrateLegacyUrlKeys(params: URLSearchParams): boolean {
   let changed = false
   // drawingUrl was once repeatable; it is a nuqs list now (one value,
@@ -39,7 +36,6 @@ export function migrateLegacyUrlKeys(params: URLSearchParams): boolean {
     params.delete(legacy)
     changed = true
   }
-  if (rewriteAliasedLibraryIds(params).length) changed = true
   return changed
 }
 

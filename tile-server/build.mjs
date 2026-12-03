@@ -120,9 +120,5 @@ for (const f of ["../lib/terrain-sources.ts", "../lib/basemap-sources.ts", "../l
 // (raster.mjs, /raster-tiles/{source}/...): what reads them, no display knobs.
 const RASTER_FIELDS = ["id", "name", "type", "url", "role", "scheme", "minzoom", "maxzoom", "bounds", "tileSize", "apiKey", "attribution", "categorical", "oldMap", "domainLocked"]
 const raster = (src.SAMPLE_BASEMAPS_SOURCES ?? []).map((s) => pick(s, RASTER_FIELDS))
-// Library ids that were renamed or removed, old -> current
-// (lib/library-id-aliases.json): an old address still answers (dem.mjs's
-// rewriteAliasedIds, on every request).
-const aliases = Object.fromEntries(Object.entries(JSON.parse(readFileSync(here("../lib/library-id-aliases.json"), "utf8")).aliases).map(([from, a]) => [from, a.to]))
-writeFileSync(here("./generated/library.json"), JSON.stringify({ terrain, raster, aliases, mapterhornBestResolutionM: src.MAPTERHORN_BEST_RESOLUTION_M, origins: [...origins].sort() }))
+writeFileSync(here("./generated/library.json"), JSON.stringify({ terrain, raster, mapterhornBestResolutionM: src.MAPTERHORN_BEST_RESOLUTION_M, origins: [...origins].sort() }))
 console.log(`generated: app-lib.mjs, library.json (${terrain.length} terrain datasets, ${raster.length} raster sources, ${origins.size} data hosts)`)

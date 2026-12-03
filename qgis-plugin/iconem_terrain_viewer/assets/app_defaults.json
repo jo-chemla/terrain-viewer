@@ -212,6 +212,7 @@
   "remGamma": 0.5,
   "remOpacity": 1,
   "remShowLine": true,
+  "remLineAuto": true,
   "showRoughness": false,
   "roughnessOpacity": 1,
   "roughnessColorRamp": "roughness-default",
@@ -4767,9 +4768,5 @@
    "licenseName": "Public domain (US federal government work)",
    "licenseUrl": "https://www.usa.gov/government-copyright"
   }
- ],
- "libraryIdAliases": {
-  "openweathermap-radar": "nasa-gibs-imerg-precipitation-30min",
-  "aut-oo-dgm-hillshade": "aut-basemap-gelaende"
- }
+ ]
 }
