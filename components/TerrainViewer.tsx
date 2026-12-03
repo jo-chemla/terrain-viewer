@@ -431,9 +431,9 @@ export const QUERY_STATE_PARSERS = {
     showLandmarks: parseAsBoolean.withDefault(false),
     landmarksModels: parseAsBoolean.withDefault(true), // Open Landmarks models (Paris, San Francisco, London …)
     landmarksRoofs: parseAsBoolean.withDefault(true), // Buildings: Overture buildings extruded (the name predates flat roofs)
-    landmarksRoofStyle: parseAsStringLiteral(["real", "flat"] as const).withDefault("real"), // Roofs of the buildings: real shapes and colors where Overture has them, or flat
+    landmarksRoofStyle: parseAsStringLiteral(["real", "inferred", "flat"] as const).withDefault("real"), // Roofs of the buildings: real shapes and colors where Overture has them, the same plus a guessed shape on untagged buildings (inferred), or flat
     landmarksFacades: parseAsBoolean.withDefault(true), // Overture facade colors on the walls
-    landmarksTrees: parseAsBoolean.withDefault(true), // Trees from Protomaps tiles (needs a Protomaps key)
+    landmarksTrees: parseAsBoolean.withDefault(true), // Trees from Protomaps tiles with a Protomaps key, else from Overture's base theme (keyless)
     landmarksSeason: parseAsStringLiteral(["sun", "today", "spring", "summer", "autumn", "winter"] as const).withDefault("sun"), // Tree season; sun follows the light's day of year
     landmarksTreeDensity: parseAsFloat.withDefault(0.6), // Share of trees drawn, 0 to 1
     landmarksTheme: parseAsStringLiteral(["day", "dawn", "dusk", "night"] as const).withDefault("day"), // Lights and palettes of the 3D layers

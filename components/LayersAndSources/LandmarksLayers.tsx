@@ -5,17 +5,24 @@
 //     15, each hiding the Overture walls under its footprint.
 //   - Buildings: Overture's buildings extruded here (two fill-extrusion layers, buildings
 //     and building parts) with the library's RoofsLayer on top: gabled, hipped, dome …
-//     roofs and roof colors from Overture's attributes ("real" roofs), or none ("flat":
+//     roofs and roof colors from Overture's attributes ("real" roofs), the same plus a guessed
+//     shape on untagged buildings ("inferred": the tiles rewritten in a worker, see
+//     lib/landmarks-tiles.ts), or none ("flat":
 //     the RoofsLayer reads its roof shape from a field no building has, so it still paints
 //     the facade colors), facade colors on the walls if asked. Roof shapes are sparse in
 //     Overture (OSM's roof:shape): in Paris, 4 % of OSM's 103,467 buildings and 40 % of its
 //     7,102 building parts have one (QLever, 2026-12-03); Overture's tiles carry them
 //     through (1 to 3 % of buildings, 25 to 60 % of parts in four central z14 tiles of the
-//     2026-11-18 release), so most walls stay flat-topped.
+//     2026-11-18 release), so most walls stay flat-topped in "real" (the 3DTiled demo, jo-chemla/3dtiled-to-3dtiles,
+//     builds the same stated roofs and leaves the others flat too). Run offline on the z14 tile
+//     of Notre-Dame, the library builds 523 roofs from that tile's stated shapes, 0 in "flat":
+//     roofs work, they are few, and the landmark models (Notre-Dame, the Opéra …) hide the
+//     buildings under them, roofs included.
 //     A building stating neither a height nor floors gets buildingDefaultHeightAtom's
 //     height (0 hides it), as in the 3D vector overlays and the building shadows.
 //   - Trees: instanced trees from a Protomaps-schema tileset (mapped trees, then trees
-//     scattered in parks and woods), with a season. Needs a Protomaps API key. The
+//     scattered in parks and woods), with a season. Protomaps' tiles with an API key, else
+//     Overture's base theme rewritten with Protomaps' names (keyless, lib/landmarks-tiles.ts). The
 //     library's wind sway is turned off: it redraws the whole map 30 times a second
 //     while trees are in view, even when nothing moves.
 // The library's far cutoff is off for trees and roofs: in a pitched view (past 45°) it
@@ -46,6 +53,8 @@ import type { TreesLayer as TreesLayerType } from "maplibre-landmarks"
 import { LAYER_SLOTS } from "./MapLayers"
 import { buildingDefaultHeightAtom, landmarkModelsAtom, landmarksOtherBuildingsAtom, protomapsKeyAtom } from "@/lib/settings-atoms"
 import { findVectorSource, resolveVectorUrl, vectorSourceSpec } from "@/lib/vector-sources"
+import { ensureLandmarksProtocol, landmarksTileTemplate } from "@/lib/landmarks-protocol"
+import { ROOF_SHAPE_FIELD } from "@/lib/landmarks-tiles"
 
 type LandmarksLib = typeof import("maplibre-landmarks")
 let libPromise: Promise<LandmarksLib> | null = null
@@ -57,7 +66,7 @@ export function loadLandmarksLib(): Promise<LandmarksLib> {
 
 export type LandmarksSeason = "sun" | "today" | "spring" | "summer" | "autumn" | "winter"
 export type LandmarksTheme = "day" | "dawn" | "dusk" | "night"
-export type LandmarksRoofStyle = "real" | "flat"
+export type LandmarksRoofStyle = "real" | "inferred" | "flat"
 /** A field no building has: the roofs layer then builds no roof, and still paints facades. */
 const NO_ROOF_FIELD = "__terrain_viewer_flat_roofs__"
 
@@ -70,6 +79,7 @@ const WALL_PARTS = "landmarks-wall-parts"
 const ROOFS = "landmarks-roofs"
 const MODELS = "landmarks-models"
 const TREE_SOURCE = "landmarks-protomaps"
+const OVERTURE_TREE_SOURCE = "landmarks-overture-trees"
 const TREE_KEEP = "landmarks-protomaps-keep"
 const TREE_KEEP_POIS = "landmarks-protomaps-keep-pois"
 const TREE_KEEP_WATER = "landmarks-protomaps-keep-water"
@@ -132,12 +142,17 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
     return () => { cancelled = true }
   }, [enabled, lib])
 
-  const wantTrees = trees && !!protomapsKey
+  // Protomaps' trees with a key, else Overture's (keyless). Not both: Overture's tree points are
+  // OpenStreetMap's trees again, the same as Protomaps' (99 to 100 % within 1 m in three z15
+  // tiles of Paris and New York, 2026-12-03), so they would only stand twice on the same spots.
+  const treeSource: "protomaps" | "overture" | null = !trees ? null : protomapsKey ? "protomaps" : "overture"
   useEffect(() => {
     const map = mapRef?.getMap() as MlMap | undefined
     if (!enabled || !map || !lib) return
     let cancelled = false
     let roofUrl: string | null = null
+    // Overture's base theme, same release as the buildings.
+    const baseUrl = () => roofUrl?.replace(/\/buildings\.pmtiles$/, "/base.pmtiles") ?? null
     const before = () => (map.getLayer(LAYER_SLOTS.VECTOR_OVERLAYS) ? LAYER_SLOTS.VECTOR_OVERLAYS : undefined)
     const addCustom = (id: string, make: () => CustomLayerInterface) => {
       if (!map.getLayer(id)) map.addLayer(make(), before())
@@ -150,7 +165,12 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
       try {
         if (roofs && roofUrl) {
           const entry = findVectorSource("overture-buildings")!
-          if (!map.getSource(ROOF_SOURCE)) map.addSource(ROOF_SOURCE, vectorSourceSpec(entry, roofUrl) as never)
+          if (!map.getSource(ROOF_SOURCE)) {
+            const spec = vectorSourceSpec(entry, roofUrl)
+            // Inferred: the same tiles with a guessed roof shape on untagged buildings, rewritten in a worker.
+            if (roofStyle === "inferred") { ensureLandmarksProtocol(); spec.tiles = [landmarksTileTemplate("roofs", roofUrl)] }
+            map.addSource(ROOF_SOURCE, spec as never)
+          }
           const walls = {
             type: "fill-extrusion" as const,
             source: ROOF_SOURCE,
@@ -168,7 +188,7 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
           addCustom(ROOFS, () => new lib.RoofsLayer({
             id: ROOFS, source: ROOF_SOURCE, extrusionLayer: [WALLS, WALL_PARTS], wallColors: facades, gableColor: WALL_COLOR,
             // Flat: no building has this field, so no roof is built (the facades still are).
-            ...(roofStyle === "flat" ? { fields: { roof_shape: NO_ROOF_FIELD } } : {}),
+            ...(roofStyle === "flat" ? { fields: { roof_shape: NO_ROOF_FIELD } } : roofStyle === "inferred" ? { fields: { roof_shape: ROOF_SHAPE_FIELD } } : {}),
             farCutoff: false,
             onError: (err) => console.warn("[landmarks] roofs", err),
           }))
@@ -183,7 +203,17 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
             onError: (err, ctx) => console.warn("[landmarks] models", ctx, err),
           }))
         }
-        if (wantTrees) {
+        const trees = treeSource === "protomaps" ? TREE_SOURCE : treeSource === "overture" && baseUrl() ? OVERTURE_TREE_SOURCE : null
+        if (trees === OVERTURE_TREE_SOURCE && !map.getSource(OVERTURE_TREE_SOURCE)) {
+          ensureLandmarksProtocol()
+          // Overture's base theme rewritten with Protomaps' layer and kind names (the library's
+          // tree filters are hard-coded to them): trees, woods and parks, water. Up to zoom 13.
+          map.addSource(OVERTURE_TREE_SOURCE, {
+            type: "vector", tiles: [landmarksTileTemplate("trees", baseUrl()!)], minzoom: 13, maxzoom: 13,
+            attribution: '<a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a> © <a href="https://openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+          })
+        }
+        if (trees === TREE_SOURCE) {
           if (!map.getSource(TREE_SOURCE)) {
             map.addSource(TREE_SOURCE, {
               type: "vector",
@@ -191,18 +221,20 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
               attribution: '<a href="https://protomaps.com" target="_blank" rel="noopener">Protomaps</a> © <a href="https://openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
             })
           }
+        }
+        if (trees) {
           // MapLibre loads a source's tiles only while a layer uses it: invisible ones, one per
-          // source layer the trees read. Past the source's maxzoom (15), MapLibre 6 slices each
-          // overzoomed tile out of the z15 one (zoomLevelsToOverscale, 4 by default) keeping
+          // source layer the trees read. Past the source's maxzoom (15 for Protomaps, 13 for Overture), MapLibre 6 slices each
+          // overzoomed tile out of the maxzoom one (zoomLevelsToOverscale, 4 by default) keeping
           // only the source layers a style layer uses: with landuse alone, the mapped trees
           // (pois) and the water were gone from zoom 16, and street trees vanished zooming in.
-          if (!map.getLayer(TREE_KEEP)) map.addLayer({ id: TREE_KEEP, type: "fill", source: TREE_SOURCE, "source-layer": "landuse", minzoom: 14, paint: { "fill-opacity": 0 } }, before())
-          if (!map.getLayer(TREE_KEEP_POIS)) map.addLayer({ id: TREE_KEEP_POIS, type: "circle", source: TREE_SOURCE, "source-layer": "pois", minzoom: 14, filter: ["==", ["get", "kind"], "tree"], paint: { "circle-opacity": 0, "circle-radius": 0 } }, before())
-          if (!map.getLayer(TREE_KEEP_WATER)) map.addLayer({ id: TREE_KEEP_WATER, type: "fill", source: TREE_SOURCE, "source-layer": "water", minzoom: 14, paint: { "fill-opacity": 0 } }, before())
+          if (!map.getLayer(TREE_KEEP)) map.addLayer({ id: TREE_KEEP, type: "fill", source: trees, "source-layer": "landuse", minzoom: 14, paint: { "fill-opacity": 0 } }, before())
+          if (!map.getLayer(TREE_KEEP_POIS)) map.addLayer({ id: TREE_KEEP_POIS, type: "circle", source: trees, "source-layer": "pois", minzoom: 14, filter: ["==", ["get", "kind"], "tree"], paint: { "circle-opacity": 0, "circle-radius": 0 } }, before())
+          if (!map.getLayer(TREE_KEEP_WATER)) map.addLayer({ id: TREE_KEEP_WATER, type: "fill", source: trees, "source-layer": "water", minzoom: 14, paint: { "fill-opacity": 0 } }, before())
           if (!map.getLayer(TREES)) {
             const { season: s, dayOfYear: d, treeDensity: density } = live.current
             const layer = new lib.TreesLayer({
-              id: TREES, source: TREE_SOURCE, density, farCutoff: false,
+              id: TREES, source: trees, density, farCutoff: false,
               // No sway: it would redraw the whole map 30 times a second while trees are in view.
               wind: { strength: 0 },
               season: treeSeason(lib, s, d, map.getCenter().lat),
@@ -217,7 +249,7 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
       }
     }
 
-    if (roofs) {
+    if (roofs || treeSource === "overture") {
       resolveVectorUrl(findVectorSource("overture-buildings")!).then((url) => {
         roofUrl = url
         ensure()
@@ -234,12 +266,12 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
           // Custom layers first: removing them restores the walls' paint they wrapped, and the
           // last one disposes the three.js renderer.
           for (const id of [TREES, MODELS, ROOFS, TREE_KEEP, TREE_KEEP_POIS, TREE_KEEP_WATER, WALL_PARTS, WALLS]) if (map.getLayer(id)) map.removeLayer(id)
-          for (const id of [TREE_SOURCE, ROOF_SOURCE]) if (map.getSource(id)) map.removeSource(id)
+          for (const id of [TREE_SOURCE, OVERTURE_TREE_SOURCE, ROOF_SOURCE]) if (map.getSource(id)) map.removeSource(id)
         } catch { /* the map is being torn down */ }
       }
       setModels((all) => { const { [viewKey]: _gone, ...rest } = all; return rest })
     }
-  }, [enabled, mapRef, lib, models, roofs, roofStyle, facades, defaultHeight, wantTrees, protomapsKey, setModels, viewKey])
+  }, [enabled, mapRef, lib, models, roofs, roofStyle, facades, defaultHeight, treeSource, protomapsKey, setModels, viewKey])
 
   // Other 3D buildings under the roofs: read after each style change and when the map settles
   // (a layer shown or hidden changes no style event); the atom is written only on a change.
@@ -271,8 +303,8 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
     const layer = treesRef.current
     if (!enabled || !map || !lib || !layer) return
     layer.setSeason(treeSeason(lib, season, dayOfYear, map.getCenter().lat))
-  }, [enabled, lib, mapRef, season, dayOfYear, wantTrees])
-  useEffect(() => { if (enabled) treesRef.current?.setDensity(treeDensity) }, [enabled, treeDensity, wantTrees])
+  }, [enabled, lib, mapRef, season, dayOfYear, treeSource])
+  useEffect(() => { if (enabled) treesRef.current?.setDensity(treeDensity) }, [enabled, treeDensity, treeSource])
   useEffect(() => {
     const map = mapRef?.getMap() as MlMap | undefined
     if (enabled && map && lib) lib.setTheme(map, theme)

@@ -930,11 +930,12 @@
             "name": "landmarksRoofStyle",
             "in": "query",
             "required": false,
-            "description": "State. Roofs of the buildings: real shapes and colors where Overture has them, or flat",
+            "description": "State. Roofs of the buildings: real shapes and colors where Overture has them, the same plus a guessed shape on untagged buildings (inferred), or flat",
             "schema": {
               "type": "string",
               "enum": [
                 "real",
+                "inferred",
                 "flat"
               ],
               "default": "real"
@@ -954,7 +955,7 @@
             "name": "landmarksTrees",
             "in": "query",
             "required": false,
-            "description": "State. Trees from Protomaps tiles (needs a Protomaps key)",
+            "description": "State. Trees from Protomaps tiles with a Protomaps key, else from Overture's base theme (keyless)",
             "schema": {
               "type": "boolean",
               "default": true
