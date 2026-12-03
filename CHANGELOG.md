@@ -1,3 +1,27 @@
+# Changelog — River REM in QGIS, Imagery Mosaics, 100 Rivers after Dan Coe
+
+<!-- released: 2026-12-03T12:00 -->
+
+#### TL;DR
+
+- **[River REM in QGIS and the tile service](/docs/features/river-rem)**: the relative elevation model computed outside the browser, by the tile service and the QGIS plugin's Python backend.
+- **[Imagery mosaics in the tile service](/docs/dev/tile-service)**: Planetary Computer Sentinel-2 and Landsat by date, and STAC catalog days (Maxar, OpenAerialMap, NOAA) as XYZ tiles.
+- **[REMs after Dan Coe](/docs/features/rems-after-dan-coe)**: 100 of his rivers, turned like his pictures.
+
+#### Details
+
+##### QGIS Plugins
+
+- **0.12.11** on `qgis-plugins-2026-12-03` with the tile service on `tile-service-2026-12-03`: a River REM row (Relief Visualization), served by the tile service's `modes=rem` or computed by the Python backend (`live/rem.py`; regions of a zoom-10 tile, rivers asked once per region, trend kept); Raster library: WMS GetMap sent to each entry's own host (Sweden), ArcGIS ImageServers through GDAL's AGS driver with their rendering rule (Queensland and every hillshade or slope service), `test_rasters_live.py` drawing each entry where it has data (135 of 146 draw on 4.2, the rest down at the source). 560 headless checks pass on QGIS 4.2.
+- Tile service `tile-service-2026-12-03`: `modes=rem` (color and Float32 values, the app's River REM code bundled, OpenStreetMap queries shared across workers); Planetary Computer mosaics (`cat-nat-mspc-s2` by month, `cat-nat-mspc-landsat` by quarter) and STAC days (`stac-maxar`, `stac-oam`, `stac-vantor`, `stac-noaa`, `stac-pc-s2`) at `imageryDate` in `/raster-tiles` and `/imagery-dates`.
+
+##### App, docs
+
+- River REM: the river search counts ground area (7 square degrees for rivers only, 4 with streams), so far-north views fit (Lena at 2560 px); an unnamed waterway continuing a named river takes its name (the Red River of the North through Grand Forks); the app's heights, water levels and trend fill moved to `lib/river-rem-pipeline.ts`, shared with the tile service.
+- 2D links keep their `bearing` (map creation turned every 2D view north); switching from 3D to 2D still turns north.
+- REMs after Dan Coe: 100 rivers, 31 turned like his pictures, the rivers left out listed.
+- Fixes found by lint: raster phong and matcap followed their sliders one change late; a source added right after turning split on or off went to the wrong views; "Allmaps tiles" alone did not save. Lint warnings 703 to 398; `pnpm lint --quiet` in the deploy; `wkx` removed.
+
 # Changelog — Landmarks, Raster Tiles from Any Source, REMs after Dan Coe
 
 <!-- released: 2026-12-02T21:00 -->
