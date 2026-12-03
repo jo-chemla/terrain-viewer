@@ -365,7 +365,7 @@ async function eliFeatures(id: string, layerId: string, label: string, url: stri
     if (!layer) return null
     const fc = await loadEliCoverageFeatures([layer])
     const features: Feature[] = fc.features.map((f) => ({ ...f, properties: { ...f.properties,
-      overlay: id, color: OVERLAY_COLORS.eli, hollow: false, opacity: 0.07, label, detail: "OSM Editor Layer Index footprint", url,
+      overlay: id, eliId: layerId, color: OVERLAY_COLORS.eli, hollow: false, opacity: 0.07, label, detail: "OSM Editor Layer Index footprint", url,
       maxzoom: layer.maxzoom, tileSize: layer.tileSize || 256,
       role: layer.overlay ? "overlay" : "basemap", needsKey: layer.requiresKeys.length > 0 } }))
     return features.length ? { type: "FeatureCollection", features } : null

@@ -38,6 +38,34 @@ export const COVERAGE_SORTS: Record<CoverageSort, string> = {
   name: "Name (A-Z)",
 }
 
+/** The catalogs and indexes of scanned old maps: a list made mostly of
+ *  them opens large, as a grid, oldest first. */
+export const OLD_MAP_GROUPS = new Set(["allmaps", ...["cat-allmaps", "cat-rumsey", "cat-mapwarper", "cat-slub", "cat-wikimaps", "cat-usgs-topo", "cat-corona"].map((c) => `catalog:${c}`)])
+const TERRAIN_GROUPS = new Set(["mapterhorn", "library", "yourTerrain", "opentopo", "sources3d"])
+export const isOldMapHit = (h: CoverageHit): boolean => OLD_MAP_GROUPS.has(h.group.key)
+export const isTerrainHit = (h: CoverageHit): boolean => h.useAs === "terrain" || TERRAIN_GROUPS.has(h.group.key) || h.group.key.startsWith("3d:")
+
+export type CoverageResultsKind = "oldMaps" | "terrain" | "other"
+/** What a list mostly holds (more than half of it). */
+export function coverageResultsKind(hits: CoverageHit[]): CoverageResultsKind {
+  if (!hits.length) return "other"
+  const half = hits.length / 2
+  if (hits.filter(isOldMapHit).length > half) return "oldMaps"
+  if (hits.filter(isTerrainHit).length > half) return "terrain"
+  return "other"
+}
+
+/** The modal's layout and order for a list: the user's pick this session,
+ *  else old maps large, as a grid, oldest first (undated last), terrain
+ *  sources finest first, else the stored defaults. */
+export function coverageResultsDefaults(kind: CoverageResultsKind, session: { view?: "grid" | "list"; sort?: CoverageSort; large?: boolean }, stored: { view: "grid" | "list"; sort: CoverageSort; large: boolean }): { view: "grid" | "list"; sort: CoverageSort; large: boolean } {
+  return {
+    view: session.view ?? (kind === "oldMaps" ? "grid" : stored.view),
+    large: session.large ?? (kind === "oldMaps" ? true : stored.large),
+    sort: session.sort ?? (kind === "oldMaps" ? "date-asc" : kind === "terrain" ? "gsd" : stored.sort),
+  }
+}
+
 export interface CoverageFilter {
   text: string
   /** A group key, or "all". */

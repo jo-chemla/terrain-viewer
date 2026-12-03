@@ -1,6 +1,5 @@
 import type React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { useAtom } from "jotai"
 import { CalendarDays, Image as ImageIcon, ImageOff, LayoutGrid, List, Maximize2, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tip } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { COVERAGE_SORTS, NO_COVERAGE_FILTER, coverageGroups, filterCoverage, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
-import { coverageResultsSortAtom, coverageResultsViewAtom } from "@/lib/settings-atoms"
+import type { useCoverageResultsLayout } from "./use-coverage-results-layout"
 import { ImagePreviewDialog, ThumbPreview } from "./ThumbPreview"
 
 /** Rows drawn at first; "Show more" adds as many (a city point can sit under
@@ -22,21 +21,28 @@ const PAGE = 150
  * cards. A thumbnail opens the large preview, whose arrows walk the list as
  * filtered and ordered here, skipping the hits without a picture.
  */
-export function CoverageResults({ hits, large, onZoom, onUse, onCountChange }: {
+export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountChange }: {
   hits: CoverageHit[]
-  /** The modal is in its large size: more grid columns, a taller list. */
-  large: boolean
+  /** Changes with each click: filters, paging and the preview start over.
+   *  The hits alone may change under the same click (thumbnails fetched
+   *  late, the ELI layers'), which keeps them. */
+  listKey?: unknown
+  /** Size, view and order (useCoverageResultsLayout): large is the modal's
+   *  large size, more grid columns and a taller list. */
+  layout: ReturnType<typeof useCoverageResultsLayout>
   onZoom: (h: CoverageHit) => void
   onUse: (h: CoverageHit) => void
   onCountChange?: (shown: number) => void
 }) {
-  const [view, setView] = useAtom(coverageResultsViewAtom)
-  const [sort, setSort] = useAtom(coverageResultsSortAtom)
+  const { view, setView, sort, setSort, large } = layout
   const [filter, setFilter] = useState<CoverageFilter>(NO_COVERAGE_FILTER)
   const [limit, setLimit] = useState(PAGE)
+  // The hit shown, not its index: the list may gain pictures under it.
+  const [previewHit, setPreviewHit] = useState<CoverageHit | null>(null)
   // A new click is a new list: filters and paging start over, the order and
   // the view kept.
-  useEffect(() => { setFilter(NO_COVERAGE_FILTER); setLimit(PAGE) }, [hits])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setFilter(NO_COVERAGE_FILTER); setLimit(PAGE); setPreviewHit(null) }, [listKey ?? hits])
   const groups = useMemo(() => coverageGroups(hits), [hits])
   const counts = useMemo(() => ({
     dated: hits.filter((h) => h.dateMs != null).length,
@@ -47,10 +53,9 @@ export function CoverageResults({ hits, large, onZoom, onUse, onCountChange }: {
   useEffect(() => { onCountChange?.(shown.length) }, [shown.length, onCountChange])
   // The preview walks the shown hits that have a picture, in their order.
   const pictures = useMemo(() => shown.filter((h) => h.thumb), [shown])
-  const [previewAt, setPreviewAt] = useState<number | null>(null)
-  useEffect(() => { setPreviewAt(null) }, [pictures])
+  const previewAt = previewHit ? pictures.indexOf(previewHit) : null
   const openerRef = useRef<HTMLElement | null>(null)
-  const openPreview = (h: CoverageHit, opener: HTMLElement) => { const i = pictures.indexOf(h); if (i >= 0) { openerRef.current = opener; setPreviewAt(i) } }
+  const openPreview = (h: CoverageHit, opener: HTMLElement) => { if (pictures.includes(h)) { openerRef.current = opener; setPreviewHit(h) } }
   const set = (patch: Partial<CoverageFilter>) => { setFilter((f) => ({ ...f, ...patch })); setLimit(PAGE) }
   const filtered = filter.text || filter.group !== "all" || filter.dated || filter.withPicture || filter.usable
   const sortItems = useMemo(() => {
@@ -137,10 +142,13 @@ export function CoverageResults({ hits, large, onZoom, onUse, onCountChange }: {
         )}
       </div>
       <ImagePreviewDialog
-        items={pictures.map((h) => ({ thumb: h.thumb!, preview: h.preview, title: h.label, detail: h.detail, url: h.url }))}
+        items={pictures.map((h) => ({ thumb: h.thumb!, preview: h.preview, title: h.label, detail: h.detail, url: h.url,
+          // The row's own Use: puts the item on the map and closes the
+          // preview and the list (onUse closes the list, the preview in it).
+          action: h.overlay && h.useAs ? { label: `Load as ${h.useAs}`, disabled: h.needsKey, tip: tipForUse(h), onClick: () => { setPreviewHit(null); onUse(h) } } : undefined }))}
         index={previewAt}
-        onIndexChange={setPreviewAt}
-        onClose={() => setPreviewAt(null)}
+        onIndexChange={(i) => setPreviewHit(pictures[i] ?? null)}
+        onClose={() => setPreviewHit(null)}
         returnFocus={openerRef.current}
       />
     </div>
@@ -157,6 +165,8 @@ function Title({ h, className }: { h: CoverageHit; className?: string }) {
   )
 }
 
+const tipForUse = (h: CoverageHit) => h.needsKey ? "This layer needs an API key; add it from the Editor Layer Index search instead" : h.useAs === "overlay" ? "Add this overlay on top of the basemap" : `Select this ${h.useAs} for view A`
+
 function Actions({ h, onZoom, onUse, compact }: Omit<ItemProps, "onPreview"> & { compact?: boolean }) {
   return (
     <>
@@ -168,7 +178,7 @@ function Actions({ h, onZoom, onUse, compact }: Omit<ItemProps, "onPreview"> & {
         </Tip>
       )}
       {h.overlay && h.useAs && (
-        <Tip content={h.needsKey ? "This layer needs an API key; add it from the Editor Layer Index search instead" : h.useAs === "overlay" ? "Add this overlay on top of the basemap" : `Select this ${h.useAs} for view A`}>
+        <Tip content={tipForUse(h)}>
           {/* A span: a disabled button shows no tip. */}
           <span className={cn("shrink-0", compact && "min-w-0")}>
             <Button size="sm" variant="outline" className={cn("h-7 cursor-pointer text-xs", compact && "max-w-full truncate px-2")} disabled={h.needsKey} onClick={() => onUse(h)}>

@@ -1,6 +1,6 @@
 import type React from "react"
 import { useEffect, useRef, useState } from "react"
-import { ChevronLeft, ChevronRight, ExternalLink, GripHorizontal, Loader2, Maximize2, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, ExternalLink, GripHorizontal, Loader2, Maximize2, Plus, X } from "lucide-react"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { ResizeCorners, ZoomPanImage, useResizableBox } from "@/components/ui/resizable-box"
 import { largerThumbUrl } from "@/lib/iiif-date"
@@ -14,8 +14,10 @@ const PREVIEW_PX = 2048
 /** One picture the preview window can show. `preview` is a larger picture
  *  than `thumb` when the catalog has one (Map Warper's WMS render, a Commons
  *  file at 1280 px); otherwise an IIIF thumbnail is asked at 2048 px, any
- *  other thumbnail shown as it is. */
-export interface PreviewItem { thumb: string; preview?: string; title: string; detail?: string; url?: string }
+ *  other thumbnail shown as it is. `action` is a button in the window's
+ *  header (the coverage list's "Load as overlay": the row's own Use). */
+export interface PreviewItem { thumb: string; preview?: string; title: string; detail?: string; url?: string; action?: PreviewAction }
+export interface PreviewAction { label: string; onClick: () => void; disabled?: boolean; tip?: string }
 
 /**
  * A list row's (or grid card's) thumbnail that opens a large preview on
@@ -148,6 +150,17 @@ function PreviewWindow({ items, index, onIndexChange, onClose, returnFocus }: { 
             className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border bg-background/80 px-1.5 py-0.5 text-xs hover:bg-muted">
             <Maximize2 className="h-3 w-3" /> Fit
           </button></Tip>
+          {item.action && (
+            <Tip content={item.action.tip ?? item.action.label}>
+              {/* A span: a disabled button shows no tip. */}
+              <span className="shrink-0">
+                <button type="button" onPointerDown={stop} disabled={item.action.disabled} onClick={item.action.onClick}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded border border-foreground bg-foreground px-1.5 py-0.5 text-xs text-background hover:opacity-90 disabled:cursor-default disabled:opacity-40">
+                  <Plus className="h-3 w-3" /> {item.action.label}
+                </button>
+              </span>
+            </Tip>
+          )}
           <DialogClose onPointerDown={stop} aria-label="Close the preview" className="shrink-0 cursor-pointer rounded p-0.5 hover:bg-muted">
             <X className="h-4 w-4" />
           </DialogClose>

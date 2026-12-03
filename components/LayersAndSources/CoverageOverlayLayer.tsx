@@ -5,7 +5,7 @@ import { Source, Layer, useMap } from "react-map-gl/maplibre"
 import type { MapLayerMouseEvent, ExpressionSpecification } from "maplibre-gl"
 import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection } from "geojson"
-import { useAtom, useAtomValue, useSetAtom } from "jotai"
+import { useAtomValue, useSetAtom } from "jotai"
 import { coverageOverlaysAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
 import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, coverageVisibleAtom, coverageOutlineOnlyAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
@@ -15,11 +15,13 @@ import { Tip } from "@/components/ui/tooltip"
 import { Maximize, Minimize, X } from "lucide-react"
 import { CoverageResults } from "./CoverageResults"
 import { coverageInViewAtom, overlapStats, overlapLabel, byOverlap, coverageSourcePrefix, coverageGroupOfLeaf, type CoverageInViewItem, type ViewBbox } from "@/lib/coverage-in-view"
-import { hitDate, type CoverageHit } from "@/lib/coverage-results"
-import { activeExtentIdsAtom, coverageResultsLargeAtom } from "@/lib/settings-atoms"
+import { coverageResultsKind, hitDate, type CoverageHit } from "@/lib/coverage-results"
+import { activeExtentIdsAtom } from "@/lib/settings-atoms"
+import { useCoverageResultsLayout } from "./use-coverage-results-layout"
 import { cn } from "@/lib/utils"
 import { catalogFootprintsAtom } from "@/lib/timeline-catalogs"
 import { CATALOG_FOOTPRINTS_FILL_ID } from "./CatalogFootprintsLayer"
+import { eliThumbsAt } from "@/lib/eli-thumb"
 
 const SOURCE_ID = "coverage-overlays"
 const FILL_ID = "coverage-overlays-fill"
@@ -38,6 +40,9 @@ const overlayGroup = (overlay: string | undefined, label: string): CoverageHit["
   const name = coverageSourcePrefix(overlay, "").replace(/ · $/, "")
   return name ? { key: `3d:${name}`, label: name } : { key: `3d:${label}`, label: g.label }
 }
+
+/** The ELI layer behind a click-list hit, for its thumbnail. */
+const eliIdOf = new WeakMap<CoverageHit, string>()
 
 const viewOf = (m: maplibregl.Map): { bbox: ViewBbox; centre: [number, number] } => {
   const b = m.getBounds(), c = m.getCenter()
@@ -117,7 +122,15 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   const [collections, setCollections] = useState<Record<string, FeatureCollection>>({})
   const [hover, setHover] = useState<{ x: number; y: number; hits: Hit[] } | null>(null)
   const [clicked, setClicked] = useState<Hit[] | null>(null)
-  const [large, setLarge] = useAtom(coverageResultsLargeAtom)
+  // One per click: the list's filters start over on a new click, not when
+  // the ELI thumbnails land in the same list.
+  const [clickKey, setClickKey] = useState(0)
+  const clickSeq = useRef(0)
+  // A list made mostly of old maps opens large, as a grid, oldest first;
+  // of terrain sources, finest first (unless picked otherwise this session).
+  const resultsKind = useMemo(() => coverageResultsKind(clicked ?? []), [clicked])
+  const layout = useCoverageResultsLayout(resultsKind)
+  const { large, setLarge } = layout
   const [shownCount, setShownCount] = useState(0)
   // The historical catalogs' item footprints (CatalogFootprintsLayer) are
   // listed and clicked like the overlays: a click puts the item on the view.
@@ -248,6 +261,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
         const k = `${hit.label}|${hit.detail}`
         if (seen.has(k)) continue
         seen.add(k)
+        if (p.eliId && !hit.thumb) eliIdOf.set(hit, String(p.eliId))
         if (withStats) {
           const { bbox, centre } = viewOf(m)
           if (f.layer.id === MH_FILL_ID) {
@@ -282,7 +296,24 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     const onLeave = () => { setHover(null); if (wasHit) { wasHit = false; releaseHoverCursor(m.getCanvas(), "coverage") } }
     // A map click belongs to the elevation picker, the sun calculator or a
     // drawing tool while one is active: no coverage modal then.
-    const onClick = (e: MapLayerMouseEvent) => { if (toolActiveRef.current) return; const hits = hitsAt(e, true); if (hits.length) setClicked(hits) }
+    const onClick = (e: MapLayerMouseEvent) => {
+      if (toolActiveRef.current) return
+      const hits = hitsAt(e, true)
+      if (!hits.length) return
+      const key = ++clickSeq.current
+      setClicked(hits)
+      setClickKey(key)
+      // ELI has no pictures: the layer's own tile under the click stands in
+      // (lib/eli-thumb.ts), its template read from the index's detail shard.
+      const eli = hits.filter((h) => eliIdOf.has(h))
+      if (eli.length) {
+        eliThumbsAt([...new Set(eli.map((h) => eliIdOf.get(h)!))], e.lngLat.lng, e.lngLat.lat, m.getZoom()).then((thumbs) => {
+          let n = 0
+          for (const h of eli) { const t = thumbs.get(eliIdOf.get(h)!); if (t) { h.thumb = t; n++ } }
+          if (n && clickSeq.current === key) setClicked((prev) => (prev ? [...prev] : prev))
+        }).catch(() => {})
+      }
+    }
     m.on("mousemove", onMove)
     m.on("mouseout", onLeave)
     m.on("click", onClick)
@@ -421,7 +452,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
           {clicked && (
             <CoverageResults
               hits={clicked}
-              large={large}
+              listKey={clickKey}
+              layout={layout}
               onCountChange={setShownCount}
               onZoom={(h) => { const b = h.bounds!; map?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }); setClicked(null) }}
               onUse={(h) => { requestUse({ overlay: h.overlay!, nonce: Date.now() }); setClicked(null) }}

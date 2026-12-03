@@ -1,7 +1,7 @@
 // node scripts/test-lib.mjs lib/coverage-results.test.ts
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { filterCoverage, sortCoverage, coverageGroups, hitDate, yearInText, NO_COVERAGE_FILTER, type CoverageHit } from "./coverage-results"
+import { filterCoverage, sortCoverage, coverageGroups, hitDate, yearInText, coverageResultsKind, coverageResultsDefaults, NO_COVERAGE_FILTER, type CoverageHit } from "./coverage-results"
 import { mapWarperPreview } from "./timeline-catalogs"
 
 const stats = (iou: number, cover: number, inView: number) => ({ iou, cover, inView, atCentre: true })
@@ -43,12 +43,19 @@ test("dates: catalog ms, a year property, a year in the label (approximate), non
   assert.equal(yearInText("Carte 3000 et 1820", 2026), 1820)
 })
 
-test("Map Warper preview: the WMS render over the extent; Wikimaps: Commons at 1280 px or the original", () => {
+test("Map Warper preview: the unwarped image (its pixels), the warped WMS without a size; Wikimaps: Commons at 1280 px or the original", () => {
   const mw = mapWarperPreview("https://mapwarper.net", { id: "1", attributes: { bbox: "-10,40,10,50" } })!
   const q = new URL(mw).searchParams
   assert.equal(new URL(mw).pathname, "/maps/wms/1")
   assert.equal(q.get("SRS"), "EPSG:3857")
   assert.equal(Math.max(Number(q.get("WIDTH")), Number(q.get("HEIGHT"))), 1600)
+  const un = new URL(mapWarperPreview("https://mapwarper.net", { id: "43748", attributes: { bbox: "12.31,45.41,12.37,45.45", width: 6727, height: 3222 } })!)
+  assert.equal(un.pathname, "/maps/wms/43748")
+  assert.equal(un.searchParams.get("STATUS"), "unwarped")
+  assert.equal(un.searchParams.get("BBOX"), "0,0,6727,3222")
+  assert.deepEqual([un.searchParams.get("WIDTH"), un.searchParams.get("HEIGHT")], ["1600", "766"])
+  const small = new URL(mapWarperPreview("https://mapwarper.net", { id: "9", attributes: { width: 678, height: 530 } })!)
+  assert.deepEqual([small.searchParams.get("WIDTH"), small.searchParams.get("HEIGHT")], ["678", "530"])
   const thumb = "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/A%2C_1991.png/120px-A%2C_1991.png?utm_source=x"
   const image = "https://upload.wikimedia.org/wikipedia/commons/c/c5/A%2C_1991.png?utm_source=y"
   assert.equal(mapWarperPreview("https://warper.wmflabs.org", { id: "2", attributes: { width: 2248, thumb_url: thumb, image_url: image } }),
@@ -57,4 +64,17 @@ test("Map Warper preview: the WMS render over the extent; Wikimaps: Commons at 1
     "https://upload.wikimedia.org/wikipedia/commons/c/c5/A%2C_1991.png")
   assert.equal(mapWarperPreview("https://warper.wmflabs.org", { id: "3", attributes: { width: 900, thumb_url: "https://t/thumb/a/ab/B.tif/lossy-page1-120px-B.tif.jpg", image_url: "https://u/a/ab/B.tif" } }),
     "https://t/thumb/a/ab/B.tif/lossy-page1-1280px-B.tif.jpg")
+})
+
+test("defaults: old maps large, grid, oldest first; terrain finest first; a pick this session wins", () => {
+  const old = (key: string): CoverageHit => ({ label: key, detail: "", gsdM: 1, group: { key, label: key } })
+  assert.equal(coverageResultsKind([old("allmaps"), old("catalog:cat-mapwarper"), old("qms")]), "oldMaps")
+  assert.equal(coverageResultsKind([old("allmaps"), old("qms")]), "other")
+  assert.equal(coverageResultsKind([old("mapterhorn"), { ...old("eli"), useAs: "terrain" }, old("qms")]), "terrain")
+  assert.equal(coverageResultsKind([]), "other")
+  const stored = { view: "list" as const, sort: "match" as const, large: false }
+  assert.deepEqual(coverageResultsDefaults("oldMaps", {}, stored), { view: "grid", large: true, sort: "date-asc" })
+  assert.deepEqual(coverageResultsDefaults("terrain", {}, stored), { view: "list", large: false, sort: "gsd" })
+  assert.deepEqual(coverageResultsDefaults("other", {}, stored), stored)
+  assert.deepEqual(coverageResultsDefaults("oldMaps", { view: "list", large: false, sort: "name" }, stored), { view: "list", large: false, sort: "name" })
 })

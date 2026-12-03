@@ -495,20 +495,36 @@ async function planetTicks(bbox: Bbox, signal?: AbortSignal): Promise<CatalogTic
 
 // ── Map Warper, Wikimaps Warper ───────────────────────────────────────────
 /** A map of the Map Warper API (JSON:API record), the fields read here. */
-export type WarperRecord = { id: string | number; attributes?: { title?: string; bbox?: string; status?: string; date_depicted?: string; thumb_url?: string; image_url?: string; width?: number | string }; links?: { thumb?: string } }
+export type WarperRecord = { id: string | number; attributes?: { title?: string; bbox?: string; status?: string; date_depicted?: string; thumb_url?: string; image_url?: string; width?: number | string; height?: number | string }; links?: { thumb?: string } }
 const WARPERS: Record<string, { host: string; short: string }> = {
   "cat-mapwarper": { host: "https://mapwarper.net", short: "MapWarper" },
   "cat-wikimaps": { host: "https://warper.wmflabs.org", short: "Wikimaps" },
 }
 async function mapWarperTicks(catalog: string, bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]> {
   const { host, short } = WARPERS[catalog]
-  const w = bbox[2] - bbox[0], h = bbox[3] - bbox[1]
-  // Maps WITHIN an area three views wide: city plans zoomed in, regional maps
-  // zoomed out, never the world maps an intersects query lists first.
-  const region = [Math.max(-180, bbox[0] - w), Math.max(-85, bbox[1] - h), Math.min(180, bbox[2] + w), Math.min(85, bbox[3] + h)]
-  const res = await fetch(`${host}/api/v1/maps?bbox=${region.map((v) => v.toFixed(5)).join(",")}&operation=within&per_page=100`, { signal })
-  if (!res.ok) throw new Error(`${short} ${res.status}`)
-  const data = (await res.json()).data ?? []
+  // Maps WITHIN an area three views wide, and never smaller than a city
+  // (0.5 x 0.35 degrees, ~40 km): regional maps zoomed out, the city's
+  // plans zoomed in, never the world maps an intersects query lists first.
+  // Three views alone missed the plans at street zoom: at z16 over Venice
+  // the area was 0.08 degrees wide and the 1729 Ughi plan (0.064 wide) was
+  // not WITHIN it (checked 2026-12-03). The API orders by last update
+  // whatever the bbox (its area order comes second), so a dense city reads
+  // up to three pages.
+  const padTo = (lo: number, hi: number, min: number, span = hi - lo) => {
+    const pad = Math.max(span, (min - span) / 2)
+    return [lo - pad, hi + pad]
+  }
+  const [x0, x1] = padTo(bbox[0], bbox[2], 0.5), [y0, y1] = padTo(bbox[1], bbox[3], 0.35)
+  const region = [Math.max(-180, x0), Math.max(-85, y0), Math.min(180, x1), Math.min(85, y1)]
+  const page = async (n: number) => {
+    const res = await fetch(`${host}/api/v1/maps?bbox=${region.map((v) => v.toFixed(5)).join(",")}&operation=within&per_page=100&page=${n}`, { signal })
+    if (!res.ok) throw new Error(`${short} ${res.status}`)
+    return (await res.json()) as { data?: WarperRecord[]; meta?: { total_pages?: number } }
+  }
+  const first = await page(1)
+  const pages = Math.min(3, Number(first.meta?.total_pages) || 1)
+  const rest = pages > 1 ? await Promise.all(Array.from({ length: pages - 1 }, (_, i) => page(i + 2).catch(() => ({ data: [] })))) : []
+  const data = [first, ...rest].flatMap((d) => d.data ?? [])
   return mapWarperItems(catalog, data, bbox, undefined, catalog === "cat-wikimaps" ? await commonsDates(data, signal) : undefined)
 }
 // Wikimaps maps carry no depicted date (date_depicted is empty): each is a
@@ -547,10 +563,15 @@ function mapWarperThumb(host: string, r: WarperRecord): string | undefined {
  *  - Wikimaps: the Commons file, through Commons' thumbnailer at 1280 px
  *    (one of its standard widths: any other answers 400), or the original
  *    when it is narrower than that (a thumb wider than the file fails).
- *  - mapwarper.net: the warped map rendered by its own WMS over the map's
- *    extent, in Web Mercator, 1600 px on its long side. The uploads have no
- *    other style than /thumb/ (original, medium: 404) and export.png goes
- *    to a "verify human" page. */
+ *  - mapwarper.net: the uploaded image itself, unwarped, through its own
+ *    WMS (STATUS=unwarped, a bbox in the image's pixels), 1600 px on its
+ *    long side (or its own size when smaller). Not the warped render: some
+ *    maps' warped file is gone server-side, and their warped WMS and tiles
+ *    answer 500 (map 43748 "Venice 1500", checked 2026-12-03), which left
+ *    the 100 px thumb in the window. The warped WMS over the extent only
+ *    when the record has no size. The uploads have no other style than
+ *    /thumb/ (original, medium: 404) and export.png goes to a "verify
+ *    human" page. */
 export function mapWarperPreview(host: string, r: WarperRecord): string | undefined {
   const a = r.attributes ?? {}
   if (typeof a.image_url === "string" && a.image_url) {
@@ -563,8 +584,19 @@ export function mapWarperPreview(host: string, r: WarperRecord): string | undefi
     if (/\/thumb\/.+\d+px-[^/]+$/.test(thumb)) return thumb.replace(/(\/|-)\d+px-([^/]+)$/, (_m: string, sep: string, file: string) => `${sep}1280px-${file}`)
     return original
   }
+  if (r.id == null) return undefined
+  const long = 1600
+  const fit = (w: number, h: number, max: number): [number, number] => {
+    const s = Math.min(1, max / Math.max(w, h))
+    return [Math.max(1, Math.round(w * s)), Math.max(1, Math.round(h * s))]
+  }
+  const iw = Number(a.width), ih = Number(a.height)
+  if (Number.isFinite(iw) && iw > 0 && Number.isFinite(ih) && ih > 0) {
+    const [pw, ph] = fit(iw, ih, long)
+    return `${host}/maps/wms/${r.id}?STATUS=unwarped&SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&SRS=EPSG:4326&BBOX=0,0,${iw},${ih}&WIDTH=${pw}&HEIGHT=${ph}&FORMAT=image/jpeg`
+  }
   const b = String(a.bbox ?? "").split(",").map(Number)
-  if (b.length !== 4 || b.some((v) => !Number.isFinite(v)) || r.id == null) return undefined
+  if (b.length !== 4 || b.some((v) => !Number.isFinite(v))) return undefined
   const R = 6378137, rad = Math.PI / 180
   const clampLat = (v: number) => Math.max(-85, Math.min(85, v)), clampLng = (v: number) => Math.max(-180, Math.min(180, v))
   const x0 = R * clampLng(b[0]) * rad, x1 = R * clampLng(b[2]) * rad
@@ -572,7 +604,6 @@ export function mapWarperPreview(host: string, r: WarperRecord): string | undefi
   const y0 = y(b[1]), y1 = y(b[3])
   const w = x1 - x0, h = y1 - y0
   if (!(w > 0 && h > 0)) return undefined
-  const long = 1600
   const [pw, ph] = w >= h ? [long, Math.max(1, Math.round((long * h) / w))] : [Math.max(1, Math.round((long * w) / h)), long]
   const q = `SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=image&STYLES=&SRS=EPSG:3857&BBOX=${[x0, y0, x1, y1].map((v) => v.toFixed(1)).join(",")}&WIDTH=${pw}&HEIGHT=${ph}&FORMAT=image/png&TRANSPARENT=true`
   return `${host}/maps/wms/${r.id}?${q}`
