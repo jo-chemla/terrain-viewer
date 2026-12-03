@@ -1,6 +1,6 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
-import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogPickRequestAtom, catalogTick, type CatalogItem } from "@/lib/timeline-catalogs"
+import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogPickRequestAtom, catalogTick, type CatalogItem } from "@/lib/timeline-catalogs"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { TickCard } from "./tick-card"
 import { PlanetTileCounter } from "./planet-tile-counter"
@@ -762,13 +762,16 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   useEffect(() => {
     if (!footprintsOn) { setFootprints(null); return }
     // The properties the map's hover box and click list read (CoverageOverlayLayer).
-    const features = catalogItems.map((it) => {
+    // A catalog's undated maps (Map Warper, Wikimaps) have no tick but keep
+    // their footprint: listed by a click, where the Dated filter decides.
+    const undated: (Omit<CatalogItem, "dateMs"> & { dateMs?: undefined })[] = catalogsToLoad.flatMap((id) => catalogUndatedItems(id))
+    const features = [...catalogItems, ...undated].map((it) => {
       const b = it.bounds
-      const detail = [SOURCE_CONFIG[it.source]?.label ?? it.source, it.meta?.date, it.meta?.gsd ? `${it.meta.gsd < 1 ? `${Math.round(it.meta.gsd * 100)} cm` : `${+it.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · ")
-      return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, thumb: it.meta?.thumb ?? "", preview: it.meta?.preview ?? "", dateMs: it.dateMs, approximate: !!it.meta?.approximate, catalogLabel: SOURCE_CONFIG[it.source]?.label ?? it.source, b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: { type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } }
+      const detail = [SOURCE_CONFIG[it.source]?.label ?? it.source, it.dateMs == null ? "undated" : it.meta?.date, it.meta?.gsd ? `${it.meta.gsd < 1 ? `${Math.round(it.meta.gsd * 100)} cm` : `${+it.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · ")
+      return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, thumb: it.meta?.thumb ?? "", preview: it.meta?.preview ?? "", ...(it.dateMs == null ? { undated: true } : { dateMs: it.dateMs }), approximate: !!it.meta?.approximate, catalogLabel: SOURCE_CONFIG[it.source]?.label ?? it.source, b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: { type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } }
     })
     setFootprints({ type: "FeatureCollection", features })
-  }, [footprintsOn, catalogItems, setFootprints])
+  }, [footprintsOn, catalogItems, catalogsToLoad, setFootprints])
   useEffect(() => () => { setFootprints(null); setCatalogItems([]) }, [setFootprints, setCatalogItems])
   // Every catalog tick ever loaded this session, by its basemap id: a view
   // keeps its item (its tick stays on the axis, the arrows still find it)

@@ -9,8 +9,9 @@
 //     and Vantor open data, NOAA emergency response, one search per view.
 //   Planet disaster data (Source Cooperative, static): events -> pre/post ->
 //     one collection per acquisition with its extent; indexed once per session.
-//   Map Warper (mapwarper.net): maps within an area three views wide, so the
-//     size follows the zoom; a tick needs a depicted year.
+//   Map Warper (mapwarper.net): the maps intersecting the view, the ones
+//     closest to its size first; a tick needs a depicted year, the undated
+//     maps keep a footprint (catalogUndatedItems).
 //   ArcGIS Online search: imagery services whose title names a year, sized to
 //     the zoom (the search ranks world layers first).
 //   Wikimaps Warper (warper.wmflabs.org): the same software and API as Map
@@ -54,6 +55,14 @@ export const catalogFootprintsAtom = atom<FeatureCollection | null>(null)
  *  for the Sources Coverage search results (published by the panel). */
 export interface CatalogItem { source: string; label: string; ref: string; dateMs: number; bounds: [number, number, number, number]; meta?: TickMeta }
 export const catalogItemsAtom = atom<CatalogItem[]>([])
+/** A catalog's map without a date, in the view: no tick (the timeline holds
+ *  dated items), but its footprint is on the map and it is listed by a click
+ *  ("Coverage under the cursor"), where the Dated filter decides. */
+export interface UndatedCatalogItem { source: string; label: string; ref: string; bounds: [number, number, number, number]; meta?: TickMeta }
+const undatedInView = new Map<string, UndatedCatalogItem[]>()
+/** The undated maps the last load of this catalog found for the view (Map
+ *  Warper, Wikimaps Warper); read when its ticks land. */
+export const catalogUndatedItems = (catalog: string): UndatedCatalogItem[] => undatedInView.get(catalog) ?? []
 /** "Put this catalog item on the view" from the map's footprint click or
  *  the search results: the timeline panel owns the ticks and applies it. */
 export const catalogPickRequestAtom = atom<{ ref: string; nonce: number; side?: ViewId } | null>(null)
@@ -156,7 +165,7 @@ export const TIMELINE_CATALOGS: TimelineCatalog[] = [
   { id: "cat-vantor", label: "Vantor Open Data", short: "Vantor", group: "Open data for post-crisis response", color: "#fbcfe8", note: "Vantor (ex-Maxar) open data programme, 2025 onwards, from HOT's STAC API." },
   { id: "cat-noaa", label: "NOAA emergency response", short: "NOAA", group: "Open data for post-crisis response", color: "#bfdbfe", note: "NOAA's aerial imagery after hurricanes, tornadoes and floods, from HOT's STAC API." },
   { id: "cat-planet", label: "Planet disaster data", short: "Planet DD", group: "Open data for post-crisis response", color: "#fed7aa", note: "Planet Crisis Response Program releases on Source Cooperative: one tick per pre- or post-event acquisition covering the view." },
-  { id: "cat-mapwarper", label: "Map Warper", short: "MapWarper", group: "Old maps", color: "#e9d5ff", note: "Maps georeferenced by volunteers on mapwarper.net, sized to the zoom; only maps with a depicted year get a tick." },
+  { id: "cat-mapwarper", label: "Map Warper", short: "MapWarper", group: "Old maps", color: "#e9d5ff", note: "Maps georeferenced by volunteers on mapwarper.net that touch the view, the ones closest to its size first; maps with a depicted year get a tick, the undated ones a footprint only." },
   { id: "cat-wikimaps", label: "Wikimaps Warper", short: "Wikimaps", group: "Old maps", color: "#ddd6fe", note: "Maps from Wikimedia Commons georeferenced on warper.wmflabs.org, sized to the zoom; only maps with a depicted year get a tick." },
   { id: "cat-slub", label: "SLUB Kartenforum (Germany)", short: "Kartenforum", group: "Old maps", color: "#fde68a", note: "About 9,000 maps georeferenced by the SLUB Dresden Virtuelles Kartenforum (Messtischblätter, topographic maps, city plans), sized to the zoom." },
   { id: "cat-usgs-topo", label: "USGS historical topo maps", short: "USGS topo", group: "Old maps", color: "#d9f99d", note: "Every USGS topographic quad edition covering the view centre since 1884 (US only), from Esri's historical topo image service; dated by imprint year." },
@@ -500,24 +509,31 @@ const WARPERS: Record<string, { host: string; short: string }> = {
   "cat-mapwarper": { host: "https://mapwarper.net", short: "MapWarper" },
   "cat-wikimaps": { host: "https://warper.wmflabs.org", short: "Wikimaps" },
 }
+/**
+ * The Map Warper API's query for the maps whose extent INTERSECTS the view
+ * (`operation=intersect`, PostGIS ST_Intersects; `within` is the other one),
+ * the maps closest to the view's own size first: a city's plans at street
+ * zoom, regional maps zoomed out, the world maps last.
+ *
+ * That order is the API's own (|map area - bbox area|, ascending), but it
+ * only breaks ties of `sort_key`, whose default is the last update: left
+ * alone, the first pages over Venice are the world maps people uploaded
+ * last (1,816 maps intersect a Venice street, checked 2026-12-04).
+ * `sort_key=status` with `show_warped=1` makes every row tie (all are
+ * "warped"), so the size order decides. The keys are title, status,
+ * created_at and updated_at only: no date or area key.
+ */
+export function mapWarperViewQuery(host: string, bbox: [number, number, number, number], page = 1): string {
+  return `${host}/api/v1/maps?bbox=${bbox.map((v) => v.toFixed(5)).join(",")}&operation=intersect&sort_key=status&sort_order=desc&show_warped=1&per_page=100&page=${page}`
+}
 async function mapWarperTicks(catalog: string, bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]> {
   const { host, short } = WARPERS[catalog]
-  // Maps WITHIN an area three views wide, and never smaller than a city
-  // (0.5 x 0.35 degrees, ~40 km): regional maps zoomed out, the city's
-  // plans zoomed in, never the world maps an intersects query lists first.
-  // Three views alone missed the plans at street zoom: at z16 over Venice
-  // the area was 0.08 degrees wide and the 1729 Ughi plan (0.064 wide) was
-  // not WITHIN it (checked 2026-12-03). The API orders by last update
-  // whatever the bbox (its area order comes second), so a dense city reads
-  // up to three pages.
-  const padTo = (lo: number, hi: number, min: number, span = hi - lo) => {
-    const pad = Math.max(span, (min - span) / 2)
-    return [lo - pad, hi + pad]
-  }
-  const [x0, x1] = padTo(bbox[0], bbox[2], 0.5), [y0, y1] = padTo(bbox[1], bbox[3], 0.35)
-  const region = [Math.max(-180, x0), Math.max(-85, y0), Math.min(180, x1), Math.min(85, y1)]
+  // The view itself (it used to be `within` a box three views wide and at
+  // least a city wide, which missed a plan larger than that box and listed
+  // the plans of the next town). Up to three pages of 100: the 300 maps
+  // closest to the view's size.
   const page = async (n: number) => {
-    const res = await fetch(`${host}/api/v1/maps?bbox=${region.map((v) => v.toFixed(5)).join(",")}&operation=within&per_page=100&page=${n}`, { signal })
+    const res = await fetch(mapWarperViewQuery(host, bbox, n), { signal })
     if (!res.ok) throw new Error(`${short} ${res.status}`)
     return (await res.json()) as { data?: WarperRecord[]; meta?: { total_pages?: number } }
   }
@@ -525,7 +541,10 @@ async function mapWarperTicks(catalog: string, bbox: Bbox, signal?: AbortSignal)
   const pages = Math.min(3, Number(first.meta?.total_pages) || 1)
   const rest = pages > 1 ? await Promise.all(Array.from({ length: pages - 1 }, (_, i) => page(i + 2).catch(() => ({ data: [] })))) : []
   const data = [first, ...rest].flatMap((d) => d.data ?? [])
-  return mapWarperItems(catalog, data, bbox, undefined, catalog === "cat-wikimaps" ? await commonsDates(data, signal) : undefined)
+  const undated: UndatedCatalogItem[] = []
+  const ticks = mapWarperItems(catalog, data, bbox, undefined, catalog === "cat-wikimaps" ? await commonsDates(data, signal) : undefined, undated)
+  if (!signal?.aborted) undatedInView.set(catalog, undated)
+  return ticks
 }
 // Wikimaps maps carry no depicted date (date_depicted is empty): each is a
 // file on Wikimedia Commons, whose information template has one, read 50
@@ -608,7 +627,10 @@ export function mapWarperPreview(host: string, r: WarperRecord): string | undefi
   const q = `SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=image&STYLES=&SRS=EPSG:3857&BBOX=${[x0, y0, x1, y1].map((v) => v.toFixed(1)).join(",")}&WIDTH=${pw}&HEIGHT=${ph}&FORMAT=image/png&TRANSPARENT=true`
   return `${host}/maps/wms/${r.id}?${q}`
 }
-function mapWarperItems(catalog: string, data: WarperRecord[], bbox: Bbox | null, undated?: CatalogSearchHit[], dates?: Map<string, ItemDate | null>): CatalogTick[] {
+/** Map Warper records as ticks. A map without a date is no tick: a text
+ *  search keeps it as a hit (`undated`), a view query as a footprint
+ *  (`undatedInView`), on the view by "Use" either way. */
+export function mapWarperItems(catalog: string, data: WarperRecord[], bbox: Bbox | null, undated?: CatalogSearchHit[], dates?: Map<string, ItemDate | null>, undatedInView?: UndatedCatalogItem[]): CatalogTick[] {
   const { host, short } = WARPERS[catalog]
   const ticks: CatalogTick[] = []
   for (const r of data) {
@@ -618,16 +640,20 @@ function mapWarperItems(catalog: string, data: WarperRecord[], bbox: Bbox | null
     if (a.status && a.status !== "warped") continue
     const b = String(a.bbox ?? "").split(",").map(Number) as Bbox
     if (b.length !== 4 || b.some((v) => !Number.isFinite(v)) || (bbox && !intersects(b, bbox))) continue
+    // A view query intersects, so it also meets the maps warped to nowhere
+    // (an extent in pixels, or far past the globe): not on a map of the Earth.
+    if (bbox && (b[0] < -182 || b[2] > 182 || b[1] < -91 || b[3] > 91 || !(b[2] > b[0] && b[3] > b[1]))) continue
     // The depicted year the volunteer entered, else the Commons file's date
     // (Wikimaps), else a year in the title, marked approximate.
     const depicted = parseYearText(a.date_depicted)
     const date: ItemDate | null = (depicted ? { ...depicted, source: "date_depicted" } : null) ?? dates?.get(String(a.title ?? "")) ?? titleYear(a.title, new Date().getUTCFullYear() + 1)
     if (!date) {
-      // A search keeps the undated maps: no tick, but on the view by "Use".
-      if (undated) {
+      // The undated maps are kept: no tick, but on the view by "Use".
+      if (undated || undatedInView) {
         const title = String(a.title ?? r.id).replace(/^File:/, "").replace(/\.(jpe?g|png|tiff?|gif)$/i, "")
         const ref = registerUndated(catalog, String(r.id), { name: title, url: `${host}/maps/tile/${r.id}/{z}/{x}/{y}.png`, type: "tms", role: "basemap", bounds: b, description: `${TIMELINE_CATALOG_BY_ID[catalog].label} map ${r.id}, undated`, infoUrl: `${host}/maps/${r.id}`, maxzoom: 20 } as Omit<CustomBasemapSource, "id">)
-        undated.push({ catalog, label: `${short} · ${title}`, detail: "undated · as a basemap, not on the timeline", url: `${host}/maps/${r.id}`, bounds: b, use: `catalog-basemap:${ref}`, thumb, preview })
+        undated?.push({ catalog, label: `${short} · ${title}`, detail: "undated · as a basemap, not on the timeline", url: `${host}/maps/${r.id}`, bounds: b, use: `catalog-basemap:${ref}`, thumb, preview })
+        undatedInView?.push({ source: catalog, label: `${short} · ${title}`, ref, bounds: b, meta: { thumb, preview, url: `${host}/maps/${r.id}`, provider: TIMELINE_CATALOG_BY_ID[catalog].label } })
       }
       continue
     }

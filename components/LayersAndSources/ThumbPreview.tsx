@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, ExternalLink, GripHorizontal, Loader2, Maxim
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { ResizeCorners, ZoomPanImage, useResizableBox } from "@/components/ui/resizable-box"
 import { largerThumbUrl } from "@/lib/iiif-date"
+import { brokenThumbs } from "@/lib/coverage-results"
 import { cn } from "@/lib/utils"
 import { Tip } from "@/components/ui/tooltip"
 
@@ -24,12 +25,15 @@ export interface PreviewAction { label: string; onClick: () => void; disabled?: 
  * click. With `onOpen`, the caller owns the preview (an `ImagePreviewDialog`
  * over its whole list, with previous / next); without it, the thumbnail opens
  * its own one-picture preview. The click does not reach the row. A picture
- * that fails to load hides the thumbnail (or shows `fallback` in its place).
+ * that fails to load hides the thumbnail (or shows `fallback` in its place)
+ * and is remembered for the session (brokenThumbs): not asked again, and
+ * the coverage list counts the item as having no picture.
  */
 export function ThumbPreview({ thumb, preview, title, detail, url, className, imgClassName, onOpen, fallback }: PreviewItem & {
   className?: string; imgClassName?: string; onOpen?: (opener: HTMLElement) => void; fallback?: React.ReactNode
 }) {
-  const [failed, setFailed] = useState(false)
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const failed = failedSrc === thumb || brokenThumbs.has(thumb)
   const [open, setOpen] = useState(false)
   const opener = useRef<HTMLButtonElement | null>(null)
   if (failed) return fallback ? <>{fallback}</> : null
@@ -46,7 +50,7 @@ export function ThumbPreview({ thumb, preview, title, detail, url, className, im
           onClick={(e) => { e.stopPropagation(); if (onOpen) onOpen(e.currentTarget); else setOpen(true) }}
         >
           {/* Lazy: only the rows scrolled into the list fetch their picture. */}
-          <img src={thumb} alt="" loading="lazy" decoding="async" className={cn("h-full w-full object-contain", imgClassName)} onError={() => setFailed(true)} />
+          <img src={thumb} alt="" loading="lazy" decoding="async" className={cn("h-full w-full object-contain", imgClassName)} onError={() => { brokenThumbs.add(thumb); setFailedSrc(thumb) }} />
         </button>
       </Tip>
       {!onOpen && open && <ImagePreviewDialog items={[{ thumb, preview, title, detail, url }]} index={0} onIndexChange={() => {}} onClose={() => setOpen(false)} returnFocus={opener.current} />}

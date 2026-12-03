@@ -55,13 +55,27 @@ export function coverageResultsKind(hits: CoverageHit[]): CoverageResultsKind {
   return "other"
 }
 
+/** Thumbnail addresses that failed to load this session (ThumbPreview adds
+ *  them): such a hit counts as having no picture from then on. */
+export const brokenThumbs = new Set<string>()
+/** Whether a hit has a picture to show: a thumbnail that has not failed. */
+export const hasPicture = (h: CoverageHit): boolean => !!h.thumb && !brokenThumbs.has(h.thumb)
+/** Whether a list is mostly pictures (more than half of its hits have one):
+ *  what a grid of thumbnail cards needs to be worth opening. */
+export function coverageMostlyPictured(hits: CoverageHit[]): boolean {
+  return hits.length > 0 && hits.filter(hasPicture).length > hits.length / 2
+}
+
 /** The modal's layout and order for a list: the user's pick this session,
  *  else old maps large, as a grid, oldest first (undated last), terrain
- *  sources finest first, else the stored defaults. */
-export function coverageResultsDefaults(kind: CoverageResultsKind, session: { view?: "grid" | "list"; sort?: CoverageSort; large?: boolean }, stored: { view: "grid" | "list"; sort: CoverageSort; large: boolean }): { view: "grid" | "list"; sort: CoverageSort; large: boolean } {
+ *  sources finest first, else the stored defaults. The grid and the large
+ *  window are for pictures: a list where most hits have none (`pictured`
+ *  false) opens as rows, whatever it holds, in the stored size (compact
+ *  unless enlarged before). */
+export function coverageResultsDefaults(kind: CoverageResultsKind, session: { view?: "grid" | "list"; sort?: CoverageSort; large?: boolean }, stored: { view: "grid" | "list"; sort: CoverageSort; large: boolean }, pictured = true): { view: "grid" | "list"; sort: CoverageSort; large: boolean } {
   return {
-    view: session.view ?? (kind === "oldMaps" ? "grid" : stored.view),
-    large: session.large ?? (kind === "oldMaps" ? true : stored.large),
+    view: session.view ?? (!pictured ? "list" : kind === "oldMaps" ? "grid" : stored.view),
+    large: session.large ?? (kind === "oldMaps" && pictured ? true : stored.large),
     sort: session.sort ?? (kind === "oldMaps" ? "date-asc" : kind === "terrain" ? "gsd" : stored.sort),
   }
 }
@@ -115,7 +129,7 @@ export function filterCoverage(hits: CoverageHit[], f: CoverageFilter): Coverage
   return hits.filter((h) => {
     if (f.group !== "all" && h.group.key !== f.group) return false
     if (f.dated && h.dateMs == null) return false
-    if (f.withPicture && !h.thumb) return false
+    if (f.withPicture && !hasPicture(h)) return false
     if (f.usable && !(h.useAs && h.overlay && !h.needsKey)) return false
     if (!words.length) return true
     const text = `${h.label} ${h.detail} ${h.group.label}`.toLowerCase()
