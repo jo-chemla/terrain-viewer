@@ -14,6 +14,7 @@ import Map, {
 } from "react-map-gl/maplibre"
 import { TerrainControlPanel, isSidebarOpenAtom } from "./TerrainControlPanel/TerrainControlPanel"
 import { ToastHost, pushToast } from "@/components/ui/toast"
+import { setAliasNoticeHandler } from "@/lib/library-id-aliases"
 import { ensureTitilerReachable, needsTitiler, TITILER_CACHE_KEY } from "@/lib/titiler-health"
 
 import GeocoderControl from "./MapControls/GeocoderControl"
@@ -1382,6 +1383,14 @@ export function TerrainViewer() {
     if (state.colorizeMapBorders !== colorizeMapBordersStored) setState({ colorizeMapBorders: colorizeMapBordersStored })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colorizeMapBordersStored])
+  // A link or bookmark that named a removed Library entry gets its
+  // replacement (lib/library-id-aliases.ts); a fallback that is other data
+  // says so, once.
+  useEffect(() => {
+    setAliasNoticeHandler((r) => pushToast({ key: `library-alias-${r.from}`, title: "Library entry replaced", body: r.notice ?? "", duration: 12000 }))
+    return () => setAliasNoticeHandler(null)
+  }, [])
+
   // A link that uses a beta feature switches its flag on, once, on arrival:
   // showTellsDetector=true (mound candidates), georefImage= (the Image
   // Georeferencer), appMode=historical. The flag stays on afterwards, as if

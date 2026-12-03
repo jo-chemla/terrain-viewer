@@ -26,6 +26,41 @@ export function library() {
   return libraryCache
 }
 
+/** The current id of a Library id that was renamed or removed
+ *  (lib/library-id-aliases.json, carried by library.json); any other id as
+ *  it is. */
+export function currentLibraryId(id) {
+  const aliases = library().aliases ?? {}
+  let cur = id
+  for (let i = 0; i < 8 && Object.hasOwn(aliases, cur); i++) cur = aliases[cur]
+  return cur
+}
+
+// The parameters and path forms that name a Library id, as the app's
+// lib/library-id-aliases.ts reads them (plus the service's terrainSource).
+const SINGLE_ID_PARAM = /^((terrain)?[sS]ource[A-H]?|basemapSource[A-H]?|terrainUrl|basemapUrl)$/
+const LIST_ID_PARAM = /^(overlayBasemapIds[B-H]?|addSources|coverageOverlays)$/
+const ID_IN_PATH = /^\/(terrain-tiles|basemap-tiles|raster-tiles|raster-sources|terrain-sources|quantized-mesh)\/([^/]+)(\/.*)?$/
+
+/** Rewrites, in place, the old Library ids a request URL names (path and
+ *  query), so an address written before an entry was renamed or removed
+ *  still answers, with its replacement. */
+export function rewriteAliasedIds(u) {
+  const m = u.pathname.match(ID_IN_PATH)
+  if (m) {
+    const id = decodeURIComponent(m[2]), to = currentLibraryId(id)
+    if (to !== id) u.pathname = `/${m[1]}/${encodeURIComponent(to)}${m[3] ?? ""}`
+  }
+  for (const [k, v] of [...u.searchParams.entries()]) {
+    if (SINGLE_ID_PARAM.test(k)) { const to = currentLibraryId(v); if (to !== v) u.searchParams.set(k, to) }
+    else if (LIST_ID_PARAM.test(k)) {
+      const next = v.split(",").map((x) => (x.trim() ? currentLibraryId(x.trim()) : x)).join(",")
+      if (next !== v) u.searchParams.set(k, next)
+    }
+  }
+  return u
+}
+
 let appPromise
 /** The app's readers, registered once (generated/app-render.mjs). */
 export const warmUp = () => app()

@@ -9,6 +9,7 @@ showHillshade=false.
 The Python backend reads links with this; every backend takes the basemap
 from it: the Basemap row's choices (the app's built-in basemaps), a link's
 basemap (showRasterBasemap=true: the view's), and the XYZ layer of either."""
+import re
 from urllib.parse import urlencode
 
 from . import assets
@@ -55,11 +56,44 @@ def typed(value, default):
     return value
 
 
+# The parameters that name Library ids, as the app's
+# lib/library-id-aliases.ts reads them: one id, or a comma-separated list.
+_SINGLE_ID = re.compile(r"^((terrain)?[sS]ource[A-H]|basemapSource[A-H]?|terrainUrl|basemapUrl)$")
+_LIST_ID = re.compile(r"^(overlayBasemapIds[B-H]?|addSources|coverageOverlays)$")
+
+
+def current_id(entry_id, aliases=None):
+    """The current id of a Library id renamed or removed since a link was
+    written (lib/library-id-aliases.json, carried by app_defaults.json as
+    `libraryIdAliases`); any other id as it is."""
+    if aliases is None:
+        aliases = assets._json("app_defaults.json").get("libraryIdAliases", {})
+    for _ in range(8):
+        if entry_id not in aliases:
+            break
+        entry_id = aliases[entry_id]
+    return entry_id
+
+
+def with_current_ids(given, aliases=None):
+    """A link's values with the old Library ids replaced, as the app does."""
+    out = dict(given)
+    for k, v in given.items():
+        if not isinstance(v, str):
+            continue
+        if _SINGLE_ID.match(k):
+            out[k] = current_id(v, aliases)
+        elif _LIST_ID.match(k):
+            out[k] = ",".join(current_id(x.strip(), aliases) if x.strip() else x for x in v.split(","))
+    return out
+
+
 def link_state(query):
     """The app's state for a link's query: its defaults, the link's values
     over them (typed as the defaults), the parameters the app does not know
-    kept as given. Returns (state, given): `given`, the link's own values."""
-    given = query_dict(query) if isinstance(query, str) else dict(query)
+    kept as given; a Library id renamed or removed since, replaced. Returns
+    (state, given): `given`, the link's own values."""
+    given = with_current_ids(query_dict(query) if isinstance(query, str) else dict(query))
     defaults = app_defaults()
     state = dict(defaults)
     for k, v in given.items():

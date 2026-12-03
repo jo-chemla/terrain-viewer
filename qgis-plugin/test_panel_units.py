@@ -631,6 +631,9 @@ check(links.basemap("showRasterBasemap=true&basemapSourceA=wayback", None, "http
       "a dated basemap: through the tile service's /basemap-tiles")
 check(links.basemap("showRasterBasemap=true&basemapUrl=https://tiles.example.com/{z}/{x}/{y}.png")[1] == "https://tiles.example.com/{z}/{x}/{y}.png",
       "an XYZ basemap address: as it is")
+check(links.link_state("basemapSourceA=openweathermap-radar&overlayBasemapIds=a,aut-oo-dgm-hillshade")[1]
+      == {"basemapSourceA": "nasa-gibs-imerg-precipitation-30min", "overlayBasemapIds": "a,aut-basemap-gelaende"},
+      "a link naming removed Library ids: their replacements (libraryIdAliases)")
 
 # The two links opened in the panel under the Python backend (the layers
 # themselves not written: update stubbed).
