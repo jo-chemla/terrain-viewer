@@ -91,19 +91,20 @@ export const VisualizationModesSection: React.FC<{
         onSliderChange={(value) => setState({ hillshadeOpacity: value })}
       />
       {/* River REM: height above the river (lib/river-rem-atoms.ts
-          riverRemOn). Unset it follows the mode, on in rem mode, so REM links
-          open as before; ticking it in terrain mode runs the engine there and
-          brings the River REM sections into the sidebar. Every view draws
-          view A's REM, so no per-view grid. */}
-      <CheckboxWithSlider
-        id="river-rem"
-        checked={riverRemOn(state)}
-        onCheckedChange={(checked) => setState({ showRiverRem: checked === (state.appMode === "rem") ? null : checked })}
-        label="River REM"
-        tooltip="Relative Elevation Model: the terrain's height above the nearest river, from OpenStreetMap's centerline (River REM sections for the river, detrending and colors)"
-        sliderValue={state.remOpacity ?? 1}
-        onSliderChange={(value) => setState({ remOpacity: value })}
-      />
+          riverRemOn). Offered in rem mode only, where it is on unless the
+          link says showRiverRem=false; the terrain mode has no such row and
+          draws no REM. Every view draws view A's REM, so no per-view grid. */}
+      {state.appMode === "rem" && (
+        <CheckboxWithSlider
+          id="river-rem"
+          checked={riverRemOn(state)}
+          onCheckedChange={(checked) => setState({ showRiverRem: checked ? null : false })}
+          label="River REM"
+          tooltip="Relative Elevation Model: the terrain's height above the nearest river, from OpenStreetMap's centerline (River REM sections for the river, detrending and colors)"
+          sliderValue={state.remOpacity ?? 1}
+          onSliderChange={(value) => setState({ remOpacity: value })}
+        />
+      )}
       <CheckboxWithSlider perView={perViewFor("showRasterBasemap")} id="terrain-raster" gotoSection="rasterBasemap" checked={state.showRasterBasemap} onCheckedChange={(checked) => setState({ showRasterBasemap: checked })} label="Raster Basemap" sliderValue={state.rasterBasemapOpacity} onSliderChange={(value) => setState({ rasterBasemapOpacity: value })} tooltip="Raster Basemap source (predefined aerial/satellite or BYOD)" />
       <CheckboxWithSlider perView={perViewFor("showColorRelief")} id="color-relief" gotoSection="hypsometricTint" checked={state.showColorRelief} onCheckedChange={(checked) => setState({ showColorRelief: checked })} label="Elevation Hypso" sliderValue={state.colorReliefOpacity} onSliderChange={(value) => setState({ colorReliefOpacity: value })} tooltip="Hypsometric/Color relief colorramp altitude representation" />
       {/* Separates the "basic" modes above (contours/hillshade/basemap/hypso)

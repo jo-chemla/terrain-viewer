@@ -34,12 +34,13 @@ export const riverRemRevisionAtom = atom(0)
  *  previous REM stays drawn meanwhile. */
 export const riverRemShownAtom = atom(false)
 
-/** Whether the REM is drawn: the Visualization Modes' River REM switch
- *  (`showRiverRem`). Unset, it follows the mode: on in rem mode (so every
- *  REM link opens as before), off elsewhere. Never in historical mode. */
+/** Whether the REM is drawn. Only in rem mode (2026-12-04: the terrain mode
+ *  no longer offers it, and a terrain link carrying `showRiverRem=1` draws
+ *  none), where the Visualization Modes' River REM switch (`showRiverRem`)
+ *  hides it; unset it is on, so every REM link opens as before. */
 export function riverRemOn(state: { appMode?: string; showRiverRem?: boolean | null }): boolean {
-  if (state.appMode === "historical") return false
-  return state.showRiverRem ?? state.appMode === "rem"
+  if (state.appMode !== "rem") return false
+  return state.showRiverRem ?? true
 }
 
 /** The centerline in use, for drawing it on every view. */

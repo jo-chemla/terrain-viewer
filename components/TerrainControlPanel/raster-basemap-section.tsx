@@ -20,6 +20,7 @@ import { customBasemapSourcesAtom, hereKeyAtom, mapboxKeyAtom, maptilerKeyAtom }
 import type { MapRef } from "react-map-gl/maplibre"
 import { Section, CycleButtonGroup, SliderControl, SourceGridToggle, GroupHeading } from "./controls-components"
 import { BasemapByodSection } from "./basemap-byod-section"
+import { BuiltinSourceInfoButton } from "./builtin-source-info"
 import { useBingCaptureDate } from "@/lib/bing"
 import { useEsriLiveCaptureDate } from "@/lib/wayback"
 import { activeViews, viewFieldName, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
@@ -228,7 +229,7 @@ export const RasterBasemapSection: React.FC<{
                     setState(patch)
                   }
                   return (
-                    <div key={value} className="flex items-center gap-2 min-w-0">
+                    <div key={value} className="flex items-center gap-2 min-w-0 min-h-8">
                       <SourceGridToggle
                         gridLayout={gridLayout}
                         // isSplit always means per-view basemap fields, even if
@@ -256,6 +257,7 @@ export const RasterBasemapSection: React.FC<{
                         />
                         <TooltipContent><p>Set all views to {label}</p></TooltipContent>
                       </Tooltip>
+                      <BuiltinSourceInfoButton id={value} name={label} />
                     </div>
                   )
                 })}
@@ -264,17 +266,13 @@ export const RasterBasemapSection: React.FC<{
             ) : (
               <div className="space-y-1">
                 <GroupHeading>Raster basemaps</GroupHeading>
-                {/* py-1: unlike every other RadioGroup list in this app (terrain's
-                    rows carry two h-8 icon buttons via SourceDetails/CustomSourceDetails,
-                    and this same list's own split-mode rows carry SourceGridToggle's
-                    buttons), a builtin basemap row is just a bare radio + one-line
-                    Label — with no button padding to give it height, gap-2 alone reads
-                    as visibly more compact than every other list even though the gap
-                    value is identical. This restores that height without touching the
-                    shared gap. */}
+                {/* min-h-8: every row is as tall as the ones carrying the
+                    info button (h-8, the built-ins with a record: not
+                    Historical, OSM or None), and as the user's own source
+                    rows below. */}
                 <RadioGroup value={state.basemapSourceA} onValueChange={(value) => setState({ basemapSourceA: value })} className="gap-2">
                   {visibleBuiltinOptions.map(({ value, label }) => (
-                    <div key={value} className="flex items-center gap-2 min-w-0 py-1">
+                    <div key={value} className="flex items-center gap-2 min-w-0 min-h-8">
                       <RadioGroupItem value={value} id={`basemap-source-${value}`} className="cursor-pointer shrink-0" />
                       <Label htmlFor={`basemap-source-${value}`} className="flex-1 text-sm cursor-pointer truncate min-w-0">
                         {label}
@@ -285,6 +283,7 @@ export const RasterBasemapSection: React.FC<{
                           <span className="ml-1.5 text-[10px] text-muted-foreground font-normal tabular-nums">({esriCaptureLabel})</span>
                         )}
                       </Label>
+                      <BuiltinSourceInfoButton id={value} name={label} />
                     </div>
                   ))}
                 </RadioGroup>
@@ -292,12 +291,20 @@ export const RasterBasemapSection: React.FC<{
               </div>
             )
           ) : (
-            <CycleButtonGroup
-              value={state.basemapSource}
-              options={basemapSourceOptions}
-              onChange={(v) => setState({ basemapSource: v })}
-              onCycle={cycleBasemapSource}
-            />
+            // Simple: one cycling select, and the (i) of the basemap it
+            // is on (nothing for Historical, OSM, None or a user's source,
+            // whose own row below carries it).
+            <div className="flex items-center gap-1 min-w-0">
+              <div className="flex-1 min-w-0">
+                <CycleButtonGroup
+                  value={state.basemapSource}
+                  options={basemapSourceOptions}
+                  onChange={(v) => setState({ basemapSource: v })}
+                  onCycle={cycleBasemapSource}
+                />
+              </div>
+              <BuiltinSourceInfoButton id={state.basemapSource} name={basemapSourceOptions.find((o) => o.value === state.basemapSource)?.label ?? state.basemapSource} />
+            </div>
           )}
         </CollapsibleContent>
       </Collapsible>
