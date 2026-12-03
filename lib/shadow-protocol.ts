@@ -47,7 +47,7 @@ export function buildShadowProtocolUrl(
 // raster tiles are keyed by z/x/y, so a late tile of the old light would
 // otherwise repaint a slot the new light already filled (phong-protocol.ts
 // has the same guard, and its reasoning). It is what lets the light be
-// debounced only 50 ms (TerrainViewer.tsx): requests superseded mid-drag stop.
+// throttled at 50 ms during a drag (TerrainViewer.tsx): requests superseded mid-drag stop.
 // The map's handler only (shadowProtocolLatestLight): the tile service serves
 // clients that may each ask for their own light at once. Set from the source,
 // not from each request: a request retried under the old light (the tile

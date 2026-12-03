@@ -1935,8 +1935,10 @@ class TerrainViewerDock(QDockWidget):
         def add_group(g, parent_layout, path):
             # `group` is the layer tree's name (the layers' path), `title`
             # the panel's ("Vector overlays").
-            here = path + ((g["group"],) if g.get("group") else ())
-            if g.get("group"):
+            # A section of its own (service.PANEL_OWN_SECTIONS: River REM)
+            # has a title and the layer tree's `path`, no `group`.
+            here = tuple(g["path"]) if "path" in g else path + ((g["group"],) if g.get("group") else ())
+            if g.get("group") or g.get("title"):
                 box = GroupBox(g.get("title") or g["group"])
                 hand_title(box)
                 inner = QVBoxLayout(box)

@@ -2547,6 +2547,25 @@
       "note": "Draws the centerline in use over the REM."
     },
     {
+      "key": "remLineAuto",
+      "stateKey": "remLineAuto",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "default": true,
+      "defaultSource": "true",
+      "note": "Hides the centerline once the REM is drawn, and shows it again while a new REM is computed."
+    },
+    {
+      "key": "showRiverRem",
+      "stateKey": "showRiverRem",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "defaultSource": "",
+      "note": "The River REM viz mode; unset follows the app mode (on in rem mode, off elsewhere)."
+    },
+    {
       "key": "showRoughness",
       "stateKey": "showRoughness",
       "type": "boolean",

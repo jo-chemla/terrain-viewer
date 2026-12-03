@@ -51,7 +51,7 @@ import { isHistoricalSourceActive, resolveActiveHistoricalSource, TIMELINE_SOURC
 import { isEliBasemapId } from "@/lib/eli-timeline"
 import { isCatalogBasemapId, resolveCatalogSourceId } from "@/lib/timeline-catalogs"
 import { useEsriLiveCaptureDate } from "@/lib/wayback"
-import { LIGHT_TILE_DEBOUNCE_MS, useDebouncedValue } from "./TerrainControlPanel/use-debounced-state"
+import { LIGHT_TILE_THROTTLE_MS, useDebouncedValue, useThrottledValue } from "./TerrainControlPanel/use-debounced-state"
 import customSourcesData from "@/lib/custom-sources.json"
 
 const SAMPLE_TERRAIN_SOURCES = customSourcesData["SAMPLE_TERRAIN_SOURCES"] as CustomTerrainSource[]
@@ -97,7 +97,7 @@ import { tpiProtocol } from '@/lib/tpi-protocol'
 import { roughnessProtocol } from '@/lib/roughness-protocol'
 import { lrmProtocol } from '@/lib/lrm-protocol'
 import { riverRemProtocol } from '@/lib/river-rem-protocol'
-import { riverRemShownAtom } from '@/lib/river-rem-atoms'
+import { riverRemShownAtom, riverRemOn } from '@/lib/river-rem-atoms'
 import { RiverRemLayers } from './RiverRem/RiverRemLayers'
 import { lumaProtocol } from '@/lib/luma-protocol'
 import { isobandProtocol } from '@/lib/isoband-protocol'
@@ -854,6 +854,10 @@ export const QUERY_STATE_PARSERS = {
     remOpacity: parseAsFloat.withDefault(1.0),
     // Draws the centerline in use over the REM.
     remShowLine: parseAsBoolean.withDefault(true),
+    // Hides the centerline once the REM is drawn, and shows it again while a new REM is computed.
+    remLineAuto: parseAsBoolean.withDefault(true),
+    // The River REM viz mode; unset follows the app mode (on in rem mode, off elsewhere).
+    showRiverRem: parseAsBoolean,
     showRoughness: parseAsBoolean.withDefault(false),
     roughnessOpacity: parseAsFloat.withDefault(1.0),
     roughnessColorRamp: parseAsString.withDefault("roughness-default"),
@@ -3838,22 +3842,30 @@ export function TerrainViewer() {
   // phong:// tile on every pointer-move frame. "live" (2D Fast) is itself a
   // cheap GPU uniform update, so it gets debounceMs 0 — a same-render
   // passthrough of the raw state, per useDebouncedValue.
-  const phongRasterLightDebounceMs = state.phongRenderer === "raster" ? LIGHT_TILE_DEBOUNCE_MS : 0
-  const phongLightDir = useDebouncedValue(state.illuminationDir, phongRasterLightDebounceMs)
-  const phongLightAlt = useDebouncedValue(state.illuminationAlt, phongRasterLightDebounceMs)
-  // The shadow:// tiles (and the Iso-line) read the light debounced
-  // LIGHT_TILE_DEBOUNCE_MS (50 ms), as Phong's raster path; the live GPU
+  // Since 2026-12-03 it is a throttle (LIGHT_TILE_THROTTLE_MS, leading and
+  // trailing), not a debounce: the tiles follow a drag at one light per 50 ms
+  // instead of waiting for it to pause.
+  const phongRasterLightThrottleMs = state.phongRenderer === "raster" ? LIGHT_TILE_THROTTLE_MS : 0
+  const phongLightDir = useThrottledValue(state.illuminationDir, phongRasterLightThrottleMs)
+  const phongLightAlt = useThrottledValue(state.illuminationAlt, phongRasterLightThrottleMs)
+  // The shadow:// tiles (and the Iso-line) read the light throttled
+  // LIGHT_TILE_THROTTLE_MS (50 ms), as Phong's raster path; the live GPU
   // shadow layer and the building shadows read state.illuminationDir/Alt raw
   // (uniform writes per slider frame).
-  const shadowLightDir = useDebouncedValue(state.illuminationDir, LIGHT_TILE_DEBOUNCE_MS)
-  const shadowLightAlt = useDebouncedValue(state.illuminationAlt, LIGHT_TILE_DEBOUNCE_MS)
+  const shadowLightDir = useThrottledValue(state.illuminationDir, LIGHT_TILE_THROTTLE_MS)
+  const shadowLightAlt = useThrottledValue(state.illuminationAlt, LIGHT_TILE_THROTTLE_MS)
   const shadowLiveUnsupported = useAtomValue(shadowLiveUnsupportedAtom)
   // River REM: the hillshade stands in while the first REM is computed (the
   // rivers fetched, the trend built), even when the link turns it off, so a
   // REM link opens on shaded relief rather than on the blank background; the
   // link's showHillshade applies once the REM is drawn (riverRemShownAtom).
   const remShown = useAtomValue(riverRemShownAtom)
-  const remLoadingHillshade = state.appMode === "rem" && !remShown
+  // The River REM viz mode (Visualization Modes, under Hillshade): the REM
+  // is drawn when it is on; the engine also runs in rem mode while it is
+  // off, so ticking it back shows the REM at once.
+  const remVisible = riverRemOn(state)
+  const remEngine = remVisible || state.appMode === "rem"
+  const remLoadingHillshade = state.appMode === "rem" && remVisible && !remShown
   const shadowLive = state.shadowRenderer === "live" && !shadowLiveUnsupported
   // The Iso-line's measure tiles take the same settings as the mounted
   // derived and lighting sources (lib/isoline-measures.ts).
@@ -4511,8 +4523,8 @@ export function TerrainViewer() {
           <TpiReliefLayer enabled={state.showTerrainAnalysis && !isHistoricalMode && vm("showTerrainAnalysis")} showTpi={state.showTpi && vm("showTpi")} tpiReliefPaint={tpiReliefPaint} />
           <LrmReliefLayer enabled={state.showReliefVisualization && !isHistoricalMode && vm("showReliefVisualization")} showLrm={state.showLrm && vm("showLrm")} lrmReliefPaint={lrmReliefPaint} />
           <NdsmReliefLayer enabled={state.showReliefVisualization && !isHistoricalMode && vm("showReliefVisualization") && state.showNdsm && vm("showNdsm") && !!state.ndsmSubtrahend} ndsmReliefPaint={ndsmReliefPaint} nearest={state.ndsmDeadband > 0} />
-          {/* River REM mode: view A's engine, and its tiles on every view (from view A's terrain source). */}
-          <RiverRemLayers enabled={state.appMode === "rem"} primary={isPrimary} state={state} setState={setState} terrainSource={state.sourceA} mapLoaded={!!mapLoaded[side]} theme={theme} />
+          {/* River REM: view A's engine, and its tiles on every view (from view A's terrain source); drawn while the River REM viz mode is on. */}
+          <RiverRemLayers enabled={remEngine} visible={remVisible} primary={isPrimary} state={state} setState={setState} terrainSource={state.sourceA} mapLoaded={!!mapLoaded[side]} theme={theme} />
           <RoughnessReliefLayer enabled={state.showTerrainAnalysis && !isHistoricalMode && vm("showTerrainAnalysis")} showRoughness={state.showRoughness && vm("showRoughness")} roughnessReliefPaint={roughnessReliefPaint} />
           <ShapeIndexReliefLayer enabled={state.showTerrainAnalysis && !isHistoricalMode && vm("showTerrainAnalysis")} showShapeIndex={state.showShapeIndex && vm("showShapeIndex")} shapeIndexReliefPaint={shapeIndexReliefPaint} />
           <BlobnessReliefLayer enabled={state.showTerrainAnalysis && !isHistoricalMode && vm("showTerrainAnalysis")} showBlobness={state.showBlobness && vm("showBlobness")} blobnessReliefPaint={blobnessReliefPaint} />
@@ -4751,6 +4763,7 @@ export function TerrainViewer() {
       phongLightDir, phongLightAlt,
       state.showShadows, state.shadowOpacity, state.shadowRadiusPx, shadowLightDir, shadowLightAlt,
       shadowLive, state.illuminationDir, state.illuminationAlt, remLoadingHillshade,
+      remVisible, remEngine, state.appMode, state.remShowLine, state.remLineAuto,
       state.showColorRelief, state.showTerrainAnalysis, state.showReliefVisualization, state.showSlope, state.showContours, state.showContoursAndGraticules, state.showContourLabels,
       state.showAspect, state.showTri, state.showCurvature, state.curvatureMode, state.showTpi, state.showLrm, state.lrmRadius, state.showRoughness,
       state.showNdsm, state.ndsmSubtrahend, state.ndsmInvert, state.ndsmOffset, state.ndsmDeadband, ndsmReliefPaint,

@@ -1,6 +1,7 @@
 import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { perViewProps } from "@/lib/viz-views"
+import { riverRemOn } from "@/lib/river-rem-atoms"
 import { useState } from "react"
 import { useAtom, useSetAtom } from "jotai"
 import { activeProjectConfigAtom, vizModePinnedAtom, dataLayersModalOpenAtom } from "@/lib/settings-atoms"
@@ -88,6 +89,20 @@ export const VisualizationModesSection: React.FC<{
         tooltip="Hillshade rendering — method (standard/igor/combined/multidirectional/basic), illumination direction/altitude etc"
         sliderValue={state.hillshadeOpacity}
         onSliderChange={(value) => setState({ hillshadeOpacity: value })}
+      />
+      {/* River REM: height above the river (lib/river-rem-atoms.ts
+          riverRemOn). Unset it follows the mode, on in rem mode, so REM links
+          open as before; ticking it in terrain mode runs the engine there and
+          brings the River REM sections into the sidebar. Every view draws
+          view A's REM, so no per-view grid. */}
+      <CheckboxWithSlider
+        id="river-rem"
+        checked={riverRemOn(state)}
+        onCheckedChange={(checked) => setState({ showRiverRem: checked === (state.appMode === "rem") ? null : checked })}
+        label="River REM"
+        tooltip="Relative Elevation Model: the terrain's height above the nearest river, from OpenStreetMap's centerline (River REM sections for the river, detrending and colors)"
+        sliderValue={state.remOpacity ?? 1}
+        onSliderChange={(value) => setState({ remOpacity: value })}
       />
       <CheckboxWithSlider perView={perViewFor("showRasterBasemap")} id="terrain-raster" gotoSection="rasterBasemap" checked={state.showRasterBasemap} onCheckedChange={(checked) => setState({ showRasterBasemap: checked })} label="Raster Basemap" sliderValue={state.rasterBasemapOpacity} onSliderChange={(value) => setState({ rasterBasemapOpacity: value })} tooltip="Raster Basemap source (predefined aerial/satellite or BYOD)" />
       <CheckboxWithSlider perView={perViewFor("showColorRelief")} id="color-relief" gotoSection="hypsometricTint" checked={state.showColorRelief} onCheckedChange={(checked) => setState({ showColorRelief: checked })} label="Elevation Hypso" sliderValue={state.colorReliefOpacity} onSliderChange={(value) => setState({ colorReliefOpacity: value })} tooltip="Hypsometric/Color relief colorramp altitude representation" />

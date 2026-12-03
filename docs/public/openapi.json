@@ -2958,6 +2958,25 @@
             }
           },
           {
+            "name": "remLineAuto",
+            "in": "query",
+            "required": false,
+            "description": "State. Hides the centerline once the REM is drawn, and shows it again while a new REM is computed.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "showRiverRem",
+            "in": "query",
+            "required": false,
+            "description": "State. The River REM viz mode; unset follows the app mode (on in rem mode, off elsewhere).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "showRoughness",
             "in": "query",
             "required": false,
