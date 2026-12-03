@@ -763,7 +763,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: any; setState: (updates:
     const features = catalogItems.map((it) => {
       const b = it.bounds
       const detail = [SOURCE_CONFIG[it.source]?.label ?? it.source, it.meta?.date, it.meta?.gsd ? `${it.meta.gsd < 1 ? `${Math.round(it.meta.gsd * 100)} cm` : `${+it.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · ")
-      return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, thumb: it.meta?.thumb ?? "", b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: { type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } }
+      return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, thumb: it.meta?.thumb ?? "", preview: it.meta?.preview ?? "", dateMs: it.dateMs, approximate: !!it.meta?.approximate, catalogLabel: SOURCE_CONFIG[it.source]?.label ?? it.source, b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: { type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } }
     })
     setFootprints({ type: "FeatureCollection", features })
   }, [footprintsOn, catalogItems, setFootprints])

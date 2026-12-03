@@ -244,7 +244,7 @@ export const catalogOfBasemapId = (id: string): string => id.slice(CATALOG_BASEM
 
 export interface CatalogTick { source: string; key: number; dateMs: number; label: string; ref: string; meta?: TickMeta }
 /** What a catalog knows about an item beyond its date, for the tick card. */
-export interface TickMeta { gsd?: number; date?: string; licence?: string; url?: string; thumb?: string; provider?: string; /** The item's extent when it is not a registered basemap's (ELI). */ bounds?: [number, number, number, number]
+export interface TickMeta { gsd?: number; date?: string; licence?: string; url?: string; thumb?: string; /** A larger picture than `thumb` for the preview window (Map Warper's is 100 px). */ preview?: string; provider?: string; /** The item's extent when it is not a registered basemap's (ELI). */ bounds?: [number, number, number, number]
   /** The date is a guess (a year in the title, "[1739?]", a decade): printed "c. …". */ approximate?: boolean
   /** Where the date was read ("metadata: Pub Date", "title"). */ dateSource?: string }
 
@@ -533,12 +533,48 @@ function mapWarperThumb(host: string, r: any): string | undefined {
   if (typeof t !== "string" || !t) return undefined
   try { return new URL(t, host).href } catch { return undefined }
 }
+/** A larger picture of a Map Warper map than its thumb, for the preview
+ *  window (the thumbs are 100 px wide; checked 2026-12-03):
+ *  - Wikimaps: the Commons file, through Commons' thumbnailer at 1280 px
+ *    (one of its standard widths: any other answers 400), or the original
+ *    when it is narrower than that (a thumb wider than the file fails).
+ *  - mapwarper.net: the warped map rendered by its own WMS over the map's
+ *    extent, in Web Mercator, 1600 px on its long side. The uploads have no
+ *    other style than /thumb/ (original, medium: 404) and export.png goes
+ *    to a "verify human" page. */
+export function mapWarperPreview(host: string, r: any): string | undefined {
+  const a = r.attributes ?? {}
+  if (typeof a.image_url === "string" && a.image_url) {
+    const original = a.image_url.split("?")[0]
+    const thumb = typeof a.thumb_url === "string" ? a.thumb_url.split("?")[0] : ""
+    const width = Number(a.width)
+    // A TIFF original is no picture a browser shows: its thumbnail always.
+    const tiff = /\.tiff?$/i.test(original)
+    if (!tiff && Number.isFinite(width) && width > 0 && width <= 1280) return original
+    if (/\/thumb\/.+\d+px-[^/]+$/.test(thumb)) return thumb.replace(/(\/|-)\d+px-([^/]+)$/, (_m: string, sep: string, file: string) => `${sep}1280px-${file}`)
+    return original
+  }
+  const b = String(a.bbox ?? "").split(",").map(Number)
+  if (b.length !== 4 || b.some((v) => !Number.isFinite(v)) || r.id == null) return undefined
+  const R = 6378137, rad = Math.PI / 180
+  const clampLat = (v: number) => Math.max(-85, Math.min(85, v)), clampLng = (v: number) => Math.max(-180, Math.min(180, v))
+  const x0 = R * clampLng(b[0]) * rad, x1 = R * clampLng(b[2]) * rad
+  const y = (lat: number) => R * Math.log(Math.tan(Math.PI / 4 + (clampLat(lat) * rad) / 2))
+  const y0 = y(b[1]), y1 = y(b[3])
+  const w = x1 - x0, h = y1 - y0
+  if (!(w > 0 && h > 0)) return undefined
+  const long = 1600
+  const [pw, ph] = w >= h ? [long, Math.max(1, Math.round((long * h) / w))] : [Math.max(1, Math.round((long * w) / h)), long]
+  const q = `SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=image&STYLES=&SRS=EPSG:3857&BBOX=${[x0, y0, x1, y1].map((v) => v.toFixed(1)).join(",")}&WIDTH=${pw}&HEIGHT=${ph}&FORMAT=image/png&TRANSPARENT=true`
+  return `${host}/maps/wms/${r.id}?${q}`
+}
 function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated?: CatalogSearchHit[], dates?: Map<string, ItemDate | null>): CatalogTick[] {
   const { host, short } = WARPERS[catalog]
   const ticks: CatalogTick[] = []
   for (const r of data) {
     const a = r.attributes ?? {}
     const thumb = mapWarperThumb(host, r)
+    const preview = mapWarperPreview(host, r)
     if (a.status && a.status !== "warped") continue
     const b = String(a.bbox ?? "").split(",").map(Number) as Bbox
     if (b.length !== 4 || b.some((v) => !Number.isFinite(v)) || (bbox && !intersects(b, bbox))) continue
@@ -551,7 +587,7 @@ function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated
       if (undated) {
         const title = String(a.title ?? r.id).replace(/^File:/, "").replace(/\.(jpe?g|png|tiff?|gif)$/i, "")
         const ref = registerUndated(catalog, String(r.id), { name: title, url: `${host}/maps/tile/${r.id}/{z}/{x}/{y}.png`, type: "tms", role: "basemap", bounds: b, description: `${TIMELINE_CATALOG_BY_ID[catalog].label} map ${r.id}, undated`, infoUrl: `${host}/maps/${r.id}`, maxzoom: 20 } as Omit<CustomBasemapSource, "id">)
-        undated.push({ catalog, label: `${short} · ${title}`, detail: "undated · as a basemap, not on the timeline", url: `${host}/maps/${r.id}`, bounds: b, use: `catalog-basemap:${ref}`, thumb })
+        undated.push({ catalog, label: `${short} · ${title}`, detail: "undated · as a basemap, not on the timeline", url: `${host}/maps/${r.id}`, bounds: b, use: `catalog-basemap:${ref}`, thumb, preview })
       }
       continue
     }
@@ -561,7 +597,7 @@ function mapWarperItems(catalog: string, data: any[], bbox: Bbox | null, undated
     ticks.push(register(catalog, String(r.id), dateMs, `${short} · ${title} · ${when}`, {
       name: `${title} (${when})`, url: `${host}/maps/tile/${r.id}/{z}/{x}/{y}.png`, type: "tms", role: "basemap", bounds: b,
       description: `${TIMELINE_CATALOG_BY_ID[catalog].label} map ${r.id}, depicting ${when}`, infoUrl: `${host}/maps/${r.id}`, maxzoom: 20,
-    } as Omit<CustomBasemapSource, "id">, { thumb, url: `${host}/maps/${r.id}`, date: when, approximate: date.approximate, dateSource: date.source, provider: TIMELINE_CATALOG_BY_ID[catalog].label }))
+    } as Omit<CustomBasemapSource, "id">, { thumb, preview, url: `${host}/maps/${r.id}`, date: when, approximate: date.approximate, dateSource: date.source, provider: TIMELINE_CATALOG_BY_ID[catalog].label }))
   }
   return ticks
 }
@@ -1057,7 +1093,7 @@ async function allmapsTicks(catalog: "cat-allmaps" | "cat-rumsey", bbox: Bbox, s
 /** One hit of the text search. `ref` when it is a catalog item (picking puts
  *  it on the view like a tick); `use` when it goes through the coverage
  *  "Use" path (a QMS service); neither when it can only be looked at. */
-export interface CatalogSearchHit { catalog: string; label: string; detail: string; url?: string; bounds?: Bbox; ref?: string; use?: string; dateMs?: number; /** A thumbnail when the hit is not a tick (an undated Rumsey map). */ thumb?: string }
+export interface CatalogSearchHit { catalog: string; label: string; detail: string; url?: string; bounds?: Bbox; ref?: string; use?: string; dateMs?: number; /** A thumbnail when the hit is not a tick (an undated Rumsey map). */ thumb?: string; /** A larger picture for the preview window. */ preview?: string }
 export interface CatalogSearchResult { hits: CatalogSearchHit[]; searched: string[]; unsupported: string[]; errors: Record<string, string>; notes: string[] }
 
 const tickHit = (t: CatalogTick, detail?: string): CatalogSearchHit => {

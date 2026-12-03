@@ -197,7 +197,7 @@ export async function loadAllmapsCoverage(leafId: string, bounds: { getWest(): n
       // Outlines only: a city has hundreds of overlapping maps, and filled
       // they stacked into one opaque sheet hiding the map underneath.
       overlay: `allmaps:${meta.id}`, color: OVERLAY_COLORS.allmaps, hollow: true, noFill: true, lineWidth: 1, lineOpacity: 0.45,
-      label: meta.label, detail: `${meta.detail} · Allmaps`, url: meta.pageUrl, role: "overlay", ...(meta.thumb ? { thumb: meta.thumb } : {}),
+      label: meta.label, detail: `${meta.detail} · Allmaps`, url: meta.pageUrl, role: "overlay", ...(meta.thumb ? { thumb: meta.thumb } : {}), ...(meta.year ? { year: meta.year } : {}),
     } })
   }
   return { type: "FeatureCollection", features }

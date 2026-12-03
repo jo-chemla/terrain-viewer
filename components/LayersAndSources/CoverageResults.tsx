@@ -1,0 +1,215 @@
+import type React from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { useAtom } from "jotai"
+import { CalendarDays, Image as ImageIcon, ImageOff, LayoutGrid, List, Maximize2, Plus, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tip } from "@/components/ui/tooltip"
+import { cn } from "@/lib/utils"
+import { COVERAGE_SORTS, NO_COVERAGE_FILTER, coverageGroups, filterCoverage, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
+import { coverageResultsSortAtom, coverageResultsViewAtom } from "@/lib/settings-atoms"
+import { ImagePreviewDialog, ThumbPreview } from "./ThumbPreview"
+
+/** Rows drawn at first; "Show more" adds as many (a city point can sit under
+ *  hundreds of Allmaps maps and dozens of QMS services). */
+const PAGE = 150
+
+/**
+ * The body of the map's "Coverage under the cursor" modal
+ * (CoverageOverlayLayer): a toolbar (words, source, dated / with a picture /
+ * usable switches, order, list or grid) over the hits, as rows or thumbnail
+ * cards. A thumbnail opens the large preview, whose arrows walk the list as
+ * filtered and ordered here, skipping the hits without a picture.
+ */
+export function CoverageResults({ hits, large, onZoom, onUse, onCountChange }: {
+  hits: CoverageHit[]
+  /** The modal is in its large size: more grid columns, a taller list. */
+  large: boolean
+  onZoom: (h: CoverageHit) => void
+  onUse: (h: CoverageHit) => void
+  onCountChange?: (shown: number) => void
+}) {
+  const [view, setView] = useAtom(coverageResultsViewAtom)
+  const [sort, setSort] = useAtom(coverageResultsSortAtom)
+  const [filter, setFilter] = useState<CoverageFilter>(NO_COVERAGE_FILTER)
+  const [limit, setLimit] = useState(PAGE)
+  // A new click is a new list: filters and paging start over, the order and
+  // the view kept.
+  useEffect(() => { setFilter(NO_COVERAGE_FILTER); setLimit(PAGE) }, [hits])
+  const groups = useMemo(() => coverageGroups(hits), [hits])
+  const counts = useMemo(() => ({
+    dated: hits.filter((h) => h.dateMs != null).length,
+    picture: hits.filter((h) => h.thumb).length,
+    usable: hits.filter((h) => h.useAs && h.overlay && !h.needsKey).length,
+  }), [hits])
+  const shown = useMemo(() => sortCoverage(filterCoverage(hits, filter), sort), [hits, filter, sort])
+  useEffect(() => { onCountChange?.(shown.length) }, [shown.length, onCountChange])
+  // The preview walks the shown hits that have a picture, in their order.
+  const pictures = useMemo(() => shown.filter((h) => h.thumb), [shown])
+  const [previewAt, setPreviewAt] = useState<number | null>(null)
+  useEffect(() => { setPreviewAt(null) }, [pictures])
+  const openerRef = useRef<HTMLElement | null>(null)
+  const openPreview = (h: CoverageHit, opener: HTMLElement) => { const i = pictures.indexOf(h); if (i >= 0) { openerRef.current = opener; setPreviewAt(i) } }
+  const set = (patch: Partial<CoverageFilter>) => { setFilter((f) => ({ ...f, ...patch })); setLimit(PAGE) }
+  const filtered = filter.text || filter.group !== "all" || filter.dated || filter.withPicture || filter.usable
+  const sortItems = useMemo(() => {
+    // Orders the list cannot tell apart are left out (no dates, no stats).
+    const hasStats = hits.some((h) => h.stats)
+    return Object.fromEntries(Object.entries(COVERAGE_SORTS).filter(([k]) =>
+      (k.startsWith("date") ? counts.dated > 0 : k === "match" || k === "cover" || k === "inView" ? hasStats : true) || k === sort)) as Record<string, string>
+  }, [hits, counts.dated, sort])
+  const groupItems = useMemo(() => ({ all: `All sources (${hits.length})`, ...Object.fromEntries(groups.map((g) => [g.key, `${g.label} (${g.count})`])) }), [groups, hits.length])
+  const toggle = (key: "dated" | "withPicture" | "usable", Icon: React.ElementType, label: string, tip: string, n: number) => (
+    <Tip content={`${tip} (${n} of ${hits.length})`}>
+      <button type="button" aria-pressed={filter[key]} disabled={!n && !filter[key]} onClick={() => set({ [key]: !filter[key] })}
+        className={cn("inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs transition-colors disabled:cursor-default disabled:opacity-40",
+          filter[key] ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:bg-accent")}>
+        <Icon className="h-3 w-3" />{label}
+      </button>
+    </Tip>
+  )
+  const page = shown.slice(0, limit)
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+      {/* Toolbar: wraps on narrow widths; every select sits in a min-w-0 cell. */}
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="relative min-w-[10rem] flex-[2_1_12rem]">
+          <Input value={filter.text} onChange={(e) => set({ text: e.target.value })} placeholder="Filter by name, collection, type, year…" aria-label="Filter the list by words" className="h-7 pr-7 text-xs" />
+          {filter.text && (
+            <button type="button" aria-label="Clear the words" onClick={() => set({ text: "" })} className="absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground">
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+        {groups.length > 1 && (
+          <div className="flex min-w-0 flex-[1_1_9rem]">
+            <Select value={filter.group} onValueChange={(v) => set({ group: String(v) })} items={groupItems}>
+              <SelectTrigger size="sm" aria-label="Source" className="h-7 w-full cursor-pointer text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(groupItems).map(([k, label]) => <SelectItem key={k} value={k} className="text-xs">{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        <div className="flex min-w-0 flex-[1_1_9rem]">
+          <Select value={sort} onValueChange={(v) => setSort(v as CoverageSort)} items={sortItems}>
+            <SelectTrigger size="sm" aria-label="Order" className="h-7 w-full cursor-pointer text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {Object.entries(sortItems).map(([k, label]) => <SelectItem key={k} value={k} className="text-xs">{label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        {toggle("dated", CalendarDays, "Dated", "Only the items with a date", counts.dated)}
+        {toggle("withPicture", ImageIcon, "With picture", "Only the items with a preview picture", counts.picture)}
+        {toggle("usable", Plus, "Usable", "Only what can be put on the map from here", counts.usable)}
+        {filtered && (
+          <button type="button" onClick={() => { setFilter(NO_COVERAGE_FILTER); setLimit(PAGE) }} className="cursor-pointer text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Clear filters</button>
+        )}
+        <div className="ml-auto inline-flex h-7 shrink-0 overflow-hidden rounded-md border" role="radiogroup" aria-label="Layout">
+          {([["list", List, "List: rows, a small thumbnail beside each name"], ["grid", LayoutGrid, "Grid: thumbnail cards"]] as const).map(([v, Icon, tip]) => (
+            <Tip key={v} content={tip} delay={0}>
+              <button type="button" role="radio" aria-checked={view === v} aria-label={tip} onClick={() => setView(v)}
+                className={cn("cursor-pointer px-2 transition-colors", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent")}>
+                <Icon className="h-3.5 w-3.5" />
+              </button>
+            </Tip>
+          ))}
+        </div>
+      </div>
+      <div className={cn("min-h-0 overflow-y-auto pr-1", large ? "flex-1" : "max-h-[min(24rem,55vh)]")}>
+        {shown.length === 0 && <p className="py-2 text-xs text-muted-foreground">Nothing matches.</p>}
+        {view === "list" ? (
+          <ul className="space-y-2 text-sm">
+            {page.map((h, i) => <ResultRow key={`${h.label}|${h.detail}|${i}`} h={h} onPreview={openPreview} onZoom={onZoom} onUse={onUse} />)}
+          </ul>
+        ) : (
+          <ul className={cn("grid gap-2", large ? "grid-cols-2 sm:grid-cols-4 lg:grid-cols-5" : "grid-cols-2 sm:grid-cols-3")}>
+            {page.map((h, i) => <ResultCard key={`${h.label}|${h.detail}|${i}`} h={h} onPreview={openPreview} onZoom={onZoom} onUse={onUse} />)}
+          </ul>
+        )}
+        {shown.length > limit && (
+          <Button variant="ghost" size="sm" className="mt-2 w-full cursor-pointer text-xs" onClick={() => setLimit((l) => l + PAGE)}>
+            Show {Math.min(PAGE, shown.length - limit)} more ({shown.length - limit} left)
+          </Button>
+        )}
+      </div>
+      <ImagePreviewDialog
+        items={pictures.map((h) => ({ thumb: h.thumb!, preview: h.preview, title: h.label, detail: h.detail, url: h.url }))}
+        index={previewAt}
+        onIndexChange={setPreviewAt}
+        onClose={() => setPreviewAt(null)}
+        returnFocus={openerRef.current}
+      />
+    </div>
+  )
+}
+
+type ItemProps = { h: CoverageHit; onPreview: (h: CoverageHit, opener: HTMLElement) => void; onZoom: (h: CoverageHit) => void; onUse: (h: CoverageHit) => void }
+
+function Title({ h, className }: { h: CoverageHit; className?: string }) {
+  return (
+    <div className={cn("font-medium", className)} title={h.label}>
+      {h.url ? <a href={h.url} target="_blank" rel="noopener noreferrer" className="underline">{h.label}</a> : h.label}
+    </div>
+  )
+}
+
+function Actions({ h, onZoom, onUse, compact }: Omit<ItemProps, "onPreview"> & { compact?: boolean }) {
+  return (
+    <>
+      {h.bounds && (
+        <Tip content="Zoom to its extent">
+          <Button size="icon" variant="ghost" aria-label="Zoom to its extent" className="h-7 w-7 shrink-0 cursor-pointer" onClick={() => onZoom(h)}>
+            <Maximize2 className="h-3.5 w-3.5" />
+          </Button>
+        </Tip>
+      )}
+      {h.overlay && h.useAs && (
+        <Tip content={h.needsKey ? "This layer needs an API key; add it from the Editor Layer Index search instead" : h.useAs === "overlay" ? "Add this overlay on top of the basemap" : `Select this ${h.useAs} for view A`}>
+          {/* A span: a disabled button shows no tip. */}
+          <span className={cn("shrink-0", compact && "min-w-0")}>
+            <Button size="sm" variant="outline" className={cn("h-7 cursor-pointer text-xs", compact && "max-w-full truncate px-2")} disabled={h.needsKey} onClick={() => onUse(h)}>
+              {compact ? "Use" : `Use as ${h.useAs}`}
+            </Button>
+          </span>
+        </Tip>
+      )}
+    </>
+  )
+}
+
+function ResultRow({ h, onPreview, onZoom, onUse }: ItemProps) {
+  return (
+    <li className="flex min-w-0 items-center gap-3">
+      {h.thumb && <ThumbPreview thumb={h.thumb} preview={h.preview} title={h.label} detail={h.detail} url={h.url} className="h-10 w-10" onOpen={(el) => onPreview(h, el)} />}
+      <div className="min-w-0 flex-1">
+        <Title h={h} className="truncate" />
+        <div className="break-words text-xs text-muted-foreground">{h.detail}</div>
+      </div>
+      <Actions h={h} onZoom={onZoom} onUse={onUse} />
+    </li>
+  )
+}
+
+function ResultCard({ h, onPreview, onZoom, onUse }: ItemProps) {
+  const placeholder = (
+    <div className="flex aspect-[4/3] w-full items-center justify-center rounded-t-md bg-muted text-muted-foreground"><ImageOff className="h-5 w-5" /></div>
+  )
+  return (
+    <li className="flex min-w-0 flex-col overflow-hidden rounded-md border text-sm transition-colors hover:border-foreground/40">
+      {h.thumb
+        ? <ThumbPreview thumb={h.thumb} preview={h.preview} title={h.label} detail={h.detail} url={h.url} className="block aspect-[4/3] w-full rounded-none border-0 border-b" imgClassName="object-cover" onOpen={(el) => onPreview(h, el)} fallback={placeholder} />
+        : placeholder}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 p-1.5">
+        <Title h={h} className="line-clamp-2 break-words text-xs leading-snug" />
+        <div className="line-clamp-2 break-words text-[10px] leading-snug text-muted-foreground" title={h.detail}>{h.detail}</div>
+        <div className="mt-auto flex min-w-0 items-center justify-end gap-1 pt-1">
+          <Actions h={h} onZoom={onZoom} onUse={onUse} compact />
+        </div>
+      </div>
+    </li>
+  )
+}

@@ -88,5 +88,5 @@
 - [Cloud storage providers](cloud-storage-providers.md) — Dropbox / Google Drive saved views beside AT Protocol: kepler.gl-shaped interface (ported, not imported), PKCE to the site root, Drive public links need an API key, never run against a real registration
 - [River REM server TODO](river-rem-server-todo.md) — later: REM in the tile service (POST centerline or settings) and the QGIS Python backend
 - [Mound detector DoG TODO](mound-detector-dog-todo.md) — later: megalith-lidar-style DoG mode with user params, or their U-Net weights on our DoG tiles
-- [Tip trigger composition](tip-trigger-composition.md) — Tip forwards props/ref so a Base UI trigger can render it (the vector legend/credit popover was dead); flex-wrap overflow boxes need padding-free lines
+- [Tip trigger composition](tip-trigger-composition.md) — Tip forwards props/ref so a Base UI trigger can render it (the vector legend/credit popover was dead); flex-wrap overflow boxes need padding-free lines; `Tip hoverOnly` for elements that get focus back from a dialog (a focus-opened tip ate Escape)
 - [REM headless renders](rem-headless-renders.md) — REM renders in swiftshader Playwright (thumbnails, framing checks); river search capped at 7 equal-area deg²; 2D keeps a link bearing; Dan Coe page method and drops

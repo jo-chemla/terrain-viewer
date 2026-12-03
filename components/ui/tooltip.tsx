@@ -61,6 +61,11 @@ TooltipContent.displayName = 'TooltipContent'
  * element. Line breaks in `content` are kept. A disabled shadcn Button has
  * pointer-events: none and shows no tip, as it showed no native title either.
  * Keep native `title` only for truncation hovers (full text of a truncated label).
+ * `hoverOnly`: no tip when the element gets focus, only on hover. For an
+ * element that gets focus back when a dialog it opened closes (a thumbnail
+ * opening a preview): the tip popped up over the page then, and swallowed
+ * the next Escape meant for the dialog underneath. Its accessible name must
+ * then say what the tip says.
  */
 function Tip({
   content,
@@ -68,6 +73,7 @@ function Tip({
   side,
   delay,
   ref,
+  hoverOnly,
   ...triggerProps
 }: {
   content: React.ReactNode
@@ -75,6 +81,7 @@ function Tip({
   side?: React.ComponentProps<typeof TooltipContent>['side']
   delay?: number
   ref?: React.Ref<HTMLElement>
+  hoverOnly?: boolean
 } & Omit<React.HTMLAttributes<HTMLElement>, 'content' | 'children'>) {
   const empty = content == null || content === false || content === ''
   // Props and ref given to the Tip itself (an outer Base UI trigger that
@@ -82,7 +89,7 @@ function Tip({
   // are passed on to the element, merged with the tooltip's own: dropping them
   // left that popover or dialog unable to open.
   return (
-    <Tooltip disabled={empty}>
+    <Tooltip disabled={empty} onOpenChange={hoverOnly ? (open, details) => { if (open && details.reason === 'trigger-focus') details.cancel() } : undefined}>
       <TooltipTrigger delay={delay} ref={ref as React.Ref<HTMLButtonElement>} {...(triggerProps as React.ComponentProps<typeof TooltipTrigger>)} render={children} />
       {!empty && (
         <TooltipContent side={side}>
