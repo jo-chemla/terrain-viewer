@@ -2914,6 +2914,13 @@ class TerrainViewerDock(QDockWidget):
             return True
         if self.connected is None and not self.connect_service():
             return False
+        # A source id nothing knows (a Library entry removed or renamed since
+        # the link was written, a typo): left out of the link, so the source
+        # stays as it is and the basemap is the app's default, and said in
+        # the message bar once the rest is open.
+        unknown = links.unknown_link_sources(query, self.knows_terrain_source, self.knows_basemap_source)
+        if unknown:
+            query = links.without_parameters(query, [p for p, _ in unknown])
         if self.connected == "python":
             view = self.local_view(query)
         else:
@@ -2975,7 +2982,23 @@ class TerrainViewerDock(QDockWidget):
         self.status.setText(f"Opened: {on} modes on" + (" over the basemap" if base else "")
                             + (f" ({skipped} not drawn by this backend)" if skipped > 0 else "")
                             + (f", {len(self.extra)} other parameters kept" if self.extra else ""))
+        for text in links.unknown_source_messages(unknown):
+            self.warn(text)
         return True
+
+    def knows_terrain_source(self, source_id):
+        """Whether the source list holds this id (a layer of the project, a
+        Worldwide default, a Library entry) or GDAL reads it."""
+        return self.source.findData(source_id) >= 0 or pyb.is_local_source(source_id)
+
+    def knows_basemap_source(self, source_id):
+        """Whether something draws this basemap id: a built-in basemap, a
+        Library raster, a dated source of the historical panel, or one of
+        the app's keywords (historical, osm, none)."""
+        from . import historical
+        return (source_id in links.builtin_basemaps() or source_id in links.BASEMAP_KEYWORDS
+                or historical.source(source_id) is not None or source_id in historical.LEFT_OUT
+                or any(s.get("id") == source_id for s in raster_library.entries()))
 
     def update_basemap(self):
         """The basemap layer as the Basemap row says (another backend, a key)."""

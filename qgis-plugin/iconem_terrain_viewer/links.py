@@ -56,44 +56,57 @@ def typed(value, default):
     return value
 
 
-# The parameters that name Library ids, as the app's
-# lib/library-id-aliases.ts reads them: one id, or a comma-separated list.
-_SINGLE_ID = re.compile(r"^((terrain)?[sS]ource[A-H]|basemapSource[A-H]?|terrainUrl|basemapUrl)$")
-_LIST_ID = re.compile(r"^(overlayBasemapIds[B-H]?|addSources|coverageOverlays)$")
+# Basemap choices that are not entries of a list: the timeline, the vector
+# basemap, no basemap.
+BASEMAP_KEYWORDS = ("historical", "osm", "none")
 
 
-def current_id(entry_id, aliases=None):
-    """The current id of a Library id renamed or removed since a link was
-    written (lib/library-id-aliases.json, carried by app_defaults.json as
-    `libraryIdAliases`); any other id as it is."""
-    if aliases is None:
-        aliases = assets._json("app_defaults.json").get("libraryIdAliases", {})
-    for _ in range(8):
-        if entry_id not in aliases:
-            break
-        entry_id = aliases[entry_id]
-    return entry_id
+def self_describing(source_id):
+    """An id that says by itself what it is, so no list has to hold it, as
+    the app's lib/unknown-source-ids.ts reads it: an address (https://,
+    layer:<id>, a file's path), a catalog item (custom-basemap-cat-...,
+    custom-basemap-allmaps-..., cat-stac-...), an embed slot."""
+    s = str(source_id)
+    return bool(re.match(r"^[a-z][a-z0-9+.-]*:", s, re.I)) or s.startswith(
+        ("/", "\\", "custom-basemap-cat-", "custom-basemap-allmaps-", "cat-", "__embed_"))
 
 
-def with_current_ids(given, aliases=None):
-    """A link's values with the old Library ids replaced, as the app does."""
-    out = dict(given)
-    for k, v in given.items():
-        if not isinstance(v, str):
-            continue
-        if _SINGLE_ID.match(k):
-            out[k] = current_id(v, aliases)
-        elif _LIST_ID.match(k):
-            out[k] = ",".join(current_id(x.strip(), aliases) if x.strip() else x for x in v.split(","))
+def unknown_link_sources(query, knows_terrain, knows_basemap):
+    """[(parameter, id)]: the sources of view A a link names that nothing
+    knows (a Library entry removed or renamed since the link was written, a
+    typo, another browser's own source). `knows_terrain(id)` and
+    `knows_basemap(id)` say what the panel's lists hold. The app drops such
+    an id with a warning; the panel does the same (dock.open_link)."""
+    given = query_dict(query) if isinstance(query, str) else dict(query)
+    out = []
+    for params, knows in ((("terrainSource", "terrainSourceA"), knows_terrain), (("basemapSource", "basemapSourceA"), knows_basemap)):
+        for p in params:
+            v = str(given.get(p) or "").strip()
+            if v and not self_describing(v) and not knows(v):
+                out.append((p, v))
     return out
+
+
+def unknown_source_messages(unknown):
+    """One line per unknown id, naming every parameter that carries it, in
+    the app's words."""
+    by_id = {}
+    for p, v in unknown:
+        by_id.setdefault(v, []).append(p)
+    return [f"Unknown source \"{v}\" in the link ({', '.join(ps)}): ignored" for v, ps in by_id.items()]
+
+
+def without_parameters(query, names):
+    """A link's query without the parameters named."""
+    given = query_dict(query) if isinstance(query, str) else dict(query)
+    return urlencode({k: v for k, v in given.items() if k not in set(names)}, safe=",{}/:")
 
 
 def link_state(query):
     """The app's state for a link's query: its defaults, the link's values
     over them (typed as the defaults), the parameters the app does not know
-    kept as given; a Library id renamed or removed since, replaced. Returns
-    (state, given): `given`, the link's own values."""
-    given = with_current_ids(query_dict(query) if isinstance(query, str) else dict(query))
+    kept as given. Returns (state, given): `given`, the link's own values."""
+    given = query_dict(query) if isinstance(query, str) else dict(query)
     defaults = app_defaults()
     state = dict(defaults)
     for k, v in given.items():

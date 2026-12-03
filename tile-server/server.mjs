@@ -107,7 +107,7 @@ const gzipAsync = promisify(gzipCb)
 import { runDirect, poolStats, closePool, startPool, POOL_SIZE } from "./direct-pool.mjs"
 import { parsePcMosaic, stacDayUrl } from "./dated-mosaics.mjs"
 import { rasterSources, whyNotRetile, typeOf as rasterTypeOf, guessType as guessRasterType, RASTER_TYPES, RASTER_FORMATS } from "./raster.mjs"
-import { library, whyNotDirect, needsKey, keysOf, KEY_PARAMS, rewriteAliasedIds } from "./dem.mjs"
+import { library, whyNotDirect, needsKey, keysOf, KEY_PARAMS } from "./dem.mjs"
 import { handleProxy } from "./proxy.mjs"
 import { stacItem, STAC_SUFFIX } from "./stac.mjs"
 import { handleFiles } from "./files.mjs"
@@ -874,8 +874,6 @@ async function handle(req, res) {
       // its source has it so (projects written before 2026-11-23): read it
       // as the query.
       const u = new URL(!req.url.includes("?") && /%3F/i.test(req.url) ? req.url.replace(/%3F/i, "?") : req.url, "http://x")
-      // Library ids renamed or removed since the address was written.
-      rewriteAliasedIds(u)
       // A source id in the path: read as the query form.
       const inPath = await sourceInPath(u.pathname, u.search)
       if (inPath) { u.pathname = inPath.pathname; u.search = inPath.search }

@@ -637,9 +637,6 @@ check(links.basemap("showRasterBasemap=true&basemapSourceA=wayback", None, "http
       "a dated basemap: through the tile service's /basemap-tiles")
 check(links.basemap("showRasterBasemap=true&basemapUrl=https://tiles.example.com/{z}/{x}/{y}.png")[1] == "https://tiles.example.com/{z}/{x}/{y}.png",
       "an XYZ basemap address: as it is")
-check(links.link_state("basemapSourceA=openweathermap-radar&overlayBasemapIds=a,aut-oo-dgm-hillshade")[1]
-      == {"basemapSourceA": "nasa-gibs-imerg-precipitation-30min", "overlayBasemapIds": "a,aut-basemap-gelaende"},
-      "a link naming removed Library ids: their replacements (libraryIdAliases)")
 
 # The two links opened in the panel under the Python backend (the layers
 # themselves not written: update stubbed).
@@ -770,6 +767,27 @@ check(dock.open_link("showRasterBasemap=true&basemapPerView=false&basemapSource=
 check(dock.open_link("showRasterBasemap=true&showHillshade=false&basemapUrl=https://tiles.example.com/{z}/{x}/{y}.png")
       and brow.source.currentText() == "XYZ tiles (tiles.example.com)" and "tiles.example.com" in dock.stack.find(BASEMAP_KEY).source(),
       "a link's XYZ address: added to the select and drawn")
+# A source id nothing knows (a Library entry removed since the link was
+# written, a typo): left out and said, not drawn as an empty layer.
+_known = lambda i: i in ("mapterhorn", "esri", "wayback")  # noqa: E731
+check(links.unknown_link_sources("terrainSourceA=openweathermap-radar&basemapSourceA=esri&basemapSource=nope&terrainSource=mapterhorn", _known, _known)
+      == [("terrainSourceA", "openweathermap-radar"), ("basemapSource", "nope")], "a link's unknown source ids, by parameter")
+check(links.unknown_link_sources("terrainSourceA=https://host/dem.tif&basemapSourceA=custom-basemap-cat-cat-oam--abc&basemapSource=cat-stac-maxar"
+                                 "&terrainSource=layer:abc", _known, _known) == [],
+      "an address, a layer of the project and a catalog item's id are never unknown")
+check(links.unknown_source_messages([("terrainSourceA", "xyz"), ("basemapSourceA", "xyz")])
+      == ['Unknown source "xyz" in the link (terrainSourceA, basemapSourceA): ignored'], "one message per unknown id, in the app's words")
+check(links.link_state(links.without_parameters("a=1&terrainSourceA=xyz&basemapUrl=https://t.example.com/{z}/{x}/{y}.png", ["terrainSourceA"]))[1]
+      == {"a": "1", "basemapUrl": "https://t.example.com/{z}/{x}/{y}.png"}, "the link without the unknown parameter, the rest as given")
+n_warn, src_before = len(dock.warnings), dock.current_source()
+check(dock.open_link("showRasterBasemap=true&showHillshade=false&terrainSourceA=aut-oo-dgm-hillshade&basemapSourceA=openweathermap-radar")
+      and len(dock.warnings) == n_warn + 2 and dock.warnings[-2] == 'Unknown source "aut-oo-dgm-hillshade" in the link (terrainSourceA): ignored'
+      and dock.warnings[-1] == 'Unknown source "openweathermap-radar" in the link (basemapSourceA): ignored'
+      and dock.current_source() == src_before and dock.source.findData("aut-oo-dgm-hillshade") < 0
+      and brow.current() == "esri" and dock.stack.find(BASEMAP_KEY).name() == "ESRI World Imagery",
+      f"a link naming unknown ids: said in the message bar, the source kept, the default basemap ({dock.warnings[-1][:50]}...)")
+n_warn = len(dock.warnings)
+check(dock.open_link("showRasterBasemap=true&showHillshade=false&basemapSourceA=google") and len(dock.warnings) == n_warn, "a link of known ids: no warning")
 n_warn = len(dock.warnings)
 check(dock.open_link("showRasterBasemap=true&showHillshade=false&basemapSourceA=wayback&date=2019-06-01")
       and brow.current() == "wayback" and dock.stack.find(BASEMAP_KEY).name() == "ESRI World Imagery" and len(dock.warnings) == n_warn + 1,

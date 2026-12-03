@@ -9,7 +9,6 @@ import { DOCS_COPY, docsCopyText } from "./openapi.mjs"
 import { viewToQuery, queryToView } from "./url.mjs"
 import { plan } from "./direct.mjs"
 import { stacItem, PROCESSING_EXT, VERSION } from "./stac.mjs"
-import { rewriteAliasedIds } from "./dem.mjs"
 
 // A JSON Schema check, the subset the vendored STAC Processing extension
 // schema (schemas/stac-processing-v1.2.0.json, draft-07) uses: offline.
@@ -123,16 +122,6 @@ function assertStacItem(item) {
 
 // The API reference lists the processes first, then the tiles; no titiler group.
 {
-  // Library ids renamed or removed (lib/library-id-aliases.json): an old
-  // address is read with the replacement, path and query.
-  {
-    const u = rewriteAliasedIds(new URL("http://x/basemap-tiles/aut-oo-dgm-hillshade/3/4/2.jpg?overlayBasemapIds=a,openweathermap-radar&basemapSourceA=openweathermap-radar&title=openweathermap-radar"))
-    assert.equal(u.pathname, "/basemap-tiles/aut-basemap-gelaende/3/4/2.jpg")
-    assert.equal(u.searchParams.get("overlayBasemapIds"), "a,nasa-gibs-imerg-precipitation-30min")
-    assert.equal(u.searchParams.get("basemapSourceA"), "nasa-gibs-imerg-precipitation-30min")
-    assert.equal(u.searchParams.get("title"), "openweathermap-radar")
-    assert.equal(rewriteAliasedIds(new URL("http://x/terrain-tiles/mapterhorn/1/0/0.png")).pathname, "/terrain-tiles/mapterhorn/1/0/0.png")
-  }
   const { openapi } = await import("./openapi.mjs")
   const doc = openapi()
   assert.deepEqual(doc.tags.map((t) => t.name), ["Visualization modes (OGC API – Processes)", "Terrain tiles", "Quantized mesh", "Basemap tiles", "Raster tiles", "Catalogs", "Viewport", "Values", "Service"])
@@ -900,10 +889,13 @@ function assertStacItem(item) {
       const iiif = list.sources.find((x) => x.type === "iiif")
       assert.ok(iiif.direct, "a IIIF map: warped here (iiif.mjs)")
       assert.equal((await get("/raster-tiles/no-such/1/0/0.png")).status, 404)
-      // A Library id removed since (lib/library-id-aliases.json): its replacement.
-      const old = await get("/raster-sources/openweathermap-radar")
-      assert.equal(old.status, 200, "a removed Library id answers with its replacement")
-      assert.equal(JSON.parse(await old.text()).id, "nasa-gibs-imerg-precipitation-30min")
+      // A Library id removed since an address was written is an unknown id
+      // like any other (no list of old ids): 404, naming the list to look in.
+      for (const path of ["/raster-sources/openweathermap-radar", "/raster-tiles/openweathermap-radar/1/0/0.png", "/terrain-sources/aut-oo-dgm-hillshade"]) {
+        const gone = await get(path)
+        assert.equal(gone.status, 404, `${path}: an id removed from the Library is unknown`)
+        assert.match(await gone.text(), /see \/(raster|terrain)-sources/, `${path} names the list`)
+      }
       assert.ok([404, 502].includes((await get(`/raster-tiles/${iiif.id}/1/1/1.png`)).status), "a IIIF map: nothing far from it (502 offline)")
       assert.equal((await get("/raster-tiles/custom/1/0/0.png")).status, 400, "custom without url")
       assert.equal((await get("/raster-tiles/custom/1/0/0.png?url=https://x/a.tif&type=nope")).status, 400, "an unknown type")

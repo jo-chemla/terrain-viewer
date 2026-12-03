@@ -100,17 +100,9 @@ def raster_sources():
     return [{k: e[k] for k in RASTER_FIELDS if k in e} for e in entries if "://localhost" not in str(e.get("url", ""))]
 
 
-def library_id_aliases():
-    """Library ids renamed or removed, old -> current
-    (lib/library-id-aliases.json): a link written before still opens with
-    the replacement (iconem_terrain_viewer/links.py)."""
-    with open(os.path.join(ROOT, "lib", "library-id-aliases.json"), encoding="utf-8") as f:
-        return {k: v["to"] for k, v in json.load(f).get("aliases", {}).items()}
-
-
 def main():
     data = {"defaults": defaults(), "basemaps": basemaps(), "buildingSources": building_sources(),
-            "vectorSources": vector_sources(), "rasterSources": raster_sources(), "libraryIdAliases": library_id_aliases()}
+            "vectorSources": vector_sources(), "rasterSources": raster_sources()}
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, indent=1, sort_keys=False)
         f.write("\n")
