@@ -2379,8 +2379,9 @@ export function TerrainViewer() {
       if (ids.size) stateOverrides.coverageOverlays = [...ids]
     }
 
-    // Source ids the link names that nothing knows (a Library entry removed
-    // or renamed since, a typo, another browser's own source): dropped, so
+    // Ids the link names that nothing knows (a Library entry removed or
+    // renamed since, a typo, another browser's own source, a ?project= that
+    // is no preset, a catalog, a coverage overlay, a matcap): dropped, so
     // the view falls back to its default and the parameter leaves the
     // address, with one warning per id (lib/unknown-source-ids.ts). Read
     // here, where this browser's lists and the project's are at hand; an
@@ -2391,8 +2392,22 @@ export function TerrainViewer() {
         raster: [...customBasemapSources, ...(projectConfig?.customBasemapSources ?? [])],
         vector: customVectorSourcesForLinks,
       })
-      for (const [key, value] of Object.entries(overrides)) stateOverrides[key] = value ?? projectConfig?.initialState?.[key] ?? null
-      for (const { id, message } of unknownSourceMessages(unknown)) pushToast({ key: `unknown-source-${id}`, tone: "warn", title: message, body: "The view uses its default instead.", duration: 15000 })
+      for (const [key, value] of Object.entries(overrides)) {
+        if (key === "coverageOverlays") {
+          // The block above expanded the group keys and kept every other
+          // token as an id: the unknown ones leave that list.
+          const bad = new Set(unknown.filter((u) => u.stateKey === key).map((u) => u.id))
+          const kept = ((stateOverrides.coverageOverlays as string[] | undefined) ?? []).filter((id) => !bad.has(id))
+          stateOverrides.coverageOverlays = kept.length ? kept : null
+        } else if (key === "addSources") {
+          // Not a nuqs field (read once, above): rewritten in the address by hand.
+          const url = new URL(window.location.href)
+          if (value) url.searchParams.set(key, value.join(","))
+          else url.searchParams.delete(key)
+          window.history.replaceState(window.history.state, "", url.toString())
+        } else stateOverrides[key] = value ?? projectConfig?.initialState?.[key] ?? null
+      }
+      for (const { key, message, body } of unknownSourceMessages(unknown)) pushToast({ key, tone: "warn", title: message, body, duration: 15000 })
     }
 
     if (Object.keys(stateOverrides).length > 0) {

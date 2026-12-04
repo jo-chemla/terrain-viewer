@@ -25,8 +25,12 @@ export function buildViewFile(search: string | URLSearchParams, opts: ViewFileOp
   return { record, text: `${JSON.stringify(record, null, 2)}\n` }
 }
 
+/** Why a view file could not be opened: `message` for the reader, `kind` for
+ *  the caller that words a link's failure (lib/unknown-source-ids.ts). */
+export type ViewFileErrorKind = "not-found" | "network" | "unreadable" | "newer" | "refused" | "unavailable"
 export class ViewFileError extends Error {
-  constructor(message: string) { super(message); this.name = "ViewFileError" }
+  kind: ViewFileErrorKind
+  constructor(message: string, kind: ViewFileErrorKind = "unreadable") { super(message); this.name = "ViewFileError"; this.kind = kind }
 }
 
 /** A downloaded file's text as a view record. Throws a ViewFileError that
@@ -37,7 +41,7 @@ export function parseViewFile(text: string): ViewRecord {
   try { value = JSON.parse(text) } catch { throw new ViewFileError("The file is not a Terrain Viewer view (not JSON).") }
   if (!isViewRecord(value)) throw new ViewFileError("The file is not a Terrain Viewer view.")
   if (typeof value.schemaVersion === "number" && value.schemaVersion > VIEW_SCHEMA_VERSION) {
-    throw new ViewFileError("This view was saved by a newer version of the app. Reload the page to get the current version, then open it again.")
+    throw new ViewFileError("This view was saved by a newer version of the app. Reload the page to get the current version, then open it again.", "newer")
   }
   return value
 }
@@ -149,7 +153,7 @@ export const providerLabel = (ref: CloudViewRef): string => (ref.provider === "g
 export async function loadSharedCloudView(ref: CloudViewRef, opts: { driveApiKey?: string; fetch?: typeof fetch; timeoutMs?: number } = {}): Promise<ViewRecord> {
   const url = cloudViewDownloadUrl(ref, opts)
   const label = providerLabel(ref)
-  if (!url) throw new ViewFileError(`This copy of the app cannot open ${label} links: it was built without a Google API key for public Drive files.`)
+  if (!url) throw new ViewFileError(`This copy of the app cannot open ${label} links: it was built without a Google API key for public Drive files.`, "unavailable")
   const f = opts.fetch ?? fetch
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 15_000)
@@ -157,14 +161,14 @@ export async function loadSharedCloudView(ref: CloudViewRef, opts: { driveApiKey
   try {
     res = await f(url, { signal: controller.signal })
   } catch {
-    throw new ViewFileError(`${label} did not answer. Check the connection and try the link again.`)
+    throw new ViewFileError(`${label} did not answer. Check the connection and try the link again.`, "network")
   } finally {
     clearTimeout(timer)
   }
-  if (res.status === 404 || res.status === 410) throw new ViewFileError(`This view no longer exists on ${label}: its owner deleted it, or stopped sharing it.`)
-  if (ref.provider === "gdrive" && res.status === 403) throw new ViewFileError(`Google Drive refused the read (403): this copy of the app's Google API key must allow the Google Drive API and this site's address (${typeof location === "undefined" ? "its website restrictions" : location.origin}). Or the owner stopped sharing the view.`)
-  if (res.status === 401 || res.status === 403) throw new ViewFileError(`${label} refused to hand this view over: its owner no longer shares it publicly.`)
-  if (!res.ok) throw new ViewFileError(`${label} answered with an error (${res.status}).`)
+  if (res.status === 404 || res.status === 410) throw new ViewFileError(`This view no longer exists on ${label}: its owner deleted it, or stopped sharing it.`, "not-found")
+  if (ref.provider === "gdrive" && res.status === 403) throw new ViewFileError(`Google Drive refused the read (403): this copy of the app's Google API key must allow the Google Drive API and this site's address (${typeof location === "undefined" ? "its website restrictions" : location.origin}). Or the owner stopped sharing the view.`, "refused")
+  if (res.status === 401 || res.status === 403) throw new ViewFileError(`${label} refused to hand this view over: its owner no longer shares it publicly.`, "refused")
+  if (!res.ok) throw new ViewFileError(`${label} answered with an error (${res.status}).`, "network")
   return parseViewFile(await res.text())
 }
 

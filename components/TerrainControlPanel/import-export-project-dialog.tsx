@@ -113,7 +113,7 @@ export function ImportExportProjectDialog({ setState }: { setState: (updates: Re
       // same nuqs parsers useQueryStates itself uses, so only fields it
       // actually contained get written; setState then carries that into the
       // URL ahead of the reload below (not localStorage).
-      if (result.viewState) setState(parseBookmarkSearch(result.viewState))
+      if (result.viewState) setState(parseBookmarkSearch(result.viewState, null))
       setStatus(result.note ? `Imported — reloading… (${result.note})` : "Imported — reloading…")
       setTimeout(() => window.location.reload(), 600)
     })
