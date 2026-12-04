@@ -212,6 +212,8 @@ const NOUNS: Record<SourceIdKind, string> = {
   terrain: "source", raster: "source", vector: "source", historical: "source", timeline: "source", library: "source",
   catalog: "catalog", coverage: "coverage overlay", matcap: "matcap texture", project: "project",
 }
+/** The kinds a view draws something of: without the id, its default shows. */
+const FALLS_BACK = new Set<SourceIdKind>(["terrain", "raster", "vector", "historical", "matcap"])
 const short = (id: string): string => (id.length > 80 ? `${id.slice(0, 80)}…` : id)
 
 export interface UnknownIdMessage { id: string; /** One per id and noun, for the toast's key. */ key: string; message: string; body: string }
@@ -220,19 +222,20 @@ export interface UnknownIdMessage { id: string; /** One per id and noun, for the
  *  all): `Unknown source "xyz" in the link (terrainSourceB): ignored`.
  *  `origin` is where the id was read: a link, or a bookmark applied later. */
 export function unknownSourceMessages(unknown: readonly UnknownSourceId[], origin = "link"): UnknownIdMessage[] {
-  const groups = new Map<string, { id: string; noun: string; params: string[] }>()
+  const groups = new Map<string, { id: string; noun: string; params: string[]; fallsBack: boolean }>()
   for (const u of unknown) {
     const noun = NOUNS[u.kind]
     const key = `unknown-${noun.replace(/ /g, "-")}-${u.id}`
-    const group = groups.get(key) ?? { id: u.id, noun, params: [] }
+    const group = groups.get(key) ?? { id: u.id, noun, params: [], fallsBack: false }
     if (!group.params.includes(u.param)) group.params.push(u.param)
+    if (FALLS_BACK.has(u.kind)) group.fallsBack = true
     groups.set(key, group)
   }
-  return [...groups].map(([key, { id, noun, params }]) => ({
+  return [...groups].map(([key, { id, noun, params, fallsBack }]) => ({
     id, key,
     // A project is named by one parameter only: nothing to tell apart.
     message: `Unknown ${noun} "${short(id)}" in the ${origin}${noun === "project" ? "" : ` (${params.join(", ")})`}: ignored`,
-    body: noun === "project" ? `The ${origin} opens without a preset.` : noun === "source" ? "The view uses its default instead." : "The rest applies.",
+    body: noun === "project" ? `The ${origin} opens without a preset.` : fallsBack ? "The view uses its default instead." : "The rest applies.",
   }))
 }
 

@@ -59,7 +59,25 @@ So a typical embed points `terrainSourceA` at one COG and lists the alternatives
 
 The older `terrainUrl=` / `basemapUrl=` parameters still work; they only target view A and register the source under a fixed id.
 
-A source id that nothing knows (a Library entry removed or renamed since the link was made, a typo, a source of another browser's Bring Your Own Data) is ignored on arrival: the view falls back to its default, the parameter leaves the address, and a warning names the id and the parameter, once per id (`Unknown source "xyz" in the link (terrainSourceB): ignored`). This covers the terrain sources (`terrainSourceA` to `H`), the basemaps (`basemapSource`, `basemapSourceA` to `H`), the overlays (`overlayBasemapIds`, `overlayBasemapIdsB` to `H`) and the vector overlays (`vectorOverlayIds`, `vectorOverlayIdsB` to `H`); a list keeps its known ids. An address used as an id and a catalog item's id (`custom-basemap-cat-…`, `custom-basemap-allmaps-…`, `cat-stac-…`) describe themselves and are never unknown. There is no list of old ids and their replacements: an old link opens on the defaults, with the warning.
+An id that nothing knows (a Library entry removed or renamed since the link was made, a typo, a source of another browser's Bring Your Own Data) is ignored on arrival: the view falls back to its default, the parameter leaves the address, and a warning names the id and the parameter, once per id (`Unknown source "xyz" in the link (terrainSourceB): ignored`). A list keeps its known ids. An address used as an id and a catalog item's id (`custom-basemap-cat-…`, `custom-basemap-allmaps-…`, `custom-basemap-eli-…`, `cat-stac-…`) describe themselves and are never unknown. There is no list of old ids and their replacements: an old link opens on the defaults, with the warning. What is checked:
+
+| Parameter | Known when |
+|---|---|
+| `project` | It is a preset of the app (`Unknown project "xyz" in the link: ignored`). |
+| `view` | The saved view can be read; see [Saved views](/features/saved-views#open-a-link) for the wording of each failure. |
+| `terrainSourceA` to `H`, `ndsmSubtrahend` | A built-in terrain source, a Library entry, or a terrain source of this browser or of the link's project. |
+| `basemapSource`, `basemapSourceA` to `H`, `overlayBasemapIds` (and `B` to `H`) | A built-in basemap, a dated source, a Library entry, or a basemap of this browser or of the project. |
+| `vectorOverlayIds` (and `B` to `H`), `buildingShadowSource` | A vector source of the Library or of this browser. |
+| `historicalActiveSource`, `historicalActiveSourceA` to `H` | A dated source (`wayback`, `ge-historical`, `bing` …), a national series, or a catalog item. |
+| `timelineSources`, `timelineSourcesA` to `H` | A source of the timeline's row, or a catalog. |
+| `timelineCatalogs` | A catalog of the Catalogs tree, or an attached STAC catalog (`cat-stac-…`, whose id holds its address). |
+| `coverageOverlays` | A group key or a fixed overlay (`mapterhorn`, `library`, `bing3d` …), a Library entry (`lib:<id>`, `blib:<id>`), a source of this browser (`terrain:<id>`, `basemap:<id>`), or a footprint that names its origin (`eli:<id>`). |
+| `matcapTextureId` | A matcap of the picker. |
+| `addSources` | A Library entry, terrain or basemap. |
+
+Not checked: a parameter with a fixed set of values (`splitStyle`, `viewMode`, `colorRamp` and the like) falls back to its default without a word, as do the per-mode color ramp names (`slopeColorRamp` …), `colorRampTab`, `terrainType` / `basemapType` and the section names of `openSections` / `closeSections`; `terrainUrl`, `basemapUrl`, `drawingUrl`, `georefImage` and `bookmarksUrl` take any address.
+
+A bookmark or a saved view applied later in the session goes through the same check: the rest of it applies, the unknown id is left out, and the warning says `in the bookmark` ([Bookmarks](/features/bookmarks#unknown-ids)).
 
 ## Parameters that are instructions, not state
 

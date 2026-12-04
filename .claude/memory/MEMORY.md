@@ -92,3 +92,4 @@
 - [REM headless renders](rem-headless-renders.md) — loading hillshade until the REM draws; REM renders in swiftshader Playwright (thumbnails, framing checks); river search capped at 7 equal-area deg²; 2D keeps a link bearing; Dan Coe page method and drops
 - [TimeAtlas / Venice Time Machine](timeatlas-venice.md) — endpoints and CORS, 512 px raster tiles (rasterTileSize), id-only vector tiles and their weights, licence reading, follow-ups (POI date range, timerange histogram)
 - [Avalanche, snow and weather survey](avalanche-weather-survey.md) — EAWS daily ratings joined to region tiles at view time (`join`), BERA endpoints keyed, GIBS daily snow blank at default, DWD radar slow off Germany, RainViewer/OWM/Copernicus rejected
+- [Unknown ids check](unknown-ids-check.md) — one function for ids nothing knows: links, bookmarks, `?project=`, `?view=`; which parameters, strict closed kinds, what was left out

@@ -59,6 +59,10 @@ To send a local bookmark to a provider, turn on **Edit** and press the cloud but
 
 Export the full local bookmark list as JSON (the buttons are at the bottom of the Local group), or import one — importing merges by id, so re-importing a previously exported file updates existing entries in place rather than duplicating them.
 
+## Unknown ids
+
+A bookmark keeps the ids of its sources, and a source can go: a Bring Your Own Data entry deleted since, a bookmark imported from another browser, a Library entry renamed. When a bookmark is applied (Local, Remote or Featured) and names an id nothing knows, the rest of it applies, that id is left out (the view keeps its default, a list keeps its known ids) and a warning names it: `Unknown source "xyz" in the bookmark (terrainSourceA): ignored`. It is the check a link goes through on arrival, with the same parameters ([the list](/features/embedding)). An imported project file brings its own sources and reloads the page: its view goes through the link check, after the reload.
+
 ## Links
 
 - `?openSections=bookmarks` opens the section; `?bookmarksGallery=true` opens the gallery; `?bookmarksUrl=<url>` merges a bookmarks JSON into the local list.

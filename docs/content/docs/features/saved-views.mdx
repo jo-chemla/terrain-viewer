@@ -71,7 +71,19 @@ Signed out, **Views** reads the list of any account whose handle you type. The l
 
 `https://terrain-viewer.iconem.com/?view=at/<handle or DID>/<id>` opens for everyone, signed in or not, beta flag or not. The app finds the account's server, reads the record, and replaces the short address with the full one. A view saved in a mode that has its own page gets its link there (`/rem/?view=…`, `/historical/?view=…`).
 
-If the record was deleted, the account is gone, or its server does not answer, the app says which and opens on its default view.
+When the link cannot be opened, the app opens on its default view, `view` leaves the address, and one warning says why, in the words of the other [unknown ids of a link](/features/embedding):
+
+| Warning | When |
+|---|---|
+| `Saved view "…" in the link is not a reference the app knows: ignored` | The value is not `at/<account>/<id>` nor a shared Dropbox or Google Drive file (a typo, another provider, an account id that is not a handle or a DID). |
+| `… could not be found: ignored` | The account does not exist, or the record or file was deleted. |
+| `… could not be read: ignored` | What the link points at is not a Terrain Viewer view (another record, a file that is not JSON). |
+| `… could not be reached (its server did not answer): ignored` | The identity directory or the server that holds the view did not answer, or answered with an error. The warning has a **Try again** button. |
+| `… was saved by a newer version of the app: ignored` | Reload the page, then open the link again. |
+| `… is not open to read (access refused): ignored` | Dropbox or Google Drive refused: the owner stopped sharing the file. |
+| `… cannot be opened by this copy of the app: ignored` | A Google Drive link on a build without a Google API key. |
+
+The line under the warning gives the detail (which account, which server).
 
 ## Share on Bluesky
 
