@@ -30,6 +30,7 @@ import { migrateLegacyUrlKeys } from "@/lib/url-keys"
 import { setWorkerUrl, setWorkerCount, getWorkerCount, getVersion } from "maplibre-gl"
 import maplibrePkg from "maplibre-gl/package.json"
 import { pushToast } from "@/components/ui/toast"
+import type { SavedViewProblem } from "@/lib/unknown-source-ids"
 // MapLibre 6 is ESM-only and, under a bundler, cannot find its own worker
 // from import.meta.url; Vite's ?worker&url emits a self-contained chunk.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"
@@ -94,6 +95,21 @@ if (import.meta.env.DEV) {
 //  - ?code=…&state=dbx.…: the way back from a Dropbox sign-in.
 //    In the sign-in popup, the result goes to the app tab and the popup
 //    closes: the app does not start there (returns false).
+// A ?view= that cannot be opened: one warning in the words of the other
+// unknown ids of a link (lib/unknown-source-ids.ts, fetched only then: it
+// reads the source lists), the loader's own sentence under it, and the
+// pointer gone from the address (the callers below). `cause` is the
+// loader's error, or the problem itself. Only a server that did not answer
+// is worth a second try.
+async function warnSavedView(raw: string, cause: unknown, detail: string): Promise<void> {
+  const { savedViewMessage, savedViewProblemOf } = await import("@/lib/unknown-source-ids")
+  const problem: SavedViewProblem = cause === "malformed" ? "malformed" : savedViewProblemOf(cause)
+  pushToast({
+    key: "saved-view", tone: "warn", title: savedViewMessage(raw, problem), body: `${detail} The app opened on its default view.`, duration: problem === "network" ? 30000 : 20000,
+    ...(problem === "network" ? { action: { label: "Try again", onClick: () => { window.location.search = `?view=${encodeURIComponent(raw)}` } } } : {}),
+  })
+}
+
 async function settleArrival(): Promise<boolean> {
   if (/[?&]state=dbx\./.test(window.location.search)) {
     const dbx = await import("@/lib/cloud-storage/dropbox")
@@ -142,7 +158,7 @@ async function settleArrival(): Promise<boolean> {
       } catch (e) {
         window.history.replaceState(window.history.state, "", url.toString())
         const known = e instanceof vf.ViewFileError
-        pushToast({ key: "saved-view", tone: "alert", title: "The saved view could not be opened", body: `${known ? (e as Error).message : "The file could not be read."} The app opened on its default view.`, duration: 30000, action: { label: "Try again", onClick: () => { window.location.search = `?${vs.VIEW_PARAM}=${vf.formatCloudViewRef(cref)}` } } })
+        await warnSavedView(raw, e, known ? (e as Error).message : "The file could not be read.")
         if (!known) console.error("[saved view]", e)
       }
       return true
@@ -150,7 +166,7 @@ async function settleArrival(): Promise<boolean> {
   }
   if (!ref) {
     window.history.replaceState(window.history.state, "", url.toString())
-    pushToast({ key: "saved-view", tone: "alert", title: "This link does not name a saved view", body: `"${raw.slice(0, 120)}" is not of the form at/<account>/<id> (nor a shared Dropbox or Google Drive file). The app opened on its default view.`, duration: 20000 })
+    await warnSavedView(raw, "malformed", "A saved view is at/<account>/<id>, or a shared Dropbox or Google Drive file.")
     return true
   }
   try {
@@ -160,7 +176,7 @@ async function settleArrival(): Promise<boolean> {
   } catch (e) {
     window.history.replaceState(window.history.state, "", url.toString())
     const known = e instanceof vs.ViewLoadError
-    pushToast({ key: "saved-view", tone: "alert", title: "The saved view could not be opened", body: `${known ? (e as Error).message : "The record could not be read."} The app opened on its default view. (${vs.formatViewRef(ref)})`, duration: 30000, action: { label: "Try again", onClick: () => { window.location.search = `?${vs.VIEW_PARAM}=${vs.formatViewRef(ref)}` } } })
+    await warnSavedView(raw, e, known ? (e as Error).message : "The record could not be read.")
     if (!known) console.error("[saved view]", e)
   }
   return true

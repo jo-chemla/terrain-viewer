@@ -13,12 +13,15 @@
 // see restoreBookmark.
 
 import type React from "react"
-import { atom } from "jotai"
+import { atom, getDefaultStore } from "jotai"
 import { atomWithStorage } from "jotai/utils"
 import type { MapRef } from "react-map-gl/maplibre"
 import type * as maplibregl from "maplibre-gl"
 import { QUERY_STATE_PARSERS } from "@/components/TerrainViewer"
 import { migrateLegacyUrlKeys, urlKeyOf } from "@/lib/url-keys"
+import { findUnknownSourceIds, stripUnknownIds, unknownSourceMessages } from "@/lib/unknown-source-ids"
+import { activeProjectConfigAtom, customBasemapSourcesAtom, customTerrainSourcesAtom, customVectorSourcesAtom } from "@/lib/settings-atoms"
+import { pushToast } from "@/components/ui/toast"
 
 export interface Bookmark {
   id: string
@@ -124,13 +127,31 @@ export function easeToBookmarkViewport(
  *  explicitly, defeating nuqs's own default-omission and bloating the URL
  *  with dozens of otherwise-never-written keys like the per-mode
  *  colour-ramp custom-stops arrays — confirmed 2026-07-28 via a real "Max
- *  safe URL length exceeded" warning after a "View & Viz State" import). */
-export function parseBookmarkSearch(search: string): Record<string, unknown> {
+ *  safe URL length exceeded" warning after a "View & Viz State" import).
+ *
+ *  Ids the string names that nothing knows (lib/unknown-source-ids.ts: a
+ *  source this browser does not have, a Library entry since removed) are
+ *  left out, the rest applies, and each gets one warning toast naming
+ *  `origin` ("bookmark": a bookmark, a featured one, a remote saved view).
+ *  null skips the check: a project file's sources are only in the lists
+ *  after the reload that follows its import, where the link check runs. */
+export function parseBookmarkSearch(search: string, origin: string | null = "bookmark"): Record<string, unknown> {
   const params = new URLSearchParams(search)
   const result: Record<string, unknown> = {}
   // Saved strings predating the terrain-source URL key rename (see
   // lib/url-keys.ts) still carry sourceA=: both spellings are read.
   migrateLegacyUrlKeys(params)
+  if (origin) {
+    const store = getDefaultStore()
+    const project = store.get(activeProjectConfigAtom)
+    const found = findUnknownSourceIds(params, {
+      terrain: [...store.get(customTerrainSourcesAtom), ...(project?.customTerrainSources ?? [])],
+      raster: [...store.get(customBasemapSourcesAtom), ...(project?.customBasemapSources ?? [])],
+      vector: store.get(customVectorSourcesAtom),
+    })
+    stripUnknownIds(params, found)
+    for (const { key, message, body } of unknownSourceMessages(found.unknown, origin)) pushToast({ key, tone: "warn", title: message, body, duration: 15000 })
+  }
   // What is read of each nuqs parser: whether it takes repeated keys, and its
   // server-side parse.
   for (const [key, parser] of Object.entries(QUERY_STATE_PARSERS as unknown as Record<string, { type?: string; parseServerSide(value: string | string[] | undefined): unknown }>)) {

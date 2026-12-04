@@ -45,7 +45,7 @@ Sign-in tokens stay in the browser's storage. A Dropbox sign-in renews itself; a
 
 ### Links, and their limits
 
-- A link opens for anyone only while the file stays shared. Stop sharing it, or delete it, and the link answers with an error, and the app opens on its default view.
+- A link opens for anyone only while the file stays shared. Stop sharing it, or delete it, and the link answers with an error: the app opens on its default view and a warning says why ([the wordings](/features/saved-views#open-a-link)).
 - A Drive link needs a Google API key in the deployment: `VITE_GOOGLE_DRIVE_API_KEY`, or, when that one is absent, the app's general `VITE_GOOGLE_API_KEY`. Google serves a public file to a web page only through its API, with a key. Without either, Drive views stay private and the Drive tab has no **Copy link**; open them from the list. When Google answers 403 to a link, the key does not allow the Google Drive API or the site's address: the message says so.
 - As for AT Protocol short links, a chat or social network that unfurls a `?view=` link shows the site's generic preview, not the view's picture.
 
