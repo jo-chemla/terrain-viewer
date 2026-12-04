@@ -215,4 +215,55 @@ Source: https://github.com/Iconem/terrain-viewer
 ````
 
 </Accordion>
+<Accordion title="MapLibre style spec: a screen-space clip per layer (design proposal)">
+
+For a new issue on [maplibre-style-spec](https://github.com/maplibre/maplibre-style-spec/issues), labelled as a design proposal and to be presented at a monthly TSC, as [CommanderStorm asked on gl-js issue 48](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6897129818). Drafted 2026-12-04, not posted.
+
+````md
+**Title:** Design proposal: a screen-space clip region per layer
+
+## Motivation
+
+Comparing two layers of one map (two imagery dates, two elevation models, a basemap against an old map) needs a mask fixed to the **screen**: the left half of the viewport for a swipe, a disc around the pointer for a lens, a cell of a grid for a side by side. Layer blending (gl-js 6.18, #48) made per-layer compositing possible, and a fill layer can mask in **world** space, but nothing clips a layer in viewport space.
+
+Workarounds today, and where they stop:
+
+- Two map canvases with CSS `clip-path` (what [Terrain Viewer](https://terrain-viewer.iconem.com) and `maplibre-gl-compare` do): two WebGL contexts, two tile caches, camera sync by hand, and the clip is outside the map canvas, so an export has to rebuild it.
+- A fill polygon rebuilt on every `move` from `unproject()` of the screen rectangle: holds on a flat map from about zoom 3, breaks when the view is pitched to the horizon and on the globe, where the screen rectangle is not a ground polygon.
+
+## Proposal
+
+A layout-independent paint property on every layer type that draws pixels (raster, hillshade, color-relief, fill, line, symbol, fill-extrusion, background):
+
+```json
+"paint": { "raster-clip": ["rect", 0, 0, 0.5, 1] }
+```
+
+- `clip` is a shape in normalized viewport units (0 to 1, origin top left): `["rect", x0, y0, x1, y1]` or `["circle", cx, cy, r]` (r in units of the viewport's smaller side). Absent: no clip.
+- Not data-driven, not zoom-dependent; settable at runtime with `setPaintProperty`, so a swipe handle or a pointer drives it without a restyle.
+- Transitionable, like other paint properties, for animated wipes.
+- Alternative spelling if one property per layer type is unwelcome: a single top-level layer field `"clip"` beside `minzoom` and `maxzoom`.
+
+## Implementation notes (gl-js)
+
+- A rectangle is a scissor test around the layer's draw calls: no shader change, no extra pass.
+- A circle is a stencil mask drawn once per layer (or a discard in the composite pass for layers that already render to a framebuffer for blending).
+- Terrain and globe need nothing special: the clip applies after projection, in framebuffer pixels. Layers draped on terrain (render to texture) are the open point: the clip must apply when the drape is drawn to the screen, not into the terrain tile, which may mean those layers leave the shared drape batch.
+- Symbols: clip the drawn glyphs only; placement and collisions are unchanged (a label hidden by the clip still blocks others). Open question whether that is acceptable.
+
+## Open questions
+
+1. A property per layer type (`raster-clip`, `fill-clip`, …) or one layer-level field?
+2. Units: normalized viewport only, or pixels too (`["rect-px", …]`) for lenses of a fixed size?
+3. Should a clip be invertible (`"outside"`), so one shape serves both sides of a swipe?
+4. MapLibre Native: scissor and stencil exist on every backend; is anything blocking there?
+
+## Prior art
+
+Mapbox GL JS `clip` layer (world space, a different need), OpenLayers `prerender`/`postrender` canvas clipping used by its layer-swipe example, Leaflet side-by-side (CSS clip on panes), deck.gl `ClipExtension` and `MaskExtension`, CSS `clip-path`.
+
+Happy to write the gl-js PR for the rectangle case once the shape of the property is agreed.
+````
+
+</Accordion>
 </Accordions>
