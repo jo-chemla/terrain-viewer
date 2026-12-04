@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button"
 import { Check, Copy, MapPin } from "lucide-react"
 import { pushToast } from "@/components/ui/toast"
-import { sourceTileUrls, DEFAULT_TILE_SERVICE, type TileUrlRef } from "@/lib/source-tile-urls"
+import { shownTileUrls, DEFAULT_TILE_SERVICE, type TileUrlRef } from "@/lib/source-tile-urls"
 import { sourceGsd, gsdText } from "@/lib/gsd"
 import { tileServerUrlAtom, titilerEndpointAtom, useCogProtocolVsTitilerAtom } from "@/lib/settings-atoms"
 import { TITILER_CACHE_KEY } from "@/lib/titiler-health"
@@ -55,14 +55,15 @@ export const CopyableUrl: React.FC<{ value: string; label: string }> = ({ value,
 }
 
 /** A source's tile addresses (lib/source-tile-urls.ts), as rows of a
- *  <dl>: its own (XYZ template, WMS, WMTS, COG, PMTiles...) and the tile
- *  service's (Settings > Tile service's address), each with a copy button,
+ *  <dl>: its own (XYZ template, WMS, WMTS, COG, PMTiles...) and, when that
+ *  is not already a plain tile address (shownTileUrls), the tile service's
+ *  (Settings > Tile service's address), each with a copy button,
  *  or the reason there is none (a key, a signed URL, the app's own scheme,
  *  a file on this computer). `grid`: the rows as the dialog's two-column
  *  grid; false: stacked (a popover, a card). */
 export const TileUrlRows: React.FC<{ tileRef: TileUrlRef; grid?: boolean }> = ({ tileRef, grid = true }) => {
   const base = useAtomValue(tileServerUrlAtom) || DEFAULT_TILE_SERVICE
-  const rows = sourceTileUrls(tileRef, base)
+  const rows = shownTileUrls(tileRef, base)
   return (
     <>
       {rows.map((r) => (
