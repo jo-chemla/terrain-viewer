@@ -52,8 +52,8 @@ out elsewhere.
 | Id | Destination | From |
 |---|---|---|
 | `terrain-viewer` | Terrain Viewer | plugin |
-| `iconem-historical` | Iconem Historical Satellite (Terrain Viewer's historical mode) | plugin |
-| `heritage-map` | Heritage Map (Iconem's TerriaMap) | web app |
+| `iconem-historical` | Terrain Viewer: Historical Imagery (`terrain-viewer.iconem.com/historical/`, the app's historical mode at the same camera) | plugin |
+| `terrain-viewer-rem` | Terrain Viewer: River REM (`terrain-viewer.iconem.com/rem/`, the app's River REM mode at the same camera) | plugin |
 | `iconem-search-eo` | Iconem Search-EO | web app |
 | `esri-wayback` | ESRI Wayback Machine | web app |
 | `google-maps-3d` | Google Maps 3D | web app |
@@ -61,9 +61,10 @@ out elsewhere.
 | `google-earth-web-3d` | Google Earth 3D (web) | web app |
 | `bing-maps-3d` | Bing Maps 3D | web app |
 | `shademap` | ShadeMap (sun and shadows) | web app |
-| `lidarlens` | LiDAR Lens (Britain and Ireland) | web app |
 | `openstreetmap` | OpenStreetMap | web app |
+| `heritage-map` | Heritage Map (Iconem and HeritageWatch's heritage map tool, `?lat=&lng=&z=`) | web app |
 | `bbbike-mapcompare` | BBBike MapCompare | web app |
+| `lidarlens` | LiDAR Lens (Britain and Ireland) | web app |
 | `maxar` | Maxar (pro.maxar.com) | plugin |
 | `google-earth-pro` | Google Earth Pro (desktop), through a KML file | plugin |
 

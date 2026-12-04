@@ -17,13 +17,12 @@ The web destinations are a port of OPEN_IN_DESTINATIONS in the web app's
 components/TerrainControlPanel/open-in-links.tsx, same ids, same labels, same
 URLs; qgis-plugin/test_open_in.py runs the TypeScript builders under Node and
 fails when the two lists or their URLs drift apart. The destinations marked
-`plugin_only` exist only here (Terrain Viewer itself, Maxar, Google Earth Pro
-on the desktop).
+`plugin_only` exist only here (Terrain Viewer itself and its historical and
+River REM modes, Maxar, Google Earth Pro on the desktop).
 
 Pure Python, no QGIS import, so the test runs without QGIS."""
 import math
 import time
-from urllib.parse import quote
 from decimal import ROUND_HALF_UP, Decimal
 
 
@@ -102,11 +101,13 @@ def _bing(c):
             f"&style=3d&eh={eh}&pi={to_fixed(c.pitch, 2)}&dir={to_fixed(c.bearing, 2)}")
 
 
-def _terrain_viewer(host):
+def _terrain_viewer(path=""):
     # The app's own camera parameters (QUERY_STATE_PARSERS in TerrainViewer.tsx),
-    # rounded as the app writes them.
+    # rounded as the app writes them. `path` is the folder of a mode's own page
+    # (scripts/mode-pages.mjs: "historical/", "rem/"), which puts the address
+    # back to /?appMode=<mode> with the query kept, before the app starts.
     def build(c):
-        url = f"https://{host}/?lat={to_fixed(c.lat, 4)}&lng={to_fixed(c.lng, 4)}&zoom={to_fixed(c.zoom, 2)}"
+        url = f"https://terrain-viewer.iconem.com/{path}?lat={to_fixed(c.lat, 4)}&lng={to_fixed(c.lng, 4)}&zoom={to_fixed(c.zoom, 2)}"
         if round(c.bearing, 2) % 360:
             b = c.bearing if c.bearing <= 180 else c.bearing - 360  # maplibre's signed bearing
             url += f"&bearing={to_fixed(b, 2)}"
@@ -114,32 +115,6 @@ def _terrain_viewer(host):
             url += f"&pitch={to_fixed(c.pitch, 2)}"
         return url
     return build
-
-
-def terria_rectangle(c):
-    """terriaRectangle of open-in-links.tsx: the view as a rectangle in
-    degrees, the canvas's bounds when they are a plain rectangle, else the
-    extent of a 1024 x 768 map at this center and zoom."""
-    def r5(v):
-        return js_round(v * 1e5) / 1e5
-    lng_span = (360 * 1024) / (512 * 2 ** c.zoom)
-    b = c.bounds
-    ok = (b and b["west"] >= -180 and b["east"] <= 180 and b["west"] < b["east"] and b["south"] < b["north"]
-          and b["east"] - b["west"] <= lng_span * 3)
-    if not ok:
-        half_lng = min(180, lng_span / 2)
-        half_lat = min(85, (lng_span * 0.75 * math.cos((c.lat * math.pi) / 180)) / 2)
-        b = {"west": c.lng - half_lng, "east": c.lng + half_lng, "south": c.lat - half_lat, "north": c.lat + half_lat}
-    return [("west", r5(max(-180, b["west"]))), ("south", r5(max(-85, b["south"]))),
-            ("east", r5(min(180, b["east"]))), ("north", r5(min(85, b["north"])))]
-
-
-def _heritage_map(c):
-    # Terria has no lat/lng/zoom parameter: the view goes in through #start=,
-    # a URL-encoded init JSON (JSON.stringify + encodeURIComponent in the app).
-    camera = ",".join(f'"{k}":{js_str(v)}' for k, v in terria_rectangle(c))
-    start = '{"version":"8.0.0","initSources":[{"initialCamera":{' + camera + "}}]}"
-    return "https://terria-catalog.prod.heritagewatch.ai/#start=" + quote(start, safe="-_.!~*'()")
 
 
 def google_earth_kml(c):
@@ -172,12 +147,15 @@ THEME_3D = "theme:/mActionNew3DMapGlobe.svg"
 
 DESTINATIONS = [
     # Plugin only, first: the user's own viewers.
-    Destination("terrain-viewer", "Terrain Viewer", _terrain_viewer("terrain-viewer.iconem.com"),
+    Destination("terrain-viewer", "Terrain Viewer", _terrain_viewer(),
                 icon="icon-terrain-viewer.svg", plugin_only=True),
-    Destination("iconem-historical", "Iconem Historical Satellite", _terrain_viewer("historical-satellite.iconem.com"),
+    # Terrain Viewer's two other modes, each on its own page of the same site.
+    # The historical one keeps its id (it is what QGIS's settings remember).
+    Destination("iconem-historical", "Terrain Viewer: Historical Imagery", _terrain_viewer("historical/"),
                 icon="icon-calendar_22.png", plugin_only=True),
+    Destination("terrain-viewer-rem", "Terrain Viewer: River REM", _terrain_viewer("rem/"),
+                icon="icon-terrain-viewer.svg", plugin_only=True),
     # The web app's list (open-in-links.tsx), in its order.
-    Destination("heritage-map", "Heritage Map", _heritage_map),
     Destination("iconem-search-eo", "Iconem Search-EO",
                 lambda c: f"https://search-eo-imagery.iconem.com/#{js_round(c.zoom)}/{js_str(c.lat)}/{js_str(c.lng)}",
                 icon="icon-search-eo_22.png"),
@@ -198,6 +176,8 @@ DESTINATIONS = [
                 lambda c: f"https://shademap.app/@{to_fixed(c.lat, 5)},{to_fixed(c.lng, 5)},{to_fixed(c.zoom, 2)}z,{c.now_ms}t,{to_fixed(c.bearing, 1)}b,{to_fixed(c.pitch, 1)}p,0m"),
     Destination("openstreetmap", "OpenStreetMap",
                 lambda c: f"https://www.openstreetmap.org/#map={max(0, min(19, js_round(c.zoom + 1)))}/{to_fixed(c.lat, 5)}/{to_fixed(c.lng, 5)}"),
+    Destination("heritage-map", "Heritage Map",
+                lambda c: f"https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat={to_fixed(c.lat, 5)}&lng={to_fixed(c.lng, 5)}&z={to_fixed(c.zoom, 2)}"),
     Destination("bbbike-mapcompare", "BBBike MapCompare",
                 lambda c: f"https://mc.bbbike.org/mc/?lon={js_str(c.lng)}&lat={js_str(c.lat)}&zoom={js_round(c.zoom)}&num=4&mt0=mapnik-german&mt1=cyclemap&mt2=bing-hybrid"),
     Destination("lidarlens", "LiDAR Lens (Britain and Ireland)",

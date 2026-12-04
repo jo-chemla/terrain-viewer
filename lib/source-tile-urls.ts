@@ -5,7 +5,11 @@
 // with imageryDate for a dated source). Every kind of source the app shows
 // answers both rows; where there is no public address (a key, a signed URL,
 // one of the app's own schemes, a file on this computer) the row says why
-// instead of being left out (Jonathan, 2026-12-03).
+// instead of being left out (Jonathan, 2026-12-03). What a dialog SHOWS is
+// shownTileUrls: the tile service's row is left out when the source's own
+// address is already a tile address a map client reads (an XYZ, TMS or WMTS
+// template, a WMS GetMap with {bbox-epsg-3857}), where it would only repeat
+// the row above through a detour (Jonathan, 2026-12-04).
 import customSources from "./custom-sources.json"
 import { BUILTIN_TERRAIN_SOURCES } from "./terrain-sources"
 import { builtinBasemap } from "./basemap-sources"
@@ -176,6 +180,52 @@ function serviceDated(id: string, dateMs: number, root: string): { value: string
   if (id === "cat-nat-gtimelapse") return { value: null, note: "Google Earth Timelapse is drawn by the app's own scheme: the tile service does not serve it" }
   if (id === "bing") return { value: `${root}/raster-tiles/bing/{z}/{x}/{y}.png`, note: "Bing's current mosaic retiled by the service" }
   return { value: `${root}/raster-tiles/${encodeURIComponent(id)}/{z}/{x}/{y}.png${date}`, note: `Retiled by the service at imageryDate (/imagery-dates/${id} lists the dates at a place)` }
+}
+
+/** Placeholders a map client fills by itself (MapLibre, QGIS, Leaflet) or
+ *  that stand for the reader's own key. Any other one ({release}, {time}...)
+ *  needs something resolved first, which is what the tile service does. */
+const CLIENT_PLACEHOLDERS = /\{(z|x|-?y|s|r|ratio|quadkey|bbox-epsg-3857|API_KEY|key|PLANET_API_KEY)\}/g
+/** Types whose address is not tiles a map client draws, whatever it looks
+ *  like: a file to read by ranges, a record to resolve, heights in an
+ *  encoding MapLibre and QGIS have no decoder for. */
+const NOT_TILES = new Set(["cog", "cog-local", "vrt", "image", "image-local", "pmtiles", "tilejson", "stac", "mosaicjson", "lerc", "quantized-mesh", "wms-raw", "geojson", "cityjson", "style"])
+
+/** True when `own` (a row's address) is already a plain tile address: an
+ *  XYZ, TMS, quadkey or WMTS template in the Web Mercator grid, or a WMS
+ *  GetMap or ArcGIS export taking {bbox-epsg-3857}. `raw` and `type` are the
+ *  source's own: a template in another grid (epsg3395://, epsg4326://), a
+ *  COG, a VRT, a PMTiles archive, a WCS coverage, a cell-routed or computed
+ *  source and a template with a placeholder of its own are not. */
+export function isPlainTileAddress(own: string | null, raw: string = own ?? "", type: string = ""): boolean {
+  if (!own || !/^https?:\/\//.test(own)) return false
+  if (NOT_TILES.has(type)) return false
+  const scheme = schemeOf(raw.trim())
+  if (scheme && scheme !== "http" && scheme !== "https") return false
+  if (/\.(tiff?|vrt|pmtiles)(\?|$)/i.test(own)) return false
+  if (/[?&]service=wcs\b|[?&]request=getcoverage\b/i.test(own)) return false
+  if (/\{[^{}]*\}/.test(own.replace(CLIENT_PLACEHOLDERS, ""))) return false
+  return isTemplate(own) || /\{quadkey\}/.test(own) || /\{bbox-epsg-3857\}/.test(own)
+}
+
+/** The source's address and type behind a reference, as the app holds
+ *  them, for isPlainTileAddress. A dated source's are its tiles' own. */
+function rawOf(ref: TileUrlRef): { url: string; type: string } {
+  if (ref.kind === "dated") return { url: "", type: "" }
+  if (ref.kind === "basemap") { const b = builtinBasemap(ref.id); return { url: String(b?.url ?? ""), type: String(b?.type ?? "") } }
+  return { url: String(ref.source.url ?? ""), type: ref.source.type ?? "" }
+}
+
+/** The rows a dialog shows: the source's own tile URL, and the tile
+ *  service's only when the source is not already a plain tile address
+ *  (isPlainTileAddress). An IIIF map keeps the rule of its Allmaps
+ *  template, which is one. */
+export function shownTileUrls(ref: TileUrlRef, base: string = DEFAULT_TILE_SERVICE): TileUrlRow[] {
+  const rows = sourceTileUrls(ref, base)
+  const own = rows.find((r) => r.id === "own")
+  const { url, type } = rawOf(ref)
+  const plain = type === "iiif" ? isPlainTileAddress(own?.value ?? null) : isPlainTileAddress(own?.value ?? null, url || undefined, type)
+  return plain ? rows.filter((r) => r.id !== "service") : rows
 }
 
 /** The two rows: the source's own tile URL and the tile service's. */

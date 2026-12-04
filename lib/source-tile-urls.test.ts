@@ -2,7 +2,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import customSources from "./custom-sources.json"
-import { sourceTileUrls, ownTileUrl, type TileUrlRef, type SourceLike } from "./source-tile-urls"
+import { sourceTileUrls, shownTileUrls, isPlainTileAddress, ownTileUrl, type TileUrlRef, type SourceLike } from "./source-tile-urls"
 import { ALL_DATED_IMAGERY_SOURCES } from "./dated-imagery"
 import { BUILTIN_BASEMAP_SOURCES } from "./basemap-sources"
 import { BUILTIN_TERRAIN_SOURCES } from "./terrain-sources"
@@ -112,4 +112,49 @@ test("a domain-locked source: its address with the reason; not from the tile ser
   assert.match(r.own.note, /Domain-locked/)
   assert.equal(r.service.value, null)
   assert.match(r.service.note, /Domain-locked/)
+})
+
+// Jonathan, 2026-12-04: "The sources that are already url template (rather
+// than say COG), i would not show in (i) the Tile service url field, only the
+// Tile URL. WMS bbox-epsg-3857 i would keep for wms, also not show tile
+// service."
+test("shown rows: the tile service only when the source is not already a tile address", () => {
+  const shown = (ref: TileUrlRef) => shownTileUrls(ref, base).map((r) => r.id)
+  const raster = (source: SourceLike) => shown({ kind: "raster", source })
+  const terrain = (source: SourceLike) => shown({ kind: "terrain", source })
+  // Plain tile addresses: the Tile URL alone.
+  assert.deepEqual(raster({ id: "a", type: "tms", url: "https://x.org/{z}/{x}/{y}.png" }), ["own"])
+  assert.deepEqual(raster({ id: "a", type: "tms", scheme: "tms", url: "https://x.org/{z}/{x}/{y}.png" }), ["own"])
+  assert.deepEqual(raster({ id: "a", type: "tms", url: "https://x.org/{z}/{x}/{y}.png?key={API_KEY}" }), ["own"])
+  assert.deepEqual(raster({ id: "a", type: "wmts", url: "https://x.org/wmts?SERVICE=WMTS&REQUEST=GetTile&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}" }), ["own"])
+  const wms = { id: "a", type: "wms", url: "https://x.org/wms?SERVICE=WMS&REQUEST=GetMap&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256" }
+  assert.deepEqual(raster(wms), ["own"])
+  assert.match(shownTileUrls({ kind: "raster", source: wms }, base)[0].value!, /\{bbox-epsg-3857\}/)
+  assert.deepEqual(terrain({ id: "t", type: "terrarium", url: "https://x.org/{z}/{x}/{y}.png" }), ["own"])
+  assert.deepEqual(terrain(BUILTIN_TERRAIN_SOURCES.find((s) => s.id === "mapterhorn")!), ["own"])
+  assert.deepEqual(shown({ kind: "vector", source: { id: "v", type: "mvt", url: "https://a.org/{z}/{x}/{y}.pbf" } }), ["own"])
+  assert.deepEqual(shown({ kind: "basemap", id: "esri" }), ["own"])
+  assert.deepEqual(shown({ kind: "basemap", id: "bing" }), ["own"])
+  assert.deepEqual(shown({ kind: "dated", id: "hls", dateMs: Date.UTC(2021, 2, 4) }), ["own"])
+  assert.deepEqual(shown({ kind: "dated", id: "eox-s2", dateMs: Date.UTC(2021, 2, 4) }), ["own"])
+  assert.deepEqual(raster({ id: "i", type: "iiif", url: "https://annotations.allmaps.org/maps/abc" }), ["own"])
+  // Not a tile address a map client reads: both rows.
+  const both = ["own", "service"]
+  assert.deepEqual(raster({ id: "c", type: "cog", url: "https://a.org/ortho.tif" }), both)
+  assert.deepEqual(terrain({ id: "c", type: "cog", url: "https://a.org/dem.tif" }), both)
+  assert.deepEqual(terrain({ id: "c", type: "vrt", url: "vrt:///vsicurl/https://a.org/dem.vrt" }), both)
+  assert.deepEqual(terrain({ id: "g", type: "vrt", url: "gem15://dtm" }), both)
+  assert.deepEqual(terrain({ id: "d", type: "dem-diff", url: "diff://a/b" }), both)
+  assert.deepEqual(terrain({ id: "l", type: "lerc", url: "https://x.org/ImageServer/tile/{z}/{y}/{x}" }), both)
+  assert.deepEqual(terrain({ id: "w", type: "wms-raw", url: "https://x.org/ImageServer/exportImage?bbox={bbox-epsg-3857}&format=tiff" }), both)
+  assert.deepEqual(raster({ id: "p", type: "tms", url: "pmtiles://https://a.org/x.pmtiles" }), both)
+  assert.deepEqual(raster({ id: "e", type: "tms", url: "epsg3395://https://a.org/{z}/{x}/{y}.png" }), both)
+  assert.deepEqual(raster({ id: "j", type: "tilejson", url: "https://a.org/tiles.json" }), both)
+  assert.deepEqual(raster({ id: "l", type: "cog-local", url: "local://abc" }), both)
+  assert.deepEqual(shown({ kind: "dated", id: "wayback", dateMs: Date.UTC(2021, 2, 4) }), both) // {release} is resolved by the service
+  assert.deepEqual(shown({ kind: "dated", id: "ge-historical", dateMs: Date.UTC(2021, 2, 4) }), both)
+  assert.deepEqual(shown({ kind: "dated", id: "stac-oam", dateMs: Date.UTC(2021, 2, 4) }), both)
+  assert.equal(isPlainTileAddress(null), false)
+  assert.equal(isPlainTileAddress("https://x.org/{z}/{x}/{y}.png"), true)
+  assert.equal(isPlainTileAddress("https://x.org/{time}/{z}/{x}/{y}.png"), false)
 })
