@@ -1,6 +1,6 @@
 ---
 title: Snow, Avalanche and Weather
-description: "The day's avalanche danger of every European warning region (the BERA of the French massifs included) as a vector overlay, and snow cover, radar, cloud and ski touring rasters in the Library: what is open without a key, what needs one, and what was left out."
+description: "The day's avalanche danger of every European warning region (the BERA of the French massifs included) as a vector overlay, and snow depth, snow cover, radar, cloud and ski touring rasters in the Library: what is open without a key, what needs one, and what was left out."
 ---
 
 <OpenInApp href="/?appMode=terrain&zoom=7&lat=45.92&lng=6.87&vectorOverlayIds=eaws-avalanche-danger">Today's avalanche danger over the Alps</OpenInApp>
@@ -50,14 +50,27 @@ The day is the browser's. A view left open overnight keeps the day it loaded: re
 | Meteosat GeoColour (MTG) | The cloud cover now, true color by day | Europe, Africa, 1 km | 10 min | EUMETSAT, free with attribution |
 | NASA IMERG precipitation rate | Rain and snow rate, 30-minute average | World, 10 km | 30 min, about six hours behind | NASA GIBS, open |
 | DWD precipitation radar | Radar composite | Germany, 1 km | 5 min | DWD, CC BY 4.0 |
+| Rain radar now (RainViewer) | The national radars' mosaic, the latest frame: rain blue to red, snow in pale colors (see below) | About 90 countries, zoom 7 at most | 10 min | RainViewer, free with credit |
 | DWD ICON-EU snowfall | Forecast snowfall accumulated since the model run began | Europe, 7 km | Four runs a day | DWD, CC BY 4.0 |
 | DWD weather warnings | Warnings in force by municipality | Germany | Continuously | DWD, CC BY 4.0 |
 | MERRA-2 wind speed, air temperature | Monthly means | World, 50 km | Monthly | NASA GIBS, open |
+| Snow depth, ECCC GDPS | Snow depth on the ground, the global model's forecast for the current hour. 1 cm (dark blue) to 95 cm and over (dark red), nothing under 1 cm | World, 15 km | Hourly steps, four runs a day | Environment and Climate Change Canada, free with attribution |
+| Snow depth, ECCC HRDPS | The same from the high-resolution model, same legend | Canada, northern US, 2.5 km | Hourly steps | ECCC |
+| Snow depth analysis, ECCC CaLDAS | Analysed (model blended with stations and satellites), same legend | Canada, northern US, 2.5 km | Several a day | ECCC |
+| Snow depth, NOAA SNODAS | Daily analysis; legend in inches (0.4, 2, 3.9, 9.8, 20, 39, 59, 98 and up; 1 in = 2.54 cm) | Contiguous US, southern Canada, 1 km | Daily | NOAA NOHRSC, public domain |
+| Snow water equivalent, NOAA SNODAS | The water the snowpack holds, in inches | Contiguous US, southern Canada, 1 km | Daily | NOAA NOHRSC, public domain |
+| Snow mass, NASA SMAP L4 | Snow water equivalent in kg/m² (= mm of water); land without snow opaque gray | World, 9 km | Daily, 3 to 4 days behind | NASA GIBS, open |
+| Snow water equivalent, SYKE | Classes 5, 20, 40, 80, 130, 180, 230 mm of water; **the forecast's last day** (about six days ahead), the service's default | Finland | Daily | SYKE, CC BY 4.0 |
 | swisstopo slope classes over 30° | 30-35, 35-40, 40-45, over 45 degrees | Switzerland, 10 m | Fixed | swisstopo OGD |
 | swisstopo ski touring routes | The routes of the ski tour maps (with the SAC) | Switzerland | With the map editions | swisstopo OGD |
 | swisstopo snowshoe routes | The routes of the winter maps | Switzerland | With the map editions | swisstopo OGD |
 | BAFU wildlife quiet zones | Where winter sports are forbidden or kept to routes | Switzerland | With the map editions | BAFU OGD |
 | BAFU SilvaProtect avalanches | Modelled release areas and runouts (a model, not a hazard map) | Switzerland | Fixed | BAFU OGD |
+| NVE steepness and runout | Slopes steep enough to release (from about 27 degrees, in classes) and the zones a slide can reach (short, medium, long) | Norway, Svalbard, to zoom 16 | Fixed (2024) | NVE, NLOD |
+
+**Rain radar now (RainViewer).** RainViewer gathers the national weather radars into one mosaic and lists its frames (the last two hours, ten minutes apart) in a file renewed every 10 minutes; each frame has its own tile address. The entry's address, `rainviewer://{z}/{x}/{y}`, is the app's: it reads that list when the overlay's tiles are asked for, keeps it five minutes, and draws the latest frame. Tiles already on screen keep their frame: switch the overlay off and on to renew them (neighbouring tiles can be a frame apart after a pan). RainViewer serves zoom 7 at most, and the map enlarges those tiles beyond. One color scheme is left on its free service (Universal Blue). Free for personal, educational and non-commercial use, with credit to RainViewer; no key. Not in the QGIS plugin, which cannot follow the frame list. Frame by frame (a slider over the two hours) is not done yet.
+
+**Snow depth as tiles: what exists.** Checked 2026-12-04. Keyless and served as tiles or WMS: Canada's GeoMet (a worldwide model at 15 km, Canada and the northern US at 2.5 km, forecast and analysis), NOAA's SNODAS (US, 1 km, daily) and NASA's SMAP snow mass (world, 9 km, a few days behind), all in the table above. **Nothing at slope scale over the Alps or the Pyrenees**: no European service publishes snow depth as open tiles. SLF's and Météo-France's snow depth maps are shown on their own sites only; GeoSphere Austria's SNOWGRID and Norway's seNorge are data APIs (values at points or grid extracts, no tiles); Copernicus (ERA5-Land snow depth, the Sentinel-based snow products) and C-SNOW are files behind an account or for download; DWD, swisstopo, FMI, EUMETSAT and ECMWF's public WMS have no snow depth layer. Over Europe the GDPS layer (15 km) and SMAP (9 km) are the open answer, and the MODIS snow extent says where snow lies.
 
 **Avalanche terrain elsewhere.** The app's own **Slope** mode colors any terrain source by angle, everywhere (set its classes at 30, 35, 40, 45 degrees). France's ready-made slope map, IGN's *Carte des pentes* of the mountain areas, is in the Library under Pre-rendered relief.
 
@@ -69,23 +82,31 @@ Not added: the app holds keys for Mapbox, MapTiler, Cesium ion, HERE and Planet 
 
 | Service | What it would give | Why not |
 | --- | --- | --- |
-| Météo-France public API (`portail-api.meteofrance.fr`) | The BERA per massif as PDF and XML, the massif list, AROME and ARPEGE forecasts as WMS and WCS | Every endpoint answers 401 without a key (free account, token to renew). The old keyless files of `donneespubliques.meteofrance.fr` are gone |
+| Météo-France public API (`portail-api.meteofrance.fr`) | The day's BERA per massif as PDF and XML, the massif list, AROME and ARPEGE forecasts as WMS and WCS, the 5-minute radar mosaic, the live vigilance map | Every endpoint answers 401 without a key (free account, token to renew). See Météo-France below |
 | OpenWeatherMap tiles | Precipitation, clouds, wind, temperature | 401 without a key; its keyless proxy is gone |
 | Copernicus snow products (HR-S&I: fractional snow cover from Sentinel-2, 20 m) | Snow cover at slope scale | Behind an account (WEkEO, Copernicus Data Space); the public WMS did not answer |
+
+### Météo-France: open, and with or without a key
+
+Météo-France's data has been open since 1 January 2024 (Licence Ouverte 2.0, Etalab). Open does not mean keyless (checked 2026-12-04):
+
+- **Open and keyless** (meteo.data.gouv.fr, files on object storage, CORS-open): the AROME and ARPEGE forecast models as **GRIB2 files only** (kept 14 days; no keyless WMS or WMTS, so nothing the map can draw directly), station climatology, the snow station network and the snowpack model per massif (daily CSV files), the vigilance archive, the Coméphore radar reanalysis.
+- **Open but keyed** (a free account on `portail-api.meteofrance.fr`, then an API key or an hourly token): the day's BERA per massif (XML and PDF), the AROME and ARPEGE WMS and WCS, the 5-minute radar mosaic, the live vigilance map.
+- **The BERA without a key, a day late**: each massif's bulletin, XML and PDF, is copied to `meteofrance.s3.sbg.io.cloud.ovh.net/data/BULLETIN/BRA/{yyyy}/{mm}/{dd}/` after the day it is for has ended (the bulletin issued on 2 December for the 3rd was there on the 3rd at 16:00): an archive, not the day's bulletin. The day's danger number per massif stays keyless through the EAWS feed of the overlay above, which reads Météo-France's own bulletin.
+- **What an optional Météo-France key would add** (not built): the day's full BERA in a massif's card (text, the rose of aspects, snow depth by elevation, the PDF), AROME and ARPEGE as overlays (snow, wind, freezing level, 1.3 km) and the 5-minute radar. It would need a new key in the app's API key settings; a key of the portal's "API Key" type avoids the hourly token.
 
 ## Looked at and left out
 
 | Source | Why |
 | --- | --- |
-| RainViewer radar | Keyless and CORS-open, but every frame has its own address, listed in a JSON file renewed every 10 minutes: no fixed tile address to put in the Library |
 | SLF snow depth and new snow maps (Switzerland) | Shown on whiterisk.ch and in the SLF app, not served as tiles or WMS (`ch.slf.*` is not on the federal WMTS) |
 | Météo-France massif polygons and BERA archive on data.gouv.fr | The archive is past bulletins; the day's danger per massif is in the EAWS feed above, with EAWS's own polygons |
 | data.gouv.fr avalanche zonings (PPRN, department files) and the CLPA | Files per department on data.gouv.fr; the Géoplateforme's WMTS lists no avalanche layer |
 | Open-Meteo | Keyless JSON forecasts at a point (snow depth, freezing level, wind), CORS-open: fit for a weather card on a clicked point, which the app does not have yet. Not a map layer |
 | EUMETSAT H SAF precipitation (`msg_fes:h60b`) | Answers, but duplicates IMERG and the radar at a coarser grain |
-| NVE steepness and snow maps (Norway) | The WMS address tried answered 404 |
+| NVE seNorge snow maps (Norway) | Snow depth as grid values at points (`gts.nve.no`), no keyless WMS found. NVE's steepness and runout map is in the table above |
 | ExoLabs, Sentinel-2 snow maps (Theia) | Commercial, or behind an account |
 
 ## In QGIS
 
-The plugin's Raster library lists the same rasters under the same title. The avalanche danger overlay is not offered there: the plugin does not join the day's ratings to the regions.
+The plugin's Raster library lists the same rasters under the same title (0.12.15 adds the snow depth, snow water equivalent and NVE entries). Two are not offered there: the avalanche danger overlay (the plugin does not join the day's ratings to the regions) and RainViewer's radar (its frames have no fixed address).

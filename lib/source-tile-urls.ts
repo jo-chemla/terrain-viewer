@@ -60,6 +60,7 @@ const APP_SCHEMES: Record<string, string> = {
   gtimelapse: "Google Earth Timelapse frames decoded by the app (gtimelapse://): no tile URL",
   planet: "Planet's tiles through the app's key (planet://)",
   ion: "Cesium ion, signed per session with your ion token: no public tile URL",
+  rainviewer: "RainViewer's latest radar frame, read by the app from its frame list every few minutes (rainviewer://): each frame has its own address, no fixed tile URL",
 }
 
 const schemeOf = (url: string) => /^([a-z][a-z0-9+.-]*):\/\//i.exec(url)?.[1].toLowerCase() ?? null
