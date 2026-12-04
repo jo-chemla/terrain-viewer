@@ -1,6 +1,6 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
-import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogPickRequestAtom, catalogTick, type CatalogItem } from "@/lib/timeline-catalogs"
+import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, type CatalogItem } from "@/lib/timeline-catalogs"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { TickCard } from "./tick-card"
 import { PlanetTileCounter } from "./planet-tile-counter"
@@ -759,20 +759,27 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   })), [catalogsToLoad, catalogTicks])
   // The Sources Coverage search results list the items with their extents.
   useEffect(() => { setCatalogItems(catalogItems) }, [catalogItems, setCatalogItems])
+  // A catalog's undated maps (Map Warper, Wikimaps) have no tick but are
+  // kept by its load (catalogUndatedItems, read again when its ticks land):
+  // listed after the dated items, there and by a click on the map.
+  const setCatalogUndated = useSetAtom(catalogUndatedAtom)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const catalogUndated = useMemo(() => catalogsToLoad.flatMap((id) => catalogUndatedItems(id)), [catalogsToLoad, catalogTicks])
+  useEffect(() => { setCatalogUndated(catalogUndated) }, [catalogUndated, setCatalogUndated])
   useEffect(() => {
     if (!footprintsOn) { setFootprints(null); return }
     // The properties the map's hover box and click list read (CoverageOverlayLayer).
-    // A catalog's undated maps (Map Warper, Wikimaps) have no tick but keep
-    // their footprint: listed by a click, where the Dated filter decides.
-    const undated: (Omit<CatalogItem, "dateMs"> & { dateMs?: undefined })[] = catalogsToLoad.flatMap((id) => catalogUndatedItems(id))
+    // The undated maps keep their footprint: listed by a click, where the
+    // Dated filter decides.
+    const undated: (Omit<CatalogItem, "dateMs"> & { dateMs?: undefined })[] = catalogUndated
     const features = [...catalogItems, ...undated].map((it) => {
       const b = it.bounds
       const detail = [SOURCE_CONFIG[it.source]?.label ?? it.source, it.dateMs == null ? "undated" : it.meta?.date, it.meta?.gsd ? `${it.meta.gsd < 1 ? `${Math.round(it.meta.gsd * 100)} cm` : `${+it.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · ")
       return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, thumb: it.meta?.thumb ?? "", preview: it.meta?.preview ?? "", ...(it.dateMs == null ? { undated: true } : { dateMs: it.dateMs }), approximate: !!it.meta?.approximate, catalogLabel: SOURCE_CONFIG[it.source]?.label ?? it.source, b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: { type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } }
     })
     setFootprints({ type: "FeatureCollection", features })
-  }, [footprintsOn, catalogItems, catalogsToLoad, setFootprints])
-  useEffect(() => () => { setFootprints(null); setCatalogItems([]) }, [setFootprints, setCatalogItems])
+  }, [footprintsOn, catalogItems, catalogUndated, setFootprints])
+  useEffect(() => () => { setFootprints(null); setCatalogItems([]); setCatalogUndated([]) }, [setFootprints, setCatalogItems, setCatalogUndated])
   // Every catalog tick ever loaded this session, by its basemap id: a view
   // keeps its item (its tick stays on the axis, the arrows still find it)
   // after the catalogs' answer for a new view no longer lists it.

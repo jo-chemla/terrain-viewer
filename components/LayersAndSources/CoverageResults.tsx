@@ -211,7 +211,7 @@ function ResultCard({ h, onPreview, onZoom, onUse }: ItemProps) {
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-md border text-sm transition-colors hover:border-foreground/40">
       {h.thumb
-        ? <ThumbPreview thumb={h.thumb} preview={h.preview} title={h.label} detail={h.detail} url={h.url} className="block aspect-[4/3] w-full rounded-none border-0 border-b" imgClassName="object-cover" onOpen={(el) => onPreview(h, el)} fallback={placeholder} />
+        ? <ThumbPreview thumb={h.thumb} preview={h.preview} title={h.label} detail={h.detail} url={h.url} className="aspect-[4/3] w-full rounded-none border-0 border-b" onOpen={(el) => onPreview(h, el)} fallback={placeholder} />
         : placeholder}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 p-1.5">
         <Title h={h} className="line-clamp-2 break-words text-xs leading-snug" />

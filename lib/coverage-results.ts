@@ -39,7 +39,7 @@ export const COVERAGE_SORTS: Record<CoverageSort, string> = {
 }
 
 /** The catalogs and indexes of scanned old maps: a list made mostly of
- *  them opens large, as a grid, oldest first. */
+ *  them opens oldest first. */
 export const OLD_MAP_GROUPS = new Set(["allmaps", ...["cat-allmaps", "cat-rumsey", "cat-mapwarper", "cat-slub", "cat-wikimaps", "cat-usgs-topo", "cat-corona"].map((c) => `catalog:${c}`)])
 const TERRAIN_GROUPS = new Set(["mapterhorn", "library", "yourTerrain", "opentopo", "sources3d"])
 export const isOldMapHit = (h: CoverageHit): boolean => OLD_MAP_GROUPS.has(h.group.key)
@@ -61,21 +61,23 @@ export const brokenThumbs = new Set<string>()
 /** Whether a hit has a picture to show: a thumbnail that has not failed. */
 export const hasPicture = (h: CoverageHit): boolean => !!h.thumb && !brokenThumbs.has(h.thumb)
 /** Whether a list is mostly pictures (more than half of its hits have one):
- *  what a grid of thumbnail cards needs to be worth opening. */
-export function coverageMostlyPictured(hits: CoverageHit[]): boolean {
-  return hits.length > 0 && hits.filter(hasPicture).length > hits.length / 2
+ *  what a grid of thumbnail cards needs to be worth opening. `pending`
+ *  names the hits whose picture is still on its way (the ELI layers' tiles,
+ *  found after the click): counted as pictured until it lands or fails. */
+export function coverageMostlyPictured(hits: CoverageHit[], pending?: (h: CoverageHit) => boolean): boolean {
+  return hits.length > 0 && hits.filter((h) => hasPicture(h) || (!h.thumb && !!pending?.(h))).length > hits.length / 2
 }
 
-/** The modal's layout and order for a list: the user's pick this session,
- *  else old maps large, as a grid, oldest first (undated last), terrain
- *  sources finest first, else the stored defaults. The grid and the large
- *  window are for pictures: a list where most hits have none (`pictured`
- *  false) opens as rows, whatever it holds, in the stored size (compact
- *  unless enlarged before). */
-export function coverageResultsDefaults(kind: CoverageResultsKind, session: { view?: "grid" | "list"; sort?: CoverageSort; large?: boolean }, stored: { view: "grid" | "list"; sort: CoverageSort; large: boolean }, pictured = true): { view: "grid" | "list"; sort: CoverageSort; large: boolean } {
+/** The modal's layout and order for a list. Layout: the user's pick this
+ *  session (the list / grid switch, Enlarge), else by the pictures alone,
+ *  whatever the list holds: most hits have one (`pictured`), the large
+ *  window AND the grid of cards, together; otherwise the compact dialog, as
+ *  rows. Order: the pick this session, else old maps oldest first (undated
+ *  last), terrain sources finest first, else the stored order. */
+export function coverageResultsDefaults(kind: CoverageResultsKind, session: { view?: "grid" | "list"; sort?: CoverageSort; large?: boolean }, stored: { sort: CoverageSort }, pictured = true): { view: "grid" | "list"; sort: CoverageSort; large: boolean } {
   return {
-    view: session.view ?? (!pictured ? "list" : kind === "oldMaps" ? "grid" : stored.view),
-    large: session.large ?? (kind === "oldMaps" && pictured ? true : stored.large),
+    view: session.view ?? (pictured ? "grid" : "list"),
+    large: session.large ?? pictured,
     sort: session.sort ?? (kind === "oldMaps" ? "date-asc" : kind === "terrain" ? "gsd" : stored.sort),
   }
 }

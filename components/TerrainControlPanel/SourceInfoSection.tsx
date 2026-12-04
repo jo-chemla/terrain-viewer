@@ -38,7 +38,7 @@ import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { customBasemapSourcesAtom, customTerrainSourcesAtom, type CustomTerrainSource, type CustomBasemapSource } from "@/lib/settings-atoms"
-import { catalogItemsAtom, catalogPickRequestAtom, catalogTick, catalogBasemap, HISTORICAL_TREE_ROOTS, searchCatalogs, COVERAGE_ONLY_ENTRIES, timelineCatalogsAtom, type CatalogItem, type CatalogSearchResult } from "@/lib/timeline-catalogs"
+import { catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, catalogBasemap, HISTORICAL_TREE_ROOTS, searchCatalogs, COVERAGE_ONLY_ENTRIES, timelineCatalogsAtom, type CatalogItem, type CatalogSearchResult, type UndatedCatalogItem } from "@/lib/timeline-catalogs"
 import { Input } from "@/components/ui/input"
 import { Search, X, Loader2 } from "lucide-react"
 import { compareWithMapterhorn, formatRes } from "@/lib/mapterhorn-compare"
@@ -729,6 +729,7 @@ const CatalogTextSearch: React.FC<{ state: AppState; result: TextSearchResult | 
 const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; state: AppState }> = ({ mapRef, state }) => {
   const inView = useAtomValue(coverageInViewAtom)
   const catalogItems = useAtomValue(catalogItemsAtom)
+  const catalogUndated = useAtomValue(catalogUndatedAtom)
   const requestUse = useSetAtom(coverageUseRequestAtom)
   const requestPick = useSetAtom(catalogPickRequestAtom)
   const [centreOnly, setCentreOnly] = useState(false)
@@ -736,22 +737,27 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
   // A text search's hits, shown instead of the view's rows until cleared.
   const [search, setSearch] = useState<TextSearchResult | null>(null)
   const fit = (b: [number, number, number, number]) => mapRef.current?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 })
-  // The catalog items' overlap with the view, from their extents.
+  // The catalog items' overlap with the view, from their extents: the dated
+  // ones, best match first, then the undated maps (Map Warper, Wikimaps),
+  // which have no tick, in the same order among themselves.
   const catalogRows = useMemo(() => {
     const m = mapRef.current?.getMap()
-    if (!m || !catalogItems.length) return []
+    if (!m || (!catalogItems.length && !catalogUndated.length)) return []
     const b = m.getBounds(), c = m.getCenter()
     const view: [number, number, number, number] = [Math.max(-180, b.getWest()), Math.max(-85, b.getSouth()), Math.min(180, b.getEast()), Math.min(85, b.getNorth())]
-    const rows: { item: CatalogItem; stats: OverlapStats; gsdM: number }[] = []
-    for (const item of catalogItems) {
-      const [w, s, e, n] = item.bounds
-      const stats = overlapStats({ type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }, view, [c.lng, c.lat])
-      if (!stats || stats.cover <= 0) continue
-      rows.push({ item, stats, gsdM: item.meta?.gsd ?? Infinity })
+    const rowsOf = (items: (CatalogItem | UndatedCatalogItem)[]) => {
+      const rows: { item: CatalogItem | UndatedCatalogItem; stats: OverlapStats; gsdM: number }[] = []
+      for (const item of items) {
+        const [w, s, e, n] = item.bounds
+        const stats = overlapStats({ type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }, view, [c.lng, c.lat])
+        if (!stats || stats.cover <= 0) continue
+        rows.push({ item, stats, gsdM: item.meta?.gsd ?? Infinity })
+      }
+      return rows.sort(byOverlap)
     }
-    return rows.sort(byOverlap)
+    return [...rowsOf(catalogItems), ...rowsOf(catalogUndated)]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalogItems, state.lat, state.lng, state.zoom, mapRef])
+  }, [catalogItems, catalogUndated, state.lat, state.lng, state.zoom, mapRef])
   type Row = { key: string; label: string; detail: string; url?: string; tileUrl?: string; thumb?: string; stats?: OverlapStats; bounds?: [number, number, number, number]; use?: () => void; useLabel?: string; needsKey?: boolean
     /** Split views: put it on one view from a grid (the row's Use otherwise). */
     useOn?: (side: ViewId) => void; isOn?: (side: ViewId) => boolean }
@@ -790,6 +796,19 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
   for (const { item, stats } of (search ? [] : catalogRows)) {
     if (centreOnly && !stats.atCentre) continue
     const cfg = SOURCE_CONFIG[item.source]
+    if (!("dateMs" in item)) {
+      // An undated map: no tick for the timeline to pick, so it goes on the
+      // view as the text search's undated hits do (an overlay that joins
+      // your sources, or the view's transient basemap).
+      const overlay = picksKeep ? `catalog-overlay:${item.ref}` : `catalog-basemap:${item.ref}`
+      push({ key: `cat:${item.source}`, label: cfg?.label ?? item.source, color: cfg?.color ?? "#888" }, {
+        key: item.ref, label: item.label, detail: "undated", url: item.meta?.url, tileUrl: catalogRowTileUrl(item.ref), thumb: item.meta?.thumb, stats, bounds: item.bounds,
+        use: () => requestUse({ overlay, nonce: Date.now() }), useLabel: picksKeep ? "Add as an overlay on the basemap" : "Use as the view's basemap",
+        useOn: (side) => requestUse({ overlay, nonce: Date.now(), side }),
+        isOn: (side) => (picksKeep ? overlaysOn(side).includes(item.ref) : basemapOn(side) === item.ref),
+      })
+      continue
+    }
     push({ key: `cat:${item.source}`, label: cfg?.label ?? item.source, color: cfg?.color ?? "#888" }, {
       key: item.ref, label: item.label, detail: [item.meta?.date, item.meta?.gsd ? `${item.meta.gsd < 1 ? `${Math.round(item.meta.gsd * 100)} cm` : `${+item.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · "),
       url: item.meta?.url, tileUrl: catalogRowTileUrl(item.ref), thumb: item.meta?.thumb, stats, use: () => requestPick({ ref: item.ref, nonce: Date.now() }), useLabel: picksKeep ? "Add as an overlay on the view" : "Put on the view as its basemap",
