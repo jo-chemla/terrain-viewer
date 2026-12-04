@@ -28,9 +28,15 @@ export interface PreviewAction { label: string; onClick: () => void; disabled?: 
  * that fails to load hides the thumbnail (or shows `fallback` in its place)
  * and is remembered for the session (brokenThumbs): not asked again, and
  * the coverage list counts the item as having no picture.
+ *
+ * The button is the frame (the caller sizes it: a square, a 4:3 card top)
+ * and the picture is pinned to its four sides, so its box is the frame's
+ * whatever the browser makes of a percentage height in a button or in a box
+ * sized by aspect-ratio. `fit` says how the picture fills it, never
+ * distorted: "cover" (cropped, the default) or "contain" (whole, letterboxed).
  */
-export function ThumbPreview({ thumb, preview, title, detail, url, className, imgClassName, onOpen, fallback }: PreviewItem & {
-  className?: string; imgClassName?: string; onOpen?: (opener: HTMLElement) => void; fallback?: React.ReactNode
+export function ThumbPreview({ thumb, preview, title, detail, url, className, fit = "cover", onOpen, fallback }: PreviewItem & {
+  className?: string; fit?: "cover" | "contain"; onOpen?: (opener: HTMLElement) => void; fallback?: React.ReactNode
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const failed = failedSrc === thumb || brokenThumbs.has(thumb)
@@ -46,11 +52,14 @@ export function ThumbPreview({ thumb, preview, title, detail, url, className, im
           ref={opener}
           type="button"
           aria-label={`Preview ${title} (enlarge)`}
-          className={cn("shrink-0 cursor-zoom-in overflow-hidden rounded border bg-muted p-0", className)}
+          className={cn("relative block shrink-0 cursor-zoom-in overflow-hidden rounded border bg-muted p-0", className)}
           onClick={(e) => { e.stopPropagation(); if (onOpen) onOpen(e.currentTarget); else setOpen(true) }}
         >
           {/* Lazy: only the rows scrolled into the list fetch their picture. */}
-          <img src={thumb} alt="" loading="lazy" decoding="async" className={cn("h-full w-full object-contain", imgClassName)} onError={() => { brokenThumbs.add(thumb); setFailedSrc(thumb) }} />
+          <img src={thumb} alt="" loading="lazy" decoding="async" data-fit={fit}
+            // max-w-none: the page's base style caps an img at 100% and lets its height follow.
+            className={cn("absolute inset-0 block h-full w-full max-w-none", fit === "cover" ? "object-cover object-center" : "object-contain")}
+            onError={() => { brokenThumbs.add(thumb); setFailedSrc(thumb) }} />
         </button>
       </Tip>
       {!onOpen && open && <ImagePreviewDialog items={[{ thumb, preview, title, detail, url }]} index={0} onIndexChange={() => {}} onClose={() => setOpen(false)} returnFocus={opener.current} />}

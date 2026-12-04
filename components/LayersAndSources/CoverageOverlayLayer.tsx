@@ -129,15 +129,14 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   // the ELI thumbnails land in the same list.
   const [clickKey, setClickKey] = useState(0)
   const clickSeq = useRef(0)
-  // A list made mostly of old maps opens large, as a grid, oldest first,
-  // when most of its items have a picture (rows otherwise); of terrain
-  // sources, finest first (unless picked otherwise this session). Decided
-  // once per click: pictures landing late (the ELI layers') do not switch
-  // the layout under the reader.
+  // A list where most items have a picture opens large AND as a grid of
+  // cards, whatever it holds; otherwise compact, as rows. Old maps open
+  // oldest first, terrain sources finest first (all unless picked otherwise
+  // this session). Decided at the click, the ELI layers counted as pictured
+  // while their tile's address is looked up, and once more when it is known.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const resultsKind = useMemo(() => coverageResultsKind(clicked ?? []), [clickKey])
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const mostlyPictured = useMemo(() => coverageMostlyPictured(clicked ?? []), [clickKey])
+  const [mostlyPictured, setMostlyPictured] = useState(false)
   const layout = useCoverageResultsLayout(resultsKind, mostlyPictured)
   const { large, setLarge } = layout
   const [shownCount, setShownCount] = useState(0)
@@ -322,6 +321,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
       const key = ++clickSeq.current
       setClicked(hits)
       setClickKey(key)
+      setMostlyPictured(coverageMostlyPictured(hits, (h) => eliIdOf.has(h) && !h.needsKey))
       // ELI has no pictures: the layer's own tile under the click stands in
       // (lib/eli-thumb.ts), its template read from the index's detail shard.
       const eli = hits.filter((h) => eliIdOf.has(h))
@@ -329,8 +329,10 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
         eliThumbsAt([...new Set(eli.map((h) => eliIdOf.get(h)!))], e.lngLat.lng, e.lngLat.lat, m.getZoom()).then((thumbs) => {
           let n = 0
           for (const h of eli) { const t = thumbs.get(eliIdOf.get(h)!); if (t) { h.thumb = t; n++ } }
-          if (n && clickSeq.current === key) setClicked((prev) => (prev ? [...prev] : prev))
-        }).catch(() => {})
+          if (clickSeq.current !== key) return
+          if (n) setClicked((prev) => (prev ? [...prev] : prev))
+          setMostlyPictured(coverageMostlyPictured(hits))
+        }).catch(() => { if (clickSeq.current === key) setMostlyPictured(coverageMostlyPictured(hits)) })
       }
     }
     m.on("mousemove", onMove)

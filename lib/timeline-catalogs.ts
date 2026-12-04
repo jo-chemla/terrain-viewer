@@ -63,6 +63,9 @@ const undatedInView = new Map<string, UndatedCatalogItem[]>()
 /** The undated maps the last load of this catalog found for the view (Map
  *  Warper, Wikimaps Warper); read when its ticks land. */
 export const catalogUndatedItems = (catalog: string): UndatedCatalogItem[] => undatedInView.get(catalog) ?? []
+/** The same, of every checked catalog, for the Sources Coverage search
+ *  results (published by the panel beside catalogItemsAtom). */
+export const catalogUndatedAtom = atom<UndatedCatalogItem[]>([])
 /** "Put this catalog item on the view" from the map's footprint click or
  *  the search results: the timeline panel owns the ticks and applies it. */
 export const catalogPickRequestAtom = atom<{ ref: string; nonce: number; side?: ViewId } | null>(null)

@@ -66,20 +66,20 @@ test("Map Warper preview: the unwarped image (its pixels), the warped WMS withou
     "https://t/thumb/a/ab/B.tif/lossy-page1-1280px-B.tif.jpg")
 })
 
-test("defaults: old maps large, grid, oldest first; terrain finest first; a pick this session wins", () => {
+test("defaults: old maps oldest first; terrain finest first; a pick this session wins", () => {
   const old = (key: string): CoverageHit => ({ label: key, detail: "", gsdM: 1, group: { key, label: key } })
   assert.equal(coverageResultsKind([old("allmaps"), old("catalog:cat-mapwarper"), old("qms")]), "oldMaps")
   assert.equal(coverageResultsKind([old("allmaps"), old("qms")]), "other")
   assert.equal(coverageResultsKind([old("mapterhorn"), { ...old("eli"), useAs: "terrain" }, old("qms")]), "terrain")
   assert.equal(coverageResultsKind([]), "other")
-  const stored = { view: "list" as const, sort: "match" as const, large: false }
+  const stored = { sort: "match" as const }
   assert.deepEqual(coverageResultsDefaults("oldMaps", {}, stored), { view: "grid", large: true, sort: "date-asc" })
-  assert.deepEqual(coverageResultsDefaults("terrain", {}, stored), { view: "list", large: false, sort: "gsd" })
-  assert.deepEqual(coverageResultsDefaults("other", {}, stored), stored)
+  assert.deepEqual(coverageResultsDefaults("terrain", {}, stored, false), { view: "list", large: false, sort: "gsd" })
+  assert.deepEqual(coverageResultsDefaults("other", {}, stored, false), { view: "list", large: false, sort: "match" })
   assert.deepEqual(coverageResultsDefaults("oldMaps", { view: "list", large: false, sort: "name" }, stored), { view: "list", large: false, sort: "name" })
 })
 
-test("defaults: the grid and the large window only when most items have a picture", () => {
+test("defaults: mostly pictures opens large AND as cards, whatever the list holds; otherwise compact rows", () => {
   const map = (thumb?: string): CoverageHit => ({ label: "m", detail: "", gsdM: 1, thumb, group: { key: "allmaps", label: "Allmaps" } })
   assert.equal(coverageMostlyPictured([map("a.jpg"), map("b.jpg"), map()]), true)
   assert.equal(coverageMostlyPictured([map("a.jpg"), map()]), false) // half is not most
@@ -90,16 +90,23 @@ test("defaults: the grid and the large window only when most items have a pictur
   assert.equal(hasPicture(map("gone.jpg")), false)
   assert.equal(coverageMostlyPictured([map("gone.jpg"), map("gone.jpg"), map("a.jpg")]), false)
   assert.equal(filterCoverage([map("gone.jpg"), map("a.jpg")], { ...NO_COVERAGE_FILTER, withPicture: true }).length, 1)
+  // A picture still on its way (an ELI layer's tile) counts until it is known; a broken one does not.
+  const eli = [map(), map(), map()]
+  assert.equal(coverageMostlyPictured(eli), false)
+  assert.equal(coverageMostlyPictured(eli, () => true), true)
+  assert.equal(coverageMostlyPictured([map("gone.jpg"), map("gone.jpg"), map()], () => true), false)
   brokenThumbs.clear()
-  const stored = { view: "list" as const, sort: "match" as const, large: false }
-  // Old maps without pictures: the classic condensed rows, still oldest first.
-  assert.deepEqual(coverageResultsDefaults("oldMaps", {}, stored, false), { view: "list", large: false, sort: "date-asc" })
-  assert.deepEqual(coverageResultsDefaults("oldMaps", {}, stored, true), { view: "grid", large: true, sort: "date-asc" })
-  // No pictures: rows even when a grid was the stored pick; the stored size kept.
-  assert.deepEqual(coverageResultsDefaults("other", {}, { view: "grid", sort: "match", large: true }, false), { view: "list", large: true, sort: "match" })
-  assert.deepEqual(coverageResultsDefaults("terrain", {}, { view: "grid", sort: "match", large: false }, false), { view: "list", large: false, sort: "gsd" })
-  // A pick this session still wins.
+  const stored = { sort: "match" as const }
+  // The size and the layout go together, by the pictures alone: old maps, ELI orthophotos (other), terrain.
+  for (const kind of ["oldMaps", "other", "terrain"] as const) {
+    const sort = kind === "oldMaps" ? "date-asc" : kind === "terrain" ? "gsd" : "match"
+    assert.deepEqual(coverageResultsDefaults(kind, {}, stored, true), { view: "grid", large: true, sort })
+    assert.deepEqual(coverageResultsDefaults(kind, {}, stored, false), { view: "list", large: false, sort })
+  }
+  // A pick this session (the list / grid switch, Enlarge) wins, each on its own.
   assert.deepEqual(coverageResultsDefaults("oldMaps", { view: "grid", large: true }, stored, false), { view: "grid", large: true, sort: "date-asc" })
+  assert.deepEqual(coverageResultsDefaults("other", { view: "list" }, stored, true), { view: "list", large: true, sort: "match" })
+  assert.deepEqual(coverageResultsDefaults("other", { large: false }, stored, true), { view: "grid", large: false, sort: "match" })
 })
 
 test("Map Warper: the view's own box with intersect, sized by the API; undated maps kept apart from the ticks", () => {

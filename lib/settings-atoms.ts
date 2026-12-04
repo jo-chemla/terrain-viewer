@@ -454,15 +454,13 @@ export const bookmarksFoldsOpenAtom = atomWithStorage<BookmarksFoldsOpen>("bookm
 // narrow always-on panel vs. a wide overlay), so one's preferred density
 // shouldn't drag the other's along with it.
 export const bookmarksGalleryViewModeAtom = atomWithStorage<"grid" | "list">("bookmarksGalleryViewMode", "grid")
-/** The map's "Coverage under the cursor" modal: rows or thumbnail cards, its
- *  order (lib/coverage-results.ts) and whether it opens large. */
-export const coverageResultsViewAtom = atomWithStorage<"grid" | "list">("coverageResultsView", "list")
+/** The map's "Coverage under the cursor" modal: its order
+ *  (lib/coverage-results.ts). Its size and its layout (rows or cards) are
+ *  not stored: each list opens by its pictures. */
 export const coverageResultsSortAtom = atomWithStorage<import("./coverage-results").CoverageSort>("coverageResultsSort", "match")
-export const coverageResultsLargeAtom = atomWithStorage<boolean>("coverageResultsLarge", false)
 /** What the user picked in the coverage modal THIS session (not stored):
- *  it wins over the defaults a list of old maps or of terrain sources gets
- *  (lib/coverage-results.ts, coverageResultsKind); the stored atoms above
- *  are the defaults for the other lists. */
+ *  it wins over the defaults a list gets from its pictures and its kind
+ *  (lib/coverage-results.ts, coverageResultsDefaults). */
 export const coverageResultsSessionAtom = atom<{ view?: "grid" | "list"; sort?: import("./coverage-results").CoverageSort; large?: boolean }>({})
 /** The bookmarks gallery's source switch: every bookmark, the local ones
  *  (this browser, with the Featured strip) or the remote ones (saved views
