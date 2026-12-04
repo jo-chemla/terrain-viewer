@@ -1,0 +1,68 @@
+{
+  "_comment": "Answer of https://api.rainviewer.com/public/weather-maps.json recorded on 2026-12-04 (200, Access-Control-Allow-Origin *), for lib/rainviewer.test.ts.",
+  "weatherMaps": {
+    "version": "2.0",
+    "generated": 1796346621,
+    "host": "https://tilecache.rainviewer.com",
+    "radar": {
+      "past": [
+        {
+          "time": 1796339400,
+          "path": "/v2/radar/a664e3ede4cf"
+        },
+        {
+          "time": 1796340000,
+          "path": "/v2/radar/869bb446c534"
+        },
+        {
+          "time": 1796340600,
+          "path": "/v2/radar/766761d007a7"
+        },
+        {
+          "time": 1796341200,
+          "path": "/v2/radar/d777d3a24720"
+        },
+        {
+          "time": 1796341800,
+          "path": "/v2/radar/d889a512c929"
+        },
+        {
+          "time": 1796342400,
+          "path": "/v2/radar/0a59af34061a"
+        },
+        {
+          "time": 1796343000,
+          "path": "/v2/radar/30da82479c2f"
+        },
+        {
+          "time": 1796343600,
+          "path": "/v2/radar/86dd494c4f9f"
+        },
+        {
+          "time": 1796344200,
+          "path": "/v2/radar/a18cd2df266b"
+        },
+        {
+          "time": 1796344800,
+          "path": "/v2/radar/bad5b0c55074"
+        },
+        {
+          "time": 1796345400,
+          "path": "/v2/radar/a50528722dde"
+        },
+        {
+          "time": 1796346000,
+          "path": "/v2/radar/9d3727168c87"
+        },
+        {
+          "time": 1796346600,
+          "path": "/v2/radar/4207a0bc53b1"
+        }
+      ],
+      "nowcast": []
+    },
+    "satellite": {
+      "infrared": []
+    }
+  }
+}

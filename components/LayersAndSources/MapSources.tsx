@@ -74,6 +74,8 @@ import { useResolvedWaybackRelease } from "@/lib/wayback"
 import { STATIC_BASEMAP_ATTRIBUTIONS } from "@/lib/basemap-attribution"
 import { sourceCredit } from "@/lib/source-credit"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+// Registers rainviewer:// (the Library's "Rain radar now"): no request until one of its tiles is asked for.
+import "@/lib/rainviewer-protocol"
 
 // -------------------------
 // Hook

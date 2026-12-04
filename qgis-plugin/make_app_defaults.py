@@ -93,13 +93,21 @@ RASTER_FIELDS = ("id", "name", "shortName", "type", "url", "role", "scheme", "mi
                  "licenseName", "licenseUrl", "citation", "doi")
 
 
+# Schemes the app resolves at view time (lib/rainviewer.ts): no address QGIS can open.
+VIEW_TIME_SCHEMES = ("rainviewer://",)
+
+
 def raster_sources():
     """The Raster library (basemaps and overlays), with what QGIS needs to
     add an entry as a native layer (iconem_terrain_viewer/raster_library.py).
-    The development entries read through a local proxy are left out."""
+    The development entries read through a local proxy are left out, and so
+    are the entries the app resolves at view time through a scheme of its own
+    (`rainviewer://`: the latest radar frame, read from a frame list), which
+    QGIS cannot follow."""
     with open(os.path.join(ROOT, "lib", "custom-sources.json"), encoding="utf-8") as f:
         entries = json.load(f).get("SAMPLE_BASEMAPS_SOURCES", [])
-    return [{k: e[k] for k in RASTER_FIELDS if k in e} for e in entries if "://localhost" not in str(e.get("url", ""))]
+    return [{k: e[k] for k in RASTER_FIELDS if k in e} for e in entries
+            if "://localhost" not in str(e.get("url", "")) and not str(e.get("url", "")).startswith(VIEW_TIME_SCHEMES)]
 
 
 def main():
