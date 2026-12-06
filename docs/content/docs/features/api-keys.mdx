@@ -2,7 +2,7 @@
 title: "API keys: where to get each one, and what it unlocks"
 sidebarTitle: API keys
 icon: KeyRound
-description: "Every key Terrain Viewer accepts in Settings, API Keys: Mapbox, MapTiler, HERE, Planet, Cesium ion, Google and the Copernicus Sentinel Hub instance id. What each unlocks, the page where you create it, and how the app keeps it out of links and builds."
+description: "Every key Terrain Viewer accepts in Settings, API Keys: Mapbox, MapTiler, HERE, Planet, Cesium ion, Google, Météo-France and the Copernicus Sentinel Hub instance id. What each unlocks, the page where you create it, and how the app keeps it out of links and builds."
 ---
 
 Most of Terrain Viewer needs no account. A few sources do, and their keys go in **Settings → API Keys**. Each key stays in your browser (local storage): it is never sent anywhere but to its own provider, never put into a shared link or an exported source list, and never built into the website or the desktop app. A source that needs a key is saved with a placeholder such as `{planetKey}` or `{shInstance}`, which your own key fills when the tiles are requested, so a colleague opening your link uses theirs.
@@ -16,6 +16,7 @@ Most of Terrain Viewer needs no account. A few sources do, and their keys go in 
 | Planet access token | Searching Planet's own STAC catalogue, which takes a short-lived token rather than the key | `pip install planet`, `planet auth login`, then `planet auth print-access-token`; it lasts about 2 h 20 | Same account |
 | Cesium ion access token | Cesium World Terrain and any ion terrain asset as a terrain source | [ion.cesium.com, access tokens](https://ion.cesium.com/tokens) | Free tier |
 | Google API key | The Google "Open in" destinations (Street View, the 3D area explorer); nothing on the map needs it | [Google Cloud console, credentials](https://console.cloud.google.com/google/maps-apis/credentials) ([how](https://developers.google.com/maps/documentation/tile/get-api-key)) | Free tier with a card |
+| Météo-France API key | The AROME, AROME-PI and ARPEGE forecast overlays of the Library (snow depth, snowfall, gusts, temperature, freezing level, precipitation now) and the day's full BERA in a French massif's avalanche card | Below | Free, 50 requests a minute per API |
 | Copernicus Sentinel Hub instance id | Copernicus Data Space scenes on the map: Sentinel-2 true color by date from the catalogue search, and your configuration's layers in Add Basemap | Below | Free |
 
 ## Copernicus Sentinel Hub instance id
@@ -32,6 +33,17 @@ Then:
 - In **Add Basemap → WMTS (list layers)**, the **Copernicus Sentinel Hub (your configuration)** button lists every layer of your configuration (true color, false color, NDVI, single bands and the rest), with a date to choose.
 
 The id works on its own, without a password: treat it like a key and do not paste it in public. Sentinel Hub counts the tiles against your account's free monthly quota ([CDSE quotas](https://documentation.dataspace.copernicus.eu/Quotas.html)); a configuration can be deleted and recreated if its id ever leaks. More on the services: [Sentinel Hub authentication on CDSE](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Overview/Authentication.html).
+
+## Météo-France API key
+
+Météo-France's data is open (Licence Ouverte 2.0), but its live services answer only with a key, free on [portail-api.meteofrance.fr](https://portail-api.meteofrance.fr/).
+
+1. Create an account on the portal and confirm the email (the portal is in French and English).
+2. Open each API the app uses and subscribe to it (**Souscrire** / **Subscribe**) with the same application each time: **AROME**, **AROME-PI**, **ARPEGE** and **DonneesPubliquesBRA**. An API you skip answers "not subscribed" and its layers stay empty.
+3. On your application's page (**Mes API** / **My APIs**), generate a key of the **API Key** type, not the OAuth2 token that expires every hour, with the longest validity the portal offers, and copy it. When it expires, generate a new one and paste it again.
+4. Paste it in **Settings → API Keys → Météo-France API key** and click **Test**: each API says *works*, *key refused* or *not subscribed*.
+
+The key goes to Météo-France only, as the `apikey` header of each request; it is never written into an address, a shared link or a build. The free plan allows 50 requests a minute per API: the app keeps its requests under that and reuses what it has read. What the key opens is on [Snow, avalanche and weather](/features/snow-avalanche-weather#météo-france-key).
 
 ## Other services that need an account
 
