@@ -78,7 +78,7 @@ Derived modes, which read any of the sources above (through the [one resolver](#
 | `lrm://` | Local Relief Model from an ancestor-tile low-pass | [LRM](/dev/lrm) |
 | `svf://`, `openness://`, `local-dominance://` | Horizon searches over a wide neighbourhood | [Terrain Analysis Rendering Pipeline](/dev/terrain-analysis-pipeline) and [Tile Caches](/dev/tile-caches#why-svf-and-openness-feel-slower-than-the-other-derivatives) |
 | `normals://`, `matcap://`, `phong://`, `shadow://` | Surface normals and the lighting built on them | [Lighting Effects](/dev/lighting-effects) |
-| `tells://` | Mound and pit candidates, as vector tiles | [Visualization modes](/features/visualization-modes) |
+| `tells://` | Mound and pit candidates, as vector tiles (two methods: LRM + vetoes, or scale-space DoG with `method=dog`, `lib/dog-blobs.ts`) | [Visualization modes](/features/visualization-modes) |
 | `cog-contour://` | Contours from a COG, computed in a worker | [PMTiles and COG Contours](/dev/vendored-protocols) |
 | `luma://` | A color tile (Phong, Matcap, the hard shadow) turned into a Terrarium luminance, so `isoband://` can cut a lighting mode too (`lib/luma-protocol.ts`) | [Iso-line](/features/visualization-modes#iso-line) |
 | `isoband://` | The same "at a value" line as vector tiles: marching squares (d3-contour) on the padded measure tile, one geometry for the area and its outline, so the fill stops exactly on the line | [Iso-line](/features/visualization-modes#iso-line) |

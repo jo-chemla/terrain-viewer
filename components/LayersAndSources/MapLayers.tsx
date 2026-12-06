@@ -861,10 +861,19 @@ export const TellsInspectPopup = memo(({ mapRef, active }: { mapRef: RefObject<M
       const [feature] = map.queryRenderedFeatures(e.point, { layers: ["tells-markers"] })
       if (!feature) { popup.remove(); return }
       const tags = feature.properties as Record<string, number>
+      // The scale-space DoG method (tellsMethod=dog) tags σ and roundness
+      // instead of the three veto measures.
+      const dog = tags.sigmaM != null
       popup
         .setLngLat(e.lngLat)
-        .setHTML(
-          `<div style="font-size:12px;line-height:1.6">` +
+        .setHTML(dog
+          ? `<div style="font-size:12px;line-height:1.6">` +
+            `<div style="font-weight:600;margin-bottom:2px">${tags.pit ? "Pit candidate" : "Mound candidate"} (scale-space DoG)</div>` +
+            `<div>${tags.pit ? "Depth" : "Height"} ≈ <b>${tags.a} m</b></div>` +
+            `<div>Diameter ≈ <b>${tags.scaleM} m</b> (σ ${tags.sigmaM} m)</div>` +
+            `<div>Roundness: <b>${tags.round}</b></div>` +
+            `</div>`
+          : `<div style="font-size:12px;line-height:1.6">` +
           `<div style="font-weight:600;margin-bottom:2px">${tags.pit ? "Pit candidate" : "Tell candidate"}</div>` +
           `<div>DoG relief (A): <b>${tags.a} m</b></div>` +
           `<div>Blobness (D): <b>${tags.blobness}</b></div>` +

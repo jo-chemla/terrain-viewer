@@ -60,6 +60,7 @@ import {
 import { radiusToLevels } from "./lrm-protocol"
 import { computeProfileAndPlan, computeDetHessian } from "./curvature-protocol"
 import { computeBlobness } from "./blobness-protocol"
+import { detectDogBlobs, dogHaloPx, sigmaForDiameter } from "./dog-blobs"
 
 const TELLS_PATH_RE = /^tells:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)(?:\?(.*))?$/
 
@@ -68,8 +69,26 @@ const TELLS_PATH_RE = /^tells:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?
  *  `pit: 0|1`. */
 export type TellsPolarity = "mounds" | "pits" | "both"
 
+/** Which detector computes the candidates: "lrm", the first one (one DoG of
+ *  two pyramid levels of the LRM, local maxima merged by Tell Size, three
+ *  shape vetoes), or "dog", the scale-space blob detector of lib/dog-blobs.ts
+ *  (2026-12-06): a ladder of true Gaussian σ in meters from a diameter range,
+ *  extrema in position and scale, so each candidate carries its own size. */
+export type TellsMethod = "lrm" | "dog"
+
 export interface TellsOptions {
   polarity: TellsPolarity
+  method: TellsMethod
+  /** method "dog": the smallest and largest mound diameter (meters) searched,
+   *  i.e. the σ range (σ = d / 2√2). */
+  dogMinDiameterM: number
+  dogMaxDiameterM: number
+  /** method "dog": least relief (meters, twice the scale-normalised DoG) a
+   *  candidate must stand above (or a pit sink below) its surroundings. */
+  dogThresholdM: number
+  /** method "dog": largest ratio of the response's two principal curvatures
+   *  (SIFT's edge test); lower rejects more elongated shapes. */
+  dogEdgeRatio: number
   /** Real-world diameter (meters) of the mound size to search for — sets only the
    *  non-max-suppression merge radius (half this value): nearby local maxima of A
    *  within one mound-radius of each other collapse to the single strongest one.
@@ -129,8 +148,15 @@ export interface TellsOptions {
   vetoResolution: "fine" | "coarse"
 }
 
+export const TELLS_DOG_DEFAULTS = { minDiameterM: 10, maxDiameterM: 60, thresholdM: 0.3, edgeRatio: 6 } as const
+
 const TELLS_DEFAULTS: TellsOptions = {
   polarity: "mounds",
+  method: "lrm",
+  dogMinDiameterM: TELLS_DOG_DEFAULTS.minDiameterM,
+  dogMaxDiameterM: TELLS_DOG_DEFAULTS.maxDiameterM,
+  dogThresholdM: TELLS_DOG_DEFAULTS.thresholdM,
+  dogEdgeRatio: TELLS_DOG_DEFAULTS.edgeRatio,
   tellSizeMeters: 100,
   radiusPx: 4,
   minReliefMeters: 1.5,
@@ -151,6 +177,19 @@ export function buildTellsProtocolUrl(
 ): string {
   const o = { ...TELLS_DEFAULTS, ...opts }
   const base = buildProtocolUrl("tells", upstreamTileTemplate, encoding, tileSize)
+  if (o.method === "dog") {
+    // Only what the DoG method reads, so changing an LRM-only setting
+    // (a veto, Tell Size) never refetches DoG tiles.
+    const dog = new URLSearchParams({
+      method: "dog",
+      dMin: String(o.dogMinDiameterM),
+      dMax: String(o.dogMaxDiameterM),
+      dThr: String(o.dogThresholdM),
+      dEdge: String(o.dogEdgeRatio),
+      polarity: o.polarity,
+    })
+    return `${base}?${dog.toString()}`
+  }
   const params = new URLSearchParams({
     tellSize: String(o.tellSizeMeters),
     radius: String(o.radiusPx),
@@ -248,6 +287,50 @@ function measureHalfMaxRadiusPx(
   return crossings.length % 2 ? crossings[mid] : (crossings[mid - 1] + crossings[mid]) / 2
 }
 
+function num(q: URLSearchParams, key: string, fallback: number): number {
+  const v = Number(q.get(key))
+  return q.has(key) && Number.isFinite(v) ? v : fallback
+}
+
+/** method "dog": the tile and a halo of 3σ of the largest blur (at most two
+ *  tiles), lib/dog-blobs.ts on it, one point per blob. Tags as the LRM
+ *  method's where they mean the same: `a` the relief (m), `scaleM` the
+ *  diameter (m), `pit`; plus `sigmaM` and `round` (0 a line, 1 a disc). */
+async function dogTile(
+  upstreamTemplate: string, encoding: UpstreamEncoding, n: number, z: number, x: number, y: number,
+  opts: TellsOptions, signal: AbortSignal,
+): Promise<Uint8Array> {
+  const latDeg = tileRowToLatRad(y + 0.5, z) * RAD_TO_DEG
+  const groundResM = groundResolutionM(latDeg, z, n)
+  const dogOpts = {
+    minDiameterM: Math.max(1, opts.dogMinDiameterM),
+    maxDiameterM: Math.max(1, opts.dogMaxDiameterM),
+    thresholdM: Math.max(0, opts.dogThresholdM),
+    edgeRatio: Math.max(1, opts.dogEdgeRatio),
+    polarity: opts.polarity,
+  }
+  const halo = Math.min(2 * n, dogHaloPx(dogOpts, groundResM))
+  const grid = await fetchPaddedElevationGrid(sharedTileCache, upstreamTemplate, encoding, z, x, y, n, signal, halo)
+  const blobs = detectDogBlobs(grid.padded, grid.stride, halo, n, groundResM, dogOpts, grid.paddedValid)
+  const extent = 4096
+  const features = blobs.map((b) => ({
+    type: 1 as const,
+    geometry: [[Math.round((b.col / n) * extent), Math.round((b.row / n) * extent)]] as [[number, number]],
+    tags: {
+      a: Math.round(b.reliefM * 100) / 100,
+      scaleM: Math.round(b.diameterM * 10) / 10,
+      sigmaM: Math.round(b.sigmaM * 10) / 10,
+      round: Math.round(b.roundness * 100) / 100,
+      pit: b.pit ? 1 : 0,
+    },
+  }))
+  const layers = { tells: { features } } as unknown as Parameters<typeof vtpbf.fromGeojsonVt>[0]
+  return new Uint8Array(vtpbf.fromGeojsonVt(layers, { version: 2, extent }))
+}
+/** σ range (meters) the DoG method searches for a diameter range, for the panel. */
+export const dogSigmaRangeM = (minDiameterM: number, maxDiameterM: number) =>
+  [sigmaForDiameter(minDiameterM), sigmaForDiameter(maxDiameterM)] as const
+
 export async function tellsProtocol(
   params: { url: string },
   abortController: AbortController,
@@ -274,6 +357,14 @@ export async function tellsProtocol(
     measureScale: q.get("measureScale") === "1",
     vetoResolution: q.get("vetoRes") === "fine" ? "fine" : TELLS_DEFAULTS.vetoResolution,
     polarity: q.get("polarity") === "pits" ? "pits" : q.get("polarity") === "both" ? "both" : "mounds",
+    method: q.get("method") === "dog" ? "dog" : "lrm",
+    dogMinDiameterM: num(q, "dMin", TELLS_DEFAULTS.dogMinDiameterM),
+    dogMaxDiameterM: num(q, "dMax", TELLS_DEFAULTS.dogMaxDiameterM),
+    dogThresholdM: num(q, "dThr", TELLS_DEFAULTS.dogThresholdM),
+    dogEdgeRatio: num(q, "dEdge", TELLS_DEFAULTS.dogEdgeRatio),
+  }
+  if (opts.method === "dog") {
+    return { data: await dogTile(upstreamTemplate, encoding, n, z, x, y, opts, signal) }
   }
 
   const latDeg = tileRowToLatRad(y + 0.5, z) * RAD_TO_DEG

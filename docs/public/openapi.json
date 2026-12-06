@@ -4049,6 +4049,70 @@
             }
           },
           {
+            "name": "tellsMethod",
+            "in": "query",
+            "required": false,
+            "description": "State. The detector: \"lrm\" (the first: a DoG of two LRM pyramid levels, maxima merged by tellSize, three shape vetoes) or \"dog\" (the scale-space blob detector, lib/dog-blobs.ts: σ from a diameter range, ext…",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lrm",
+                "dog"
+              ],
+              "default": "lrm"
+            }
+          },
+          {
+            "name": "tellDogMinDiameter",
+            "in": "query",
+            "required": false,
+            "description": "State. Smallest and largest mound diameter (m) the DoG method searches: the σ range, σ = d / 2√2.",
+            "schema": {
+              "type": "number",
+              "default": 10
+            }
+          },
+          {
+            "name": "tellDogMaxDiameter",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "number",
+              "default": 60
+            }
+          },
+          {
+            "name": "tellDogThreshold",
+            "in": "query",
+            "required": false,
+            "description": "State. Least relief (m) a DoG candidate stands above, or a pit sinks below, its surroundings.",
+            "schema": {
+              "type": "number",
+              "default": 0.3
+            }
+          },
+          {
+            "name": "tellDogEdgeRatio",
+            "in": "query",
+            "required": false,
+            "description": "State. Largest ratio of the DoG response's two curvatures (SIFT's edge test): lower drops banks and ridges.",
+            "schema": {
+              "type": "number",
+              "default": 6
+            }
+          },
+          {
+            "name": "tellDogMarkerScale",
+            "in": "query",
+            "required": false,
+            "description": "State. \"dog\" circles are drawn at this many times the detected diameter: 1, the default, outlines the mound's footprint.",
+            "schema": {
+              "type": "number",
+              "default": 1
+            }
+          },
+          {
             "name": "tellsFrozen",
             "in": "query",
             "required": false,

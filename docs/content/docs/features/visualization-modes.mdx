@@ -208,6 +208,29 @@ Computes a Difference-of-Gaussians of the LRM as the primary bump signal, keeps 
 COG-streamed sources fetch ancestor (low-pass) tiles with nearest-neighbor resampling only, which can introduce aliasing into the low-pass signal. Detection quality is also capped by the underlying DEM's real resolution — global ~30m tilesets (Copernicus GLO-30-derived) will miss or false-positive on the smaller end of typical Bronze/Iron-Age mound sizes (50–300m across, 3–20m tall). A finer-resolution source (LiDAR, a local high-res COG) improves results where available.
 </Callout>
 
+### Two methods: LRM + vetoes, or scale-space DoG
+
+**Method** at the top of the Mound Candidates section picks the detector (`tellsMethod`):
+
+- **LRM + vetoes** (`lrm`, the default and the one described above). One difference of two smoothing levels taken from the tile pyramid, so its scales are powers of two of the tile's pixel. Maxima closer than half the Tell Size are merged, then the three shape vetoes run. Size is measured afterwards by a ray march, if asked.
+- **Scale-space DoG** (`dog`). The textbook blob detector (Lindeberg; the detector in SIFT), on the same signal megalith-lidar builds its monument channel from. You give a range of mound diameters. The elevation is blurred with a ladder of true Gaussians in meters covering that range, σ = diameter / 2√2, at four scales an octave. Neighboring blurs are subtracted and scale-normalized. A candidate is a point that is higher (a mound) or lower (a pit) than its 26 neighbors in position and scale. Its σ, and so its diameter, comes from that scale, refined by a parabola. So each candidate carries its own size, and the circles are drawn at that size: by default the circle is the mound's footprint (**Circles at N × the diameter**, `tellDogMarkerScale`).
+
+| Setting | URL | Default | What it does |
+|---|---|---|---|
+| Min / Max Diameter | `tellDogMinDiameter`, `tellDogMaxDiameter` | 10 m, 60 m | The sizes searched, i.e. the σ range (shown under the sliders) |
+| Min Height | `tellDogThreshold` | 0.3 m | Least relief above the surroundings (or depth, for a pit). Over a rounded mound the scale-normalized DoG peaks at half the height, so it is doubled to read in meters |
+| Max Elongation | `tellDogEdgeRatio` | 6 | Largest ratio of the two curvatures of the response at the candidate (SIFT's edge test). Lower drops banks, ridges, hedges and terrace edges |
+
+The usual settings still apply: Type (mounds, pits or both), Live or Frozen, the outline colors, **Color by Height** (the relief ramp), and the GeoJSON export. Clicking a candidate shows its height, diameter, σ and roundness (0 a line, 1 a disc); the export carries the same fields (`a`, `scaleM`, `sigmaM`, `round`, `pit`).
+
+**Resolution.** The detector reads the terrain tiles up to zoom 15, the tile service's limit too. Below 2.2 terrain pixels a mound cannot be resolved. The panel shows the size of a terrain pixel at the current zoom, and warns when the smallest diameter asked for is below what that zoom resolves. On 512 px tiles at 53° N, zoom 15 is 1.4 m a pixel, enough for barrows from about 4 m across. A global 30 m source only finds mounds over about 70 m. When the largest diameter spans more than 8 pixels, the grid is averaged down first, so a tile costs about the same at every zoom: 140 ms for a 512 px tile with the defaults.
+
+How it was tested: `lib/dog-blobs.test.ts` and `lib/tells-dog.test.ts` (synthetic mounds come back at their place, size and height; pits, the threshold, the size range, banks, noise, nodata holes and a mound 6 px from a tile edge). Open a barrow cemetery on England's 1 m lidar, the Normanton Down barrows south of Stonehenge (round barrows 20 to 40 m across, 1 to 3 m high):
+
+<OpenInApp href="/?sourceA=custom-uk-ea-lidar-dtm1&lat=51.1705&lng=-1.8300&zoom=15.5&viewMode=2d&showTellsDetector=true&tellsMethod=dog&tellDogMinDiameter=10&tellDogMaxDiameter=60&tellDogThreshold=0.3">Normanton Down barrows on England's 1 m lidar, scale-space DoG candidates</OpenInApp>
+
+Why not megalith-lidar's trained networks instead: their weights are not published (no checkpoint in the repository or its releases, which hold only the candidates' GeoJSON and an Android app). The networks would also need the same inputs they were trained on: six channels at 1 m, including canopy height from a surface model, over 256 m windows in British National Grid. And a ResNet-34 U-Net is about 24 million parameters (roughly 95 MB in float32) for each of the three periods, before ONNX Runtime Web. The parametric detector runs anywhere, on any source, with settings you can read.
+
 ### Compared with megalith-lidar
 
 [megalith-lidar](https://glassontin.github.io/megalith-lidar#site=SK1990260747) ([code](https://github.com/GlassOnTin/megalith-lidar), AGPL-3.0) is a national survey of England for unrecorded prehistoric, Iron Age and Roman earthworks on the Environment Agency's 1 m lidar. Both start from the same signal and part ways after it:
@@ -220,7 +243,7 @@ COG-streamed sources fetch ancestor (low-pass) tiles with nearest-neighbor resam
 | Where | Any terrain source, anywhere, per tile in the browser, at the source's resolution | England only, 1 m, precomputed in batch, served as GeoJSON candidates with a diagnostic sheet each |
 | Output | Points (mound or pit), frozen as a snapshot or live | Candidates classed as rediscovered (NHLE, OSM), confounder or unidentified, with GPX, OsmAnd, JOSM and MapRoulette exports |
 
-What it suggests for ours: its monument-scale channel is our signal with a fixed 4 m and 16 m pair, so a second, larger DoG (16 m minus 64 m) would help with ring ditches and enclosures; DSM minus DTM as a veto would drop the false mounds that are hedges and tree clumps; and scoring against known monuments (Historic England's scheduled monuments, or the sites of the [heritage overlays](/features/vector-overlays#heritage-sites-and-monuments)) would give our thresholds a measured false-positive rate. Open the same place on England's 1 m lidar:
+The table compares the LRM + vetoes method. The scale-space DoG method (above) is closer to megalith-lidar's signal: true Gaussians in meters, over any range of sizes, so its 4 m minus 16 m pair is one rung of our ladder, and a 16 m minus 64 m pair for ring ditches and enclosures is a Max Diameter of about 180 m. Still open: DSM minus DTM as a veto would drop the false mounds that are hedges and tree clumps; and scoring against known monuments (Historic England's scheduled monuments, or the sites of the [heritage overlays](/features/vector-overlays#heritage-sites-and-monuments)) would give our thresholds a measured false-positive rate. Open the same place on England's 1 m lidar:
 
 <OpenInApp href="/?sourceA=custom-uk-ea-lidar-dtm1&lat=53.1437&lng=-1.7037&zoom=15&viewMode=2d&showTellsDetector=true">England 1 m lidar with mound candidates, at megalith-lidar's site SK 19902 60747</OpenInApp>
 

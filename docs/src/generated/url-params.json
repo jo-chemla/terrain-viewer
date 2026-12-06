@@ -3627,6 +3627,69 @@
       "note": ""
     },
     {
+      "key": "tellsMethod",
+      "stateKey": "tellsMethod",
+      "type": "enum",
+      "items": null,
+      "enum": [
+        "lrm",
+        "dog"
+      ],
+      "default": "lrm",
+      "defaultSource": "\"lrm\"",
+      "note": "The detector: \"lrm\" (the first: a DoG of two LRM pyramid levels, maxima merged by tellSize, three shape vetoes) or \"dog\" (the scale-space blob detector, lib/dog-blobs.ts: σ from a diameter range, ext…"
+    },
+    {
+      "key": "tellDogMinDiameter",
+      "stateKey": "tellDogMinDiameter",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 10,
+      "defaultSource": "10",
+      "note": "Smallest and largest mound diameter (m) the DoG method searches: the σ range, σ = d / 2√2."
+    },
+    {
+      "key": "tellDogMaxDiameter",
+      "stateKey": "tellDogMaxDiameter",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 60,
+      "defaultSource": "60",
+      "note": ""
+    },
+    {
+      "key": "tellDogThreshold",
+      "stateKey": "tellDogThreshold",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 0.3,
+      "defaultSource": "0.3",
+      "note": "Least relief (m) a DoG candidate stands above, or a pit sinks below, its surroundings."
+    },
+    {
+      "key": "tellDogEdgeRatio",
+      "stateKey": "tellDogEdgeRatio",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 6,
+      "defaultSource": "6",
+      "note": "Largest ratio of the DoG response's two curvatures (SIFT's edge test): lower drops banks and ridges."
+    },
+    {
+      "key": "tellDogMarkerScale",
+      "stateKey": "tellDogMarkerScale",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 1,
+      "defaultSource": "1",
+      "note": "\"dog\" circles are drawn at this many times the detected diameter: 1, the default, outlines the mound's footprint."
+    },
+    {
       "key": "tellsFrozen",
       "stateKey": "tellsFrozen",
       "type": "boolean",
