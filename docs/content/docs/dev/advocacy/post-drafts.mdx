@@ -266,4 +266,45 @@ Happy to write the gl-js PR for the rectangle case once the shape of the propert
 ````
 
 </Accordion>
+<Accordion title="MapLibre newsletter, December 2026: Community Spotlight">
+
+A comment on [maplibre/maplibre.github.io#955](https://github.com/maplibre/maplibre.github.io/issues/955), the call for the December newsletter. Submissions close **30 December 2026, 18:00 UTC**. The call asks for project updates, events and Community Spotlights. A spotlight project must be open source, and non-commercial or public-good work comes first; it needs a short description and a link, and screenshots or GIFs help. The November call ([#946](https://github.com/maplibre/maplibre.github.io/issues/946)) was missed. Its accepted entries were a heading, one or two paragraphs, a thanks line and a picture, so this draft keeps that shape. Attach a GIF or screenshot when posting: the split view of a River REM beside Fisk's 1944 map, or the 4x2 modes grid. Drafted 2026-12-06, not posted.
+
+````md
+## Community Spotlight: Terrain Viewer
+
+[Terrain Viewer](https://terrain-viewer.iconem.com) is an open-source (MIT) browser app for reading relief, built on MapLibre GL JS by [Iconem](https://iconem.com), a heritage digitisation studio. It streams elevation from many places: Mapterhorn, national LiDAR and elevation from 32 countries, COGs, GDAL VRT mosaics, ArcGIS ImageServers, WMS/WCS and quantized mesh. On top of MapLibre's hillshade it computes about twenty-five visualisation modes in the browser, among them slope, curvature, sky-view factor, openness, local relief model, a river relative elevation model (REM) and live GPU terrain shadows. Each mode is its own `addProtocol` scheme over a `raster-dem`, so every mode works on every source. Up to eight synced views (split, swipe, grid, blend modes) compare two DEMs, two imagery dates or an old map with LiDAR.
+
+New this autumn:
+- **River REM**: height above the river, computed live from the view's DEM and the main OpenStreetMap river.
+- **Historical imagery timeline**: Esri Wayback, NASA HLS, STAC catalogs (OpenAerialMap, Maxar/Vantor Open Data) and dated old maps (David Rumsey, Allmaps), side by side or blended over 3D terrain.
+- **Vector overlays**: Overture buildings and roofs in 3D, Open Landmarks models, UNESCO and Wikidata heritage layers.
+- **Beyond the browser**: a desktop app and a tile service that serve every source and mode as XYZ tiles or quantized mesh, for QGIS (with a plugin), Blender and CesiumJS.
+
+It needs no account. Some of what it needed went back upstream, like the blend modes of GL JS 6.20.
+
+- App: https://terrain-viewer.iconem.com
+- Source: https://github.com/Iconem/terrain-viewer
+- Docs: https://terrain-viewer.iconem.com/docs
+
+<!-- attach: River REM / Fisk split GIF -->
+````
+
+</Accordion>
+<Accordion title="MapLibre blog: 3D terrain post, a GL JS section offered">
+
+A comment on [maplibre/maplibre.github.io#956](https://github.com/maplibre/maplibre.github.io/issues/956), opened 2026-12-06. It proposes a blog post of its own on 3D terrain, out of [nickvellios's MapLibre Native terrain write-up](https://github.com/maplibre/maplibre.github.io/issues/946#issuecomment-7151634206) for the November newsletter, and tags nickvellios and louwers. The issue sets no deadline and no format, and it has no comments yet. The post is about Native. This comment offers a short section on terrain in GL JS as used in a real app, if the authors want one; it does not ask for a spotlight (that goes in #955). Drafted 2026-12-06, not posted.
+
+````md
+Great to see this become a post. If a short GL JS counterpart would help, a "terrain on the web, in production" section, I'd be glad to write one from [Terrain Viewer](https://terrain-viewer.iconem.com) (open source, GL JS terrain at its core). It could cover:
+
+- **Any elevation as `raster-dem`**: COGs, VRT mosaics in any CRS, LERC ImageServers, WCS Float32 and quantized mesh, all re-encoded to Terrarium through `addProtocol`, so the terrain engine never knows the source.
+- **Analysis on the same tiles**: slope, curvature, sky-view factor and live GPU shadows as protocols over the terrain's DEM, draped or as their own layers.
+- **Camera sync across up to eight terrain views**: elevation as a sixth camera parameter, and why no programmatic camera call may run while a pointer is held ([notes](https://terrain-viewer.iconem.com/docs/dev/camera-sync)).
+- **What we would want from Native**: the same encodings and custom sources, so the modes could one day run on mobile.
+
+Two or three paragraphs and a GIF; happy to fit whatever shape the post takes, or to leave it Native-only if that reads better.
+````
+
+</Accordion>
 </Accordions>
