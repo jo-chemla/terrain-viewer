@@ -9,6 +9,8 @@ The user asked on 2026-12-04 to park these here for a later agent. None is start
 3. **The Caraffa deep dive.** No memory note covers it. Search the docs and `.claude/memory` again, then ask the user for the context before starting.
 4. **A fuller Overture trees converter** (`lib/landmarks-tiles.ts`), only if the user wants Overture to replace Protomaps for trees entirely. The no-key case already works.
 
+**Update 2026-12-06:** items 1 (Dan Coe's rivers) and 2 (mound detector) were started by agents on 2026-12-06 at the user's request; see the changelog of that day for what landed. The user's tracker is Iconem/terrain-viewer#5 (`.claude/memory/meta-tracker-issue.md`); on 2026-12-06 it gained a "plates" mode idea (everycitymap.com) and a static-camera state animation mode.
+
 ## Follow-ups left from the 2026-12-04 rounds
 
 - TimeAtlas: a date range on the POI tiles tied to the timeline (`not_before` / `not_after`), the per-decade record counts as a timeline histogram, its IIIF thumbnails in coverage under the cursor (`.claude/memory/timeatlas-venice.md`).
@@ -29,3 +31,4 @@ The user asked on 2026-12-04 to park these here for a later agent. None is start
 - Posted by the user: cholmes tylertoo #893, aturi.to, the AT Protocol record preview, the r/QGIS reply, and the Fumadocs discussion comment.
 - Still for the user to post: the tmcw reply (placemark #227), the Esri Community Wayback post, the MapLibre newsletter showcase, the Fumadocs showcase PR (`apps/docs/lib/showcases.ts`), the MapLibre viewport-clip style-spec proposal. Drafts: `docs/content/docs/dev/advocacy/post-drafts.mdx` and sections 4 and 9 of the main handoff.
 - Not mentioned either way: the QGIS native PMTiles feature request. Ask once.
+- 2026-12-06: the user confirmed the five posts above are still to do, plus the MapLibre newsletter alternatives (maplibre.github.io issues #955 and #956). QGIS River REM is untested by the user (not reported broken).
