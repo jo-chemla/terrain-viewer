@@ -48,6 +48,17 @@ The archaeology renders the docs cite were already present before this sweep: th
 | Peripatus and other Amazonian surveys (Khan et al.) | Figures | No public raster or tile endpoint found |
 | USGS planetary global mosaics (below) | GeoTIFFs on planetarymaps.usgs.gov | Stripped files, not COGs: download-only |
 
+### Arkhub's Amazon canopy heights (GEDI): looked at, not added
+
+[Arkhub's Amazon canopy page](https://app.arkhub.co/datasets/amazon-canopy) (checked 2026-12-06) shows NASA GEDI canopy heights over Copernicus DEM relief, drawn with deck.gl. It has two views:
+
+- **The Amazon**: [GEDI L3 Gridded Land Surface Metrics v3](https://doi.org/10.3334/ORNLDAAC/2525) (ORNL DAAC), the mean rh100 of the shots in each 1 km cell, over GLO-90.
+- **Upano Valley**: 162 867 single [GEDI L2A v2](https://doi.org/10.5067/GEDI/GEDI02_A.002) shots (rh98, 2019-05-23 to 2025-07-09) in a 100 km square, over GLO-30.
+
+The page states "Open data: NASA GEDI (no restrictions), Copernicus DEM (free, with attribution)". The files are static and CORS-open (`Access-Control-Allow-Origin: *`, on Vercel): `datasets/amazon-canopy/{amazon,upano}/manifest.json` lists them. For the Amazon these are `canopy.bin` (one raw 1250x1050 grid of 8-bit heights at 0.5 m a step, 1.3 MB), `terrain.bin` (16-bit) and a WebP texture for each; for Upano, one `shots-0.bin` of 6-byte records.
+
+Nothing is added to the Library. It is one small grid made for that page, not a tile service: 1250x1050 pixels over 37.5° x 31.5° is about 3.3 km a pixel, coarser than GEDI's own 1 km grid. The Library's **Meta / WRI Canopy Height 1m** (`custom-global-meta-chm-v2`, CC BY 4.0) already covers the Amazon with pixels nearly 3000 times smaller on a side. GEDI L3 itself comes as GeoTIFFs from ORNL DAAC behind an Earthdata login, like the other Earthdata products on this page. The shots view matters for its method rather than its resolution: GEDI lasers 25 m footprints about 60 m apart along each track, which are real measurements where the canopy-height maps are model output. A shots overlay (GeoParquet or PMTiles of L2A rh98) would be the way to bring that in.
+
 When one of these projects releases rasters, OpenTopography's COG hosting (as for G-LiHT and Aguada Fénix) or a release asset ([Releases](/dev/releases)) are the two routes.
 
 ### PACUNAM: is the DTM anywhere?
