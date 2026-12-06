@@ -1,6 +1,6 @@
 ---
 title: Related Work
-description: Datasets, viewers, studios and papers close to Terrain Viewer (MERRA-2, ShadeMap, LiDAR Lens, CutSheetRX, megalith-lidar, Northing Labs and lidar print studios), what each is and why it matters here, with a comparison of shadow techniques and the open status of the Petén lidar surveys
+description: Datasets, viewers, studios and papers close to Terrain Viewer (MERRA-2, ShadeMap, LiDAR Lens, CutSheetRX, Tesar, megalith-lidar, japanscan, Northing Labs, EveryCityMap and lidar print studios), what each is and why it matters here, with a comparison of shadow techniques and the open status of the Petén lidar surveys
 ---
 
 Projects seen in the wild that do something close to this app, feed it data, or show where it could go next. Each entry says what it is and why it matters here. The post that brought each one up is linked next to it.
@@ -34,9 +34,12 @@ How each draws shadows, from ShadeMap's npm bundle (`mapbox-gl-shadow-simulator`
 - **[OpenGlobus Mapterhorn examples](https://sandbox.openglobus.org/examples/mapterhorn)** ([post](https://x.com/openglobus/status/2122626568430248192)). OpenGlobus, an open-source WebGL globe, flying around the Matterhorn on Mapterhorn terrain, with atmosphere and smooth terrain. Why it matters: the same Mapterhorn tiles as our default source, in a globe engine with atmospheric scattering and free navigation, a reference for how our 3D view could look.
 - **Landslide runout in 3D** ([post](https://x.com/tokufxug/status/2122503319763730657)). A research prototype by Hemant Mahatara, not public yet: pick a slope and it computes where debris would flow, how fast and how far, on free 30 m elevation or your own DEM, with Google Open Buildings heights in 3D. Why it matters: a hazard model on the same global DEMs as our library, a step beyond our river REM view.
 
+- **[Tesar](https://tesar.ai/)** ([company brief](https://tesar.ai/COMPANY.md)). A pre-seed "physical AI" company (founders in Houston and Belo Horizonte) whose stated aim is "a digital twin of the Earth": a living model of assets and their surroundings, combining satellite optical and radar imagery (InSAR ground motion), drone and lidar surveys, rainfall, terrain and drainage, vegetation and activity over time. It starts with risk on long corridors, mining slurry pipelines first, then power lines and railways. The **Tesar interface** is its own platform ("Mission Control"): conditions along a corridor tracked over time, scenarios, inspections planned and dispatched; the same model is reachable from a chat assistant, email, the terminal and MCP. The data platform is built, the simulation engine is still in development (December 2026), and it is commercial and closed. Why it matters: the same idea as this app's, remote sensing read as one living model of the ground rather than as separate layers, taken to an operator's product.
+
 ## Archaeology
 
 - **[megalith-lidar](https://glassontin.github.io/megalith-lidar#site=SK1990260747)** ([code](https://github.com/GlassOnTin/megalith-lidar), AGPL-3.0). A survey of England's Environment Agency 1 m lidar for unrecorded prehistoric, Iron Age and Roman earthworks: U-Nets on multi-scale relief channels, trained on Historic England's scheduled monuments, with calibrated false-positive rates and a Leaflet map of the candidates. Why it matters: the learned, calibrated counterpart of our hand-written mound detector; compared on [Visualization modes, mound candidates](/features/visualization-modes#compared-with-megalith-lidar).
+- **[japanscan](https://github.com/wrong-nebula/japanscan)** ("Japan Scan: Nationwide Historical Cartography & Bare-Earth LiDAR Discovery Pipeline"). A research repository that searches all of Japan for vanished and forest-hidden historical sites by reading the Geospatial Information Authority's 1 m bare-earth lidar DEM (`dem1a_png`, with `dem5a_png` around it) against the 1945 and 1961 aerial photos, modern orthophotos, pre-war topographic maps (Konjakumap, NARO's Kanto Rapid Survey maps), AIST geology and OpenStreetMap: 272 verified sites in all 47 prefectures, 93,714 km² of forest scanned at 1 m so far, a ledger of 399,422 cells, the scripts and local HTML viewers. Why it matters: a nationwide, documented method on tiles this app can draw (GSI's relief, hillshade, slope and red relief layers are in the Library, and Japan's elevation tiles are on [National datasets](/features/national-datasets)), and a list of the Japanese historical layers worth pairing with relief.
 
 ## Lidar stories and relief prints
 
@@ -49,6 +52,7 @@ Studios and cartographers in the same vein, selling or showing relief and lidar 
 - **[Scott Reinhard](https://www.scottreinhard.com/)**: old USGS topographic sheets rendered in 3D relief, sold as prints.
 - **[Tom Patterson, Shaded Relief](https://shadedrelief.com/)**: the reference on relief shading technique, with free relief data (Natural Earth's rasters) and Ansel Adams-inspired lidar maps.
 - **[East of Nowhere](https://eastofnowhere.co/)**: shaded relief and satellite-style prints designed and printed in upstate New York.
+- **[EveryCityMap](https://everycitymap.com/)**, Albert Zhang: a city map and poster maker on OpenStreetMap data, in 2D, 3D and a 360° **Deconstruct** view that pulls a city apart into six stacked plates (terrain, water, green, zones, streets...), in eight themes; free to explore, paid exports. The stacked-plates view is a beautiful way to show what a map is made of, and a model for showing a terrain, its layers and its overlays apart.
 
 ## Mentions
 

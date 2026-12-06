@@ -54,7 +54,7 @@ export function getMapterhornSourceMeta(): Promise<Record<string, MapterhornSour
 export interface CoverageLeaf { id: string; label: string; color: string; detail?: string; /** The dataset's own page (the label links there). */ url?: string; /** [west, south, east, north], for the zoom-to-fit button. */ bounds?: [number, number, number, number] }
 export interface CoverageGroup { key: string; label: string; color: string; leaves: CoverageLeaf[]; note?: string; section: "Terrain" | "Basemaps"; parent?: string }
 
-export const OVERLAY_COLORS = { qms: "#0891b2", allmaps: "#d946ef", mapterhorn: "#8b5cf6", library: "#10b981", basemapLibrary: "#f59e0b", eli: "#0ea5e9", yours: "#ec4899", yourBasemaps: "#ef4444", bing3d: "#6366f1", google3d: "#f43f5e", flai: "#14b8a6", esri3d: "#a855f7", otRaster: "#84cc16", otPointCloud: "#eab308", gliht: "#f97316" }
+export const OVERLAY_COLORS = { qms: "#0891b2", allmaps: "#d946ef", mapterhorn: "#8b5cf6", library: "#10b981", basemapLibrary: "#f59e0b", eli: "#0ea5e9", yours: "#ec4899", yourBasemaps: "#ef4444", bing3d: "#6366f1", google3d: "#f43f5e", flai: "#14b8a6", esri3d: "#a855f7", otRaster: "#84cc16", otPointCloud: "#eab308", gliht: "#f97316", tiled3d: "#0d9488" }
 
 /** NextGIS QMS: the services whose declared extent intersects the view, from
  *  the list endpoint's `intersects_extent` filter (the view as a WKT
@@ -244,6 +244,17 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
         { id: "flai", label: "FLAI open LiDAR", color: OVERLAY_COLORS.flai, detail: "114 open COPC surveys" },
         { id: "gliht", label: "NASA G-LiHT airborne LiDAR", color: OVERLAY_COLORS.gliht, detail: "1 521 campaigns 2011-2026; DTM KMZ as an overlay", url: "https://glihtdata.gsfc.nasa.gov/" },
       ] },
+    // The 3DTiled aggregates (jo-chemla/3dtiled-to-3dtiles): public 3D Tiles,
+    // I3S, COPC, Potree and splat tilesets gathered into one mosaic. "open" is
+    // every open set, "cities" the national and city photomeshes inside it.
+    // Footprints are bounding circles (docs/scripts/build-3dtiled-coverage.mjs);
+    // a click opens that one tileset in the 3DTiled viewer.
+    { section: "Terrain", key: "tiled3d", parent: "sources3d", label: "3DTiled aggregates", color: OVERLAY_COLORS.tiled3d,
+      note: "Public 3D tilesets gathered by 3DTiled (photomeshes, 3D buildings, heritage scans, LiDAR point clouds, splats; 3D Tiles, I3S, COPC, Potree), from its server's aggregate index. Each footprint is the circle of the tileset's bounding sphere, so it is larger than the data. Click one to open that tileset alone in the 3DTiled viewer.",
+      leaves: [
+        { id: "3dtiled", label: "3DTiled open aggregate", color: OVERLAY_COLORS.tiled3d, detail: "about 1 800 open tilesets", url: "https://demo.3dtiled.iconem.com/" },
+        { id: "3dtiledCities", label: "3DTiled cities", color: OVERLAY_COLORS.tiled3d, detail: "national and city photomeshes", url: "https://demo.3dtiled.iconem.com/" },
+      ] },
     { section: "Terrain", key: "opentopo", parent: "sources3d", label: "OpenTopography", color: OVERLAY_COLORS.otRaster,
       note: "Datasets hosted on OpenTopography (opentopography.org): gridded DEMs, and the LiDAR point clouds many were made from. Global rasters (SRTM, GLO-30, ALOS...) are left out, continental ones drawn hollow. Click a footprint for the dataset page and its DOI.",
       leaves: [
@@ -288,7 +299,8 @@ const STATIC_GROUP_LEAVES: Record<string, string[]> = {
   // opentopo before sources3d, its parent: serialize folds in this order,
   // so a wholly selected parent wins over the child key inside it.
   opentopo: ["otRaster", "otPointCloud"],
-  sources3d: ["bing3d", "google3d", "esri3d", "flai", "gliht", "otRaster", "otPointCloud"],
+  tiled3d: ["3dtiled", "3dtiledCities"],
+  sources3d: ["bing3d", "google3d", "esri3d", "flai", "gliht", "otRaster", "otPointCloud", "3dtiled", "3dtiledCities"],
 }
 
 /** Coverage overlays in the URL, folded to group keys wherever a group is
@@ -531,6 +543,37 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
           label: p.name ?? (raster ? "OpenTopography raster" : "OpenTopography point cloud"),
           detail: `${raster ? "hosted DEM" : "hosted point cloud"}${p.short ? ` (${p.short})` : ""}${bits ? ` · ${bits}` : ""} · click to open the dataset on OpenTopography`,
           url: p.doi ?? (p.otId ? `https://portal.opentopography.org/datasetMetadata?otCollectionID=${p.otId}` : "https://portal.opentopography.org/dataCatalog") } }]
+      })
+      return { type: "FeatureCollection", features }
+    } catch { return empty }
+  }
+  // The 3DTiled aggregates: one file for both leaves, "cities" being the
+  // features its build tagged as in that set. The link opens the tileset in
+  // the 3DTiled viewer with ?load= (and &type= for point clouds and splats,
+  // which it reads to pick the renderer); the tileset URL is the index's, already wrapped in the
+  // server's /stream for I3S, COPC and Potree.
+  if (kind === "3dtiled" || kind === "3dtiledCities") {
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}coverage/3dtiled.geojson`, { cache: "no-cache" })
+      if (!res.ok) return empty
+      const fc = (await res.json()) as FeatureCollection
+      const formatLabel: Record<string, string> = { "3dtiles": "3D Tiles", i3s: "I3S", copc: "COPC", potree: "Potree", sog: "splats (SOG)" }
+      const features: Feature[] = fc.features.flatMap((f) => {
+        const p = (f.properties ?? {}) as { name?: string; set?: string; cities?: boolean; format?: string; tileset?: string; provider?: string; date?: string; licence?: string; country?: string; radiusM?: number }
+        if (kind === "3dtiledCities" && !p.cities) return []
+        // &type= only where the format says it: a 3D Tiles set may hold a point
+        // cloud, and without it the viewer decides from the tileset itself.
+        const type = p.format === "copc" || p.format === "potree" ? "&type=pointcloud" : p.format === "sog" ? "&type=splat" : ""
+        const km = (p.radiusM ?? 0) / 1000
+        const bits = [
+          formatLabel[p.format ?? ""] ?? p.format, p.provider, p.date, p.country,
+          p.set ? `set ${p.set}` : null,
+        ].filter(Boolean).join(" · ")
+        return [{ ...f, properties: { ...f.properties,
+          overlay: id, color: OVERLAY_COLORS.tiled3d, hollow: km > 50, opacity: km > 50 ? 0.4 : 0.25,
+          label: p.name ?? "3DTiled tileset",
+          detail: `${bits} · click to open it in the 3DTiled viewer`,
+          url: p.tileset ? `https://demo.3dtiled.iconem.com/?load=${encodeURIComponent(p.tileset)}${type}` : "https://demo.3dtiled.iconem.com/" } }]
       })
       return { type: "FeatureCollection", features }
     } catch { return empty }

@@ -41,7 +41,7 @@ export const COVERAGE_SORTS: Record<CoverageSort, string> = {
 /** The catalogs and indexes of scanned old maps: a list made mostly of
  *  them opens oldest first. */
 export const OLD_MAP_GROUPS = new Set(["allmaps", ...["cat-allmaps", "cat-rumsey", "cat-mapwarper", "cat-slub", "cat-wikimaps", "cat-usgs-topo", "cat-corona"].map((c) => `catalog:${c}`)])
-const TERRAIN_GROUPS = new Set(["mapterhorn", "library", "yourTerrain", "opentopo", "sources3d"])
+const TERRAIN_GROUPS = new Set(["mapterhorn", "library", "yourTerrain", "opentopo", "tiled3d", "sources3d"])
 export const isOldMapHit = (h: CoverageHit): boolean => OLD_MAP_GROUPS.has(h.group.key)
 export const isTerrainHit = (h: CoverageHit): boolean => h.useAs === "terrain" || TERRAIN_GROUPS.has(h.group.key) || h.group.key.startsWith("3d:")
 

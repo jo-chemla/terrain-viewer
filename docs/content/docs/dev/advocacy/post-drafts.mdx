@@ -10,10 +10,14 @@ The drafts for the venues listed on [Advocacy](/dev/advocacy); see also the [#30
 
 ## Posts to make, raw
 
-The drafts behind the list above, as Markdown ready to paste. Each fold is one post; the intro line says where it goes and what state it is in.
+The drafts behind the list above, as Markdown ready to paste. Each fold is one post, its title starting with its state (not posted first, then posted, then dropped); the first lines say where it goes. The same folds are embedded on [Upstream requests](/dev/upstream-requests#drafts-not-posted-yet).
+
+<section id="drafts">
 
 <Accordions type="single">
-<Accordion title="@allmaps/maplibre: a padded camera shifts every warped map">
+<Accordion title="Not posted · @allmaps/maplibre: a padded camera shifts every warped map">
+
+**Status: not posted** (read 2026-12-06: no such issue on allmaps/allmaps). The pnpm patch stays until it is.
 
 Feature request for [allmaps/allmaps](https://github.com/allmaps/allmaps/issues) (packages/maplibre). Terrain Viewer carries the fix as a pnpm patch (`patches/@allmaps__maplibre@1.0.0-beta.44.patch`).
 
@@ -40,50 +44,131 @@ Seen with maplibre-gl 6.11 and @allmaps/maplibre 1.0.0-beta.44, in https://terra
 ````
 
 </Accordion>
-<Accordion title="maplibre-contour issue 434: main-thread fetch for custom protocols">
+<Accordion title="Not posted · Esri Community: Wayback releases on a timeline, built on wayback-core">
 
-Comment on [onthegomap/maplibre-contour#434](https://github.com/onthegomap/maplibre-contour/issues/434).
+**Status: not posted** (drafted 2026-12-01).
+
+For the [ArcGIS Living Atlas board](https://community.esri.com/en/categories/arcgis-living-atlas-of-the-world) of Esri Community. Drafted 2026-12-01, not posted.
 
 ````md
-A follow-up with a working implementation, in case it helps shape an API.
+Title: An open-source viewer for World Imagery Wayback, built on @esri/wayback-core
 
-[Terrain Viewer](https://terrain-viewer.iconem.com) added various custom protocols crafted with AI assistance:
-- a set of visualization modes on top of MapLibre's hillshade: slope, curvatures, TPI, local relief model, sky-view factor, openness, Phong shading, etc. Each is its own `addProtocol` scheme that reads a `raster-dem` upstream and computes from it.
-- terrain MapLibre cannot read on its own, again through protocols: `cog://`, `vrt://` for GDAL VRT mosaics in any CRS, `lerc://` for ArcGIS ImageServers, `quantized-mesh://`, `float32dem://` for WMS, `demdiff://` for the difference of two DEMs. We wanted every mode to work on every one of those source types, without any mode knowing which protocol sits underneath its raster-dem.
+Hi all, sharing a free, open-source (MIT) viewer we built at Iconem around World Imagery Wayback, in case it helps others who use the archive to date changes on the ground.
 
-**What we built.** All of them go through one small registry, [`lib/protocol-registry.ts`](https://github.com/Iconem/terrain-viewer/blob/main/lib/protocol-registry.ts). `registerProtocol()` passes the handler to `maplibregl.addProtocol` and also keeps it, so anything that builds a tile URL itself can call `dispatchTile(url)` and reach the same handler. Architecture notes: [Custom Protocols](https://terrain-viewer.iconem.com/docs/dev/custom-protocols).
+https://historical-satellite.iconem.com (docs: https://historical-satellite.iconem.com/docs/features/esri-wayback/)
 
-**How it feeds maplibre-contour today.** For a template on one of those schemes we build a `DemSource` with `worker: false`, then give its `LocalDemManager` two functions ([`buildRegistryDemSource`](https://github.com/Iconem/terrain-viewer/blob/main/components/LayersAndSources/ContoursLayer.tsx)):
+What it does with Wayback:
+- Lists the releases that actually changed at the place you look at, as ticks on a timeline, with their capture dates, using Esri's own `@esri/wayback-core` (the SDK behind the Wayback app). Thank you for publishing it.
+- Compares two releases side by side, with a swipe, or overlaid with blend modes (difference, ratio, two-date color composites) and color matching, to see what changed.
+- Puts Wayback next to other dated sources on the same timeline (Sentinel-2 cloudless, NASA HLS, your own imagery), over 3D terrain if you want.
 
-```ts
-dem.manager = new LocalDemManager({
-  demUrlPattern: template, encoding, maxzoom, cacheSize: 100, timeoutMs: 20000,
-  // any registered scheme, through the registry
-  getTile: async (url, ac) => ({ data: await toBitmap(await dispatchTile(url, ac.signal)) }),
-  // straight from the bitmap the protocol returns: no PNG round trip
-  decodeImage: async (bitmap, encoding) => {
-    ctx.drawImage(bitmap, 0, 0)
-    return decodeParsedImage(bitmap.width, bitmap.height, encoding, ctx.getImageData(0, 0, bitmap.width, bitmap.height).data)
-  },
-})
-```
+Outside the browser:
+- A desktop app runs a local tile service, so the same Wayback releases can be served as XYZ tiles to QGIS, Blender or CesiumJS.
+- A QGIS plugin (QGIS 3 and 4) lists the Wayback capture dates at the map center and steps through them with QGIS's Temporal Controller.
 
-It works: contours now draw over every source type we have, VRT mosaics, LERC, quantized mesh and DEM differences included. Live example over a LiDAR VRT: [Aguada Fénix, Mexico](https://terrain-viewer.iconem.com/?viewMode=2d&zoom=15&lat=17.7338&lng=-91.2886&terrainSourceA=custom-mx-aguadafenix-lidar&showContoursAndGraticules=true&showContours=true&showHillshade=true).
+It runs in the browser, needs no account, and uses the public World Imagery Wayback services under their terms. Feedback is welcome, especially on how we read release and capture dates: the metadata service is sometimes slow (18 to 58 s a query in our tests), and we cache what we can.
 
-The cost is that isolines run on the main thread, because a `getTile` function cannot be posted to the worker.
-
-**The proposal.** Would you take an option that lets the worker defer the fetch to a main-thread `getTile` over the existing Actor? The worker would send "fetch this URL" to the main thread and get bytes or an `ImageBitmap` back, both transferable. Decoding and isoline generation stay in the worker. That is how MapLibre's own worker already reaches `addProtocol` handlers, so needing the main thread for the fetch is not a red flag, just the same arrangement one level down. Something like:
-
-```ts
-new DemSource({ url: "vrt://…/{z}/{x}/{y}", encoding: "mapbox", worker: true,
-  getTile: (url, ac) => myFetch(url, ac) }) // runs on the main thread, called from the worker
-```
-
-If the contour source in [maplibre/maplibre-style-spec#583](https://github.com/maplibre/maplibre-style-spec/issues/583) lands, this would come for free: MapLibre would fetch the DEM through its normal pipeline, custom protocols included. Until then this closes the gap. Happy to open a PR if the direction suits you.
+Source: https://github.com/Iconem/terrain-viewer
 ````
 
 </Accordion>
-<Accordion title="Mapterhorn issue 27: national sources finer than what is ingested">
+<Accordion title="Not posted · MapLibre style spec: a screen-space clip per layer (design proposal)">
+
+**Status: not posted** (drafted 2026-12-04), waiting for a monthly TSC slot.
+
+For a new issue on [maplibre-style-spec](https://github.com/maplibre/maplibre-style-spec/issues), labelled as a design proposal and to be presented at a monthly TSC, as [CommanderStorm asked on gl-js issue 48](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6897129818). Drafted 2026-12-04, not posted.
+
+````md
+**Title:** Design proposal: a screen-space clip region per layer
+
+## Motivation
+
+Comparing two layers of one map (two imagery dates, two elevation models, a basemap against an old map) needs a mask fixed to the **screen**: the left half of the viewport for a swipe, a disc around the pointer for a lens, a cell of a grid for a side by side. Layer blending (gl-js 6.18, #48) made per-layer compositing possible, and a fill layer can mask in **world** space, but nothing clips a layer in viewport space.
+
+Workarounds today, and where they stop:
+
+- Two map canvases with CSS `clip-path` (what [Terrain Viewer](https://terrain-viewer.iconem.com) and `maplibre-gl-compare` do): two WebGL contexts, two tile caches, camera sync by hand, and the clip is outside the map canvas, so an export has to rebuild it.
+- A fill polygon rebuilt on every `move` from `unproject()` of the screen rectangle: holds on a flat map from about zoom 3, breaks when the view is pitched to the horizon and on the globe, where the screen rectangle is not a ground polygon.
+
+## Proposal
+
+A layout-independent paint property on every layer type that draws pixels (raster, hillshade, color-relief, fill, line, symbol, fill-extrusion, background):
+
+```json
+"paint": { "raster-clip": ["rect", 0, 0, 0.5, 1] }
+```
+
+- `clip` is a shape in normalized viewport units (0 to 1, origin top left): `["rect", x0, y0, x1, y1]` or `["circle", cx, cy, r]` (r in units of the viewport's smaller side). Absent: no clip.
+- Not data-driven, not zoom-dependent; settable at runtime with `setPaintProperty`, so a swipe handle or a pointer drives it without a restyle.
+- Transitionable, like other paint properties, for animated wipes.
+- Alternative spelling if one property per layer type is unwelcome: a single top-level layer field `"clip"` beside `minzoom` and `maxzoom`.
+
+## Implementation notes (gl-js)
+
+- A rectangle is a scissor test around the layer's draw calls: no shader change, no extra pass.
+- A circle is a stencil mask drawn once per layer (or a discard in the composite pass for layers that already render to a framebuffer for blending).
+- Terrain and globe need nothing special: the clip applies after projection, in framebuffer pixels. Layers draped on terrain (render to texture) are the open point: the clip must apply when the drape is drawn to the screen, not into the terrain tile, which may mean those layers leave the shared drape batch.
+- Symbols: clip the drawn glyphs only; placement and collisions are unchanged (a label hidden by the clip still blocks others). Open question whether that is acceptable.
+
+## Open questions
+
+1. A property per layer type (`raster-clip`, `fill-clip`, …) or one layer-level field?
+2. Units: normalized viewport only, or pixels too (`["rect-px", …]`) for lenses of a fixed size?
+3. Should a clip be invertible (`"outside"`), so one shape serves both sides of a swipe?
+4. MapLibre Native: scissor and stencil exist on every backend; is anything blocking there?
+
+## Prior art
+
+Mapbox GL JS `clip` layer (world space, a different need), OpenLayers `prerender`/`postrender` canvas clipping used by its layer-swipe example, Leaflet side-by-side (CSS clip on panes), deck.gl `ClipExtension` and `MaskExtension`, CSS `clip-path`.
+
+Happy to write the gl-js PR for the rectangle case once the shape of the property is agreed.
+````
+
+</Accordion>
+<Accordion title="Not posted · MapLibre newsletter, December 2026: Community Spotlight">
+
+A comment on [maplibre/maplibre.github.io#955](https://github.com/maplibre/maplibre.github.io/issues/955), the call for the December newsletter. Submissions close **30 December 2026, 18:00 UTC**. The call asks for project updates, events and Community Spotlights. A spotlight project must be open source, and non-commercial or public-good work comes first; it needs a short description and a link, and screenshots or GIFs help. The November call ([#946](https://github.com/maplibre/maplibre.github.io/issues/946)) was missed. Its accepted entries were a heading, one or two paragraphs, a thanks line and a picture, so this draft keeps that shape. Attach a GIF or screenshot when posting: the split view of a River REM beside Fisk's 1944 map, or the 4x2 modes grid. Drafted 2026-12-06, not posted.
+
+````md
+## Community Spotlight: Terrain Viewer
+
+[Terrain Viewer](https://terrain-viewer.iconem.com) is an open-source (MIT) browser app for reading relief, built on MapLibre GL JS by [Iconem](https://iconem.com), a heritage digitisation studio. It streams elevation from many places: Mapterhorn, national LiDAR and elevation from 32 countries, COGs, GDAL VRT mosaics, ArcGIS ImageServers, WMS/WCS and quantized mesh. On top of MapLibre's hillshade it computes about twenty-five visualisation modes in the browser, among them slope, curvature, sky-view factor, openness, local relief model, a river relative elevation model (REM) and live GPU terrain shadows. Each mode is its own `addProtocol` scheme over a `raster-dem`, so every mode works on every source. Up to eight synced views (split, swipe, grid, blend modes) compare two DEMs, two imagery dates or an old map with LiDAR.
+
+New this autumn:
+- **River REM**: height above the river, computed live from the view's DEM and the main OpenStreetMap river.
+- **Historical imagery timeline**: Esri Wayback, NASA HLS, STAC catalogs (OpenAerialMap, Maxar/Vantor Open Data) and dated old maps (David Rumsey, Allmaps), side by side or blended over 3D terrain.
+- **Vector overlays**: Overture buildings and roofs in 3D, Open Landmarks models, UNESCO and Wikidata heritage layers.
+- **Beyond the browser**: a desktop app and a tile service that serve every source and mode as XYZ tiles or quantized mesh, for QGIS (with a plugin), Blender and CesiumJS.
+
+It needs no account. Some of what it needed went back upstream, like the blend modes of GL JS 6.20.
+
+- App: https://terrain-viewer.iconem.com
+- Source: https://github.com/Iconem/terrain-viewer
+- Docs: https://terrain-viewer.iconem.com/docs
+
+<!-- attach: River REM / Fisk split GIF -->
+````
+
+</Accordion>
+<Accordion title="Not posted · MapLibre blog: 3D terrain post, a GL JS section offered">
+
+A comment on [maplibre/maplibre.github.io#956](https://github.com/maplibre/maplibre.github.io/issues/956), opened 2026-12-06. It proposes a blog post of its own on 3D terrain, out of [nickvellios's MapLibre Native terrain write-up](https://github.com/maplibre/maplibre.github.io/issues/946#issuecomment-7151634206) for the November newsletter, and tags nickvellios and louwers. The issue sets no deadline and no format, and it has no comments yet. The post is about Native. This comment offers a short section on terrain in GL JS as used in a real app, if the authors want one; it does not ask for a spotlight (that goes in #955). Drafted 2026-12-06, not posted.
+
+````md
+Great to see this become a post. If a short GL JS counterpart would help, a "terrain on the web, in production" section, I'd be glad to write one from [Terrain Viewer](https://terrain-viewer.iconem.com) (open source, GL JS terrain at its core). It could cover:
+
+- **Any elevation as `raster-dem`**: COGs, VRT mosaics in any CRS, LERC ImageServers, WCS Float32 and quantized mesh, all re-encoded to Terrarium through `addProtocol`, so the terrain engine never knows the source.
+- **Analysis on the same tiles**: slope, curvature, sky-view factor and live GPU shadows as protocols over the terrain's DEM, draped or as their own layers.
+- **Camera sync across up to eight terrain views**: elevation as a sixth camera parameter, and why no programmatic camera call may run while a pointer is held ([notes](https://terrain-viewer.iconem.com/docs/dev/camera-sync)).
+- **What we would want from Native**: the same encodings and custom sources, so the modes could one day run on mobile.
+
+Two or three paragraphs and a GIF; happy to fit whatever shape the post takes, or to leave it Native-only if that reads better.
+````
+
+</Accordion>
+<Accordion title="Posted · Mapterhorn issue 27: national sources finer than what is ingested">
+
+**Status: posted 2026-10-29** as [a comment on mapterhorn/mapterhorn#27](https://github.com/mapterhorn/mapterhorn/issues/27#issuecomment-6510656252); the issue is still open (2026-12-06). Kept as drafted; the posted comment may differ.
 
 Comment on [mapterhorn/mapterhorn#27](https://github.com/mapterhorn/mapterhorn/issues/27). Facts as of 2026-09-28; to be reworked before posting.
 
@@ -144,7 +229,54 @@ Happy to split any of these into their own issues.
 ````
 
 </Accordion>
-<Accordion title="geomatico/maplibre-cog-protocol: bilinear option when upsampling">
+<Accordion title="Posted · maplibre-contour issue 434: main-thread fetch for custom protocols">
+
+**Status: posted 2026-11-15** as [a comment on onthegomap/maplibre-contour#434](https://github.com/onthegomap/maplibre-contour/issues/434#issuecomment-6894657616); no answer, and no longer needed since contours run in MapLibre's workers (2026-11-16). Kept as drafted; the posted comment may differ.
+
+Comment on [onthegomap/maplibre-contour#434](https://github.com/onthegomap/maplibre-contour/issues/434).
+
+````md
+A follow-up with a working implementation, in case it helps shape an API.
+
+[Terrain Viewer](https://terrain-viewer.iconem.com) added various custom protocols crafted with AI assistance:
+- a set of visualization modes on top of MapLibre's hillshade: slope, curvatures, TPI, local relief model, sky-view factor, openness, Phong shading, etc. Each is its own `addProtocol` scheme that reads a `raster-dem` upstream and computes from it.
+- terrain MapLibre cannot read on its own, again through protocols: `cog://`, `vrt://` for GDAL VRT mosaics in any CRS, `lerc://` for ArcGIS ImageServers, `quantized-mesh://`, `float32dem://` for WMS, `demdiff://` for the difference of two DEMs. We wanted every mode to work on every one of those source types, without any mode knowing which protocol sits underneath its raster-dem.
+
+**What we built.** All of them go through one small registry, [`lib/protocol-registry.ts`](https://github.com/Iconem/terrain-viewer/blob/main/lib/protocol-registry.ts). `registerProtocol()` passes the handler to `maplibregl.addProtocol` and also keeps it, so anything that builds a tile URL itself can call `dispatchTile(url)` and reach the same handler. Architecture notes: [Custom Protocols](https://terrain-viewer.iconem.com/docs/dev/custom-protocols).
+
+**How it feeds maplibre-contour today.** For a template on one of those schemes we build a `DemSource` with `worker: false`, then give its `LocalDemManager` two functions ([`buildRegistryDemSource`](https://github.com/Iconem/terrain-viewer/blob/main/components/LayersAndSources/ContoursLayer.tsx)):
+
+```ts
+dem.manager = new LocalDemManager({
+  demUrlPattern: template, encoding, maxzoom, cacheSize: 100, timeoutMs: 20000,
+  // any registered scheme, through the registry
+  getTile: async (url, ac) => ({ data: await toBitmap(await dispatchTile(url, ac.signal)) }),
+  // straight from the bitmap the protocol returns: no PNG round trip
+  decodeImage: async (bitmap, encoding) => {
+    ctx.drawImage(bitmap, 0, 0)
+    return decodeParsedImage(bitmap.width, bitmap.height, encoding, ctx.getImageData(0, 0, bitmap.width, bitmap.height).data)
+  },
+})
+```
+
+It works: contours now draw over every source type we have, VRT mosaics, LERC, quantized mesh and DEM differences included. Live example over a LiDAR VRT: [Aguada Fénix, Mexico](https://terrain-viewer.iconem.com/?viewMode=2d&zoom=15&lat=17.7338&lng=-91.2886&terrainSourceA=custom-mx-aguadafenix-lidar&showContoursAndGraticules=true&showContours=true&showHillshade=true).
+
+The cost is that isolines run on the main thread, because a `getTile` function cannot be posted to the worker.
+
+**The proposal.** Would you take an option that lets the worker defer the fetch to a main-thread `getTile` over the existing Actor? The worker would send "fetch this URL" to the main thread and get bytes or an `ImageBitmap` back, both transferable. Decoding and isoline generation stay in the worker. That is how MapLibre's own worker already reaches `addProtocol` handlers, so needing the main thread for the fetch is not a red flag, just the same arrangement one level down. Something like:
+
+```ts
+new DemSource({ url: "vrt://…/{z}/{x}/{y}", encoding: "mapbox", worker: true,
+  getTile: (url, ac) => myFetch(url, ac) }) // runs on the main thread, called from the worker
+```
+
+If the contour source in [maplibre/maplibre-style-spec#583](https://github.com/maplibre/maplibre-style-spec/issues/583) lands, this would come for free: MapLibre would fetch the DEM through its normal pipeline, custom protocols included. Until then this closes the gap. Happy to open a PR if the direction suits you.
+````
+
+</Accordion>
+<Accordion title="Dropped · geomatico/maplibre-cog-protocol: bilinear option when upsampling">
+
+**Status: dropped.** Superseded by [geomatico/maplibre-cog-protocol#56](https://github.com/geomatico/maplibre-cog-protocol/issues/56), posted 2026-10-14 and closed 2026-10-20: declaring the source by `url` with no explicit maxzoom lets MapLibre overzoom the last tile ([Upstream requests](/dev/upstream-requests#merged-shipped-or-closed)).
 
 A new issue. Issue 14 is the nearest thread (nearest resampling called deliberate, 2024-11); no option or PR exists. The repo carries the patch meanwhile.
 
@@ -167,122 +299,6 @@ applied only when the pixel window is smaller than the output (upsampling); same
 ````
 
 </Accordion>
-<Accordion title="Esri Community: Wayback releases on a timeline, built on wayback-core">
-
-For the [ArcGIS Living Atlas board](https://community.esri.com/en/categories/arcgis-living-atlas-of-the-world) of Esri Community. Drafted 2026-12-01, not posted.
-
-````md
-Title: An open-source viewer for World Imagery Wayback, built on @esri/wayback-core
-
-Hi all, sharing a free, open-source (MIT) viewer we built at Iconem around World Imagery Wayback, in case it helps others who use the archive to date changes on the ground.
-
-https://historical-satellite.iconem.com (docs: https://historical-satellite.iconem.com/docs/features/esri-wayback/)
-
-What it does with Wayback:
-- Lists the releases that actually changed at the place you look at, as ticks on a timeline, with their capture dates, using Esri's own `@esri/wayback-core` (the SDK behind the Wayback app). Thank you for publishing it.
-- Compares two releases side by side, with a swipe, or overlaid with blend modes (difference, ratio, two-date color composites) and color matching, to see what changed.
-- Puts Wayback next to other dated sources on the same timeline (Sentinel-2 cloudless, NASA HLS, your own imagery), over 3D terrain if you want.
-
-Outside the browser:
-- A desktop app runs a local tile service, so the same Wayback releases can be served as XYZ tiles to QGIS, Blender or CesiumJS.
-- A QGIS plugin (QGIS 3 and 4) lists the Wayback capture dates at the map center and steps through them with QGIS's Temporal Controller.
-
-It runs in the browser, needs no account, and uses the public World Imagery Wayback services under their terms. Feedback is welcome, especially on how we read release and capture dates: the metadata service is sometimes slow (18 to 58 s a query in our tests), and we cache what we can.
-
-Source: https://github.com/Iconem/terrain-viewer
-````
-
-</Accordion>
-<Accordion title="MapLibre style spec: a screen-space clip per layer (design proposal)">
-
-For a new issue on [maplibre-style-spec](https://github.com/maplibre/maplibre-style-spec/issues), labelled as a design proposal and to be presented at a monthly TSC, as [CommanderStorm asked on gl-js issue 48](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6897129818). Drafted 2026-12-04, not posted.
-
-````md
-**Title:** Design proposal: a screen-space clip region per layer
-
-## Motivation
-
-Comparing two layers of one map (two imagery dates, two elevation models, a basemap against an old map) needs a mask fixed to the **screen**: the left half of the viewport for a swipe, a disc around the pointer for a lens, a cell of a grid for a side by side. Layer blending (gl-js 6.18, #48) made per-layer compositing possible, and a fill layer can mask in **world** space, but nothing clips a layer in viewport space.
-
-Workarounds today, and where they stop:
-
-- Two map canvases with CSS `clip-path` (what [Terrain Viewer](https://terrain-viewer.iconem.com) and `maplibre-gl-compare` do): two WebGL contexts, two tile caches, camera sync by hand, and the clip is outside the map canvas, so an export has to rebuild it.
-- A fill polygon rebuilt on every `move` from `unproject()` of the screen rectangle: holds on a flat map from about zoom 3, breaks when the view is pitched to the horizon and on the globe, where the screen rectangle is not a ground polygon.
-
-## Proposal
-
-A layout-independent paint property on every layer type that draws pixels (raster, hillshade, color-relief, fill, line, symbol, fill-extrusion, background):
-
-```json
-"paint": { "raster-clip": ["rect", 0, 0, 0.5, 1] }
-```
-
-- `clip` is a shape in normalized viewport units (0 to 1, origin top left): `["rect", x0, y0, x1, y1]` or `["circle", cx, cy, r]` (r in units of the viewport's smaller side). Absent: no clip.
-- Not data-driven, not zoom-dependent; settable at runtime with `setPaintProperty`, so a swipe handle or a pointer drives it without a restyle.
-- Transitionable, like other paint properties, for animated wipes.
-- Alternative spelling if one property per layer type is unwelcome: a single top-level layer field `"clip"` beside `minzoom` and `maxzoom`.
-
-## Implementation notes (gl-js)
-
-- A rectangle is a scissor test around the layer's draw calls: no shader change, no extra pass.
-- A circle is a stencil mask drawn once per layer (or a discard in the composite pass for layers that already render to a framebuffer for blending).
-- Terrain and globe need nothing special: the clip applies after projection, in framebuffer pixels. Layers draped on terrain (render to texture) are the open point: the clip must apply when the drape is drawn to the screen, not into the terrain tile, which may mean those layers leave the shared drape batch.
-- Symbols: clip the drawn glyphs only; placement and collisions are unchanged (a label hidden by the clip still blocks others). Open question whether that is acceptable.
-
-## Open questions
-
-1. A property per layer type (`raster-clip`, `fill-clip`, …) or one layer-level field?
-2. Units: normalized viewport only, or pixels too (`["rect-px", …]`) for lenses of a fixed size?
-3. Should a clip be invertible (`"outside"`), so one shape serves both sides of a swipe?
-4. MapLibre Native: scissor and stencil exist on every backend; is anything blocking there?
-
-## Prior art
-
-Mapbox GL JS `clip` layer (world space, a different need), OpenLayers `prerender`/`postrender` canvas clipping used by its layer-swipe example, Leaflet side-by-side (CSS clip on panes), deck.gl `ClipExtension` and `MaskExtension`, CSS `clip-path`.
-
-Happy to write the gl-js PR for the rectangle case once the shape of the property is agreed.
-````
-
-</Accordion>
-<Accordion title="MapLibre newsletter, December 2026: Community Spotlight">
-
-A comment on [maplibre/maplibre.github.io#955](https://github.com/maplibre/maplibre.github.io/issues/955), the call for the December newsletter. Submissions close **30 December 2026, 18:00 UTC**. The call asks for project updates, events and Community Spotlights. A spotlight project must be open source, and non-commercial or public-good work comes first; it needs a short description and a link, and screenshots or GIFs help. The November call ([#946](https://github.com/maplibre/maplibre.github.io/issues/946)) was missed. Its accepted entries were a heading, one or two paragraphs, a thanks line and a picture, so this draft keeps that shape. Attach a GIF or screenshot when posting: the split view of a River REM beside Fisk's 1944 map, or the 4x2 modes grid. Drafted 2026-12-06, not posted.
-
-````md
-## Community Spotlight: Terrain Viewer
-
-[Terrain Viewer](https://terrain-viewer.iconem.com) is an open-source (MIT) browser app for reading relief, built on MapLibre GL JS by [Iconem](https://iconem.com), a heritage digitisation studio. It streams elevation from many places: Mapterhorn, national LiDAR and elevation from 32 countries, COGs, GDAL VRT mosaics, ArcGIS ImageServers, WMS/WCS and quantized mesh. On top of MapLibre's hillshade it computes about twenty-five visualisation modes in the browser, among them slope, curvature, sky-view factor, openness, local relief model, a river relative elevation model (REM) and live GPU terrain shadows. Each mode is its own `addProtocol` scheme over a `raster-dem`, so every mode works on every source. Up to eight synced views (split, swipe, grid, blend modes) compare two DEMs, two imagery dates or an old map with LiDAR.
-
-New this autumn:
-- **River REM**: height above the river, computed live from the view's DEM and the main OpenStreetMap river.
-- **Historical imagery timeline**: Esri Wayback, NASA HLS, STAC catalogs (OpenAerialMap, Maxar/Vantor Open Data) and dated old maps (David Rumsey, Allmaps), side by side or blended over 3D terrain.
-- **Vector overlays**: Overture buildings and roofs in 3D, Open Landmarks models, UNESCO and Wikidata heritage layers.
-- **Beyond the browser**: a desktop app and a tile service that serve every source and mode as XYZ tiles or quantized mesh, for QGIS (with a plugin), Blender and CesiumJS.
-
-It needs no account. Some of what it needed went back upstream, like the blend modes of GL JS 6.20.
-
-- App: https://terrain-viewer.iconem.com
-- Source: https://github.com/Iconem/terrain-viewer
-- Docs: https://terrain-viewer.iconem.com/docs
-
-<!-- attach: River REM / Fisk split GIF -->
-````
-
-</Accordion>
-<Accordion title="MapLibre blog: 3D terrain post, a GL JS section offered">
-
-A comment on [maplibre/maplibre.github.io#956](https://github.com/maplibre/maplibre.github.io/issues/956), opened 2026-12-06. It proposes a blog post of its own on 3D terrain, out of [nickvellios's MapLibre Native terrain write-up](https://github.com/maplibre/maplibre.github.io/issues/946#issuecomment-7151634206) for the November newsletter, and tags nickvellios and louwers. The issue sets no deadline and no format, and it has no comments yet. The post is about Native. This comment offers a short section on terrain in GL JS as used in a real app, if the authors want one; it does not ask for a spotlight (that goes in #955). Drafted 2026-12-06, not posted.
-
-````md
-Great to see this become a post. If a short GL JS counterpart would help, a "terrain on the web, in production" section, I'd be glad to write one from [Terrain Viewer](https://terrain-viewer.iconem.com) (open source, GL JS terrain at its core). It could cover:
-
-- **Any elevation as `raster-dem`**: COGs, VRT mosaics in any CRS, LERC ImageServers, WCS Float32 and quantized mesh, all re-encoded to Terrarium through `addProtocol`, so the terrain engine never knows the source.
-- **Analysis on the same tiles**: slope, curvature, sky-view factor and live GPU shadows as protocols over the terrain's DEM, draped or as their own layers.
-- **Camera sync across up to eight terrain views**: elevation as a sixth camera parameter, and why no programmatic camera call may run while a pointer is held ([notes](https://terrain-viewer.iconem.com/docs/dev/camera-sync)).
-- **What we would want from Native**: the same encodings and custom sources, so the modes could one day run on mobile.
-
-Two or three paragraphs and a GIF; happy to fit whatever shape the post takes, or to leave it Native-only if that reads better.
-````
-
-</Accordion>
 </Accordions>
+
+</section>

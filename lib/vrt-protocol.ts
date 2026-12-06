@@ -132,9 +132,16 @@ const MAX_READ_PIXELS = 8e6
 const APPROX_GRID = 1
 const APPROX_MAX_ERR_PX = 0.125
 
-/** `gem15://dtm` or `gem15://dsm` where a VRT URL is expected (see the header). */
-const GEM15_RE = /^gem15:\/\/(dtm|dsm)$/
+/** `gem15://dtm` or `gem15://dsm` where a VRT URL is expected (see the
+ *  header): GEM-15 v1.1, the current release. `gem15://v1/dtm` and
+ *  `gem15://v1/dsm` read v1, superseded on 2026-12-02 and kept for the links
+ *  and exports made with it. Group 1 is the "<version>/<band>" key the cell
+ *  loader takes. */
+const GEM15_RE = /^gem15:\/\/((?:v1\/)?(?:dtm|dsm))$/
 const GEM15_BUCKET = "climate-and-sustainability"
+/** The bucket folder of each GEM-15 release: v1 in gem-15/, v1.1 in
+ *  gem-15_v1.1.0/ (same cell layout, same STAC item paths under it). */
+const GEM15_PREFIX = { v1: "gem-15", current: "gem-15_v1.1.0" } as const
 /** Cells one tile may touch: at minzoom 7 a tile is 2.8 degrees, so 9 to 16. */
 const GEM15_CELLS_PER_TILE = 25
 /** What getVrtInfo answers for a gem15:// URL: the dataset's extent, 15 m
@@ -405,18 +412,22 @@ async function obInfo(year: string, signal?: AbortSignal): Promise<VrtInfo> {
 // for a negative number (wm91sm1 is 91W to 90W, 1S to 0); the group folder is
 // the 10 degree square, `p40_p0` for 40N..50N x 0..10E, `m10_m100` for
 // 10S..0 x 100W..90W. The STAC item sits at
-// gem-15/stac/gem-15/<group>/<cell>/<cell>.json, the COGs at
-// gem-15/<group>/<cell>/<band>/zall/mosaic.tif.
+// <prefix>/stac/gem-15/<group>/<cell>/<cell>.json, the COGs at
+// <prefix>/<group>/<cell>/<band>/zall/mosaic.tif, <prefix> being gem-15 for
+// v1 and gem-15_v1.1.0 for v1.1 (GEM15_PREFIX).
 const gemNum = (n: number) => (n < 0 ? `m${-n}` : String(n))
 const gemGroupNum = (n: number) => (n < 0 ? `m${-n}` : `p${n}`)
 const gemCellCache = new Map<string, Promise<VrtDoc | null>>()
-function loadGem15Cell(band: string, lon: number, lat: number, signal?: AbortSignal): Promise<VrtDoc | null> {
+function loadGem15Cell(spec: string, lon: number, lat: number, signal?: AbortSignal): Promise<VrtDoc | null> {
+  const v1 = spec.startsWith("v1/")
+  const band = v1 ? spec.slice(3) : spec
+  const prefix = v1 ? GEM15_PREFIX.v1 : GEM15_PREFIX.current
   const cell = `w${gemNum(lon)}s${gemNum(lat)}`
-  const key = `${band}/${cell}`
+  const key = `${spec}/${cell}`
   const hit = gemCellCache.get(key)
   if (hit) return hit
   const group = `${gemGroupNum(Math.floor(lat / 10) * 10)}_${gemGroupNum(Math.floor(lon / 10) * 10)}`
-  const itemUrl = gcsMediaUrl(GEM15_BUCKET, `gem-15/stac/gem-15/${group}/${cell}/${cell}.json`)
+  const itemUrl = gcsMediaUrl(GEM15_BUCKET, `${prefix}/stac/gem-15/${group}/${cell}/${cell}.json`)
   const p = fetch(itemUrl, { signal })
     .then(async (r) => {
       // No item, no cell: the sea, Russia, China, Mongolia, Greenland,

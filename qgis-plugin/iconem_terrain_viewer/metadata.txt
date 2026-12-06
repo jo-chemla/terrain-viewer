@@ -16,6 +16,7 @@ icon=icon.svg
 tags=terrain,dem,elevation,hillshade,slope,sky view factor,openness,contours,lidar,archaeology,xyz,vector tiles,web,ogc api,historical imagery,wayback,satellite,temporal,time series
 changelog=0.12.16
     * Library: the Impasto entries (Almond Blossom height and colour scans, and their local-proxy copies) are removed from the terrain and raster libraries
+    * Google GEM-15 DTM, DSM and nDSM read version 1.1 (published 2 December 2026: a DTM refined with Sentinel-1, NISAR and GEDI, both models destriped, heights on EGM2008), with the next tile service; same source ids. Version 1 stays readable as gem15://v1/dtm and gem15://v1/dsm.
     0.12.15
     * Raster library, Snow, avalanche and weather: snow depth (ECCC GDPS worldwide, HRDPS and CaLDAS over Canada and the northern US, NOAA SNODAS over the US), snow water equivalent (NOAA SNODAS, NASA SMAP snow mass, SYKE over Finland) and NVE's steepness and runout map of Norway; the app's RainViewer radar is not listed, its frames have no fixed address
     0.12.14
