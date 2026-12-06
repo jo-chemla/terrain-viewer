@@ -4513,6 +4513,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "meteoFranceKey",
+      "default": "\"\"",
+      "note": "Météo-France API key (portail-api.meteofrance.fr: a free account, then an application of the \"API Key\" type subscribed to AROME, AROME-PI, ARPEGE and DonneesPubliquesBRA)."
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "sentinelHubInstanceId",
       "default": "import.meta.env.VITE_SENTINEL_HUB_INSTANCE_ID ?? \"\"",
       "note": "Copernicus Data Space Sentinel Hub configuration (\"instance\") id."

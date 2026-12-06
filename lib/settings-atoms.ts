@@ -64,6 +64,13 @@ export const planetAccessTokenAtom = atomWithStorage("planetAccessToken", "")
 // short-lived per-asset tile token by lib/quantized-mesh-protocol.ts; neither
 // ever goes into a URL or a shared link.
 export const cesiumIonKeyAtom = atomWithStorage("cesiumIonKey", import.meta.env.VITE_CESIUM_ION_TOKEN ?? "")
+// Météo-France API key (portail-api.meteofrance.fr: a free account, then an
+// application of the "API Key" type subscribed to AROME, AROME-PI, ARPEGE and
+// DonneesPubliquesBRA). Unlocks the Library's AROME and ARPEGE overlays and the
+// day's BERA in a French massif's avalanche card (lib/meteofrance.ts). Sent as
+// the `apikey` header, never in an address or a shared link; kept in this
+// browser only. No env default: a key must never reach a build.
+export const meteoFranceKeyAtom = atomWithStorage("meteoFranceKey", "")
 // Copernicus Data Space Sentinel Hub configuration ("instance") id. The OGC
 // services at sh.dataspace.copernicus.eu/ogc/{wms,wmts}/<id> authenticate by
 // this id alone, so it is a credential: entered by the visitor, kept in this

@@ -93,8 +93,9 @@ RASTER_FIELDS = ("id", "name", "shortName", "type", "url", "role", "scheme", "mi
                  "licenseName", "licenseUrl", "citation", "doi")
 
 
-# Schemes the app resolves at view time (lib/rainviewer.ts): no address QGIS can open.
-VIEW_TIME_SCHEMES = ("rainviewer://",)
+# Schemes the app resolves at view time (lib/rainviewer.ts, lib/meteofrance.ts: a
+# frame list, or a keyed WMS in EPSG:4326 read with a header): no address QGIS can open.
+VIEW_TIME_SCHEMES = ("rainviewer://", "meteofrance://")
 
 
 def raster_sources():

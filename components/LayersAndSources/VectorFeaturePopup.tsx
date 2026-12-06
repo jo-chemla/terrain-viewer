@@ -7,7 +7,9 @@ import { useAtomValue } from "jotai"
 import { ExternalLink, Maximize2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { LAYER_SLOTS } from "./MapLayers"
-import { customVectorSourcesAtom, elevationPickerActiveAtom, georefActiveAtom, sunShadowActiveAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
+import { customVectorSourcesAtom, elevationPickerActiveAtom, georefActiveAtom, meteoFranceKeyAtom, sunShadowActiveAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
+import { beraMassifNumber } from "@/lib/meteofrance"
+import { BeraCard } from "./BeraCard"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { joinedProperties, loadedVectorJoin } from "@/lib/vector-join"
@@ -131,6 +133,10 @@ export const VectorFeaturePopup = memo(({ ids }: { ids: string[] }) => {
   }, [mapRef])
 
   const card = useMemo(() => (selected ? featureCard(selected.entry, selected.properties) : null), [selected])
+  // A French massif of the avalanche overlay, with a Météo-France key: the
+  // day's BERA in the card, in place of the link to the range's page.
+  const mfKey = useAtomValue(meteoFranceKeyAtom).trim()
+  const beraMassif = selected && mfKey && selected.entry.join?.feed === "eaws-ratings" ? beraMassifNumber(String(selected.properties.id ?? "")) : null
   const highlight = useMemo(() => (selected ? { type: "Feature" as const, properties: {}, geometry: selected.geometry } : null), [selected])
   if (!selected || !card || !highlight) return null
 
@@ -178,12 +184,13 @@ export const VectorFeaturePopup = memo(({ ids }: { ids: string[] }) => {
             <Tip content="Zoom to this feature"><Button variant="outline" size="sm" className="h-7 cursor-pointer bg-transparent px-2 text-xs" onClick={zoomTo}>
               <Maximize2 className="h-3.5 w-3.5" /> Zoom to
             </Button></Tip>
-            {card.links.map((l) => (
+            {card.links.filter((l) => !(beraMassif && l.href === selected.properties.bera)).map((l) => (
               <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline min-w-0">
                 <span className="truncate">{l.label}</span> <ExternalLink className="h-3 w-3 shrink-0" />
               </a>
             ))}
           </div>
+          {beraMassif && <BeraCard massif={beraMassif} fallbackUrl={typeof selected.properties.bera === "string" ? selected.properties.bera : undefined} />}
         </div>
       </Popup>
     </>

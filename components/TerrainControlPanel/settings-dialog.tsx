@@ -38,6 +38,8 @@ import { listPersistedVectorLayers, clearAllPersistedVectorLayers } from "@/lib/
 import { persistVectorLayersAtom } from "./TerraDrawSystem"
 import { useTheme } from "@/lib/controls-utils"
 import { PasswordInput, SegmentedToggle } from "./controls-components"
+import { MeteoFranceKeyField } from "./meteofrance-key-field"
+import { meteoFranceKeyAtom } from "@/lib/settings-atoms"
 import { TooltipIconButton } from "./controls-components"
 import { JsonEditor } from "@/components/ui/json-editor"
 import { ColorThemeSelect, SOURCE_GROUPS, DEFAULT_GROUP_SOURCES } from "@/components/theme-switcher"
@@ -413,6 +415,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [planetAccessToken, setPlanetAccessToken] = useAtom(planetAccessTokenAtom)
   const [cesiumIonKey, setCesiumIonKey] = useAtom(cesiumIonKeyAtom)
   const [shInstanceId, setShInstanceId] = useAtom(sentinelHubInstanceIdAtom)
+  const [meteoFranceKey, setMeteoFranceKey] = useAtom(meteoFranceKeyAtom)
   const [cesiumDetailOffset, setCesiumDetailOffset] = useAtom(cesiumDetailOffsetAtom)
   const [googleKey, setGoogleKey] = useAtom(googleKeyAtom)
   const [titilerEndpoint, setTitilerEndpoint] = useAtom(titilerEndpointAtom)
@@ -614,7 +617,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   // from Batch always commits whatever text is currently there.
   const handleApiKeysViewModeChange = useCallback((mode: "individual" | "batch") => {
     if (mode === "batch") {
-      setBatchApiKeys([`MAPBOX_ACCESS_TOKEN=${mapboxKey}`, `MAPTILER_API_KEY=${maptilerKey}`, `HERE_API_KEY=${hereKey}`, `PLANET_API_KEY=${planetKey}`, `GOOGLE_API_KEY=${googleKey}`, `CESIUM_ION_TOKEN=${cesiumIonKey}`, `SENTINEL_HUB_INSTANCE_ID=${shInstanceId}`].join("\n"))
+      setBatchApiKeys([`MAPBOX_ACCESS_TOKEN=${mapboxKey}`, `MAPTILER_API_KEY=${maptilerKey}`, `HERE_API_KEY=${hereKey}`, `PLANET_API_KEY=${planetKey}`, `GOOGLE_API_KEY=${googleKey}`, `CESIUM_ION_TOKEN=${cesiumIonKey}`, `SENTINEL_HUB_INSTANCE_ID=${shInstanceId}`, `METEO_FRANCE_API_KEY=${meteoFranceKey}`].join("\n"))
     } else {
       batchApiKeys.split("\n").forEach((line) => {
         // Split on the FIRST "=" only: a base64 token can legitimately carry
@@ -630,11 +633,12 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
           if (key.trim() === "GOOGLE_API_KEY") setGoogleKey(value.trim())
           if (key.trim() === "CESIUM_ION_TOKEN") setCesiumIonKey(value.trim())
           if (key.trim() === "SENTINEL_HUB_INSTANCE_ID") setShInstanceId(value.trim())
+          if (key.trim() === "METEO_FRANCE_API_KEY") setMeteoFranceKey(value.trim())
         }
       })
     }
     setApiKeysViewMode(mode)
-  }, [batchApiKeys, mapboxKey, googleKey, maptilerKey, hereKey, planetKey, cesiumIonKey, shInstanceId, setMapboxKey, setGoogleKey, setMaptilerKey, setHereKey, setPlanetKey, setCesiumIonKey, setShInstanceId])
+  }, [batchApiKeys, mapboxKey, googleKey, maptilerKey, hereKey, planetKey, cesiumIonKey, shInstanceId, meteoFranceKey, setMapboxKey, setGoogleKey, setMaptilerKey, setHereKey, setPlanetKey, setCesiumIonKey, setShInstanceId, setMeteoFranceKey])
 
   return (
     <Dialog
@@ -1279,6 +1283,8 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                     <a href="/docs/features/api-keys/" target="_blank" rel="noopener noreferrer" className="underline">API keys</a>.
                   </p>
                 </div>
+
+                <MeteoFranceKeyField />
 
                 <div className="space-y-2">
                   <Label htmlFor="planet-key">Planet API Key</Label>

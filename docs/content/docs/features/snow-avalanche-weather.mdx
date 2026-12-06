@@ -5,7 +5,7 @@ description: "The day's avalanche danger of every European warning region (the B
 
 <OpenInApp href="/?appMode=terrain&zoom=7&lat=45.92&lng=6.87&vectorOverlayIds=eaws-avalanche-danger">Today's avalanche danger over the Alps</OpenInApp>
 
-Mountain apps such as Whympr draw the avalanche bulletin, the slopes over 30 degrees and the weather over their 3D map. The open part of that is in the Library under one title, **Snow, avalanche and weather**, in two tabs: the avalanche danger is a [vector overlay](/features/vector-overlays), the rest are [raster overlays](/features/basemaps). Nothing here needs a key.
+Mountain apps such as Whympr draw the avalanche bulletin, the slopes over 30 degrees and the weather over their 3D map. The open part of that is in the Library under one title, **Snow, avalanche and weather**, in two tabs: the avalanche danger is a [vector overlay](/features/vector-overlays), the rest are [raster overlays](/features/basemaps). Nothing here needs a key, except Météo-France's forecasts and the day's full BERA, which a free Météo-France key opens (see [Météo-France key](#météo-france-key)).
 
 ## Avalanche danger today
 
@@ -22,7 +22,7 @@ Mountain apps such as Whympr draw the avalanche bulletin, the slopes over 30 deg
 
 The legend is in the overlay's settings (the cog of its row). **Click a region** for its card: its name and warning service, the level, the levels above and below the bulletin's elevation limit and morning against afternoon when they differ, the day the ratings are for, and the links:
 
-- **BERA (Météo-France)**, for a French massif: Météo-France's avalanche risk page of its range (northern Alps, southern Alps, Pyrenees, Corsica), where the massif's bulletin is read. Météo-France has no public address per massif without a key (see below).
+- **BERA (Météo-France)**, for a French massif: Météo-France's avalanche risk page of its range (northern Alps, southern Alps, Pyrenees, Corsica), where the massif's bulletin is read. Météo-France has no public address per massif without a key. **With a Météo-France key** the card shows the day's bulletin itself instead (see [Météo-France key](#météo-france-key)).
 - **Bulletin**, elsewhere: the service's own page. For Tyrol, South Tyrol and Trentino it is that region's bulletin of the day on avalanche.report.
 - **Full bulletin data (CAAML JSON)**: the whole bulletin as the service published it, text included, in the CAAML v6 format.
 
@@ -76,13 +76,42 @@ The day is the browser's. A view left open overnight keeps the day it loaded: re
 
 **Daily snow cover for a chosen day.** NASA GIBS also serves the daily snow cover of MODIS and VIIRS. They are not Library entries because their latest day is blank over Europe until it is processed (checked 2026-12-04): add one for a date of your choice with **Add Basemap, WMTS** (`gibs.earthdata.nasa.gov`, layer `MODIS_Terra_NDSI_Snow_Cover` or `VIIRS_NOAA20_NDSI_Snow_Cover`).
 
+## Météo-France key
+
+A free key from Météo-France's API portal (how to get one: [API keys, Météo-France](/features/api-keys#météo-france-api-key)) opens two things.
+
+**Forecast overlays.** Library, Basemap tab, Snow, avalanche and weather. Without the key these rows say *needs key* and cannot be added.
+
+| Entry | Model, grid | Layer (WMS) | Where |
+| --- | --- | --- | --- |
+| Snow depth AROME | AROME, 0.01° (about 1.3 km) | `SNOW_DEPTH__GROUND_OR_WATER_SURFACE` | France and its borders: the whole Alps, the Pyrenees, Corsica (37.5° to 55.4° N, 12° W to 16° E) |
+| Snowfall AROME | AROME, 0.01° | `TOTAL_SNOW_PRECIPITATION__GROUND_OR_WATER_SURFACE` (since the run began) | Same |
+| Gusts AROME | AROME, 0.01° | `WIND_SPEED_GUST__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND`, 10 m | Same |
+| Temperature AROME | AROME, 0.01° | `TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND`, 2 m | Same |
+| Freezing level AROME | AROME, 0.025° (2.5 km; the 1.3 km grid does not carry it) | `ALTITUDE_TEMPERATURE__ISOTHERMAL_LEVEL_27315` (0 °C) | Same |
+| Precipitation now AROME-PI | AROME-PI nowcast, 0.01°, 15-minute steps | `TOTAL_PRECIPITATION_RATE__GROUND_OR_WATER_SURFACE` | Same |
+| Snow depth, gusts, freezing level ARPEGE | ARPEGE, 0.1° (about 11 km) | the same layer names | Europe, 20° to 72° N, 32° W to 42° E: Scandinavia, the Balkans, the Carpathians |
+
+Each tile shows **the forecast hour nearest now from the latest run**: the app reads the service's capabilities (once per ten minutes) for the run (`reference_time`) and the hours (`time`) it lists. Tiles already drawn keep their hour: switch the overlay off and on to renew them. The service draws in EPSG:4326 only; the app asks for the part of each tile inside the model's domain and resamples it to the map's projection (no request at all outside the domain). Colors and legends are Météo-France's own default styles.
+
+**The day's BERA in the avalanche card.** Click a French massif of the [avalanche danger overlay](#avalanche-danger-today): under the EAWS level, the card reads that massif's bulletin from the API and shows when it was issued and until when it holds, the level below and above the bulletin's elevation limit, the aspects it marks, the snowpack summary, spontaneous and skier-triggered avalanches, the next day's level and trend, snow depth north and south by elevation, the range of the 0 °C isotherm, the full text (folded), and a **PDF** button for Météo-France's own two-page bulletin. The text is Météo-France's, in French. Each bulletin is read once per half hour.
+
+**Limits.** The free plan allows 50 requests a minute per API (AROME, AROME-PI, ARPEGE and the BERA count apart): the app spaces its requests to stay under it, so a first view of a large area can take a minute to fill. The overlays use 512 px tiles and stop asking past zoom 7 (AROME), 6 (the freezing level) and 4 (ARPEGE), the model's own grid; the map enlarges beyond. Not in the QGIS plugin.
+
+**Not built: the 5-minute radar mosaic.** Météo-France serves it (DonneesPubliquesRadar) as HDF5 files only, which the map cannot draw without a decoder; AROME-PI's precipitation rate is the nearest picture. RainViewer's mosaic (above) includes the French radars, keyless.
+
+**Checked, and not.** Checked on 2026-12-06 against the service: the gateway (`public-api.meteofrance.fr/public/…`), its CORS (open, the 401 included), the `apikey` header, one subscription per API, the 50-a-minute plan, the WMS paths and parameters and the layer names of each API's published description (OpenAPI), and the BERA's XML format (the keyless archive holds the same files). Not checked, for want of a key: the capabilities document itself (how its run and hours are written: the reader takes lists and ISO intervals, and falls back to the service's defaults), the pictures' colors, and the API's BERA answer for a massif out of season.
+
+### Does the EAWS feed replace Météo-France?
+
+For the danger level, yes: the EAWS overlay reads Météo-France's own bulletin every day, keyless, and gives the level per massif, above and below the elevation limit, morning and afternoon. What the BERA adds, and only the key brings: the aspects concerned (the rose of slopes), the elevation limit's value, the avalanche problems in words (wind slabs, glide avalanches, a persistent weak layer, with their size and where), the snowpack and snow quality text, snow depth by elevation and side, fresh snow over the last days, the weather to come (0 °C isotherm, wind at two heights) and the next day's level with its trend. The EAWS feed's **Full bulletin data** link gives a CAAML version of the same bulletin, aspects and problems included, but as raw JSON.
+
 ## What needs a key
 
-Not added: the app holds keys for Mapbox, MapTiler, Cesium ion, HERE and Planet only, and none of these services is among them.
+Not added: no key for these is held by the app.
 
 | Service | What it would give | Why not |
 | --- | --- | --- |
-| Météo-France public API (`portail-api.meteofrance.fr`) | The day's BERA per massif as PDF and XML, the massif list, AROME and ARPEGE forecasts as WMS and WCS, the 5-minute radar mosaic, the live vigilance map | Every endpoint answers 401 without a key (free account, token to renew). See Météo-France below |
 | OpenWeatherMap tiles | Precipitation, clouds, wind, temperature | 401 without a key; its keyless proxy is gone |
 | Copernicus snow products (HR-S&I: fractional snow cover from Sentinel-2, 20 m) | Snow cover at slope scale | Behind an account (WEkEO, Copernicus Data Space); the public WMS did not answer |
 
@@ -91,9 +120,8 @@ Not added: the app holds keys for Mapbox, MapTiler, Cesium ion, HERE and Planet 
 Météo-France's data has been open since 1 January 2024 (Licence Ouverte 2.0, Etalab). Open does not mean keyless (checked 2026-12-04):
 
 - **Open and keyless** (meteo.data.gouv.fr, files on object storage, CORS-open): the AROME and ARPEGE forecast models as **GRIB2 files only** (kept 14 days; no keyless WMS or WMTS, so nothing the map can draw directly), station climatology, the snow station network and the snowpack model per massif (daily CSV files), the vigilance archive, the Coméphore radar reanalysis.
-- **Open but keyed** (a free account on `portail-api.meteofrance.fr`, then an API key or an hourly token): the day's BERA per massif (XML and PDF), the AROME and ARPEGE WMS and WCS, the 5-minute radar mosaic, the live vigilance map.
+- **Open but keyed** (a free account on `portail-api.meteofrance.fr`, then an API key or an hourly token): the day's BERA per massif (XML and PDF), the AROME and ARPEGE WMS and WCS, the 5-minute radar mosaic (HDF5), the live vigilance map. The app uses the BERA and the WMS: [Météo-France key](#météo-france-key).
 - **The BERA without a key, a day late**: each massif's bulletin, XML and PDF, is copied to `meteofrance.s3.sbg.io.cloud.ovh.net/data/BULLETIN/BRA/{yyyy}/{mm}/{dd}/` after the day it is for has ended (the bulletin issued on 2 December for the 3rd was there on the 3rd at 16:00): an archive, not the day's bulletin. The day's danger number per massif stays keyless through the EAWS feed of the overlay above, which reads Météo-France's own bulletin.
-- **What an optional Météo-France key would add** (not built): the day's full BERA in a massif's card (text, the rose of aspects, snow depth by elevation, the PDF), AROME and ARPEGE as overlays (snow, wind, freezing level, 1.3 km) and the 5-minute radar. It would need a new key in the app's API key settings; a key of the portal's "API Key" type avoids the hourly token.
 
 ## Looked at and left out
 
@@ -109,4 +137,4 @@ Météo-France's data has been open since 1 January 2024 (Licence Ouverte 2.0, E
 
 ## In QGIS
 
-The plugin's Raster library lists the same rasters under the same title (0.12.15 adds the snow depth, snow water equivalent and NVE entries). Two are not offered there: the avalanche danger overlay (the plugin does not join the day's ratings to the regions) and RainViewer's radar (its frames have no fixed address).
+The plugin's Raster library lists the same rasters under the same title (0.12.15 adds the snow depth, snow water equivalent and NVE entries). Not offered there: the avalanche danger overlay (the plugin does not join the day's ratings to the regions), RainViewer's radar (its frames have no fixed address) and the Météo-France overlays (a keyed WMS in EPSG:4326 whose run and hour the app resolves when it draws).

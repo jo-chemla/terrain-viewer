@@ -34,7 +34,7 @@ export type SourceSection = "defaults" | "library" | "custom"
  *  atom's storage key, and the tile service's request parameter). A `{API_KEY}`
  *  placeholder in `url` is filled with it; a source is hidden from the
  *  pickers until its key is set. */
-export type SourceApiKey = "mapboxKey" | "maptilerKey" | "cesiumIonKey" | "hereKey" | "planetKey"
+export type SourceApiKey = "mapboxKey" | "maptilerKey" | "cesiumIonKey" | "hereKey" | "planetKey" | "meteoFranceKey"
 
 /** A Library entry's catalog search: the STAC preset (an id in
  *  lib/stac-presets.ts's STAC_PRESETS) and the collection to preselect in it.
