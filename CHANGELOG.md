@@ -9,6 +9,7 @@
 - **[3DTiled in Sources Coverage](/docs/features/coverage-overlays)**: the footprints of about 1,800 open 3D tilesets, each opening in the 3DTiled viewer.
 - **[GEM-15 v1.1](/docs/dev/cell-routed-sources)**: Google's refined global DTM and DSM, under the same source ids.
 - **[Profile colored by slope on the map](/docs/features/tools)**: the trace on the map follows the graph's slope colors.
+- **[REMs after Dan Coe](/docs/features/rems-after-dan-coe)**: 28 more rivers, 128 of his 203 pictures.
 
 #### Details
 
@@ -27,6 +28,7 @@
 - Source info: the Tile service row is hidden for raw-height WMS terrain too.
 - Open in › Heritage Map: opens with its search, sources, state, style, download and advanced panels and sites colored by source.
 - Library: the Impasto painting scans are removed.
+- REMs after Dan Coe: 28 more rivers (Knik, Waiho, Vistula, Lena delta, Mississippi, Missouri, Murray, Danube at Gemenc…); the 75 left out each named with the reason.
 - Docs: Related Work gains Tesar, japanscan and EveryCityMap; Upstream Requests is regrouped by state in folded sections and embeds the post drafts; notes on Arkhub's GEDI canopy data and on Vantor's terrain offering; drafts for the MapLibre December newsletter and the 3D terrain blog post.
 
 # Changelog — Avalanche Danger and Snow, Venice TimeAtlas, Heritage Map
