@@ -1,3 +1,34 @@
+# Changelog — Météo-France Forecasts, DoG Mound Detector, 3DTiled Coverage, GEM-15 v1.1
+
+<!-- released: 2026-12-06T18:00 -->
+
+#### TL;DR
+
+- **[Météo-France forecasts with your key](/docs/features/snow-avalanche-weather)**: AROME and ARPEGE snow depth, fresh snow, gusts, temperature and freezing level, AROME-PI rain now, and the day's full BERA in the avalanche card.
+- **[Scale-space DoG mound detector](/docs/features/visualization-modes#two-methods-lrm--vetoes-or-scale-space-dog)**: a second method for mound candidates, by diameter range and height, circles drawn at their real size.
+- **[3DTiled in Sources Coverage](/docs/features/coverage-overlays)**: the footprints of about 1,800 open 3D tilesets, each opening in the 3DTiled viewer.
+- **[GEM-15 v1.1](/docs/dev/cell-routed-sources)**: Google's refined global DTM and DSM, under the same source ids.
+- **[Profile colored by slope on the map](/docs/features/tools)**: the trace on the map follows the graph's slope colors.
+
+#### Details
+
+##### QGIS Plugins
+
+- **0.12.16**: GEM-15 reads version 1.1 with the new tile service; the Impasto entries are removed.
+- **Send2MapApp 0.5.4**: the entries are named "Historical Imagery" and "River REM"; Heritage Map opens with its panels open and sites colored by source.
+
+##### App, docs
+
+- Météo-France: an API key in Settings with a Test button (`apikey` header only, never in a link); nine keyed layers through `meteofrance://` (latest run, nearest hour, reprojected from EPSG:4326, under 50 requests a minute); Library rows that need a missing key are marked "needs key" and cannot be added; the BERA of a French massif in the avalanche card with a PDF button.
+- Mound candidates: a Method switch, LRM + vetoes or scale-space DoG (`tellsMethod`, `tellDogMinDiameter`, `tellDogMaxDiameter`, `tellDogThreshold`, `tellDogEdgeRatio`, `tellDogMarkerScale`); banks and ridges rejected by an edge test; the tile service follows the method.
+- Sources Coverage: 3DTiled open aggregate and 3DTiled cities (bounding-sphere circles, on the `dataset-indexes` release, rebuilt monthly).
+- GEM-15: version 1.1 (DTM refined with Sentinel-1, NISAR and GEDI, destriped, on EGM2008) under the same ids; version 1 stays readable as `gem15://v1/dtm` and `gem15://v1/dsm`.
+- Coverage under the cursor: a size or layout chosen by hand is kept apart for lists mostly with pictures and lists mostly without, so a terrain-only list opens compact and as a list again.
+- Source info: the Tile service row is hidden for raw-height WMS terrain too.
+- Open in › Heritage Map: opens with its search, sources, state, style, download and advanced panels and sites colored by source.
+- Library: the Impasto painting scans are removed.
+- Docs: Related Work gains Tesar, japanscan and EveryCityMap; Upstream Requests is regrouped by state in folded sections and embeds the post drafts; notes on Arkhub's GEDI canopy data and on Vantor's terrain offering; drafts for the MapLibre December newsletter and the 3D terrain blog post.
+
 # Changelog — Avalanche Danger and Snow, Venice TimeAtlas, Heritage Map
 
 <!-- released: 2026-12-04T12:00 -->
