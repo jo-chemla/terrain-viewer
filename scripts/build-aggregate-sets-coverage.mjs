@@ -32,7 +32,7 @@ const OUT = join(ROOT, "public/coverage/aggregate-sets.geojson")
 const REPO = "jo-chemla/3dtiled-to-3dtiles"
 const DIR = "packages/tile-server/aggregate-sets"
 const RAW = `https://raw.githubusercontent.com/${REPO}/main/${DIR}`
-const KNOWN = ["aerometrex", "buildings-3d", "cities", "esri-3d", "flai", "funes", "heritage-meshes", "japan-pointclouds", "openheritage3d", "photomeshes-world", "restricted-meshes", "splats-world", "vendor-meshes", "vexcel"]
+const KNOWN = ["aerometrex", "buildings-3d", "cities", "esri-3d", "flai", "funes", "heritage-meshes", "japan-pointclouds", "openheritage3d", "photomeshes-world", "pointclouds-world", "restricted-meshes", "splats-world", "vendor-meshes", "vexcel"]
 const MIN_R = 50 // metres
 const MAX_R = 150_000 // metres
 
