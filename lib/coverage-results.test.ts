@@ -76,7 +76,7 @@ test("defaults: old maps oldest first; terrain finest first; a pick this session
   assert.deepEqual(coverageResultsDefaults("oldMaps", {}, stored), { view: "grid", large: true, sort: "date-asc" })
   assert.deepEqual(coverageResultsDefaults("terrain", {}, stored, false), { view: "list", large: false, sort: "gsd" })
   assert.deepEqual(coverageResultsDefaults("other", {}, stored, false), { view: "list", large: false, sort: "match" })
-  assert.deepEqual(coverageResultsDefaults("oldMaps", { view: "list", large: false, sort: "name" }, stored), { view: "list", large: false, sort: "name" })
+  assert.deepEqual(coverageResultsDefaults("oldMaps", { pictured: { view: "list", large: false }, sort: "name" }, stored), { view: "list", large: false, sort: "name" })
 })
 
 test("defaults: mostly pictures opens large AND as cards, whatever the list holds; otherwise compact rows", () => {
@@ -103,10 +103,16 @@ test("defaults: mostly pictures opens large AND as cards, whatever the list hold
     assert.deepEqual(coverageResultsDefaults(kind, {}, stored, true), { view: "grid", large: true, sort })
     assert.deepEqual(coverageResultsDefaults(kind, {}, stored, false), { view: "list", large: false, sort })
   }
-  // A pick this session (the list / grid switch, Enlarge) wins, each on its own.
-  assert.deepEqual(coverageResultsDefaults("oldMaps", { view: "grid", large: true }, stored, false), { view: "grid", large: true, sort: "date-asc" })
-  assert.deepEqual(coverageResultsDefaults("other", { view: "list" }, stored, true), { view: "list", large: true, sort: "match" })
-  assert.deepEqual(coverageResultsDefaults("other", { large: false }, stored, true), { view: "grid", large: false, sort: "match" })
+  // A pick this session (the list / grid switch, Enlarge) wins, each on its
+  // own, for lists of the same majority only.
+  assert.deepEqual(coverageResultsDefaults("oldMaps", { plain: { view: "grid", large: true } }, stored, false), { view: "grid", large: true, sort: "date-asc" })
+  assert.deepEqual(coverageResultsDefaults("other", { pictured: { view: "list" } }, stored, true), { view: "list", large: true, sort: "match" })
+  assert.deepEqual(coverageResultsDefaults("other", { pictured: { large: false } }, stored, true), { view: "grid", large: false, sort: "match" })
+  // A switch made on a gallery of pictures leaves a list of terrain sources
+  // (no pictures) opening compact AND as rows, and the other way round.
+  assert.deepEqual(coverageResultsDefaults("terrain", { pictured: { view: "grid", large: true } }, stored, false), { view: "list", large: false, sort: "gsd" })
+  assert.deepEqual(coverageResultsDefaults("terrain", { pictured: { view: "list", large: false } }, stored, false), { view: "list", large: false, sort: "gsd" })
+  assert.deepEqual(coverageResultsDefaults("oldMaps", { plain: { view: "list", large: false } }, stored, true), { view: "grid", large: true, sort: "date-asc" })
 })
 
 test("Map Warper: the view's own box with intersect, sized by the API; undated maps kept apart from the ticks", () => {
