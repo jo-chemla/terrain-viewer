@@ -74,7 +74,7 @@ export const NATIONAL_LIDAR_LEAVES: { id: string; source: string; label: string;
  *  -> public/coverage/aggregate-sets.geojson, property `set`). A set added
  *  upstream lands in the file by itself but needs a line here to be listed. */
 export const AGGREGATE_SET_LEAVES: { id: string; set: string; label: string; detail: string; color: string }[] = [
-  { id: "set-photomeshes-world", set: "photomeshes-world", label: "City photomeshes worldwide", detail: "about 400 cities, 50 countries", color: "#e11d48" },
+  { id: "set-photomeshes-world", set: "photomeshes-world", label: "City photomeshes worldwide", detail: "about 450 cities, 50 countries", color: "#e11d48" },
   { id: "set-cities", set: "cities", label: "Open city and national photomeshes", detail: "3D Tiles and I3S from agencies", color: "#f59e0b" },
   { id: "set-buildings-3d", set: "buildings-3d", label: "Open 3D buildings (LoD1, LoD2)", detail: "city and national models", color: "#64748b" },
   { id: "set-heritage-meshes", set: "heritage-meshes", label: "Heritage meshes", detail: "sites, castles, churches (I3S)", color: "#a16207" },
@@ -84,6 +84,8 @@ export const AGGREGATE_SET_LEAVES: { id: string; set: string; label: string; det
   { id: "set-vexcel", set: "vexcel", label: "Vexcel 3D Cities", detail: "Australian collections, needs a key", color: "#4f46e5" },
   { id: "set-flai", set: "flai", label: "FLAI LiDAR overviews", detail: "national COPC overviews", color: "#0d9488" },
   { id: "set-funes", set: "funes", label: "funes.world splats", detail: "Gaussian splats of heritage", color: "#c026d3" },
+  { id: "set-splats-world", set: "splats-world", label: "Gaussian-splat tilesets", detail: "115 over 1 GB, ArcGIS Online", color: "#7c3aed" },
+  { id: "set-restricted-meshes", set: "restricted-meshes", label: "Restricted meshes", detail: "public to stream, licence limits use", color: "#78716c" },
 ]
 
 /** NextGIS QMS: the services whose declared extent intersects the view, from
