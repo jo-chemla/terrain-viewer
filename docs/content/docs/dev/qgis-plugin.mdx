@@ -340,19 +340,19 @@ Why seven Library sources were missing until 2026-12-01: [internals](/dev/qgis-p
 
 **A source the backend picked cannot draw is listed anyway, greyed**, with a short note after its name and the reason on hover, and it can still be picked; picked, an amber banner under the source row (the Google Earth banner's look) names it and offers the backends that draw it: **Switch to the packaged tile server** (or **Install and switch**), **Switch to a remote tile server**, or **Switch to the Python backend**. Until 0.12.5 such a source was listed plain and drew nothing, with one warning once picked. Of the 155 (snapshot of 2026-12-01):
 
-| Python backend: greyed "needs a tile server" (50) | Why |
+| Python backend: greyed "needs a tile server" (49) | Why |
 | --- | --- |
 | Esri World Elevation and 6 other LERC sources (Hong Kong, Hawaii, Klaipėda, Esri Terrain3D) | No LERC decoder in the Python backend |
 | Cesium World Terrain, swisstopo's quantized mesh | Meshes, not rasters |
 | 26 differences (nDSMs, change: `dem-diff`) | The Python backend does not read a difference as a source (the **nDSM / DEM difference** mode does subtract two sources under it since 0.12.8: pick the DSM as the source and the DTM as its subtrahend) |
 | GEM-15 DTM and DSM, Open Buildings 2016 to 2023, Meta CHM | The app's cell-routed mosaics (`gem15://`, `openbuildings://`, `metachm://`), no address GDAL opens |
-| GEM-15 Barcelona, SmartMaps GEL, the Impasto height, INEGI CEM | PMTiles archives or a custom Terrain-RGB encoding |
+| GEM-15 Barcelona, SmartMaps GEL, INEGI CEM | PMTiles archives or a custom Terrain-RGB encoding |
 
-| Every backend but a remote one with a browser: greyed "needs a tile service with a browser" (5) | Why |
+| Every backend but a remote one with a browser: greyed "needs a tile service with a browser" (4) | Why |
 | --- | --- |
-| G-LiHT Kiuic 1 to 3 (`gliht://`), the Impasto height through a local proxy, the `vrt:///vsicurl/` RGE ALTI | No https address: only the app (or a tile service with its browser engine) reads them |
+| G-LiHT Kiuic 1 to 3 (`gliht://`), the `vrt:///vsicurl/` RGE ALTI | No https address: only the app (or a tile service with its browser engine) reads them |
 
-Under the packaged tile server these five are the only greyed ones (it has no browser engine); under a remote tile server nothing is greyed by type (it may have a browser), only what that server does not list ("not listed by this tile server", from an older service: the panel adds the snapshot's sources it lacks, and offers the Python backend when that reads them). Not in the plugin at all: the Library's ten **Browse** entries (STAC searches over the view: PGC strips, ...), which only the app runs.
+Under the packaged tile server these four are the only greyed ones (it has no browser engine); under a remote tile server nothing is greyed by type (it may have a browser), only what that server does not list ("not listed by this tile server", from an older service: the panel adds the snapshot's sources it lacks, and offers the Python backend when that reads them). Not in the plugin at all: the Library's ten **Browse** entries (STAC searches over the view: PGC strips, ...), which only the app runs.
 
 ### The nDSM / DEM difference
 

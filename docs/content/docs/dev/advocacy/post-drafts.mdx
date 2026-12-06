@@ -144,28 +144,6 @@ Happy to split any of these into their own issues.
 ````
 
 </Accordion>
-<Accordion title="Lars Maxfield (impasto.dev): CORS for the Almond Blossom PMTiles">
-
-A message, not an issue: the host allows only impasto.dev as origin and PMTiles Range requests cannot go through a browser extension, so the library entries need a local proxy until the origin is allowed. Not to be sent yet.
-
-````md
-Subject: Almond Blossom PMTiles in Terrain Viewer — a CORS origin to add?
-
-Hi Lars,
-
-I run Terrain Viewer (https://terrain-viewer.iconem.com), a browser viewer for elevation data: hillshade, slope, curvature, sky-view factor and so on, computed in the browser from height tiles. The Almond Blossom scan on impasto.dev is a wonderful fit: I added its two PMTiles archives to the viewer's library, the height one decoded with your custom RGB factors (R·65536 + G·256 + B, 0.25 µm units) and the colour one draped on top, and the brush relief reads beautifully under a raking light and in sky-view factor.
-
-One thing stands in the way of sharing it: the archives are served with `Access-Control-Allow-Origin` limited to impasto.dev, and PMTiles needs Range requests, whose preflight a browser extension cannot bypass. So today the entries only work through a local proxy.
-
-Would you consider allowing `https://terrain-viewer.iconem.com` as an origin on that host (or `*` for GET/HEAD with Range, which is what PMTiles hosts usually do)? Nothing else is needed on your side; the viewer reads the archives as they are.
-
-A link to see it, once the origin is allowed: https://terrain-viewer.iconem.com/?terrainSourceA=custom-art-impasto-almond-blossom-height&basemapSourceA=custom-art-impasto-almond-blossom-rgb&showHillshade=true&showSvf=true
-
-Thanks for publishing the scans openly,
-Jonathan
-````
-
-</Accordion>
 <Accordion title="geomatico/maplibre-cog-protocol: bilinear option when upsampling">
 
 A new issue. Issue 14 is the nearest thread (nearest resampling called deliberate, 2024-11); no option or PR exists. The repo carries the patch meanwhile.
