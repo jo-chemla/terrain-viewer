@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Builds public/coverage/aggregate-sets.geojson: one circle per dataset of the
+// Builds public/coverage/aggregate-sets.geojson: one outline per dataset, its baked `bounds.footprint` (the
+// ground outline of its root bounding volume) when the manifest has one, else one circle per dataset of the
 // aggregate sets of the 3dtiled converters (github.com/jo-chemla/3dtiled-to-3dtiles,
 // packages/tile-server/aggregate-sets/<set>.json), so the map shows what our own
 // 3D collections add next to Google's and Bing's coverage.
@@ -81,6 +82,17 @@ function features(set, manifest) {
     } else if (Number.isFinite(e.lon) && Number.isFinite(e.lat)) {
       lon = e.lon; lat = e.lat; r = MIN_R
     } else continue
+    // The real ground outline when the manifest has one (`bounds.footprint`, a closed [lon, lat] ring baked from the
+    // dataset's root bounding volume): far tighter than the sphere's circle for a flat city mesh.
+    const fp = e.bounds?.footprint
+    if (Array.isArray(fp) && fp.length >= 4 && fp.every((p) => Array.isArray(p) && p.every(Number.isFinite))) {
+      const dec = r < 500 ? 5 : r < 20000 ? 4 : 3
+      out.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [fp.map(([x, y]) => [round(x, dec), round(y, dec)])] }, properties: {
+        set, name: e.name ?? e.scene ?? "", format: e.format ?? "", licence: e.licence ?? (e.attribution ? `not stated (${e.attribution})` : ""),
+        country: e.country ?? "", date: e.date ?? "", url: e.page ?? (e.doi ? `https://doi.org/${e.doi}` : e.url ?? ""), footprint: true,
+      } })
+      continue
+    }
     const capped = r > MAX_R
     const radius = Math.min(Math.max(r, MIN_R), MAX_R)
     // Vertices and decimals scale with the circle, to keep 1 400 circles near
