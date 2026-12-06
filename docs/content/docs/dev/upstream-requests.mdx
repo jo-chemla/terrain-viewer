@@ -1,52 +1,109 @@
 ---
 title: Upstream requests
-description: Feature requests to the libraries and services Terrain Viewer builds on, drafted here before they are posted, with their status and our workaround meanwhile
+description: "Feature requests to the libraries and services Terrain Viewer builds on: the drafts still to post, embedded with their status, the threads we opened that are still open, the ones that closed, and our workaround meanwhile"
 ---
 
-What we need from projects we depend on, written once, kept here, and linked when posted. Each entry says what we do in the meantime. The community posts and venues are on [Advocacy](/dev/advocacy).
+import { Accordions, Accordion } from "fumadocs-ui/components/accordion";
+import { OpenDetailsOnHash } from "@/components/open-details-on-hash";
 
-## Drafted
+<OpenDetailsOnHash />
+
+What we need from the projects we depend on, written once, kept here, and linked when posted: what is still to open, the drafts ready to paste, the issues and comments we posted that are still open, and the ones that closed. Each entry says what we do in the meantime. States were read from GitHub on **2026-12-06**. The community posts and venues are on [Advocacy](/dev/advocacy).
+
+- Rows are grouped by project.
+- Every section can be folded. Closed threads and the notes per request start folded; a link to one of them opens it.
+- The drafts are the folds of [Post drafts](/dev/advocacy/post-drafts), embedded here: edit them there.
+
+When a draft is posted, move its row to [Still open, opened by us](#still-open-opened-by-us) and mark its fold Posted. When a thread closes, move its row to [Merged, shipped or closed](#merged-shipped-or-closed) and drop the workaround it names.
+
+## To open
+
+Needs with no issue or comment of their own yet.
+
+<details open>
+<summary>Nothing to open: the last request was dropped</summary>
 
 | Request | To | Status | Our workaround |
 |---|---|---|---|
 | [A browser OAuth client](#planet-a-browser-oauth-client) | Planet, the [community forum](https://community.planet.com/data-access-and-management-apis-99) (Data Access and Management APIs) or developer support; no tracker. Checked 2026-10-13: the docs still say interactive client registration is not released, but the Account page's OAuth Clients panel has an SPA option, try it before posting | Dropped 2026-11-13: not to be posted. Drafted 2026-10-07; the self-service route checked 2026-10-15: no OAuth section on the personal account, and a workspace's Access tab says "OAuth client limit reached. Creating OAuth clients is not available for your account", so the post stands | Paste the CLI's access token in Settings |
 
+</details>
+
 ### Withdrawn
 
 - **Fumadocs, the page actions under a Next basePath** (drafted 2026-10-13): not a Fumadocs bug any more. `withBasePath` reads `import.meta.env.BASE_URL`, which Next's Turbopack derives from `basePath` since Next 16.3 (vercel/next.js#96225, merged 2026-07-28, released 2026-08-03). Checked on 2026-10-14 by clicking the stock buttons on a static export built with fumadocs-ui 16.17.3 and Next 16.3.7, in headless Chrome: Copy Markdown fetched `/docs/llms.mdx/...`, View as Markdown linked it with the base path, the assistant links used the page's full URL. The popover's content is not server-rendered, so the `usePathname` point never showed either. Our own copy of the popover, written on 2026-08-20 against Next 16.3.0, had become the bug: its pre-prefixed URL doubled to `/docs/docs/llms.mdx/...` on the Copy Markdown fetch; dropped the same day.
+- **Lars Maxfield (impasto.dev), CORS for the Almond Blossom PMTiles** (drafted 2026-10): dropped on 2026-12-04, not to be sent. The [impasto entries](/dev/vendored-protocols#pmtiles) keep needing a local proxy.
 
-## Posted
+## Drafts, not posted yet
+
+Written, ready to paste (each block has a copy button), each fold titled with its state: not posted first, then the posted ones kept as drafted, then the dropped ones. They live on [Post drafts](/dev/advocacy/post-drafts), with the community posts.
+
+<details open>
+<summary>7 drafts: 3 not posted, 2 posted, 2 dropped</summary>
+
+<include>./advocacy/post-drafts.mdx#drafts</include>
+
+</details>
+
+## Still open, opened by us
+
+<details open>
+<summary>13 requests, open on 2026-12-06</summary>
 
 | Request | To | Status |
 |---|---|---|
-| [A sweep of national sources finer than what is ingested](#mapterhorn-a-comment-on-issue-27), with the [National Datasets](/features/national-datasets) comparison as the reference and a licence column | Mapterhorn, [a comment on issue 27](https://github.com/mapterhorn/mapterhorn/issues/27#issuecomment-6510656252) | Posted 2026-10-29 |
-| The protocol registry and `useClientDemUpstream` (every derived mode on every source type, custom protocols included) as the case for derived modes reading a `raster-dem` source in core | MapLibre style spec, [a comment on issue 1374](https://github.com/maplibre/maplibre-style-spec/issues/1374#issuecomment-6894499265) (ours, terrain colored by slope, aspect, curvature) | Posted 2026-11-15. HarelM answered the same day (`importScriptInWorkers`, the terrain API for custom layers); [our reply of 2026-11-19](#maplibre-style-spec-the-reply-on-issue-1374) reports what that gave |
-| [Custom-protocol fetch through the main thread](#maplibre-contour-a-follow-up-on-issue-434): a `DemSource` taking a fetch function, the worker optional, linking the 1374 comment | maplibre-contour, [a comment on issue 434](https://github.com/onthegomap/maplibre-contour/issues/434#issuecomment-6894657616) (ours) | Posted 2026-11-15. No answer, and no longer needed: contours run in MapLibre's workers since 2026-11-16 |
-| A screen-space mask (a per-layer clip in viewport units) and `difference` and `exclusion` blends, after layer blending shipped in 6.18 | MapLibre GL JS, [a reply on issue 48](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6894105178) | Posted 2026-11-15. CommanderStorm answered the same day: clipping is a separate style-spec proposal, more blend modes are welcome as a PR. [Our reply of 2026-11-18](#the-answer-and-our-reply) offers both PRs; waiting for the answer before opening them |
 | Plain images (a URL or an `ImageBitmap`, no `info.json`) as a resource for the renderer, so the Image Georeferencer's bending fits draw exactly | Allmaps, [a comment on issue 643](https://github.com/allmaps/allmaps/issues/643#issuecomment-6894174249) (level-0 services without tiles; Bert Spaan suggests one `tiles` entry per size) | Posted 2026-11-15. No separate feature request: Allmaps is built around IIIF, so a synthetic level-0 IIIF service served from memory is our route; nothing more is posted unless the maintainers show interest. Bert Spaan confirmed on 2026-11-16 that Allmaps stays with tiled IIIF images |
-| `https://terrain-viewer.iconem.com` as an allowed origin on the Almond Blossom PMTiles host, so the library's [impasto entries](/dev/vendored-protocols#pmtiles) work without a local proxy | Lars Maxfield (impasto.dev) | Not to be sent yet |
-| Sparse tiles and the Esri placeholder tile; 3D Tiles | MapLibre, [PR 8335](https://github.com/maplibre/maplibre-gl-js/pull/8335), [PR 8567](https://github.com/maplibre/maplibre-gl-js/pull/8567) | Commented |
-| MapLibre 6 support and label placement | geogrid-maplibre-gl, [issue 18](https://github.com/falseinput/geogrid-maplibre-gl/issues/18) | Posted |
-| A browser option for remote DEMs | geospatial-skills, [issue 7](https://github.com/isaaccorley/geospatial-skills/issues/7) | Posted |
-| A lightbox and a gallery for prose images (loop, captions, video; a hero plus filmstrip gallery), ours in `lightbox.tsx` and `gallery.tsx` ([Fumadocs integration](/dev/fumadocs-customization#content-components)) | Fumadocs, [issue 3697](https://github.com/fuma-nama/fumadocs/issues/3697) | Shipped 2026-10-14 in [16.17.3](https://github.com/fuma-nama/fumadocs/releases/tag/fumadocs%4016.17.3): a `<Lightbox>` wrapper over `ImageZoom` images (arrow keys, swipe, side buttons, counter, caption from `title` or a `caption` prop), no loop, no video, no gallery component |
-| A sidebar title apart from the page title (`sidebarTitle`, as Docusaurus, Mintlify, Nextra and Starlight have), ours a loader plugin in `source.ts` | Fumadocs, [discussion 307](https://github.com/fuma-nama/fumadocs/discussions/307#discussioncomment-18902027) | Commented 2026-10-13, no separate issue |
 | WarpedMapLayer with pitch, then terrain and globe (the view step from projected geo to screen is a 2D affine transform; MapLibre's `modelViewProjectionMatrix` in its place; 8588 for terrain once stable; globe last), with a comment on [issue 622](https://github.com/allmaps/allmaps/issues/622#issuecomment-6165540295) showing the app | Allmaps, [issue 666](https://github.com/allmaps/allmaps/issues/666) | Posted 2026-10-14 |
-| The launcher's command line handed to the main process (Windows 2.0.2 confirmed, the ntdll workaround, 554 as the Linux twin) | Electrobun, a comment on [issue 483](https://github.com/blackboardsh/electrobun/issues/483#issuecomment-6169050660) | Commented 2026-10-14 |
-| A per-variant update feed name, so the full and light builds share one release and `release.baseUrl` | Electrobun, [issue 577](https://github.com/blackboardsh/electrobun/issues/577) | Posted 2026-10-14 |
-| renderToTerrainTile: the plan past experimental (our Phong, Matcap and building-shadow custom layers, the Allmaps draping on 666, three API questions) | MapLibre, a comment on [PR 8588](https://github.com/maplibre/maplibre-gl-js/pull/8588#issuecomment-6170538399) | Commented 2026-10-14 |
-| Bilinear upsampling past the finest overview level (two pictures, a [hosted reproduction](https://terrain-viewer.iconem.com/docs/upstream/cog-upsampling/?mode=protocol)); resolved by declaring the source by `url` with no explicit maxzoom, so the protocol's TileJSON ends the pyramid at the finest level and MapLibre overzooms the last tile ([Oscar Fonts' answer](https://github.com/geomatico/maplibre-cog-protocol/issues/56#issuecomment-6285706300)) | geomatico/maplibre-cog-protocol, [issue 56](https://github.com/geomatico/maplibre-cog-protocol/issues/56) | Posted 2026-10-14, answered 2026-10-20 |
-| A configurable no-data height in the terrain encoder (a value or the tile minimum instead of 0 m); ours is a floor and fill in `lib/nodata.ts` through our own protocol | geomatico/maplibre-cog-protocol, [issue 57](https://github.com/geomatico/maplibre-cog-protocol/issues/57) | Posted 2026-10-14 |
 | Georeferenced raster input and GeoJSON export, and before/after pair tasks for change detection; ours is TiTiler chips, a frame-name shim and a converter in [Change detection frameworks](/dev/change-detection-frameworks) | CVAT, [issue 11296](https://github.com/cvat-ai/cvat/issues/11296) and [issue 11297](https://github.com/cvat-ai/cvat/issues/11297) | Posted 2026-10-13 |
+| A per-variant update feed name, so the full and light builds share one release and `release.baseUrl` | Electrobun, [issue 577](https://github.com/blackboardsh/electrobun/issues/577) | Posted 2026-10-14 |
+| A sidebar title apart from the page title (`sidebarTitle`, as Docusaurus, Mintlify, Nextra and Starlight have), ours a loader plugin in `source.ts` | Fumadocs, [discussion 307](https://github.com/fuma-nama/fumadocs/discussions/307#discussioncomment-18902027) | Commented 2026-10-13, no separate issue |
+| MapLibre 6 support and label placement | geogrid-maplibre-gl, [issue 18](https://github.com/falseinput/geogrid-maplibre-gl/issues/18) | Posted |
+| A generic change detection mode: pair table, second COG layer with flicker and swipe, configurable classes | GeoLabel, [deadtrees-frontend issue 158](https://github.com/Deadwood-ai/deadtrees-frontend/issues/158) | Posted 2026-10-16 |
+| A browser option for remote DEMs | geospatial-skills, [issue 7](https://github.com/isaaccorley/geospatial-skills/issues/7) | Posted |
 | Georeference fields on the task plus a GeoJSON converter, and synced pan and zoom across images with swipe and flicker | Label Studio, [issue 9985](https://github.com/HumanSignal/label-studio/issues/9985) and [issue 9986](https://github.com/HumanSignal/label-studio/issues/9986) | Posted 2026-10-15 |
 | GeoJSON export applying the GeoTIFF geotransform; tiled rendering of large COGs with a compare image | labelme, a comment on [issue 2209](https://github.com/wkentaro/labelme/issues/2209#issuecomment-6143351751) and [discussion 2763](https://github.com/wkentaro/labelme/discussions/2763) | Posted 2026-10-13 and 2026-10-15 |
-| A generic change detection mode: pair table, second COG layer with flicker and swipe, configurable classes | GeoLabel, [deadtrees-frontend issue 158](https://github.com/Deadwood-ai/deadtrees-frontend/issues/158) | Posted 2026-10-16 |
+| The protocol registry and `useClientDemUpstream` (every derived mode on every source type, custom protocols included) as the case for derived modes reading a `raster-dem` source in core | MapLibre style spec, [a comment on issue 1374](https://github.com/maplibre/maplibre-style-spec/issues/1374#issuecomment-6894499265) (ours, terrain colored by slope, aspect, curvature) | Posted 2026-11-15. HarelM answered the same day (`importScriptInWorkers`, the terrain API for custom layers); [our reply of 2026-11-19](#maplibre-style-spec-the-reply-on-issue-1374) reports what that gave |
+| [Custom-protocol fetch through the main thread](#maplibre-contour-a-follow-up-on-issue-434): a `DemSource` taking a fetch function, the worker optional, linking the 1374 comment | maplibre-contour, [a comment on issue 434](https://github.com/onthegomap/maplibre-contour/issues/434#issuecomment-6894657616) (ours) | Posted 2026-11-15. No answer, and no longer needed: contours run in MapLibre's workers since 2026-11-16 |
+| [A sweep of national sources finer than what is ingested](#mapterhorn-a-comment-on-issue-27), with the [National Datasets](/features/national-datasets) comparison as the reference and a licence column | Mapterhorn, [a comment on issue 27](https://github.com/mapterhorn/mapterhorn/issues/27#issuecomment-6510656252) | Posted 2026-10-29 |
 
-## maplibre-cog-protocol: the pictures of issue 56
+</details>
+
+## Merged, shipped or closed
+
+<details>
+<summary>7 requests, merged, shipped or closed</summary>
+
+| Request | To | Status |
+|---|---|---|
+| The launcher's command line handed to the main process (Windows 2.0.2 confirmed, the ntdll workaround, 554 as the Linux twin) | Electrobun, a comment on [issue 483](https://github.com/blackboardsh/electrobun/issues/483#issuecomment-6169050660) | Commented 2026-10-14 Closed 2026-12-02 (completed). |
+| A lightbox and a gallery for prose images (loop, captions, video; a hero plus filmstrip gallery), ours in `lightbox.tsx` and `gallery.tsx` ([Fumadocs integration](/dev/fumadocs-customization#content-components)) | Fumadocs, [issue 3697](https://github.com/fuma-nama/fumadocs/issues/3697) | Shipped 2026-10-14 in [16.17.3](https://github.com/fuma-nama/fumadocs/releases/tag/fumadocs%4016.17.3): a `<Lightbox>` wrapper over `ImageZoom` images (arrow keys, swipe, side buttons, counter, caption from `title` or a `caption` prop), no loop, no video, no gallery component |
+| Bilinear upsampling past the finest overview level (two pictures, a [hosted reproduction](https://terrain-viewer.iconem.com/docs/upstream/cog-upsampling/?mode=protocol)); resolved by declaring the source by `url` with no explicit maxzoom, so the protocol's TileJSON ends the pyramid at the finest level and MapLibre overzooms the last tile ([Oscar Fonts' answer](https://github.com/geomatico/maplibre-cog-protocol/issues/56#issuecomment-6285706300)) | geomatico/maplibre-cog-protocol, [issue 56](https://github.com/geomatico/maplibre-cog-protocol/issues/56) | Posted 2026-10-14, answered 2026-10-20 Closed 2026-10-20. |
+| A configurable no-data height in the terrain encoder (a value or the tile minimum instead of 0 m); ours is a floor and fill in `lib/nodata.ts` through our own protocol | geomatico/maplibre-cog-protocol, [issue 57](https://github.com/geomatico/maplibre-cog-protocol/issues/57) | Posted 2026-10-14 Closed 2026-10-20 (completed). |
+| A screen-space mask (a per-layer clip in viewport units) and `difference` and `exclusion` blends, after layer blending shipped in 6.18 | MapLibre GL JS, [a reply on issue 48](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6894105178) | Posted 2026-11-15. CommanderStorm answered the same day: clipping is a separate style-spec proposal, more blend modes are welcome as a PR. [Our reply of 2026-11-18](#the-answer-and-our-reply) offers both PRs; waiting for the answer before opening them The issue was closed on 2026-11-11 when layer blending shipped in 6.18; our reply is on the closed thread. |
+| Sparse tiles and the Esri placeholder tile; 3D Tiles | MapLibre, [PR 8335](https://github.com/maplibre/maplibre-gl-js/pull/8335), [PR 8567](https://github.com/maplibre/maplibre-gl-js/pull/8567) | Commented Both merged: 8567 on 2026-10-06, 8335 on 2026-11-07. |
+| renderToTerrainTile: the plan past experimental (our Phong, Matcap and building-shadow custom layers, the Allmaps draping on 666, three API questions) | MapLibre, a comment on [PR 8588](https://github.com/maplibre/maplibre-gl-js/pull/8588#issuecomment-6170538399) | Commented 2026-10-14 Merged 2026-10-04. |
+
+</details>
+
+## Notes per request
+
+The background of the rows above, and the text that was posted, one fold each. Each heading keeps its anchor, so the links in the tables still land here.
+
+### maplibre-cog-protocol: the pictures of issue 56
+
+<details>
+<summary>Notes and the text posted</summary>
 
 The two pictures posted on [issue 56](https://github.com/geomatico/maplibre-cog-protocol/issues/56), side by side: the same 10 cm DSM at z22.5, past its finest level (z20). On the left the source declares `maxzoom` 24, so the protocol fills each tile from the finest level by nearest neighbour and the contours and hillshade break into blocks; on the right the source ends at z20 and MapLibre overzooms the last tile itself, smoothly. The fix we kept is the right one: no explicit `maxzoom` on a source declared by `url`.
 
 ![maplibre-cog-protocol 0.10.0 with source maxzoom 24 (left): z22.5 tiles filled from the COG's finest level by nearest neighbour, blocky contours and hillshade; source maxzoom 20 (right): MapLibre 6.13 overzooms the last tile, a smooth hillshade](/screenshots/upstream/cog-upsampling-comparison.png)
-## MapLibre GL JS: a reply on issue 48
+
+</details>
+
+### MapLibre GL JS: a reply on issue 48
+
+<details>
+<summary>Notes and the text posted</summary>
 
 [Posted 2026-11-15](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6894105178) under [birkskyum's mask example](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6867399179) on [issue 48](https://github.com/maplibre/maplibre-gl-js/issues/48), after layer blending shipped in 6.18. The draft:
 
@@ -58,7 +115,7 @@ The two pictures posted on [issue 56](https://github.com/geomatico/maplibre-cog-
 >
 > Today we keep two map canvases with CSS `clip-path` and `mix-blend-mode`, which works but leaves the blend out of the map canvas, so exports have to rebuild it by hand.
 
-### The answer and our reply
+#### The answer and our reply
 
 [CommanderStorm, 2026-11-15](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6897129818): clipping needs a style-spec proposal of its own, separate from blending, to be presented at the monthly TSC; more blend modes are welcome as a PR, since only the modes people asked for were stabilised.
 
@@ -76,7 +133,12 @@ Two things follow from it, neither done yet:
 - **The blend-mode pull requests.** Both are written and kept local until CommanderStorm answers: the style-spec one first (the ten values and their documentation), then GL JS (the composite shader and a render test per mode on fill and raster layers).
 - **A style-spec proposal for clipping**: a screen-space mask or clip region per layer, with the overlay split as the case.
 
-## Allmaps: plain images as a resource
+</details>
+
+### Allmaps: plain images as a resource
+
+<details>
+<summary>Notes and the text posted</summary>
 
 **Answer (2026-11-16):** [Bert Spaan](https://github.com/allmaps/allmaps/issues/643#issuecomment-6924645448) sees the use and says it would not be hard, but wants Allmaps to keep working with tiled IIIF images only (manifest metadata, image quality, long-lived hosting).
 
@@ -92,13 +154,23 @@ Two things follow from it, neither done yet:
 >
 > A first-class resource type for a single image would avoid the above workaround. This image could be a URL or an `ImageBitmap`, width and height known, no tiles, no `info.json`. It would let us hand our control points and transformation to `WarpedMapLayer.addGeoreferencedMap` and get every fit drawn exactly.
 
-## Planet: a browser OAuth client
+</details>
+
+### Planet: a browser OAuth client
+
+<details>
+<summary>Notes and the text posted</summary>
 
 **Insights Platform STAC (api.planet.com/x/data): a way for a browser app to get an access token**
 
 The STAC API takes only an OpenID access token; a `PLAK` API key answers 401 there (it works on the Data API v1 and the tile service). The documentation says the Planet CLI and SDK are the only interactive OAuth clients for now, and that machine-to-machine tokens for `api.planet.com` are in progress. A web app can therefore only ask users to run `planet auth print-access-token` and paste the result, every two hours or so. Proposal, either: self-service registration of a public OAuth client (authorization code with PKCE, the app's own redirect URI), or accepting the API key on `/x/data` as the Data API v1 does. CORS on `/x/data` is already open, so nothing else is missing. The self-service path is closed for us today: the personal account page has no OAuth section, and a workspace's Access tab shows "OAuth client limit reached. Creating OAuth clients is not available for your account" (checked 2026-10-15).
 
-## maplibre-contour: a follow-up on issue 434
+</details>
+
+### maplibre-contour: a follow-up on issue 434
+
+<details>
+<summary>Notes and the text posted</summary>
 
 Posted 2026-11-15 in two parts: the description of the registry and `useClientDemUpstream` went to [style-spec issue 1374](https://github.com/maplibre/maplibre-style-spec/issues/1374#issuecomment-6894499265), where it argues for derived modes in core, and the small ask to [issue 434](https://github.com/onthegomap/maplibre-contour/issues/434#issuecomment-6894657616), linking it. The combined draft:
 
@@ -125,7 +197,7 @@ Posted 2026-11-15 in two parts: the description of the registry and `useClientDe
 >
 > Happy to send a PR along those lines if that shape works for you.
 
-### Follow-up for issue 434 (drafted 2026-11-18, not posted)
+#### Follow-up for issue 434 (drafted 2026-11-18, not posted)
 
 HarelM's answer on style-spec 1374 (`importScriptInWorkers`) made the request above unnecessary. The substance went into [the reply on 1374](#maplibre-style-spec-the-reply-on-issue-1374) on 2026-11-19; this shorter reply on issue 434, to say so and leave the recipe for the next reader, is still unposted:
 
@@ -137,7 +209,12 @@ HarelM's answer on style-spec 1374 (`importScriptInWorkers`) made the request ab
 >
 > Code: [`contour-worker-client.ts`](https://github.com/Iconem/terrain-viewer/blob/main/lib/contour-worker-client.ts) and [`contour-worker-body.js`](https://github.com/Iconem/terrain-viewer/blob/main/lib/contour-worker-body.js). The one thing that would make this lighter is exposing `dist/index.min.js` (or a worker-ready entry) in the package `exports` map; we import it by its `node_modules` path today. Feel free to close our part of this request.
 
-## MapLibre style spec: the reply on issue 1374
+</details>
+
+### MapLibre style spec: the reply on issue 1374
+
+<details>
+<summary>Notes and the text posted</summary>
 
 [HarelM, 2026-11-15](https://github.com/maplibre/maplibre-style-spec/issues/1374#issuecomment-6901878330), on our registry comment: maplibre-contour can reach custom protocols by loading code into the worker and using GL JS's internal `makeRequest`; `importScriptInWorkers` helps in some cases; worth trying both with the new terrain API for custom layers, then saying what API is still missing.
 
@@ -161,10 +238,17 @@ The reply ends with a folded note on vector and raster workers, checked against 
 
 See [Performance](/dev/performance) and [Custom protocols](/dev/custom-protocols).
 
-## Mapterhorn: a comment on issue 27
+</details>
+
+### Mapterhorn: a comment on issue 27
+
+<details>
+<summary>Notes and the text posted</summary>
 
 A comment on [issue 27](https://github.com/mapterhorn/mapterhorn/issues/27) (possible data sources; Wallonia and the Dutch orthophoto WMS were the last two suggestions):
 
 > We keep a surveyed list of national elevation endpoints for Terrain Viewer, with the Mapterhorn resolution next to each: https://terrain-viewer.iconem.com/docs/features/national-datasets/. Three countries publish a finer national grid than the one ingested today, all as open services: Czechia (CUZK DMR 5G, 2 m against 5 m), the Netherlands (AHN DTM, 0.5 m against 5 m) and Norway (Kartverket NDH, 0.25 m against 1 m). The page also lists what a browser cannot consume but a pipeline might (Portugal and Sweden have open STAC indexes with the rasters behind auth), the regional sources finer than their national grid (Queensland's 0.5 to 1 m LiDAR mosaic among them), and the licence of each. Every row is a reproduced request, not a catalog entry. Mexico INEGI's 5 m MDE from my earlier comment is still download-only.
 
 Before proposing a source there, check the project's [`EXCLUDED.md`](https://github.com/mapterhorn/mapterhorn/blob/main/source-catalog/EXCLUDED.md) and its licence rule (attribution-only, no change-the-terms-at-will clause, [wipfli's note](https://github.com/mapterhorn/mapterhorn/issues/27#issuecomment-6507782195)). Already declined and not to be asked again: Lithuania's 5 m DTM (non-commercial), the Azores (non-commercial) and Hong Kong (DATA.GOV.HK terms revocable at any time, which also rules out CEDD's 0.5 m 2020 LiDAR even though it is a free bulk download). The ❌ rows on [National Datasets](/features/national-datasets) fail the same test: Mexico INEGI, Indonesia DEMNAS, Haiti CNIGS, Klaipėda, Hawaii, South Australia's Murray and the Kīlauea 2018 survey.
+
+</details>
