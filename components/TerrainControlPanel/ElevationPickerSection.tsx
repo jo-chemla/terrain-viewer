@@ -32,6 +32,7 @@ import { fetchRoute, resamplePath, type RoutingEngine, type RoutingProfile } fro
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tip } from "@/components/ui/tooltip"
 import { styleOf } from "@/lib/maplibre-internals"
+import { slopeLineGradient } from "@/lib/profile-slope"
 
 const PROFILE_SAMPLES = 160
 
@@ -547,7 +548,8 @@ export const ElevationPickerSection: React.FC<{
     }
   }, [points, maps])
 
-  // Draped line between the two picked points, colored BY ELEVATION. A `line`
+  // Draped line between the two picked points, colored BY ELEVATION (or by
+  // slope, in the chart's bands, when the profile's Color by slope is on). A `line`
   // layer is draped onto the 3D terrain by maplibre automatically (same as fill
   // layers), so the sampled polyline follows the surface. It reuses the same
   // along-line elevation samples as the profile and builds a line-gradient (needs
@@ -581,7 +583,10 @@ export const ElevationPickerSection: React.FC<{
     // spaced samples), carrying the last valid color across any no-data gaps.
     const elevs = samples.map((s) => s.elevation).filter((e): e is number => e !== null)
     let gradient: maplibregl.ExpressionSpecification | undefined
-    if (elevs.length >= 2) {
+    // Color by slope (the profile's switch): the chart's bands and colors per
+    // segment instead of the elevation ramp (lib/profile-slope.ts).
+    if (colorBySlope) gradient = (slopeLineGradient(samples) ?? undefined) as maplibregl.ExpressionSpecification | undefined
+    if (!gradient && elevs.length >= 2) {
       const minE = Math.min(...elevs)
       const span = Math.max(...elevs) - minE || 1
       const stops: (number | string)[] = []
@@ -645,7 +650,7 @@ export const ElevationPickerSection: React.FC<{
       disposed = true
       cleanups.forEach((fn) => fn())
     }
-  }, [isActive, showLineOnMap, profilePoints, maps])
+  }, [isActive, showLineOnMap, profilePoints, maps, colorBySlope])
 
   const handleToggle = useCallback((checked: boolean) => {
     setIsActive(checked)

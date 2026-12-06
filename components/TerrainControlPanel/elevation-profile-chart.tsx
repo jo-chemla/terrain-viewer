@@ -2,7 +2,7 @@ import type React from "react"
 import { useEffect, useRef, useState } from "react"
 import type { ProfilePoint } from "@/lib/elevation-query"
 import { Tip } from "@/components/ui/tooltip"
-import { profileSlopes, slopeClassIndex, SLOPE_CLASSES } from "@/lib/profile-slope"
+import { profileSlopes, slopeSegments, SLOPE_CLASSES } from "@/lib/profile-slope"
 
 /** The slope bands' key, shown next to a chart drawn with colorBySlope. */
 export const SlopeLegend: React.FC<{ className?: string }> = ({ className }) => (
@@ -194,18 +194,13 @@ export const ElevationProfileChart: React.FC<{
     const { grades } = profileSlopes(pts)
     const line = SLOPE_CLASSES.map(() => [] as string[])
     const area = SLOPE_CLASSES.map(() => [] as string[])
-    let prev = -1
-    for (let i = 0; i < pts.length; i++) {
-      if (pts[i].elevation === null) continue
-      if (prev >= 0) {
-        const a = pts[prev], b = pts[i]
-        const k = slopeClassIndex(((grades[prev] as number) + (grades[i] as number)) / 2)
-        const xa = x(a.distanceM).toFixed(1), ya = y(a.elevation as number).toFixed(1)
-        const xb = x(b.distanceM).toFixed(1), yb = y(b.elevation as number).toFixed(1)
-        line[k].push(`M ${xa},${ya} L ${xb},${yb}`)
-        if (withArea) area[k].push(`M ${xa},${(H - PAD.b).toFixed(1)} L ${xa},${ya} L ${xb},${yb} L ${xb},${(H - PAD.b).toFixed(1)} Z`)
-      }
-      prev = i
+    // The same segments and bands as the line on the map (slopeSegments).
+    for (const { from, to, band: k } of slopeSegments(pts, grades)) {
+      const a = pts[from], b = pts[to]
+      const xa = x(a.distanceM).toFixed(1), ya = y(a.elevation as number).toFixed(1)
+      const xb = x(b.distanceM).toFixed(1), yb = y(b.elevation as number).toFixed(1)
+      line[k].push(`M ${xa},${ya} L ${xb},${yb}`)
+      if (withArea) area[k].push(`M ${xa},${(H - PAD.b).toFixed(1)} L ${xa},${ya} L ${xb},${yb} L ${xb},${(H - PAD.b).toFixed(1)} Z`)
     }
     return { grades, line: line.map((l) => l.join(" ")), area: area.map((l) => l.join(" ")) }
   }
