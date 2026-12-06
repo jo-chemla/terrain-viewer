@@ -78,3 +78,44 @@ export function profileSlopes(points: ProfilePoint[]): ProfileSlopes {
   }
   return { grades, spacingM, cellM, windowM }
 }
+
+/** The slope band of each segment between consecutive samples with an
+ *  elevation: the band of the mean grade of its two ends. One rule for the
+ *  profile chart's colored segments and the line drawn on the map. */
+export function slopeSegments(points: ProfilePoint[], grades: (number | null)[] = profileSlopes(points).grades): { from: number; to: number; band: number }[] {
+  const out: { from: number; to: number; band: number }[] = []
+  let prev = -1
+  for (let i = 0; i < points.length; i++) {
+    if (points[i].elevation === null) continue
+    if (prev >= 0) out.push({ from: prev, to: i, band: slopeClassIndex(((grades[prev] as number) + (grades[i] as number)) / 2) })
+    prev = i
+  }
+  return out
+}
+
+/** A MapLibre `line-gradient` for a line through `points`, each segment in
+ *  its slope band's color (the chart's SLOPE_CLASSES): a `step` over
+ *  `line-progress`, so the bands change sharply as on the chart. Progress
+ *  is the distance along the profile over its length (the samples' own
+ *  `distanceM`), or the sample index when the distances do not increase.
+ *  Null when fewer than two samples have an elevation. */
+export function slopeLineGradient(points: ProfilePoint[]): unknown[] | null {
+  const segs = slopeSegments(points)
+  if (!segs.length) return null
+  const n = points.length
+  const d0 = points[0].distanceM, len = points[n - 1].distanceM - d0
+  let increasing = len > 0
+  for (let i = 1; i < n && increasing; i++) if (!(points[i].distanceM >= points[i - 1].distanceM)) increasing = false
+  const progress = (i: number) => (increasing ? (points[i].distanceM - d0) / len : i / (n - 1))
+  const expr: unknown[] = ["step", ["line-progress"], SLOPE_CLASSES[segs[0].band].color]
+  let band = segs[0].band, last = 0
+  for (const s of segs.slice(1)) {
+    if (s.band === band) continue
+    const p = progress(s.from)
+    if (!(p > last) || p >= 1) continue
+    expr.push(p, SLOPE_CLASSES[s.band].color)
+    band = s.band
+    last = p
+  }
+  return expr
+}

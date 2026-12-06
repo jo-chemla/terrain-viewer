@@ -68,16 +68,26 @@ export function coverageMostlyPictured(hits: CoverageHit[], pending?: (h: Covera
   return hits.length > 0 && hits.filter((h) => hasPicture(h) || (!h.thumb && !!pending?.(h))).length > hits.length / 2
 }
 
+/** A hand pick of the modal's size and layout, kept for one kind of list:
+ *  the mostly-pictured lists or the others. */
+export interface CoverageLayoutPick { view?: "grid" | "list"; large?: boolean }
+/** The picks this session: the size and layout per majority (`pictured`,
+ *  `plain`), so a switch made on a gallery of old maps never turns the next
+ *  list of terrain sources into large cards, and back; the order for all. */
+export interface CoverageResultsSession { sort?: CoverageSort; pictured?: CoverageLayoutPick; plain?: CoverageLayoutPick }
+
 /** The modal's layout and order for a list. Layout: the user's pick this
- *  session (the list / grid switch, Enlarge), else by the pictures alone,
- *  whatever the list holds: most hits have one (`pictured`), the large
- *  window AND the grid of cards, together; otherwise the compact dialog, as
- *  rows. Order: the pick this session, else old maps oldest first (undated
- *  last), terrain sources finest first, else the stored order. */
-export function coverageResultsDefaults(kind: CoverageResultsKind, session: { view?: "grid" | "list"; sort?: CoverageSort; large?: boolean }, stored: { sort: CoverageSort }, pictured = true): { view: "grid" | "list"; sort: CoverageSort; large: boolean } {
+ *  session for this kind of list (the list / grid switch, Enlarge), else by
+ *  the pictures alone, whatever the list holds: most hits have one
+ *  (`pictured`), the large window AND the grid of cards, together;
+ *  otherwise the compact dialog AND rows, together. Order: the pick this
+ *  session, else old maps oldest first (undated last), terrain sources
+ *  finest first, else the stored order. */
+export function coverageResultsDefaults(kind: CoverageResultsKind, session: CoverageResultsSession, stored: { sort: CoverageSort }, pictured = true): { view: "grid" | "list"; sort: CoverageSort; large: boolean } {
+  const pick = (pictured ? session.pictured : session.plain) ?? {}
   return {
-    view: session.view ?? (pictured ? "grid" : "list"),
-    large: session.large ?? pictured,
+    view: pick.view ?? (pictured ? "grid" : "list"),
+    large: pick.large ?? pictured,
     sort: session.sort ?? (kind === "oldMaps" ? "date-asc" : kind === "terrain" ? "gsd" : stored.sort),
   }
 }

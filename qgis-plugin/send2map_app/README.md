@@ -52,8 +52,8 @@ out elsewhere.
 | Id | Destination | From |
 |---|---|---|
 | `terrain-viewer` | Terrain Viewer | plugin |
-| `iconem-historical` | Terrain Viewer: Historical Imagery (`terrain-viewer.iconem.com/historical/`, the app's historical mode at the same camera) | plugin |
-| `terrain-viewer-rem` | Terrain Viewer: River REM (`terrain-viewer.iconem.com/rem/`, the app's River REM mode at the same camera) | plugin |
+| `iconem-historical` | Historical Imagery (`terrain-viewer.iconem.com/historical/`, the app's historical mode at the same camera) | plugin |
+| `terrain-viewer-rem` | River REM (`terrain-viewer.iconem.com/rem/`, the app's River REM mode at the same camera) | plugin |
 | `iconem-search-eo` | Iconem Search-EO | web app |
 | `esri-wayback` | ESRI Wayback Machine | web app |
 | `google-maps-3d` | Google Maps 3D | web app |
@@ -62,7 +62,7 @@ out elsewhere.
 | `bing-maps-3d` | Bing Maps 3D | web app |
 | `shademap` | ShadeMap (sun and shadows) | web app |
 | `openstreetmap` | OpenStreetMap | web app |
-| `heritage-map` | Heritage Map (Iconem and HeritageWatch's heritage map tool, `?lat=&lng=&z=`) | web app |
+| `heritage-map` | Heritage Map (Iconem and HeritageWatch's heritage map tool, `?lat=&lng=&z=` plus `open=search,sources,state,style,download,advanced&color=source&invBeta=true`) | web app |
 | `bbbike-mapcompare` | BBBike MapCompare | web app |
 | `lidarlens` | LiDAR Lens (Britain and Ireland) | web app |
 | `maxar` | Maxar (pro.maxar.com) | plugin |

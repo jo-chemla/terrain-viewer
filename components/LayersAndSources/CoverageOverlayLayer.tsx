@@ -130,7 +130,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   const [clickKey, setClickKey] = useState(0)
   const clickSeq = useRef(0)
   // A list where most items have a picture opens large AND as a grid of
-  // cards, whatever it holds; otherwise compact, as rows. Old maps open
+  // cards, whatever it holds; otherwise compact AND as rows (a hand pick
+  // lasts the session for lists of the same majority only). Old maps open
   // oldest first, terrain sources finest first (all unless picked otherwise
   // this session). Decided at the click, the ELI layers counted as pictured
   // while their tile's address is looked up, and once more when it is known.

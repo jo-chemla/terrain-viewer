@@ -461,7 +461,7 @@ export const coverageResultsSortAtom = atomWithStorage<import("./coverage-result
 /** What the user picked in the coverage modal THIS session (not stored):
  *  it wins over the defaults a list gets from its pictures and its kind
  *  (lib/coverage-results.ts, coverageResultsDefaults). */
-export const coverageResultsSessionAtom = atom<{ view?: "grid" | "list"; sort?: import("./coverage-results").CoverageSort; large?: boolean }>({})
+export const coverageResultsSessionAtom = atom<import("./coverage-results").CoverageResultsSession>({})
 /** The bookmarks gallery's source switch: every bookmark, the local ones
  *  (this browser, with the Featured strip) or the remote ones (saved views
  *  on Bluesky, Dropbox, Drive, shareable). Only shown with the saved views

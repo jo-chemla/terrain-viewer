@@ -1,7 +1,7 @@
 // node scripts/test-lib.mjs lib/profile-slope.test.ts
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { profileSlopes, slopeClassIndex, SLOPE_CLASSES } from "./profile-slope"
+import { profileSlopes, slopeClassIndex, slopeLineGradient, slopeSegments, SLOPE_CLASSES } from "./profile-slope"
 import type { ProfilePoint } from "./elevation-query"
 
 const line = (n: number, stepM: number, elev: (d: number) => number | null): ProfilePoint[] =>
@@ -39,4 +39,25 @@ test("classes are symmetric up and down", () => {
 
 test("too few samples give no grade", () => {
   assert.deepEqual(profileSlopes(line(1, 10, () => 5)).grades, [null])
+})
+
+test("the map line's gradient: the chart's bands per segment, as a sharp step over line-progress", () => {
+  // Flat for 500 m, then a 12 % climb for 500 m: green, then orange.
+  const pts = line(101, 10, (d) => (d <= 500 ? 100 : 100 + (d - 500) * 0.12))
+  const segs = slopeSegments(pts)
+  assert.equal(segs.length, 100)
+  assert.equal(segs[0].band, 0)
+  assert.equal(segs[99].band, 2)
+  const g = slopeLineGradient(pts)!
+  assert.deepEqual(g.slice(0, 3), ["step", ["line-progress"], SLOPE_CLASSES[0].color])
+  assert.equal(g[g.length - 1], SLOPE_CLASSES[2].color)
+  // Stops strictly increase in (0, 1), and every color is a band's.
+  const stops = g.slice(3).filter((_, i) => i % 2 === 0) as number[]
+  for (let i = 0; i < stops.length; i++) { assert.ok(stops[i] > 0 && stops[i] < 1); if (i) assert.ok(stops[i] > stops[i - 1]) }
+  const colors = new Set(SLOPE_CLASSES.map((c) => c.color))
+  for (const c of g.slice(4).filter((_, i) => i % 2 === 0)) assert.ok(colors.has(c as string))
+  // The change sits near 500 m of 1000 (the window smooths it a little).
+  assert.ok(Math.abs(stops[0] - 0.5) < 0.1, String(stops[0]))
+  // Gaps carry no segment; fewer than two valid samples, no gradient.
+  assert.equal(slopeLineGradient([{ lng: 0, lat: 0, distanceM: 0, elevation: 1 }, { lng: 0, lat: 0, distanceM: 10, elevation: null }]), null)
 })

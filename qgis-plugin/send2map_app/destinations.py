@@ -151,9 +151,9 @@ DESTINATIONS = [
                 icon="icon-terrain-viewer.svg", plugin_only=True),
     # Terrain Viewer's two other modes, each on its own page of the same site.
     # The historical one keeps its id (it is what QGIS's settings remember).
-    Destination("iconem-historical", "Terrain Viewer: Historical Imagery", _terrain_viewer("historical/"),
+    Destination("iconem-historical", "Historical Imagery", _terrain_viewer("historical/"),
                 icon="icon-calendar_22.png", plugin_only=True),
-    Destination("terrain-viewer-rem", "Terrain Viewer: River REM", _terrain_viewer("rem/"),
+    Destination("terrain-viewer-rem", "River REM", _terrain_viewer("rem/"),
                 icon="icon-terrain-viewer.svg", plugin_only=True),
     # The web app's list (open-in-links.tsx), in its order.
     Destination("iconem-search-eo", "Iconem Search-EO",
@@ -177,7 +177,7 @@ DESTINATIONS = [
     Destination("openstreetmap", "OpenStreetMap",
                 lambda c: f"https://www.openstreetmap.org/#map={max(0, min(19, js_round(c.zoom + 1)))}/{to_fixed(c.lat, 5)}/{to_fixed(c.lng, 5)}"),
     Destination("heritage-map", "Heritage Map",
-                lambda c: f"https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat={to_fixed(c.lat, 5)}&lng={to_fixed(c.lng, 5)}&z={to_fixed(c.zoom, 2)}"),
+                lambda c: f"https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat={to_fixed(c.lat, 5)}&lng={to_fixed(c.lng, 5)}&z={to_fixed(c.zoom, 2)}&open=search,sources,state,style,download,advanced&color=source&invBeta=true"),
     Destination("bbbike-mapcompare", "BBBike MapCompare",
                 lambda c: f"https://mc.bbbike.org/mc/?lon={js_str(c.lng)}&lat={js_str(c.lat)}&zoom={js_round(c.zoom)}&num=4&mt0=mapnik-german&mt1=cyclemap&mt2=bing-hybrid"),
     Destination("lidarlens", "LiDAR Lens (Britain and Ireland)",

@@ -138,6 +138,11 @@ test("shown rows: the tile service only when the source is not already a tile ad
   assert.deepEqual(shown({ kind: "dated", id: "hls", dateMs: Date.UTC(2021, 2, 4) }), ["own"])
   assert.deepEqual(shown({ kind: "dated", id: "eox-s2", dateMs: Date.UTC(2021, 2, 4) }), ["own"])
   assert.deepEqual(raster({ id: "i", type: "iiif", url: "https://annotations.allmaps.org/maps/abc" }), ["own"])
+  // Jonathan, 2026-12-06: a terrain WMS of raw heights neither, QGIS ingests WMS natively.
+  assert.deepEqual(terrain({ id: "w", type: "wms-raw", url: "https://x.org/ImageServer/exportImage?bbox={bbox-epsg-3857}&format=tiff" }), ["own"])
+  const rawWms = (customSources.SAMPLE_TERRAIN_SOURCES as SourceLike[]).filter((s) => s.type === "wms-raw")
+  assert.ok(rawWms.length >= 20, `wms-raw entries in the Library (${rawWms.length})`)
+  for (const s of rawWms) assert.deepEqual(terrain(s), ["own"], s.id)
   // Not a tile address a map client reads: both rows.
   const both = ["own", "service"]
   assert.deepEqual(raster({ id: "c", type: "cog", url: "https://a.org/ortho.tif" }), both)
@@ -146,7 +151,6 @@ test("shown rows: the tile service only when the source is not already a tile ad
   assert.deepEqual(terrain({ id: "g", type: "vrt", url: "gem15://dtm" }), both)
   assert.deepEqual(terrain({ id: "d", type: "dem-diff", url: "diff://a/b" }), both)
   assert.deepEqual(terrain({ id: "l", type: "lerc", url: "https://x.org/ImageServer/tile/{z}/{y}/{x}" }), both)
-  assert.deepEqual(terrain({ id: "w", type: "wms-raw", url: "https://x.org/ImageServer/exportImage?bbox={bbox-epsg-3857}&format=tiff" }), both)
   assert.deepEqual(raster({ id: "p", type: "tms", url: "pmtiles://https://a.org/x.pmtiles" }), both)
   assert.deepEqual(raster({ id: "e", type: "tms", url: "epsg3395://https://a.org/{z}/{x}/{y}.png" }), both)
   assert.deepEqual(raster({ id: "j", type: "tilejson", url: "https://a.org/tiles.json" }), both)

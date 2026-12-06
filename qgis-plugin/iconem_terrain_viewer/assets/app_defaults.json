@@ -2399,15 +2399,6 @@
    "description": ""
   },
   {
-   "id": "custom-art-impasto-almond-blossom-rgb",
-   "name": "ART - Impasto: Harm Belt's Almond Blossom, colour scan (fake-geo) - PMTiles",
-   "type": "tms",
-   "url": "pmtiles://https://tiles.larsmaxfield.com/paintings/almond-blossom/20250107-1604/20250520_153658/rgb.pmtiles/{z}/{x}/{y}",
-   "maxzoom": 5,
-   "description": "The colour scan that goes with the Almond Blossom height scan: 1024 px PNG tiles in one PMTiles archive, z0-5, over the whole world (fake-geo). Same CORS caveat as the height archive: the host allows impasto.dev only.",
-   "infoUrl": "https://impasto.dev/almond-blossom"
-  },
-  {
    "id": "stadia-stamen-watercolor",
    "name": "Stadia Maps - Stamen Watercolor",
    "type": "tilejson",

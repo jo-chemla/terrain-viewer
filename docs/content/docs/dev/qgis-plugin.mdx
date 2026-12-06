@@ -13,7 +13,7 @@ description: "Two QGIS plugins. Terrain Viewer (0.12.5) puts the app's sidebar i
 Two QGIS plugins are released, both in [`qgis-plugin/`](https://github.com/Iconem/terrain-viewer/tree/main/qgis-plugin), their zips on the repository's `qgis-plugins-*` releases ([install](#install)):
 
 - **Terrain Viewer** (0.12.5; MIT, QGIS 3.28 to 4.x): a dock panel laid out as the app's sidebar, with the app's two modes at its top: Terrain, and [Historical](#the-historical-mode), dated imagery on QGIS's Temporal Controller. A backend is picked at its top: the **Python backend** (the modes computed in QGIS itself with numpy, no service at all, [QGIS Live Compute](/dev/qgis-live-compute); the default), the **Packaged tile server** (a [tile service](/dev/tile-service) packaged for QGIS, downloaded and started from the panel), or a **Remote tile server** (any tile service's address). Under all three, the same modes tree: each checked mode is a layer, with its settings in the layer's address. What each version changed: [release history](/dev/qgis-plugin-internals#release-history).
-- **Send2MapApp** (0.5.3, GPL v2 or later, QGIS 3.22 to 4.x): "Open in", the place shown or clicked in QGIS opened in another viewer at the same place and scale ([below](#send2mapapp-open-in)).
+- **Send2MapApp** (0.5.4, GPL v2 or later, QGIS 3.22 to 4.x): "Open in", the place shown or clicked in QGIS opened in another viewer at the same place and scale ([below](#send2mapapp-open-in)).
 
 Both are checked headless in QGIS 4.2 and 3.44 LTR (`qgis-plugin/test_*.py`), and Terrain Viewer's toolbar buttons and Temporal Controller button inside the application itself, offscreen (`test_app_window.py`). Neither is on plugins.qgis.org; since 0.9.0 they have a plugin repository of their own, so QGIS offers their updates ([updates](#updates)). How they came about: [design history](/dev/qgis-plugin-internals#design-history).
 
@@ -340,19 +340,19 @@ Why seven Library sources were missing until 2026-12-01: [internals](/dev/qgis-p
 
 **A source the backend picked cannot draw is listed anyway, greyed**, with a short note after its name and the reason on hover, and it can still be picked; picked, an amber banner under the source row (the Google Earth banner's look) names it and offers the backends that draw it: **Switch to the packaged tile server** (or **Install and switch**), **Switch to a remote tile server**, or **Switch to the Python backend**. Until 0.12.5 such a source was listed plain and drew nothing, with one warning once picked. Of the 155 (snapshot of 2026-12-01):
 
-| Python backend: greyed "needs a tile server" (50) | Why |
+| Python backend: greyed "needs a tile server" (49) | Why |
 | --- | --- |
 | Esri World Elevation and 6 other LERC sources (Hong Kong, Hawaii, Klaipėda, Esri Terrain3D) | No LERC decoder in the Python backend |
 | Cesium World Terrain, swisstopo's quantized mesh | Meshes, not rasters |
 | 26 differences (nDSMs, change: `dem-diff`) | The Python backend does not read a difference as a source (the **nDSM / DEM difference** mode does subtract two sources under it since 0.12.8: pick the DSM as the source and the DTM as its subtrahend) |
 | GEM-15 DTM and DSM, Open Buildings 2016 to 2023, Meta CHM | The app's cell-routed mosaics (`gem15://`, `openbuildings://`, `metachm://`), no address GDAL opens |
-| GEM-15 Barcelona, SmartMaps GEL, the Impasto height, INEGI CEM | PMTiles archives or a custom Terrain-RGB encoding |
+| GEM-15 Barcelona, SmartMaps GEL, INEGI CEM | PMTiles archives or a custom Terrain-RGB encoding |
 
-| Every backend but a remote one with a browser: greyed "needs a tile service with a browser" (5) | Why |
+| Every backend but a remote one with a browser: greyed "needs a tile service with a browser" (4) | Why |
 | --- | --- |
-| G-LiHT Kiuic 1 to 3 (`gliht://`), the Impasto height through a local proxy, the `vrt:///vsicurl/` RGE ALTI | No https address: only the app (or a tile service with its browser engine) reads them |
+| G-LiHT Kiuic 1 to 3 (`gliht://`), the `vrt:///vsicurl/` RGE ALTI | No https address: only the app (or a tile service with its browser engine) reads them |
 
-Under the packaged tile server these five are the only greyed ones (it has no browser engine); under a remote tile server nothing is greyed by type (it may have a browser), only what that server does not list ("not listed by this tile server", from an older service: the panel adds the snapshot's sources it lacks, and offers the Python backend when that reads them). Not in the plugin at all: the Library's ten **Browse** entries (STAC searches over the view: PGC strips, ...), which only the app runs.
+Under the packaged tile server these four are the only greyed ones (it has no browser engine); under a remote tile server nothing is greyed by type (it may have a browser), only what that server does not list ("not listed by this tile server", from an older service: the panel adds the snapshot's sources it lacks, and offers the Python backend when that reads them). Not in the plugin at all: the Library's ten **Browse** entries (STAC searches over the view: PGC strips, ...), which only the app runs.
 
 ### The nDSM / DEM difference
 
