@@ -2,10 +2,10 @@ import type React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Plus, Minus, ChevronDown, ArrowUp, ArrowDown, ArrowRight, Waves, ExternalLink, Search, Library, Layers2, Maximize2, Mountain, Shapes, Map as MapIcon, type LucideIcon } from "lucide-react"
-import { doiUrl } from "@/lib/source-schema"
+import { doiUrl, hasEntryKey, type SourceApiKey } from "@/lib/source-schema"
 import { STAC_PRESETS } from "@/lib/stac-presets"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { disabledStacPresetsAtom, savedStacCatalogsAtom, libraryQueryAtom, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, libraryDialogHostAtom, libraryMountedAtom, type LibraryStacLink, type LibraryBrowseEntry } from "@/lib/settings-atoms"
+import { disabledStacPresetsAtom, savedStacCatalogsAtom, libraryQueryAtom, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, libraryDialogHostAtom, libraryMountedAtom, meteoFranceKeyAtom, mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, cesiumIonKeyAtom, type LibraryStacLink, type LibraryBrowseEntry } from "@/lib/settings-atoms"
 import { sectionOpenAtom, macroGroupOpenAtom } from "./TerrainControlPanel"
 import customSources from "@/lib/custom-sources.json"
 import { Input } from "@/components/ui/input"
@@ -43,6 +43,15 @@ export interface SampleLike {
   /** A thematic section of its own (lib/library-groups.ts), listed after the
    *  scope sections instead of in them. */
   libraryGroup?: string
+  /** The key the entry's tiles need (Settings, API keys): without it the row
+   *  is marked and cannot be added. */
+  apiKey?: SourceApiKey
+}
+
+/** What a key-gated row says when its key is missing. */
+const KEY_NAME: Record<SourceApiKey, string> = {
+  meteoFranceKey: "a Météo-France API key", mapboxKey: "a Mapbox token", maptilerKey: "a MapTiler key",
+  hereKey: "a HERE key", planetKey: "a Planet key", cesiumIonKey: "a Cesium ion token",
 }
 
 /** A Browse-only row (LibraryBrowseEntry), marked so it is never added. */
@@ -490,7 +499,13 @@ export function SampleSourcesModal<T extends SampleLike>({
     return { grouped: out, groups }
   }, [samples, browseRows, comparisons, compareToMapterhorn, lastGlobal, q, eventOperands])
   /** The rows that can be added: every one but the Browse-only. */
-  const addable = (rows: readonly (T | BrowseRow)[]): T[] => rows.filter((s): s is T => !isBrowseRow(s))
+  // Keys the rows may need: a row whose key is missing is marked, not added.
+  const sourceKeys = {
+    meteoFranceKey: useAtomValue(meteoFranceKeyAtom), mapboxKey: useAtomValue(mapboxKeyAtom), maptilerKey: useAtomValue(maptilerKeyAtom),
+    hereKey: useAtomValue(hereKeyAtom), planetKey: useAtomValue(planetKeyAtom), cesiumIonKey: useAtomValue(cesiumIonKeyAtom),
+  }
+  const missingKey = (s: T | BrowseRow): SourceApiKey | null => (!isBrowseRow(s) && s.apiKey && !hasEntryKey(s, sourceKeys) ? s.apiKey : null)
+  const addable = (rows: readonly (T | BrowseRow)[]): T[] => rows.filter((s): s is T => !isBrowseRow(s) && !missingKey(s))
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({})
   // Everything is open by default EXCEPT the "not better than Mapterhorn"
   // tier. That tier is the majority of the list and, by its own definition,
@@ -561,6 +576,7 @@ export function SampleSourcesModal<T extends SampleLike>({
     const kind = kindOf(s.name)
     const c = comparisons.get(s.id)
     const showCompare = compareToMapterhorn && kind?.label !== "Bathy"
+    const needs = missingKey(s)
     return (
       <div className="flex items-center gap-2 min-w-0 py-1">
         <span className="flex-1 min-w-0 text-sm truncate" title={s.name}>{s.name}</span>
@@ -590,6 +606,14 @@ export function SampleSourcesModal<T extends SampleLike>({
             className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0 w-14 text-center ${c ? VERDICT_STYLE[c.verdict].className : "bg-muted text-muted-foreground"}`}
           >
             {c ? VERDICT_STYLE[c.verdict].label : "—"}
+          </span></Tip>
+        )}
+        {needs && (
+          <Tip content={`Needs ${KEY_NAME[needs]}: Settings, API keys`}><span
+            className="text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+            data-needs-key={needs}
+          >
+            needs key
           </span></Tip>
         )}
         {(s.type || browseOnlyRow) && (
@@ -633,10 +657,11 @@ export function SampleSourcesModal<T extends SampleLike>({
           </Button></Tip>
         )}
         {!browseOnlyRow && (
-          <Tip content={present ? "Remove from your sources" : "Add to your sources"}><Button
+          <Tip content={present ? "Remove from your sources" : needs ? `Needs ${KEY_NAME[needs]}: Settings, API keys` : "Add to your sources"}><Button
             variant={present ? "outline" : "secondary"}
             size="icon-sm"
             className="cursor-pointer shrink-0"
+            disabled={!present && !!needs}
             aria-label={present ? `Remove ${s.name}` : `Add ${s.name}`}
             onClick={() => (present ? remove([s]) : add([s]))}
           >
