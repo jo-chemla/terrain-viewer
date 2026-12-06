@@ -2,6 +2,13 @@
   "release": "dataset-indexes",
   "files": [
     {
+      "name": "3dtiled.geojson",
+      "dir": "public/coverage",
+      "size": 1866964,
+      "sha256": "c1c3714404c075ccb0ad3eaa190a325ab21e512bf406c9c761e66758054986f9",
+      "rolling": true
+    },
+    {
       "name": "bing-3d.geojson",
       "dir": "public/coverage",
       "size": 765252,
