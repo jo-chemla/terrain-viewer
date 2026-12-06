@@ -1239,6 +1239,9 @@ function tellsTemplate(A, dem, s) {
   return A.buildTellsProtocolUrl(dem.tiles, dem.encoding, dem.tileSize, {
     tellSizeMeters: s.tellSize, radiusPx: s.tellRadius, minReliefMeters: s.tellMinRelief, blobnessMin: s.tellBlobnessMin,
     planMin: s.tellPlanMin, detHessianMin: s.tellDetHessianMin, measureScale: s.tellMeasureScale, vetoResolution: s.tellVetoResolution, polarity: s.tellsPolarity,
+    // The scale-space DoG method (tellsMethod=dog, lib/dog-blobs.ts).
+    method: s.tellsMethod, dogMinDiameterM: s.tellDogMinDiameter, dogMaxDiameterM: s.tellDogMaxDiameter,
+    dogThresholdM: s.tellDogThreshold, dogEdgeRatio: s.tellDogEdgeRatio,
   })
 }
 
@@ -1249,14 +1252,17 @@ async function tellsSvg(A, dem, s, rect) {
     byPlan: A.computePropertyRampExpression(s.curvatureColorRamp, s.curvatureMin, s.curvatureMax, !s.curvatureInvertColorRamp, "plan"),
     byDetHessian: A.computePropertyRampExpression(s.curvatureColorRamp, s.curvatureMin, s.curvatureMax, s.curvatureInvertColorRamp, "detHessian"),
     byLrm: A.computePropertyRampExpression(s.lrmColorRamp, s.lrmMin, s.lrmMax, s.lrmInvertColorRamp, "a"),
-  }[s.tellsStyle]
+  }[s.tellsMethod === "dog" && s.tellsStyle !== "byLrm" ? "outline" : s.tellsStyle]
   // tellsMeasuredScaleRadius uses the view's latitude (state.lat).
   const mPerPxZ0 = 156543.03392 * Math.cos((latOfView(rect) * PI) / 180), REF = 18
-  const radiusM = ["*", ["coalesce", ["get", "scaleM"], 50], s.tellsScaleMultiplier / 2]
-  const radius = s.tellMeasureScale && s.tellsScaleMarkers
+  // The DoG method always measures, and draws at tellDogMarkerScale (1: the
+  // footprint) as TerrainViewer's TellsMarkersLayer does.
+  const dog = s.tellsMethod === "dog"
+  const radiusM = ["*", ["coalesce", ["get", "scaleM"], 50], (dog ? s.tellDogMarkerScale ?? 1 : s.tellsScaleMultiplier) / 2]
+  const radius = (dog || s.tellMeasureScale) && s.tellsScaleMarkers
     ? ["interpolate", ["exponential", 2], ["zoom"], 0, ["/", radiusM, mPerPxZ0], REF, ["/", radiusM, mPerPxZ0 / 2 ** REF]]
     : ["interpolate", ["linear"], ["zoom"], 10, 12, 16, 28]
-  const outline = s.tellsStyle === "outline" || !colorBy
+  const outline = !colorBy
   const R = expressionOf(radius, "circle-radius")
   const fill = outline ? null : expressionOf(colorBy, "circle-color")
   const stroke = outline ? expressionOf(["case", ["==", ["coalesce", ["get", "pit"], 0], 1], s.tellsPitColor, s.tellsOutlineColor], "circle-stroke-color") : null

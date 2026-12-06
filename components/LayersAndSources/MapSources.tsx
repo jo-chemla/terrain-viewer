@@ -1404,7 +1404,7 @@ export const TellsSource = memo(({ enabled, terrainSource, customTerrainSources,
         <>
             <Source
                 id={sourceId}
-                key={`${sourceId}-${terrainSource}-${clientUpstream.template}-z${clientUpstream.maxzoom}-${effectiveOptions.tellSizeMeters}-${effectiveOptions.radiusPx}-${effectiveOptions.minReliefMeters}-${effectiveOptions.blobnessMin}-${effectiveOptions.planMin}-${effectiveOptions.detHessianMin}-${effectiveOptions.measureScale}-${effectiveOptions.vetoResolution}-${effectiveOptions.polarity}`}
+                key={`${sourceId}-${terrainSource}-${clientUpstream.template}-z${clientUpstream.maxzoom}-${effectiveOptions.tellSizeMeters}-${effectiveOptions.radiusPx}-${effectiveOptions.minReliefMeters}-${effectiveOptions.blobnessMin}-${effectiveOptions.planMin}-${effectiveOptions.detHessianMin}-${effectiveOptions.measureScale}-${effectiveOptions.vetoResolution}-${effectiveOptions.polarity}-${effectiveOptions.method}-${effectiveOptions.dogMinDiameterM}-${effectiveOptions.dogMaxDiameterM}-${effectiveOptions.dogThresholdM}-${effectiveOptions.dogEdgeRatio}`}
                 type="vector"
                 tiles={[url]}
                 maxzoom={15}

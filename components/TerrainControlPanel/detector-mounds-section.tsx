@@ -17,7 +17,12 @@ const TELLS_STYLE_OPTIONS = [
   { value: "byBlobness", label: "Color by Blobness" },
   { value: "byDetHessian", label: "Color by Det-Hessian" },
 ]
-const TELLS_STYLE_KEYS = TELLS_STYLE_OPTIONS.map(({ value }) => value)
+// The scale-space DoG method tags relief, size and roundness, not the three
+// veto measures: only Outline and the relief ramp apply to it.
+const DOG_STYLE_OPTIONS = [
+  { value: "outline", label: "Outline" },
+  { value: "byLrm", label: "Color by Height" },
+]
 
 // Standalone panel for the experimental archaeological mound detector — split out
 // of what's now TerrainAnalysisOptionsSection (which it used to live inside of as
@@ -38,11 +43,16 @@ export const DetectorMoundsSection: React.FC<{
   // already-loaded vector tiles straight from the live map instance.
   mapRef?: React.RefObject<MapRef | null>
 }> = ({ state, setState, isOpen, onOpenChange, terrainTileSize, mapRef }) => {
+  const dog = state.tellsMethod === "dog"
+  const styleOptions = dog ? DOG_STYLE_OPTIONS : TELLS_STYLE_OPTIONS
+  // What the map draws (TerrainViewer falls back to Outline the same way).
+  const shownStyle = dog && state.tellsStyle !== "byLrm" ? "outline" : state.tellsStyle
   const cycleTellsStyle = useCallback((direction: number) => {
-    const currentIndex = TELLS_STYLE_KEYS.indexOf(state.tellsStyle)
-    const newIndex = (currentIndex + direction + TELLS_STYLE_KEYS.length) % TELLS_STYLE_KEYS.length
-    setState({ tellsStyle: TELLS_STYLE_KEYS[newIndex] as AppState["tellsStyle"] })
-  }, [state.tellsStyle, setState])
+    const keys = styleOptions.map(({ value }) => value)
+    const currentIndex = Math.max(0, keys.indexOf(shownStyle))
+    const newIndex = (currentIndex + direction + keys.length) % keys.length
+    setState({ tellsStyle: keys[newIndex] as AppState["tellsStyle"] })
+  }, [styleOptions, shownStyle, setState])
 
   if (!state.tellsBeta) return null
 
@@ -64,10 +74,22 @@ export const DetectorMoundsSection: React.FC<{
             Show candidates
           </Label>
         </div>
+        <div className="flex items-center gap-2">
+          <Label className="text-sm shrink-0 w-20">Method</Label>
+          <SegmentedToggle
+            className="flex-1 min-w-0"
+            value={dog ? "dog" : "lrm"}
+            onChange={(v) => setState({ tellsMethod: v })}
+            options={[
+              { value: "lrm", label: "LRM + vetoes", tooltip: "One difference of two LRM smoothing levels, maxima merged by Tell Size, then blobness, plan curvature and det-Hessian vetoes" },
+              { value: "dog", label: "Scale-space DoG", tooltip: "A ladder of Gaussian blurs in meters from a diameter range: extrema in position and scale, so each candidate has its own size and height" },
+            ]}
+          />
+        </div>
         <p className="text-xs text-muted-foreground">
-          Experimental archaeological mound detector: local maxima of a Difference-
-          of-Gaussians relief signal, filtered by blobness/curvature to reject
-          ridges and saddles. Minima of the same signal are pits.
+          {dog
+            ? "Experimental blob detector: extrema of a scale-normalized Difference of Gaussians across position and scale, each drawn at its detected diameter. Elongated responses (banks, ridges) are rejected. Minima are pits."
+            : "Experimental archaeological mound detector: local maxima of a Difference-of-Gaussians relief signal, filtered by blobness/curvature to reject ridges and saddles. Minima of the same signal are pits."}
         </p>
         <div className="flex items-center gap-2">
         <Label className="text-sm shrink-0 w-20">Type</Label>
@@ -95,11 +117,11 @@ export const DetectorMoundsSection: React.FC<{
           />
         </div>
         <CycleButtonGroup
-          value={state.tellsStyle}
-          options={TELLS_STYLE_OPTIONS}
+          value={shownStyle}
+          options={styleOptions}
           onChange={(v) => setState({ tellsStyle: v as AppState["tellsStyle"] })}
           onCycle={cycleTellsStyle}
-          middle={state.tellsStyle === "outline" ? (
+          middle={shownStyle === "outline" ? (
             <div className="flex items-center gap-1">
               {state.tellsPolarity !== "pits" && (
                 <ColorAlphaSwatch

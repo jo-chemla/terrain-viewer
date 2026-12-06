@@ -221,6 +221,7 @@ const PLANE_SLICER_SIDES = ['above', 'below'] as const
 const TELLS_STYLES = ['outline', 'byBlobness', 'byPlan', 'byDetHessian', 'byLrm'] as const
 const TELL_VETO_RESOLUTIONS = ['fine', 'coarse'] as const
 const TELLS_POLARITIES = ['mounds', 'pits', 'both'] as const
+const TELLS_METHODS = ['lrm', 'dog'] as const
 
 function matcapUrlFor(textureId: string): string {
   return (MATCAP_TEXTURES.find((t) => t.id === textureId) ?? MATCAP_TEXTURES.find((t) => t.id === DEFAULT_MATCAP_ID)!).url
@@ -1001,6 +1002,23 @@ export const QUERY_STATE_PARSERS = {
     // cisterns, robbed-out tombs) or both. Pits draw in tellsPitColor.
     tellsPolarity: parseAsStringLiteral(TELLS_POLARITIES).withDefault("mounds"),
     tellsPitColor: parseAsColor().withDefault("#3b82f6"),
+    // The detector: "lrm" (the first: a DoG of two LRM pyramid levels, maxima
+    // merged by tellSize, three shape vetoes) or "dog" (the scale-space blob
+    // detector, lib/dog-blobs.ts: σ from a diameter range, extrema in position
+    // and scale, each candidate with its own size). The tellDog* settings are
+    // read by "dog" only; their defaults are TELLS_DOG_DEFAULTS
+    // (lib/tells-protocol.ts), written out so the URL reference reads them.
+    tellsMethod: parseAsStringLiteral(TELLS_METHODS).withDefault("lrm"),
+    // Smallest and largest mound diameter (m) the DoG method searches: the σ range, σ = d / 2√2.
+    tellDogMinDiameter: parseAsFloat.withDefault(10),
+    tellDogMaxDiameter: parseAsFloat.withDefault(60),
+    // Least relief (m) a DoG candidate stands above, or a pit sinks below, its surroundings.
+    tellDogThreshold: parseAsFloat.withDefault(0.3),
+    // Largest ratio of the DoG response's two curvatures (SIFT's edge test): lower drops banks and ridges.
+    tellDogEdgeRatio: parseAsFloat.withDefault(6),
+    // "dog" circles are drawn at this many times the detected diameter: 1,
+    // the default, outlines the mound's footprint.
+    tellDogMarkerScale: parseAsFloat.withDefault(1),
     // "Frozen" pins the currently-computed candidates in place (snapshotted
     // into a plain geojson source, see the tellsFrozenSnapshot state and
     // TellsSource's frozen/frozenSnapshot props below) so panning/zooming
@@ -1781,8 +1799,14 @@ export function TerrainViewer() {
       measureScale: state.tellMeasureScale,
       vetoResolution: state.tellVetoResolution,
       polarity: state.tellsPolarity,
+      method: state.tellsMethod,
+      dogMinDiameterM: state.tellDogMinDiameter,
+      dogMaxDiameterM: state.tellDogMaxDiameter,
+      dogThresholdM: state.tellDogThreshold,
+      dogEdgeRatio: state.tellDogEdgeRatio,
     }),
-    [ state.tellSize, state.tellRadius, state.tellMinRelief, state.tellBlobnessMin, state.tellPlanMin, state.tellDetHessianMin, state.tellMeasureScale, state.tellVetoResolution, state.tellsPolarity ]
+    [ state.tellSize, state.tellRadius, state.tellMinRelief, state.tellBlobnessMin, state.tellPlanMin, state.tellDetHessianMin, state.tellMeasureScale, state.tellVetoResolution, state.tellsPolarity,
+      state.tellsMethod, state.tellDogMinDiameter, state.tellDogMaxDiameter, state.tellDogThreshold, state.tellDogEdgeRatio ]
   )
 
   useEffect(() => {
@@ -4574,11 +4598,16 @@ export function TerrainViewer() {
           <TellsMarkersLayer
             enabled={state.tellsBeta}
             visible={state.showTellsDetector && state.tellsMarkersVisible && !isHistoricalMode}
-            style={state.tellsStyle}
+            // The DoG method tags no veto measures: only Outline and the
+            // relief ramp apply to it.
+            style={state.tellsMethod === "dog" && state.tellsStyle !== "byLrm" ? "outline" : state.tellsStyle}
             outlineColor={state.tellsOutlineColor}
             pitColor={state.tellsPitColor}
-            sizeByMeasuredScale={state.tellMeasureScale && state.tellsScaleMarkers}
-            scaleMultiplier={state.tellsScaleMultiplier}
+            // The DoG method always measures its candidates (σ is part of
+            // the detection) and draws them at their true size: the circle
+            // is the mound's footprint, not a marker scaled up to be seen.
+            sizeByMeasuredScale={(state.tellsMethod === "dog" || state.tellMeasureScale) && state.tellsScaleMarkers}
+            scaleMultiplier={state.tellsMethod === "dog" ? state.tellDogMarkerScale : state.tellsScaleMultiplier}
             latDeg={state.lat}
             colorByPaints={tellsColorByPaints}
             frozen={state.tellsFrozen}
@@ -4810,7 +4839,7 @@ export function TerrainViewer() {
       // pan or edit a slider" desync — the memoized JSX simply never re-rendered.
       state.tellsStyle, state.showTellsDetector, state.tellsMarkersVisible, tellsOptions, state.tellsBeta, tellsEverActivated,
       state.tellsFrozen, tellsFrozenSnapshot,
-      tellsColorByPaints, state.tellsOutlineColor, state.tellsScaleMarkers, state.tellsScaleMultiplier, state.tellMeasureScale,
+      tellsColorByPaints, state.tellsOutlineColor, state.tellsScaleMarkers, state.tellsScaleMultiplier, state.tellMeasureScale, state.tellsMethod, state.tellDogMarkerScale,
       state.showBackground, state.showGraticules, state.graticuleWidth, state.minimapMinimized,
       state.graticuleDensity, state.showGraticuleLabels, state.sourceB, state.sourceC, state.sourceD, state.sourceE, state.sourceF, state.sourceG, state.sourceH, isSplit,
       state.sourceA, state.contourMinor, state.contourMajor, state.contourMinorLrm, state.contourMajorLrm, state.contourReferenceMode, state.contourWeight,

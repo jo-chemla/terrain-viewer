@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { groundResolutionM } from "@/lib/normal-derived-protocol"
 import { radiusToLevels } from "@/lib/lrm-protocol"
+import { dogSigmaRangeM } from "@/lib/tells-protocol"
 import { downloadGeoJSON } from "@/lib/download-geojson"
 import { SliderControl, MobileSlider, DraftBoundInput } from "./controls-components"
 
@@ -17,6 +18,89 @@ function formatMeters(meters: number): string {
 }
 
 const TELL_RADIUS_DEFAULT = 4
+/** The tells:// source's maxzoom (TellsSource in MapSources.tsx): past it the
+ *  detector's tiles are overzoomed, so its terrain pixel stops shrinking. */
+const TELLS_SOURCE_MAXZOOM = 15
+/** Smallest diameter the DoG method resolves, in terrain pixels: its lowest
+ *  blur is 0.6 px, i.e. a detection σ of ~0.78 px (lib/dog-blobs.ts). */
+const DOG_MIN_RESOLVABLE_PX = 2 * Math.SQRT2 * 0.78
+
+/** The scale-space DoG method's settings (tellsMethod=dog). */
+const DogFields: React.FC<{ state: AppState; setState: SetAppState; tileSize: number }> = ({ state, setState, tileSize }) => {
+  const [sigmaMin, sigmaMax] = dogSigmaRangeM(state.tellDogMinDiameter, state.tellDogMaxDiameter)
+  const detectZoom = Math.min(TELLS_SOURCE_MAXZOOM, Math.max(0, Math.round(state.zoom ?? 0)))
+  const terrainPxM = groundResolutionM(state.lat ?? 0, detectZoom, tileSize)
+  const smallestM = DOG_MIN_RESOLVABLE_PX * terrainPxM
+  return (
+    <div className="space-y-4">
+      <SliderControl
+        sliderId="tells:dogMinDiameter"
+        label={`Min Diameter: ${state.tellDogMinDiameter} m`}
+        value={state.tellDogMinDiameter}
+        onChange={(v) => setState({ tellDogMinDiameter: v, ...(v > state.tellDogMaxDiameter ? { tellDogMaxDiameter: v } : {}) })}
+        min={2} max={200} step={1}
+        hideValue
+      />
+      <SliderControl
+        sliderId="tells:dogMaxDiameter"
+        label={`Max Diameter: ${state.tellDogMaxDiameter} m`}
+        value={state.tellDogMaxDiameter}
+        onChange={(v) => setState({ tellDogMaxDiameter: v, ...(v < state.tellDogMinDiameter ? { tellDogMinDiameter: v } : {}) })}
+        min={4} max={400} step={2}
+        hideValue
+      />
+      <p className="text-xs text-muted-foreground">
+        Searches σ {sigmaMin.toFixed(1)} to {sigmaMax.toFixed(1)} m (σ = diameter / 2√2), four scales an octave.
+        Here one terrain pixel is about {terrainPxM.toFixed(1)} m
+        {smallestM > state.tellDogMinDiameter
+          ? <>: mounds under {Math.ceil(smallestM)} m are too small to resolve at this zoom (zoom in, up to {TELLS_SOURCE_MAXZOOM}, or use a finer source).</>
+          : <>.</>}
+      </p>
+      <SliderControl
+        sliderId="tells:dogThreshold"
+        label={`Min Height: ${state.tellDogThreshold.toFixed(2)} m`}
+        value={state.tellDogThreshold}
+        onChange={(v) => setState({ tellDogThreshold: v })}
+        min={0.05} max={5} step={0.05}
+        hideValue
+      />
+      <SliderControl
+        sliderId="tells:dogEdgeRatio"
+        label={`Max Elongation: ${state.tellDogEdgeRatio.toFixed(1)}`}
+        value={state.tellDogEdgeRatio}
+        onChange={(v) => setState({ tellDogEdgeRatio: v })}
+        min={1.5} max={20} step={0.5}
+        hideValue
+      />
+      <p className="text-xs text-muted-foreground">
+        Min Height: the relief a candidate stands above its surroundings (twice the scale-normalized DoG, which over a
+        rounded mound peaks at half its height). Max Elongation: the largest ratio of the response&apos;s two curvatures
+        (SIFT&apos;s edge test); lower drops banks, ridges and hedges.
+      </p>
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id="tells-dog-scale-markers"
+          checked={state.tellsScaleMarkers === true}
+          onCheckedChange={(checked) => setState({ tellsScaleMarkers: checked === true })}
+        />
+        <Label htmlFor="tells-dog-scale-markers" className="text-sm cursor-pointer">
+          Circles at
+        </Label>
+        <DraftBoundInput
+          value={state.tellDogMarkerScale}
+          onCommit={(v) => setState({ tellDogMarkerScale: Math.min(40, Math.max(1, Math.round(v ?? 1))) })}
+          className="h-6 py-1 px-1 w-12 text-xs text-right bg-transparent border rounded"
+        />
+        <Label htmlFor="tells-dog-scale-markers" className="text-sm cursor-pointer">
+          × the diameter
+        </Label>
+      </div>
+      <p className="text-xs text-muted-foreground pl-6">
+        1 draws each mound&apos;s footprint; unchecked, fixed-size markers.
+      </p>
+    </div>
+  )
+}
 
 // Fields-only (no Section wrapper/gate) — embedded inside DetectorMoundsSection,
 // which owns the Tells style cycle button that sits above this block.
@@ -48,14 +132,16 @@ export const TellsFields: React.FC<{
   const exportViewportGeoJSON = useCallback(() => {
     const map = mapRef?.current?.getMap()
     if (!map) return
-    const sourceId = exportUnfiltered ? "tellsSourceUnfiltered" : "tellsSource"
+    const sourceId = exportUnfiltered && state.tellsMethod !== "dog" ? "tellsSourceUnfiltered" : "tellsSource"
     if (!map.getSource(sourceId)) return
     const features = map.querySourceFeatures(sourceId, { sourceLayer: "tells" })
-    downloadGeoJSON(features as GeoJSON.Feature[], `${defaultExportName()}_${exportUnfiltered ? "mound-candidates-unfiltered" : "mound-candidates"}`, { exact: true })
-  }, [mapRef, exportUnfiltered])
+    downloadGeoJSON(features as GeoJSON.Feature[], `${defaultExportName()}_${sourceId === "tellsSourceUnfiltered" ? "mound-candidates-unfiltered" : "mound-candidates"}`, { exact: true })
+  }, [mapRef, exportUnfiltered, state.tellsMethod])
 
+  const dog = state.tellsMethod === "dog"
   return (
     <div className="space-y-4">
+      {dog ? <DogFields state={state} setState={setState} tileSize={tileSize} /> : <>
       <SliderControl
         label={`Tell Size: ${state.tellSize}m`}
         value={state.tellSize}
@@ -198,6 +284,7 @@ export const TellsFields: React.FC<{
           Export unfiltered (ignore veto thresholds)
         </Label>
       </div>
+      </>}
 
       <Button
         variant="outline"
