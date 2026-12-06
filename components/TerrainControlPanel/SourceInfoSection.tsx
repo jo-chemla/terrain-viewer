@@ -817,7 +817,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     })
   }
   // The overlay tree's order: terrain groups, then basemaps, then the catalogs.
-  const ORDER = ["mapterhorn", "sources3d", "opentopo", "library", "yourTerrain", "eli", "qms", "allmaps", "yourBasemaps", "basemapLibrary"]
+  const ORDER = ["mapterhorn", "sources3d", "opentopo", "nationalLidar", "aggregateSets", "library", "yourTerrain", "eli", "qms", "allmaps", "yourBasemaps", "basemapLibrary"]
   groups.sort((a, b) => (ORDER.indexOf(a.key) === -1 ? 99 : ORDER.indexOf(a.key)) - (ORDER.indexOf(b.key) === -1 ? 99 : ORDER.indexOf(b.key)))
   const total = groups.reduce((n, g) => n + g.rows.length, 0)
   const open = folds["sec:results"] ?? true

@@ -1,3 +1,20 @@
+# Changelog — National LiDAR and Our 3D Sets in Sources Coverage
+
+<!-- released: 2026-12-06T21:00 -->
+
+#### TL;DR
+
+- **[National LiDAR programmes](/docs/features/coverage-overlays)** in Sources Coverage: where France (IGN LiDAR HD), the Netherlands (AHN), Switzerland (swissSURFACE3D), England (Environment Agency) and the United States (USGS 3DEP) have published airborne LiDAR, one switch each.
+- **[Our 3D sets](/docs/features/coverage-overlays)** in Sources Coverage: every dataset of the 3dtiled converters' collections (city photomeshes worldwide, open city meshes, 3D buildings, heritage sites and more), one switch per collection, with each dataset's name, format and licence on click, to compare with Google and Bing.
+
+#### Details
+
+##### Sources Coverage
+
+- Two Terrain groups in the coverage tree: **National LiDAR programmes** (`natl-ign-lidarhd`, `natl-ahn`, `natl-swisssurface3d`, `natl-ea-nlp`, `natl-usgs-3dep`, outlines) and **Our 3D sets (3dtiled)** (`set-<name>` for the ten aggregate sets of jo-chemla/3dtiled-to-3dtiles; one circle per dataset from its baked bounding sphere, ECEF to WGS84, national entries capped at 150 km and drawn hollow). Both fold to their group key in a link (`coverageOverlays=nationalLidar,aggregateSets`).
+- Two files on the `dataset-indexes` release, rebuilt by the monthly coverage workflow: `national-lidar.geojson` (`scripts/build-national-lidar-coverage.mjs`: IGN's WFS `IGNF_LIDAR-HD_METADONNEE:metadata`, PDOK's AHN kaartbladindex, swisstopo's STAC, the EA National LIDAR Programme index, hobuinc's USGS EPT boundaries; tile grids dissolved by `scripts/coverage-grid.mjs`) and `aggregate-sets.geojson` (`scripts/build-aggregate-sets-coverage.mjs`, set list from the GitHub API). A source or set that fails keeps its previous shapes. Spain's PNOA LiDAR (no tile index as a service) and Denmark's DHM (token) are left out.
+- Google and Bing were already real polygons (decoded and traced); unchanged.
+
 # Changelog — Avalanche Danger and Snow, Venice TimeAtlas, Heritage Map
 
 <!-- released: 2026-12-04T12:00 -->

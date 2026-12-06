@@ -70,6 +70,14 @@ The picker is a small tree, independent of what is loaded in your Terrain and Ba
 - **OpenTopography**: the footprints of the rasters and point clouds hosted by [OpenTopography](https://opentopography.org/). Clicking one opens the dataset's page, with its DOI and downloads.
 - **Esri Integrated Mesh** — every public photogrammetric I3S scene layer on ArcGIS Online over 5 km², one rectangle per service: 1 644 of them, cities down to districts (smaller ones are mostly one drone flight over one building site). None of it is renderable here, I3S being Esri’s own format, so clicking a footprint opens that one service in Esri’s Scene Viewer instead — the service alone, so nothing else in the scene collides with the mesh.
 
+**National LiDAR programmes**
+
+Where a national mapping agency has published airborne LiDAR, one switch per programme, drawn as outlines: France's IGN LiDAR HD (classified point clouds and the 50 cm DTM and DSM, mainland and overseas), the Netherlands' AHN, Switzerland's swissSURFACE3D, England's Environment Agency National LIDAR Programme and the USGS 3D Elevation Program's public point clouds. Each comes from the agency's own tile index, dissolved into a few shapes, so it is coarser than the footprints above (cells of 1 to 5 km). Clicking an outline opens the programme's page.
+
+**Our 3D sets (3dtiled)**
+
+Every dataset of the aggregate sets built by the [3dtiled converters](https://github.com/jo-chemla/3dtiled-to-3dtiles), one switch per set: city photomeshes worldwide, open city and national photomeshes, open 3D buildings, heritage meshes, Open Heritage 3D, Esri Living Atlas meshes, Aerometrex, Vexcel, FLAI overviews and funes.world splats. Each dataset is a circle around its bounding sphere, so it is a little larger than the data; circles wider than 20 km are drawn as outlines, and national entries are capped at 150 km. Clicking a circle gives the dataset's name, format and licence. Shown with Google and Bing, it answers what these sets add.
+
 **Basemaps**
 
 - **OSM Editor Layer Index** — the real coverage polygons of the [Editor Layer Index](https://github.com/osmlab/editor-layer-index) layers whose footprint touches the current view at the moment the picker opens. Worldwide layers have no footprint and are left out.
@@ -88,7 +96,7 @@ The dated historical catalogs (post-crisis imagery, the national archives, the o
 
 The tree is always open at the top of the Sources Coverage section. It has three parts:
 
-- **Terrain**: Mapterhorn, 3D and LiDAR coverage (Bing, Google, Esri, FLAI, G-LiHT, OpenTopography), the terrain library, your terrain sources.
+- **Terrain**: Mapterhorn, 3D and LiDAR coverage (Bing, Google, Esri, FLAI, G-LiHT, OpenTopography), the national LiDAR programmes, our 3D sets (3dtiled), the terrain library, your terrain sources.
 - **Basemaps · Static**: the ELI coverage (the Editor Layer Index footprints), your basemaps, the basemap library.
 - **Basemaps · Historical**: the timeline's catalogs tree itself, the same tree the timeline's **Catalogs** select opens (see [Historical Imagery Timeline](/features/historical-imagery#the-catalogs-picker)). Its four roots are **Open data for post-crisis response**, **Community indexes** (the Editor Layer Index's dated layers, ArcGIS Online, NextGIS QMS), **Mapping agencies national catalogs** (a continent, then a country with its ISO alpha-3 code) and **Old maps, digitised and warped** (Allmaps and David Rumsey first, as footprint-only rows since those annotations carry no date, then Allmaps' dated maps, the CORONA Atlas, Map Warper, Wikimaps Warper, SLUB, the USGS topo maps).
 
