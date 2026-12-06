@@ -9,7 +9,8 @@
 // shownTileUrls: the tile service's row is left out when the source's own
 // address is already a tile address a map client reads (an XYZ, TMS or WMTS
 // template, a WMS GetMap with {bbox-epsg-3857}), where it would only repeat
-// the row above through a detour (Jonathan, 2026-12-04).
+// the row above through a detour (Jonathan, 2026-12-04), and for a terrain
+// WMS of raw heights (wms-raw), which QGIS ingests natively (2026-12-06).
 import customSources from "./custom-sources.json"
 import { BUILTIN_TERRAIN_SOURCES } from "./terrain-sources"
 import { builtinBasemap } from "./basemap-sources"
@@ -219,14 +220,19 @@ function rawOf(ref: TileUrlRef): { url: string; type: string } {
 
 /** The rows a dialog shows: the source's own tile URL, and the tile
  *  service's only when the source is not already a plain tile address
- *  (isPlainTileAddress). An IIIF map keeps the rule of its Allmaps
+ *  (isPlainTileAddress) nor a terrain WMS of raw heights (wms-raw, which
+ *  QGIS reads natively). An IIIF map keeps the rule of its Allmaps
  *  template, which is one. */
 export function shownTileUrls(ref: TileUrlRef, base: string = DEFAULT_TILE_SERVICE): TileUrlRow[] {
   const rows = sourceTileUrls(ref, base)
   const own = rows.find((r) => r.id === "own")
   const { url, type } = rawOf(ref)
   const plain = type === "iiif" ? isPlainTileAddress(own?.value ?? null) : isPlainTileAddress(own?.value ?? null, url || undefined, type)
-  return plain ? rows.filter((r) => r.id !== "service") : rows
+  // A terrain WMS returning raw heights (wms-raw): not tiles MapLibre draws,
+  // but QGIS opens the base address as a WMS connection by itself, so the
+  // tile service's row would only be a detour (Jonathan, 2026-12-06).
+  const rawWms = type === "wms-raw" && /^https?:\/\//.test(own?.value ?? "")
+  return plain || rawWms ? rows.filter((r) => r.id !== "service") : rows
 }
 
 /** The two rows: the source's own tile URL and the tile service's. */
