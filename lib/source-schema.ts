@@ -542,6 +542,11 @@ export interface DatedImagerySource extends Pick<SourceEntryBase, "id" | "name" 
   /** Offered inside the sidebar's single "Historical Imagery" entry (Bing
    *  is a plain basemap there, but has a pill on the timeline). */
   historicalEntry: boolean
+  /** false: never drawn as an overlay, only as a view's basemap (Google
+   *  Earth Historical). The timeline refuses an overlay pill dropped on
+   *  its ticks and says why. Unset: no objection from the source (the
+   *  timeline still swaps in only catalog items, see overlayDropRefusal). */
+  overlay?: false
   tileSize: number
   /** Deepest zoom with real tiles: the map overzooms past it, the camera's
    *  ceiling follows it. */

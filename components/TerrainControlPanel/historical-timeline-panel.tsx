@@ -24,7 +24,7 @@ import { useBingCaptureDate } from "@/lib/bing"
 // The dates known without a request (HLS's monthly cadence, Planet's months,
 // EOX's years) come from the dated imagery schema; Wayback, Google Earth and
 // Bing are walked live per place by their hooks above and below.
-import { fixedDatedTicks } from "@/lib/dated-imagery"
+import { fixedDatedTicks, findDatedImagery } from "@/lib/dated-imagery"
 import { discreteTracksAtom, type DiscreteTrack } from "@/lib/keyframe-steps"
 import { TIMELINE_SOURCE_IDS, resolveActiveHistoricalSource } from "@/lib/historical-sources"
 import { planetKeyAtom, timelineWindowRequestAtom, timelineViewWindowAtom, activeViewAtom } from "@/lib/settings-atoms"
@@ -1825,23 +1825,35 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // view's colour, centred on the tick and in front of it; drag one onto
   // another tick to swap that view's overlay (the tick it would land on is
   // ringed while dragging).
+  // Why a tick cannot take the dragged overlay, or null when it can: a
+  // source that is never an overlay (Google Earth Historical, the schema's
+  // overlay: false), or a tick that is not a catalog item (swapOverlayTick
+  // only swaps those in). Refused ticks are ringed red, the pill shows
+  // cursor: not-allowed and the reason, and a drop there does nothing.
+  const overlayDropRefusal = (t: TimelineTick): string | null => {
+    const label = SOURCE_CONFIG[t.source]?.label ?? t.source
+    if (findDatedImagery(t.source)?.overlay === false) return `${label} cannot be an overlay: it draws only as a view's basemap`
+    if (!t.ref || !catalogBasemap(t.ref)) return `${label} cannot take an overlay: only a catalog item can`
+    return null
+  }
   const dragTarget = overlayDrag ? nearestTickForClientX(overlayDrag.x) : null
+  const dragRefusal = dragTarget && dragTarget.ref !== overlayDrag?.ref ? overlayDropRefusal(dragTarget) : null
   const renderOverlayPills = (t: TimelineTick, sides: ViewId[] | undefined) => {
     const isTarget = !!dragTarget && dragTarget.source === t.source && dragTarget.key === t.key && dragTarget.ref !== overlayDrag?.ref
     return (
       <>
-        {isTarget && <div className="pointer-events-none absolute -inset-x-1.5 inset-y-0 rounded-sm ring-2 ring-primary" />}
+        {isTarget && <div className={cn("pointer-events-none absolute -inset-x-1.5 inset-y-0 rounded-sm ring-2", dragRefusal ? "ring-destructive" : "ring-primary")} />}
         {sides?.map((side, i) => {
           const c = colorFor(side)
           const ghost = !!overlayDrag && overlayDrag.ref === t.ref && overlayDrag.side === side
           const selected = activeOverlay === t.ref && side === activeSide
           return (
             <Tip key={side} content={`Overlay on view ${side}: drag onto another tick to swap it; selected, the arrow keys move it through the catalog items`}><div
-              className={cn("absolute top-1/2 z-20 h-4 min-w-4 -translate-y-1/2 rounded-full border border-background px-1 text-center text-[9px] font-semibold leading-[14px] shadow-sm cursor-grab active:cursor-grabbing", selected && "outline outline-2 outline-offset-1 outline-foreground/80")}
+              className={cn("absolute top-1/2 z-20 h-4 min-w-4 -translate-y-1/2 rounded-full border border-background px-1 text-center text-[9px] font-semibold leading-[14px] shadow-sm", overlayDrag && dragRefusal ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing", selected && "outline outline-2 outline-offset-1 outline-foreground/80")}
               style={{ left: `calc(50% - 8px + ${i * 15}px)`, background: c ? `color-mix(in srgb, ${c} 45%, white)` : "var(--muted-foreground)", color: c ? "#111" : "var(--background)", opacity: ghost ? 0.35 : 1 }}
               onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setActiveSide(side); setActiveOverlay(t.ref!); setActiveView(null); setOverlayDrag({ ref: t.ref!, side, x: e.clientX, y: e.clientY }) }}
               onPointerMove={(e) => { if (overlayDrag) setOverlayDrag((d) => (d ? { ...d, x: e.clientX, y: e.clientY } : d)) }}
-              onPointerUp={(e) => { const d = overlayDrag; setOverlayDrag(null); if (!d) return; const target = nearestTickForClientX(e.clientX); if (target) swapOverlayTick(d.ref, d.side, target) }}
+              onPointerUp={(e) => { const d = overlayDrag; setOverlayDrag(null); if (!d) return; const target = nearestTickForClientX(e.clientX); if (target && target.ref !== d.ref && !overlayDropRefusal(target)) swapOverlayTick(d.ref, d.side, target) }}
               onPointerCancel={() => setOverlayDrag(null)}
             >{side}</div></Tip>
           )
@@ -2648,6 +2660,12 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
           <div className="pointer-events-none fixed z-[70] h-4 min-w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border border-background px-1 text-center text-[9px] font-semibold leading-[14px] shadow"
             style={{ left: overlayDrag.x, top: overlayDrag.y, background: colorFor(overlayDrag.side) ? `color-mix(in srgb, ${colorFor(overlayDrag.side)} 40%, white)` : "var(--muted-foreground)", color: colorFor(overlayDrag.side) ? "#111" : "var(--background)" }}>
             {overlayDrag.side}
+            {/* The reason, under the pill: a hover tooltip cannot open while the pointer is captured. */}
+            {dragRefusal && (
+              <span role="tooltip" className="absolute left-1/2 top-full mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-popover px-2 py-1 text-[11px] font-normal text-popover-foreground shadow-md ring-1 ring-foreground/10">
+                {dragRefusal}
+              </span>
+            )}
           </div>
         )}
         {tickCard && (
