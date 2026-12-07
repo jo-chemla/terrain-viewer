@@ -54,7 +54,7 @@ export function getMapterhornSourceMeta(): Promise<Record<string, MapterhornSour
 export interface CoverageLeaf { id: string; label: string; color: string; detail?: string; /** The dataset's own page (the label links there). */ url?: string; /** [west, south, east, north], for the zoom-to-fit button. */ bounds?: [number, number, number, number]; /** Left off when its group or section is ticked: only its own box turns it on (the 3DTiled large footprints and by-set leaves). */ optIn?: boolean }
 export interface CoverageGroup { key: string; label: string; color: string; leaves: CoverageLeaf[]; note?: string; section: "Terrain" | "Basemaps"; parent?: string }
 
-export const OVERLAY_COLORS = { qms: "#0891b2", allmaps: "#d946ef", mapterhorn: "#8b5cf6", library: "#10b981", basemapLibrary: "#f59e0b", eli: "#0ea5e9", yours: "#ec4899", yourBasemaps: "#ef4444", bing3d: "#6366f1", google3d: "#f43f5e", flai: "#14b8a6", esri3d: "#a855f7", otRaster: "#84cc16", otPointCloud: "#eab308", gliht: "#f97316", tiled3d: "#0d9488" }
+export const OVERLAY_COLORS = { qms: "#0891b2", allmaps: "#d946ef", mapterhorn: "#8b5cf6", library: "#10b981", basemapLibrary: "#f59e0b", eli: "#0ea5e9", yours: "#ec4899", yourBasemaps: "#ef4444", bing3d: "#6366f1", google3d: "#f43f5e", flai: "#14b8a6", esri3d: "#a855f7", otRaster: "#84cc16", otPointCloud: "#eab308", gliht: "#f97316", brazilLidar: "#65a30d", tiled3d: "#0d9488" }
 
 /** National LiDAR programmes (scripts/build-national-lidar-coverage.mjs ->
  *  public/coverage/national-lidar.geojson): one leaf per programme, the
@@ -300,13 +300,14 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
     // coverage layer decoded, and each FLAI survey's COPC octree - but a user
     // comparing them wants them on one switch, not three.
     { section: "Terrain", key: "sources3d", label: "3D and LiDAR coverage", color: OVERLAY_COLORS.bing3d,
-      note: "Where somebody has photogrammetry, mesh or a point cloud, as opposed to a gridded DEM. Bing and Google are city-scale photorealistic 3D, Esri's are Integrated Mesh scene layers published one service per capture - a city, a district or a single drone flight - FLAI is open airborne LiDAR and G-LiHT is NASA Goddard's airborne LiDAR (download only: no CORS, gzip archives). Only Esri publishes a list; the rest are read from the provider's own data.",
+      note: "Where somebody has photogrammetry, mesh or a point cloud, as opposed to a gridded DEM. Bing and Google are city-scale photorealistic 3D, Esri's are Integrated Mesh scene layers published one service per capture - a city, a district or a single drone flight - FLAI is open airborne LiDAR, G-LiHT is NASA Goddard's airborne LiDAR (download only: no CORS, gzip archives) and Sustainable Landscapes Brazil is NASA and Embrapa's LiDAR over Amazon forest plots (download only, with an Earthdata login). Only Esri publishes a list; the rest are read from the provider's own data.",
       leaves: [
         { id: "bing3d", label: "Bing Maps 3D", color: OVERLAY_COLORS.bing3d, detail: "photogrammetry mesh, ~2.4 km" },
         { id: "google3d", label: "Google photorealistic 3D", color: OVERLAY_COLORS.google3d, detail: "decoded from Google's layer" },
         { id: "esri3d", label: "Esri Integrated Mesh", color: OVERLAY_COLORS.esri3d, detail: "open I3S, \u2265 5 km\u00b2" },
         { id: "flai", label: "FLAI open LiDAR", color: OVERLAY_COLORS.flai, detail: "114 open COPC surveys" },
         { id: "gliht", label: "NASA G-LiHT airborne LiDAR", color: OVERLAY_COLORS.gliht, detail: "1 521 campaigns 2011-2026; DTM KMZ as an overlay", url: "https://glihtdata.gsfc.nasa.gov/" },
+        { id: "brazilLidar", label: "NASA Sustainable Landscapes Brazil LiDAR", color: OVERLAY_COLORS.brazilLidar, detail: "111 surveys 2008-2018; Earthdata login download", url: "https://doi.org/10.3334/ORNLDAAC/1644" },
       ] },
     // The 3DTiled "world" aggregate (jo-chemla/3dtiled-to-3dtiles): public 3D
     // Tiles, I3S, COPC, EPT, Potree and splat tilesets gathered into one
@@ -389,7 +390,7 @@ const STATIC_GROUP_LEAVES: Record<string, string[]> = {
   opentopo: ["otRaster", "otPointCloud"],
   ...Object.fromEntries(TILED3D_SIZES.map((size) => [`tiled3d-${size}`, TILED3D_KINDS.map((k) => `3dtiled-${k.kind}-${size}`)])),
   tiled3d: ["3dtiledCities", ...TILED3D_LEAVES],
-  sources3d: ["bing3d", "google3d", "esri3d", "flai", "gliht", "otRaster", "otPointCloud", "3dtiledCities", ...TILED3D_LEAVES],
+  sources3d: ["bing3d", "google3d", "esri3d", "flai", "gliht", "brazilLidar", "otRaster", "otPointCloud", "3dtiledCities", ...TILED3D_LEAVES],
   nationalLidar: NATIONAL_LIDAR_LEAVES.map((l) => l.id),
 }
 
@@ -627,6 +628,27 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
           label: `G-LiHT ${p.id ?? ""}`.trim(),
           detail: `NASA airborne LiDAR${bits ? ` · ${bits}` : ""}${useId ? " · Use as overlay draws its 1 m DTM KMZ (greyscale elevation; needs a CORS extension or the G-LiHT proxy setting)" : ""} · click to open the campaign's download folder`,
           url: p.id ? `https://glihtdata.gsfc.nasa.gov/files/G-LiHT/${p.id}/` : "https://glihtdata.gsfc.nasa.gov/" } }
+      })
+      return { type: "FeatureCollection", features }
+    } catch { return empty }
+  }
+  // NASA Sustainable Landscapes Brazil (scripts/build-brazil-lidar-coverage.mjs):
+  // one footprint per survey area and year, from the CMR boxes of its LAZ
+  // tiles. Every file is behind the Earthdata login (no CORS, no DTM in this
+  // dataset), so the popup says so and opens the dataset page.
+  if (kind === "brazilLidar") {
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}coverage/brazil-lidar.geojson`, { cache: "no-cache" })
+      if (!res.ok) return empty
+      const fc = (await res.json()) as FeatureCollection
+      const features: Feature[] = fc.features.map((f) => {
+        const p = (f.properties ?? {}) as { id?: string; area?: string; year?: string; tiles?: number; km2?: number }
+        const bits = [p.year, p.tiles ? `${p.tiles} LAZ tiles` : null, p.km2 ? `${p.km2.toLocaleString()} km²` : null].filter(Boolean).join(" · ")
+        return { ...f, properties: { ...f.properties,
+          overlay: id, color: OVERLAY_COLORS.brazilLidar, hollow: false, opacity: 0.3,
+          label: `Sustainable Landscapes Brazil ${p.area ?? ""}`.trim(),
+          detail: `NASA / Embrapa airborne LiDAR point clouds (ORNL DAAC 1644)${bits ? ` · ${bits}` : ""} · download only, with an Earthdata login (not streamable) · click to list its tiles in Earthdata Search`,
+          url: p.id ? `https://search.earthdata.nasa.gov/search/granules?p=C2398128915-ORNL_CLOUD&pg[0][id]=*${encodeURIComponent(p.id)}*` : "https://doi.org/10.3334/ORNLDAAC/1644" } }
       })
       return { type: "FeatureCollection", features }
     } catch { return empty }

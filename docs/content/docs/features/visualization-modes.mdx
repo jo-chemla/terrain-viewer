@@ -301,6 +301,8 @@ To rerun: `node tile-server/build.mjs`, then `node scripts/eval-mound-detector.m
 
 Candidates on a colored dot are recorded mounds; candidates elsewhere are new leads or false positives. The filters are in `lib/known-mounds.ts`, the same ones the evaluation reads.
 
+**Amazon earthworks**, the toggle under it, adds the [Amazonian archaeological sites of Walker et al. 2023](/features/vector-overlays#amazonian-archaeological-sites-walker-et-al-2023): 1,253 earthworks, 455 dark-earth sites and 373 others, the reference for candidates in the Amazon, where the heritage exports hold few mounds. Their coordinates are often written to 3 or 4 decimals (110 m or 10 m), so match within that distance. Both toggles are validation layers: they add Vector overlays, which are styled and removed in that panel.
+
 ### Compared with megalith-lidar
 
 [megalith-lidar](https://glassontin.github.io/megalith-lidar#site=SK1990260747) ([code](https://github.com/GlassOnTin/megalith-lidar), AGPL-3.0) is a national survey of England for unrecorded prehistoric, Iron Age and Roman earthworks on the Environment Agency's 1 m lidar. Both start from the same signal and part ways after it:

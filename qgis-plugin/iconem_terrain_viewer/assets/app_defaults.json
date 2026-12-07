@@ -1282,6 +1282,50 @@
    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   {
+   "id": "amazon-sites-walker2023",
+   "name": "Amazonian archaeological sites - Walker et al. 2023 (earthworks, dark earths)",
+   "shortName": "Amazon earthworks (Walker 2023)",
+   "type": "geojson",
+   "url": "/vector/amazon-sites-walker2023.geojson",
+   "geometries": [
+    "point"
+   ],
+   "color": "#f97316",
+   "categories": [
+    {
+     "label": "earthwork",
+     "color": "#f97316",
+     "field": "type",
+     "value": "Earthwork"
+    },
+    {
+     "label": "dark earth (ADE)",
+     "color": "#a855f7",
+     "field": "type",
+     "value": "Amazonian Dark Earth"
+    },
+    {
+     "label": "other site",
+     "color": "#94a3b8",
+     "field": "type",
+     "value": "Other site"
+    }
+   ],
+   "categoryLabel": "Site type",
+   "libraryGroup": "heritage",
+   "description": "The 2,081 known archaeological sites of the Amazon basin that Walker et al. (PeerJ, 2023) compiled from published surveys to train their site-prediction model: 1,253 earthworks (geoglyphs, ring ditches, mound villages), 455 Amazonian Dark Earth (terra preta) sites and 373 other sites. One point per site, with its type and how many decimals its coordinates were written with (2 decimals is about 1 km, 4 about 10 m; written, not measured). A reference layer for the Amazon geoglyphs views and for checking terrain candidates. The list names no source paper per site. 0.46 MB, served by the app.",
+   "infoUrl": "https://doi.org/10.7717/peerj.15137",
+   "attribution": "Walker RS, Ferguson JR, Olmeda A, Hamilton MJ, Elghammer J, Buchanan B (2023), Predicting the geographic distribution of ancient Amazonian archaeological sites with machine learning, PeerJ 11:e15137 (CC BY 4.0); data: Zenodo 10.5281/zenodo.7651334",
+   "shortAttribution": "Walker et al. 2023 (PeerJ)",
+   "licenseName": "CC BY 4.0 (article and its data; Zenodo release marked open)",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "sample": {
+    "lng": -67.6,
+    "lat": -10.0,
+    "zoom": 9
+   }
+  },
+  {
    "id": "timeatlas-poi",
    "name": "TimeAtlas points of interest (historical records, 940 to today)",
    "shortName": "TimeAtlas points",
