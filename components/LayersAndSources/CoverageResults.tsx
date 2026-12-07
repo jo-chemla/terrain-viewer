@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tip } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { COVERAGE_SORTS, NO_COVERAGE_FILTER, coverageGroups, filterCoverage, hasPicture, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
+import { COVERAGE_SORTS, NO_COVERAGE_FILTER, OVERLAP_STEPS, coverageGroups, filterCoverage, hasPicture, isCoverageFiltered, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
 import type { useCoverageResultsLayout } from "./use-coverage-results-layout"
 import { ImagePreviewDialog, ThumbPreview } from "./ThumbPreview"
 
@@ -57,13 +57,13 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
   const openerRef = useRef<HTMLElement | null>(null)
   const openPreview = (h: CoverageHit, opener: HTMLElement) => { if (pictures.includes(h)) { openerRef.current = opener; setPreviewHit(h) } }
   const set = (patch: Partial<CoverageFilter>) => { setFilter((f) => ({ ...f, ...patch })); setLimit(PAGE) }
-  const filtered = filter.text || filter.group !== "all" || filter.dated || filter.withPicture || filter.usable
+  const filtered = isCoverageFiltered(filter)
+  const hasStats = useMemo(() => hits.some((h) => h.stats), [hits])
   const sortItems = useMemo(() => {
     // Orders the list cannot tell apart are left out (no dates, no stats).
-    const hasStats = hits.some((h) => h.stats)
     return Object.fromEntries(Object.entries(COVERAGE_SORTS).filter(([k]) =>
       (k.startsWith("date") ? counts.dated > 0 : k === "match" || k === "cover" || k === "inView" ? hasStats : true) || k === sort)) as Record<string, string>
-  }, [hits, counts.dated, sort])
+  }, [hasStats, counts.dated, sort])
   const groupItems = useMemo(() => ({ all: `All sources (${hits.length})`, ...Object.fromEntries(groups.map((g) => [g.key, `${g.label} (${g.count})`])) }), [groups, hits.length])
   const toggle = (key: "dated" | "withPicture" | "usable", Icon: React.ElementType, label: string, tip: string, n: number) => (
     <Tip content={`${tip} (${n} of ${hits.length})`}>
@@ -74,6 +74,22 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
       </button>
     </Tip>
   )
+  // The two overlap minimums: a small select each, "off" then 1 to 50 %.
+  const overlapSelect = (key: "minCover" | "minInView", short: string, tip: string) => {
+    const items = Object.fromEntries(OVERLAP_STEPS.map((v) => [String(v), v ? `${short} ≥ ${Math.round(v * 100)}%` : `${short}: any`]))
+    return (
+      <Tip content={tip}>
+        <div className="flex min-w-0 flex-[0_1_8.5rem]">
+          <Select value={String(filter[key])} onValueChange={(v) => set({ [key]: Number(v) })} items={items}>
+            <SelectTrigger size="sm" aria-label={tip} className={cn("h-7 w-full cursor-pointer text-xs", filter[key] > 0 && "border-foreground")}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {Object.entries(items).map(([k, label]) => <SelectItem key={k} value={k} className="text-xs">{label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </Tip>
+    )
+  }
   const page = shown.slice(0, limit)
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
@@ -110,6 +126,8 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
         {toggle("dated", CalendarDays, "Dated", "Only the items with a date", counts.dated)}
         {toggle("withPicture", ImageIcon, "With picture", "Only the items with a preview picture", counts.picture)}
         {toggle("usable", Plus, "Usable", "Only what can be put on the map from here", counts.usable)}
+        {hasStats && overlapSelect("minCover", "Covers view", "Only the items covering at least this share of the view")}
+        {hasStats && overlapSelect("minInView", "In view", "Only the items with at least this share of their footprint in the view: drops country-wide maps when zoomed on a city")}
         {filtered && (
           <button type="button" onClick={() => { setFilter(NO_COVERAGE_FILTER); setLimit(PAGE) }} className="cursor-pointer text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Clear filters</button>
         )}

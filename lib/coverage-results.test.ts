@@ -1,7 +1,7 @@
 // node scripts/test-lib.mjs lib/coverage-results.test.ts
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { filterCoverage, sortCoverage, coverageGroups, hitDate, yearInText, coverageResultsKind, coverageResultsDefaults, coverageMostlyPictured, hasPicture, brokenThumbs, NO_COVERAGE_FILTER, type CoverageHit } from "./coverage-results"
+import { filterCoverage, isCoverageFiltered, sortCoverage, coverageGroups, hitDate, yearInText, coverageResultsKind, coverageResultsDefaults, coverageMostlyPictured, hasPicture, brokenThumbs, NO_COVERAGE_FILTER, type CoverageHit } from "./coverage-results"
 import { mapWarperPreview, mapWarperViewQuery, mapWarperItems, type UndatedCatalogItem } from "./timeline-catalogs"
 
 const stats = (iou: number, cover: number, inView: number) => ({ iou, cover, inView, atCentre: true })
@@ -33,6 +33,23 @@ test("filters: source, dated, with a picture, usable, every word in name, detail
   assert.deepEqual(f({ text: "paris allmaps" }), ["Plan de Paris", "Paris 1900"])
   assert.deepEqual(f({ text: "warper" }), ["Europe"])
   assert.deepEqual(coverageGroups(hits).map((g) => [g.key, g.count]), [["allmaps", 2], ["qms", 1], ["catalog:cat-mapwarper", 1]])
+})
+
+test("overlap filters: least share of the view covered, least share of the footprint in view", () => {
+  const f = (o: Partial<typeof NO_COVERAGE_FILTER>) => filterCoverage(hits, { ...NO_COVERAGE_FILTER, ...o }).map((h) => h.label)
+  // covers at least half the view: the two big maps and Plan de Paris (0.9)
+  assert.deepEqual(f({ minCover: 0.5 }), ["Plan de Paris", "France 1:50k", "Europe"])
+  // the city zoom case: at least 5 % of the source in view drops France (1 %) and Europe (0.1 %)
+  assert.deepEqual(f({ minInView: 0.05 }), ["Plan de Paris", "Paris 1900"])
+  assert.deepEqual(f({ minInView: 0.01 }), ["Plan de Paris", "France 1:50k", "Paris 1900"])
+  // both together, and the bound is inclusive
+  assert.deepEqual(f({ minCover: 0.4, minInView: 0.3 }), ["Plan de Paris", "Paris 1900"])
+  // a hit without stats goes when a minimum is set, stays otherwise
+  const bare: CoverageHit = { label: "No footprint", detail: "", gsdM: 1, group: { key: "x", label: "X" } }
+  assert.equal(filterCoverage([bare], NO_COVERAGE_FILTER).length, 1)
+  assert.equal(filterCoverage([bare], { ...NO_COVERAGE_FILTER, minInView: 0.01 }).length, 0)
+  assert.equal(isCoverageFiltered(NO_COVERAGE_FILTER), false)
+  assert.equal(isCoverageFiltered({ ...NO_COVERAGE_FILTER, minCover: 0.1 }), true)
 })
 
 test("dates: catalog ms, a year property, a year in the label (approximate), none", () => {

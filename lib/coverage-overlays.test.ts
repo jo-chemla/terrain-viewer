@@ -5,10 +5,15 @@ import { COVERAGE_ID_ALIASES, TILED3D_KINDS, coverageGroups, parseAsCoverageOver
 
 const groups = coverageGroups({ terrains: [], basemaps: [], eliInView: [] })
 
-test("3DTiled: one group per format under the aggregate, each split small / large", () => {
-  const formats = groups.filter((g) => g.parent === "tiled3d" && g.key !== "tiled3d-sets")
-  assert.deepEqual(formats.map((g) => g.key), TILED3D_KINDS.map((k) => `tiled3d-${k.kind}`))
-  for (const g of formats) assert.deepEqual(g.leaves.map((l) => l.id.split("-").pop()), ["small", "large"])
+test("3DTiled: size first under the aggregate, one leaf per format in each", () => {
+  const sizes = groups.filter((g) => g.parent === "tiled3d" && g.key !== "tiled3d-sets")
+  assert.deepEqual(sizes.map((g) => g.key), ["tiled3d-small", "tiled3d-large"])
+  for (const g of sizes) {
+    const size = g.key.split("-").pop()
+    assert.deepEqual(g.leaves.map((l) => l.id), TILED3D_KINDS.map((k) => `3dtiled-${k.kind}-${size}`))
+    // every leaf of Large is opt-in, none of Small
+    assert.ok(g.leaves.every((l) => !!l.optIn === (size === "large")))
+  }
   // cities stays a leaf of the aggregate itself
   assert.deepEqual(groups.find((g) => g.key === "tiled3d")?.leaves.map((l) => l.id), ["3dtiledCities"])
 })
@@ -18,13 +23,22 @@ test("the former 3dtiled leaf still parses: the small footprints of every format
   assert.ok(COVERAGE_ID_ALIASES["3dtiled"].every((id) => id.endsWith("-small")))
 })
 
-test("URL folding: a whole format group, the aggregate, and back", () => {
-  const i3s = ["3dtiled-i3s-small", "3dtiled-i3s-large"]
-  assert.equal(parseAsCoverageOverlays.serialize(i3s), "tiled3d-i3s")
-  assert.deepEqual(parseAsCoverageOverlays.parse("tiled3d-i3s"), i3s)
+test("the former format groups (tiled3d-<kind>) still parse: both sizes of that format", () => {
+  for (const k of TILED3D_KINDS) assert.deepEqual(parseAsCoverageOverlays.parse(`tiled3d-${k.kind}`), [`3dtiled-${k.kind}-small`, `3dtiled-${k.kind}-large`])
+  // never written back: a whole format is two leaf ids now
+  assert.equal(parseAsCoverageOverlays.serialize(["3dtiled-i3s-small", "3dtiled-i3s-large"]), "3dtiled-i3s-small,3dtiled-i3s-large")
+})
+
+test("URL folding: a whole size group, the aggregate, and back", () => {
+  const large = TILED3D_KINDS.map((k) => `3dtiled-${k.kind}-large`)
+  assert.equal(parseAsCoverageOverlays.serialize(large), "tiled3d-large")
+  assert.deepEqual(parseAsCoverageOverlays.parse("tiled3d-large"), large)
+  assert.deepEqual(parseAsCoverageOverlays.parse("tiled3d-small"), COVERAGE_ID_ALIASES["3dtiled"])
   const all = parseAsCoverageOverlays.parse("tiled3d") ?? []
   assert.equal(all.length, 1 + 2 * TILED3D_KINDS.length)
   assert.equal(parseAsCoverageOverlays.serialize(all), "tiled3d")
+  // the aggregate without the large ones: cities and the small group
+  assert.equal(parseAsCoverageOverlays.serialize(all.filter((id) => !id.endsWith("-large"))), "3dtiledCities,tiled3d-small")
   const partial = all.filter((id) => id !== "3dtiled-copc-large")
   assert.deepEqual(parseAsCoverageOverlays.parse(parseAsCoverageOverlays.serialize(partial)), partial)
 })
