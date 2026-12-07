@@ -1445,7 +1445,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     for (const side of activeViews) {
       if (!showFor(side)) continue
       const cur = resolveDisplayTick(side)
-      const values = items.map((t) => ({ id: `${t.source}|${t.ref ?? t.key}`, label: `${t.label}${t.source ? ` · ${t.source}` : ""}`, order: t.dateMs, group: t.source }))
+      const values = items.map((t) => ({ id: `${t.source}|${t.ref ?? t.key}`, label: t.label, order: t.dateMs, group: t.source }))
       const currentIndex = cur ? items.findIndex((t) => t === cur || (t.source === cur.source && t.key === cur.key && t.ref === cur.ref)) : -1
       const ticks = items
       tracks[`timeline:${side}`] = {

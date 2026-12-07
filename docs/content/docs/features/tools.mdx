@@ -84,9 +84,28 @@ What travels in the link: the points (`georefGcps`), the fit (`georefType`), opa
 
 ## Animation
 
-Fly the camera along a scripted path through the scene — set keyframe camera poses and interpolate between them, exportable as a rendered fly-through. Available in Terrain mode; Historical mode's own Tools group drops it since there's no single continuous elevation surface to fly a smooth camera path over.
+Fly the camera along a scripted path through the scene — set keyframe camera poses and interpolate between them, exportable as a rendered fly-through. With a still camera, the same panel renders a timelapse of the historical timeline (see [Timelapse](#timelapse) below). Available in every app mode.
 
 {/* Native panel capture is 384 CSS px wide (768px at deviceScaleFactor 2) — capped at 75% of that so the panel reads smaller than the prose column without shrinking too far, and centered since it no longer spans the full column width. */}
 <img src="/docs/screenshots/tools/animation.jpg" alt="The Animation panel" style={{ maxWidth: 288, width: "100%", display: "block", marginLeft: "auto", marginRight: "auto" }} />
 
 <p className="text-sm text-fd-muted-foreground italic">Animation — panel only</p>
+
+**Smooth** animates the camera only. **Complete** also interpolates the numeric settings that differ between the two poses (opacities, the light's azimuth and altitude, exaggeration…) and steps the historical timeline's date (below).
+
+### Timelapse
+
+A timelapse in the manner of Google Earth Timelapse: the camera stands still, top down, and only the imagery date moves, one date per step, every frame fully loaded.
+
+1. Put a view on [Historical Imagery](/docs/features/historical-imagery) and frame the place, straight down (pitch 0) and north up (bearing 0). On the timeline, keep only the source to step through on (for example the [Esri Wayback](/docs/features/esri-wayback) pill alone), so the stepping does not hop between sources.
+2. In **Animation**, leave **Complete** on (the switch off **Smooth**). Pick the first date on the timeline and click **Set Pose 1**, then pick the last date, without moving the camera, and click **Set Pose 2**. Pose 2 can be older than Pose 1: the timelapse then runs backwards.
+3. The panel shows how many dates the animation steps through ("Timeline: 23 dates, 2014-02-20 → 2026-01-08"). When both poses sit on the same source, only that source's ticks are visited, even with other sources' ticks between them; across sources, every tick on the axis is visited.
+4. **Frames per date** sets how long each date shows: `0` shares the duration evenly between the dates; `1` or more gives every date exactly that many frames, and the duration follows (dates × frames ÷ FPS, shown in the Duration field). One frame per date at 4 FPS shows four releases a second.
+5. Set the resolution and FPS, then **Export Video**. With **Wait for tiles** on (the default for exports), every frame waits until every visible map, all views of a split or grid included, has loaded its tiles (custom visualization tiles too) and stopped drawing; the status line under the button says "waiting for tiles…" while it does. The number next to it is the longest wait per frame, in seconds: past it the frame is captured anyway, and the status line counts those frames. Off, the export takes the old fast path (a fixed number of frames per step, set by Render quality).
+6. Play it live first if you like: **Wait for tiles while playing** (off by default) holds the playback clock on each new date until its tiles are in.
+
+Numeric settings keep interpolating alongside the dates, so a timelapse can also sweep the hillshade's light azimuth, or sweep the light with no date change at all. The URL keeps the frames per date as `animFramesPerStep`.
+
+#### Saved videos
+
+Every export is downloaded and also kept in the browser (IndexedDB, on this device only), listed under **Saved videos** with its name (the first and last dates), date, duration and size. Each row can be downloaded again or deleted. A still, top-down, north-up render also has **Place on map**: the video is put back on the map as a looping video layer on the four corners of the area it was rendered from, draped on the terrain like any raster, in every view. Click again to take it off. Renders where the camera moved, tilted or turned have no Place on map.
