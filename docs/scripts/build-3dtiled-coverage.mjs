@@ -40,7 +40,10 @@
 // Since 2026-12-08 the footprint is traced from the dataset's own tiles a few
 // levels down (it follows the data, not the root box), and `bounds.footprints`
 // lists one ring per separate patch (largest first; `footprint` is then their
-// convex hull): those are used when present, as a MultiPolygon. Each
+// convex hull): those are used when present, as a MultiPolygon. A dataset
+// with no manifest outline (the built-in RESOURCES.md demos have no manifest)
+// takes the one the server computes live, /aggregate/footprints.geojson?set=world.
+// Each
 // index dataset is matched to its manifest entry by source URL (the index URL
 // itself, or the `url=` parameter of the server's /stream wrapper) and drawn
 // with that footprint. A footprint wider than MAX_FOOTPRINT_DEG in longitude
@@ -123,6 +126,22 @@ async function footprints(sets) {
   return out
 }
 
+/** source URL -> rings from the server's live /aggregate/footprints.geojson
+ *  (computed from each placed dataset's root, sets without a manifest too). */
+async function liveFootprints() {
+  const out = new Map()
+  try {
+    const res = await fetch(`${SERVER}/aggregate/footprints.geojson?set=world`, { headers: { "user-agent": "terrain-viewer coverage build" } })
+    if (!res.ok) return out
+    for (const f of (await res.json()).features ?? []) {
+      const g = f.geometry
+      const rings = g?.type === "Polygon" ? [g.coordinates[0]] : g?.type === "MultiPolygon" ? g.coordinates.map((p) => p[0]) : null
+      if (f.properties?.url && rings?.length) out.set(f.properties.url, rings)
+    }
+  } catch { /* fallback only */ }
+  return out
+}
+
 /** The ring if it is a usable outline: closed, finite, under MAX_FOOTPRINT_DEG
  *  wide and tall. */
 function usableRing(ring) {
@@ -158,7 +177,7 @@ const [world, cities] = await Promise.all(SETS.map(index))
 const inCities = new Set(cities.datasets.map((d) => d.url))
 const byUrl = new Map()
 for (const d of [...world.datasets, ...cities.datasets]) if (!byUrl.has(d.url)) byUrl.set(d.url, d)
-const fps = await footprints(new Set([...byUrl.values()].map((d) => d.set).filter(Boolean)))
+const [fps, live] = await Promise.all([footprints(new Set([...byUrl.values()].map((d) => d.set).filter(Boolean))), liveFootprints()])
 const sourceUrls = (u) => { const c = [u]; try { const q = new URL(u).searchParams.get("url"); if (q) c.push(q) } catch { /* not a URL */ } return c }
 
 const features = [], skipped = [], badFootprint = [], circles = []
@@ -166,13 +185,17 @@ for (const d of byUrl.values()) {
   const key = sourceUrls(d.url).find((u) => fps.has(u))
   const raw = key !== undefined ? fps.get(key) : null
   const rings = raw ? raw.map(usableRing) : []
-  const ring = rings.length && rings.every(Boolean) ? rings : null
+  let ring = rings.length && rings.every(Boolean) ? rings : null
+  if (!ring) {
+    const lr = live.get(d.url)?.map(usableRing)
+    if (lr?.length && lr.every(Boolean)) ring = lr
+  }
   if (raw && !ring) badFootprint.push(`${d.name} (${d.set})`)
   if (!ring && (!Number.isFinite(d.lon) || !Number.isFinite(d.lat) || !(d.radius >= 0) || d.radius > MAX_RADIUS_M)) {
     skipped.push(`${d.name} (${d.set}, radius ${Math.round((d.radius ?? 0) / 1000)} km${raw ? ", footprint too wide" : ""})`)
     continue
   }
-  if (!ring) circles.push(`${d.name} (${d.set}${key === undefined ? ", not in a manifest" : ""})`)
+  if (!ring) circles.push(`${d.name} (${d.set}${key === undefined ? ", not in a manifest" : ""}, no live footprint)`)
   // a single object (a scanned artifact) can report a zero radius: still a place, drawn small
   const all = ring ? ring.flat() : null
   const radius = ring ? Math.max(halfDiagonalM(all), MIN_RADIUS_M) : Math.max(d.radius, MIN_RADIUS_M)
