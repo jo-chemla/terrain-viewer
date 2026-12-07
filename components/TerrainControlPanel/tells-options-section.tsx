@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { groundResolutionM } from "@/lib/normal-derived-protocol"
 import { radiusToLevels } from "@/lib/lrm-protocol"
-import { dogSigmaRangeM } from "@/lib/tells-protocol"
+import { dogSigmaRangeM, tellsSourceMaxzoom } from "@/lib/tells-protocol"
 import { downloadGeoJSON } from "@/lib/download-geojson"
 import { SliderControl, MobileSlider, DraftBoundInput } from "./controls-components"
 
@@ -18,17 +18,17 @@ function formatMeters(meters: number): string {
 }
 
 const TELL_RADIUS_DEFAULT = 4
-/** The tells:// source's maxzoom (TellsSource in MapSources.tsx): past it the
- *  detector's tiles are overzoomed, so its terrain pixel stops shrinking. */
-const TELLS_SOURCE_MAXZOOM = 15
 /** Smallest diameter the DoG method resolves, in terrain pixels: its lowest
  *  blur is 0.6 px, i.e. a detection σ of ~0.78 px (lib/dog-blobs.ts). */
 const DOG_MIN_RESOLVABLE_PX = 2 * Math.SQRT2 * 0.78
 
 /** The scale-space DoG method's settings (tellsMethod=dog). */
-const DogFields: React.FC<{ state: AppState; setState: SetAppState; tileSize: number }> = ({ state, setState, tileSize }) => {
+const DogFields: React.FC<{ state: AppState; setState: SetAppState; tileSize: number; terrainMaxzoom?: number }> = ({ state, setState, tileSize, terrainMaxzoom }) => {
   const [sigmaMin, sigmaMax] = dogSigmaRangeM(state.tellDogMinDiameter, state.tellDogMaxDiameter)
-  const detectZoom = Math.min(TELLS_SOURCE_MAXZOOM, Math.max(0, Math.round(state.zoom ?? 0)))
+  // The tells:// source's maxzoom (TellsSource in MapSources.tsx): past it the
+  // detector's tiles are overzoomed, so its terrain pixel stops shrinking.
+  const detectMaxzoom = tellsSourceMaxzoom(terrainMaxzoom)
+  const detectZoom = Math.min(detectMaxzoom, Math.max(0, Math.round(state.zoom ?? 0)))
   const terrainPxM = groundResolutionM(state.lat ?? 0, detectZoom, tileSize)
   const smallestM = DOG_MIN_RESOLVABLE_PX * terrainPxM
   return (
@@ -53,7 +53,7 @@ const DogFields: React.FC<{ state: AppState; setState: SetAppState; tileSize: nu
         Searches σ {sigmaMin.toFixed(1)} to {sigmaMax.toFixed(1)} m (σ = diameter / 2√2), four scales an octave.
         Here one terrain pixel is about {terrainPxM.toFixed(1)} m
         {smallestM > state.tellDogMinDiameter
-          ? <>: mounds under {Math.ceil(smallestM)} m are too small to resolve at this zoom (zoom in, up to {TELLS_SOURCE_MAXZOOM}, or use a finer source).</>
+          ? <>: mounds under {Math.ceil(smallestM)} m are too small to resolve at this zoom (zoom in, up to {detectMaxzoom}, or use a finer source).</>
           : <>.</>}
       </p>
       <SliderControl
@@ -111,12 +111,14 @@ export const TellsFields: React.FC<{
   // the active terrain source, needed to turn a pixel radius into a real-world
   // distance for the "≈ Xm" readout below.
   tileSize?: number
+  // The active terrain source's maxzoom (see DogFields).
+  terrainMaxzoom?: number
   // Needed only for the "Export Viewport as GeoJSON" button below — reads the
   // already-fetched tellsSource vector tiles straight from the map instance, no
   // separate fetch. Optional so this component still works in contexts with no
   // map (there are none today, but keeps the prop symmetric with other Fields).
   mapRef?: React.RefObject<MapRef | null>
-}> = ({ state, setState, tileSize = 256, mapRef }) => {
+}> = ({ state, setState, tileSize = 256, terrainMaxzoom, mapRef }) => {
   const radiusPx = state.tellRadius ?? TELL_RADIUS_DEFAULT
   const radiusMeters = radiusPx * groundResolutionM(state.lat ?? 0, state.zoom ?? 0, tileSize)
 
@@ -141,7 +143,7 @@ export const TellsFields: React.FC<{
   const dog = state.tellsMethod === "dog"
   return (
     <div className="space-y-4">
-      {dog ? <DogFields state={state} setState={setState} tileSize={tileSize} /> : <>
+      {dog ? <DogFields state={state} setState={setState} tileSize={tileSize} terrainMaxzoom={terrainMaxzoom} /> : <>
       <SliderControl
         label={`Tell Size: ${state.tellSize}m`}
         value={state.tellSize}

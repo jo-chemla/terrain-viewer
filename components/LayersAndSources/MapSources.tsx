@@ -66,7 +66,7 @@ import { buildSvfProtocolUrl } from "@/lib/svf-protocol"
 import { buildOpennessProtocolUrl, type OpennessMode } from "@/lib/openness-protocol"
 import type { HorizonPrecision } from "@/lib/horizon-angle"
 import { buildLocalDominanceProtocolUrl } from "@/lib/local-dominance-protocol"
-import { buildTellsProtocolUrl, type TellsOptions } from "@/lib/tells-protocol"
+import { buildTellsProtocolUrl, tellsSourceMaxzoom, type TellsOptions } from "@/lib/tells-protocol"
 import { buildMatcapProtocolUrl } from "@/lib/matcap-protocol"
 import { buildPhongProtocolUrl } from "@/lib/phong-protocol"
 import { buildShadowProtocolUrl, noteMapShadowLight } from "@/lib/shadow-protocol"
@@ -1409,7 +1409,7 @@ export const TellsSource = memo(({ enabled, terrainSource, customTerrainSources,
                 key={`${sourceId}-${terrainSource}-${clientUpstream.template}-z${clientUpstream.maxzoom}-${effectiveOptions.tellSizeMeters}-${effectiveOptions.radiusPx}-${effectiveOptions.minReliefMeters}-${effectiveOptions.blobnessMin}-${effectiveOptions.planMin}-${effectiveOptions.detHessianMin}-${effectiveOptions.measureScale}-${effectiveOptions.vetoResolution}-${effectiveOptions.polarity}-${effectiveOptions.method}-${effectiveOptions.dogMinDiameterM}-${effectiveOptions.dogMaxDiameterM}-${effectiveOptions.dogThresholdM}-${effectiveOptions.dogEdgeRatio}`}
                 type="vector"
                 tiles={[url]}
-                maxzoom={15}
+                maxzoom={tellsSourceMaxzoom(clientUpstream.maxzoom)}
             />
             {variant === "filtered" && frozen && frozenSnapshot && (
                 <Source id="tellsSourceFrozen" key="tellsSourceFrozen" type="geojson" data={frozenSnapshot} />

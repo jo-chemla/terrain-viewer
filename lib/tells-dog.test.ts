@@ -7,7 +7,7 @@ import assert from "node:assert/strict"
 import { VectorTile } from "@mapbox/vector-tile"
 import Pbf from "pbf"
 import { setDecodedTileLoader, tileGroundResolutionM } from "./normal-derived-protocol"
-import { tellsProtocol, buildTellsProtocolUrl } from "./tells-protocol"
+import { tellsProtocol, buildTellsProtocolUrl, tellsSourceMaxzoom } from "./tells-protocol"
 import { sigmaForDiameter } from "./dog-blobs"
 
 const N = 256, Z = 15, X0 = 16200, Y0 = 10600 // England, about 53° N
@@ -77,4 +77,11 @@ test("the eastern neighbour does not report the mound 6 px across its edge", asy
 test("a higher threshold drops the 0.6 m mound, pits-only finds none", async () => {
   assert.equal((await candidates(X0, Y0, { dogThresholdM: 0.9 })).length, 1)
   assert.equal((await candidates(X0, Y0, { polarity: "pits" })).length, 0)
+})
+
+test("the detector's maxzoom follows the source's, between 15 and 18", () => {
+  assert.equal(tellsSourceMaxzoom(undefined), 15)
+  assert.equal(tellsSourceMaxzoom(12), 15)
+  assert.equal(tellsSourceMaxzoom(17), 17)
+  assert.equal(tellsSourceMaxzoom(22), 18)
 })

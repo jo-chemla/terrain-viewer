@@ -286,7 +286,7 @@ Old maps through the service itself: an Allmaps map, a David Rumsey sheet or a M
 
 ## Vector tiles
 
-The tile address with `.pbf` (or `.mvt`), `/terrain-tiles/{z}/{x}/{y}.pbf`, answers the line, area and point overlays as a Mapbox Vector Tile, the features the app's own layers draw, one layer each. `modes` picks them, the app's parameters set them as for the raster tiles, and `/tilejson.json?tile_format=pbf&modes=…` gives a TileJSON for a MapLibre `vector` source. The extension chooses raster or vector; a mode drawn only as an image is refused as `.pbf`. Tiles are 512 px, as the map loads them; past a layer's last zoom (15 for the mound detector, the source's for the others) a tile is cut from its deepest one, scaled up.
+The tile address with `.pbf` (or `.mvt`), `/terrain-tiles/{z}/{x}/{y}.pbf`, answers the line, area and point overlays as a Mapbox Vector Tile, the features the app's own layers draw, one layer each. `modes` picks them, the app's parameters set them as for the raster tiles, and `/tilejson.json?tile_format=pbf&modes=…` gives a TileJSON for a MapLibre `vector` source. The extension chooses raster or vector; a mode drawn only as an image is refused as `.pbf`. Tiles are 512 px, as the map loads them; past a layer's last zoom (for the mound detector the source's, between 15 and 18; the source's for the others) a tile is cut from its deepest one, scaled up.
 
 | Mode | Layer | Features |
 |---|---|---|

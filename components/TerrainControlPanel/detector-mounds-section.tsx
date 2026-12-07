@@ -1,6 +1,9 @@
 import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback } from "react"
+import { useAtomValue } from "jotai"
+import { customTerrainSourcesAtom } from "@/lib/settings-atoms"
+import { findTerrainSource } from "@/lib/terrain-catalog"
 import type { MapRef } from "react-map-gl/maplibre"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
@@ -43,6 +46,10 @@ export const DetectorMoundsSection: React.FC<{
   // already-loaded vector tiles straight from the live map instance.
   mapRef?: React.RefObject<MapRef | null>
 }> = ({ state, setState, isOpen, onOpenChange, terrainTileSize, mapRef }) => {
+  // The active terrain source's maxzoom: the detector computes tiles up to
+  // tellsSourceMaxzoom(it) (lib/tells-protocol.ts), for the resolution hint.
+  const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
+  const terrainMaxzoom = findTerrainSource(state.sourceA, customTerrainSources)?.maxzoom
   const dog = state.tellsMethod === "dog"
   const styleOptions = dog ? DOG_STYLE_OPTIONS : TELLS_STYLE_OPTIONS
   // What the map draws (TerrainViewer falls back to Outline the same way).
@@ -144,7 +151,7 @@ export const DetectorMoundsSection: React.FC<{
             </div>
           ) : undefined}
         />
-        <TellsFields state={state} setState={setState} tileSize={terrainTileSize} mapRef={mapRef} />
+        <TellsFields state={state} setState={setState} tileSize={terrainTileSize} terrainMaxzoom={terrainMaxzoom} mapRef={mapRef} />
       </div>
     </Section>
   )

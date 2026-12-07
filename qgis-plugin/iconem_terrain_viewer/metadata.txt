@@ -16,6 +16,7 @@ icon=icon.svg
 tags=terrain,dem,elevation,hillshade,slope,sky view factor,openness,contours,lidar,archaeology,xyz,vector tiles,web,ogc api,historical imagery,wayback,satellite,temporal,time series
 changelog=0.12.18
     * Library: Google GEM-15 v1 (2025) DTM, DSM and nDSM next to the latest-version entries (gem15://v1/dtm, gem15://v1/dsm and their difference), to compare v1 against the latest release
+    * Mound detector (Python backend): reads the source's tiles up to its own last zoom, between 15 and 18 (z15 before), so a fine lidar finds barrows under 7 m, as the app and the next tile service do
     0.12.17
     * Google GEM-15: the version is a parameter of the source address (gem15://latest/dtm, gem15://v1/dsm, gem15://v1.1.0/dtm or the bucket folder name); the Library's DTM, DSM and nDSM read the newest version on Google's bucket, so a new GEM-15 release needs no plugin update (with the next tile service)
     0.12.16

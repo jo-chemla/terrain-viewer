@@ -43,7 +43,7 @@ export function registerDerivedProtocols(): void {
 
 export { dispatchTile as dispatchAppTile }
 export { buildIsobandProtocolUrl } from "../lib/isoband-protocol"
-export { buildTellsProtocolUrl, TELLS_MEASURED_SCALE_MULTIPLIER_DEFAULT } from "../lib/tells-protocol"
+export { buildTellsProtocolUrl, tellsSourceMaxzoom, TELLS_MEASURED_SCALE_MULTIPLIER_DEFAULT } from "../lib/tells-protocol"
 export { isolineMeasure, isolineMeasureDem } from "../lib/isoline-measures"
 export { computePlaneSlicerPaint } from "../lib/layer-paints"
 export { computePropertyRampExpression } from "../lib/color-ramps"

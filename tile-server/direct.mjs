@@ -1233,8 +1233,8 @@ const latOfView = ({ world, y0, height }) => (Math.atan(Math.sinh(PI * (1 - (2 *
  *  tells:// vector tiles on the terrain, a circle per candidate with the
  *  app's radius and colours. */
 /** The mound detector's tells:// template (TellsSource), its tiles made up
- *  to TELLS_MAXZOOM and overzoomed past it. */
-const TELLS_MAXZOOM = 15
+ *  to A.tellsSourceMaxzoom(dem.maxzoom) (the source's own maxzoom, 15 to 18,
+ *  lib/tells-protocol.ts) and overzoomed past it. */
 function tellsTemplate(A, dem, s) {
   return A.buildTellsProtocolUrl(dem.tiles, dem.encoding, dem.tileSize, {
     tellSizeMeters: s.tellSize, radiusPx: s.tellRadius, minReliefMeters: s.tellMinRelief, blobnessMin: s.tellBlobnessMin,
@@ -1246,7 +1246,7 @@ function tellsTemplate(A, dem, s) {
 }
 
 async function tellsSvg(A, dem, s, rect) {
-  const { mapZoom, layers } = await vectorFeatures(A, tellsTemplate(A, dem, s), TELLS_MAXZOOM, rect, 60)
+  const { mapZoom, layers } = await vectorFeatures(A, tellsTemplate(A, dem, s), A.tellsSourceMaxzoom(dem.maxzoom), rect, 60)
   const colorBy = {
     byBlobness: A.computePropertyRampExpression(s.blobnessColorRamp, s.blobnessMin, s.blobnessMax, s.blobnessInvertColorRamp, "blobness"),
     byPlan: A.computePropertyRampExpression(s.curvatureColorRamp, s.curvatureMin, s.curvatureMax, !s.curvatureInvertColorRamp, "plan"),
@@ -1319,7 +1319,7 @@ export async function vectorTile({ dem, state: s }, modes, z, x, y, baseUrl = DE
     if (iso?.value) jobs.push(mvt(iso.band, iso.maxzoom).then((l) => named(l, { isoband: "isoband", isoline: "isoline" })))
     if (iso?.cliff) jobs.push(mvt(iso.cliff, iso.maxzoom).then((l) => named(l, { isoline: "isoline-cliff" })))
   }
-  if (modes.includes("moundDetector")) jobs.push(mvt(tellsTemplate(A, dem, s), TELLS_MAXZOOM).then((l) => named(l, { tells: "tells" })))
+  if (modes.includes("moundDetector")) jobs.push(mvt(tellsTemplate(A, dem, s), A.tellsSourceMaxzoom(dem.maxzoom)).then((l) => named(l, { tells: "tells" })))
   if (modes.includes("planeSlicer")) {
     const lrm = s.planeSlicerReferenceMode === "lrm"
     const t = lrm ? A.buildLrmProtocolUrl(dem.tiles, dem.encoding, dem.tileSize, s.lrmRadius) : dem.tiles

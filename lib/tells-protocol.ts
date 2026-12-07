@@ -172,6 +172,23 @@ const TELLS_DEFAULTS: TellsOptions = {
  *  components/LayersAndSources/MapLayers.tsx). */
 export const TELLS_MEASURED_SCALE_MULTIPLIER_DEFAULT = 10
 
+/** Finest zoom the mound detector computes tiles at; MapLibre overzooms past it.
+ *  Until 2026-12-07 this was 15 whatever the source, so on a LiDAR terrain
+ *  the detector never saw a pixel finer than ~2.4 m (256 px tiles at 45°)
+ *  and barrows under ~7 m were missed. Now the source's own maxzoom, never
+ *  below 15 (a coarse source keeps the old behavior, its tiles upsampled)
+ *  and at most 18. Per-tile cost does not grow with zoom (the LRM method
+ *  reads a fixed set of ancestor tiles, the DoG method averages its grid
+ *  down when the largest σ spans more than 8 px, lib/dog-blobs.ts), and a
+ *  screen holds the same number of tiles at every zoom, so a finer cap only
+ *  costs where you zoom in. */
+export const TELLS_MIN_MAXZOOM = 15
+export const TELLS_MAX_MAXZOOM = 18
+export function tellsSourceMaxzoom(upstreamMaxzoom: number | undefined): number {
+  const z = Number.isFinite(upstreamMaxzoom) ? Math.round(upstreamMaxzoom as number) : TELLS_MIN_MAXZOOM
+  return Math.max(TELLS_MIN_MAXZOOM, Math.min(TELLS_MAX_MAXZOOM, z))
+}
+
 export function buildTellsProtocolUrl(
   upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number, opts: Partial<TellsOptions> = {},
 ): string {
