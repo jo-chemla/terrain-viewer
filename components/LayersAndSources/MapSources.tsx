@@ -450,8 +450,11 @@ const PLANET_DATE_DEBOUNCE_MS = 800
 export const RasterBasemapSource = memo(({
     // basemapSource, mapboxKey, hereKey, customBasemapSources, titilerEndpoint,
     basemapSource: rawBasemapSource, mapboxKey, maptilerKey, hereKey, planetKey, date: rawDate, latitude, longitude, zoom, customBasemapSources, titilerEndpoint, onZoomRangeChange,
-    vectorVisible = true, vectorOpacity = 1,
+    vectorVisible = true, vectorOpacity = 1, datedInUse = true,
 }: {
+    /** False where the view is hidden or draws no basemap: no per-place
+     *  lookups (Wayback's walk and imagery dates) for a layer nobody sees. */
+    datedInUse?: boolean
     /** For the OSM (Liberty) vector basemap, which has no raster layer to
      *  inherit the "Basemap" viz toggle and opacity from. */
     vectorVisible?: boolean
@@ -489,7 +492,8 @@ export const RasterBasemapSource = memo(({
     // `enabled` false skips the location walk and its metadata lookups (the
     // walk used to run for every view whatever its basemap, the date alone
     // did not stop it).
-    const { item: resolvedWaybackItem } = useResolvedWaybackRelease(latitude, longitude, zoom, basemapSource === "wayback" ? date ?? 0 : 0, basemapSource === "wayback" && !!date)
+    const waybackInUse = datedInUse && basemapSource === "wayback" && !!date
+    const { item: resolvedWaybackItem } = useResolvedWaybackRelease(latitude, longitude, zoom, waybackInUse ? date ?? 0 : 0, waybackInUse)
 
     const customBasemap = customBasemapSources.find((s) => s.id === basemapSource)
     // A local file can only ever stream via the in-browser geomatico protocol —

@@ -136,7 +136,13 @@ export const RasterBasemapSection: React.FC<{
   // Wayback release is currently newest at this location (see
   // useEsriLiveCaptureDate's own doc comment), so it has a real capture date
   // too, not just a static "always current" implication.
-  const { label: esriCaptureLabel } = useEsriLiveCaptureDate(state.lat, state.lng, state.zoom, isOpen)
+  // Only while a view actually shows it: the lookup is a Wayback walk (the
+  // release list, then dozens of tilemap requests per place), and with the
+  // section open it ran on every move whatever basemap was picked.
+  const esriShown = (["", "A", "B", "C", "D", "E", "F", "G", "H"] as const).some(
+    (side) => stateField(state, side ? viewFieldName(side as ViewId, "basemapSource", true) : "basemapSource") === "esri",
+  )
+  const { label: esriCaptureLabel } = useEsriLiveCaptureDate(state.lat, state.lng, state.zoom, isOpen && esriShown)
 
   const visibleBuiltinOptions = useMemo(
     () => BUILTIN_BASEMAP_OPTIONS.filter((o) => hasEntryKey(o, { hereKey, mapboxKey, maptilerKey })),

@@ -205,15 +205,18 @@ const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObjec
   // still correct for the plain LIVE "esri" basemap, but wrong for a
   // Wayback tick pinned to a past date: it used to resolve to the exact
   // same "today" value regardless of which historical date was picked).
-  // Only for a shown view on Wayback: each walks the releases at the place.
-  const waybackAttributionA = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("A"), activeViews.includes("A") && activeSourceFor("A") === "wayback")
-  const waybackAttributionB = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("B"), activeViews.includes("B") && activeSourceFor("B") === "wayback")
-  const waybackAttributionC = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("C"), activeViews.includes("C") && activeSourceFor("C") === "wayback")
-  const waybackAttributionD = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("D"), activeViews.includes("D") && activeSourceFor("D") === "wayback")
-  const waybackAttributionE = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("E"), activeViews.includes("E") && activeSourceFor("E") === "wayback")
-  const waybackAttributionF = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("F"), activeViews.includes("F") && activeSourceFor("F") === "wayback")
-  const waybackAttributionG = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("G"), activeViews.includes("G") && activeSourceFor("G") === "wayback")
-  const waybackAttributionH = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("H"), activeViews.includes("H") && activeSourceFor("H") === "wayback")
+  // Only for a shown view on Wayback that draws the basemap: each walks the
+  // releases at the place.
+  const waybackShownFor = (side: ViewId) =>
+    (state.appMode === "historical" || state.showRasterBasemap) && activeViews.includes(side) && activeSourceFor(side) === "wayback"
+  const waybackAttributionA = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("A"), waybackShownFor("A"))
+  const waybackAttributionB = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("B"), waybackShownFor("B"))
+  const waybackAttributionC = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("C"), waybackShownFor("C"))
+  const waybackAttributionD = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("D"), waybackShownFor("D"))
+  const waybackAttributionE = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("E"), waybackShownFor("E"))
+  const waybackAttributionF = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("F"), waybackShownFor("F"))
+  const waybackAttributionG = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("G"), waybackShownFor("G"))
+  const waybackAttributionH = useWaybackDynamicAttribution(state.lat, state.lng, state.zoom, dateFor("H"), waybackShownFor("H"))
   const waybackAttributionBySide: Record<ViewId, { srcDesc: string; niceDesc: string }> = {
     A: waybackAttributionA, B: waybackAttributionB, C: waybackAttributionC, D: waybackAttributionD,
     E: waybackAttributionE, F: waybackAttributionF, G: waybackAttributionG, H: waybackAttributionH,

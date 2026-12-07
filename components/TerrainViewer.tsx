@@ -4264,6 +4264,10 @@ export function TerrainViewer() {
             hereKey={hereKey}
             maptilerKey={maptilerKey}
             date={perViewResolved[side].date}
+            // Wayback resolves a release per place (the release list, a walk,
+            // imagery dates): only for a shown view that draws the basemap. All
+            // eight maps stay mounted, so a hidden view still on Wayback walked.
+            datedInUse={activeViewIds.includes(side) && (isHistoricalMode || (state.showRasterBasemap && vm("showRasterBasemap")))}
             latitude={state.lat}
             longitude={state.lng}
             zoom={state.zoom}
@@ -4868,7 +4872,7 @@ export function TerrainViewer() {
       // layers kept the previous value until some other dependency changed.
       matcapRasterExaggeration, matcapRasterRotationDeg, phongRasterExaggeration, phongRasterDiffuseStrength, phongRasterSpecularStrength,
       isolineDerivedParams, isolineLightingParams, theme, themeAntiColor, hereKey,
-      onMapError, setState, setViewLoaded, visibleMaps, readyMaps,
+      onMapError, setState, setViewLoaded, visibleMaps, readyMaps, activeViewIds,
     ],
   )
 
