@@ -1,6 +1,6 @@
 import { isEliBasemapId } from "./eli-timeline"
 import { isCatalogBasemapId } from "./timeline-catalogs"
-import { GRID_LAYOUTS, viewFieldName, type GridLayoutId } from "./grid-layouts"
+import { GRID_LAYOUTS, viewFieldName, type GridLayoutId, type ViewId } from "./grid-layouts"
 
 // Shared registry of basemap ids that are "historical" (date-driven, archival)
 // sources (the historical basemap ids; once a beta gate, always on since 2026-10-08)
@@ -62,4 +62,33 @@ export function isHistoricalSourceActive(state: {
   // Per-view but NOT split: same single-view semantics as the timeline
   // panel's own non-dual-mode showFor, just for view A's own suffixed field.
   return isActive(state[viewFieldName("A", "basemapSource", true)])
+}
+
+// ─── Which timeline sources are on ────────────────────────────────────────────
+//
+// The timeline's source pills (historical-timeline-panel.tsx) edit ONE list:
+// the shared `timelineSources` while the views are synced (or single view),
+// each view's own `timelineSources<Side>` when they are not (dual mode with
+// sync off). Unset or empty means the defaults, every source; ["none"] means
+// no pill at all. Whatever costs requests for a source (Wayback's release
+// walk above all) asks here, so it reads the same list the pills show: a
+// stale per-view list left in the URL from an unsynced session must not keep
+// Wayback walking once the shared pill is off.
+
+type TimelineSourcesState = { [key: string]: unknown; timelineSources?: unknown }
+
+/** The source list a view's timeline reads (undefined: the defaults). */
+export function timelineSourceListFor(state: TimelineSourcesState, side: ViewId, unsynced: boolean): string[] | undefined {
+  const raw = unsynced ? state[viewFieldName(side, "timelineSources", true)] : state.timelineSources
+  return Array.isArray(raw) && raw.length ? (raw as string[]) : undefined
+}
+
+/** Whether `id` is on in a list (unset = every source on). */
+export function timelineSourceOnIn(list: string[] | undefined, id: string): boolean {
+  return !list || list.includes(id)
+}
+
+/** Whether any of `sides`' timelines has source `id` on. */
+export function timelineSourceOn(state: TimelineSourcesState, id: string, sides: readonly ViewId[], unsynced: boolean): boolean {
+  return (unsynced ? sides : sides.slice(0, 1)).some((side) => timelineSourceOnIn(timelineSourceListFor(state, side, unsynced), id))
 }

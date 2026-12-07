@@ -11,7 +11,6 @@ import { ELI_BASEMAP_PREFIX, isEliBasemapId, eliLayerIdOf, eliLayerAsBasemap } f
 import type React from "react"
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAtom, useSetAtom, useAtomValue } from "jotai"
-import { atomWithStorage } from "jotai/utils"
 import { ChevronDown, ChevronLeft, ChevronRight, Link2, Settings2, Loader2, TriangleAlert, ArrowDownNarrowWide, History, Columns2, Layers2, X, Info } from "lucide-react"
 import type { MapRef } from "react-map-gl/maplibre"
 import { cn } from "@/lib/utils"
@@ -27,8 +26,8 @@ import { useBingCaptureDate } from "@/lib/bing"
 // Bing are walked live per place by their hooks above and below.
 import { fixedDatedTicks, findDatedImagery } from "@/lib/dated-imagery"
 import { discreteTracksAtom, type DiscreteTrack } from "@/lib/keyframe-steps"
-import { TIMELINE_SOURCE_IDS, resolveActiveHistoricalSource } from "@/lib/historical-sources"
-import { planetKeyAtom, timelineWindowRequestAtom, timelineViewWindowAtom, activeViewAtom } from "@/lib/settings-atoms"
+import { TIMELINE_SOURCE_IDS, resolveActiveHistoricalSource, timelineSourceListFor, timelineSourceOnIn } from "@/lib/historical-sources"
+import { planetKeyAtom, timelineWindowRequestAtom, timelineViewWindowAtom, activeViewAtom, historicalTimelineSyncAtom } from "@/lib/settings-atoms"
 import { historicalTimelinePanelHeightAtom, sideColorOverridesAtom, colorizeMapBordersAtom, timelineActiveSideAtom, timelineActiveOverlayAtom, profileDockHeightAtom, profileDockLiftPx, bottomSheetBarHeightAtom, BOTTOM_SHEET_STACK_GAP_PX } from "@/lib/layout-constants"
 import { GRID_LAYOUTS, viewFieldName, VIEW_IDS, effectiveSideColor, tintedCompositeOn, type GridLayoutId, type ViewId, permuteViewsUpdates } from "@/lib/grid-layouts"
 import { isSidebarOpenAtom } from "@/components/TerrainControlPanel/TerrainControlPanel"
@@ -38,11 +37,8 @@ import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo, type BuiltinSourceRef } 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
 
-// Persisted (not plain local state) — this was the actual cause behind "no
-// matter what I do, dragging one side always drags the other": sync
-// defaulted to on every fresh page load/reload, so turning it off in one
-// session silently reverted on the next. Now an explicit "off" sticks.
-const historicalTimelineSyncAtom = atomWithStorage("historicalTimelineSync", true)
+// historicalTimelineSyncAtom lives in lib/settings-atoms.ts: TerrainViewer
+// reads it too (which pill list gates the live Esri date's Wayback walk).
 
 // Minimum pixel gap between two adjacent year labels before the later one is
 // dropped — same idea as a chart axis thinning its tick labels, so a dense
@@ -527,11 +523,13 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     if (state.appMode !== "historical" && !state.showRasterBasemap) return false
     for (const side of VIEW_IDS) {
       if (!activeViews.includes(side) || !isHistoricalFor(side)) continue
-      const list = stateField<string[]>(state, viewFieldName(side, "timelineSources", true)) ?? state.timelineSources
-      if (!list?.length || list.includes(id)) return true
+      // The list the pills edit for this view (lib/historical-sources.ts):
+      // its own only while unsynced. A per-view list left from an unsynced
+      // session used to keep Wayback walking after the shared pill went off.
+      if (timelineSourceOnIn(timelineSourceListFor(state, side, dualUnsynced), id)) return true
     }
     return false
-  }, [state, activeViews, isHistoricalFor])
+  }, [state, activeViews, isHistoricalFor, dualUnsynced])
   const waybackWanted = useMemo(() => timelineWants("wayback"), [timelineWants])
   // Same for Google Earth's dates and Bing's capture date: each costs
   // requests on every move, and they ran with the panel hidden.
@@ -874,7 +872,10 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // than inside it: the popover closes on a press outside it, and the
   // dialog is outside it.
   const [sourceInfo, setSourceInfo] = useState<BuiltinSourceRef | null>(null)
-  const sourceLoading = (id: string) => (id === "wayback" && waybackDatesLoading) || (id === "ge-historical" && geDatesLoading) || (id === "bing" && bingLoading)
+  // Wayback's spinner only while its pill is on: with it off nothing loads
+  // (the walk is disabled), but the date hook still flickered "loading" on
+  // each move and the off pill in the popover spun.
+  const sourceLoading = (id: string) => (id === "wayback" && waybackWanted && waybackDatesLoading) || (id === "ge-historical" && geDatesLoading) || (id === "bing" && bingLoading)
   const resolutionClasses: string[] = useMemo(() => (state.resolutionClasses?.length ? state.resolutionClasses : ["vhr"]), [state.resolutionClasses])
   const toggleResolutionClass = useCallback((id: string) => {
     const set = new Set(resolutionClasses)

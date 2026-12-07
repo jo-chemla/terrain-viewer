@@ -28,7 +28,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select"
 import type { MapRef } from "react-map-gl/maplibre"
-import { Play, Pause, Check, Video, Download, Trash2, MapPin, MapPinOff } from "lucide-react"
+import { Play, Pause, Check, Video, Download, Trash2, MapPin, MapPinOff, Fullscreen } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Section, GroupHeading, MobileSlider } from "./controls-components"
@@ -38,7 +38,8 @@ import { track } from "@/lib/analytics"
 import { channelsMove, discreteTracksAtom, frameProgress, frameRuns, frameSchedule, isStaticTopDown, runTiming, type FrameRun, pickOf, stepAt, stepRange, type DiscretePick, type DiscreteTrack } from "@/lib/keyframe-steps"
 import { isMapSettled, visibleMaps, waitForMapsSettled } from "@/lib/map-settle"
 import { deleteVideo, formatBytes, getVideo, listVideos, saveVideo, type LngLat, type VideoDate, type VideoMeta } from "@/lib/video-library"
-import { formatClock, frameCorners } from "@/lib/video-timeline"
+import { cornersBounds, formatClock, frameCorners } from "@/lib/video-timeline"
+import { fitPaddingFor } from "@/lib/underzoom"
 import { addSnapshots, decodeSnapshot, encodeSnapshot, POSE_KEYS, subtractSnapshots, type AppSnapshot } from "@/lib/pose-codec"
 export type { AppSnapshot } from "@/lib/pose-codec"
 import { isVideoPlaced, pausePlacedVideo, placedVideoPlayback, placeVideoOnMaps, playPlacedVideo, removeVideoFromMaps, seekPlacedVideo, subscribePlacedVideos, subscribePlacedVideoTime } from "@/lib/video-overlay"
@@ -1465,6 +1466,13 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
 
 // ─── Saved videos (IndexedDB, lib/video-library.ts) ───────────────────────────
 
+/** A drag, rotate or pinch in progress on this map. */
+function isGestureActive(map: MaplibreMap): boolean {
+  try {
+    return !!(map.dragPan?.isActive() || map.dragRotate?.isActive() || map.touchZoomRotate?.isActive() || map.touchPitch?.isActive())
+  } catch { return false }
+}
+
 function VideoList({ version, allMaps }: { version: number; allMaps: () => MaplibreMap[] }) {
   const [videos, setVideos] = useState<VideoMeta[]>([])
   const [, setPlacedVersion] = useState(0)
@@ -1489,6 +1497,21 @@ function VideoList({ version, allMaps }: { version: number; allMaps: () => Mapli
     const rec = await getVideo(meta.id)
     if (rec) placeVideoOnMaps(allMaps(), meta.id, rec.blob, meta.corners, { dates: meta.dates, durationSec: meta.durationSec })
   }
+  // "Fit video": the lead view (A) flies to the video's ground footprint;
+  // the camera sync carries the other views. fitBounds adds the map's own
+  // padding (the sidebar and timeline footprint, TerrainViewer's
+  // mapPaddingFor) to the fit padding passed here. Never while a gesture
+  // holds any view (camera-sync rule: no programmatic camera command under
+  // a held pointer); a click lands after pointerup, so this only bites a
+  // second finger still dragging a map.
+  const fit = (meta: VideoMeta) => {
+    const b = meta.corners ? cornersBounds(meta.corners) : null
+    const maps = allMaps()
+    const map = maps[0]
+    if (!b || !map) return
+    if (maps.some(isGestureActive)) return
+    map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: fitPaddingFor(map), duration: 800 })
+  }
   const remove = async (meta: VideoMeta) => {
     if (isVideoPlaced(meta.id)) removeVideoFromMaps(allMaps(), meta.id)
     await deleteVideo(meta.id)
@@ -1502,7 +1525,7 @@ function VideoList({ version, allMaps }: { version: number; allMaps: () => Mapli
       <ul className="flex flex-col gap-1.5 min-w-0">
         {videos.map((v) => (
           <VideoCard key={v.id} meta={v} placed={isVideoPlaced(v.id)}
-            onDownload={() => download(v)} onTogglePlace={() => togglePlace(v)} onRemove={() => remove(v)} />
+            onDownload={() => download(v)} onTogglePlace={() => togglePlace(v)} onFit={() => fit(v)} onRemove={() => remove(v)} />
         ))}
       </ul>
     </div>
@@ -1512,9 +1535,9 @@ function VideoList({ version, allMaps }: { version: number; allMaps: () => Mapli
 /** One saved video: its line, its buttons and its playback row. Play,
  *  pause and the scrubber drive the placed overlay when the video is on the
  *  map (lib/video-overlay.ts), otherwise a small preview in the card. */
-function VideoCard({ meta, placed, onDownload, onTogglePlace, onRemove }: {
+function VideoCard({ meta, placed, onDownload, onTogglePlace, onFit, onRemove }: {
   meta: VideoMeta; placed: boolean
-  onDownload: () => void; onTogglePlace: () => void; onRemove: () => void
+  onDownload: () => void; onTogglePlace: () => void; onFit: () => void; onRemove: () => void
 }) {
   // The placed overlay's clock: re-read on its time events.
   const [, setTimeVersion] = useState(0)
@@ -1577,6 +1600,13 @@ function VideoCard({ meta, placed, onDownload, onTogglePlace, onRemove }: {
           <Tip content={placed ? "Remove from map" : "Place on map: drape the video on the area it was rendered from"}>
             <Button variant={placed ? "secondary" : "ghost"} size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={placed ? "Remove from map" : "Place on map"} onClick={onTogglePlace}>
               {placed ? <MapPinOff className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
+            </Button>
+          </Tip>
+        )}
+        {meta.corners && (
+          <Tip content="Fit video: move the map to the area the video covers">
+            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Fit video" onClick={onFit}>
+              <Fullscreen className="h-3.5 w-3.5" />
             </Button>
           </Tip>
         )}

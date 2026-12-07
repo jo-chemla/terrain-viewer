@@ -3,7 +3,7 @@ import type React from "react"
 import { BUILTIN_BASEMAP_SOURCES } from "@/lib/basemap-sources"
 import { hasEntryKey, type SourceApiKey } from "@/lib/source-schema"
 import { useMemo, useCallback, useState } from "react"
-import { useAtom } from "jotai"
+import { useAtom, useAtomValue } from "jotai"
 import { osmBuildings3dAtom, osmBuildingsStyleAtom, OSM_BUILDINGS_STYLE_DEFAULT, type OsmBuildingsStyle } from "@/lib/settings-atoms"
 import { ChevronDown, Settings2 } from "lucide-react"
 import { Label } from "@/components/ui/label"
@@ -16,14 +16,15 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { customBasemapSourcesAtom, hereKeyAtom, mapboxKeyAtom, maptilerKeyAtom } from "@/lib/settings-atoms"
+import { customBasemapSourcesAtom, hereKeyAtom, mapboxKeyAtom, maptilerKeyAtom, historicalTimelineSyncAtom } from "@/lib/settings-atoms"
+import { timelineSourceOn } from "@/lib/historical-sources"
 import type { MapRef } from "react-map-gl/maplibre"
 import { Section, CycleButtonGroup, SliderControl, SourceGridToggle, GroupHeading } from "./controls-components"
 import { BasemapByodSection } from "./basemap-byod-section"
 import { BuiltinSourceInfoButton } from "./builtin-source-info"
 import { useBingCaptureDate } from "@/lib/bing"
 import { useEsriLiveCaptureDate } from "@/lib/wayback"
-import { activeViews, viewFieldName, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
+import { activeViews, viewFieldName, VIEW_IDS, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
 import { Tip } from "@/components/ui/tooltip"
 
 // Kept as the full static list (including key-gated providers) so callers like
@@ -142,7 +143,10 @@ export const RasterBasemapSection: React.FC<{
   const esriShown = (["", "A", "B", "C", "D", "E", "F", "G", "H"] as const).some(
     (side) => stateField(state, side ? viewFieldName(side as ViewId, "basemapSource", true) : "basemapSource") === "esri",
   )
-  const { label: esriCaptureLabel } = useEsriLiveCaptureDate(state.lat, state.lng, state.zoom, isOpen && esriShown)
+  // Nor with the timeline's Wayback pill off (any view's, when unsynced).
+  const timelineSyncEnabled = useAtomValue(historicalTimelineSyncAtom)
+  const waybackTimelineOn = timelineSourceOn(state as Record<string, unknown>, "wayback", VIEW_IDS, !!state.basemapPerView && state.splitStyle !== "off" && !timelineSyncEnabled)
+  const { label: esriCaptureLabel } = useEsriLiveCaptureDate(state.lat, state.lng, state.zoom, isOpen && esriShown && waybackTimelineOn)
 
   const visibleBuiltinOptions = useMemo(
     () => BUILTIN_BASEMAP_OPTIONS.filter((o) => hasEntryKey(o, { hereKey, mapboxKey, maptilerKey })),
