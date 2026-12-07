@@ -3665,8 +3665,8 @@
       "type": "number",
       "items": null,
       "enum": null,
-      "default": 0.3,
-      "defaultSource": "0.3",
+      "default": 0.5,
+      "defaultSource": "0.5",
       "note": "Least relief (m) a DoG candidate stands above, or a pit sinks below, its surroundings."
     },
     {

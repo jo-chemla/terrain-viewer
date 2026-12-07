@@ -4089,7 +4089,7 @@
             "description": "State. Least relief (m) a DoG candidate stands above, or a pit sinks below, its surroundings.",
             "schema": {
               "type": "number",
-              "default": 0.3
+              "default": 0.5
             }
           },
           {
