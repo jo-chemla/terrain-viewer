@@ -75,6 +75,10 @@ export function moundOsmFilter(): Expr {
  *  overlays the detector's toggle adds, in drawing order. */
 export const KNOWN_MOUND_SOURCE_IDS = ["known-mounds-inventories", "known-mounds-osm", "known-mounds-wikidata"] as const
 
+/** The Known mounds' point radius (px at zoom 16, scaled down with zoom by
+ *  pointRadiusExpression): 1.5 times the vector overlays' default of 6. */
+export const KNOWN_MOUND_POINT_RADIUS = 9
+
 /** Each Known mounds entry: the Library entry it filters and its filter. */
 export const KNOWN_MOUND_SOURCES: readonly { id: (typeof KNOWN_MOUND_SOURCE_IDS)[number]; base: string; name: string; shortName: string; color: string; filter: () => Expr }[] = [
   { id: "known-mounds-wikidata", base: "hwai-heritage-wikidata", name: "Known mounds - Wikidata (tumuli, barrows, tells, kurgans, cairns)", shortName: "Mounds: Wikidata", color: "#facc15", filter: moundClassFilter },

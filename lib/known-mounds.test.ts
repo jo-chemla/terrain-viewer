@@ -50,6 +50,8 @@ test("the Known mounds entries: the heritage tiles with the filter on every laye
     assert.ok(e, id)
     assert.equal(e.libraryGroup, "heritage")
     assert.equal(e.categories, undefined)
+    assert.equal(vectorStyleOf(e).pointRadius, 9, `${id}: 1.5 times the default point`)
+    assert.equal(vectorStyleOf(e, { pointRadius: 4 }).pointRadius, 4, `${id}: the user's own size wins`)
     const layers = vectorLayerSpecs(e, vectorStyleOf(e), "p")
     assert.ok(layers.length > 0)
     for (const l of layers) assert.equal((l.filter as unknown[])[0], "all", `${id} ${l.id}`)

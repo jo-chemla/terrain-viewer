@@ -401,6 +401,9 @@ export interface VectorSourceEntry extends SourceEntryBase {
   styleLayerTypes?: ("fill" | "line" | "symbol" | "fill-extrusion" | "raster")[]
   /** The single color a new user sees (hex). */
   color?: string
+  /** The point radius a new user sees (pixels at zoom 16, smaller below, see
+   *  pointRadiusExpression); default VECTOR_STYLE_DEFAULT's 6. */
+  pointRadius?: number
   /** What is drawn of each source layer: polygons (fill, outline), lines
    *  and points (circles). Default polygons only (building footprints); a
    *  source of your own draws all three. */
