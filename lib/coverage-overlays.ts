@@ -216,6 +216,29 @@ export async function loadAllmapsCoverage(leafId: string, bounds: { getWest(): n
 }
 
 
+/** The 3DTiled format families, as the build tags them (`kind`), with the
+ *  counts of its last run (2026-12-07, world aggregate: 2 776 footprints) for
+ *  the leaf details. Rerun docs/scripts/build-3dtiled-coverage.mjs and copy
+ *  its per-kind table here. */
+export const TILED3D_KINDS: { kind: string; label: string; color: string; note: string; counts: { small: number; large: number } }[] = [
+  { kind: "3dtiles", label: "3D Tiles", color: "#0d9488", counts: { small: 674, large: 50 }, note: "OGC 3D Tiles: photomeshes, city models (PLATEAU, CityGML), Japanese point clouds, vendor demos. Splats published as 3D Tiles are under Gaussian splats." },
+  { kind: "i3s", label: "I3S (Esri scene layers)", color: "#0284c7", counts: { small: 1216, large: 62 }, note: "Esri I3S scene layers: integrated meshes and point-cloud layers found on ArcGIS Online, streamed through the 3DTiled server." },
+  { kind: "copc", label: "COPC", color: "#65a30d", counts: { small: 10, large: 103 }, note: "Cloud Optimized Point Clouds: the FLAI national LiDAR surveys, mostly country-sized." },
+  { kind: "ept", label: "EPT (Entwine)", color: "#4d7c0f", counts: { small: 3, large: 12 }, note: "Entwine Point Tiles point clouds." },
+  { kind: "potree", label: "Potree", color: "#ca8a04", counts: { small: 495, large: 3 }, note: "Potree point clouds: OpenHeritage3D scans and other heritage sites." },
+  { kind: "splat", label: "Gaussian splats", color: "#be185d", counts: { small: 148, large: 0 }, note: "Tiled Gaussian splats: 3D Tiles with splat content (Esri's splat scenes and others) and SOG." },
+]
+const TILED3D_CITIES_COUNT = 58
+const TILED3D_LEAVES = TILED3D_KINDS.flatMap((k) => [`3dtiled-${k.kind}-small`, `3dtiled-${k.kind}-large`])
+
+/** Overlay ids that were leaves once and are kept valid in links: `3dtiled`
+ *  was the whole "open" aggregate until 2026-12-07, and now stands for the
+ *  small footprints of every format (the large ones stay off unless asked
+ *  for). Read on the way in only, never written. */
+export const COVERAGE_ID_ALIASES: Record<string, string[]> = {
+  "3dtiled": TILED3D_KINDS.map((k) => `3dtiled-${k.kind}-small`),
+}
+
 export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps: CustomBasemapSource[]; eliInView: EliLike[] }): CoverageGroup[] {
   const yourTerrain: CoverageLeaf[] = []
   const yourBasemaps: CoverageLeaf[] = []
@@ -244,18 +267,24 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
         { id: "flai", label: "FLAI open LiDAR", color: OVERLAY_COLORS.flai, detail: "114 open COPC surveys" },
         { id: "gliht", label: "NASA G-LiHT airborne LiDAR", color: OVERLAY_COLORS.gliht, detail: "1 521 campaigns 2011-2026; DTM KMZ as an overlay", url: "https://glihtdata.gsfc.nasa.gov/" },
       ] },
-    // The 3DTiled aggregates (jo-chemla/3dtiled-to-3dtiles): public 3D Tiles,
-    // I3S, COPC, Potree and splat tilesets gathered into one mosaic. "open" is
-    // every open set, "cities" the national and city photomeshes inside it.
-    // Footprints are the root volume's ground outline, a bounding circle where
-    // there is none (docs/scripts/build-3dtiled-coverage.mjs);
-    // a click opens that one tileset in the 3DTiled viewer.
+    // The 3DTiled "world" aggregate (jo-chemla/3dtiled-to-3dtiles): public 3D
+    // Tiles, I3S, COPC, EPT, Potree and splat tilesets gathered into one
+    // mosaic, open data plus vendor demos and viewing-only meshes. One group
+    // per format family under it (TILED3D_KINDS), each split by size: the
+    // footprints are root volumes, not data extents, and the large ones tile
+    // a continent with rectangles. "cities" is the national and city
+    // photomeshes set, kept as a leaf of its own. Footprints are the root
+    // volume's ground outline, a bounding circle where there is none
+    // (docs/scripts/build-3dtiled-coverage.mjs); a click opens that one
+    // tileset in the 3DTiled viewer.
     { section: "Terrain", key: "tiled3d", parent: "sources3d", label: "3DTiled aggregates", color: OVERLAY_COLORS.tiled3d,
-      note: "Public 3D tilesets gathered by 3DTiled (photomeshes, 3D buildings, heritage scans, LiDAR point clouds, splats; 3D Tiles, I3S, COPC, Potree), from its server's aggregate index. Each footprint is the ground outline of the tileset's root bounding volume, or the circle of its bounding sphere where there is no outline (larger than the data). Click one to open that tileset alone in the 3DTiled viewer.",
+      note: "Public 3D tilesets gathered by 3DTiled (photomeshes, 3D buildings, heritage scans, LiDAR point clouds, splats), from its server's \"world\" aggregate index: open data, plus vendor demos and meshes published for viewing only (the popup gives each one's licence). One group per format, each split at 50 km: a footprint is the ground outline of the tileset's root bounding volume (or the circle of its bounding sphere), larger than the data, and the large ones are whole countries or oversized root boxes. Click one to open that tileset alone in the 3DTiled viewer.",
       leaves: [
-        { id: "3dtiled", label: "3DTiled open aggregate", color: OVERLAY_COLORS.tiled3d, detail: "about 2 400 open tilesets", url: "https://demo.3dtiled.iconem.com/" },
-        { id: "3dtiledCities", label: "3DTiled cities", color: OVERLAY_COLORS.tiled3d, detail: "national and city photomeshes", url: "https://demo.3dtiled.iconem.com/" },
+        { id: "3dtiledCities", label: "3DTiled cities", color: OVERLAY_COLORS.tiled3d, detail: `${TILED3D_CITIES_COUNT} national and city photomeshes`, url: "https://demo.3dtiled.iconem.com/" },
       ] },
+    ...TILED3D_KINDS.map((k): CoverageGroup => ({ section: "Terrain", key: `tiled3d-${k.kind}`, parent: "tiled3d", label: k.label, color: k.color, note: k.note,
+      leaves: (["small", "large"] as const).map((size) => ({ id: `3dtiled-${k.kind}-${size}`, label: size === "small" ? "Small (< 50 km)" : "Large (\u2265 50 km)", color: k.color,
+        detail: k.counts[size] ? `${k.counts[size].toLocaleString("en-US").replace(/,/g, "\u202f")} tilesets` : "none in the last build" })) })),
     { section: "Terrain", key: "opentopo", parent: "sources3d", label: "OpenTopography", color: OVERLAY_COLORS.otRaster,
       note: "Datasets hosted on OpenTopography (opentopography.org): gridded DEMs, and the LiDAR point clouds many were made from. Global rasters (SRTM, GLO-30, ALOS...) are left out, continental ones drawn hollow. Click a footprint for the dataset page and its DOI.",
       leaves: [
@@ -297,11 +326,12 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
 const STATIC_GROUP_LEAVES: Record<string, string[]> = {
   library: TERRAIN_LIB.filter((s) => s.bounds).map((s) => `lib:${s.id}`),
   basemapLibrary: BASEMAP_LIB.filter((s) => s.bounds).map((s) => `blib:${s.id}`),
-  // opentopo before sources3d, its parent: serialize folds in this order,
+  // opentopo and the 3DTiled format groups before their parents: serialize folds in this order,
   // so a wholly selected parent wins over the child key inside it.
   opentopo: ["otRaster", "otPointCloud"],
-  tiled3d: ["3dtiled", "3dtiledCities"],
-  sources3d: ["bing3d", "google3d", "esri3d", "flai", "gliht", "otRaster", "otPointCloud", "3dtiled", "3dtiledCities"],
+  ...Object.fromEntries(TILED3D_KINDS.map((k) => [`tiled3d-${k.kind}`, [`3dtiled-${k.kind}-small`, `3dtiled-${k.kind}-large`]])),
+  tiled3d: ["3dtiledCities", ...TILED3D_LEAVES],
+  sources3d: ["bing3d", "google3d", "esri3d", "flai", "gliht", "otRaster", "otPointCloud", "3dtiledCities", ...TILED3D_LEAVES],
 }
 
 /** Coverage overlays in the URL, folded to group keys wherever a group is
@@ -313,7 +343,7 @@ export const parseAsCoverageOverlays = createParser<string[]>({
   parse(value) {
     const out: string[] = []
     for (const token of value.split(",").map((t) => t.trim()).filter(Boolean)) {
-      for (const id of STATIC_GROUP_LEAVES[token] ?? [token]) if (!out.includes(id)) out.push(id)
+      for (const id of STATIC_GROUP_LEAVES[token] ?? COVERAGE_ID_ALIASES[token] ?? [token]) if (!out.includes(id)) out.push(id)
     }
     return out
   },
@@ -548,30 +578,36 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
       return { type: "FeatureCollection", features }
     } catch { return empty }
   }
-  // The 3DTiled aggregates: one file for both leaves, "cities" being the
-  // features its build tagged as in that set. The link opens the tileset in
+  // The 3DTiled aggregate: one file for every leaf, a format-and-size leaf
+  // (3dtiled-<kind>-<size>) keeping the features its build tagged with that
+  // kind and size, "cities" the ones it tagged as in that set. The link opens the tileset in
   // the 3DTiled viewer with ?load= (and &type= for point clouds and splats,
   // which it reads to pick the renderer); the tileset URL is the index's, already wrapped in the
   // server's /stream for I3S, COPC and Potree.
-  if (kind === "3dtiled" || kind === "3dtiledCities") {
+  if (kind === "3dtiledCities" || kind.startsWith("3dtiled-")) {
+    const [, wantKind, wantSize] = kind.split("-")
     try {
       const res = await fetch(`${import.meta.env.BASE_URL}coverage/3dtiled.geojson`, { cache: "no-cache" })
       if (!res.ok) return empty
       const fc = (await res.json()) as FeatureCollection
-      const formatLabel: Record<string, string> = { "3dtiles": "3D Tiles", i3s: "I3S", copc: "COPC", potree: "Potree", sog: "splats (SOG)" }
+      const formatLabel: Record<string, string> = { "3dtiles": "3D Tiles", i3s: "I3S", copc: "COPC", ept: "EPT", potree: "Potree", sog: "splats (SOG)" }
+      const colorOf = Object.fromEntries(TILED3D_KINDS.map((k) => [k.kind, k.color]))
       const features: Feature[] = fc.features.flatMap((f) => {
-        const p = (f.properties ?? {}) as { name?: string; set?: string; cities?: boolean; format?: string; tileset?: string; provider?: string; date?: string; licence?: string; country?: string; radiusM?: number }
+        const p = (f.properties ?? {}) as { name?: string; set?: string; cities?: boolean; format?: string; kind?: string; size?: string; sizeKm?: number; tileset?: string; provider?: string; date?: string; licence?: string; country?: string; radiusM?: number }
         if (kind === "3dtiledCities" && !p.cities) return []
+        const large = p.size ? p.size === "large" : (p.radiusM ?? 0) > 35000
+        if (wantKind && (p.kind !== wantKind || (wantSize === "large") !== large)) return []
         // &type= only where the format says it: a 3D Tiles set may hold a point
         // cloud, and without it the viewer decides from the tileset itself.
-        const type = p.format === "copc" || p.format === "potree" ? "&type=pointcloud" : p.format === "sog" ? "&type=splat" : ""
-        const km = (p.radiusM ?? 0) / 1000
+        const type = p.format === "copc" || p.format === "potree" || p.format === "ept" ? "&type=pointcloud" : p.format === "sog" ? "&type=splat" : ""
         const bits = [
-          formatLabel[p.format ?? ""] ?? p.format, p.provider, p.date, p.country,
+          p.kind === "splat" && p.format === "3dtiles" ? "Gaussian splats (3D Tiles)" : formatLabel[p.format ?? ""] ?? p.format, p.provider, p.date, p.country,
+          p.sizeKm !== undefined ? `root volume ${p.sizeKm} km across` : null,
+          p.licence && p.licence.length <= 80 ? p.licence : null,
           p.set ? `set ${p.set}` : null,
         ].filter(Boolean).join(" · ")
         return [{ ...f, properties: { ...f.properties,
-          overlay: id, color: OVERLAY_COLORS.tiled3d, hollow: km > 50, opacity: km > 50 ? 0.4 : 0.25,
+          overlay: id, color: colorOf[p.kind ?? ""] ?? OVERLAY_COLORS.tiled3d, hollow: large, opacity: large ? 0.4 : 0.25,
           label: p.name ?? "3DTiled tileset",
           detail: `${bits} · click to open it in the 3DTiled viewer`,
           url: p.tileset ? `https://demo.3dtiled.iconem.com/?load=${encodeURIComponent(p.tileset)}${type}` : "https://demo.3dtiled.iconem.com/" } }]
