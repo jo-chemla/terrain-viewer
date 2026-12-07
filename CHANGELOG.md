@@ -1,3 +1,29 @@
+# Changelog — Video Playback, Coverage Filters, Large Geoglyphs
+
+<!-- released: 2026-12-08T18:00 -->
+
+#### TL;DR
+
+- **[Video playback](/docs/features/tools#timelapse)**: play, scrub and see the video's dates on the timeline.
+- **[Coverage filters](/docs/features/coverage-overlays)**: keep footprints by how much of the view they cover, or how much of them is in view.
+- **[Large geoglyphs](/docs/features/large-geoglyphs)**: 20 figures from Nazca to Serpent Mound, terrain beside imagery.
+- **[Slope class ramps](/docs/features/visualization-modes)**: the profile's hiking, road, ski classes as Slope mode colors.
+
+#### Details
+
+##### QGIS Plugins
+
+- **Send2MapApp 0.5.6**: Heritage Map opens with the canvas rotation.
+
+##### App, docs
+
+- Sources Coverage: 3DTiled by size first, then format; outline width slider; hide Esri meshes already in 3DTiled.
+- Timelapse: placed videos play without moving the map; corners placed right on terrain.
+- Open in Heritage Map: pitch and bearing.
+- Wayback: no requests unless a shown view uses it.
+- Timeline: an overlay pill cannot drop on Google Earth Historical.
+- Known mounds: larger points. Meta CHM: bounds 83°N to 57°S.
+
 # Changelog — Timelapse Videos, GEM-15 Latest
 
 <!-- released: 2026-12-07T18:00 -->
