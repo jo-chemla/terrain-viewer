@@ -664,7 +664,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
         </Tooltip>
         <Tooltip>
           <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={hideEsriIn3dtiled} onCheckedChange={setHideEsriIn3dtiled} className="cursor-pointer scale-75 origin-left" />Esri meshes not in 3DTiled</label>} />
-          <TooltipContent><p>Leave out the Esri Integrated Mesh footprints whose service the 3DTiled aggregates already hold (683 of 1 730), so the two overlays together draw each mesh once</p></TooltipContent>
+          <TooltipContent><p>Leave out the Esri Integrated Mesh footprints whose service the 3DTiled aggregates already hold (815 of 1 730), so the two overlays together draw each mesh once</p></TooltipContent>
         </Tooltip>
       </div>
       <Tip content="Width of every footprint's outline, filled or hollow (doubled under Outlines only). Wide outlines let small footprints show from far away.">

@@ -464,7 +464,7 @@ export function i3sServiceKey(url: string | undefined | null): string {
 
 /** The I3S services the 3DTiled aggregate already holds, as i3sServiceKey()s:
  *  an Esri Integrated Mesh footprint whose service is in here is drawn twice
- *  when both overlays are on (683 of 1 730 on 2026-12-07, matched exactly). */
+ *  when both overlays are on (815 of 1 730 on 2026-12-08, matched exactly). */
 export function tiled3dServiceKeys(fc: FeatureCollection | null | undefined): Set<string> {
   const out = new Set<string>()
   for (const f of fc?.features ?? []) if (f.properties?.tileset) out.add(i3sServiceKey(f.properties.tileset))
