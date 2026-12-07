@@ -49,7 +49,7 @@ import { TITILER_CACHE_KEY } from "./titiler-health"
  *   Range-read files for one tile. `getVrtInfo` derives a minzoom from the mean
  *   source footprint so maplibre stops asking before it gets there.
  *
- * ### `gem15://dtm` and `gem15://dsm`: a mosaic with no VRT file
+ * ### `gem15://<version>/dtm` and `gem15://<version>/dsm`: a mosaic with no VRT file
  *
  * Google's GEM-15 (15 m DSM and DTM, 60S to 84N) is one COG per 1 x 1 degree
  * cell in the cell's own UTM zone, about 13 500 cells per band, with a STAC
@@ -62,6 +62,9 @@ import { TITILER_CACHE_KEY } from "./titiler-health"
  * (`/storage/v1/b/<bucket>/o/<object>?alt=media`) serves the same bytes with
  * CORS and Range, so every GEM-15 read goes through that. A cell that does not
  * exist (ocean, the excluded countries) is a 404 on its item and a hole.
+ * The version is a parameter (`latest`, `v1`, `v1.1.0`, or the bucket folder
+ * name; GEM15_RE): `latest` lists the bucket once a session and reads the
+ * newest release folder, so a new GEM-15 release needs no Library update.
  *
  * ### `openbuildings://<year>`: Google Open Buildings 2.5D, the whole product
  *
@@ -132,16 +135,58 @@ const MAX_READ_PIXELS = 8e6
 const APPROX_GRID = 1
 const APPROX_MAX_ERR_PX = 0.125
 
-/** `gem15://dtm` or `gem15://dsm` where a VRT URL is expected (see the
- *  header): GEM-15 v1.1, the current release. `gem15://v1/dtm` and
- *  `gem15://v1/dsm` read v1, superseded on 2026-12-02 and kept for the links
- *  and exports made with it. Group 1 is the "<version>/<band>" key the cell
- *  loader takes. */
-const GEM15_RE = /^gem15:\/\/((?:v1\/)?(?:dtm|dsm))$/
+/** `gem15://<version>/<band>` where a VRT URL is expected (see the header),
+ *  band `dtm` or `dsm`. Group 1 is the version, group 2 the band:
+ *  - `latest` or no version (`gem15://dtm`): the newest release in Google's
+ *    bucket, found by listing it once a session (gem15Folder);
+ *  - `v1`, `v1.1`, `1.1.0`, `v1.1.0`: that release, padded to three numbers;
+ *  - a bucket folder name, `gem-15` (v1) or `gem-15_v1.1.0`.
+ *  v1 (October 2026) lives in `gem-15/`; its `gem-15_v1.0.0/` folder holds
+ *  only an index page, so 1.0.0 maps to `gem-15/`. v1.1 (2 December 2026) is
+ *  `gem-15_v1.1.0/`, the same cell layout and the same file format. */
+const GEM15_RE = /^gem15:\/\/(?:(latest|gem-15(?:_v\d+(?:\.\d+){0,2})?|v?\d+(?:\.\d+){0,2})\/)?(dtm|dsm)$/i
 const GEM15_BUCKET = "climate-and-sustainability"
-/** The bucket folder of each GEM-15 release: v1 in gem-15/, v1.1 in
- *  gem-15_v1.1.0/ (same cell layout, same STAC item paths under it). */
-const GEM15_PREFIX = { v1: "gem-15", current: "gem-15_v1.1.0" } as const
+/** The release `latest` falls back to when the bucket cannot be listed. */
+const GEM15_KNOWN_LATEST = "gem-15_v1.1.0"
+/** The bucket folder a version token names, or null for `latest`. */
+export function gem15FolderOf(token: string | undefined): string | null {
+  const t = (token ?? "latest").toLowerCase()
+  if (t === "latest") return null
+  if (t === "gem-15") return "gem-15"
+  const nums = t.replace(/^gem-15_/, "").replace(/^v/, "").split(".").map(Number)
+  while (nums.length < 3) nums.push(0)
+  const v = nums.join(".")
+  return v === "1.0.0" ? "gem-15" : `gem-15_v${v}`
+}
+let gem15Latest: Promise<string> | null = null
+/** The newest GEM-15 release folder in the bucket: the JSON API lists the
+ *  `gem-15_v*` prefixes (public, CORS-open like the media endpoint), newest
+ *  version first, and the first that holds STAC items wins (a folder with
+ *  only an index page, like gem-15_v1.0.0/, is skipped). One listing a
+ *  session; GEM15_KNOWN_LATEST when the bucket cannot be listed. */
+export function gem15LatestFolder(): Promise<string> {
+  if (gem15Latest) return gem15Latest
+  const list = async (prefix: string, extra = "") => {
+    const r = await fetch(`https://storage.googleapis.com/storage/v1/b/${GEM15_BUCKET}/o?prefix=${encodeURIComponent(prefix)}&delimiter=%2F&fields=prefixes${extra}`)
+    if (!r.ok) throw new Error(`HTTP ${r.status} listing ${prefix}`)
+    return ((await r.json())?.prefixes ?? []) as string[]
+  }
+  gem15Latest = (async () => {
+    const folders = (await list("gem-15_v"))
+      .map((p) => p.replace(/\/$/, ""))
+      .filter((f) => /^gem-15_v\d+(?:\.\d+)*$/.test(f))
+      .map((f) => ({ f, v: f.slice("gem-15_v".length).split(".").map(Number) }))
+      .sort((a, b) => { for (let i = 0; i < 3; i++) { const d = (b.v[i] ?? 0) - (a.v[i] ?? 0); if (d) return d } return 0 })
+    for (const { f } of folders) if ((await list(`${f}/stac/gem-15/`, "&maxResults=1")).length) return f
+    return GEM15_KNOWN_LATEST
+  })().catch(() => GEM15_KNOWN_LATEST)
+  return gem15Latest
+}
+/** The bucket folder of a version token, `latest` resolved. */
+export function gem15Folder(token: string | undefined): Promise<string> {
+  const f = gem15FolderOf(token)
+  return f ? Promise.resolve(f) : gem15LatestFolder()
+}
 /** Cells one tile may touch: at minzoom 7 a tile is 2.8 degrees, so 9 to 16. */
 const GEM15_CELLS_PER_TILE = 25
 /** What getVrtInfo answers for a gem15:// URL: the dataset's extent, 15 m
@@ -413,17 +458,14 @@ async function obInfo(year: string, signal?: AbortSignal): Promise<VrtInfo> {
 // the 10 degree square, `p40_p0` for 40N..50N x 0..10E, `m10_m100` for
 // 10S..0 x 100W..90W. The STAC item sits at
 // <prefix>/stac/gem-15/<group>/<cell>/<cell>.json, the COGs at
-// <prefix>/<group>/<cell>/<band>/zall/mosaic.tif, <prefix> being gem-15 for
-// v1 and gem-15_v1.1.0 for v1.1 (GEM15_PREFIX).
+// <prefix>/<group>/<cell>/<band>/zall/mosaic.tif, <prefix> being the release
+// folder (gem-15 for v1, gem-15_v1.1.0 for v1.1; see GEM15_RE).
 const gemNum = (n: number) => (n < 0 ? `m${-n}` : String(n))
 const gemGroupNum = (n: number) => (n < 0 ? `m${-n}` : `p${n}`)
 const gemCellCache = new Map<string, Promise<VrtDoc | null>>()
-function loadGem15Cell(spec: string, lon: number, lat: number, signal?: AbortSignal): Promise<VrtDoc | null> {
-  const v1 = spec.startsWith("v1/")
-  const band = v1 ? spec.slice(3) : spec
-  const prefix = v1 ? GEM15_PREFIX.v1 : GEM15_PREFIX.current
+function loadGem15Cell(prefix: string, band: string, lon: number, lat: number, signal?: AbortSignal): Promise<VrtDoc | null> {
   const cell = `w${gemNum(lon)}s${gemNum(lat)}`
-  const key = `${spec}/${cell}`
+  const key = `${prefix}/${band}/${cell}`
   const hit = gemCellCache.get(key)
   if (hit) return hit
   const group = `${gemGroupNum(Math.floor(lat / 10) * 10)}_${gemGroupNum(Math.floor(lon / 10) * 10)}`
@@ -460,7 +502,7 @@ function loadGem15Cell(spec: string, lon: number, lat: number, signal?: AbortSig
 }
 
 /** The one-cell VRTs of every GEM-15 cell a Web Mercator window touches. */
-async function loadGem15Docs(band: string, minX: number, maxY: number, spanX: number, spanY: number, signal: AbortSignal, label: string): Promise<VrtDoc[]> {
+async function loadGem15Docs(version: string | undefined, band: string, minX: number, maxY: number, spanX: number, spanY: number, signal: AbortSignal, label: string): Promise<VrtDoc[]> {
   const [west, north] = mercToLngLat(minX, maxY)
   const [east, south] = mercToLngLat(minX + spanX, maxY - spanY)
   const lon0 = Math.floor(west), lon1 = Math.floor(east - 1e-9)
@@ -470,7 +512,8 @@ async function loadGem15Docs(band: string, minX: number, maxY: number, spanX: nu
   if (cells.length > GEM15_CELLS_PER_TILE) {
     throw new Error(`vrt://: ${label} spans ${cells.length} GEM-15 cells (limit ${GEM15_CELLS_PER_TILE}) - zoom in`)
   }
-  const docs = await Promise.all(cells.map(([lon, lat]) => loadGem15Cell(band, lon, lat, signal)))
+  const prefix = await gem15Folder(version)
+  const docs = await Promise.all(cells.map(([lon, lat]) => loadGem15Cell(prefix, band.toLowerCase(), lon, lat, signal)))
   return docs.filter((d): d is VrtDoc => !!d)
 }
 
@@ -489,9 +532,9 @@ function titilerEndpoint(): string {
  *  for why the DSM takes this road): Terrain-RGB with titiler's nodata mask
  *  kept, decoded by the same helper the difference protocol uses, composited
  *  where a cell has data. */
-async function readGem15TitilerTile(band: string, z: number, x: number, y: number, signal: AbortSignal): Promise<Float32Array | null> {
+async function readGem15TitilerTile(version: string | undefined, band: string, z: number, x: number, y: number, signal: AbortSignal): Promise<Float32Array | null> {
   const span = (2 * ORIGIN) / 2 ** z
-  const docs = await loadGem15Docs(band, -ORIGIN + x * span, ORIGIN - y * span, span, span, signal, `tile z${z}/${x}/${y}`)
+  const docs = await loadGem15Docs(version, band, -ORIGIN + x * span, ORIGIN - y * span, span, span, signal, `tile z${z}/${x}/${y}`)
   const base = titilerEndpoint()
   const tiles = await Promise.all(docs.map((d) => d.titilerUrl
     ? fetchDecodedTile(sharedTileCache, `${base}/cog/tiles/WebMercatorQuad/${z}/${x}/${y}.png?${TITILER_CACHE_KEY}&bidx=1&nodata=nan&resampling=bilinear&reproject=bilinear&algorithm=terrainrgb&url=${encodeURIComponent(d.titilerUrl)}`, "mapbox", signal)
@@ -872,7 +915,7 @@ async function readVrtGrid(
   if (CHM_RE.test(vrtUrl)) return readChmWindow(minX, maxY, spanX, spanY, W, H, signal, label)
   const gem = GEM15_RE.exec(vrtUrl), ob = OB_RE.exec(vrtUrl)
   const docs = gem
-    ? await loadGem15Docs(gem[1], minX, maxY, spanX, spanY, signal, label)
+    ? await loadGem15Docs(gem[1], gem[2], minX, maxY, spanX, spanY, signal, label)
     : ob
       ? await loadObDocs(ob[1], minX, maxY, spanX, spanY, signal, label)
       : [await loadVrt(vrtUrl, signal)]
@@ -1097,7 +1140,7 @@ export async function vrtProtocol(
   const grid = CHM_RE.test(vrtUrl)
     ? await readChmTile(z, x, y, signal)
     : gem && viaTitiler
-    ? await readGem15TitilerTile(gem[1], z, x, y, signal)
+    ? await readGem15TitilerTile(gem[1], gem[2], z, x, y, signal)
     : await readVrtGrid(vrtUrl, -ORIGIN + x * span, ORIGIN - y * span, span, span, TILE_SIZE, TILE_SIZE,
       signal, `tile z${z}/${x}/${y}`, MAX_SOURCES_PER_TILE, MAX_READ_PIXELS)
   if (!grid) throw new TileNotFound(params.url)

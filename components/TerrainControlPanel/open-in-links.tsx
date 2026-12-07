@@ -180,11 +180,13 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
     // Checked on the deployment on 2026-12-04: ?lat=45.4371&lng=12.3326&z=12.5
     // opened with the map's center and zoom at exactly those values. Since
     // 2026-12-06 the link also opens its panels (`open`), colors the sites by
-    // source (`color`) and turns on `invBeta`, as the user asked. Until
+    // source (`color`) and turns on `invBeta`, as the user asked; since
+    // 2026-12-07 the panels are search, sources, state, style, map and filters,
+    // on a satellite basemap (`basemap`) with named sites only (`named`). Until
     // then this entry opened the TerriaMap at the site's root through Terria's
     // `#start=` init JSON (an extent, Terria has no center and zoom).
     buildUrl: ({ lat, lng, zoom }) =>
-      `https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&z=${zoom.toFixed(2)}&open=search,sources,state,style,download,advanced&color=source&invBeta=true`,
+      `https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&z=${zoom.toFixed(2)}&open=search,sources,state,style,map,filters&color=source&invBeta=true&basemap=satellite&named=true`,
   },
   {
     id: "bbbike-mapcompare",

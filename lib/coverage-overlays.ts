@@ -247,12 +247,13 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
     // The 3DTiled aggregates (jo-chemla/3dtiled-to-3dtiles): public 3D Tiles,
     // I3S, COPC, Potree and splat tilesets gathered into one mosaic. "open" is
     // every open set, "cities" the national and city photomeshes inside it.
-    // Footprints are bounding circles (docs/scripts/build-3dtiled-coverage.mjs);
+    // Footprints are the root volume's ground outline, a bounding circle where
+    // there is none (docs/scripts/build-3dtiled-coverage.mjs);
     // a click opens that one tileset in the 3DTiled viewer.
     { section: "Terrain", key: "tiled3d", parent: "sources3d", label: "3DTiled aggregates", color: OVERLAY_COLORS.tiled3d,
-      note: "Public 3D tilesets gathered by 3DTiled (photomeshes, 3D buildings, heritage scans, LiDAR point clouds, splats; 3D Tiles, I3S, COPC, Potree), from its server's aggregate index. Each footprint is the circle of the tileset's bounding sphere, so it is larger than the data. Click one to open that tileset alone in the 3DTiled viewer.",
+      note: "Public 3D tilesets gathered by 3DTiled (photomeshes, 3D buildings, heritage scans, LiDAR point clouds, splats; 3D Tiles, I3S, COPC, Potree), from its server's aggregate index. Each footprint is the ground outline of the tileset's root bounding volume, or the circle of its bounding sphere where there is no outline (larger than the data). Click one to open that tileset alone in the 3DTiled viewer.",
       leaves: [
-        { id: "3dtiled", label: "3DTiled open aggregate", color: OVERLAY_COLORS.tiled3d, detail: "about 1 800 open tilesets", url: "https://demo.3dtiled.iconem.com/" },
+        { id: "3dtiled", label: "3DTiled open aggregate", color: OVERLAY_COLORS.tiled3d, detail: "about 2 400 open tilesets", url: "https://demo.3dtiled.iconem.com/" },
         { id: "3dtiledCities", label: "3DTiled cities", color: OVERLAY_COLORS.tiled3d, detail: "national and city photomeshes", url: "https://demo.3dtiled.iconem.com/" },
       ] },
     { section: "Terrain", key: "opentopo", parent: "sources3d", label: "OpenTopography", color: OVERLAY_COLORS.otRaster,

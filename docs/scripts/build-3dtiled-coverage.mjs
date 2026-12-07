@@ -19,17 +19,26 @@
 // the live server, not the repository, so datasets the server could not place
 // are left out the same way they are left out of the mosaic.
 //
-// ## Footprints are bounding circles
+// ## Footprints: the root volume's ground outline, a circle as a last resort
 //
-// The manifests only carry ECEF bounding spheres (scripts/aggregate-bake-bounds.mjs
-// in 3dtiled bakes `bounds.sphere`), no regions, so a footprint is the circle
-// of the sphere's radius around its centre: an over-estimate (a flat square
-// city mesh gets a circle through its corners), never an under-estimate. A
-// few spheres are unusable (an I3S root a thousand times the Earth, a whole
-// country's COPC whose sphere spans a continent, and then its centre is off
-// too: Estonia's FLAI survey centred in Siberia, a Catalan one in Algeria on
-// 2026-12-06): above MAX_RADIUS_M the dataset is left out and named in the log,
-// a 3DTiled bounds bug to report rather than a place to draw.
+// The index carries only the centre and radius of each dataset's bounding
+// sphere. Since 2026-12-06 the committed set manifests
+// (packages/tile-server/aggregate-sets/<set>.json, read from GitHub) carry,
+// besides `bounds.sphere`, `bounds.footprint`: the ground outline of the
+// tileset's root bounding volume as a closed [lon, lat] ring (four to seven
+// corners: the box or region projected to the ground; absent where the root
+// is a sphere). scripts/aggregate-bake-bounds.mjs in 3dtiled bakes both. Each
+// index dataset is matched to its manifest entry by source URL (the index URL
+// itself, or the `url=` parameter of the server's /stream wrapper) and drawn
+// with that footprint. A footprint wider than MAX_FOOTPRINT_DEG in longitude
+// or latitude is a bounds bug upstream (an I3S root a thousand times the
+// Earth, a country's COPC whose volume spans a hemisphere) and is not used.
+// Where there is no usable footprint the dataset falls back to the circle of
+// its bounding sphere: an over-estimate (a flat square city mesh gets a circle
+// through its corners), never an under-estimate. Above MAX_RADIUS_M the sphere
+// is unusable too (and then its centre is off as well: Estonia's 2018 FLAI
+// survey centred in Siberia, a Catalan one in Algeria), so the dataset is left
+// out and named in the log.
 //
 //   node docs/scripts/build-3dtiled-coverage.mjs [out.geojson] [--server=https://3dtiled.iconem.com]
 //
@@ -44,6 +53,8 @@ const OUT = resolve(args.find((a) => !a.startsWith("--")) ?? resolve(HERE, "../.
 const SERVER = (args.find((a) => a.startsWith("--server="))?.slice(9) ?? "https://3dtiled.iconem.com").replace(/\/$/, "")
 const SETS = ["open", "cities"]
 const MAX_RADIUS_M = 1_500_000
+const MAX_FOOTPRINT_DEG = 30
+const MANIFESTS = "https://raw.githubusercontent.com/jo-chemla/3dtiled-to-3dtiles/main/packages/tile-server/aggregate-sets"
 const MIN_RADIUS_M = 50
 const SEGMENTS = 24
 
@@ -72,19 +83,59 @@ function circle(lon, lat, r) {
   return ring
 }
 
+/** source URL -> bounds.footprint of every entry of the sets the index names
+ *  (a set with no manifest, like the 3D Tiles RESOURCES.md list, gives none). */
+async function footprints(sets) {
+  const out = new Map()
+  await Promise.all([...sets].map(async (set) => {
+    const res = await fetch(`${MANIFESTS}/${set}.json`, { headers: { "user-agent": "terrain-viewer coverage build" } })
+    if (!res.ok) return
+    for (const e of (await res.json()).entries ?? []) if (e.url) out.set(e.url, e.bounds?.footprint ?? null)
+  }))
+  return out
+}
+
+/** The ring if it is a usable outline: closed, finite, under MAX_FOOTPRINT_DEG
+ *  wide and tall. */
+function usableRing(ring) {
+  if (!Array.isArray(ring) || ring.length < 4 || !ring.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]))) return null
+  const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1])
+  if (Math.max(...xs) - Math.min(...xs) > MAX_FOOTPRINT_DEG || Math.max(...ys) - Math.min(...ys) > MAX_FOOTPRINT_DEG) return null
+  const r = ring.map(([x, y]) => [+x.toFixed(6), +y.toFixed(6)])
+  const [a, b] = [r[0], r[r.length - 1]]
+  if (a[0] !== b[0] || a[1] !== b[1]) r.push([...a])
+  return r
+}
+
+/** Half the diagonal of a ring's bounding box, in metres: the size the app's
+ *  styling reads as radiusM (hollow above 50 km), comparable to a circle's. */
+function halfDiagonalM(ring) {
+  const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1])
+  const lat = (Math.max(...ys) + Math.min(...ys)) / 2
+  const w = (Math.max(...xs) - Math.min(...xs)) * 111320 * Math.cos(lat * Math.PI / 180), h = (Math.max(...ys) - Math.min(...ys)) * 110574
+  return Math.hypot(w, h) / 2
+}
+
 const [open, cities] = await Promise.all(SETS.map(index))
 const inCities = new Set(cities.datasets.map((d) => d.url))
 const byUrl = new Map()
 for (const d of [...open.datasets, ...cities.datasets]) if (!byUrl.has(d.url)) byUrl.set(d.url, d)
+const fps = await footprints(new Set([...byUrl.values()].map((d) => d.set).filter(Boolean)))
+const sourceUrls = (u) => { const c = [u]; try { const q = new URL(u).searchParams.get("url"); if (q) c.push(q) } catch { /* not a URL */ } return c }
 
-const features = [], skipped = []
+const features = [], skipped = [], badFootprint = [], circles = []
 for (const d of byUrl.values()) {
-  if (!Number.isFinite(d.lon) || !Number.isFinite(d.lat) || !(d.radius >= 0) || d.radius > MAX_RADIUS_M) {
-    skipped.push(`${d.name} (${d.set}, radius ${Math.round((d.radius ?? 0) / 1000)} km)`)
+  const key = sourceUrls(d.url).find((u) => fps.has(u))
+  const raw = key !== undefined ? fps.get(key) : null
+  const ring = usableRing(raw)
+  if (raw && !ring) badFootprint.push(`${d.name} (${d.set})`)
+  if (!ring && (!Number.isFinite(d.lon) || !Number.isFinite(d.lat) || !(d.radius >= 0) || d.radius > MAX_RADIUS_M)) {
+    skipped.push(`${d.name} (${d.set}, radius ${Math.round((d.radius ?? 0) / 1000)} km${raw ? ", footprint too wide" : ""})`)
     continue
   }
+  if (!ring) circles.push(`${d.name} (${d.set}${key === undefined ? ", not in a manifest" : ""})`)
   // a single object (a scanned artifact) can report a zero radius: still a place, drawn small
-  const radius = Math.max(d.radius, MIN_RADIUS_M)
+  const radius = ring ? Math.max(halfDiagonalM(ring), MIN_RADIUS_M) : Math.max(d.radius, MIN_RADIUS_M)
   const props = {
     name: d.name,
     set: d.set ?? null,
@@ -96,8 +147,9 @@ for (const d of byUrl.values()) {
     licence: d.licence ?? undefined,
     country: d.countryName ?? d.country ?? undefined,
     radiusM: Math.round(radius),
+    extent: ring ? "footprint" : "circle",
   }
-  features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [circle(d.lon, d.lat, radius)] }, properties: props })
+  features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [ring ?? circle(d.lon, d.lat, radius)] }, properties: props })
 }
 // largest first, so the small ones draw on top and win the click
 features.sort((a, b) => b.properties.radiusM - a.properties.radiusM)
@@ -112,6 +164,8 @@ mkdirSync(dirname(OUT), { recursive: true })
 writeFileSync(OUT, JSON.stringify(fc))
 const bySet = {}
 for (const f of features) bySet[f.properties.set] = (bySet[f.properties.set] ?? 0) + 1
-console.log(`3dtiled: ${features.length} footprints (open ${open.count}, cities ${cities.count}) -> ${OUT}`)
-if (skipped.length) console.log(["left out, no usable bounding sphere:", ...skipped].join("\n  "))
+console.log(`3dtiled: ${features.length} footprints (open ${open.count}, cities ${cities.count}), ${features.length - circles.length} ground outlines, ${circles.length} circles -> ${OUT}`)
+if (badFootprint.length) console.log(["footprint too wide (bounds bug upstream):", ...badFootprint].join("\n  "))
+if (circles.length) console.log(["drawn as circles:", ...circles].join("\n  "))
+if (skipped.length) console.log(["left out, no usable footprint or bounding sphere:", ...skipped].join("\n  "))
 console.log(bySet)

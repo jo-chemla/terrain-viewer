@@ -81,7 +81,7 @@ A mosaic's source files need CORS, not just the `.vrt`. OpenTopography's S3 echo
 
 ## Sources with no VRT file: GEM-15 and Open Buildings
 
-`gem15://dtm`, `gem15://dsm` and `openbuildings://<year>` stand where a VRT URL is expected. The reader builds a one-cell VRT in memory per cell the tile touches and composites them; the cells live on Google Cloud Storage buckets read through the JSON API media endpoint. See [Cell-routed sources](/dev/cell-routed-sources).
+`gem15://<version>/dtm`, `gem15://<version>/dsm` (version `latest`, `v1`, `v1.1.0` or a bucket folder name) and `openbuildings://<year>` stand where a VRT URL is expected. The reader builds a one-cell VRT in memory per cell the tile touches and composites them; the cells live on Google Cloud Storage buckets read through the JSON API media endpoint. See [Cell-routed sources](/dev/cell-routed-sources).
 
 ## What it deliberately does not do
 
