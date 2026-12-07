@@ -4345,7 +4345,7 @@
       "enum": null,
       "default": false,
       "defaultSource": "false",
-      "note": "Keyframe/360 animation state (animDuration, animLoopMode, animSmoothCamera, animPlaying, animPlaying360, animPose1, animPose2Delta, animFramesPerStep) lives in its own nuqs hook inside CameraUtilitie…"
+      "note": "Keyframe/360 animation state (animDuration, animLoopMode, animSmoothCamera, animPlaying, animPlaying360, animPose1, animPose2Delta) lives in its own nuqs hook inside CameraUtilities.tsx, not in this …"
     },
     {
       "key": "maxBoundsMode",
