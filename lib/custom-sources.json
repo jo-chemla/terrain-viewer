@@ -593,6 +593,61 @@
             "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1"
         },
         {
+            "id": "custom-global-gem15-v1-dtm",
+            "name": "Global - Google GEM-15 DTM 15m bare earth, v1 (2025) - COG cells",
+            "url": "gem15://v1/dtm",
+            "type": "vrt",
+            "loadWithSamples": false,
+            "minzoom": 7,
+            "maxzoom": 13,
+            "resolutionM": 15,
+            "bounds": [
+                -180,
+                -61,
+                180,
+                84
+            ],
+            "description": "The first release of Google Research's GEM-15 bare-earth model (v1, stamped 2025 in Earth Engine, the bucket's gem-15/ folder), pinned so it stays readable after newer releases: the same 15 m stereo-satellite source and cell layout as the latest GEM-15 DTM, before the v1.1 machine-learning refinement. Keep it to compare against the latest release (difference the two for what v1.1 changed) or to reproduce earlier work. v1 shows striping under dense forest and residual building footprints that v1.1 removes; Google's benchmark against airborne lidar puts the v1 DTM at 4.82 m RMSE (1.59 m for v1.1). Heights orthometric (EGM2008). Usable z7-13.",
+            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1"
+        },
+        {
+            "id": "custom-global-gem15-v1-dsm",
+            "name": "Global - Google GEM-15 DSM 15m surface, v1 (2025) - COG cells",
+            "url": "gem15://v1/dsm",
+            "type": "vrt",
+            "loadWithSamples": false,
+            "minzoom": 7,
+            "maxzoom": 13,
+            "resolutionM": 15,
+            "bounds": [
+                -180,
+                -61,
+                180,
+                84
+            ],
+            "description": "The first release of Google Research's GEM-15 surface model (v1, stamped 2025 in Earth Engine, the bucket's gem-15/ folder), pinned so it stays readable after newer releases: the mean of the native 0.5 m stereo surface within each 15 m cell, canopy and roofs included, before v1.1's destriping. Five bands pixel-interleaved like the latest DSM (only band 1 is read), so a cold browser read is slow; switch it to titiler for about 1 s a tile. Usable z7-13.",
+            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1"
+        },
+        {
+            "id": "custom-global-gem15-v1-dsm-minus-dtm",
+            "name": "Global - Google GEM-15 nDSM 15m, v1 (2025): DSM minus DTM (canopy and building height) - derived",
+            "url": "diff://custom-global-gem15-v1-dsm-custom-global-gem15-v1-dtm",
+            "type": "dem-diff",
+            "diffMinuendId": "custom-global-gem15-v1-dsm",
+            "diffSubtrahendId": "custom-global-gem15-v1-dtm",
+            "diffOffsetM": 0,
+            "loadWithSamples": false,
+            "resolutionM": 15,
+            "bounds": [
+                -180,
+                -61,
+                180,
+                84
+            ],
+            "description": "GEM-15 v1's surface minus its own v1 bare-earth model: the first release's 15 m height above ground, trees and buildings positive, open ground near zero. Compare it with the latest nDSM to see how far v1.1's refined bare earth moved canopy heights. Same datum on both sides: offset 0. Usable z7-13.",
+            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1"
+        },
+        {
             "id": "custom-global-cop30",
             "name": "Global - Copernicus GLO-30 DSM 30m (COP30) - VRT",
             "url": "https://opentopography.s3.sdsc.edu/raster/COP30/COP30_hh.vrt",
