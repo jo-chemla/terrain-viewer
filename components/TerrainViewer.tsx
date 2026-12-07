@@ -3029,12 +3029,17 @@ export function TerrainViewer() {
   // titiler.xyz, the default COG server, is a demo that throttles: say so
   // once when it does, instead of blank tiles.
   const titilerToastRef = useRef(0)
+  const meteoFranceToastRef = useRef(0)
   const onMapError = useCallback((e: { error?: { url?: string; message?: string; status?: number } }) => {
     const url: string = e?.error?.url ?? e?.error?.message ?? ""
     const status = e?.error?.status
     if (status === 429 && /titiler/i.test(String(url)) && Date.now() - titilerToastRef.current > 60000) {
       titilerToastRef.current = Date.now()
       pushToast({ key: "titiler-429", tone: "warn", title: "The COG server is rate-limited", body: "titiler.xyz, the default, is Development Seed's public demo and answers 429 when busy. Set your own TiTiler endpoint in Settings → Streaming to draw these tiles.", duration: 12000 })
+    }
+    if (status === 429 && /^meteofrance:/.test(String(url)) && Date.now() - meteoFranceToastRef.current > 60000) {
+      meteoFranceToastRef.current = Date.now()
+      pushToast({ key: "meteofrance-429", tone: "warn", title: "Météo-France quota reached", body: "The free key allows 50 requests a minute per API (AROME, AROME-PI, ARPEGE, BERA), and the same key is in use elsewhere too. The missing tiles come back when the map next asks for them, from the next minute on.", duration: 12000 })
     }
   }, [])
   /** The view mode the effect below last applied (null before the maps load). */

@@ -32,7 +32,16 @@ const limiterOf = (api: MfApi) => {
 export const meteoFranceKey = (): string => getDefaultStore().get(meteoFranceKeyAtom).trim()
 
 /** A Météo-France request with the key from Settings, inside the free tier's
- *  window for its API; one retry, 15 s later, after a 429. */
+ *  window for its API; one retry after a 429, at the start of the next
+ *  minute.
+ *
+ *  Measured with a real key on 2026-12-07: the gateway counts per calendar
+ *  minute (UTC), answers 429 with code 900804 "Message throttled out" and a
+ *  Retry-After at the next hh:mm:00 (in a French-locale date, not parseable),
+ *  and let about 70 through in the minute it was flooded; the 50-a-minute
+ *  sliding window here stays under it. A 429 then only comes from the same
+ *  key used elsewhere at the same time (another tab, a script). The wait
+ *  ends early when the tile is cancelled. */
 export async function mfFetch(url: string, signal?: AbortSignal, key = meteoFranceKey()): Promise<Response> {
   if (!key) throw new Error("Météo-France: no API key (Settings, API keys)")
   const api = (new URL(url).pathname.split("/")[2] ?? "") as MfApi
@@ -40,7 +49,11 @@ export async function mfFetch(url: string, signal?: AbortSignal, key = meteoFran
     await limiterOf(api)(signal)
     const r = await fetch(url, { headers: { apikey: key }, signal })
     if (r.status !== 429 || attempt > 0) return r
-    await new Promise((res) => setTimeout(res, 15_000))
+    await new Promise<void>((res) => {
+      const id = setTimeout(done, 60_000 - (Date.now() % 60_000) + 1000)
+      function done() { clearTimeout(id); signal?.removeEventListener("abort", done); res() }
+      signal?.addEventListener("abort", done, { once: true })
+    })
   }
 }
 
@@ -84,7 +97,10 @@ registerProtocol(METEOFRANCE_SCHEME, async (params, controller) => {
   const { name, dims } = await resolve(layer, key)
   const { bbox, width, height } = partRequest(tile, part, TILE)
   const r = await mfFetch(getMapUrl({ service: layer.service, layer: name, style: layer.style }, bbox, width, height, dims), controller.signal, key)
-  if (!r.ok) throw new Error(`meteofrance ${apiOf(layer.service)}: HTTP ${r.status}`)
+  // A tile that fails (over the quota after the retry) stays empty and
+  // MapLibre asks for it again when the view next needs it; the map's error
+  // handler (TerrainViewer onMapError) toasts the quota once a minute.
+  if (!r.ok) throw Object.assign(new Error(`meteofrance ${apiOf(layer.service)}: HTTP ${r.status}`), { status: r.status, url: params.url })
   const bmp = await createImageBitmap(await r.blob())
   const canvas = new OffscreenCanvas(width, height)
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!
