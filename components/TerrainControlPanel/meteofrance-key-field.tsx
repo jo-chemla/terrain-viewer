@@ -50,8 +50,12 @@ export function MeteoFranceKeyField() {
   return (
     <div className="space-y-2">
       <Label htmlFor="meteo-france-key">Météo-France API key</Label>
-      <div className="flex items-center gap-2 min-w-0">
-        <PasswordInput id="meteo-france-key" value={key} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setKey(e.target.value); setResults(null) }} className="cursor-text flex-1 min-w-0" />
+      {/* The flex child is a wrapper: PasswordInput's own root is a
+          `div.relative` that a class on the input cannot widen. */}
+      <div className="flex w-full items-center gap-2 min-w-0">
+        <div className="flex-1 min-w-0">
+          <PasswordInput id="meteo-france-key" value={key} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setKey(e.target.value); setResults(null) }} className="cursor-text w-full" />
+        </div>
         <Button variant="outline" size="sm" className="cursor-pointer shrink-0" disabled={!key.trim() || testing} onClick={test}>
           {testing ? "Testing…" : "Test"}
         </Button>
