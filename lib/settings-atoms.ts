@@ -156,6 +156,15 @@ export const timelineFollowViewportAtom = atomWithStorage("timelineFollowViewpor
 export const coverageVisibleAtom = atomWithStorage("coverageVisible", true)
 // Coverage footprints as outlines only, twice as bold, no fill.
 export const coverageOutlineOnlyAtom = atomWithStorage("coverageOutlineOnly", false)
+/** Width of the coverage footprints' outlines, px (filled and hollow alike;
+ *  1.5 is the drawing's own default). Every footprint's own width is scaled
+ *  by width / 1.5, so the thin QMS and Allmaps outlines stay thinner than the
+ *  rest; wide outlines let small footprints show from far away. Local. */
+export const COVERAGE_LINE_WIDTH_DEFAULT = 1.5
+export const coverageLineWidthAtom = atomWithStorage("coverageLineWidth", COVERAGE_LINE_WIDTH_DEFAULT)
+/** Leave out the Esri Integrated Mesh footprints whose service the 3DTiled
+ *  aggregate already holds (tagged in3dtiled by its loader). Local. */
+export const coverageHideEsriIn3dtiledAtom = atomWithStorage("coverageHideEsriIn3dtiled", false)
 /** Which groups of the Sources Coverage tree are open (the timeline's
  *  Catalogs picker shows the same tree with the same state); a group not in
  *  here is folded, only the three level-1 sections start open. */

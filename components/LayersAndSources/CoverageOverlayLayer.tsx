@@ -7,7 +7,7 @@ import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection, Geometry, GeoJsonProperties, Position } from "geojson"
 import { useAtomValue, useSetAtom } from "jotai"
 import { coverageOverlaysAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
-import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, coverageVisibleAtom, coverageOutlineOnlyAtom, tickPicksKeepAtom } from "@/lib/settings-atoms"
+import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, coverageHideEsriIn3dtiledAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import { coverageUseRequestAtom, coverageUseKind } from "@/lib/use-coverage-use-request"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog"
@@ -117,6 +117,10 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   const allIds = useAtomValue(coverageOverlaysAtom)
   const coverageVisible = useAtomValue(coverageVisibleAtom)
   const outlineOnly = useAtomValue(coverageOutlineOnlyAtom)
+  // The user's outline width as a factor on every footprint's own width.
+  const lineWidth = useAtomValue(coverageLineWidthAtom)
+  const hideEsriIn3dtiled = useAtomValue(coverageHideEsriIn3dtiledAtom)
+  const widthScale = (Number.isFinite(lineWidth) && lineWidth > 0 ? lineWidth : COVERAGE_LINE_WIDTH_DEFAULT) / COVERAGE_LINE_WIDTH_DEFAULT
   // The master switch hides every overlay, the selection kept.
   const ids = useMemo(() => (coverageVisible ? allIds : []), [allIds, coverageVisible])
   const terrains = useAtomValue(customTerrainSourcesAtom)
@@ -207,10 +211,17 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geoIds, terrains, basemaps])
 
+  // A leaf's features as drawn: the Esri meshes 3DTiled already holds left
+  // out when asked (the map, the hover and the in-view list alike).
+  const shownCollections = useMemo<Record<string, FeatureCollection>>(() => {
+    const esri = collections.esri3d
+    if (!hideEsriIn3dtiled || !esri) return collections
+    return { ...collections, esri3d: { ...esri, features: esri.features.filter((f) => !f.properties?.in3dtiled) } }
+  }, [collections, hideEsriIn3dtiled])
   const data = useMemo<FeatureCollection>(() => ({
     type: "FeatureCollection",
-    features: geoIds.flatMap((id) => collections[id]?.features ?? []),
-  }), [geoIds, collections])
+    features: geoIds.flatMap((id) => shownCollections[id]?.features ?? []),
+  }), [geoIds, shownCollections])
 
   // The whole footprint behind a rendered (tile-cut) feature, for the overlap.
   const geometryByKey = useMemo(() => {
@@ -358,7 +369,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
       const items: CoverageInViewItem[] = []
       const seen = new Set<string>()
       for (const id of geoIds) {
-        for (const f of collections[id]?.features ?? []) {
+        for (const f of shownCollections[id]?.features ?? []) {
           const p: NonNullable<GeoJsonProperties> = f.properties ?? {}
           const stats = overlapStats(f.geometry, bbox, centre)
           if (!stats || stats.cover <= 0) continue
@@ -387,7 +398,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     m.on("sourcedata", onData)
     return () => { m.off("moveend", schedule); m.off("sourcedata", onData); if (timer) clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, publishInView, ids.length, geoIds, collections, showMapterhorn, mhMeta])
+  }, [map, publishInView, ids.length, geoIds, shownCollections, showMapterhorn, mhMeta])
   useEffect(() => () => { if (publishInView) setInView(null) }, [publishInView, setInView])
 
   if (ids.length === 0 && !catalogOn) return null
@@ -402,7 +413,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
           }} />
           <Layer id={MH_LINE_ID} type="line" source-layer={MAPTERHORN_COVERAGE_LAYER} paint={{
             "line-color": OVERLAY_COLORS.mapterhorn,
-            "line-width": outlineOnly ? ["case", isGlo30, 0.8, 2.4] : ["case", isGlo30, 0.4, 1.2],
+            "line-width": ["*", widthScale, outlineOnly ? ["case", isGlo30, 0.8, 2.4] : ["case", isGlo30, 0.4, 1.2]],
             "line-opacity": ["case", isGlo30, 0.4, 0.9],
           }} />
         </Source>
@@ -417,13 +428,13 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
           }} />
           <Layer id={LINE_ID} type="line" paint={{
             "line-color": ["get", "color"],
-            "line-width": outlineOnly ? ["*", 2, ["coalesce", ["get", "lineWidth"], 1.5]] : ["coalesce", ["get", "lineWidth"], 1.5],
+            "line-width": ["*", outlineOnly ? 2 * widthScale : widthScale, ["coalesce", ["get", "lineWidth"], 1.5]],
             "line-opacity": ["coalesce", ["get", "lineOpacity"], 0.9],
           }} />
           {/* The active views' sources' extents, dashed and bolder, over the rest. */}
           {activeExtentIds.length > 0 && (
             <Layer id={`${LINE_ID}-active`} type="line" filter={["in", ["get", "overlay"], ["literal", activeExtentIds]]} paint={{
-              "line-color": ["get", "color"], "line-width": 2.5, "line-dasharray": [2, 1.5], "line-opacity": 0.95,
+              "line-color": ["get", "color"], "line-width": Math.max(2.5, 1.5 * widthScale + 1), "line-dasharray": [2, 1.5], "line-opacity": 0.95,
             }} />
           )}
         </Source>

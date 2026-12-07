@@ -437,7 +437,7 @@ const rect = (b: number[]): Polygon => ({
 
 const cache = new Map<string, Promise<FeatureCollection>>()
 
-/** A coverage file several leaves read (national-lidar),
+/** A coverage file several leaves read (national-lidar, 3dtiled for Esri's),
  *  fetched once per session and filtered per leaf; null when it is missing
  *  (a clone that has not pulled it, or a release without it yet). */
 const sharedFiles = new Map<string, Promise<FeatureCollection | null>>()
@@ -451,6 +451,24 @@ function sharedCoverageFile(name: string): Promise<FeatureCollection | null> {
     sharedFiles.set(name, p)
   }
   return p
+}
+
+/** An I3S service address reduced to what two indexes of it share: no
+ *  scheme, case, trailing slash or /layers/<n>. The 3DTiled index wraps the
+ *  service in its server's /stream?url=, which is unwrapped first. */
+export function i3sServiceKey(url: string | undefined | null): string {
+  let u = String(url ?? "")
+  try { const inner = new URL(u).searchParams.get("url"); if (inner) u = inner } catch { /* not a URL: keep as is */ }
+  return u.toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "").replace(/\/layers\/\d+$/, "")
+}
+
+/** The I3S services the 3DTiled aggregate already holds, as i3sServiceKey()s:
+ *  an Esri Integrated Mesh footprint whose service is in here is drawn twice
+ *  when both overlays are on (683 of 1 730 on 2026-12-07, matched exactly). */
+export function tiled3dServiceKeys(fc: FeatureCollection | null | undefined): Set<string> {
+  const out = new Set<string>()
+  for (const f of fc?.features ?? []) if (f.properties?.tileset) out.add(i3sServiceKey(f.properties.tileset))
+  return out
 }
 
 /** Ground sample distance in metres, for ordering (coverageGsd below is the
@@ -694,13 +712,19 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
   }
   if (kind === "esri3d") {
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}coverage/esri-3d.geojson`, { cache: "no-cache" })
+      const [res, tiled] = await Promise.all([
+        fetch(`${import.meta.env.BASE_URL}coverage/esri-3d.geojson`, { cache: "no-cache" }),
+        sharedCoverageFile("3dtiled"),
+      ])
       if (!res.ok) return empty
       const fc = (await res.json()) as FeatureCollection
+      // in3dtiled: the service is in the 3DTiled aggregate too, for the
+      // "hide Esri meshes already in 3DTiled" switch (coverageHideEsriIn3dtiledAtom).
+      const inTiled = tiled3dServiceKeys(tiled)
       const features: Feature[] = fc.features.map((f) => {
         const p = (f.properties ?? {}) as { name?: string; owner?: string; modified?: string; id?: string; service?: string }
         return { ...f, properties: { ...f.properties,
-          overlay: id, color: OVERLAY_COLORS.esri3d, hollow: true, opacity: 0.4,
+          overlay: id, color: OVERLAY_COLORS.esri3d, hollow: true, opacity: 0.4, in3dtiled: !!p.service && inTiled.has(i3sServiceKey(p.service)),
           label: p.name ?? "Esri Integrated Mesh",
           detail: `photogrammetric mesh (I3S)${p.owner ? ` \u00b7 ${p.owner}` : ""}${p.modified ? ` \u00b7 ${p.modified}` : ""} \u00b7 not renderable here, click to open it in Esri's Scene Viewer`,
           // ?url=<service> opens that ONE service in a scene of its own -
