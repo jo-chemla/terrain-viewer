@@ -111,7 +111,10 @@ const TELL_GRID = {
 const AREAS = [
   {
     key: "normanton", name: "Normanton Down and Stonehenge Down barrow cemeteries (Wiltshire)",
-    source: "custom-uk-ea-lidar-dtm1", bbox: [-1.86, 51.155, -1.80, 51.185], z: 15,
+    // Mapterhorn's England is the EA's 1 m lidar, as static tiles: the EA's
+    // own WCS (custom-uk-ea-lidar-dtm1, --source) rate-limits a grid run
+    // with 429s for over an hour.
+    source: "mapterhorn", bbox: [-1.86, 51.155, -1.80, 51.185], z: 15,
     matchM: 15, dedupM: 10, grid: LIDAR_GRID,
   },
   {

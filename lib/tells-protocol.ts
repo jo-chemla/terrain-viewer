@@ -148,7 +148,7 @@ export interface TellsOptions {
   vetoResolution: "fine" | "coarse"
 }
 
-export const TELLS_DOG_DEFAULTS = { minDiameterM: 10, maxDiameterM: 60, thresholdM: 0.3, edgeRatio: 6 } as const
+export const TELLS_DOG_DEFAULTS = { minDiameterM: 10, maxDiameterM: 60, thresholdM: 0.5, edgeRatio: 6 } as const
 
 const TELLS_DEFAULTS: TellsOptions = {
   polarity: "mounds",

@@ -1013,7 +1013,7 @@ export const QUERY_STATE_PARSERS = {
     tellDogMinDiameter: parseAsFloat.withDefault(10),
     tellDogMaxDiameter: parseAsFloat.withDefault(60),
     // Least relief (m) a DoG candidate stands above, or a pit sinks below, its surroundings.
-    tellDogThreshold: parseAsFloat.withDefault(0.3),
+    tellDogThreshold: parseAsFloat.withDefault(0.5),
     // Largest ratio of the DoG response's two curvatures (SIFT's edge test): lower drops banks and ridges.
     tellDogEdgeRatio: parseAsFloat.withDefault(6),
     // "dog" circles are drawn at this many times the detected diameter: 1,
