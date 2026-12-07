@@ -62,7 +62,7 @@ out elsewhere.
 | `bing-maps-3d` | Bing Maps 3D | web app |
 | `shademap` | ShadeMap (sun and shadows) | web app |
 | `openstreetmap` | OpenStreetMap | web app |
-| `heritage-map` | Heritage Map (Iconem and HeritageWatch's heritage map tool, `?lat=&lng=&z=` plus `open=search,sources,state,style,download,advanced&color=source&invBeta=true`) | web app |
+| `heritage-map` | Heritage Map (Iconem and HeritageWatch's heritage map tool, `?lat=&lng=&z=` plus `open=search,sources,state,style,map,filters&color=source&invBeta=true&basemap=satellite&named=true`) | web app |
 | `bbbike-mapcompare` | BBBike MapCompare | web app |
 | `lidarlens` | LiDAR Lens (Britain and Ireland) | web app |
 | `maxar` | Maxar (pro.maxar.com) | plugin |
