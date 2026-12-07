@@ -205,19 +205,27 @@ def view_vector(dem, extent3857, width_px, mode, opts):
     raise ValueError(f"{mode} has no vector form here")
 
 
-TELLS_MAXZOOM = 15  # tile-server/direct.mjs: the mound tiles are made up to z15, overzoomed past it
+def tells_maxzoom(source_maxzoom):
+    """lib/tells-protocol.ts tellsSourceMaxzoom: the mound tiles are made up
+    to the source's own maxzoom, never below 15 nor above 18, and overzoomed
+    past it (z15 whatever the source until 0.12.18)."""
+    try:
+        z = int(round(source_maxzoom))
+    except (TypeError, ValueError):
+        z = 15
+    return max(15, min(18, z))
 
 
 def view_mounds(dem, extent3857, width_px, opts, max_tiles=MAX_TILES):
     """The mound candidates over a view (live/mounds.py): the source's tiles
-    at the map's zoom (the vector tiles the map loads, capped at z15, as the
-    tile service's), each detected on its own, as points in EPSG:3857 with
+    at the map's zoom (the vector tiles the map loads, capped at
+    tells_maxzoom(source maxzoom), as the tile service's), each detected on its own, as points in EPSG:3857 with
     the protocol's measures. ([(wkb, [a, blobness, plan, detHessian, pit,
     scaleM])], z)."""
     from osgeo import ogr
     from . import mounds
     from .layers import tile_zoom
-    z = max(0, min(TELLS_MAXZOOM, tile_zoom(extent3857, width_px, 22) - 1))
+    z = max(0, min(tells_maxzoom(dem.spec.get("maxzoom")), tile_zoom(extent3857, width_px, 22) - 1))
     while True:
         n = 1 << z
         size = 2 * WORLD / n

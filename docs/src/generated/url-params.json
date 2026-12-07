@@ -4672,6 +4672,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "profileSlopeScheme",
+      "default": "\"default\"",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "titilerEndpoint",
       "default": "\"https://titiler.xyz\"",
       "note": ""

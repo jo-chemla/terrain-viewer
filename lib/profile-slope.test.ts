@@ -61,3 +61,24 @@ test("the map line's gradient: the chart's bands per segment, as a sharp step ov
   // Gaps carry no segment; fewer than two valid samples, no gradient.
   assert.equal(slopeLineGradient([{ lng: 0, lat: 0, distanceM: 0, elevation: 1 }, { lng: 0, lat: 0, distanceM: 10, elevation: null }]), null)
 })
+
+test("slope schemes: avalanche bounds are degrees, an unknown id is the default", async () => {
+  const { SLOPE_SCHEMES, slopeScheme, formatGrade } = await import("./profile-slope")
+  assert.equal(slopeScheme("nope").id, "default")
+  assert.equal(slopeScheme(undefined).classes, SLOPE_CLASSES)
+  const av = slopeScheme("avalanche")
+  // 30° is a 57.7 % grade: 29° is in the 25–30 band, 31° in 30–35.
+  const pct = (deg: number) => Math.tan((deg * Math.PI) / 180) * 100
+  assert.equal(av.classes[slopeClassIndex(pct(29), av.classes)].label, "25–30")
+  assert.equal(av.classes[slopeClassIndex(-pct(31), av.classes)].label, "30–35")
+  assert.equal(av.classes[slopeClassIndex(pct(50), av.classes)].label, "> 45")
+  assert.equal(formatGrade(100, "°"), "+45.0°")
+  assert.equal(formatGrade(-8, "%"), "-8.0 %")
+  const road = slopeScheme("road")
+  assert.equal(road.classes[slopeClassIndex(7, road.classes)].label, "6–9")
+  for (const s of SLOPE_SCHEMES) for (let i = 1; i < s.classes.length; i++) assert.ok(s.classes[i].min > s.classes[i - 1].min, s.id)
+  // The map line uses the scheme's colors.
+  const pts = line(100, 10, (d) => 100 + d * 0.07)
+  const g = slopeLineGradient(pts, road.classes) as unknown[]
+  assert.equal(g[2], road.classes[2].color)
+})

@@ -17,7 +17,7 @@ import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
-import { customTerrainSourcesAtom, elevationPickerPointsAtom, elevationPickerActiveAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom, profileDockedAtom, profileChartAtom, profileHoverIndexAtom, profileColorBySlopeAtom } from "@/lib/settings-atoms"
+import { customTerrainSourcesAtom, elevationPickerPointsAtom, elevationPickerActiveAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom, profileDockedAtom, profileChartAtom, profileHoverIndexAtom, profileColorBySlopeAtom, profileSlopeSchemeAtom } from "@/lib/settings-atoms"
 import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
 import { activeDrawModeAtom } from "./TerraDrawSystem"
 import { getClientExportSource, type ClientExportSource } from "@/lib/client-export"
@@ -32,7 +32,7 @@ import { fetchRoute, resamplePath, type RoutingEngine, type RoutingProfile } fro
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tip } from "@/components/ui/tooltip"
 import { styleOf } from "@/lib/maplibre-internals"
-import { slopeLineGradient } from "@/lib/profile-slope"
+import { SLOPE_SCHEMES, slopeLineGradient, slopeScheme } from "@/lib/profile-slope"
 
 const PROFILE_SAMPLES = 160
 
@@ -134,6 +134,9 @@ export const ElevationPickerSection: React.FC<{
   const [showLineOfSight, setShowLineOfSight] = useState(false)
   // Lines and area in slope bands (lib/profile-slope.ts), kept across visits.
   const [colorBySlope, setColorBySlope] = useAtom(profileColorBySlopeAtom)
+  // Which bands (default, hiking, road, avalanche), chart and map line alike.
+  const [slopeSchemeId, setSlopeSchemeId] = useAtom(profileSlopeSchemeAtom)
+  const activeSlopeScheme = slopeScheme(slopeSchemeId)
   // Draw the sampled line on the map itself (draped over the terrain), a
   // blue→red gradient matching the two endpoint markers, so it's clear on the
   // map where the profile runs.
@@ -585,7 +588,7 @@ export const ElevationPickerSection: React.FC<{
     let gradient: maplibregl.ExpressionSpecification | undefined
     // Color by slope (the profile's switch): the chart's bands and colors per
     // segment instead of the elevation ramp (lib/profile-slope.ts).
-    if (colorBySlope) gradient = (slopeLineGradient(samples) ?? undefined) as maplibregl.ExpressionSpecification | undefined
+    if (colorBySlope) gradient = (slopeLineGradient(samples, activeSlopeScheme.classes) ?? undefined) as maplibregl.ExpressionSpecification | undefined
     if (!gradient && elevs.length >= 2) {
       const minE = Math.min(...elevs)
       const span = Math.max(...elevs) - minE || 1
@@ -650,7 +653,7 @@ export const ElevationPickerSection: React.FC<{
       disposed = true
       cleanups.forEach((fn) => fn())
     }
-  }, [isActive, showLineOnMap, profilePoints, maps, colorBySlope])
+  }, [isActive, showLineOnMap, profilePoints, maps, colorBySlope, activeSlopeScheme])
 
   const handleToggle = useCallback((checked: boolean) => {
     setIsActive(checked)
@@ -837,9 +840,21 @@ export const ElevationPickerSection: React.FC<{
                   {profileDocked
                     ? <p className="text-xs text-muted-foreground">The profile is docked under the map.</p>
                     : <ElevationProfileChart points={profilePoints} poleHeightM={poleHeight} showLineOfSight={showLineOfSight} colorBySlope={colorBySlope} onHover={setHoverIndex} {...chartMain} series={chartSeries} />}
-                  <div className="flex items-center justify-between gap-2">
-                    <Tip content="Color each profile by its grade, up or down, in bands of 5 %, read over a window set by the sample spacing and the DEM's resolution"><Label htmlFor="color-by-slope" className="text-sm font-medium cursor-pointer">Color by slope</Label></Tip>
-                    <Switch id="color-by-slope" checked={colorBySlope} onCheckedChange={setColorBySlope} className="cursor-pointer" />
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <Tip content="Color each profile by its grade, up or down, in the bands of the scheme picked next to it, read over a window set by the sample spacing and the DEM's resolution"><Label htmlFor="color-by-slope" className="text-sm font-medium cursor-pointer shrink-0">Color by slope</Label></Tip>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Select
+                        value={activeSlopeScheme.id}
+                        onValueChange={(v) => setSlopeSchemeId(String(v))}
+                        items={Object.fromEntries(SLOPE_SCHEMES.map((s) => [s.id, s.name]))}
+                      >
+                        <Tip content={activeSlopeScheme.basis}><SelectTrigger className="h-7 flex-1 min-w-0 max-w-[170px] text-xs cursor-pointer" aria-label="Slope classes"><SelectValue /></SelectTrigger></Tip>
+                        <SelectContent>
+                          {SLOPE_SCHEMES.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                      <Switch id="color-by-slope" checked={colorBySlope} onCheckedChange={setColorBySlope} className="cursor-pointer shrink-0" />
+                    </div>
                   </div>
                   {colorBySlope && !profileDocked && <SlopeLegend className="flex-wrap whitespace-normal" />}
                   <div className="flex items-center justify-between gap-2">

@@ -564,7 +564,12 @@ export function SampleSourcesModal<T extends SampleLike>({
     [stacTarget, q, savedCatalogs],
   )
 
-  const matchCount = useMemo(() => Object.values(grouped).reduce((n, secs) => n + Object.values(secs).reduce((m, rows) => m + rows.length, 0), 0), [grouped])
+  // Rows in the tiers plus rows in the thematic groups: most basemaps sit in
+  // a group (relief, snow, old maps...), and counting the tiers alone showed
+  // "0" on the Basemap tab while the search listed rows. The same total as
+  // libraryMatchCount, which the other tab shows.
+  const matchCount = useMemo(() => Object.values(grouped).reduce((n, secs) => n + Object.values(secs).reduce((m, rows) => m + rows.length, 0), 0)
+    + [...groups.values()].reduce((n, rows) => n + rows.length, 0), [grouped, groups])
   const otherCount = useMemo(() => (showTabs && terrainTabAvailable && q ? libraryMatchCount(otherKind, q) : 0), [showTabs, terrainTabAvailable, q, otherKind])
   const vectorCount = useMemo(() => (showTabs && q ? vectorLibraryMatchCount(q) : 0), [showTabs, q])
 

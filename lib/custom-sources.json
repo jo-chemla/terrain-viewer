@@ -593,6 +593,61 @@
             "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1"
         },
         {
+            "id": "custom-global-gem15-v1-dtm",
+            "name": "Global - Google GEM-15 DTM 15m bare earth, v1 (2025) - COG cells",
+            "url": "gem15://v1/dtm",
+            "type": "vrt",
+            "loadWithSamples": false,
+            "minzoom": 7,
+            "maxzoom": 13,
+            "resolutionM": 15,
+            "bounds": [
+                -180,
+                -61,
+                180,
+                84
+            ],
+            "description": "The first release of Google Research's GEM-15 bare-earth model (v1, stamped 2025 in Earth Engine, the bucket's gem-15/ folder), pinned so it stays readable after newer releases: the same 15 m stereo-satellite source and cell layout as the latest GEM-15 DTM, before the v1.1 machine-learning refinement. Keep it to compare against the latest release (difference the two for what v1.1 changed) or to reproduce earlier work. v1 shows striping under dense forest and residual building footprints that v1.1 removes; Google's benchmark against airborne lidar puts the v1 DTM at 4.82 m RMSE (1.59 m for v1.1). Heights orthometric (EGM2008). Usable z7-13.",
+            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1"
+        },
+        {
+            "id": "custom-global-gem15-v1-dsm",
+            "name": "Global - Google GEM-15 DSM 15m surface, v1 (2025) - COG cells",
+            "url": "gem15://v1/dsm",
+            "type": "vrt",
+            "loadWithSamples": false,
+            "minzoom": 7,
+            "maxzoom": 13,
+            "resolutionM": 15,
+            "bounds": [
+                -180,
+                -61,
+                180,
+                84
+            ],
+            "description": "The first release of Google Research's GEM-15 surface model (v1, stamped 2025 in Earth Engine, the bucket's gem-15/ folder), pinned so it stays readable after newer releases: the mean of the native 0.5 m stereo surface within each 15 m cell, canopy and roofs included, before v1.1's destriping. Five bands pixel-interleaved like the latest DSM (only band 1 is read), so a cold browser read is slow; switch it to titiler for about 1 s a tile. Usable z7-13.",
+            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1"
+        },
+        {
+            "id": "custom-global-gem15-v1-dsm-minus-dtm",
+            "name": "Global - Google GEM-15 nDSM 15m, v1 (2025): DSM minus DTM (canopy and building height) - derived",
+            "url": "diff://custom-global-gem15-v1-dsm-custom-global-gem15-v1-dtm",
+            "type": "dem-diff",
+            "diffMinuendId": "custom-global-gem15-v1-dsm",
+            "diffSubtrahendId": "custom-global-gem15-v1-dtm",
+            "diffOffsetM": 0,
+            "loadWithSamples": false,
+            "resolutionM": 15,
+            "bounds": [
+                -180,
+                -61,
+                180,
+                84
+            ],
+            "description": "GEM-15 v1's surface minus its own v1 bare-earth model: the first release's 15 m height above ground, trees and buildings positive, open ground near zero. Compare it with the latest nDSM to see how far v1.1's refined bare earth moved canopy heights. Same datum on both sides: offset 0. Usable z7-13.",
+            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1"
+        },
+        {
             "id": "custom-global-cop30",
             "name": "Global - Copernicus GLO-30 DSM 30m (COP30) - VRT",
             "url": "https://opentopography.s3.sdsc.edu/raster/COP30/COP30_hh.vrt",
@@ -2808,6 +2863,52 @@
             "infoUrl": "https://lpdaac.usgs.gov/products/mcd12q1v061/",
             "citation": "Friedl, M., & Sulla-Menashe, D. (2022). MODIS/Terra+Aqua Land Cover Type Yearly L3 Global 500m SIN Grid V061. NASA Land Processes Distributed Active Archive Center. https://doi.org/10.5067/MODIS/MCD12Q1.061",
             "doi": "10.5067/MODIS/MCD12Q1.061"
+        },
+        {
+            "id": "nasa-gibs-gedi-l3-canopy-height-rh100",
+            "name": "Global - GEDI canopy height, 1 km mean of the lidar shots (L3 RH100, 2019-2023, NASA GIBS)",
+            "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GEDI_ISS_L3_Canopy_Height_Mean_RH100_201904-202303/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png",
+            "type": "tms",
+            "role": "overlay",
+            "maxzoom": 7,
+            "loadWithSamples": false,
+            "bounds": [
+                -180,
+                -52,
+                180,
+                52
+            ],
+            "description": "Canopy height from NASA's GEDI spaceborne lidar on the ISS: the mean RH100 (height of the first return above the ground) of every quality shot that fell in each 1 km cell from April 2019 to March 2023, GEDI's L3 gridded product, colored by NASA GIBS (about 0 to 40 m, green to dark). 51.6 S to 51.6 N only (the ISS orbit), with the orbit tracks still visible as gaps where few shots fell. It is the shots averaged, not the shots themselves: the individual 25 m footprints (L2A, rh98 and the other relative heights) are only distributed as HDF5 granules behind an Earthdata login or in Earth Engine, with no public vector tiles; see the Terrain sources docs for what a footprint overlay would need. Standard WMTS-as-XYZ tiles, CORS-open, no key; 1 km grid, so zoom 7 at most.",
+            "keywords": "gedi lidar canopy height tree height forest rh100 rh98 vegetation height l3 nasa iss biomass",
+            "infoUrl": "https://daac.ornl.gov/cgi-bin/dsviewer.pl?ds_id=2525",
+            "citation": "Dubayah, R.O., S.B. Luthcke, T.J. Sabaka, J.B. Nicholas, S. Preaux, and M.A. Hofton. GEDI L3 Gridded Land Surface Metrics, Version 3. ORNL DAAC, Oak Ridge, Tennessee, USA. https://doi.org/10.3334/ORNLDAAC/2525",
+            "doi": "10.3334/ORNLDAAC/2525",
+            "attribution": "NASA GEDI, ORNL DAAC, NASA GIBS",
+            "licenseName": "NASA open data (no restrictions)",
+            "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
+        },
+        {
+            "id": "nasa-gibs-gedi-l4b-biomass",
+            "name": "Global - GEDI aboveground biomass density, 1 km (L4B, 2019-2023, NASA GIBS)",
+            "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GEDI_ISS_L4B_Aboveground_Biomass_Density_Mean_201904-202303/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png",
+            "type": "tms",
+            "role": "overlay",
+            "maxzoom": 7,
+            "loadWithSamples": false,
+            "bounds": [
+                -180,
+                -52,
+                180,
+                52
+            ],
+            "description": "Mean aboveground biomass density (Mg/ha) per 1 km cell from GEDI's footprint biomass estimates (L4A, which models biomass from the shots' relative heights) gridded over April 2019 to March 2023: GEDI's L4B product, colored by NASA GIBS. Same coverage as the GEDI canopy height overlay (51.6 S to 51.6 N, orbit gaps). CORS-open, no key; zoom 7 at most.",
+            "keywords": "gedi lidar biomass aboveground carbon forest agb l4b nasa iss",
+            "infoUrl": "https://daac.ornl.gov/cgi-bin/dsviewer.pl?ds_id=2299",
+            "citation": "Dubayah, R.O., J. Armston, S.P. Healey, Z. Yang, P.L. Patterson, S. Saarela, G. Stahl, L. Duncanson, J.R. Kellner, J. Bruening, A. Pascual, et al. 2023. GEDI L4B Gridded Aboveground Biomass Density, Version 2.1. ORNL DAAC, Oak Ridge, Tennessee, USA. https://doi.org/10.3334/ORNLDAAC/2299",
+            "doi": "10.3334/ORNLDAAC/2299",
+            "attribution": "NASA GEDI, ORNL DAAC, NASA GIBS",
+            "licenseName": "NASA open data (no restrictions)",
+            "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
         },
         {
             "id": "eea-corine-land-cover-2018",
