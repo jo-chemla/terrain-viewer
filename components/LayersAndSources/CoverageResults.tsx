@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tip } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { COVERAGE_SORTS, NO_COVERAGE_FILTER, OVERLAP_STEPS, coverageGroups, filterCoverage, hasPicture, isCoverageFiltered, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
+import { useAtom } from "jotai"
+import { COVERAGE_SORTS, NO_COVERAGE_FILTER, NO_COVERAGE_OVERLAP, OVERLAP_STEPS, coverageOverlapFilterAtom, effectiveCoverageFilter, coverageGroups, filterCoverage, hasPicture, isCoverageFiltered, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
 import type { useCoverageResultsLayout } from "./use-coverage-results-layout"
 import { ImagePreviewDialog, ThumbPreview } from "./ThumbPreview"
 
@@ -35,14 +36,19 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
   onCountChange?: (shown: number) => void
 }) {
   const { view, setView, sort, setSort, large } = layout
-  const [filter, setFilter] = useState<CoverageFilter>(NO_COVERAGE_FILTER)
+  // The words, source and switches: this click's. The overlap minimums: the
+  // session's (coverageOverlapFilterAtom, "In view ≥ 5 %" at first).
+  const [localFilter, setLocalFilter] = useState<CoverageFilter>(NO_COVERAGE_FILTER)
+  const [overlap, setOverlap] = useAtom(coverageOverlapFilterAtom)
+  const hasStats = useMemo(() => hits.some((h) => h.stats), [hits])
+  const filter = useMemo(() => effectiveCoverageFilter(localFilter, overlap, hasStats), [localFilter, overlap, hasStats])
   const [limit, setLimit] = useState(PAGE)
   // The hit shown, not its index: the list may gain pictures under it.
   const [previewHit, setPreviewHit] = useState<CoverageHit | null>(null)
-  // A new click is a new list: filters and paging start over, the order and
-  // the view kept.
+  // A new click is a new list: filters and paging start over, the overlap
+  // minimums, the order and the view kept.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { setFilter(NO_COVERAGE_FILTER); setLimit(PAGE); setPreviewHit(null) }, [listKey ?? hits])
+  useEffect(() => { setLocalFilter(NO_COVERAGE_FILTER); setLimit(PAGE); setPreviewHit(null) }, [listKey ?? hits])
   const groups = useMemo(() => coverageGroups(hits), [hits])
   const counts = useMemo(() => ({
     dated: hits.filter((h) => h.dateMs != null).length,
@@ -56,9 +62,13 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
   const previewAt = previewHit ? pictures.indexOf(previewHit) : null
   const openerRef = useRef<HTMLElement | null>(null)
   const openPreview = (h: CoverageHit, opener: HTMLElement) => { if (pictures.includes(h)) { openerRef.current = opener; setPreviewHit(h) } }
-  const set = (patch: Partial<CoverageFilter>) => { setFilter((f) => ({ ...f, ...patch })); setLimit(PAGE) }
+  const set = (patch: Partial<CoverageFilter>) => {
+    const { minCover, minInView, ...rest } = patch
+    if (minCover !== undefined || minInView !== undefined) setOverlap((o) => ({ ...o, ...(minCover !== undefined && { minCover }), ...(minInView !== undefined && { minInView }) }))
+    if (Object.keys(rest).length) setLocalFilter((f) => ({ ...f, ...rest }))
+    setLimit(PAGE)
+  }
   const filtered = isCoverageFiltered(filter)
-  const hasStats = useMemo(() => hits.some((h) => h.stats), [hits])
   const sortItems = useMemo(() => {
     // Orders the list cannot tell apart are left out (no dates, no stats).
     return Object.fromEntries(Object.entries(COVERAGE_SORTS).filter(([k]) =>
@@ -129,7 +139,7 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
         {hasStats && overlapSelect("minCover", "Covers view", "Only the items covering at least this share of the view")}
         {hasStats && overlapSelect("minInView", "In view", "Only the items with at least this share of their footprint in the view: drops country-wide maps when zoomed on a city")}
         {filtered && (
-          <button type="button" onClick={() => { setFilter(NO_COVERAGE_FILTER); setLimit(PAGE) }} className="cursor-pointer text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Clear filters</button>
+          <button type="button" onClick={() => { setLocalFilter(NO_COVERAGE_FILTER); setOverlap(NO_COVERAGE_OVERLAP); setLimit(PAGE) }} className="cursor-pointer text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Clear filters</button>
         )}
         <div className="ml-auto inline-flex h-7 shrink-0 overflow-hidden rounded-md border" role="radiogroup" aria-label="Layout">
           {([["list", List, "List: rows, a small thumbnail beside each name"], ["grid", LayoutGrid, "Grid: thumbnail cards"]] as const).map(([v, Icon, tip]) => (

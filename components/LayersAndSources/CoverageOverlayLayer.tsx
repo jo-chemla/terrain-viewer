@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils"
 import { catalogFootprintsAtom } from "@/lib/timeline-catalogs"
 import { CATALOG_FOOTPRINTS_FILL_ID } from "./CatalogFootprintsLayer"
 import { eliThumbsAt } from "@/lib/eli-thumb"
+import { footprintDots } from "@/lib/coverage-dots"
 
 const SOURCE_ID = "coverage-overlays"
 /** Coordinates at any depth (a ring, a polygon, a multipolygon). */
@@ -29,6 +30,9 @@ type NestedPositions = Position | NestedPositions[]
 
 const FILL_ID = "coverage-overlays-fill"
 const LINE_ID = "coverage-overlays-line"
+// The footprints too small to draw at this zoom, as dots (lib/coverage-dots.ts).
+const DOT_SOURCE_ID = "coverage-overlays-dots"
+const DOT_ID = "coverage-overlays-dot"
 const MH_SOURCE_ID = "mapterhorn-coverage"
 const MH_FILL_ID = "mapterhorn-coverage-fill"
 const MH_LINE_ID = "mapterhorn-coverage-line"
@@ -223,6 +227,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     features: geoIds.flatMap((id) => shownCollections[id]?.features ?? []),
   }), [geoIds, shownCollections])
 
+  const dots = useMemo(() => footprintDots(data), [data])
+
   // The whole footprint behind a rendered (tile-cut) feature, for the overlap.
   const geometryByKey = useMemo(() => {
     const index = new Map<string, Geometry>()
@@ -259,7 +265,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     const m = map?.getMap()
     if (!m || (ids.length === 0 && !catalogOn)) return
     const hitsAt = (e: MapLayerMouseEvent, withStats = false): Hit[] => {
-      const layers = [FILL_ID, MH_FILL_ID, CATALOG_FOOTPRINTS_FILL_ID].filter((l) => m.getLayer(l))
+      const layers = [FILL_ID, DOT_ID, MH_FILL_ID, CATALOG_FOOTPRINTS_FILL_ID].filter((l) => m.getLayer(l))
       if (!layers.length) return []
       const seen = new Set<string>()
       const out: Hit[] = []
@@ -437,6 +443,18 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
               "line-color": ["get", "color"], "line-width": Math.max(2.5, 1.5 * widthScale + 1), "line-dasharray": [2, 1.5], "line-opacity": 0.95,
             }} />
           )}
+        </Source>
+      )}
+      {geoIds.length > 0 && (
+        // A dot while the part spans under DOT_MIN_PX: geojson-vt leaves no
+        // fill or outline for a sub-pixel ring. Its own source, so the
+        // overlap stats keep reading the polygons.
+        <Source id={DOT_SOURCE_ID} type="geojson" data={dots}>
+          <Layer id={DOT_ID} type="circle" filter={["<", ["zoom"], ["get", "dotMaxZoom"]]} paint={{
+            "circle-color": ["get", "color"],
+            "circle-radius": Math.max(1.5, widthScale * 1.5),
+            "circle-opacity": ["coalesce", ["get", "lineOpacity"], 0.9],
+          }} />
         </Source>
       )}
       {hover && (() => {

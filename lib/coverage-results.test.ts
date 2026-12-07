@@ -1,7 +1,8 @@
 // node scripts/test-lib.mjs lib/coverage-results.test.ts
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { filterCoverage, isCoverageFiltered, sortCoverage, coverageGroups, hitDate, yearInText, coverageResultsKind, coverageResultsDefaults, coverageMostlyPictured, hasPicture, brokenThumbs, NO_COVERAGE_FILTER, type CoverageHit } from "./coverage-results"
+import { filterCoverage, isCoverageFiltered, sortCoverage, coverageGroups, hitDate, yearInText, coverageResultsKind, coverageResultsDefaults, coverageMostlyPictured, hasPicture, brokenThumbs, NO_COVERAGE_FILTER, NO_COVERAGE_OVERLAP, COVERAGE_OVERLAP_DEFAULT, coverageOverlapFilterAtom, effectiveCoverageFilter, type CoverageHit } from "./coverage-results"
+import { createStore } from "jotai"
 import { mapWarperPreview, mapWarperViewQuery, mapWarperItems, type UndatedCatalogItem } from "./timeline-catalogs"
 
 const stats = (iou: number, cover: number, inView: number) => ({ iou, cover, inView, atCentre: true })
@@ -50,6 +51,22 @@ test("overlap filters: least share of the view covered, least share of the footp
   assert.equal(filterCoverage([bare], { ...NO_COVERAGE_FILTER, minInView: 0.01 }).length, 0)
   assert.equal(isCoverageFiltered(NO_COVERAGE_FILTER), false)
   assert.equal(isCoverageFiltered({ ...NO_COVERAGE_FILTER, minCover: 0.1 }), true)
+})
+
+test("overlap defaults: In view >= 5 % for the session, off without stats", () => {
+  assert.deepEqual(COVERAGE_OVERLAP_DEFAULT, { minCover: 0, minInView: 0.05 })
+  // the session atom starts there, holds a pick, and a fresh store (a reload) starts over
+  const store = createStore()
+  assert.deepEqual(store.get(coverageOverlapFilterAtom), COVERAGE_OVERLAP_DEFAULT)
+  store.set(coverageOverlapFilterAtom, { minCover: 0.25, minInView: 0 })
+  assert.deepEqual(store.get(coverageOverlapFilterAtom), { minCover: 0.25, minInView: 0 })
+  assert.deepEqual(createStore().get(coverageOverlapFilterAtom), COVERAGE_OVERLAP_DEFAULT)
+  // the list's own fields plus the session's minimums; none when no hit has stats
+  const local = { ...NO_COVERAGE_FILTER, text: "paris" }
+  assert.deepEqual(effectiveCoverageFilter(local, COVERAGE_OVERLAP_DEFAULT, true), { ...local, minInView: 0.05 })
+  assert.deepEqual(effectiveCoverageFilter(local, COVERAGE_OVERLAP_DEFAULT, false), { ...local, ...NO_COVERAGE_OVERLAP })
+  // the default drops the country- and continent-wide maps of the city click
+  assert.deepEqual(filterCoverage(hits, effectiveCoverageFilter(NO_COVERAGE_FILTER, COVERAGE_OVERLAP_DEFAULT, true)).map((h) => h.label), ["Plan de Paris", "Paris 1900"])
 })
 
 test("dates: catalog ms, a year property, a year in the label (approximate), none", () => {
