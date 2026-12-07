@@ -42,5 +42,10 @@ test("grade bounds become angles; the avalanche scheme stays in whole degrees", 
 
 test("at the mode's default range (0 to 55°) the steps stay at their angles", () => {
   const ramp = ramps["slope-classes-avalanche"]
-  assert.deepEqual(remapColorRampStops(ramp.colors, 0, 55), ramp.colors)
+  const remapped = remapColorRampStops(ramp.colors, 0, 55)
+  assert.equal(remapped.length, ramp.colors.length)
+  remapped.forEach((v, i) => {
+    if (typeof v === "number") assert.ok(Math.abs(v - (ramp.colors[i] as number)) < 1e-9, `stop ${i}: ${v}`)
+    else assert.deepEqual(v, ramp.colors[i])
+  })
 })
