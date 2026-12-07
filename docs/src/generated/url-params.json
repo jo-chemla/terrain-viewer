@@ -5031,6 +5031,12 @@
       "note": "Bookmarks gallery modal: whether the read-only Featured/preset strip (see lib/preset-bookmarks.ts) shows as its own section at the top of the gallery, alongside the visitor's own saved bookmarks."
     },
     {
+      "file": "lib/settings-atoms.ts",
+      "key": "historicalTimelineSync",
+      "default": "true",
+      "note": "The historical timeline's \"sync\" toggle: one shared source-pill list for every view (on) or one per view (off, dual mode)."
+    },
+    {
       "file": "lib/layout-constants.ts",
       "key": "splitRatio",
       "default": "0.5",

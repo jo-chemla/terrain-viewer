@@ -1,3 +1,27 @@
+# Changelog — Amazon Earthworks, Fit Video
+
+<!-- released: 2026-12-08T22:00 -->
+
+#### TL;DR
+
+- **[Amazon earthworks](/docs/features/vector-overlays)**: 2,081 known Amazonian sites (Walker et al. 2023) as a vector overlay.
+- **[Brazil lidar coverage](/docs/features/coverage-overlays)**: where NASA flew 1 m lidar over the Amazon, 2008-2018.
+- **[Video on the timeline](/docs/features/tools#timelapse)**: a saved video's dates as a bracket on the timeline, a pill on the current frame, drag to seek.
+- **[Fit video](/docs/features/tools#timelapse)**: move the map to a saved video's footprint.
+
+#### Details
+
+##### QGIS Plugins
+
+- **Terrain Viewer 0.12.19**: the Amazon earthworks overlay in the Vector library.
+
+##### App, docs
+
+- Sources Coverage: every small footprint stays visible zoomed out (a dot under 4 px); outline width up to 5 px; 3DTiled footprints follow the data, one outline per patch, FLAI kept (3,072, no circles).
+- Coverage gallery: In view ≥ 5 % by default; the overlap filters stay for the session.
+- Esri Wayback off: no requests and no spinner.
+- Mound detector: Known mounds and Amazon earthworks as reference layers.
+
 # Changelog — Video Playback, Coverage Filters, Large Geoglyphs
 
 <!-- released: 2026-12-08T18:00 -->
