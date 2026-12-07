@@ -6,6 +6,9 @@
 
 export type LngLat = [number, number]
 
+/** One timeline date a timelapse shows: its epoch ms and the tick label. */
+export interface VideoDate { ms: number; label: string }
+
 export interface VideoRecord {
   id: string
   name: string
@@ -19,6 +22,10 @@ export interface VideoRecord {
   /** Top left, top right, bottom right, bottom left (MapLibre's video source
    *  order). Null when the camera moved, tilted or turned. */
   corners: [LngLat, LngLat, LngLat, LngLat] | null
+  /** The timeline dates the video steps through, in order; the export
+   *  spreads them evenly over the duration. Absent on older records and on
+   *  animations with no timeline steps. */
+  dates?: VideoDate[]
   blob: Blob
 }
 

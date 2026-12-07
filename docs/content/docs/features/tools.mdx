@@ -117,3 +117,7 @@ Numeric settings keep interpolating alongside the dates, so a timelapse can also
 #### Saved videos
 
 Every export is downloaded and also kept in the browser (IndexedDB, on this device only), listed under **Saved videos** with its name (the first and last dates), date, duration and size. Each row can be downloaded again or deleted. A still, top-down, north-up render also has **Place on map**: the video is put back on the map as a looping video layer on the four corners of the area it was rendered from, draped on the terrain like any raster, in every view. Click again to take it off. Renders where the camera moved, tilted or turned have no Place on map.
+
+Each row has a play/pause button and a scrubber showing the current time and the duration. While the video is on the map they control it there, in every view at once; otherwise the first play opens a small preview in the row. The placed video keeps playing on the terrain without the camera moving.
+
+While a placed video is on the map, the timeline shows its date span as a thin bracket over the axis, from its first date to its last, with a pill on the date the video is showing now (the dates share the video's duration evenly, as in the export). Press or drag along the bracket to seek the video to the date under the pointer, or focus it and use the arrow keys to step a date at a time. Videos saved before this was added carry no dates and show no bracket.
