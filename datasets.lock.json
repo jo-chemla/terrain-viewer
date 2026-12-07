@@ -16,6 +16,12 @@
       "rolling": true
     },
     {
+      "name": "brazil-lidar.geojson",
+      "dir": "public/coverage",
+      "size": 95427,
+      "sha256": "947e8f00f0a34e736db99e30867a581369291e6af5e0c6a7a1e047409cdeb6c9"
+    },
+    {
       "name": "esri-3d.geojson",
       "dir": "public/coverage",
       "size": 679999,
@@ -62,6 +68,12 @@
       "size": 861734,
       "sha256": "ca1d919f2eb86395a266011fd40ce269deba9bfda2211745f2186585a784b905",
       "rolling": true
+    },
+    {
+      "name": "amazon-sites-walker2023.geojson",
+      "dir": "public/vector",
+      "size": 463559,
+      "sha256": "38b9c23295688bec032eb20514fcf52d12f1c878654622986cbc425e724f1688"
     },
     {
       "name": "unesco-world-heritage-components-compact.geojson",

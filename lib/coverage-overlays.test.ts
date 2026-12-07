@@ -2,6 +2,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { COVERAGE_ID_ALIASES, TILED3D_KINDS, coverageGroups, i3sServiceKey, parseAsCoverageOverlays, tiled3dServiceKeys } from "./coverage-overlays"
+import { boxRing, pointsBox, surveyOf } from "../scripts/build-brazil-lidar-coverage.mjs"
 
 const groups = coverageGroups({ terrains: [], basemaps: [], eliInView: [] })
 
@@ -67,4 +68,18 @@ test("Esri meshes in 3DTiled: the wrapped /stream?url= service matches the bare 
   assert.ok(keys.has(i3sServiceKey(`${svc.replace("https:", "http:")}/layers/0/`)))
   assert.ok(!keys.has(i3sServiceKey(svc.replace("Levanger", "Trondheim"))))
   assert.equal(tiled3dServiceKeys(null).size, 0)
+})
+
+test("Sustainable Landscapes Brazil: a leaf of 3D and LiDAR coverage; tiles grouped by area and year", () => {
+  const g = groups.find((x) => x.key === "sources3d")!
+  assert.ok(g.leaves.some((l) => l.id === "brazilLidar"))
+  assert.ok(parseAsCoverageOverlays.parse("sources3d")?.includes("brazilLidar"))
+  assert.deepEqual(surveyOf("LiDAR_Forest_Inventory_Brazil.TAP_A04_2008_laz_0.laz"), { site: "TAP", area: "TAP_A04", year: "2008" })
+  assert.deepEqual(surveyOf("LiDAR_Forest_Inventory_Brazil.PRG_A01_2013_P17a_laz_3.laz"), { site: "PRG", area: "PRG_A01", year: "2013" })
+  assert.deepEqual(surveyOf("LiDAR_Forest_Inventory_Brazil.FST_A01a_2014_laz_2.laz"), { site: "FST", area: "FST_A01a", year: "2014" })
+  assert.deepEqual(surveyOf("LiDAR_Forest_Inventory_Brazil.ANTL5780C8971_cleaned.laz", "2011-01-01T00:00:00.000Z"), { site: "ANT", area: "ANTL", year: "2011" })
+  assert.equal(surveyOf("LiDAR_Forest_Inventory_Brazil.cms_brazil_lidar_tile_inventory.csv"), null)
+  assert.deepEqual(boxRing("-3.0176 -54.9676 -3.00313 -54.9527"), [[-54.9676, -3.0176], [-54.9527, -3.0176], [-54.9527, -3.00313], [-54.9676, -3.00313], [-54.9676, -3.0176]])
+  assert.equal(boxRing("-2.42361 -59.8642 -2.42361 -59.8472"), null, "a box with no height")
+  assert.equal(pointsBox(["-3 -54 -2 -54 -2 -53 -3 -53"]), "-3 -54 -2 -53")
 })

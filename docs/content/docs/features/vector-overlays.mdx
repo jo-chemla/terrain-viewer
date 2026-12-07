@@ -1,7 +1,7 @@
 ---
 title: Building Footprints and Vector Overlays
 sidebarTitle: Vector Overlays
-description: "Open building footprints (Overture, VIDA, OpenStreetMap), heritage sites and monuments (Heritage Watch AI's OpenStreetMap and Wikidata exports, UNESCO), land use and land cover (Overture, IGN OCS GE), LoD2 buildings with their roofs (3DBAG, Urbs, CityJSON) and your own PMTiles, TileJSON, style, GeoJSON, KML, GPX or CityJSON over any terrain or basemap, flat or in 3D, per view in a split. Click a feature for its card."
+description: "Open building footprints (Overture, VIDA, OpenStreetMap), heritage sites and monuments (Heritage Watch AI's OpenStreetMap and Wikidata exports, UNESCO, the known Amazonian earthworks), land use and land cover (Overture, IGN OCS GE), LoD2 buildings with their roofs (3DBAG, Urbs, CityJSON) and your own PMTiles, TileJSON, style, GeoJSON, KML, GPX or CityJSON over any terrain or basemap, flat or in 3D, per view in a split. Click a feature for its card."
 ---
 
 <OpenInApp href="/?appMode=terrain&zoom=15.2&lat=45.7578&lng=4.8320&vectorOverlayIds=overture-buildings">Overture's buildings over Lyon</OpenInApp>
@@ -70,6 +70,7 @@ The sources of Heritage Watch AI's [Heritage map](https://terria-catalog.prod.he
 | **HW.ai Heritage Map - National and regional inventories** | A compilation in progress of monument registers and archaeological site records, points and footprints | Kind: monuments, archaeology, mixed | Per inventory |
 | **UNESCO World Heritage List** | The inscribed properties, one point each (1,271 of 1,273; two have no coordinates), with category, year, criteria, States Parties and a short description | In danger, cultural, natural, mixed | CC BY-SA 4.0 |
 | **UNESCO World Heritage components** | The 5,612 parts of the 486 serial properties (the Aalto works, the Struve arc), each with its name, its reference and its property | The same | CC BY-SA 4.0 |
+| **Amazonian archaeological sites - Walker et al. 2023** | The 2,081 known sites of the Amazon basin compiled by Walker et al. 2023, one point each, with how precise its coordinates are ([below](#amazonian-archaeological-sites-walker-et-al-2023)) | Earthwork, dark earth (ADE), other site | CC BY 4.0 |
 
 The first two are listed by default; the others are in the **Vector library**. Points draw at every zoom.
 
@@ -78,6 +79,16 @@ An item of Wikidata often has several classes (a basilica is a church building, 
 The inventories' footprints are drawn as **outlines, not fills**. A register's perimeters run from a house to the Great Barrier Reef, a canal or a whole protected landscape, in dozens of inventories, and the archive carries no size to tell them apart: filled, a handful of them hid whole regions. As a line, a large perimeter stays out of the way and a small one is still seen. The boxes that are only the extent of an export (the Humanitarian OpenStreetMap exports) are left out.
 
 UNESCO's two files are compact copies of the open data portal's World Heritage dataset, which weighs 23 MB with its texts in six languages: 0.65 MB for the properties and 0.9 MB for the components (about 0.16 MB each once compressed by the server), served by the app itself. The components file says a property's name, category and danger flag once for all its parts instead of once per part (it was 1.4 MB); the app puts them back, so a component's card still shows its property. A serial property stands on the component nearest to the middle of its parts. There is no Tentative List source: UNESCO's open data does not publish one with coordinates.
+
+### Amazonian archaeological sites (Walker et al. 2023)
+
+<OpenInApp href="/?appMode=terrain&zoom=8&lat=-10.0&lng=-67.6&showRasterBasemap=true&basemapSourceA=esri&showHillshade=false&vectorOverlayIds=amazon-sites-walker2023">The known earthworks of Acre over Esri imagery</OpenInApp>
+
+The sites that [Walker et al. 2023](https://doi.org/10.7717/peerj.15137) (*PeerJ* 11:e15137, "Predicting the geographic distribution of ancient Amazonian archaeological sites with machine learning") compiled from published surveys to train their model: **2,081 points**, **1,253 earthworks** (geoglyphs, ring ditches, mound villages; most in Acre, Rondônia and the Bolivian Llanos de Mojos) in orange, **455 Amazonian Dark Earth** (terra preta) sites in violet and **373 other sites** in grey. A site's card gives its type, the source (the compiled list: the file names no source paper per site) and **Coordinates**, how many decimals the position was written with: 2 decimals is about 1 km, 3 about 110 m, 4 about 10 m (most earthworks). That is how it was written, not a measured accuracy, so a candidate a few hundred metres from a 3-decimal point may well be that site.
+
+It is a reference layer: for the [Amazon geoglyphs](/features/amazon-geoglyphs) views, and to check the [mound detector](/features/visualization-modes#known-mounds-overlay)'s candidates or anything seen in imagery against what is already recorded. Its toggle **Amazon earthworks** sits beside **Known mounds** in the detector's panel.
+
+Source: the `submit.csv` of the authors' code and data release, [Zenodo 10.5281/zenodo.7651334](https://doi.org/10.5281/zenodo.7651334) (GitHub `RobertSWalker/ancient_amazonia_archaeology`, v1.0.0), which the article's data statement names; the article is CC BY 4.0 and Zenodo marks the release open. Kept: type and position (the 70 climate, soil and river columns are left out). Built by `scripts/build-amazon-earthworks.mjs` into `public/vector/amazon-sites-walker2023.geojson` (0.46 MB), served by the app. Credit: Walker RS, Ferguson JR, Olmeda A, Hamilton MJ, Elghammer J, Buchanan B (2023).
 
 ## Land use and land cover
 
@@ -234,7 +245,7 @@ Each overlay that is switched on adds its short credit to the map's attribution 
 
 | Parameter | Value |
 |---|---|
-| `vectorOverlayIds` | The overlays of view A (and of every view without per-view basemaps), comma-separated: `overture-buildings`, `vida-open-buildings`, `osm-buildings-openfreemap`, `3dbag-lod22`, `osm-liberty-lines-labels`, `hwai-heritage-osm`, `hwai-heritage-wikidata`, `hwai-heritage-osm-condition`, `hwai-heritage-inventories`, `unesco-world-heritage`, `unesco-world-heritage-components`, `overture-land-cover`, `overture-land-use`, `ign-ocsge-couverture`, `ign-ocsge-usage` |
+| `vectorOverlayIds` | The overlays of view A (and of every view without per-view basemaps), comma-separated: `overture-buildings`, `vida-open-buildings`, `osm-buildings-openfreemap`, `3dbag-lod22`, `osm-liberty-lines-labels`, `hwai-heritage-osm`, `hwai-heritage-wikidata`, `hwai-heritage-osm-condition`, `hwai-heritage-inventories`, `unesco-world-heritage`, `unesco-world-heritage-components`, `amazon-sites-walker2023`, `overture-land-cover`, `overture-land-use`, `ign-ocsge-couverture`, `ign-ocsge-usage` |
 | `vectorOverlayIdsB` … `vectorOverlayIdsH` | The overlays of the other views |
 | `openLibrary=vector` | Opens the Library on its Vector tab |
 

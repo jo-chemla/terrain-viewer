@@ -97,3 +97,4 @@
 - [Amazon geoglyphs page](amazon-geoglyphs-page.md) — 21 published geoglyphs as hillshade/imagery split links; coordinate sources; no open DEM shows the ditches; GEM-15 caps zoom at 15
 - [Kaggle OpenAI to Z top 5](kaggle-otz-top5.md) — the five winning Amazon writeups (June 2025): data, method, code and licence, what to reuse; shortlist: Amazon known-earthworks overlay, Sustainable Landscapes lidar, Chactun as a detector test set
 - [Large figure geoglyphs page](large-geoglyphs-page.md) — 20 figures (Nazca, hill figures, US effigy mounds, Marree Man): 3 show in terrain (US mounds in 3DEP 1 m), 17 imagery only; OSM via QLever for positions; googlesat over Nazca
+- [Amazon lidar access](amazon-lidar-access.md) — Brazil lidar/DTMs are Earthdata-login only; Walker 2023 sites source and limits

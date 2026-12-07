@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import { commonsImage, featureCard, fieldLabel, fillLink, geometryBounds, propertyText, POPUP_ROWS_MAX, POPUP_VALUE_MAX } from "./vector-popup"
 import { expandCompactGeoJSON, findVectorSource, VECTOR_LIBRARY } from "./vector-sources"
 import { buildUnesco, cap, parseComponents } from "../scripts/build-unesco-vectors.mjs"
+import { buildWalker, precisionLabel } from "../scripts/build-amazon-earthworks.mjs"
 
 const plain = { name: "Mine", shortName: "Mine" }
 
@@ -143,4 +144,32 @@ test("UNESCO build: properties and components from a whc001 export, compact", ()
   // The table view's bare form, names with commas and colons.
   assert.deepEqual(parseComponents("{name: Fort: north, east wing, ref: 12bis-001, latitude: 1.5, longitude: -2.25}{name: B, ref: 12bis-002, latitude: 3, longitude: 4}").map((c: { name: string; ref: string }) => [c.name, c.ref]), [["Fort: north, east wing", "12bis-001"], ["B", "12bis-002"]])
   assert.equal(cap("short"), "short")
+})
+
+// ── Walker et al. 2023's Amazonian sites (scripts/build-amazon-earthworks.mjs) ──
+
+test("Walker 2023: type, source and coordinate decimals; the card shows those three", () => {
+  const csv = [
+    '"type","x","y","wc2.1_30s_bio_1"',
+    '"earthwork",-67.07,-10.4828,25.8',
+    '"ADE",-60.123456789,-3.1,26',
+    '"other",-55,-2,1',
+    '"earthwork",-67.07,-10.4828,25.8', // the same site twice
+    '"random",-50,-1,1', // not a site type
+    '"earthwork",,-10,1',
+  ].join("\n")
+  const fc = buildWalker(csv)
+  assert.equal(fc.features.length, 3)
+  // R writes -67.0700 as -67.07: the pair is read at its longer member.
+  assert.deepEqual(fc.features[0].properties, { type: "Earthwork", source: "Walker et al. 2023 (compiled list)", precision: "4 decimals (about 10 m)", decimals: 4 })
+  assert.deepEqual(fc.features[0].geometry.coordinates, [-67.07, -10.4828])
+  assert.equal(fc.features[1].properties.type, "Amazonian Dark Earth")
+  assert.deepEqual(fc.features[1].geometry.coordinates, [-60.123457, -3.1])
+  assert.equal(fc.features[2].properties.precision, "0 decimals (about 111 km)")
+  assert.equal(precisionLabel(2), "2 decimals (about 1 km)")
+  assert.equal(precisionLabel(8), "8 decimals (finer than 1 m as written)")
+  const card = featureCard(findVectorSource("amazon-sites-walker2023")!, fc.features[0].properties)
+  assert.equal(card.title, "Earthwork") // the type, as the title (not repeated as a row)
+  assert.deepEqual(card.rows.map((r) => [r.label, r.value]), [["Source", "Walker et al. 2023 (compiled list)"], ["Coordinates", "4 decimals (about 10 m)"]])
+  assert.deepEqual(card.links.map((l) => l.href), ["https://doi.org/10.7717/peerj.15137", "https://doi.org/10.5281/zenodo.7651334"])
 })
