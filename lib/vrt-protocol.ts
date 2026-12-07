@@ -214,7 +214,10 @@ const CHM_COARSE_Z = 7, CHM_FINE_Z = 10
 const CHM_FINE_FROM = 15
 /** 1.19 m is one tile pixel at zoom 17; at zoom 6 a tile is four 10 m cells,
  *  four titiler requests. */
-export const CHM_INFO: VrtInfo = { bounds: [-180, -56, 180, 80], maxzoom: 17, minzoom: 6, sourceCount: 213109 }
+/** Bounds: the zoom 7 cells of public/meta-chm/cells.bin span rows 6 to 88,
+ *  83.36°N to 57.33°S (rounded outward). Until 2026-12-08 they were cut at
+ *  80°N and 56°S, leaving out the northern edge of the boreal forest. */
+export const CHM_INFO: VrtInfo = { bounds: [-180, -57.33, 180, 83.37], maxzoom: 17, minzoom: 6, sourceCount: 213109 }
 export function isCellRoutedUrl(url: string): boolean { return GEM15_RE.test(url) || OB_RE.test(url) || CHM_RE.test(url) }
 
 /** A public Cloud Storage object through the JSON API media endpoint, which
