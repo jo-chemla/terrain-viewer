@@ -1,63 +1,50 @@
-# Changelog — Timelapse Videos, Météo-France Checked Live, GEM-15 Latest
+# Changelog — Timelapse Videos, GEM-15 Latest
 
 <!-- released: 2026-12-07T18:00 -->
 
 #### TL;DR
 
-- **[Timelapse videos](/docs/features/tools#timelapse)**: a still camera stepping through the timeline's dates (Wayback, Google Earth historical), every frame waiting for its tiles, videos saved in the browser and placed back on the map.
-- **[Météo-France forecasts and bulletin, checked live](/docs/features/snow-avalanche-weather)**: the nine layers aligned and filled, and the avalanche card led by the slopes at risk and tomorrow's trend.
-- **[GEM-15 latest version](/docs/dev/cell-routed-sources)**: `gem15://latest/…` reads the newest version Google publishes; any version can be typed.
-- **[3DTiled real footprints](/docs/features/coverage-overlays)**: 2,390 open tilesets, drawn by their ground outlines.
+- **[Timelapse videos](/docs/features/tools#timelapse)**: a still camera stepping through timeline dates, saved and placed back on the map.
+- **[GEM-15 latest](/docs/dev/cell-routed-sources)**: always the newest version Google publishes.
 
 #### Details
 
 ##### QGIS Plugins
 
-- **0.12.17**: GEM-15 entries named for the latest version (read by the tile service's `gem15://latest`).
-- **Send2MapApp 0.5.5**: Heritage Map opens on satellite, with its map and filter panels and site names.
+- **0.12.17**: GEM-15 entries follow the latest version.
+- **Send2MapApp 0.5.5**: Heritage Map opens on satellite with its panels.
 
 ##### App, docs
 
-- Animation: in Complete mode a pose records each historical view's timeline tick and playback steps one tick at a time (one source's ticks when both poses share it); `animFramesPerStep` gives each date N frames; export waits for every visible map's tiles before each frame (per-frame timeout, status line), optionally also while playing; exports are kept in IndexedDB and listed with download, delete and Place on map (a looping `video` source on the rendered view's corners, top-down renders only); the Animation section shows in Historical mode too.
-- Météo-France: GetMap asks for the image in the box's proportions (tiles were squashed into their lower 70 %); snowfall, gusts, temperature and AROME-PI rain ask for their filled styles; layer dimensions read from the layer's own entry, tested against the live capabilities; cancelled tiles leave the 50-a-minute queue, a refused tile waits for the next minute, a quota toast at most once a minute; the Test button retries once after a server error.
-- BERA card: a compass rose of the slopes at risk, the level of each elevation band, the avalanche problems, a Tomorrow box with level and trend, then the rest of the bulletin.
-- GEM-15: the version from the URL (`latest`, `v1`, `v1.1`, `1.1.0`, the bucket folder), `latest` from the bucket's listing once per session; Library entries on `latest` with the same ids; v1.1 files checked tag for tag against v1 (same layout).
-- 3DTiled coverage: ground outlines from the 3DTiled set manifests (2,314), bounding circles for the rest (76), five sets with broken bounds left out.
-- Open in › Heritage Map: satellite basemap, search, sources, state, style, map and filters panels, sites colored by source and named.
-- Credits: EveryCityMap moved out of Inspired by.
+- Animation: dates step one tick at a time; export waits for tiles before each frame; videos kept in the browser with Place on map.
+- Météo-France: tiles aligned and filled, fewer requests at the quota; the avalanche card leads with the slopes at risk and tomorrow's trend.
+- GEM-15: the version in the URL (`latest`, `v1`, `v1.1`…).
+- 3DTiled coverage: 2,390 tilesets, drawn by their ground outlines where 3DTiled gives one.
 
-# Changelog — Météo-France Forecasts, DoG Mound Detector, 3DTiled Coverage, GEM-15 v1.1
+# Changelog — Météo-France Forecasts, Mound Detector, 3DTiled Coverage
 
 <!-- released: 2026-12-06T18:00 -->
 
 #### TL;DR
 
-- **[Météo-France forecasts with your key](/docs/features/snow-avalanche-weather)**: AROME and ARPEGE snow depth, fresh snow, gusts, temperature and freezing level, AROME-PI rain now, and the day's full BERA in the avalanche card.
-- **[Scale-space DoG mound detector](/docs/features/visualization-modes#two-methods-lrm--vetoes-or-scale-space-dog)**: a second method for mound candidates, by diameter range and height, circles drawn at their real size.
-- **[3DTiled in Sources Coverage](/docs/features/coverage-overlays)**: the footprints of about 1,800 open 3D tilesets, each opening in the 3DTiled viewer.
-- **[GEM-15 v1.1](/docs/dev/cell-routed-sources)**: Google's refined global DTM and DSM, under the same source ids.
-- **[Profile colored by slope on the map](/docs/features/tools)**: the trace on the map follows the graph's slope colors.
-- **[REMs after Dan Coe](/docs/features/rems-after-dan-coe)**: 28 more rivers, 128 of his 203 pictures.
+- **[Météo-France forecasts](/docs/features/snow-avalanche-weather)**: AROME and ARPEGE snow, wind and freezing level, and the day's avalanche bulletin, with your key.
+- **[DoG mound detector](/docs/features/visualization-modes#two-methods-lrm--vetoes-or-scale-space-dog)**: mound candidates by diameter and height.
+- **[3DTiled in Sources Coverage](/docs/features/coverage-overlays)**: the open 3D tilesets, each opening in the 3DTiled viewer.
+- **[REMs after Dan Coe](/docs/features/rems-after-dan-coe)**: 128 of his rivers.
 
 #### Details
 
 ##### QGIS Plugins
 
-- **0.12.16**: GEM-15 reads version 1.1 with the new tile service; the Impasto entries are removed.
-- **Send2MapApp 0.5.4**: the entries are named "Historical Imagery" and "River REM"; Heritage Map opens with its panels open and sites colored by source.
+- **0.12.16**: GEM-15 v1.1; Impasto removed.
+- **Send2MapApp 0.5.4**: entries renamed "Historical Imagery" and "River REM".
 
 ##### App, docs
 
-- Météo-France: an API key in Settings with a Test button (`apikey` header only, never in a link); nine keyed layers through `meteofrance://` (latest run, nearest hour, reprojected from EPSG:4326, under 50 requests a minute); Library rows that need a missing key are marked "needs key" and cannot be added; the BERA of a French massif in the avalanche card with a PDF button.
-- Mound candidates: a Method switch, LRM + vetoes or scale-space DoG (`tellsMethod`, `tellDogMinDiameter`, `tellDogMaxDiameter`, `tellDogThreshold`, `tellDogEdgeRatio`, `tellDogMarkerScale`); banks and ridges rejected by an edge test; the tile service follows the method.
-- Sources Coverage: 3DTiled open aggregate and 3DTiled cities (bounding-sphere circles, on the `dataset-indexes` release, rebuilt monthly).
-- GEM-15: version 1.1 (DTM refined with Sentinel-1, NISAR and GEDI, destriped, on EGM2008) under the same ids; version 1 stays readable as `gem15://v1/dtm` and `gem15://v1/dsm`.
-- Coverage under the cursor: a size or layout chosen by hand is kept apart for lists mostly with pictures and lists mostly without, so a terrain-only list opens compact and as a list again.
-- Source info: the Tile service row is hidden for raw-height WMS terrain too.
-- Open in › Heritage Map: opens with its search, sources, state, style, download and advanced panels and sites colored by source.
-- Library: the Impasto painting scans are removed.
-- REMs after Dan Coe: 28 more rivers (Knik, Waiho, Vistula, Lena delta, Mississippi, Missouri, Murray, Danube at Gemenc…); the 75 left out each named with the reason.
-- Docs: Related Work gains Tesar, japanscan and EveryCityMap; Upstream Requests is regrouped by state in folded sections and embeds the post drafts; notes on Arkhub's GEDI canopy data and on Vantor's terrain offering; drafts for the MapLibre December newsletter and the 3D terrain blog post.
+- GEM-15 v1.1 under the same source ids.
+- Elevation profile: the trace on the map follows the chart's slope colors.
+- Coverage lists mostly without pictures open compact, as a list.
+- Docs: Related Work (Tesar, japanscan, EveryCityMap); Upstream Requests by state, with the post drafts embedded.
 
 # Changelog — Avalanche Danger and Snow, Venice TimeAtlas, Heritage Map
 
