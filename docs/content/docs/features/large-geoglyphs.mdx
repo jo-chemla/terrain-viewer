@@ -1,0 +1,327 @@
+---
+title: Large figure geoglyphs
+icon: Bird
+description: "Twenty large figures drawn on the ground, from the Nazca hummingbird to Serpent Mound and Marree Man, each opening a split view: hillshade on one side, satellite imagery on the other"
+---
+
+The [Amazon geoglyphs](/features/amazon-geoglyphs) are ditched enclosures. This page is about the other kind: figures and characters drawn at a scale that reads only from the air. Animals and people cleared into the desert surface at Nazca, stone giants on Chilean hillsides, chalk horses on English downs, earth effigies in the woods of the American Midwest, a 4 km man ploughed into the South Australian outback in 1998.
+
+**Click a picture to open Terrain Viewer on the figure in a 2×1 split**: the terrain's hillshade on the left (view A), satellite imagery on the right (view B), camera linked. As on the Amazon page, the question each card answers is whether the figure is in the terrain model or only in the imagery.
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=17.2&lat=39.02582&lng=-83.43066&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard">Open Serpent Mound: hillshade beside imagery</OpenInApp>
+
+## The short answer: built up shows, drawn on does not
+
+**Three of the 20 show in the terrain, all of them mounds in US lidar:** Serpent Mound and the Great Bear Mound plainly (the bear better than in the imagery, where trees cover it), Rock Eagle as a mound without its wings. **The other 17 are in the imagery only.**
+
+What decides it is how the figure was made, not how famous or how big it is:
+
+- **Built up, a metre or more, and covered by 1 m lidar: it shows.** The effigy mounds are embankments of earth or stone. Mapterhorn in the United States is USGS 3DEP lidar at 1 m, enough for a bank 1 m high and 5 to 10 m wide.
+- **Drawn on the surface: it does not, whatever the terrain.** The Nazca and Palpa figures are paths where the dark desert stones were moved aside, a few centimetres deep. The Atacama Giant and Cerro Pintados are stones arranged on a slope. The Blythe Intaglios are scraped into desert pavement. England's hill figures are trenches of a few tens of centimetres filled with chalk; even in the Environment Agency's 1 m lidar the hillforts beside them stand out and the horses do not.
+- **Where the terrain is 30 m, nothing small shows at all.** In Peru, Chile and Kazakhstan Mapterhorn is Copernicus GLO-30, and none of the three has open national lidar to stream. Google's GEM-15 (15 m, in the [Library](/features/terrain-sources)) does not reach the Ushtogay mounds either, and caps the camera at zoom 15.
+
+So a terrain model finds large figures the way it finds the [mounds and tells](/features/visualization-modes) the app's detector looks for: by relief. A figure made by changing the colour of the ground is for the imagery side.
+
+## How the views are set up
+
+Each link is an ordinary split view: `splitStyle=side-by-side`, `gridLayout=2x1`, the visualization modes per view (`vizSync=false&vizViews=showHillshade:A;showRasterBasemap:B`), Mapterhorn as the terrain and the *Standard* hillshade method, as on the Amazon page. View B shows Esri World Imagery, except in Peru, Chile and at Marree, where Google Satellite (`basemapSourceB=googlesat`) is sharper: Esri's imagery over Nazca is too soft to make out the figures. To try another terrain, pick it in the **Terrain Source** panel for view A; to try another visualization, [multidirectional hillshade or a local relief model](/features/visualization-modes) bring out low banks better than a single light. The pictures are headless renders of each link at 1600×800.
+
+The positions come from OpenStreetMap, where the figures are mapped as outlines (the centre of the outline is used), or from Wikipedia and Wikidata, as cited on each card. OpenStreetMap around Nazca also holds many user-added "figures" that are not in the archaeological literature; only the well-known ones are here.
+
+## The figures
+
+### In the terrain: earth mounds in US lidar
+
+Mounds a metre or two high, built of earth or stone, are the one kind of large figure an open terrain model draws. Mapterhorn in the United States is USGS 3DEP lidar at 1 m, and these show in the hillshade, two of them better than in the imagery, where trees hide them.
+
+<div className="not-prose grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=17.2&lat=39.02582&lng=-83.43066&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Serpent Mound in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/serpent-mound.jpg" alt="Serpent Mound: Mapterhorn (3DEP 1 m) hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Serpent Mound</div>
+    <div className="text-xs text-fd-muted-foreground">Adams County, Ohio, USA · 39.0258, -83.4307</div>
+    <div className="text-fd-muted-foreground">A snake about 410 m long, coiled on a ridge above Brush Creek, built as an earth embankment about 1 m high by people of the Adena or Fort Ancient cultures. Position: <a href="https://www.openstreetmap.org/relation/18046217" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a> <a href="https://en.wikipedia.org/wiki/Serpent_Mound" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: yes</span> (the whole serpent, coils, tail spiral and the oval at the head, sharp in the 1 m lidar). Imagery: faint: mown grass between trees, the coils hard to follow.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=17.2&lat=39.02582&lng=-83.43066&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=18&lat=43.09392&lng=-91.18206&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Great Bear Mound in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/great-bear-mound.jpg" alt="Great Bear Mound: Mapterhorn (3DEP 1 m) hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Great Bear Mound</div>
+    <div className="text-xs text-fd-muted-foreground">Effigy Mounds National Monument, Iowa, USA · 43.0939, -91.1821</div>
+    <div className="text-fd-muted-foreground">A bear effigy of the Effigy Moundbuilders (about 700 to 1100 CE) on the bluff above the Mississippi, with conical mounds beside it. Position: <a href="https://www.openstreetmap.org/node/12762944572" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a> <a href="https://www.nps.gov/efmo/" target="_blank" rel="noopener noreferrer" className="underline">NPS</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: yes</span> (the bear's body and legs, center, and a row of conical mounds above it). Imagery: no: forest and a mown clearing; the mound is under the trees.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=18&lat=43.09392&lng=-91.18206&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=18.4&lat=33.41752&lng=-83.38813&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Rock Eagle in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/rock-eagle.jpg" alt="Rock Eagle: Mapterhorn (3DEP 1 m) hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Rock Eagle</div>
+    <div className="text-xs text-fd-muted-foreground">Putnam County, Georgia, USA · 33.4175, -83.3881</div>
+    <div className="text-fd-muted-foreground">A bird of piled quartz cobbles, about 31 m from head to tail and 36 m across the wings, the highest point at its breast; probably Woodland period. Position: <a href="https://www.openstreetmap.org/way/1078926215" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a> <a href="https://en.wikipedia.org/wiki/Rock_Eagle" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: partly</span> (the mound and the ring path around it, not the outline of the wings). Imagery: partly: the fenced ring and the viewing tower's shadow; the bird is under trees and shade.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=18.4&lat=33.41752&lng=-83.38813&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+
+</div>
+
+
+### Imagery only: hill figures in England
+
+England's lidar (Mapterhorn there is the Environment Agency's 1 m composite) shows the hillforts and lynchets around these figures, but not the figures: they are trenches a few tens of centimetres deep, filled with chalk and kept by scouring, or chalk laid on the surface. The ground beside each card's figure makes the point: the pits above the Uffington horse, the Trendle above the Cerne Abbas Giant, Bratton Camp's ramparts above the Westbury horse.
+
+<div className="not-prose grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.8&lat=51.57763&lng=-1.56647&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Uffington White Horse in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/uffington-white-horse.jpg" alt="Uffington White Horse: Mapterhorn (EA lidar 1 m) hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Uffington White Horse</div>
+    <div className="text-xs text-fd-muted-foreground">Oxfordshire, England · 51.5776, -1.5665</div>
+    <div className="text-fd-muted-foreground">A stylised horse about 110 m long, cut into the chalk and kept by scouring for some 3,000 years: optically stimulated luminescence dates it to the Late Bronze Age or Early Iron Age. Position: <a href="https://en.wikipedia.org/wiki/Uffington_White_Horse" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (the scarp, old pits above the figure and field edges show, not the horse). Imagery: clear: the white horse, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.8&lat=51.57763&lng=-1.56647&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=17.6&lat=50.81367&lng=-2.47472&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Cerne Abbas Giant in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/cerne-abbas-giant.jpg" alt="Cerne Abbas Giant: Mapterhorn (EA lidar 1 m) hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Cerne Abbas Giant</div>
+    <div className="text-xs text-fd-muted-foreground">Dorset, England · 50.8137, -2.4747</div>
+    <div className="text-fd-muted-foreground">A 55 m club-wielding man; sediment in its trenches dates it to between 700 and 1100 CE (National Trust, 2021). Position: <a href="https://www.openstreetmap.org/way/660725451" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a> <a href="https://en.wikipedia.org/wiki/Cerne_Abbas_Giant" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (the Trendle, the banked enclosure above him, stands out; the giant does not). Imagery: clear: the giant, center, and the Trendle to the right.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=17.6&lat=50.81367&lng=-2.47472&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=17.6&lat=50.81008&lng=0.18801&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Long Man of Wilmington in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/long-man-of-wilmington.jpg" alt="Long Man of Wilmington: Mapterhorn (EA lidar 1 m) hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Long Man of Wilmington</div>
+    <div className="text-xs text-fd-muted-foreground">East Sussex, England · 50.8101, 0.1880</div>
+    <div className="text-fd-muted-foreground">A 72 m figure holding two staves, now outlined in painted blocks; dated to the 16th or 17th century. Position: <a href="https://www.openstreetmap.org/way/900558025" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a> <a href="https://en.wikipedia.org/wiki/Long_Man_of_Wilmington" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (the scarp and old chalk pits only). Imagery: clear: the figure and its staves, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=17.6&lat=50.81008&lng=0.18801&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=17.8&lat=51.26361&lng=-2.14704&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Westbury White Horse in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/westbury-white-horse.jpg" alt="Westbury White Horse: Mapterhorn (EA lidar 1 m) hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Westbury White Horse</div>
+    <div className="text-xs text-fd-muted-foreground">Wiltshire, England · 51.2636, -2.1470</div>
+    <div className="text-fd-muted-foreground">A 55 m horse recut in 1778 over an older one and covered in concrete in the 1950s, under the Iron Age hillfort of Bratton Camp. Position: <a href="https://www.openstreetmap.org/way/162258889" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a> <a href="https://en.wikipedia.org/wiki/Westbury_White_Horse" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (Bratton Camp's double rampart is the sharpest thing in the view; the horse does not show). Imagery: clear: the white horse, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=17.8&lat=51.26361&lng=-2.14704&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=17.4&lat=54.22479&lng=-1.21274&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Kilburn White Horse in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/kilburn-white-horse.jpg" alt="Kilburn White Horse: Mapterhorn (EA lidar 1 m) hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Kilburn White Horse</div>
+    <div className="text-xs text-fd-muted-foreground">North Yorkshire, England · 54.2248, -1.2127</div>
+    <div className="text-fd-muted-foreground">A horse about 97 m long cut in 1857 into a sandstone hillside and whitened with chalk chips. Position: <a href="https://en.wikipedia.org/wiki/Kilburn_White_Horse" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (the scarp and paths only). Imagery: clear: the horse, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=17.4&lat=54.22479&lng=-1.21274&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+
+</div>
+
+
+### Imagery only: deserts of Peru and Chile
+
+The Nazca lines are cleared paths: the dark stones of the desert surface were moved aside to show the paler ground, a few centimetres down. No terrain model shows that, and in Peru and Chile Mapterhorn is Copernicus GLO-30 (30 m), with no open national lidar to stream. The figures are on the imagery side, from Google Satellite, which is sharper than Esri here.
+
+<div className="not-prose grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=17.6&lat=-14.69215&lng=-75.14891&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Hummingbird (Colibrí) in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/nazca-hummingbird.jpg" alt="Hummingbird (Colibrí): Mapterhorn (GLO-30) hillshade (left) beside Google Satellite (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Hummingbird (Colibrí)</div>
+    <div className="text-xs text-fd-muted-foreground">Nazca Lines, Ica, Peru · -14.6921, -75.1489</div>
+    <div className="text-fd-muted-foreground">The best known Nazca figure, 93 m long, drawn by the Nazca culture (about 500 BCE to 500 CE) as a single line. Position: <a href="https://www.openstreetmap.org/way/506261221" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (30 m relief: the ridge and gullies only). Imagery: clear: the bird, center, its long beak toward the top right.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=17.6&lat=-14.69215&lng=-75.14891&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=17.8&lat=-14.70692&lng=-75.13854&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Monkey (Mono) in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/nazca-monkey.jpg" alt="Monkey (Mono): Mapterhorn (GLO-30) hillshade (left) beside Google Satellite (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Monkey (Mono)</div>
+    <div className="text-xs text-fd-muted-foreground">Nazca Lines, Ica, Peru · -14.7069, -75.1385</div>
+    <div className="text-fd-muted-foreground">A monkey about 90 m by 60 m with a spiral tail and nine fingers, beside a zigzag of lines. Position: <a href="https://www.openstreetmap.org/way/116025961" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: the monkey and its spiral tail, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=17.8&lat=-14.70692&lng=-75.13854&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=18&lat=-14.69414&lng=-75.12237&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Spider (Araña) in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/nazca-spider.jpg" alt="Spider (Araña): Mapterhorn (GLO-30) hillshade (left) beside Google Satellite (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Spider (Araña)</div>
+    <div className="text-xs text-fd-muted-foreground">Nazca Lines, Ica, Peru · -14.6941, -75.1224</div>
+    <div className="text-fd-muted-foreground">A spider about 46 m long, drawn in one continuous line, among long straight lines and trapezoids. Position: <a href="https://www.openstreetmap.org/way/510295897" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: the spider, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=18&lat=-14.69414&lng=-75.12237&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=17.3&lat=-14.69724&lng=-75.12634&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Condor in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/nazca-condor.jpg" alt="Condor: Mapterhorn (GLO-30) hillshade (left) beside Google Satellite (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Condor</div>
+    <div className="text-xs text-fd-muted-foreground">Nazca Lines, Ica, Peru · -14.6972, -75.1263</div>
+    <div className="text-fd-muted-foreground">A condor about 135 m across the wings, crossed by later straight lines. Position: <a href="https://www.openstreetmap.org/way/48205159" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: faint: the wings and tail, crossed by lines.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=17.3&lat=-14.69724&lng=-75.12634&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=18.3&lat=-14.74521&lng=-75.07978&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Astronaut (Owlman) in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/nazca-astronaut.jpg" alt="Astronaut (Owlman): Mapterhorn (GLO-30) hillshade (left) beside Google Satellite (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Astronaut (Owlman)</div>
+    <div className="text-xs text-fd-muted-foreground">Nazca Lines, Ica, Peru · -14.7452, -75.0798</div>
+    <div className="text-fd-muted-foreground">A 32 m figure with a round, owl-like head and one raised arm, drawn on a hillside rather than on the plain. Position: <a href="https://www.openstreetmap.org/way/310697421" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (the hill, as a blur). Imagery: clear: the figure on the dark slope, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=18.3&lat=-14.74521&lng=-75.07978&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=18&lat=-14.59217&lng=-75.2032&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Royal Family of Palpa in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/palpa-royal-family.jpg" alt="Royal Family of Palpa: Mapterhorn (GLO-30) hillshade (left) beside Google Satellite (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Royal Family of Palpa</div>
+    <div className="text-xs text-fd-muted-foreground">Palpa, Ica, Peru · -14.5922, -75.2032</div>
+    <div className="text-fd-muted-foreground">Human figures on a hillside near Palpa, of the Paracas period and older than most Nazca figures; part of the same World Heritage site. Position: <a href="https://www.openstreetmap.org/way/366898357" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (the ridges, smoothed). Imagery: faint: small figures on the slope right of center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=18&lat=-14.59217&lng=-75.2032&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.6&lat=-13.79454&lng=-76.3086&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Paracas Candelabra in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/paracas-candelabra.jpg" alt="Paracas Candelabra: Mapterhorn (GLO-30) hillshade (left) beside Google Satellite (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Paracas Candelabra</div>
+    <div className="text-xs text-fd-muted-foreground">Paracas Peninsula, Ica, Peru · -13.7945, -76.3086</div>
+    <div className="text-fd-muted-foreground">A three-branched figure about 180 m tall on a slope facing Pisco Bay, its trenches dug into hard soil under the sand; pottery near it points to around 200 BCE. Position: <a href="https://www.openstreetmap.org/way/173837516" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a> <a href="https://www.wikidata.org/wiki/Q2574847" target="_blank" rel="noopener noreferrer" className="underline">Wikidata</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (the coast and dunes, smoothed). Imagery: clear: the candelabra below the cliff.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.6&lat=-13.79454&lng=-76.3086&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=17.5&lat=-19.94907&lng=-69.63365&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Atacama Giant in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/atacama-giant.jpg" alt="Atacama Giant: Mapterhorn (GLO-30) hillshade (left) beside Google Satellite (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Atacama Giant</div>
+    <div className="text-xs text-fd-muted-foreground">Cerro Unitas, Tarapacá, Chile · -19.9491, -69.6337</div>
+    <div className="text-fd-muted-foreground">A 119 m figure made of arranged dark stones on the side of Cerro Unitas, attributed to the Tiwanaku or later cultures (about 1000 to 1400 CE). Position: <a href="https://www.openstreetmap.org/way/200726660" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a> <a href="https://www.wikidata.org/wiki/Q1156421" target="_blank" rel="noopener noreferrer" className="underline">Wikidata</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (the hill only). Imagery: clear: the giant and its rayed head on the slope.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=17.5&lat=-19.94907&lng=-69.63365&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.6&lat=-20.62114&lng=-69.6818&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Cerro Pintados in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/cerro-pintados.jpg" alt="Cerro Pintados: Mapterhorn (GLO-30) hillshade (left) beside Google Satellite (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Cerro Pintados</div>
+    <div className="text-xs text-fd-muted-foreground">Pampa del Tamarugal, Tarapacá, Chile · -20.6211, -69.6818</div>
+    <div className="text-fd-muted-foreground">Hundreds of geoglyphs (people, llamas, birds, geometric panels) laid out on a hillside along a caravan route, about 500 to 1450 CE. Position: <a href="https://jqjacobs.net/andes/kml/atacama.kml" target="_blank" rel="noopener noreferrer" className="underline">J. Q. Jacobs, Atacama KML</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (the hill only). Imagery: faint: small figures and circles on the slopes, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.6&lat=-20.62114&lng=-69.6818&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+
+</div>
+
+
+### Imagery only: the rest
+
+<div className="not-prose grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=18.2&lat=33.80045&lng=-114.5318&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Blythe Intaglios in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/blythe-intaglios.jpg" alt="Blythe Intaglios: Mapterhorn (3DEP 1 m) hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Blythe Intaglios</div>
+    <div className="text-xs text-fd-muted-foreground">Riverside County, California, USA · 33.8004, -114.5318</div>
+    <div className="text-fd-muted-foreground">Human and animal figures scraped into the desert pavement above the Colorado River, the largest human 52 m tall; fenced since the 1970s. Position: <a href="https://www.openstreetmap.org/way/667086070" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap</a> <a href="https://en.wikipedia.org/wiki/Blythe_Intaglios" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (1 m lidar shows the washes and terraces, not the scraped figures (centimetres deep)). Imagery: clear: two fenced figures, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=18.2&lat=33.80045&lng=-114.5318&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=14&lat=-29.5303&lng=137.4686&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Marree Man in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/marree-man.jpg" alt="Marree Man: Mapterhorn hillshade (left) beside Google Satellite (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Marree Man</div>
+    <div className="text-xs text-fd-muted-foreground">near Marree, South Australia · -29.5303, 137.4686</div>
+    <div className="text-fd-muted-foreground">A modern figure, 4.2 km tall, ploughed into the plateau west of Marree in 1998 by unknown makers and re-graded in 2016; the largest geoglyph, and fading. Position: <a href="https://en.wikipedia.org/wiki/Marree_Man" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (dunes and gullies only). Imagery: faint: the outline of the head and body is still traceable, center and left.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=14&lat=-29.5303&lng=137.4686&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=googlesat&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.2&lat=50.83293&lng=65.32628&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Ushtogay Square in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/large-geoglyphs/ushtogay-square.jpg" alt="Ushtogay Square: Mapterhorn (GLO-30) hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Ushtogay Square</div>
+    <div className="text-xs text-fd-muted-foreground">Kostanay Region, Kazakhstan · 50.8329, 65.3263</div>
+    <div className="text-fd-muted-foreground">101 low mounds set out as a square 287 m a side with its diagonals, the best known of the Turgai steppe geoglyphs, found in satellite imagery in 2007. Position: <a href="https://archaeology.kz/en/heritages/ushtogai-kvadraty-geoglif" target="_blank" rel="noopener noreferrer" className="underline">Archaeology.kz</a> <a href="https://en.wikipedia.org/wiki/Steppe_Geoglyphs" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing in GLO-30, and GEM-15 (15 m) shows speckle, not the mounds). Imagery: faint: rows of pale rings, the mounds, on both sides of the track.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.2&lat=50.83293&lng=65.32628&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+
+</div>
+
+
+## Left out
+
+- **Sajama Lines** (Bolivia): straight lines over hundreds of square kilometres, not figures.
+- **Topock Maze** (Arizona and California): rows of gravel windrows, not a figure, and no clearer than the Blythe Intaglios.
+- **Uffington Castle, Bratton Camp, the Trendle**: hillforts and enclosures, which do show in lidar, appear beside their figures above rather than as cards of their own.
+
+## Sources
+
+- **OpenStreetMap** contributors, figure outlines (ODbL), linked on each card; queried through QLever's OSM endpoint.
+- **Wikipedia** and **Wikidata** coordinates and figures for size and date, linked on each card.
+- **J. Q. Jacobs**, [Atacama KML](https://jqjacobs.net/andes/kml/atacama.kml), for the Cerro Pintados and Cerro Unitas positions (the latter matches Wikidata's Atacama Giant to 30 m).
+- **Archaeology.kz**, [Ushtogay square](https://archaeology.kz/en/heritages/ushtogai-kvadraty-geoglif), size of the square.
+- The Lines and Geoglyphs of Nasca and Palpa are a [UNESCO World Heritage site](https://whc.unesco.org/en/list/700).
+
+## A note on ethics
+
+Every figure here is well known, published with coordinates, and most are visitor sites. The Nazca and Palpa lines are protected: walking or driving on the pampa leaves marks that last for centuries (a truck in 2018 and Greenpeace activists in 2014 both did lasting damage), and the lines are seen from the towers and from the air. The Blythe Intaglios are fenced for the same reason. This page adds no new locations.
