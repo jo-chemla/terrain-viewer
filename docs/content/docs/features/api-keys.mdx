@@ -39,9 +39,9 @@ The id works on its own, without a password: treat it like a key and do not past
 Météo-France's data is open (Licence Ouverte 2.0), but its live services answer only with a key, free on [portail-api.meteofrance.fr](https://portail-api.meteofrance.fr/).
 
 1. Create an account on the portal and confirm the email (the portal is in French and English).
-2. Open each API the app uses and subscribe to it (**Souscrire** / **Subscribe**) with the same application each time: **AROME**, **AROME-PI**, **ARPEGE** and **DonneesPubliquesBRA**. An API you skip answers "not subscribed" and its layers stay empty.
-3. On your application's page (**Mes API** / **My APIs**), generate a key of the **API Key** type, not the OAuth2 token that expires every hour, with the longest validity the portal offers, and copy it. When it expires, generate a new one and paste it again.
-4. Paste it in **Settings → API Keys → Météo-France API key** and click **Test**: each API says *works*, *key refused* or *not subscribed*.
+2. **First**, open each API the app uses and subscribe to it (**Souscrire** / **Subscribe**) with the same application each time: **AROME**, **AROME-PI**, **ARPEGE** and **DonneesPubliquesBRA**. An API you skip answers "not subscribed" and its layers stay empty.
+3. **Then**, on your application's page (**Mes API** / **My APIs**), generate a key of the **API Key** type, not the OAuth2 token that expires every hour, and copy it. One key opens every API the application was subscribed to *when the key was generated*: a key made before a subscription does not include it, so after subscribing to one more API, generate a new key. The longest validity offered is 94,672,800 seconds, three years; when it expires, generate a new one and paste it again.
+4. Paste it in **Settings → API Keys → Météo-France API key** and click **Test**: each API says *works*, *key refused*, *not subscribed*, or *Météo-France server error, try again* (a server error the app saw twice in a row, two seconds apart: not a problem with the key).
 
 The key goes to Météo-France only, as the `apikey` header of each request; it is never written into an address, a shared link or a build. The free plan allows 50 requests a minute per API: the app keeps its requests under that and reuses what it has read. What the key opens is on [Snow, avalanche and weather](/features/snow-avalanche-weather#météo-france-key).
 
