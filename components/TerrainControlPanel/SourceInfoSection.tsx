@@ -33,7 +33,7 @@ import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEn
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
-import { coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, coverageHideEsriIn3dtiledAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom } from "@/lib/settings-atoms"
+import { coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom } from "@/lib/settings-atoms"
 import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -669,7 +669,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
       </div>
       <Tip content="Width of every footprint's outline, filled or hollow (doubled under Outlines only). Wide outlines let small footprints show from far away.">
         <div className="min-w-0">
-          <SliderControl label="Outline width" value={lineWidth} onChange={setLineWidth} min={0.5} max={12} step={0.5} decimals={1} suffix=" px" sliderId="coverage-line-width" />
+          <SliderControl label="Outline width" value={lineWidth} onChange={setLineWidth} min={COVERAGE_LINE_WIDTH_MIN} max={COVERAGE_LINE_WIDTH_MAX} step={0.5} decimals={1} suffix=" px" sliderId="coverage-line-width" />
         </div>
       </Tip>
       </>}

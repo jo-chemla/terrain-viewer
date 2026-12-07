@@ -161,7 +161,16 @@ export const coverageOutlineOnlyAtom = atomWithStorage("coverageOutlineOnly", fa
  *  by width / 1.5, so the thin QMS and Allmaps outlines stay thinner than the
  *  rest; wide outlines let small footprints show from far away. Local. */
 export const COVERAGE_LINE_WIDTH_DEFAULT = 1.5
-export const coverageLineWidthAtom = atomWithStorage("coverageLineWidth", COVERAGE_LINE_WIDTH_DEFAULT)
+export const COVERAGE_LINE_WIDTH_MIN = 0.5
+/** The slider's top, px (was 12); a stored wider value reads as 5. */
+export const COVERAGE_LINE_WIDTH_MAX = 5
+export const clampCoverageLineWidth = (v: unknown): number =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(COVERAGE_LINE_WIDTH_MAX, Math.max(COVERAGE_LINE_WIDTH_MIN, v)) : COVERAGE_LINE_WIDTH_DEFAULT
+const coverageLineWidthStoredAtom = atomWithStorage("coverageLineWidth", COVERAGE_LINE_WIDTH_DEFAULT)
+export const coverageLineWidthAtom = atom(
+  (get) => clampCoverageLineWidth(get(coverageLineWidthStoredAtom)),
+  (_get, set, v: number) => set(coverageLineWidthStoredAtom, clampCoverageLineWidth(v)),
+)
 /** Leave out the Esri Integrated Mesh footprints whose service the 3DTiled
  *  aggregate already holds (tagged in3dtiled by its loader). Local. */
 export const coverageHideEsriIn3dtiledAtom = atomWithStorage("coverageHideEsriIn3dtiled", false)

@@ -1,7 +1,9 @@
 // The "Coverage under the cursor" list (CoverageOverlayLayer's click modal):
 // the hits' source groups, dates, and the filters and orders the modal's
-// toolbar offers. Pure, so lib/coverage-results.test.ts runs it offline.
+// toolbar offers, and the session atom of its overlap minimums. Pure
+// otherwise, so lib/coverage-results.test.ts runs it offline.
 import { byOverlap, type OverlapStats } from "./coverage-in-view"
+import { atom } from "jotai"
 
 export interface CoverageHit {
   gsdM: number
@@ -108,6 +110,24 @@ export interface CoverageFilter {
 }
 
 export const NO_COVERAGE_FILTER: CoverageFilter = { text: "", group: "all", dated: false, withPicture: false, usable: false, minCover: 0, minInView: 0 }
+
+/** The two overlap minimums, kept apart from the rest of the filter: they
+ *  stick for the session (coverageOverlapFilterAtom) while the words, source
+ *  and switches start over on each click. */
+export type CoverageOverlapFilter = Pick<CoverageFilter, "minCover" | "minInView">
+/** "In view ≥ 5 %" by default: a click zoomed on a city leaves out the
+ *  country- and continent-wide maps, a speck of themselves in the view. */
+export const COVERAGE_OVERLAP_DEFAULT: CoverageOverlapFilter = { minCover: 0, minInView: 0.05 }
+export const NO_COVERAGE_OVERLAP: CoverageOverlapFilter = { minCover: 0, minInView: 0 }
+/** The overlap minimums picked in the coverage list, for the session: a
+ *  plain atom (no URL, no storage), so they outlive closing the list and new
+ *  clicks and reset on reload. */
+export const coverageOverlapFilterAtom = atom<CoverageOverlapFilter>(COVERAGE_OVERLAP_DEFAULT)
+/** The filter a list applies: its own fields with the session's overlap
+ *  minimums, these off when the list has no overlap stats to judge by (the
+ *  selects are hidden then, and every hit would go). */
+export const effectiveCoverageFilter = (local: CoverageFilter, overlap: CoverageOverlapFilter, hasStats: boolean): CoverageFilter =>
+  ({ ...local, ...(hasStats ? overlap : NO_COVERAGE_OVERLAP) })
 
 /** The steps the two overlap filters offer, as shares (0 is off). */
 export const OVERLAP_STEPS = [0, 0.01, 0.05, 0.1, 0.25, 0.5] as const
