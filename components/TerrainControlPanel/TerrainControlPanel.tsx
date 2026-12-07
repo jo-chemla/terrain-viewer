@@ -1164,13 +1164,13 @@ export function TerrainControlPanel({
                   <GeorefSection state={state} setState={setState} mapRef={mapRef} isOpen={sectionOpen.georef} onOpenChange={toggle("georef")} />
                 </div>
               )}
-              {/* Camera-pose animation has no meaning without a terrain/DEM
-                  scene to fly a camera through — historical mode is a flat 2D
-                  basemap view only. */}
-              {!historicalMode && (
-                <div id="tour-animation-section" className="scroll-mt-[100px]">
+              {/* In every mode: historical mode has no terrain to fly through,
+                  but a still camera stepping the timeline's dates is a
+                  timelapse (Animation → Timelapse in the docs). */}
+              <div id="tour-animation-section" className="scroll-mt-[100px]">
                 <AnimationSection
                   mapRef={mapRef}
+                  viewMapRefs={viewMapRefs}
                   isOpen={sectionOpen.animation}
                   onOpenChange={toggle("animation")}
                   appState={state}
@@ -1178,8 +1178,7 @@ export function TerrainControlPanel({
                   setAppStateSafe={setAppState}
                   withSeparator={false}
                 />
-                </div>
-              )}
+              </div>
             </>
           )}
         </div>
