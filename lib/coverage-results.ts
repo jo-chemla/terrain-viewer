@@ -176,10 +176,11 @@ export function filterCoverage(hits: CoverageHit[], f: CoverageFilter): Coverage
     if (f.dated && h.dateMs == null) return false
     if (f.withPicture && !hasPicture(h)) return false
     if (f.usable && !(h.useAs && h.overlay && !h.needsKey)) return false
-    // A hit without overlap stats (no footprint polygon) cannot show it meets
-    // a minimum, so it goes when either one is set.
-    if (f.minCover > 0 && !((h.stats?.cover ?? -1) >= f.minCover)) return false
-    if (f.minInView > 0 && !((h.stats?.inView ?? -1) >= f.minInView)) return false
+    // A hit without overlap stats (no footprint polygon) cannot be judged by
+    // a minimum, so it stays: with In view on by default, hiding it would
+    // drop it out of the box.
+    if (h.stats && f.minCover > 0 && !(h.stats.cover >= f.minCover)) return false
+    if (h.stats && f.minInView > 0 && !(h.stats.inView >= f.minInView)) return false
     if (!words.length) return true
     const text = `${h.label} ${h.detail} ${h.group.label}`.toLowerCase()
     return words.every((w) => text.includes(w))

@@ -45,10 +45,10 @@ test("overlap filters: least share of the view covered, least share of the footp
   assert.deepEqual(f({ minInView: 0.01 }), ["Plan de Paris", "France 1:50k", "Paris 1900"])
   // both together, and the bound is inclusive
   assert.deepEqual(f({ minCover: 0.4, minInView: 0.3 }), ["Plan de Paris", "Paris 1900"])
-  // a hit without stats goes when a minimum is set, stays otherwise
+  // a hit without stats stays, a minimum set or not
   const bare: CoverageHit = { label: "No footprint", detail: "", gsdM: 1, group: { key: "x", label: "X" } }
   assert.equal(filterCoverage([bare], NO_COVERAGE_FILTER).length, 1)
-  assert.equal(filterCoverage([bare], { ...NO_COVERAGE_FILTER, minInView: 0.01 }).length, 0)
+  assert.equal(filterCoverage([bare], { ...NO_COVERAGE_FILTER, minInView: 0.01 }).length, 1)
   assert.equal(isCoverageFiltered(NO_COVERAGE_FILTER), false)
   assert.equal(isCoverageFiltered({ ...NO_COVERAGE_FILTER, minCover: 0.1 }), true)
 })
