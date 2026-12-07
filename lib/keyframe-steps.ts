@@ -13,8 +13,8 @@ import { atom } from "jotai"
 
 /** One value of a track. `order` (a date for the timeline) finds the nearest
  *  value when the exact id is gone (a Wayback tick whose date moved when its
- *  real capture date arrived); `group` (the timeline's source) keeps a
- *  stepping inside one source when both poses sit in it. */
+ *  real capture date arrived) and bounds the stepping; `group` (the
+ *  timeline's source) prefers a value of the same source when the id is gone. */
 export interface DiscreteValue { id: string; label: string; order?: number; group?: string }
 
 export interface DiscreteTrack {
@@ -65,18 +65,26 @@ export function resolvePickIndex(values: DiscreteValue[], pick: DiscretePick | u
 }
 
 /** The indices (into `values`) a stepping visits from pick `from` to pick
- *  `to`, both included, in playing order. When both picks share a group the
- *  stepping stays in it (Wayback to Wayback walks only Wayback releases,
- *  even with Google Earth ticks between them); otherwise it walks every
- *  value. Empty when either pick cannot be found. */
+ *  `to`, in playing order: every value between the two picks' dates, both
+ *  ends included, whatever its group. The values are the ticks the timeline
+ *  shows now (its sources and pills that are on), so the timelapse plays
+ *  exactly the dates on screen between Pose 1 and Pose 2, backwards when
+ *  pose 2 is older. Without dates (or when no value lies between them, a
+ *  pick whose ticks were all filtered off) it walks the index range between
+ *  the two resolved picks. Empty when either pick cannot be found. */
 export function stepRange(values: DiscreteValue[], from: DiscretePick | undefined, to: DiscretePick | undefined): number[] {
   const a = resolvePickIndex(values, from)
   const b = resolvePickIndex(values, to)
   if (a === -1 || b === -1) return []
-  const lo = Math.min(a, b); const hi = Math.max(a, b)
-  const group = from?.g != null && from.g === to?.g && values[a].group === values[b].group ? values[a].group : undefined
   const out: number[] = []
-  for (let i = lo; i <= hi; i++) if (group == null || values[i].group === group || i === a || i === b) out.push(i)
+  const fo = from?.o; const tob = to?.o
+  if (fo != null && tob != null && Number.isFinite(fo) && Number.isFinite(tob)) {
+    const lo = Math.min(fo, tob); const hi = Math.max(fo, tob)
+    values.forEach((v, i) => { if (v.order != null && v.order >= lo && v.order <= hi) out.push(i) })
+    if (out.length) return fo <= tob ? out : out.reverse()
+  }
+  const lo = Math.min(a, b); const hi = Math.max(a, b)
+  for (let i = lo; i <= hi; i++) out.push(i)
   return a <= b ? out : out.reverse()
 }
 
@@ -89,25 +97,58 @@ export function stepAt(n: number, t: number): number {
   return Math.min(n - 1, Math.floor(c * n))
 }
 
-/** Frame count and length of an animation. With `framesPerStep` > 0 and a
- *  stepping of `steps` values, every value gets exactly that many frames and
- *  the duration follows (steps × framesPerStep / fps): one frame per release
- *  at 4 fps is a 4-releases-a-second timelapse. Otherwise the duration rules
- *  and the frame count is duration × fps, as before. */
-export function frameSchedule(o: { durationSec: number; fps: number; steps: number; framesPerStep: number }): { totalFrames: number; durationSec: number; stepped: boolean } {
+/** Frame count of an animation: duration × fps, at least one frame. The
+ *  discrete steps share it evenly (stepAt), so a 10 s timelapse of 5 dates
+ *  holds each date 2 s whatever the frame rate. */
+export function frameSchedule(o: { durationSec: number; fps: number }): { totalFrames: number; durationSec: number } {
   const fps = o.fps > 0 && Number.isFinite(o.fps) ? o.fps : 30
-  if (o.framesPerStep > 0 && o.steps > 1) {
-    const totalFrames = Math.round(o.steps) * Math.round(o.framesPerStep)
-    return { totalFrames, durationSec: totalFrames / fps, stepped: true }
-  }
-  const totalFrames = Math.max(1, Math.ceil(Math.max(0, o.durationSec) * fps))
-  return { totalFrames, durationSec: o.durationSec, stepped: false }
+  const durationSec = Number.isFinite(o.durationSec) ? Math.max(0, o.durationSec) : 0
+  return { totalFrames: Math.max(1, Math.ceil(durationSec * fps)), durationSec }
 }
 
 /** Progress of frame i of `total` (0 for the first, never 1: the existing
- *  export's convention). With a stepped schedule, frame i lands on step
- *  floor(i / framesPerStep), since stepAt(steps, i / (steps × k)) = floor(i / k). */
+ *  export's convention). Frame i shows step stepAt(n, i / total). */
 export const frameProgress = (i: number, total: number) => (total > 0 ? i / total : 0)
+
+/** True when some channel present in both records has a different value
+ *  (NaN equals NaN: an unknown elevation on both poses stays unknown). A
+ *  channel in one record only is not interpolated (lerpNumericMaps keeps
+ *  the first value), so it never moves. */
+export function channelsMove(a: Record<string, number>, b: Record<string, number>): boolean {
+  for (const k of Object.keys(a)) {
+    if (!(k in b)) continue
+    const x = a[k]; const y = b[k]
+    if (x !== y && !(Number.isNaN(x) && Number.isNaN(y))) return true
+  }
+  return false
+}
+
+/** Consecutive frames that show the same picture: rendered and captured
+ *  once, then held for `length` frames (one encoded sample of length / fps
+ *  seconds). */
+export interface FrameRun { start: number; length: number }
+
+/** The export's frames grouped into runs of identical pictures. When any
+ *  continuous channel moves (camera, interpolated numbers) every frame
+ *  differs; otherwise a frame differs from the previous one only when a
+ *  discrete track changes step, so a still-camera timelapse costs one
+ *  render per date. `stepLengths` are the stepped tracks' range lengths. */
+export function frameRuns(o: { totalFrames: number; moving: boolean; stepLengths: number[] }): FrameRun[] {
+  const total = Math.max(0, Math.floor(o.totalFrames))
+  if (o.moving) return Array.from({ length: total }, (_, i) => ({ start: i, length: 1 }))
+  const runs: FrameRun[] = []
+  let prev = ""
+  for (let i = 0; i < total; i++) {
+    const key = o.stepLengths.map((n) => stepAt(n, frameProgress(i, total))).join(",")
+    if (runs.length && key === prev) runs[runs.length - 1].length++
+    else runs.push({ start: i, length: 1 })
+    prev = key
+  }
+  return runs
+}
+
+/** A run's sample timing in seconds. */
+export const runTiming = (r: FrameRun, fps: number) => ({ timestamp: r.start / fps, duration: r.length / fps })
 
 /** True when the two cameras are the same, top-down and north-up: the only
  *  renders "Place on map" can drape back onto the map from four corners. */

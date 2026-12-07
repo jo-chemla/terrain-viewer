@@ -19,7 +19,7 @@
  */
 
 import { useRef, useState, useCallback, useEffect, useMemo, type RefObject } from "react"
-import { useQueryStates, parseAsBoolean, parseAsString, parseAsFloat, parseAsInteger, createParser } from "nuqs"
+import { useQueryStates, parseAsBoolean, parseAsString, parseAsFloat, createParser } from "nuqs"
 import { CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget } from "mediabunny"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -35,15 +35,16 @@ import { Section, GroupHeading, MobileSlider } from "./controls-components"
 import { atomWithStorage } from "jotai/utils"
 import { useAtom, useAtomValue, getDefaultStore } from "jotai"
 import { track } from "@/lib/analytics"
-import { discreteTracksAtom, frameProgress, frameSchedule, isStaticTopDown, pickOf, stepAt, stepRange, type DiscretePick, type DiscreteTrack } from "@/lib/keyframe-steps"
+import { channelsMove, discreteTracksAtom, frameProgress, frameRuns, frameSchedule, isStaticTopDown, runTiming, type FrameRun, pickOf, stepAt, stepRange, type DiscretePick, type DiscreteTrack } from "@/lib/keyframe-steps"
 import { isMapSettled, visibleMaps, waitForMapsSettled } from "@/lib/map-settle"
 import { deleteVideo, formatBytes, getVideo, listVideos, saveVideo, type LngLat, type VideoMeta } from "@/lib/video-library"
+import { addSnapshots, decodeSnapshot, encodeSnapshot, POSE_KEYS, subtractSnapshots, type AppSnapshot } from "@/lib/pose-codec"
+export type { AppSnapshot } from "@/lib/pose-codec"
 import { isVideoPlaced, placeVideoOnMaps, removeVideoFromMaps, subscribePlacedVideos } from "@/lib/video-overlay"
 import type { Map as MaplibreMap } from "maplibre-gl"
 import { orbitRequestAtom } from "@/lib/settings-atoms"
 import { Tip } from "@/components/ui/tooltip"
 
-// import { type AppSnapshot, type CameraPose, encodeSnapshot, decodeSnapshot } from "@/lib/pose-codec"
 // import { animEngine, spinEngine, fovEngine } from "@/lib/animation-engine"
 
 /**
@@ -63,60 +64,6 @@ import { Tip } from "@/components/ui/tooltip"
 
 
 
-
-/**
- * pose-codec.ts
- *
- * Compact JSON encode/decode of AppSnapshot for URL storage. A pose has 9 floats
- * (lat, lng, zoom, pitch, bearing, roll, vfov, refWidth, elevation) plus a variable-size
- * numericState map (only populated in "Complete" mode — see captureSnapshot).
- *
- * Format: `{"pose": {lat, lng, ...}, "numericState": {...}?}` — named keys rather
- * than a positional array, deliberately, for forward/backward compatibility: if a
- * pose field is ever added, removed, or reordered in CameraPose, an old encoded
- * URL still decodes correctly (missing fields fall back to DEFAULT_POSE below,
- * extra/unknown fields are ignored) instead of silently misreading values at the
- * wrong array index. The numericState object is omitted entirely when empty (the
- * common case: Smooth mode, or Complete mode where nothing besides camera differs).
- * Numbers are rounded to 6 decimals since raw float64 precision isn't meaningful
- * for lat/lng/opacity/etc and only adds digits. nuqs URL-encodes this string like
- * any other query value — no extra base64 layer needed.
- */
-
-interface CameraPose {
-  lat: number
-  lng: number
-  zoom: number
-  pitch: number
-  bearing: number
-  roll: number
-  vfov: number
-  refWidth: number
-  /** Camera-target elevation (metres, MapLibre's `getCameraTargetElevation`).
-   *  NaN when unknown: poses captured before this field existed encode it as
-   *  null and decode to NaN, and every delta through NaN stays NaN, so
-   *  playback falls back to the height held at play start for that pose. */
-  elevation: number
-}
-
-export interface AppSnapshot {
-  pose: CameraPose
-  numericState: Record<string, number>
-  /** Discrete tracks' values at capture (lib/keyframe-steps.ts), by track
-   *  id: the historical timeline's tick per view. Stepped, never lerped.
-   *  Complete mode only; absent on poses captured before it existed. */
-  discreteState?: Record<string, DiscretePick>
-}
-
-const POSE_KEYS: (keyof CameraPose)[] = [
-  "lat", "lng", "zoom", "pitch", "bearing", "roll", "vfov", "refWidth", "elevation",
-]
-
-// Fallback values for decoding a pose that's missing fields (e.g. an older/newer
-// URL than this build expects) — matches this app's own default camera view.
-const DEFAULT_POSE: CameraPose = {
-  lat: 21.4208, lng: 0, zoom: 1.52, pitch: 0, bearing: 0, roll: 0, vfov: 36.869898, refWidth: 800, elevation: NaN,
-}
 
 // Default values for the numeric (non-camera) state fields that can end up in a
 // pose's numericState — kept in sync by hand with the nuqs defaults declared in
@@ -146,77 +93,6 @@ const NUMERIC_STATE_DEFAULTS: Record<string, number> = {
   slopeMaxDegrees: 55,
 }
 
-const round6 = (n: number) => Math.round(n * 1e6) / 1e6
-
-// ─── Encode ─────────────────────────────────────────────────────────────────────
-
-function encodeSnapshot(snap: AppSnapshot): string {
-  const pose: Partial<Record<keyof CameraPose, number>> = {}
-  for (const k of POSE_KEYS) pose[k] = round6(snap.pose[k])
-  const numericEntries = Object.entries(snap.numericState)
-  const obj: { pose: typeof pose; numericState?: Record<string, number>; discreteState?: Record<string, DiscretePick> } = { pose }
-  if (numericEntries.length > 0) {
-    obj.numericState = Object.fromEntries(numericEntries.map(([k, v]) => [k, round6(v)]))
-  }
-  if (snap.discreteState && Object.keys(snap.discreteState).length > 0) obj.discreteState = snap.discreteState
-  return JSON.stringify(obj)
-}
-
-// ─── Decode ─────────────────────────────────────────────────────────────────────
-
-function decodeSnapshot(encoded: string): AppSnapshot | null {
-  try {
-    const obj = JSON.parse(encoded)
-    if (!obj || typeof obj !== "object" || !obj.pose || typeof obj.pose !== "object") return null
-    const pose = {} as CameraPose
-    for (const k of POSE_KEYS) {
-      const v = obj.pose[k]
-      pose[k] = typeof v === "number" ? v : DEFAULT_POSE[k]
-    }
-    const numericState = obj.numericState && typeof obj.numericState === "object" ? obj.numericState : {}
-    const discreteState: Record<string, DiscretePick> = {}
-    if (obj.discreteState && typeof obj.discreteState === "object") {
-      for (const [k, p] of Object.entries(obj.discreteState as Record<string, unknown>)) {
-        const pick = p as Partial<DiscretePick> | null
-        if (pick && typeof pick.v === "string") discreteState[k] = { v: pick.v, ...(typeof pick.o === "number" ? { o: pick.o } : {}), ...(typeof pick.g === "string" ? { g: pick.g } : {}) }
-      }
-    }
-    return { pose, numericState, ...(Object.keys(discreteState).length ? { discreteState } : {}) }
-  } catch {
-    return null
-  }
-}
-
-// ─── Delta helpers ──────────────────────────────────────────────────────────
-// pose2 is stored in the URL as a delta from pose1 rather than an absolute
-// snapshot — deltas are small numbers so there's no need for a fancier
-// compressed encoding, but we still run them through the same compact binary
-// codec above since it already handles the numericState map generically.
-
-function subtractSnapshots(a: AppSnapshot, b: AppSnapshot): AppSnapshot {
-  const pose = {} as CameraPose
-  for (const k of POSE_KEYS) pose[k] = a.pose[k] - b.pose[k]
-  const numericState: Record<string, number> = {}
-  // Only keep keys that actually changed between the two captures — a field
-  // overridden identically in both poses (or only in one, diffing against the
-  // implicit 0) would otherwise pad the delta with pointless `key: 0` entries.
-  for (const k of Object.keys(a.numericState)) {
-    const delta = a.numericState[k] - (b.numericState[k] ?? 0)
-    if (delta !== 0) numericState[k] = delta
-  }
-  // Discrete values cannot be subtracted: the "delta" carries pose 2's own
-  // picks, absolute (addSnapshots lays them over pose 1's).
-  return { pose, numericState, ...(a.discreteState && Object.keys(a.discreteState).length ? { discreteState: a.discreteState } : {}) }
-}
-
-function addSnapshots(a: AppSnapshot, delta: AppSnapshot): AppSnapshot {
-  const pose = {} as CameraPose
-  for (const k of POSE_KEYS) pose[k] = a.pose[k] + delta.pose[k]
-  const numericState: Record<string, number> = {}
-  for (const k of Object.keys(delta.numericState)) numericState[k] = (a.numericState[k] ?? 0) + delta.numericState[k]
-  const discreteState = { ...(a.discreteState ?? {}), ...(delta.discreteState ?? {}) }
-  return { pose, numericState, ...(Object.keys(discreteState).length ? { discreteState } : {}) }
-}
 
 // ─── nuqs parser for poses ──────────────────────────────────────────────────────
 
@@ -463,6 +339,19 @@ function discreteCommitted(): boolean {
   return true
 }
 
+/** True when anything continuous changes between the two poses: the
+ *  camera (refWidth is not applied, so it does not count) or, with the app
+ *  state animated, an interpolated number. A pose pair that only steps
+ *  dates shows the same picture between two steps (frameRuns). */
+function posesMove(p1: AppSnapshot, p2: AppSnapshot, withAppState: boolean): boolean {
+  const cam = (p: AppSnapshot) => Object.fromEntries(POSE_KEYS.filter((k) => k !== "refWidth").map((k) => [k, p.pose[k]]))
+  if (channelsMove(cam(p1), cam(p2))) return true
+  if (!withAppState || !Object.keys(p1.numericState).length || !Object.keys(p2.numericState).length) return false
+  const tracks = getTracks()
+  const animated = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).filter(([k]) => !isDiscreteOwnedField(k.split(".")[0], tracks)))
+  return channelsMove(animated(p1.numericState), animated(p2.numericState))
+}
+
 /**
  * Apply a raw [0..1] progress value to the map + optional appState.
  */
@@ -596,8 +485,12 @@ function reviveMapInteractions(map: ExportMap) {
 // needs. Falls back to the MediaRecorder/WebM path below if MediaBunny throws
 // (e.g. a browser without the WebCodecs VideoEncoder), so export still succeeds
 // either way, just as a heavier .webm file instead of .mp4.
+//
+// Each exporter walks the frames as runs (lib/keyframe-steps.ts frameRuns):
+// a run of identical pictures (a still camera on one timeline date) is
+// rendered, settled and captured once, then held for the run's length.
 async function exportVideoMediaBunny(
-  canvas: HTMLCanvasElement, fps: number, totalFrames: number,
+  canvas: HTMLCanvasElement, fps: number, totalFrames: number, runs: FrameRun[],
   extraFramesPerStep: number,
   onProgress: (progress: number, codec: string) => void,
   recordFrame: (frameIndex: number, totalFrames: number) => Promise<void>
@@ -621,15 +514,16 @@ async function exportVideoMediaBunny(
   await output.start()
 
   try {
-    for (let i = 0; i < totalFrames; i++) {
-      await recordFrame(i, totalFrames)
+    for (const run of runs) {
+      await recordFrame(run.start, totalFrames)
       for (let f = 0; f < 2 + extraFramesPerStep; f++) await new Promise(r => requestAnimationFrame(r))
 
-      const timestamp = i / fps
-      const duration = 1 / fps
+      // One sample held for the whole run: MP4 samples carry their own
+      // duration, so a date shown for 2 s is one encoded frame, not 120.
+      const { timestamp, duration } = runTiming(run, fps)
       await videoSource.add(timestamp, duration)
 
-      onProgress((i + 1) / totalFrames, "Exporting via MediaBunny (MP4/H.264)")
+      onProgress((run.start + run.length) / totalFrames, "Exporting via MediaBunny (MP4/H.264)")
     }
 
     await output.finalize()
@@ -656,7 +550,7 @@ function getAvcLevel(width: number, height: number): string {
 }
 
 async function exportVideoWebCodecs(
-  canvas: HTMLCanvasElement, fps: number, totalFrames: number,
+  canvas: HTMLCanvasElement, fps: number, totalFrames: number, runs: FrameRun[],
   extraFramesPerStep: number,
   onProgress: (progress: number, codec: string) => void,
   recordFrame: (frameIndex: number, totalFrames: number) => Promise<void>
@@ -683,19 +577,23 @@ async function exportVideoWebCodecs(
     avc: { format: "avc" },
   })
 
-  for (let i = 0; i < totalFrames; i++) {
-    await recordFrame(i, totalFrames)
+  for (const run of runs) {
+    await recordFrame(run.start, totalFrames)
     for (let f = 0; f < 2 + extraFramesPerStep; f++) await new Promise(r => requestAnimationFrame(r))
 
+    // A bare H.264 stream has no sample durations: the run's picture is
+    // captured once and encoded once per frame (no render, no wait).
     const bitmap = await createImageBitmap(canvas)
-    const frame = new VideoFrame(bitmap, {
-      timestamp: (i / fps) * 1_000_000,
-      duration: (1 / fps) * 1_000_000,
-    })
-    encoder.encode(frame, { keyFrame: i % 30 === 0 })
-    frame.close()
+    for (let i = run.start; i < run.start + run.length; i++) {
+      const frame = new VideoFrame(bitmap, {
+        timestamp: (i / fps) * 1_000_000,
+        duration: (1 / fps) * 1_000_000,
+      })
+      encoder.encode(frame, { keyFrame: i % 30 === 0 })
+      frame.close()
+    }
     bitmap.close()
-    onProgress((i + 1) / totalFrames, "Exporting via WebCodecs (H.264)")
+    onProgress((run.start + run.length) / totalFrames, "Exporting via WebCodecs (H.264)")
   }
 
   await encoder.flush()
@@ -709,7 +607,7 @@ async function exportVideoWebCodecs(
 }
 
 async function exportVideoMediaRecorder(
-  canvas: HTMLCanvasElement, fps: number, totalFrames: number,
+  canvas: HTMLCanvasElement, fps: number, totalFrames: number, runs: FrameRun[],
   extraFramesPerStep: number,
   onProgress: (progress: number, codec: string) => void,
   recordFrame: (frameIndex: number, totalFrames: number) => Promise<void>
@@ -728,15 +626,21 @@ async function exportVideoMediaRecorder(
     recorder.onstop = () => resolve(new Blob(chunks, { type: selected.mimeType }))
     recorder.onerror = reject
     recorder.start()
-    let i = 0
+    // MediaRecorder times frames by the wall clock: a run is rendered once,
+    // then its picture is re-sent once per frame, a frame apart.
+    let r = 0
     const next = async () => {
-      if (i >= totalFrames) { recorder.stop(); return }
-      await recordFrame(i, totalFrames)
-      for (let f = 0; f < 2 + extraFramesPerStep; f++) await new Promise(r => requestAnimationFrame(r))
+      if (r >= runs.length) { recorder.stop(); return }
+      const run = runs[r]
+      await recordFrame(run.start, totalFrames)
+      for (let f = 0; f < 2 + extraFramesPerStep; f++) await new Promise(res => requestAnimationFrame(res))
       const track = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined
-      track?.requestFrame?.()
-      onProgress((i + 1) / totalFrames, `Exporting via ${selected.name}`)
-      i++
+      for (let k = 0; k < run.length; k++) {
+        if (k > 0) await new Promise(res => requestAnimationFrame(res))
+        track?.requestFrame?.()
+      }
+      onProgress((run.start + run.length) / totalFrames, `Exporting via ${selected.name}`)
+      r++
       requestAnimationFrame(next)
     }
     next()
@@ -779,9 +683,8 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     // Stored as a delta from pose1 (see subtractSnapshots/addSnapshots below), not an
     // absolute snapshot — deltas tend to be small so there's nothing extra to compress.
     animPose2Delta:   parseAsSnapshot,
-    // Frames per discrete step (a timeline date): 0 lets the duration rule;
-    // n > 0 gives every date exactly n frames and the duration follows.
-    animFramesPerStep: parseAsInteger.withDefault(0),
+    // animFramesPerStep (frames per timeline date, 2026-12-07) is gone: the
+    // dates share the duration evenly. Old links carrying it load and ignore it.
   }, { shallow: true })
 
   const {
@@ -792,7 +695,6 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     animPlaying360: spinning,
     animPose1Delta: pose1,
     animPose2Delta: pose2Delta,
-    animFramesPerStep: framesPerStep,
   } = animParams
 
   const pose2 = useMemo(
@@ -859,8 +761,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     [smoothCamera, pose1, pose2, discreteTracks],
   )
   const stepCount = stepRuns.reduce((n, r) => Math.max(n, r.range.length), 1)
-  const schedule = frameSchedule({ durationSec, fps, steps: stepCount, framesPerStep })
-  const durationMs = schedule.durationSec * 1_000
+  const durationMs = durationSec * 1_000
 
   // ═══ Local state (component-only) ═════════════════════════════════════════
   const [progress, setProgress] = useState(0)
@@ -896,9 +797,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
 
   useEffect(() => { durationMsRef.current = durationMs }, [durationMs])
   const durationSecRef = useRef(durationSec)
-  const framesPerStepRef = useRef(framesPerStep)
   useEffect(() => { durationSecRef.current = durationSec }, [durationSec])
-  useEffect(() => { framesPerStepRef.current = framesPerStep }, [framesPerStep])
   useEffect(() => { loopRef.current = loopMode }, [loopMode])
   useEffect(() => { p1Ref.current = pose1 }, [pose1])
   useEffect(() => { p2Ref.current = pose2 }, [pose2])
@@ -1170,18 +1069,25 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     stopPlay()
     lastAppliedStep.clear()
     setExporting(true); setExportProgress(0); setExportCodec(""); setExportStatus("")
-    // The schedule as of now (the timeline's ticks can have changed since
-    // the last render): with frames per date set, every date gets exactly
-    // that many frames.
+    // The steps as of now (the timeline's ticks can have changed since the
+    // last render); they share the duration evenly.
     const steps = appRef.current ? discreteStepCount(p1, p2) : 1
-    const sched = frameSchedule({ durationSec: durationSecRef.current, fps, steps, framesPerStep: framesPerStepRef.current })
+    const sched = frameSchedule({ durationSec: durationSecRef.current, fps })
     const totalFrames = sched.totalFrames
+    // Frames that show the same picture are rendered once (a still camera
+    // on one date): one render per date for a static timelapse.
+    const runs = frameRuns({
+      totalFrames,
+      moving: posesMove(p1, p2, !!appRef.current),
+      stepLengths: appRef.current ? discreteRuns(p1, p2).map((r) => r.range.length) : [],
+    })
     track("tools-animation", {
       action: "video-export",
       durationSec: Math.round(sched.durationSec * 10) / 10,
       resolution: resolutionKey,
       fps,
       steps,
+      renders: runs.length,
       waitTiles: waitTilesExport,
     })
 
@@ -1237,20 +1143,20 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
       let extension = "mp4"
       try {
         videoBlob = await exportVideoMediaBunny(
-          canvas, fps, totalFrames, selectedQuality.extraFrames, onProgress, recordFrame
+          canvas, fps, totalFrames, runs, selectedQuality.extraFrames, onProgress, recordFrame
         )
       } catch (mediaBunnyError) {
         console.warn("MediaBunny export failed, falling back to WebCodecs:", mediaBunnyError)
         lastAppliedStep.clear()
         try {
           videoBlob = await exportVideoWebCodecs(
-            canvas, fps, totalFrames, selectedQuality.extraFrames, onProgress, recordFrame
+            canvas, fps, totalFrames, runs, selectedQuality.extraFrames, onProgress, recordFrame
           )
         } catch (webCodecsError) {
           console.warn("WebCodecs export failed, falling back to MediaRecorder:", webCodecsError)
           lastAppliedStep.clear()
           videoBlob = await exportVideoMediaRecorder(
-            canvas, fps, totalFrames, selectedQuality.extraFrames, onProgress, recordFrame
+            canvas, fps, totalFrames, runs, selectedQuality.extraFrames, onProgress, recordFrame
           )
           extension = "webm"
         }
@@ -1264,8 +1170,8 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
 
       // Kept in the browser's video list (IndexedDB) as well.
-      const runs = appRef.current ? discreteRuns(p1, p2) : []
-      const longest = runs.reduce<DiscreteRun | null>((best, r) => (!best || r.range.length > best.range.length ? r : best), null)
+      const tracksRun = appRef.current ? discreteRuns(p1, p2) : []
+      const longest = tracksRun.reduce<DiscreteRun | null>((best, r) => (!best || r.range.length > best.range.length ? r : best), null)
       const stepLabel = longest && longest.range.length > 1
         ? `${longest.track.values[longest.range[0]]?.label ?? "?"} → ${longest.track.values[longest.range[longest.range.length - 1]]?.label ?? "?"}`
         : "Animation"
@@ -1412,9 +1318,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
           <div className="flex items-center gap-1">
             <Input
               type="number" min={0.5} max={300} step={0.5}
-              // Frames per date set: the duration follows from it (shown, not editable).
-              value={schedule.stepped ? String(Math.round(schedule.durationSec * 100) / 100) : durationDraft}
-              title={schedule.stepped ? "Set by Frames per date: dates × frames ÷ FPS" : undefined}
+              value={durationDraft}
               onChange={e => {
                 const raw = e.target.value
                 setDurationDraft(raw)
@@ -1425,7 +1329,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
                 const v = parseFloat(durationDraft)
                 if (isNaN(v) || v <= 0) setDurationDraft(String(durationSec))
               }}
-              disabled={exporting || schedule.stepped}
+              disabled={exporting}
               className="w-full h-8 text-xs px-2"
             />
             <span className="text-xs text-muted-foreground shrink-0">s</span>
@@ -1449,21 +1353,9 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
         <div className="mt-2 flex flex-col gap-1.5 min-w-0">
           {stepRuns.filter((r) => r.range.length > 1).map((r) => (
             <p key={r.track.id} className="text-xs text-muted-foreground break-words">
-              {r.track.label}: {r.range.length} dates, {r.track.values[r.range[0]]?.label} → {r.track.values[r.range[r.range.length - 1]]?.label}
+              {r.track.label}: {r.range.length} dates, {r.track.values[r.range[0]]?.label} → {r.track.values[r.range[r.range.length - 1]]?.label}, {(durationSec / r.range.length).toFixed(2)} s each
             </p>
           ))}
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-            <Tip content="Frames each date is held for. 0: the dates share the duration evenly. 1 or more: every date gets exactly that many frames, and the duration follows (dates × frames ÷ FPS).">
-              <Label className="text-xs text-muted-foreground">Frames per date</Label>
-            </Tip>
-            <Input
-              type="number" min={0} max={600} step={1}
-              value={framesPerStep}
-              onChange={(e) => { const v = parseInt(e.target.value, 10); setAnimParams({ animFramesPerStep: Number.isFinite(v) && v > 0 ? Math.min(600, v) : 0 }) }}
-              disabled={exporting}
-              className="h-8 w-20 text-xs px-2"
-            />
-          </div>
           <div className="flex items-center justify-between gap-2 min-w-0">
             <Tip content="Live playback stops its clock on each new date until every visible map has its tiles (exports have their own switch below).">
               <Label className="text-xs text-muted-foreground">Wait for tiles while playing</Label>
@@ -1524,10 +1416,23 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
         <TooltipTrigger
           render={
             <span className="block mt-2">
-              <Button variant="outline" className="w-full cursor-pointer"
+              <Button variant="outline" className="w-full min-w-0 overflow-hidden cursor-pointer"
                 disabled={!canPlay || exporting} onClick={handleExportVideo}>
                 {exporting ? (
-                  <><Download className="h-4 w-4 mr-2 animate-pulse" />{exportCodec || "Exporting…"}{exportCodec && ` ${Math.round(exportProgress * 100)}%`}</>
+                  // Icon, bar, then the text: the text truncates first (the
+                  // percentage leads it), the icon and the bar never move.
+                  <span className="flex w-full min-w-0 items-center gap-2" title={exportCodec ? `${Math.round(exportProgress * 100)}% · ${exportCodec}` : "Exporting…"}>
+                    <Download className="h-4 w-4 shrink-0 animate-pulse" />
+                    <span
+                      className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted"
+                      role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(exportProgress * 100)}
+                    >
+                      <span className="block h-full bg-primary transition-[width]" style={{ width: `${Math.round(exportProgress * 100)}%` }} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-left tabular-nums">
+                      {exportCodec ? `${Math.round(exportProgress * 100)}% · ${exportCodec}` : "Exporting…"}
+                    </span>
+                  </span>
                 ) : (
                   <><Video className="h-4 w-4 mr-2" />Export Video</>
                 )}

@@ -1150,7 +1150,7 @@ export const QUERY_STATE_PARSERS = {
     // view says where it is. Not a search; typing replaces it.
     place: parseAsString.withDefault(""),
     // Keyframe/360 animation state (animDuration, animLoopMode, animSmoothCamera,
-    // animPlaying, animPlaying360, animPose1, animPose2Delta, animFramesPerStep) lives in its own nuqs
+    // animPlaying, animPlaying360, animPose1, animPose2Delta) lives in its own nuqs
     // hook inside CameraUtilities.tsx, not in this shared bag.
     invertColorRamp: parseAsBoolean.withDefault(false),
     // Max map bounds (Settings > Map Bounds) — constrains pan/zoom rather than a
