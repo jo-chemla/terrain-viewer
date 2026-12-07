@@ -24,7 +24,7 @@ import { findDatedImagery } from "./dated-imagery"
 import { TIMELINE_SOURCE_IDS } from "./historical-sources"
 import { TIMELINE_CATALOG_BY_ID } from "./timeline-catalogs"
 import { isEliBasemapId } from "./eli-timeline"
-import { coverageGroups } from "./coverage-overlays"
+import { COVERAGE_ID_ALIASES, coverageGroups } from "./coverage-overlays"
 import { MATCAP_TEXTURES } from "./matcap-textures"
 import { getProjectConfig } from "./project-config"
 import { urlKeyOf } from "./url-keys"
@@ -78,7 +78,7 @@ const MATCAP_IDS = new Set(MATCAP_TEXTURES.map((t) => t.id))
  *  id is not built from a source id (mapterhorn, bing3d, qmsAll, library …). */
 const COVERAGE_TOKENS = (() => {
   const groups = coverageGroups({ terrains: [], basemaps: [], eliInView: [] })
-  return new Set([...groups.map((g) => g.key), ...groups.flatMap((g) => g.leaves.map((l) => l.id)).filter((id) => !id.includes(":"))])
+  return new Set([...groups.map((g) => g.key), ...groups.flatMap((g) => g.leaves.map((l) => l.id)).filter((id) => !id.includes(":")), ...Object.keys(COVERAGE_ID_ALIASES)])
 })()
 
 /** An id that says by itself what it is, so no list has to hold it. */

@@ -71,7 +71,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { URL_KEYS, getUrlParam } from "@/lib/url-keys"
 import { findUnknownSourceIds, unknownSourceMessages } from "@/lib/unknown-source-ids"
 import { bookmarksAtom, mergeImportedBookmarks, type Bookmark } from "@/lib/bookmarks"
-import { coverageGroups, parseAsCoverageOverlays } from "@/lib/coverage-overlays"
+import { COVERAGE_ID_ALIASES, coverageGroups, parseAsCoverageOverlays } from "@/lib/coverage-overlays"
 import { GRID_LAYOUTS, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, sourceFieldName, permuteViewsUpdates, bottomRightView, rightmostViewsPerRow, SPLIT_STYLES, splitBlendCss, compositeSteps, compositeUsesEdges, effectiveSideColor, tintedCompositeOn, edgeFilterPrimitives, EDGE_FILTER_ID, EDGE_FILTER_A_ID, BLEND_MODES, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
 import { cn } from "@/lib/utils"
 
@@ -2394,9 +2394,12 @@ export function TerrainViewer() {
       for (const token of coverageTokens) {
         const group = groups.find((g) => g.key === token)
         // A group key stands for its own leaves and those of the groups
-        // nested in it (OpenTopography inside 3D and LiDAR coverage).
-        if (group) for (const g of groups) if (g === group || g.parent === group.key) for (const leaf of g.leaves) ids.add(leaf.id)
-        if (!group) ids.add(token)
+        // nested in it, at any depth (OpenTopography inside 3D and LiDAR
+        // coverage, the 3DTiled formats inside 3DTiled aggregates); a former
+        // leaf id kept for old links stands for what replaced it.
+        const addGroup = (k: string): void => { for (const g of groups) if (g.key === k) g.leaves.forEach((l) => ids.add(l.id)); else if (g.parent === k) addGroup(g.key) }
+        if (group) addGroup(group.key)
+        else for (const id of COVERAGE_ID_ALIASES[token] ?? [token]) ids.add(id)
       }
       // The section's fold is the visitor's own (sectionOpenAtom): a link
       // that wants Source Info open says so with ?openSections=sourceInfo.
