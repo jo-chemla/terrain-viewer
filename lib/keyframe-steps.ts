@@ -97,24 +97,17 @@ export function stepAt(n: number, t: number): number {
   return Math.min(n - 1, Math.floor(c * n))
 }
 
-/** Frame count and length of an animation. With `framesPerStep` > 0 and a
- *  stepping of `steps` values, every value gets exactly that many frames and
- *  the duration follows (steps × framesPerStep / fps): one frame per release
- *  at 4 fps is a 4-releases-a-second timelapse. Otherwise the duration rules
- *  and the frame count is duration × fps, as before. */
-export function frameSchedule(o: { durationSec: number; fps: number; steps: number; framesPerStep: number }): { totalFrames: number; durationSec: number; stepped: boolean } {
+/** Frame count of an animation: duration × fps, at least one frame. The
+ *  discrete steps share it evenly (stepAt), so a 10 s timelapse of 5 dates
+ *  holds each date 2 s whatever the frame rate. */
+export function frameSchedule(o: { durationSec: number; fps: number }): { totalFrames: number; durationSec: number } {
   const fps = o.fps > 0 && Number.isFinite(o.fps) ? o.fps : 30
-  if (o.framesPerStep > 0 && o.steps > 1) {
-    const totalFrames = Math.round(o.steps) * Math.round(o.framesPerStep)
-    return { totalFrames, durationSec: totalFrames / fps, stepped: true }
-  }
-  const totalFrames = Math.max(1, Math.ceil(Math.max(0, o.durationSec) * fps))
-  return { totalFrames, durationSec: o.durationSec, stepped: false }
+  const durationSec = Number.isFinite(o.durationSec) ? Math.max(0, o.durationSec) : 0
+  return { totalFrames: Math.max(1, Math.ceil(durationSec * fps)), durationSec }
 }
 
 /** Progress of frame i of `total` (0 for the first, never 1: the existing
- *  export's convention). With a stepped schedule, frame i lands on step
- *  floor(i / framesPerStep), since stepAt(steps, i / (steps × k)) = floor(i / k). */
+ *  export's convention). Frame i shows step stepAt(n, i / total). */
 export const frameProgress = (i: number, total: number) => (total > 0 ? i / total : 0)
 
 /** True when the two cameras are the same, top-down and north-up: the only

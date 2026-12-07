@@ -19,7 +19,7 @@
  */
 
 import { useRef, useState, useCallback, useEffect, useMemo, type RefObject } from "react"
-import { useQueryStates, parseAsBoolean, parseAsString, parseAsFloat, parseAsInteger, createParser } from "nuqs"
+import { useQueryStates, parseAsBoolean, parseAsString, parseAsFloat, createParser } from "nuqs"
 import { CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget } from "mediabunny"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -779,9 +779,8 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     // Stored as a delta from pose1 (see subtractSnapshots/addSnapshots below), not an
     // absolute snapshot — deltas tend to be small so there's nothing extra to compress.
     animPose2Delta:   parseAsSnapshot,
-    // Frames per discrete step (a timeline date): 0 lets the duration rule;
-    // n > 0 gives every date exactly n frames and the duration follows.
-    animFramesPerStep: parseAsInteger.withDefault(0),
+    // animFramesPerStep (frames per timeline date, 2026-12-07) is gone: the
+    // dates share the duration evenly. Old links carrying it load and ignore it.
   }, { shallow: true })
 
   const {
@@ -792,7 +791,6 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     animPlaying360: spinning,
     animPose1Delta: pose1,
     animPose2Delta: pose2Delta,
-    animFramesPerStep: framesPerStep,
   } = animParams
 
   const pose2 = useMemo(
@@ -859,8 +857,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     [smoothCamera, pose1, pose2, discreteTracks],
   )
   const stepCount = stepRuns.reduce((n, r) => Math.max(n, r.range.length), 1)
-  const schedule = frameSchedule({ durationSec, fps, steps: stepCount, framesPerStep })
-  const durationMs = schedule.durationSec * 1_000
+  const durationMs = durationSec * 1_000
 
   // ═══ Local state (component-only) ═════════════════════════════════════════
   const [progress, setProgress] = useState(0)
@@ -896,9 +893,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
 
   useEffect(() => { durationMsRef.current = durationMs }, [durationMs])
   const durationSecRef = useRef(durationSec)
-  const framesPerStepRef = useRef(framesPerStep)
   useEffect(() => { durationSecRef.current = durationSec }, [durationSec])
-  useEffect(() => { framesPerStepRef.current = framesPerStep }, [framesPerStep])
   useEffect(() => { loopRef.current = loopMode }, [loopMode])
   useEffect(() => { p1Ref.current = pose1 }, [pose1])
   useEffect(() => { p2Ref.current = pose2 }, [pose2])
@@ -1170,11 +1165,10 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     stopPlay()
     lastAppliedStep.clear()
     setExporting(true); setExportProgress(0); setExportCodec(""); setExportStatus("")
-    // The schedule as of now (the timeline's ticks can have changed since
-    // the last render): with frames per date set, every date gets exactly
-    // that many frames.
+    // The steps as of now (the timeline's ticks can have changed since the
+    // last render); they share the duration evenly.
     const steps = appRef.current ? discreteStepCount(p1, p2) : 1
-    const sched = frameSchedule({ durationSec: durationSecRef.current, fps, steps, framesPerStep: framesPerStepRef.current })
+    const sched = frameSchedule({ durationSec: durationSecRef.current, fps })
     const totalFrames = sched.totalFrames
     track("tools-animation", {
       action: "video-export",
@@ -1412,9 +1406,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
           <div className="flex items-center gap-1">
             <Input
               type="number" min={0.5} max={300} step={0.5}
-              // Frames per date set: the duration follows from it (shown, not editable).
-              value={schedule.stepped ? String(Math.round(schedule.durationSec * 100) / 100) : durationDraft}
-              title={schedule.stepped ? "Set by Frames per date: dates × frames ÷ FPS" : undefined}
+              value={durationDraft}
               onChange={e => {
                 const raw = e.target.value
                 setDurationDraft(raw)
@@ -1425,7 +1417,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
                 const v = parseFloat(durationDraft)
                 if (isNaN(v) || v <= 0) setDurationDraft(String(durationSec))
               }}
-              disabled={exporting || schedule.stepped}
+              disabled={exporting}
               className="w-full h-8 text-xs px-2"
             />
             <span className="text-xs text-muted-foreground shrink-0">s</span>
@@ -1449,21 +1441,9 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
         <div className="mt-2 flex flex-col gap-1.5 min-w-0">
           {stepRuns.filter((r) => r.range.length > 1).map((r) => (
             <p key={r.track.id} className="text-xs text-muted-foreground break-words">
-              {r.track.label}: {r.range.length} dates, {r.track.values[r.range[0]]?.label} → {r.track.values[r.range[r.range.length - 1]]?.label}
+              {r.track.label}: {r.range.length} dates, {r.track.values[r.range[0]]?.label} → {r.track.values[r.range[r.range.length - 1]]?.label}, {(durationSec / r.range.length).toFixed(2)} s each
             </p>
           ))}
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-            <Tip content="Frames each date is held for. 0: the dates share the duration evenly. 1 or more: every date gets exactly that many frames, and the duration follows (dates × frames ÷ FPS).">
-              <Label className="text-xs text-muted-foreground">Frames per date</Label>
-            </Tip>
-            <Input
-              type="number" min={0} max={600} step={1}
-              value={framesPerStep}
-              onChange={(e) => { const v = parseInt(e.target.value, 10); setAnimParams({ animFramesPerStep: Number.isFinite(v) && v > 0 ? Math.min(600, v) : 0 }) }}
-              disabled={exporting}
-              className="h-8 w-20 text-xs px-2"
-            />
-          </div>
           <div className="flex items-center justify-between gap-2 min-w-0">
             <Tip content="Live playback stops its clock on each new date until every visible map has its tiles (exports have their own switch below).">
               <Label className="text-xs text-muted-foreground">Wait for tiles while playing</Label>
