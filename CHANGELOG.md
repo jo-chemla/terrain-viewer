@@ -1,3 +1,31 @@
+# Changelog — Timelapse Videos, Météo-France Checked Live, GEM-15 Latest
+
+<!-- released: 2026-12-07T18:00 -->
+
+#### TL;DR
+
+- **[Timelapse videos](/docs/features/tools)**: a still camera stepping through the timeline's dates (Wayback, Google Earth historical), every frame waiting for its tiles, videos saved in the browser and placed back on the map.
+- **[Météo-France forecasts and bulletin, checked live](/docs/features/snow-avalanche-weather)**: the nine layers aligned and filled, and the avalanche card led by the slopes at risk and tomorrow's trend.
+- **[GEM-15 latest version](/docs/dev/cell-routed-sources)**: `gem15://latest/…` reads the newest version Google publishes; any version can be typed.
+- **[3DTiled real footprints](/docs/features/coverage-overlays)**: 2,390 open tilesets, drawn by their ground outlines.
+
+#### Details
+
+##### QGIS Plugins
+
+- **0.12.17**: GEM-15 entries named for the latest version (read by the tile service's `gem15://latest`).
+- **Send2MapApp 0.5.5**: Heritage Map opens on satellite, with its map and filter panels and site names.
+
+##### App, docs
+
+- Animation: in Complete mode a pose records each historical view's timeline tick and playback steps one tick at a time (one source's ticks when both poses share it); `animFramesPerStep` gives each date N frames; export waits for every visible map's tiles before each frame (per-frame timeout, status line), optionally also while playing; exports are kept in IndexedDB and listed with download, delete and Place on map (a looping `video` source on the rendered view's corners, top-down renders only); the Animation section shows in Historical mode too.
+- Météo-France: GetMap asks for the image in the box's proportions (tiles were squashed into their lower 70 %); snowfall, gusts, temperature and AROME-PI rain ask for their filled styles; layer dimensions read from the layer's own entry, tested against the live capabilities; cancelled tiles leave the 50-a-minute queue, a refused tile waits for the next minute, a quota toast at most once a minute; the Test button retries once after a server error.
+- BERA card: a compass rose of the slopes at risk, the level of each elevation band, the avalanche problems, a Tomorrow box with level and trend, then the rest of the bulletin.
+- GEM-15: the version from the URL (`latest`, `v1`, `v1.1`, `1.1.0`, the bucket folder), `latest` from the bucket's listing once per session; Library entries on `latest` with the same ids; v1.1 files checked tag for tag against v1 (same layout).
+- 3DTiled coverage: ground outlines from the 3DTiled set manifests (2,314), bounding circles for the rest (76), five sets with broken bounds left out.
+- Open in › Heritage Map: satellite basemap, search, sources, state, style, map and filters panels, sites colored by source and named.
+- Credits: EveryCityMap moved out of Inspired by.
+
 # Changelog — Météo-France Forecasts, DoG Mound Detector, 3DTiled Coverage, GEM-15 v1.1
 
 <!-- released: 2026-12-06T18:00 -->
