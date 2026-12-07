@@ -11,10 +11,29 @@
 import customSources from "./custom-sources.json"
 import { sourceCredit } from "./source-credit"
 import type { VectorSourceEntry } from "./source-schema"
+import { KNOWN_MOUND_SOURCES } from "./known-mounds"
+
+const LISTED: VectorSourceEntry[] = ((customSources as unknown as { SAMPLE_VECTOR_SOURCES?: VectorSourceEntry[] }).SAMPLE_VECTOR_SOURCES ?? [])
+  .map((s) => ({ ...s, kind: "vector" as const, section: s.section ?? ("library" as const) }))
+
+/** The Known mounds overlays (lib/known-mounds.ts): three heritage entries
+ *  filtered to tumuli, barrows, tells, kurgans and cairns, one color each,
+ *  what the mound detector's "Known mounds" toggle draws. */
+const KNOWN_MOUNDS: VectorSourceEntry[] = KNOWN_MOUND_SOURCES.flatMap((k) => {
+  const base = LISTED.find((s) => s.id === k.base)
+  if (!base) return []
+  const filter = k.filter()
+  return [{
+    ...base, id: k.id, name: k.name, shortName: k.shortName, color: k.color, filter,
+    companions: base.companions?.map((c) => ({ ...c, filter })),
+    categories: undefined, categoryLabel: undefined,
+    keywords: `known mounds tumulus tumuli barrow tell tepe höyük kurgan cairn burial mound detector ${base.keywords ?? ""}`,
+    description: `${base.shortName ?? base.name}, only the mounds: ${k.id === "known-mounds-wikidata" ? "items of the Wikidata classes tumulus, mound, tell, burial mound (kurgan), cairn and their subclasses" : k.id === "known-mounds-osm" ? "historic=tumulus, or a mound word in the name (the export has no archaeological_site tag, so unnamed barrows are left out)" : "records whose name holds a mound word (barrow, tumulus, tell, höyük, grafheuvel, ...)"}. The reference the mound detector is scored against.`,
+  }]
+})
 
 /** The Library's vector sources, in list order. */
-export const VECTOR_LIBRARY: readonly VectorSourceEntry[] = ((customSources as unknown as { SAMPLE_VECTOR_SOURCES?: VectorSourceEntry[] }).SAMPLE_VECTOR_SOURCES ?? [])
-  .map((s) => ({ ...s, kind: "vector" as const, section: s.section ?? ("library" as const) }))
+export const VECTOR_LIBRARY: readonly VectorSourceEntry[] = [...LISTED, ...KNOWN_MOUNDS]
 
 const BY_ID = new Map(VECTOR_LIBRARY.map((s) => [s.id, s]))
 
