@@ -1,0 +1,308 @@
+---
+title: Amazon geoglyphs
+icon: Shapes
+description: "Twenty-one published pre-Columbian geoglyphs of Acre and southern Amazonas, each opening a split view: hillshade on one side, satellite imagery on the other"
+---
+
+The geoglyphs of eastern Acre are ditched earthworks, squares, circles and combinations of the two, dug between about 2,000 and 650 years ago and joined by sunken roads. Most were found after the forest over them was cleared for pasture, from the air and in satellite imagery. A typical ditch is about 10 m wide and 1 to 4 m deep, around an enclosure 100 to 300 m across. More than 450 are known in Acre, and hundreds more in the neighbouring states of Amazonas and Rondônia and in Bolivia.
+
+Below, 21 of them. **Click a picture to open Terrain Viewer on the site in a 2×1 split**: the terrain's hillshade on the left (view A), Esri World Imagery on the right (view B), camera linked. The question each card answers: is the glyph burnt into the terrain model, or only visible in the imagery?
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.9608&lng=-67.4983&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard">Open Jacó Sá: hillshade beside imagery</OpenInApp>
+
+## The short answer: imagery only
+
+**None of the 21 shows in the terrain.** Every one is plain in Esri's imagery (or faint for a few), as crop marks and ditch lines in the grass, or as a ring of trees left standing in the ditch. In the hillshade, the only shapes are forest edges, tree clumps and valleys.
+
+That is what the numbers predict. The terrain under these links is [Mapterhorn](/features/terrain-sources), which in this part of Brazil is Copernicus GLO-30: a 30 m surface model from radar. A 10 m wide ditch is a third of one cell, so its 1 to 4 m depth averages down to a few tens of centimetres, under the model's own noise. The forest canopy, 20 to 40 m tall, is what the model sees.
+
+Finer global terrain does not help here, and Brazil has no open national lidar. These were tried on the same sites:
+
+- **GEM-15 DSM and DTM** (Google's 15 m stereo-satellite model, in the [Library](/features/terrain-sources)): pasture comes out as flat as in GLO-30, the forest is noisier, and there are void patches (Google masks some Amazon areas). Being a 15 m source, it also caps the camera at zoom 15, too far out to frame a 200 m enclosure well.
+- **ANADEM** (an AI bare-earth model derived from GLO-30, South America): smoother still, nothing.
+
+The geoglyphs show in terrain only where airborne lidar has flown, and there they also show those still under forest. That is how [Peripato et al. 2023](https://doi.org/10.1126/science.ade2541) (*Science*) found 24 earthworks no one had seen, under forest, in airborne lidar transects across Amazonia. None of that lidar is streamable as a terrain source today. If a public copy appears, add it under [Bring Your Own Data](/features/byod) and open the same links with it as view A's terrain.
+
+![GEM-15 DSM hillshade at Fazenda Iquiri II (left) beside Esri World Imagery (right): the square is sharp in the imagery and absent from the 15 m surface model, whose only relief is the forest to the north](/screenshots/amazon-geoglyphs/gem15-dsm-fazenda-iquiri.png)
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=15&lat=-10.0713&lng=-67.4103&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=custom-global-gem15-dsm&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard">Open Fazenda Iquiri II on GEM-15 DSM</OpenInApp>
+
+## How the views are set up
+
+Each link is an ordinary split view: `splitStyle=side-by-side`, `gridLayout=2x1`, the visualization modes per view (`vizSync=false&vizViews=showHillshade:A;showRasterBasemap:B`), Esri imagery on view B (`basemapSourceB=esri`), Mapterhorn as the terrain, and the *Standard* hillshade method, which gave the most contrast on this flat ground. To try another terrain, pick it in the **Terrain Source** panel for view A; to compare imagery, set view B's basemap to Google or a [dated source](/features/historical-imagery) (geoglyphs come and go with the grass and the season). The pictures are headless renders of each link at 1600×800.
+
+The positions are those of the publications below. They mark one structure of each site (the first, unless the note says otherwise), not the centre of a complex, and the photo-caption coordinates of Ranzi & Pärssinen are to the nearest second (about 30 m).
+
+## The sites
+
+<div className="not-prose grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=15.8&lat=-9.873&lng=-67.5344&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Fazenda Colorada in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/fazenda-colorada.jpg" alt="Fazenda Colorada: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Fazenda Colorada</div>
+    <div className="text-xs text-fd-muted-foreground">Rio Branco, Acre · -9.8730, -67.5344</div>
+    <div className="text-fd-muted-foreground">A circle, a square, a U-shaped double-ditched figure and a walled enclosure joined by ancient roads; one of the sites sampled by Watling et al. 2017 for the forest history around the earthworks. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing: only the forest edges). Imagery: clear: the circle stands out as a ring of trees, the square's ditch as a line in the pasture.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=15.8&lat=-9.873&lng=-67.5344&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.9608&lng=-67.4983&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Jacó Sá in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/jaco-sa.jpg" alt="Jacó Sá: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Jacó Sá</div>
+    <div className="text-xs text-fd-muted-foreground">Rio Branco, Acre · -9.9608, -67.4983</div>
+    <div className="text-fd-muted-foreground">A square enclosing a circle, listed by IPHAN in 2018; the other site of Watling et al. 2017. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing: the dark patch on the left is a clump of trees). Imagery: clear: the square and the circle in the grass, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.9608&lng=-67.4983&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-10.0252&lng=-67.5081&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Severino Calazans in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/severino-calazans.jpg" alt="Severino Calazans: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Severino Calazans</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard, Acre · -10.0252, -67.5081</div>
+    <div className="text-fd-muted-foreground">A square of about 200 m a side (800 m of ditch), cut by the BR-317 road. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing: the dark band is the forest to the south). Imagery: faint: part of the ditch south of the road.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-10.0252&lng=-67.5081&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=15.6&lat=-9.8977&lng=-67.4235&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Tequinho in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/tequinho.jpg" alt="Tequinho: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Tequinho</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard, Acre · -9.8977, -67.4235</div>
+    <div className="text-fd-muted-foreground">A complex of more than 2 km of ditches, with an avenue between parallel walls and a straight road running over 1.5 km to the southwest. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing: forest patches only). Imagery: clear: nested ditches and the avenue in the pasture.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=15.6&lat=-9.8977&lng=-67.4235&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-10.0777&lng=-67.5754&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Fazenda Atlântica in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/fazenda-atlantica.jpg" alt="Fazenda Atlântica: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Fazenda Atlântica</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard, Acre · -10.0777, -67.5754</div>
+    <div className="text-fd-muted-foreground">Two structures; the circle is among the sharpest in the imagery. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: a circle at the junction of the field tracks.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-10.0777&lng=-67.5754&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=15.8&lat=-9.789&lng=-67.3438&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Fazenda Paraná in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/fazenda-parana.jpg" alt="Fazenda Paraná: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Fazenda Paraná</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard, Acre · -9.7890, -67.3438</div>
+    <div className="text-fd-muted-foreground">Two squares of 800 m and 400 m perimeter, with roads and walled enclosures. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: the smaller square, north of the forest.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=15.8&lat=-9.789&lng=-67.3438&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-10.3656&lng=-67.7189&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Ramal do Capatará in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/ramal-do-capatara.jpg" alt="Ramal do Capatará: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Ramal do Capatará</div>
+    <div className="text-xs text-fd-muted-foreground">Capixaba, Acre · -10.3656, -67.7189</div>
+    <div className="text-fd-muted-foreground">Five structures. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing, not even the tree-filled circles: 30 m smooths them away). Imagery: clear: two round enclosures left under trees in a ploughed field.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-10.3656&lng=-67.7189&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-10.302&lng=-67.6944&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Coquinho in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/coquinho.jpg" alt="Coquinho: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Coquinho</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard, Acre · -10.3020, -67.6944</div>
+    <div className="text-fd-muted-foreground">Four structures, circles among them. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: circles west of the road.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-10.302&lng=-67.6944&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-10.0713&lng=-67.4103&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Fazenda Iquiri II in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/fazenda-iquiri.jpg" alt="Fazenda Iquiri II: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Fazenda Iquiri II</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard, Acre · -10.0713, -67.4103</div>
+    <div className="text-fd-muted-foreground">Four structures, one with mounds; this is structure II, a square. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: a sharp square, center.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-10.0713&lng=-67.4103&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-10.5945&lng=-67.6893&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Fazenda Crichá in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/fazenda-cricha.jpg" alt="Fazenda Crichá: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Fazenda Crichá</div>
+    <div className="text-xs text-fd-muted-foreground">Capixaba, Acre · -10.5945, -67.6893</div>
+    <div className="text-fd-muted-foreground">Six structures: a circle beside a square with a lobed annex. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: the circle and the squares as darker ditches in the grass.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-10.5945&lng=-67.6893&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.9164&lng=-67.4758&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Fazenda Boa Vista in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/fazenda-boa-vista.jpg" alt="Fazenda Boa Vista: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Fazenda Boa Vista</div>
+    <div className="text-xs text-fd-muted-foreground">Porto Acre, Acre · -9.9164, -67.4758</div>
+    <div className="text-fd-muted-foreground">Two structures. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: faint: straight ditch lines in the pasture.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.9164&lng=-67.4758&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-10.0549&lng=-67.6167&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Balneário Quinauá in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/balneario-quinaua.jpg" alt="Balneário Quinauá: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Balneário Quinauá</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard, Acre · -10.0549, -67.6167</div>
+    <div className="text-fd-muted-foreground">Four structures; the Nascentes do Quinauá site lies 5 km to the southwest. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: a rounded square enclosure with vegetation inside.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-10.0549&lng=-67.6167&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-8.875&lng=-67.2447&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Mustafa 1 in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/mustafa.jpg" alt="Mustafa 1: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Mustafa 1</div>
+    <div className="text-xs text-fd-muted-foreground">Boca do Acre, Amazonas · -8.8750, -67.2447</div>
+    <div className="text-fd-muted-foreground">Two structures; north of the state line, in southern Amazonas. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: a round plaza with radiating roads.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-8.875&lng=-67.2447&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.9875&lng=-67.4987&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Califórnia in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/california.jpg" alt="Califórnia: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Califórnia</div>
+    <div className="text-xs text-fd-muted-foreground">Rio Branco, Acre · -9.9875, -67.4987</div>
+    <div className="text-fd-muted-foreground">A square of 700 m perimeter according to Ranzi &amp; Pärssinen; three structures in the list. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: a round enclosure ringed by trees.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.9875&lng=-67.4987&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.8824&lng=-67.4173&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Sapucaia in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/sapucaia.jpg" alt="Sapucaia: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Sapucaia</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard, Acre · -9.8824, -67.4173</div>
+    <div className="text-fd-muted-foreground">A square of 500 m perimeter, about 2 km northeast of Vila Pia. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: the square east of the road.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.8824&lng=-67.4173&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.8108&lng=-67.5116&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Água Fria in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/agua-fria.jpg" alt="Água Fria: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Água Fria</div>
+    <div className="text-xs text-fd-muted-foreground">Porto Acre, Acre · -9.8108, -67.5116</div>
+    <div className="text-fd-muted-foreground">A square near the right bank of the Rio Acre, the cover image of IPHAN's geoglyph book. Ranzi &amp; Pärssinen's printed coordinate falls 31 km away; the list's is used here. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: a square with nested ditches.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.8108&lng=-67.5116&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-9.8954&lng=-67.1794&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Fazenda Tocantins in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/fazenda-tocantins.jpg" alt="Fazenda Tocantins: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Fazenda Tocantins</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard–Acrelândia, Acre · -9.8954, -67.1794</div>
+    <div className="text-fd-muted-foreground">A circular village with radiating roads. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: faint: the radiating roads, north.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-9.8954&lng=-67.1794&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-9.9496&lng=-67.4009&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Sol do Iquiri in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/sol-do-iquiri.jpg" alt="Sol do Iquiri: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Sol do Iquiri</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard, Acre · -9.9496, -67.4009</div>
+    <div className="text-fd-muted-foreground">A circular central plaza with radiating roads. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: faint: a road line across the pasture.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-9.9496&lng=-67.4009&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-9.7664&lng=-67.1925&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Dona Maria in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/dona-maria.jpg" alt="Dona Maria: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Dona Maria</div>
+    <div className="text-xs text-fd-muted-foreground">Senador Guiomard–Acrelândia, Acre · -9.7664, -67.1925</div>
+    <div className="text-fd-muted-foreground">A double square (outer 650 m, inner 440 m of ditch) in a complex of six structures. Source: <a href="https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309" target="_blank" rel="noopener noreferrer" className="underline">Kalliola et al. 2024 list</a>, <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: two squares in the pasture, center and east.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16&lat=-9.7664&lng=-67.1925&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.9331&lng=-67.5978&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Fazenda Cipoal in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/fazenda-cipoal.jpg" alt="Fazenda Cipoal: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Fazenda Cipoal</div>
+    <div className="text-xs text-fd-muted-foreground">Rio Branco, Acre · -9.9331, -67.5978</div>
+    <div className="text-fd-muted-foreground">A double square, the inner one 500 m of ditch, about 200 m wide in all, with parallel avenues on two sides. Source: <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing: the line is the forest edge). Imagery: clear: the double square and roads fanning from the corral.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.9331&lng=-67.5978&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
+  <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-10.6564&lng=-68.0944&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" title="Open Piçarreira in Terrain Viewer: hillshade left, imagery right">
+    <img src="/docs/screenshots/amazon-geoglyphs/picarreira.jpg" alt="Piçarreira: Mapterhorn hillshade (left) beside Esri World Imagery (right)" loading="lazy" className="aspect-[2/1] w-full object-cover" />
+  </a>
+  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
+    <div className="font-semibold">Piçarreira</div>
+    <div className="text-xs text-fd-muted-foreground">Xapuri, Acre · -10.6564, -68.0944</div>
+    <div className="text-fd-muted-foreground">Test-excavated in 2018. Source: <a href="https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf" target="_blank" rel="noopener noreferrer" className="underline">Ranzi &amp; Pärssinen 2021</a>.</div>
+    <div className="text-xs text-fd-muted-foreground"><span className="font-medium">Terrain: no</span> (nothing). Imagery: clear: a U-shaped ditch beside the road.</div>
+    <a href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-10.6564&lng=-68.0944&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
+  </div>
+</div>
+
+</div>
+
+### Tried and left out
+
+These sites from the same lists were rendered too, but nothing at the published position reads as an earthwork, even in the imagery (fields, ponds, smoke or forest at the time of capture): Sol de Campinas, Lobão (Sena Madureira), JK (Acrelândia), Aparecida do Norte (smoke over the site) and Fazenda Baixa Verde I. Rondônia has dozens of earthworks in the Kalliola list, but under working codes only, with no published site names; none is on this page.
+
+## Sources
+
+- **Kalliola, Pärssinen, Ranzi, Seppä & Damasceno Barbosa 2024.** "List of ancient geometric earthworks in southwestern Amazonia", dataset (CC BY 4.0), [doi:10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309](https://doi.org/10.23729/31c411bf-5d94-4cfc-be06-006c16a5c309), published with their paper in [*Acta Amazonica* 54(4)](https://leem.inpa.gov.br/fasciculos/54-4/PDF/AA-2022-0351.pdf). 1,279 structures in WGS84; note that the columns headed latitude, longitude hold longitude, latitude.
+- **Ranzi & Pärssinen 2021.** [*Amazônia: os geoglifos e a civilização Aquiry*](https://madrid.fi/wp-content/uploads/2023/09/Ranzi_Parssinen_Os-Geoglifos_2021.pdf), aerial photographs with coordinates and descriptions of shape and size.
+- **Watling et al. 2017.** "Impact of pre-Columbian 'geoglyph' builders on Amazonian forests", [*PNAS* 114(8)](https://doi.org/10.1073/pnas.1614359114), at Jacó Sá and Fazenda Colorada.
+- The geoglyphs of Acre are on Brazil's [UNESCO tentative list](https://whc.unesco.org/en/tentativelists/5999/).
+
+## A note on ethics
+
+Every site here is already published with coordinates in open sources, cited on its card, and most are visible to anyone in public satellite imagery. This page adds no new locations, and none should be added from it: unpublished earthworks found in imagery or terrain belong with the archaeologists and with [IPHAN](https://www.gov.br/iphan/), Brazil's heritage agency, which protects them under federal law (Lei 3.924/1961). Many of the sites are on private ranches: visiting needs the owner's permission, and walking or driving on the ditch walls damages them.

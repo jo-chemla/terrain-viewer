@@ -94,3 +94,4 @@
 - [TimeAtlas / Venice Time Machine](timeatlas-venice.md) — endpoints and CORS, 512 px raster tiles (rasterTileSize), id-only vector tiles and their weights, licence reading, follow-ups (POI date range, timerange histogram)
 - [Avalanche, snow and weather survey](avalanche-weather-survey.md) — EAWS daily ratings joined to region tiles at view time (`join`), BERA endpoints keyed, GIBS daily snow blank at default, DWD radar slow off Germany, RainViewer/OWM/Copernicus rejected
 - [Unknown ids check](unknown-ids-check.md) — one function for ids nothing knows: links, bookmarks, `?project=`, `?view=`; which parameters, strict closed kinds, what was left out
+- [Amazon geoglyphs page](amazon-geoglyphs-page.md) — 21 published geoglyphs as hillshade/imagery split links; coordinate sources; no open DEM shows the ditches; GEM-15 caps zoom at 15
