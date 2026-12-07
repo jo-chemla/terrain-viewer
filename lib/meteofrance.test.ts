@@ -2,16 +2,17 @@
 // Offline. The BERA is lib/fixtures/bera-mont-blanc-2026-12-05.xml, Météo-France's
 // own file for Mont-Blanc issued 2026-12-05, copied from the keyless archive
 // (meteofrance.s3.sbg.io.cloud.ovh.net/data/BULLETIN/BRA/2026/12/05/xml/), the
-// same format the keyed API serves. The capabilities below are WRITTEN BY
-// HAND after the WMS 1.3.0 standard: Météo-France's real document needs a key
-// and was not read.
+// same format the keyed API serves. The capabilities are Météo-France's own
+// documents, read with a key on 2026-12-07 and trimmed to the layers the app
+// uses (lib/fixtures/meteofrance-caps-*.xml, no key inside); CAPS below is
+// written by hand for the cases the real ones do not have.
 import test from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import sources from "./custom-sources.json"
 import {
   MF_LAYERS, apiOf, beraApiUrl, beraMassifNumber, classifyProbe, createRateLimiter, dimensionValues, getCapabilitiesUrl, getMapUrl,
-  intersectBbox, layerDimensions, parseBera, parseMeteoFranceUrl, partSize, pickDims, resampleToMercator, tileBbox,
+  intersectBbox, layerDimensions, parseBera, parseMeteoFranceUrl, partRequest, pickDims, MF_MAX_WIDTH, resampleToMercator, tileBbox,
 } from "./meteofrance"
 
 test("address: layer id and tile of meteofrance://", () => {
@@ -44,8 +45,63 @@ test("tiles: extent, overlap with the model domain, the part's pixel size", () =
   const france = MF_LAYERS["arome-snow-depth"].bounds
   assert.deepEqual(intersectBbox([10, 50, 20, 60], france), [10, 50, 16, 55.4])
   assert.equal(intersectBbox([20, 50, 30, 60], france), null)
-  assert.deepEqual(partSize([0, 0, 10, 10], [0, 0, 5, 10], 256), { width: 128, height: 256 })
-  assert.deepEqual(partSize([0, 0, 10, 10], [0, 0, 0.001, 0.001], 256), { width: 1, height: 1 })
+})
+
+test("GetMap size: pixels square in degrees, the box grown to whole pixels (the service draws no other way)", () => {
+  // A square tile in degrees: the tile's own resolution, the part's share of it.
+  assert.deepEqual(partRequest([0, 0, 10, 10], [0, 0, 5, 10], 256), { bbox: [0, 0, 5, 10], width: 128, height: 256 })
+  // z7 over Mont Blanc: 2.81° wide, 1.96° tall. The finer side sets the pixel,
+  // width/height = lon/lat exactly (the old 512 x 512 came back with its top
+  // 155 rows empty).
+  const tile = tileBbox(7, 66, 45)
+  const r = partRequest(tile, tile, 512)
+  assert.equal(r.height, 512)
+  assert.equal(r.width, 739)
+  const degW = (r.bbox[2] - r.bbox[0]) / r.width, degH = (r.bbox[3] - r.bbox[1]) / r.height
+  assert.ok(Math.abs(degW - degH) < 1e-12, `${degW} vs ${degH}`)
+  assert.ok(r.bbox[2] >= tile[2] && r.bbox[3] >= tile[3] && r.bbox[0] === tile[0] && r.bbox[1] === tile[1])
+  // Tiny parts: one pixel at least; huge ones: within the service maximum.
+  assert.deepEqual(partRequest([0, 0, 10, 10], [0, 0, 0.001, 0.001], 256).width, 1)
+  assert.ok(partRequest([-180, -85, 180, 85], [-180, -85, 180, 85], 8192).width <= MF_MAX_WIDTH)
+})
+
+test("styles: the filled style where the layer has isolines by default", () => {
+  assert.equal(new URL(getMapUrl(MF_LAYERS["arome-snowfall"], [5, 45, 7, 46], 8, 8)).searchParams.get("styles"), "NEIGE__GROUND__RADAR_SHADING")
+  assert.equal(new URL(getMapUrl(MF_LAYERS["arome-snow-depth"], [5, 45, 7, 46], 8, 8)).searchParams.get("styles"), "")
+})
+
+const FIX = (f: string) => readFileSync(`lib/fixtures/meteofrance-caps-${f}-2026-12-07.xml`, "utf8")
+const FIXTURE_OF: Record<string, string> = {
+  "arome/1.0/wms/MF-NWP-HIGHRES-AROME-001-FRANCE-WMS": "arome001", "arome/1.0/wms/MF-NWP-HIGHRES-AROME-0025-FRANCE-WMS": "arome0025",
+  "aromepi/1.0/wms/MF-NWP-HIGHRES-AROMEPI-001-FRANCE-WMS": "aromepi001", "arpege/1.0/wms/MF-NWP-GLOBAL-ARPEGE-01-EUROPE-WMS": "arpege01",
+}
+
+test("real capabilities (2026-12-07): every layer listed, its style listed, run and hour picked", () => {
+  const now = Date.parse("2026-12-07T08:34:00Z")
+  for (const [id, layer] of Object.entries(MF_LAYERS)) {
+    const xml = FIX(FIXTURE_OF[layer.service])
+    const found = layerDimensions(xml, layer.layer)
+    assert.ok(found, `${id}: ${layer.layer} not in the capabilities`)
+    assert.equal(found.name, layer.layer)
+    if (layer.style) {
+      const block = xml.slice(xml.indexOf(`<Name>${layer.layer}</Name>`))
+      assert.ok(block.slice(0, block.indexOf("</Layer>")).includes(`<Name>${layer.style}</Name>`), `${id}: style ${layer.style} not listed`)
+    }
+    const d = pickDims(found.dims, now, layer.elevation)
+    assert.match(d.reference_time ?? "", /^2026-12-0\dT\d\d:\d\d:00Z$/, id)
+    assert.equal(d.reference_time, found.dims.reference_time.default, `${id}: the service's default run`)
+    assert.ok(Date.parse(d.time!) >= Date.parse(d.reference_time!), id)
+    if (layer.elevation !== undefined) assert.equal(d.elevation, String(layer.elevation), id)
+    else assert.equal(d.elevation, undefined, `${id}: no height level sent`)
+  }
+  const arome = layerDimensions(FIX("arome001"), "SNOW_DEPTH__GROUND_OR_WATER_SURFACE")!
+  assert.deepEqual(pickDims(arome.dims, now), { reference_time: "2026-12-07T03:00:00Z", time: "2026-12-07T09:00:00Z" })
+  assert.equal(arome.dims.elevation, undefined, "no height dimension borrowed from another layer")
+  const pi = layerDimensions(FIX("aromepi001"), "TOTAL_PRECIPITATION_RATE__GROUND_OR_WATER_SURFACE")!
+  assert.deepEqual(pickDims(pi.dims, now), { reference_time: "2026-12-07T08:00:00Z", time: "2026-12-07T08:30:00Z" })
+  const arpege = layerDimensions(FIX("arpege01"), "WIND_SPEED_GUST__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND")!
+  assert.deepEqual(arpege.dims.elevation.values, ["10"])
+  assert.equal(pickDims(arpege.dims, now, 10).reference_time, "2026-12-07T00:00:00Z")
 })
 
 test("resample: plate carrée rows land on their Mercator latitude, transparent outside", () => {
@@ -110,6 +166,24 @@ test("rate limit: 50 a minute, the 51st waits for the window", async () => {
   await acquire()
   assert.equal(waits.length, 1)
   assert.ok(waits[0] >= 59_000 && waits[0] <= 60_010, String(waits[0]))
+})
+
+test("rate limit: a request aborted while it waits gives its slot to the next", async () => {
+  let t = 0
+  const sleeps: (() => void)[] = []
+  const acquire = createRateLimiter(1, () => t, (ms) => new Promise((r) => sleeps.push(() => { t += ms; r() })))
+  await acquire()
+  const ctl = new AbortController()
+  const stale = acquire(ctl.signal)
+  const fresh = acquire()
+  await new Promise((r) => setTimeout(r, 0))
+  ctl.abort()
+  sleeps.shift()!()
+  await assert.rejects(stale)
+  // The aborted one never took the slot: the fresh one waits one window, not two.
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(sleeps.length, 0, "fresh got the slot freed by the window")
+  await fresh
 })
 
 test("key test: what the gateway's answers mean", () => {

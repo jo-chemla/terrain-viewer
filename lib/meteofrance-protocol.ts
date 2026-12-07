@@ -15,7 +15,7 @@ import { meteoFranceKeyAtom } from "./settings-atoms"
 import { toTileImage } from "./tile-image"
 import {
   METEOFRANCE_SCHEME, MF_LAYERS, apiOf, createRateLimiter, getCapabilitiesUrl, getMapUrl, intersectBbox, layerDimensions,
-  parseMeteoFranceUrl, partSize, pickDims, resampleToMercator, tileBbox, type MfApi, type MfDims, type MfLayer,
+  parseMeteoFranceUrl, partRequest, pickDims, resampleToMercator, tileBbox, type MfApi, type MfDims, type MfLayer,
 } from "./meteofrance"
 
 /** The size the entries declare (tileSize 512): fewer requests per view. */
@@ -37,8 +37,7 @@ export async function mfFetch(url: string, signal?: AbortSignal, key = meteoFran
   if (!key) throw new Error("Météo-France: no API key (Settings, API keys)")
   const api = (new URL(url).pathname.split("/")[2] ?? "") as MfApi
   for (let attempt = 0; ; attempt++) {
-    await limiterOf(api)()
-    signal?.throwIfAborted()
+    await limiterOf(api)(signal)
     const r = await fetch(url, { headers: { apikey: key }, signal })
     if (r.status !== 429 || attempt > 0) return r
     await new Promise((res) => setTimeout(res, 15_000))
@@ -83,8 +82,8 @@ registerProtocol(METEOFRANCE_SCHEME, async (params, controller) => {
   const part = intersectBbox(tile, layer.bounds)
   if (!part) return { data: await toTileImage(new Uint8ClampedArray(TILE * TILE * 4), TILE) }
   const { name, dims } = await resolve(layer, key)
-  const { width, height } = partSize(tile, part, TILE)
-  const r = await mfFetch(getMapUrl({ service: layer.service, layer: name }, part, width, height, dims), controller.signal, key)
+  const { bbox, width, height } = partRequest(tile, part, TILE)
+  const r = await mfFetch(getMapUrl({ service: layer.service, layer: name, style: layer.style }, bbox, width, height, dims), controller.signal, key)
   if (!r.ok) throw new Error(`meteofrance ${apiOf(layer.service)}: HTTP ${r.status}`)
   const bmp = await createImageBitmap(await r.blob())
   const canvas = new OffscreenCanvas(width, height)
@@ -92,5 +91,5 @@ registerProtocol(METEOFRANCE_SCHEME, async (params, controller) => {
   ctx.drawImage(bmp, 0, 0, width, height)
   bmp.close()
   const src = ctx.getImageData(0, 0, width, height).data
-  return { data: await toTileImage(resampleToMercator(src, width, height, part, t.z, t.x, t.y, TILE), TILE) }
+  return { data: await toTileImage(resampleToMercator(src, width, height, bbox, t.z, t.x, t.y, TILE), TILE) }
 })

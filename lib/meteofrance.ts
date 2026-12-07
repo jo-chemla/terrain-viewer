@@ -23,8 +23,15 @@
 // - WMS (from the swagger): version 1.3.0 only, CRS EPSG:4326 only (so the
 //   bbox is lat,lon: "37.5,-12,55.4,16"), PNG only; `reference_time` (the
 //   run), `time` (the forecast instant), `elevation` (a height level) and
-//   `styles` are optional and listed by GetCapabilities. Layer names below are
-//   the swagger's own examples; GetCapabilities was not read (it needs a key).
+//   `styles` are optional and listed by GetCapabilities.
+// - Read with a real key on 2026-12-07 (trimmed copies in
+//   lib/fixtures/meteofrance-caps-*.xml): every layer name below is listed;
+//   `reference_time` and `time` are plain comma lists of ISO instants
+//   (`2026-12-07T03:00:00Z`, no intervals), about four days of runs (AROME
+//   every 3 h, ARPEGE every 6 h, AROME-PI every 15 min), `default` = the
+//   latest run and the current hour; the gusts list `elevation` 10 only and
+//   the temperature 2 only; MaxWidth 3072, MaxHeight 2048. A GetMap answers
+//   in 0.2-1 s. Pixels are square in degrees (see partRequest).
 // - The 5-minute radar mosaic (DonneesPubliquesRadar, DPPaquetRadar) is HDF5
 //   only: no picture the map can draw without an HDF5 decoder. AROME-PI's
 //   precipitation rate (15-minute nowcast steps, 1.3 km) stands in for it.
@@ -57,6 +64,9 @@ export interface MfLayer {
   /** The WMS service, relative to MF_API (…/GetMap, …/GetCapabilities follow). */
   service: string
   layer: string
+  /** The WMS style: the filled one where the layer lists several (its
+   *  default is often isolines only). */
+  style?: string
   /** A height level (`elevation`), metres above ground: 10 for the gusts. */
   elevation?: number
   /** The model's domain: tiles outside it are not asked for. */
@@ -67,14 +77,16 @@ export interface MfLayer {
  *  (`meteofrance://<id>/{z}/{x}/{y}`). */
 export const MF_LAYERS: Record<string, MfLayer> = {
   "arome-snow-depth": { service: AROME_001, layer: "SNOW_DEPTH__GROUND_OR_WATER_SURFACE", bounds: FRANCE },
-  "arome-snowfall": { service: AROME_001, layer: "TOTAL_SNOW_PRECIPITATION__GROUND_OR_WATER_SURFACE", bounds: FRANCE },
-  "arome-gust": { service: AROME_001, layer: "WIND_SPEED_GUST__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND", elevation: 10, bounds: FRANCE },
-  "arome-temperature": { service: AROME_001, layer: "TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND", elevation: 2, bounds: FRANCE },
-  // The 0 °C isotherm is on the 2.5 km grid only (not in the 1.3 km layer list).
+  // Its default style (NEIGE__GROUND__NO_SHADING) draws isolines only.
+  "arome-snowfall": { service: AROME_001, layer: "TOTAL_SNOW_PRECIPITATION__GROUND_OR_WATER_SURFACE", style: "NEIGE__GROUND__RADAR_SHADING", bounds: FRANCE },
+  "arome-gust": { service: AROME_001, layer: "WIND_SPEED_GUST__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND", style: "FF_RAF__HEIGHT__SHADING", elevation: 10, bounds: FRANCE },
+  "arome-temperature": { service: AROME_001, layer: "TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND", style: "T__HEIGHT__SHADING", elevation: 2, bounds: FRANCE },
+  // The 0 °C isotherm is on the 2.5 km grid only (not in the 1.3 km layer
+  // list). No style listed: labelled isolines every 300 m, no fill.
   "arome-freezing-level": { service: AROME_0025, layer: "ALTITUDE_TEMPERATURE__ISOTHERMAL_LEVEL_27315", bounds: FRANCE },
-  "aromepi-precipitation-rate": { service: AROMEPI_001, layer: "TOTAL_PRECIPITATION_RATE__GROUND_OR_WATER_SURFACE", bounds: FRANCE },
+  "aromepi-precipitation-rate": { service: AROMEPI_001, layer: "TOTAL_PRECIPITATION_RATE__GROUND_OR_WATER_SURFACE", style: "RFLCTVT_MAX__GROUND__SHADING", bounds: FRANCE },
   "arpege-snow-depth": { service: ARPEGE_01_EUROPE, layer: "SNOW_DEPTH__GROUND_OR_WATER_SURFACE", bounds: EUROPE },
-  "arpege-gust": { service: ARPEGE_01_EUROPE, layer: "WIND_SPEED_GUST__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND", elevation: 10, bounds: EUROPE },
+  "arpege-gust": { service: ARPEGE_01_EUROPE, layer: "WIND_SPEED_GUST__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND", style: "FF_RAF__HEIGHT__SHADING", elevation: 10, bounds: EUROPE },
   "arpege-freezing-level": { service: ARPEGE_01_EUROPE, layer: "ALTITUDE_TEMPERATURE__ISOTHERMAL_LEVEL_27315", bounds: EUROPE },
 }
 
@@ -110,9 +122,9 @@ export interface MfDims { reference_time?: string; time?: string; elevation?: st
 
 /** A GetMap of a lon/lat extent: WMS 1.3.0 in EPSG:4326, so the bbox is
  *  south,west,north,east. No `request` parameter: the path names it. */
-export function getMapUrl(layer: Pick<MfLayer, "service" | "layer">, bbox: Bbox, width: number, height: number, dims: MfDims = {}): string {
+export function getMapUrl(layer: Pick<MfLayer, "service" | "layer" | "style">, bbox: Bbox, width: number, height: number, dims: MfDims = {}): string {
   const q = new URLSearchParams({
-    service: "WMS", version: "1.3.0", layers: layer.layer, styles: "", crs: "EPSG:4326",
+    service: "WMS", version: "1.3.0", layers: layer.layer, styles: layer.style ?? "", crs: "EPSG:4326",
     bbox: [bbox[1], bbox[0], bbox[3], bbox[2]].map((v) => +v.toFixed(6)).join(","),
     width: String(width), height: String(height), format: "image/png", transparent: "true",
   })
@@ -124,13 +136,25 @@ export function getCapabilitiesUrl(service: string): string {
   return `${MF_API}/${service}/GetCapabilities?service=WMS&version=1.3.0&language=eng`
 }
 
-/** The pixel size of the GetMap for the part `part` of a tile `tile` drawn
- *  at `size` px: the tile's own resolution, at least one pixel. */
-export function partSize(tile: Bbox, part: Bbox, size: number): { width: number; height: number } {
-  return {
-    width: Math.max(1, Math.round((size * (part[2] - part[0])) / (tile[2] - tile[0]))),
-    height: Math.max(1, Math.round((size * (part[3] - part[1])) / (tile[3] - tile[1]))),
-  }
+/** The services' MaxWidth and MaxHeight (GetCapabilities, all four). */
+export const MF_MAX_WIDTH = 3072
+export const MF_MAX_HEIGHT = 2048
+
+/** The GetMap for the part `part` of a tile `tile` drawn at `size` px.
+ *
+ *  Météo-France's WMS keeps its pixels square in degrees: asked for a box
+ *  whose width/height in pixels differs from its lon/lat ratio, it draws the
+ *  whole box at the scale of the tighter side, anchored bottom-left, and
+ *  leaves the rest transparent (a 512 x 512 tile at 46° N came back with its
+ *  top 155 rows empty and the map squashed under them: checked 2026-12-07).
+ *  So the pixel is one size in degrees both ways (the finer of the tile's
+ *  two, so neither direction is coarser than the tile; capped by the service
+ *  maximum), and the box grows north and east to whole pixels. */
+export function partRequest(tile: Bbox, part: Bbox, size: number): { bbox: Bbox; width: number; height: number } {
+  const lon = part[2] - part[0], lat = part[3] - part[1]
+  const deg = Math.max(Math.min((tile[2] - tile[0]) / size, (tile[3] - tile[1]) / size), lon / MF_MAX_WIDTH, lat / MF_MAX_HEIGHT)
+  const width = Math.max(1, Math.ceil(lon / deg - 1e-6)), height = Math.max(1, Math.ceil(lat / deg - 1e-6))
+  return { bbox: [part[0], part[1], part[0] + width * deg, part[1] + height * deg], width, height }
 }
 
 /** A plate carrée picture of `src` (lon/lat extent) resampled onto the Web
@@ -196,8 +220,7 @@ export interface CapsDimension { default?: string; values: string[] }
 const decode = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
 
 /** The dimensions of a named layer of a WMS 1.3.0 capabilities document
- *  (its own, else the first of that name in the document, as a parent's are
- *  inherited), and the layer's exact name. Layers named `<name>___<run>`
+ *  (the layer's own block), and the layer's exact name. Layers named `<name>___<run>`
  *  (the WCS coverage pattern) count as the named layer, the latest run kept. */
 export function layerDimensions(xml: string, name: string): { name: string; dims: Record<string, CapsDimension> } | null {
   const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -219,8 +242,9 @@ export function layerDimensions(xml: string, name: string): { name: string; dims
       dims[key] = { ...(def ? { default: decode(def) } : {}), values: dimensionValues(decode(m[2])) }
     }
   }
+  // Its own dimensions only: Météo-France's root layer has none, and a
+  // fallback to the whole document would hand it another layer's.
   read(own)
-  read(xml)
   return { name: found.name, dims }
 }
 
@@ -255,22 +279,39 @@ export function pickDims(dims: Record<string, CapsDimension>, nowMs: number, ele
 // ── Rate limit ──────────────────────────────────────────────────────────────
 
 /** A sliding one-minute window of `perMinute` requests: `acquire()` resolves
- *  when one more fits. One per API, since the free tier counts per API. */
-export function createRateLimiter(perMinute = MF_REQUESTS_PER_MINUTE, now: () => number = Date.now, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))) {
+ *  when one more fits. One per API, since the free tier counts per API.
+ *
+ *  A request whose `signal` aborts while it waits (a tile MapLibre dropped
+ *  because the map moved on) leaves the queue without taking a slot, so a
+ *  pan across France does not spend the next minutes on tiles no longer in
+ *  view. Without that, every tile asked for on the way stayed in line and
+ *  took its slot after it had been cancelled. */
+export function createRateLimiter(perMinute = MF_REQUESTS_PER_MINUTE, now: () => number = Date.now, sleep: (ms: number, signal?: AbortSignal) => Promise<void> = abortableSleep) {
   const sent: number[] = []
   let chain: Promise<void> = Promise.resolve()
-  return function acquire(): Promise<void> {
+  return function acquire(signal?: AbortSignal): Promise<void> {
     const turn = chain.then(async () => {
       for (;;) {
+        signal?.throwIfAborted()
         const t = now()
         while (sent.length && t - sent[0] >= 60_000) sent.shift()
         if (sent.length < perMinute) { sent.push(t); return }
-        await sleep(60_000 - (t - sent[0]) + 5)
+        await sleep(60_000 - (t - sent[0]) + 5, signal)
       }
     })
     chain = turn.catch(() => {})
     return turn
   }
+}
+
+/** setTimeout as a promise that ends early (resolving) when `signal` aborts:
+ *  the caller's loop then sees the abort. */
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const id = setTimeout(done, ms)
+    function done() { clearTimeout(id); signal?.removeEventListener("abort", done); resolve() }
+    signal?.addEventListener("abort", done, { once: true })
+  })
 }
 
 // ── The key test ────────────────────────────────────────────────────────────
