@@ -2918,6 +2918,48 @@
    "doi": "10.5067/MODIS/MCD12Q1.061"
   },
   {
+   "id": "nasa-gibs-gedi-l3-canopy-height-rh100",
+   "name": "Global - GEDI canopy height, 1 km mean of the lidar shots (L3 RH100, 2019-2023, NASA GIBS)",
+   "type": "tms",
+   "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GEDI_ISS_L3_Canopy_Height_Mean_RH100_201904-202303/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png",
+   "role": "overlay",
+   "maxzoom": 7,
+   "bounds": [
+    -180,
+    -52,
+    180,
+    52
+   ],
+   "description": "Canopy height from NASA's GEDI spaceborne lidar on the ISS: the mean RH100 (height of the first return above the ground) of every quality shot that fell in each 1 km cell from April 2019 to March 2023, GEDI's L3 gridded product, colored by NASA GIBS (about 0 to 40 m, green to dark). 51.6 S to 51.6 N only (the ISS orbit), with the orbit tracks still visible as gaps where few shots fell. It is the shots averaged, not the shots themselves: the individual 25 m footprints (L2A, rh98 and the other relative heights) are only distributed as HDF5 granules behind an Earthdata login or in Earth Engine, with no public vector tiles; see the Terrain sources docs for what a footprint overlay would need. Standard WMTS-as-XYZ tiles, CORS-open, no key; 1 km grid, so zoom 7 at most.",
+   "infoUrl": "https://daac.ornl.gov/cgi-bin/dsviewer.pl?ds_id=2525",
+   "attribution": "NASA GEDI, ORNL DAAC, NASA GIBS",
+   "licenseName": "NASA open data (no restrictions)",
+   "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies",
+   "citation": "Dubayah, R.O., S.B. Luthcke, T.J. Sabaka, J.B. Nicholas, S. Preaux, and M.A. Hofton. GEDI L3 Gridded Land Surface Metrics, Version 3. ORNL DAAC, Oak Ridge, Tennessee, USA. https://doi.org/10.3334/ORNLDAAC/2525",
+   "doi": "10.3334/ORNLDAAC/2525"
+  },
+  {
+   "id": "nasa-gibs-gedi-l4b-biomass",
+   "name": "Global - GEDI aboveground biomass density, 1 km (L4B, 2019-2023, NASA GIBS)",
+   "type": "tms",
+   "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GEDI_ISS_L4B_Aboveground_Biomass_Density_Mean_201904-202303/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png",
+   "role": "overlay",
+   "maxzoom": 7,
+   "bounds": [
+    -180,
+    -52,
+    180,
+    52
+   ],
+   "description": "Mean aboveground biomass density (Mg/ha) per 1 km cell from GEDI's footprint biomass estimates (L4A, which models biomass from the shots' relative heights) gridded over April 2019 to March 2023: GEDI's L4B product, colored by NASA GIBS. Same coverage as the GEDI canopy height overlay (51.6 S to 51.6 N, orbit gaps). CORS-open, no key; zoom 7 at most.",
+   "infoUrl": "https://daac.ornl.gov/cgi-bin/dsviewer.pl?ds_id=2299",
+   "attribution": "NASA GEDI, ORNL DAAC, NASA GIBS",
+   "licenseName": "NASA open data (no restrictions)",
+   "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies",
+   "citation": "Dubayah, R.O., J. Armston, S.P. Healey, Z. Yang, P.L. Patterson, S. Saarela, G. Stahl, L. Duncanson, J.R. Kellner, J. Bruening, A. Pascual, et al. 2023. GEDI L4B Gridded Aboveground Biomass Density, Version 2.1. ORNL DAAC, Oak Ridge, Tennessee, USA. https://doi.org/10.3334/ORNLDAAC/2299",
+   "doi": "10.3334/ORNLDAAC/2299"
+  },
+  {
    "id": "eea-corine-land-cover-2018",
    "name": "EUR - Corine Land Cover 2018 (EEA, 44 classes, 100m)",
    "type": "wms",

@@ -57,7 +57,24 @@ The archaeology renders the docs cite were already present before this sweep: th
 
 The page states "Open data: NASA GEDI (no restrictions), Copernicus DEM (free, with attribution)". The files are static and CORS-open (`Access-Control-Allow-Origin: *`, on Vercel): `datasets/amazon-canopy/{amazon,upano}/manifest.json` lists them. For the Amazon these are `canopy.bin` (one raw 1250x1050 grid of 8-bit heights at 0.5 m a step, 1.3 MB), `terrain.bin` (16-bit) and a WebP texture for each; for Upano, one `shots-0.bin` of 6-byte records.
 
-Nothing is added to the Library. It is one small grid made for that page, not a tile service: 1250x1050 pixels over 37.5° x 31.5° is about 3.3 km a pixel, coarser than GEDI's own 1 km grid. The Library's **Meta / WRI Canopy Height 1m** (`custom-global-meta-chm-v2`, CC BY 4.0) already covers the Amazon with pixels nearly 3000 times smaller on a side. GEDI L3 itself comes as GeoTIFFs from ORNL DAAC behind an Earthdata login, like the other Earthdata products on this page. The shots view matters for its method rather than its resolution: GEDI lasers 25 m footprints about 60 m apart along each track, which are real measurements where the canopy-height maps are model output. A shots overlay (GeoParquet or PMTiles of L2A rh98) would be the way to bring that in.
+Nothing is added to the Library. It is one small grid made for that page, not a tile service: 1250x1050 pixels over 37.5° x 31.5° is about 3.3 km a pixel, coarser than GEDI's own 1 km grid. The Library's **Meta / WRI Canopy Height 1m** (`custom-global-meta-chm-v2`, CC BY 4.0) already covers the Amazon with pixels nearly 3000 times smaller on a side. GEDI L3 itself comes as GeoTIFFs from ORNL DAAC behind an Earthdata login, like the other Earthdata products on this page, but NASA GIBS also serves it as keyless tiles: see the next section. The shots view matters for its method rather than its resolution: GEDI lasers 25 m footprints about 60 m apart along each track, which are real measurements where the canopy-height maps are model output. A shots overlay (GeoParquet or PMTiles of L2A rh98) would be the way to bring that in.
+
+### GEDI in the Library: the gridded products, not the shots (2026-12-07)
+
+**Added**, in the Raster library as overlays: two GEDI products that NASA GIBS serves as colored WMTS tiles in Web Mercator, CORS-open (`Access-Control-Allow-Origin: *`), no key, zoom 0 to 7 (`GoogleMapsCompatible_Level7`), checked with a tile over the Amazon:
+
+- **GEDI canopy height, 1 km** (`nasa-gibs-gedi-l3-canopy-height-rh100`): `GEDI_ISS_L3_Canopy_Height_Mean_RH100_201904-202303`, the mean RH100 of the quality shots per 1 km cell, April 2019 to March 2023 ([GEDI L3 v3](https://doi.org/10.3334/ORNLDAAC/2525)), in GIBS's `GEDI_RH100_Mean_Color_Index` ramp (labels 5 to 40 m).
+- **GEDI aboveground biomass density, 1 km** (`nasa-gibs-gedi-l4b-biomass`): `GEDI_ISS_L4B_Aboveground_Biomass_Density_Mean_201904-202303` ([GEDI L4B v2.1](https://doi.org/10.3334/ORNLDAAC/2299)).
+
+GIBS also holds the L3 standard deviation, ground elevation and footprint count, and earlier periods (to 2020-10, 2021-04, 2021-08, 2022-01): one `<ows:Identifier>` each in `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml`. Both overlays cover 51.6° S to 51.6° N (the ISS orbit) and show the orbit tracks as gaps.
+
+**Not added: the footprint shots** (L2A, rh98 per 25 m footprint). No keyless, browser-readable copy was found: no PMTiles, MVT or GeoParquet of L2A on Source Cooperative or the AWS open data registry, no GIBS layer of the shots, and Earth Engine's `LARSE/GEDI/GEDI02_A_002_MONTHLY` (shots rasterized per month) needs Earth Engine credentials for its tiles. LP DAAC distributes L2A as HDF5 granules (one per orbit, hundreds of MB to a few GB each) behind an Earthdata login. Arkhub's Upano shots above are a single region in a page-specific binary format. A shots overlay would need:
+
+1. The granules crossing a region, from LP DAAC with the Earthdata token (Earthdata Search or CMR, or Harmony's spatial subsetting to avoid whole granules).
+2. The quality shots (`quality_flag = 1`, `degrade_flag = 0`, a sensitivity floor) with `rh98`, date and beam, written as points: [gedixr](https://github.com/maawoo/gedixr) does this into GeoParquet.
+3. `tippecanoe` into a PMTiles (points, zoom 8 to 14, the shots kept at every zoom past about 11), put on the `dataset-indexes` release (`pnpm datasets:push`), and a Library vector entry with a color step on `rh98`.
+
+A 100 km region crosses tens to hundreds of orbits, so step 1 is gigabytes of downloads even subset: not cheap enough to do here. Worth it for a named study region (the Upano valley, an archaeological survey area) rather than worldwide.
 
 When one of these projects releases rasters, OpenTopography's COG hosting (as for G-LiHT and Aguada Fénix) or a release asset ([Releases](/dev/releases)) are the two routes.
 
