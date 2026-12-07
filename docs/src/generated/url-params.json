@@ -4642,6 +4642,18 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "coverageLineWidth",
+      "default": "COVERAGE_LINE_WIDTH_DEFAULT",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "coverageHideEsriIn3dtiled",
+      "default": "false",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "tickPicksKeep",
       "default": "true",
       "note": ""

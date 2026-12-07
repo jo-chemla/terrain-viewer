@@ -99,9 +99,22 @@ export interface CoverageFilter {
   dated: boolean
   withPicture: boolean
   usable: boolean
+  /** Least share of the view the footprint must cover, 0-1; 0 is off. */
+  minCover: number
+  /** Least share of the footprint that must be in view, 0-1; 0 is off. Drops
+   *  the country-sized maps when zoomed on a city: a map of all France is a
+   *  speck of itself over Strasbourg. */
+  minInView: number
 }
 
-export const NO_COVERAGE_FILTER: CoverageFilter = { text: "", group: "all", dated: false, withPicture: false, usable: false }
+export const NO_COVERAGE_FILTER: CoverageFilter = { text: "", group: "all", dated: false, withPicture: false, usable: false, minCover: 0, minInView: 0 }
+
+/** The steps the two overlap filters offer, as shares (0 is off). */
+export const OVERLAP_STEPS = [0, 0.01, 0.05, 0.1, 0.25, 0.5] as const
+
+/** Whether a filter narrows the list at all. */
+export const isCoverageFiltered = (f: CoverageFilter): boolean =>
+  !!f.text || f.group !== "all" || f.dated || f.withPicture || f.usable || f.minCover > 0 || f.minInView > 0
 
 /** A year written in a label ("Plan de Paris 1739", "[1820?]"), not after
  *  this year: a hit's date when its source gives none. */
@@ -143,6 +156,10 @@ export function filterCoverage(hits: CoverageHit[], f: CoverageFilter): Coverage
     if (f.dated && h.dateMs == null) return false
     if (f.withPicture && !hasPicture(h)) return false
     if (f.usable && !(h.useAs && h.overlay && !h.needsKey)) return false
+    // A hit without overlap stats (no footprint polygon) cannot show it meets
+    // a minimum, so it goes when either one is set.
+    if (f.minCover > 0 && !((h.stats?.cover ?? -1) >= f.minCover)) return false
+    if (f.minInView > 0 && !((h.stats?.inView ?? -1) >= f.minInView)) return false
     if (!words.length) return true
     const text = `${h.label} ${h.detail} ${h.group.label}`.toLowerCase()
     return words.every((w) => text.includes(w))

@@ -265,14 +265,19 @@ export const TILED3D_KINDS: { kind: string; label: string; color: string; note: 
   { kind: "splat", label: "Gaussian splats", color: "#be185d", counts: { small: 148, large: 0 }, note: "Tiled Gaussian splats: 3D Tiles with splat content (Esri's splat scenes and others) and SOG." },
 ]
 const TILED3D_CITIES_COUNT = 58
-const TILED3D_LEAVES = TILED3D_KINDS.flatMap((k) => [`3dtiled-${k.kind}-small`, `3dtiled-${k.kind}-large`])
+const TILED3D_SIZES = ["small", "large"] as const
+/** Every format-and-size leaf, size first as the tree lists them. */
+const TILED3D_LEAVES = TILED3D_SIZES.flatMap((size) => TILED3D_KINDS.map((k) => `3dtiled-${k.kind}-${size}`))
 
-/** Overlay ids that were leaves once and are kept valid in links: `3dtiled`
- *  was the whole "open" aggregate until 2026-12-07, and now stands for the
- *  small footprints of every format (the large ones stay off unless asked
- *  for). Read on the way in only, never written. */
+/** Overlay ids that were leaves or groups once and are kept valid in links:
+ *  `3dtiled` was the whole "open" aggregate until 2026-12-07, and now stands
+ *  for the small footprints of every format (the large ones stay off unless
+ *  asked for); `tiled3d-<kind>` were the format groups (format first, then
+ *  size) live on 2026-12-07 before the tree went size first, and stand for
+ *  both sizes of that format. Read on the way in only, never written. */
 export const COVERAGE_ID_ALIASES: Record<string, string[]> = {
   "3dtiled": TILED3D_KINDS.map((k) => `3dtiled-${k.kind}-small`),
+  ...Object.fromEntries(TILED3D_KINDS.map((k) => [`tiled3d-${k.kind}`, TILED3D_SIZES.map((size) => `3dtiled-${k.kind}-${size}`)])),
 }
 
 export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps: CustomBasemapSource[]; eliInView: EliLike[] }): CoverageGroup[] {
@@ -305,8 +310,8 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
       ] },
     // The 3DTiled "world" aggregate (jo-chemla/3dtiled-to-3dtiles): public 3D
     // Tiles, I3S, COPC, EPT, Potree and splat tilesets gathered into one
-    // mosaic, open data plus vendor demos and viewing-only meshes. One group
-    // per format family under it (TILED3D_KINDS), each split by size: the
+    // mosaic, open data plus vendor demos and viewing-only meshes. Two size
+    // groups under it, each with one leaf per format family (TILED3D_KINDS): the
     // footprints are root volumes, not data extents, and the large ones tile
     // a continent with rectangles. "cities" is the national and city
     // photomeshes set, kept as a leaf of its own. Footprints are the root
@@ -314,13 +319,22 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
     // (docs/scripts/build-3dtiled-coverage.mjs); a click opens that one
     // tileset in the 3DTiled viewer.
     { section: "Terrain", key: "tiled3d", parent: "sources3d", label: "3DTiled aggregates", color: OVERLAY_COLORS.tiled3d,
-      note: "Public 3D tilesets gathered by 3DTiled (photomeshes, 3D buildings, heritage scans, LiDAR point clouds, splats), from its server's \"world\" aggregate index: open data, plus vendor demos and meshes published for viewing only (the popup gives each one's licence). One group per format, each split at 50 km: a footprint is the ground outline of the tileset's root bounding volume (or the circle of its bounding sphere), larger than the data, and the large ones are whole countries or oversized root boxes. Click one to open that tileset alone in the 3DTiled viewer.",
+      note: "Public 3D tilesets gathered by 3DTiled (photomeshes, 3D buildings, heritage scans, LiDAR point clouds, splats), from its server's \"world\" aggregate index: open data, plus vendor demos and meshes published for viewing only (the popup gives each one's licence). Split at 50 km first (Small, Large), then one switch per format (3D Tiles, I3S, COPC, EPT, Potree, splats): a footprint is the ground outline of the tileset's root bounding volume (or the circle of its bounding sphere), larger than the data, and the large ones are whole countries or oversized root boxes. Click one to open that tileset alone in the 3DTiled viewer.",
       leaves: [
         { id: "3dtiledCities", label: "3DTiled cities", color: OVERLAY_COLORS.tiled3d, detail: `${TILED3D_CITIES_COUNT} national and city photomeshes`, url: "https://demo.3dtiled.iconem.com/" },
       ] },
-    ...TILED3D_KINDS.map((k): CoverageGroup => ({ section: "Terrain", key: `tiled3d-${k.kind}`, parent: "tiled3d", label: k.label, color: k.color, note: k.note,
-      leaves: (["small", "large"] as const).map((size) => ({ id: `3dtiled-${k.kind}-${size}`, optIn: size === "large", label: size === "small" ? "Small (< 50 km)" : "Large (\u2265 50 km)", color: k.color,
-        detail: k.counts[size] ? `${k.counts[size].toLocaleString("en-US").replace(/,/g, "\u202f")} tilesets` : "none in the last build" })) })),
+    // Size first, then format: the large footprints are what buries the map,
+    // so one box switches all of them off. Large is opt-in leaf by leaf (a
+    // tick on the aggregate or the section leaves it off), but its own group
+    // box turns every format on: autoLeaves falls back to all leaves when
+    // every leaf is opt-in.
+    ...TILED3D_SIZES.map((size): CoverageGroup => ({ section: "Terrain", key: `tiled3d-${size}`, parent: "tiled3d",
+      label: size === "small" ? "Small (< 50 km)" : "Large (≥ 50 km)", color: OVERLAY_COLORS.tiled3d,
+      note: size === "small"
+        ? "Footprints whose bounding box is under 50 km on its longer side, one switch per format: cities, districts, sites and single scans."
+        : "Footprints 50 km or more across, one switch per format: national surveys and datasets whose root boxes span a country, drawn hollow. Off unless asked for: ticking 3DTiled aggregates or the section leaves them unticked, this box turns them all on.",
+      leaves: TILED3D_KINDS.map((k) => ({ id: `3dtiled-${k.kind}-${size}`, optIn: size === "large", label: k.label, color: k.color,
+        detail: k.counts[size] ? `${k.counts[size].toLocaleString("en-US").replace(/,/g, " ")} tilesets` : "none in the last build" })) })),
     { section: "Terrain", key: "tiled3d-sets", parent: "tiled3d", label: "By set", color: OVERLAY_COLORS.tiled3d,
       note: "The same footprints, one switch per 3DTiled set (each set's large ones drawn hollow). Opt-in: ticking 3DTiled aggregates or a section leaves these off, so nothing is drawn twice.",
       leaves: TILED3D_SETS.map((s) => ({ id: `3dtiled-set-${s.set}`, label: s.label, color: s.color, optIn: true,
@@ -369,10 +383,11 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
 const STATIC_GROUP_LEAVES: Record<string, string[]> = {
   library: TERRAIN_LIB.filter((s) => s.bounds).map((s) => `lib:${s.id}`),
   basemapLibrary: BASEMAP_LIB.filter((s) => s.bounds).map((s) => `blib:${s.id}`),
-  // opentopo and the 3DTiled format groups before their parents: serialize folds in this order,
-  // so a wholly selected parent wins over the child key inside it.
+  // opentopo and the 3DTiled size groups before their parents: serialize folds in this order,
+  // so a wholly selected parent wins over the child key inside it. The former
+  // format groups (tiled3d-<kind>) are COVERAGE_ID_ALIASES: parsed, never written.
   opentopo: ["otRaster", "otPointCloud"],
-  ...Object.fromEntries(TILED3D_KINDS.map((k) => [`tiled3d-${k.kind}`, [`3dtiled-${k.kind}-small`, `3dtiled-${k.kind}-large`]])),
+  ...Object.fromEntries(TILED3D_SIZES.map((size) => [`tiled3d-${size}`, TILED3D_KINDS.map((k) => `3dtiled-${k.kind}-${size}`)])),
   tiled3d: ["3dtiledCities", ...TILED3D_LEAVES],
   sources3d: ["bing3d", "google3d", "esri3d", "flai", "gliht", "otRaster", "otPointCloud", "3dtiledCities", ...TILED3D_LEAVES],
   nationalLidar: NATIONAL_LIDAR_LEAVES.map((l) => l.id),
@@ -422,7 +437,7 @@ const rect = (b: number[]): Polygon => ({
 
 const cache = new Map<string, Promise<FeatureCollection>>()
 
-/** A coverage file several leaves read (national-lidar),
+/** A coverage file several leaves read (national-lidar, 3dtiled for Esri's),
  *  fetched once per session and filtered per leaf; null when it is missing
  *  (a clone that has not pulled it, or a release without it yet). */
 const sharedFiles = new Map<string, Promise<FeatureCollection | null>>()
@@ -436,6 +451,24 @@ function sharedCoverageFile(name: string): Promise<FeatureCollection | null> {
     sharedFiles.set(name, p)
   }
   return p
+}
+
+/** An I3S service address reduced to what two indexes of it share: no
+ *  scheme, case, trailing slash or /layers/<n>. The 3DTiled index wraps the
+ *  service in its server's /stream?url=, which is unwrapped first. */
+export function i3sServiceKey(url: string | undefined | null): string {
+  let u = String(url ?? "")
+  try { const inner = new URL(u).searchParams.get("url"); if (inner) u = inner } catch { /* not a URL: keep as is */ }
+  return u.toLowerCase().replace(/^https?:\/\//, "").replace(/\/+$/, "").replace(/\/layers\/\d+$/, "")
+}
+
+/** The I3S services the 3DTiled aggregate already holds, as i3sServiceKey()s:
+ *  an Esri Integrated Mesh footprint whose service is in here is drawn twice
+ *  when both overlays are on (683 of 1 730 on 2026-12-07, matched exactly). */
+export function tiled3dServiceKeys(fc: FeatureCollection | null | undefined): Set<string> {
+  const out = new Set<string>()
+  for (const f of fc?.features ?? []) if (f.properties?.tileset) out.add(i3sServiceKey(f.properties.tileset))
+  return out
 }
 
 /** Ground sample distance in metres, for ordering (coverageGsd below is the
@@ -679,13 +712,19 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
   }
   if (kind === "esri3d") {
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}coverage/esri-3d.geojson`, { cache: "no-cache" })
+      const [res, tiled] = await Promise.all([
+        fetch(`${import.meta.env.BASE_URL}coverage/esri-3d.geojson`, { cache: "no-cache" }),
+        sharedCoverageFile("3dtiled"),
+      ])
       if (!res.ok) return empty
       const fc = (await res.json()) as FeatureCollection
+      // in3dtiled: the service is in the 3DTiled aggregate too, for the
+      // "hide Esri meshes already in 3DTiled" switch (coverageHideEsriIn3dtiledAtom).
+      const inTiled = tiled3dServiceKeys(tiled)
       const features: Feature[] = fc.features.map((f) => {
         const p = (f.properties ?? {}) as { name?: string; owner?: string; modified?: string; id?: string; service?: string }
         return { ...f, properties: { ...f.properties,
-          overlay: id, color: OVERLAY_COLORS.esri3d, hollow: true, opacity: 0.4,
+          overlay: id, color: OVERLAY_COLORS.esri3d, hollow: true, opacity: 0.4, in3dtiled: !!p.service && inTiled.has(i3sServiceKey(p.service)),
           label: p.name ?? "Esri Integrated Mesh",
           detail: `photogrammetric mesh (I3S)${p.owner ? ` \u00b7 ${p.owner}` : ""}${p.modified ? ` \u00b7 ${p.modified}` : ""} \u00b7 not renderable here, click to open it in Esri's Scene Viewer`,
           // ?url=<service> opens that ONE service in a scene of its own -

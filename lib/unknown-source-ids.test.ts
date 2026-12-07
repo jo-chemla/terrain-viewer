@@ -108,7 +108,7 @@ test("historical and timeline parameters: providers, dated series, catalogs and 
 test("coverageOverlays: group keys, fixed leaves, Library entries, own sources and self-naming footprints", () => {
   const terrainLib = lib.SAMPLE_TERRAIN_SOURCES[0].id, basemapLib = lib.SAMPLE_BASEMAPS_SOURCES[0].id
   const lists = { terrain: [{ id: "custom-terrain-17" }], raster: [{ id: "custom-basemap-42" }] }
-  const known = `mapterhorn,library,basemapLibrary,sources3d,opentopo,eli,qms,allmaps,yourTerrain,yourBasemaps,bing3d,google3d,esri3d,flai,gliht,otRaster,otPointCloud,tiled3d,tiled3d-i3s,3dtiled,3dtiledCities,3dtiled-3dtiles-small,3dtiled-copc-large,qmsAll,allmapsAll,allmapsRumsey,lib:${terrainLib},blib:${basemapLib},eli:osm-layer,terrain:custom-terrain-17,basemap:custom-basemap-42`
+  const known = `mapterhorn,library,basemapLibrary,sources3d,opentopo,eli,qms,allmaps,yourTerrain,yourBasemaps,bing3d,google3d,esri3d,flai,gliht,otRaster,otPointCloud,tiled3d,tiled3d-i3s,tiled3d-small,tiled3d-large,3dtiled,3dtiledCities,3dtiled-3dtiles-small,3dtiled-copc-large,qmsAll,allmapsAll,allmapsRumsey,lib:${terrainLib},blib:${basemapLib},eli:osm-layer,terrain:custom-terrain-17,basemap:custom-basemap-42`
   assert.deepEqual(names(`coverageOverlays=${known}`, lists), [])
   const r = find(`coverageOverlays=mapterhorn,nope,lib:gone-dem,blib:${terrainLib},terrain:custom-terrain-17,library`)
   assert.deepEqual(r.unknown.map((u) => u.id), ["nope", "lib:gone-dem", `blib:${terrainLib}`, "terrain:custom-terrain-17"])
