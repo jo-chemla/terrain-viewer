@@ -32,7 +32,7 @@ import {
   mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, customVectorSourcesAtom, highResTerrainAtom,
   viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom,
   appModeAtom, type AppMode, isHistoricalHostname, isRemHostname, isProdHostname,
-  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom } from "@/lib/settings-atoms"
+  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom } from "@/lib/settings-atoms"
 import { hydrateAllPersistedCogs, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { withTileResultCache, setTileResultCacheEnabled } from "@/lib/tile-result-cache"
 import { withSlowTileStats, resetSlowTileProgress } from "@/lib/tile-timing-stats"
@@ -48,7 +48,7 @@ import { BUILTIN_TERRAIN_SOURCES } from "@/lib/terrain-sources"
 import { BUILTIN_BASEMAP_OPTIONS, BASEMAP_SHORT_LABELS } from "./TerrainControlPanel/raster-basemap-section"
 import { terrainShortLabel } from "@/lib/terrain-sources"
 import { HistoricalTimelinePanel, SOURCE_CONFIG } from "./TerrainControlPanel/historical-timeline-panel"
-import { isHistoricalSourceActive, resolveActiveHistoricalSource, TIMELINE_SOURCE_IDS } from "@/lib/historical-sources"
+import { isHistoricalSourceActive, resolveActiveHistoricalSource, TIMELINE_SOURCE_IDS, timelineSourceOn } from "@/lib/historical-sources"
 import { isEliBasemapId } from "@/lib/eli-timeline"
 import { isCatalogBasemapId, resolveCatalogSourceId } from "@/lib/timeline-catalogs"
 import { useEsriLiveCaptureDate } from "@/lib/wayback"
@@ -3389,7 +3389,13 @@ export function TerrainViewer() {
   // date header), and they ran whatever basemap was picked or hidden.
   const basemapShown = isHistoricalMode || state.showRasterBasemap
   const shownSources = basemapShown ? new Set(activeViewIds.map((side) => perViewResolved[side].basemapSource)) : new Set<string>()
-  const { dateMs: esriLiveDateMs } = useEsriLiveCaptureDate(state.lat, state.lng, state.zoom, shownSources.has("esri"))
+  // The live Esri basemap's date comes from a Wayback walk (the release list,
+  // then dozens of tilemap and metadata requests per place): with the
+  // timeline's Wayback pill off, none of it runs and the pill names the
+  // source without a date.
+  const timelineSyncEnabled = useAtomValue(historicalTimelineSyncAtom)
+  const waybackTimelineOn = timelineSourceOn(state as Record<string, unknown>, "wayback", activeViewIds, !!state.basemapPerView && isSplit && !timelineSyncEnabled)
+  const { dateMs: esriLiveDateMs } = useEsriLiveCaptureDate(state.lat, state.lng, state.zoom, shownSources.has("esri") && waybackTimelineOn)
   const { dateMs: bingLiveDateMs } = useBingCaptureDate(state.lat, state.lng, state.zoom, shownSources.has("bing"))
   const activeBasemapSourceA = perViewResolved.A.basemapSource
   // Drives the minimap's bottom offset below — the timeline panel docks to

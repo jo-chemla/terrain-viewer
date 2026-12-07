@@ -747,3 +747,11 @@ export const galleryShowFeaturedAtom = atomWithStorage("galleryShowFeatured", tr
  *  TerrainViewer whether or not the mode is on, so the export can colour a
  *  mode whose layer is not on the map. */
 export const modeColorRampsAtom = atom<Record<string, unknown>>({})
+
+// The historical timeline's "sync" toggle: one shared source-pill list for
+// every view (on) or one per view (off, dual mode). Persisted, not plain
+// local state: sync defaulting to on at every reload silently undid an
+// explicit "off". Read by the timeline panel and, for which pill list gates
+// Wayback's lookups (lib/historical-sources.ts timelineSourceOn), by
+// TerrainViewer and the basemap section.
+export const historicalTimelineSyncAtom = atomWithStorage("historicalTimelineSync", true)
