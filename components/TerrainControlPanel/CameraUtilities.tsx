@@ -1540,10 +1540,23 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
         <TooltipTrigger
           render={
             <span className="block mt-2">
-              <Button variant="outline" className="w-full cursor-pointer"
+              <Button variant="outline" className="w-full min-w-0 overflow-hidden cursor-pointer"
                 disabled={!canPlay || exporting} onClick={handleExportVideo}>
                 {exporting ? (
-                  <><Download className="h-4 w-4 mr-2 animate-pulse" />{exportCodec || "Exporting…"}{exportCodec && ` ${Math.round(exportProgress * 100)}%`}</>
+                  // Icon, bar, then the text: the text truncates first (the
+                  // percentage leads it), the icon and the bar never move.
+                  <span className="flex w-full min-w-0 items-center gap-2" title={exportCodec ? `${Math.round(exportProgress * 100)}% · ${exportCodec}` : "Exporting…"}>
+                    <Download className="h-4 w-4 shrink-0 animate-pulse" />
+                    <span
+                      className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted"
+                      role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(exportProgress * 100)}
+                    >
+                      <span className="block h-full bg-primary transition-[width]" style={{ width: `${Math.round(exportProgress * 100)}%` }} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-left tabular-nums">
+                      {exportCodec ? `${Math.round(exportProgress * 100)}% · ${exportCodec}` : "Exporting…"}
+                    </span>
+                  </span>
                 ) : (
                   <><Video className="h-4 w-4 mr-2" />Export Video</>
                 )}
