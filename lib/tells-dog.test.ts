@@ -52,7 +52,7 @@ async function candidates(x: number, y: number, opts = {}) {
 
 test("the DoG URL carries only the DoG settings", () => {
   const url = buildTellsProtocolUrl("test://{z}/{x}/{y}", "terrarium", N, { method: "dog", blobnessMin: 5 })
-  assert.match(url, /\?method=dog&dMin=10&dMax=60&dThr=0\.3&dEdge=6&polarity=mounds$/)
+  assert.match(url, /\?method=dog&dMin=10&dMax=60&dThr=0.5&dEdge=6&polarity=mounds$/)
   assert.doesNotMatch(url, /blobnessMin/)
   assert.doesNotMatch(buildTellsProtocolUrl("test://{z}/{x}/{y}", "terrarium", N), /method=/)
 })
