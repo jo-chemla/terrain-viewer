@@ -185,6 +185,9 @@ export const profileDockedAtom = atomWithStorage("profileDocked", false)
 /** The profile chart drawn in slope bands (lib/profile-slope.ts), docked or
  *  in the side panel alike. */
 export const profileColorBySlopeAtom = atomWithStorage("profileColorBySlope", false)
+/** Which slope bands Color by slope uses (lib/profile-slope.ts SLOPE_SCHEMES:
+ *  default, hiking, road, avalanche), chart and map line alike; remembered. */
+export const profileSlopeSchemeAtom = atomWithStorage<string>("profileSlopeScheme", "default")
 /** What the picker section has to draw: the sampled line and the mast
  *  height, published for the dock; null when there is no profile. */
 type ProfileSample = { lng: number; lat: number; distanceM: number; elevation: number | null }
