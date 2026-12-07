@@ -110,6 +110,46 @@ export function frameSchedule(o: { durationSec: number; fps: number }): { totalF
  *  export's convention). Frame i shows step stepAt(n, i / total). */
 export const frameProgress = (i: number, total: number) => (total > 0 ? i / total : 0)
 
+/** True when some channel present in both records has a different value
+ *  (NaN equals NaN: an unknown elevation on both poses stays unknown). A
+ *  channel in one record only is not interpolated (lerpNumericMaps keeps
+ *  the first value), so it never moves. */
+export function channelsMove(a: Record<string, number>, b: Record<string, number>): boolean {
+  for (const k of Object.keys(a)) {
+    if (!(k in b)) continue
+    const x = a[k]; const y = b[k]
+    if (x !== y && !(Number.isNaN(x) && Number.isNaN(y))) return true
+  }
+  return false
+}
+
+/** Consecutive frames that show the same picture: rendered and captured
+ *  once, then held for `length` frames (one encoded sample of length / fps
+ *  seconds). */
+export interface FrameRun { start: number; length: number }
+
+/** The export's frames grouped into runs of identical pictures. When any
+ *  continuous channel moves (camera, interpolated numbers) every frame
+ *  differs; otherwise a frame differs from the previous one only when a
+ *  discrete track changes step, so a still-camera timelapse costs one
+ *  render per date. `stepLengths` are the stepped tracks' range lengths. */
+export function frameRuns(o: { totalFrames: number; moving: boolean; stepLengths: number[] }): FrameRun[] {
+  const total = Math.max(0, Math.floor(o.totalFrames))
+  if (o.moving) return Array.from({ length: total }, (_, i) => ({ start: i, length: 1 }))
+  const runs: FrameRun[] = []
+  let prev = ""
+  for (let i = 0; i < total; i++) {
+    const key = o.stepLengths.map((n) => stepAt(n, frameProgress(i, total))).join(",")
+    if (runs.length && key === prev) runs[runs.length - 1].length++
+    else runs.push({ start: i, length: 1 })
+    prev = key
+  }
+  return runs
+}
+
+/** A run's sample timing in seconds. */
+export const runTiming = (r: FrameRun, fps: number) => ({ timestamp: r.start / fps, duration: r.length / fps })
+
 /** True when the two cameras are the same, top-down and north-up: the only
  *  renders "Place on map" can drape back onto the map from four corners. */
 export function isStaticTopDown(

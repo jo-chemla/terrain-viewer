@@ -1,7 +1,7 @@
 // Run with: node scripts/test-lib.mjs lib/keyframe-steps.test.ts
 import test from "node:test"
 import assert from "node:assert/strict"
-import { frameProgress, frameSchedule, isStaticTopDown, pickOf, resolvePickIndex, stepAt, stepRange, type DiscreteValue } from "./keyframe-steps.ts"
+import { channelsMove, frameProgress, frameRuns, frameSchedule, isStaticTopDown, pickOf, resolvePickIndex, runTiming, stepAt, stepRange, type DiscreteValue } from "./keyframe-steps.ts"
 
 // A timeline like the panel publishes: Wayback releases with Google Earth
 // captures between them, ascending dates.
@@ -73,6 +73,46 @@ test("the duration rules: frames = duration × fps, steps spread evenly", () => 
     const c = new Array(steps).fill(0)
     for (let i = 0; i < total; i++) c[stepAt(steps, frameProgress(i, total))]++
     assert.ok(Math.max(...c) - Math.min(...c) <= 1, `steps ${steps} fps ${fps}: ${c}`)
+  }
+})
+
+test("channels move only when a value shared by both records differs", () => {
+  assert.equal(channelsMove({ lat: 1, zoom: 5, elevation: NaN }, { lat: 1, zoom: 5, elevation: NaN }), false)
+  assert.equal(channelsMove({ lat: 1 }, { lat: 1.0000001 }), true)
+  assert.equal(channelsMove({ elevation: NaN }, { elevation: 0 }), true)
+  assert.equal(channelsMove({ a: 1, only1: 3 }, { a: 1, only2: 4 }), false)
+})
+
+test("a still camera renders each date once, held for its share of the duration", () => {
+  // The user's case: camera static, 5 dates over 10 s at 60 fps.
+  const { totalFrames } = frameSchedule({ durationSec: 10, fps: 60 })
+  const t0 = performance.now()
+  const runs = frameRuns({ totalFrames, moving: false, stepLengths: [5] })
+  const ms = performance.now() - t0
+  assert.equal(totalFrames, 600)
+  assert.equal(runs.length, 5, "one render per date instead of 600")
+  assert.deepEqual(runs.map((r) => runTiming(r, 60)), [0, 2, 4, 6, 8].map((timestamp) => ({ timestamp, duration: 2 })))
+  assert.ok(ms < 50, `schedule built in ${ms.toFixed(2)} ms`)
+  // Two views stepping different ranges: a new run whenever either steps.
+  const two = frameRuns({ totalFrames: 12, moving: false, stepLengths: [2, 3] })
+  assert.deepEqual(two, [{ start: 0, length: 4 }, { start: 4, length: 2 }, { start: 6, length: 2 }, { start: 8, length: 4 }])
+  // Nothing steps and nothing moves: a single still frame for the whole video.
+  assert.deepEqual(frameRuns({ totalFrames: 90, moving: false, stepLengths: [] }), [{ start: 0, length: 90 }])
+})
+
+test("a moving camera renders every frame; runs always cover the frames exactly", () => {
+  const moving = frameRuns({ totalFrames: 180, moving: true, stepLengths: [12] })
+  assert.equal(moving.length, 180)
+  for (const [total, lengths] of [[600, [5]], [61, [7, 13]], [1, [4]], [180, [41]]] as [number, number[]][]) {
+    const runs = frameRuns({ totalFrames: total, moving: false, stepLengths: lengths })
+    let next = 0
+    for (const r of runs) { assert.equal(r.start, next); assert.ok(r.length >= 1); next += r.length }
+    assert.equal(next, total)
+    // Every run's frames really show one step per track.
+    for (const r of runs) for (const n of lengths) {
+      const s = stepAt(n, frameProgress(r.start, total))
+      assert.equal(stepAt(n, frameProgress(r.start + r.length - 1, total)), s)
+    }
   }
 })
 

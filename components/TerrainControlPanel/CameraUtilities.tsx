@@ -35,7 +35,7 @@ import { Section, GroupHeading, MobileSlider } from "./controls-components"
 import { atomWithStorage } from "jotai/utils"
 import { useAtom, useAtomValue, getDefaultStore } from "jotai"
 import { track } from "@/lib/analytics"
-import { discreteTracksAtom, frameProgress, frameSchedule, isStaticTopDown, pickOf, stepAt, stepRange, type DiscretePick, type DiscreteTrack } from "@/lib/keyframe-steps"
+import { channelsMove, discreteTracksAtom, frameProgress, frameRuns, frameSchedule, isStaticTopDown, runTiming, type FrameRun, pickOf, stepAt, stepRange, type DiscretePick, type DiscreteTrack } from "@/lib/keyframe-steps"
 import { isMapSettled, visibleMaps, waitForMapsSettled } from "@/lib/map-settle"
 import { deleteVideo, formatBytes, getVideo, listVideos, saveVideo, type LngLat, type VideoMeta } from "@/lib/video-library"
 import { isVideoPlaced, placeVideoOnMaps, removeVideoFromMaps, subscribePlacedVideos } from "@/lib/video-overlay"
@@ -463,6 +463,19 @@ function discreteCommitted(): boolean {
   return true
 }
 
+/** True when anything continuous changes between the two poses: the
+ *  camera (refWidth is not applied, so it does not count) or, with the app
+ *  state animated, an interpolated number. A pose pair that only steps
+ *  dates shows the same picture between two steps (frameRuns). */
+function posesMove(p1: AppSnapshot, p2: AppSnapshot, withAppState: boolean): boolean {
+  const cam = (p: AppSnapshot) => Object.fromEntries(POSE_KEYS.filter((k) => k !== "refWidth").map((k) => [k, p.pose[k]]))
+  if (channelsMove(cam(p1), cam(p2))) return true
+  if (!withAppState || !Object.keys(p1.numericState).length || !Object.keys(p2.numericState).length) return false
+  const tracks = getTracks()
+  const animated = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).filter(([k]) => !isDiscreteOwnedField(k.split(".")[0], tracks)))
+  return channelsMove(animated(p1.numericState), animated(p2.numericState))
+}
+
 /**
  * Apply a raw [0..1] progress value to the map + optional appState.
  */
@@ -596,8 +609,12 @@ function reviveMapInteractions(map: ExportMap) {
 // needs. Falls back to the MediaRecorder/WebM path below if MediaBunny throws
 // (e.g. a browser without the WebCodecs VideoEncoder), so export still succeeds
 // either way, just as a heavier .webm file instead of .mp4.
+//
+// Each exporter walks the frames as runs (lib/keyframe-steps.ts frameRuns):
+// a run of identical pictures (a still camera on one timeline date) is
+// rendered, settled and captured once, then held for the run's length.
 async function exportVideoMediaBunny(
-  canvas: HTMLCanvasElement, fps: number, totalFrames: number,
+  canvas: HTMLCanvasElement, fps: number, totalFrames: number, runs: FrameRun[],
   extraFramesPerStep: number,
   onProgress: (progress: number, codec: string) => void,
   recordFrame: (frameIndex: number, totalFrames: number) => Promise<void>
@@ -621,15 +638,16 @@ async function exportVideoMediaBunny(
   await output.start()
 
   try {
-    for (let i = 0; i < totalFrames; i++) {
-      await recordFrame(i, totalFrames)
+    for (const run of runs) {
+      await recordFrame(run.start, totalFrames)
       for (let f = 0; f < 2 + extraFramesPerStep; f++) await new Promise(r => requestAnimationFrame(r))
 
-      const timestamp = i / fps
-      const duration = 1 / fps
+      // One sample held for the whole run: MP4 samples carry their own
+      // duration, so a date shown for 2 s is one encoded frame, not 120.
+      const { timestamp, duration } = runTiming(run, fps)
       await videoSource.add(timestamp, duration)
 
-      onProgress((i + 1) / totalFrames, "Exporting via MediaBunny (MP4/H.264)")
+      onProgress((run.start + run.length) / totalFrames, "Exporting via MediaBunny (MP4/H.264)")
     }
 
     await output.finalize()
@@ -656,7 +674,7 @@ function getAvcLevel(width: number, height: number): string {
 }
 
 async function exportVideoWebCodecs(
-  canvas: HTMLCanvasElement, fps: number, totalFrames: number,
+  canvas: HTMLCanvasElement, fps: number, totalFrames: number, runs: FrameRun[],
   extraFramesPerStep: number,
   onProgress: (progress: number, codec: string) => void,
   recordFrame: (frameIndex: number, totalFrames: number) => Promise<void>
@@ -683,19 +701,23 @@ async function exportVideoWebCodecs(
     avc: { format: "avc" },
   })
 
-  for (let i = 0; i < totalFrames; i++) {
-    await recordFrame(i, totalFrames)
+  for (const run of runs) {
+    await recordFrame(run.start, totalFrames)
     for (let f = 0; f < 2 + extraFramesPerStep; f++) await new Promise(r => requestAnimationFrame(r))
 
+    // A bare H.264 stream has no sample durations: the run's picture is
+    // captured once and encoded once per frame (no render, no wait).
     const bitmap = await createImageBitmap(canvas)
-    const frame = new VideoFrame(bitmap, {
-      timestamp: (i / fps) * 1_000_000,
-      duration: (1 / fps) * 1_000_000,
-    })
-    encoder.encode(frame, { keyFrame: i % 30 === 0 })
-    frame.close()
+    for (let i = run.start; i < run.start + run.length; i++) {
+      const frame = new VideoFrame(bitmap, {
+        timestamp: (i / fps) * 1_000_000,
+        duration: (1 / fps) * 1_000_000,
+      })
+      encoder.encode(frame, { keyFrame: i % 30 === 0 })
+      frame.close()
+    }
     bitmap.close()
-    onProgress((i + 1) / totalFrames, "Exporting via WebCodecs (H.264)")
+    onProgress((run.start + run.length) / totalFrames, "Exporting via WebCodecs (H.264)")
   }
 
   await encoder.flush()
@@ -709,7 +731,7 @@ async function exportVideoWebCodecs(
 }
 
 async function exportVideoMediaRecorder(
-  canvas: HTMLCanvasElement, fps: number, totalFrames: number,
+  canvas: HTMLCanvasElement, fps: number, totalFrames: number, runs: FrameRun[],
   extraFramesPerStep: number,
   onProgress: (progress: number, codec: string) => void,
   recordFrame: (frameIndex: number, totalFrames: number) => Promise<void>
@@ -728,15 +750,21 @@ async function exportVideoMediaRecorder(
     recorder.onstop = () => resolve(new Blob(chunks, { type: selected.mimeType }))
     recorder.onerror = reject
     recorder.start()
-    let i = 0
+    // MediaRecorder times frames by the wall clock: a run is rendered once,
+    // then its picture is re-sent once per frame, a frame apart.
+    let r = 0
     const next = async () => {
-      if (i >= totalFrames) { recorder.stop(); return }
-      await recordFrame(i, totalFrames)
-      for (let f = 0; f < 2 + extraFramesPerStep; f++) await new Promise(r => requestAnimationFrame(r))
+      if (r >= runs.length) { recorder.stop(); return }
+      const run = runs[r]
+      await recordFrame(run.start, totalFrames)
+      for (let f = 0; f < 2 + extraFramesPerStep; f++) await new Promise(res => requestAnimationFrame(res))
       const track = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined
-      track?.requestFrame?.()
-      onProgress((i + 1) / totalFrames, `Exporting via ${selected.name}`)
-      i++
+      for (let k = 0; k < run.length; k++) {
+        if (k > 0) await new Promise(res => requestAnimationFrame(res))
+        track?.requestFrame?.()
+      }
+      onProgress((run.start + run.length) / totalFrames, `Exporting via ${selected.name}`)
+      r++
       requestAnimationFrame(next)
     }
     next()
@@ -1170,12 +1198,20 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     const steps = appRef.current ? discreteStepCount(p1, p2) : 1
     const sched = frameSchedule({ durationSec: durationSecRef.current, fps })
     const totalFrames = sched.totalFrames
+    // Frames that show the same picture are rendered once (a still camera
+    // on one date): one render per date for a static timelapse.
+    const runs = frameRuns({
+      totalFrames,
+      moving: posesMove(p1, p2, !!appRef.current),
+      stepLengths: appRef.current ? discreteRuns(p1, p2).map((r) => r.range.length) : [],
+    })
     track("tools-animation", {
       action: "video-export",
       durationSec: Math.round(sched.durationSec * 10) / 10,
       resolution: resolutionKey,
       fps,
       steps,
+      renders: runs.length,
       waitTiles: waitTilesExport,
     })
 
@@ -1231,20 +1267,20 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
       let extension = "mp4"
       try {
         videoBlob = await exportVideoMediaBunny(
-          canvas, fps, totalFrames, selectedQuality.extraFrames, onProgress, recordFrame
+          canvas, fps, totalFrames, runs, selectedQuality.extraFrames, onProgress, recordFrame
         )
       } catch (mediaBunnyError) {
         console.warn("MediaBunny export failed, falling back to WebCodecs:", mediaBunnyError)
         lastAppliedStep.clear()
         try {
           videoBlob = await exportVideoWebCodecs(
-            canvas, fps, totalFrames, selectedQuality.extraFrames, onProgress, recordFrame
+            canvas, fps, totalFrames, runs, selectedQuality.extraFrames, onProgress, recordFrame
           )
         } catch (webCodecsError) {
           console.warn("WebCodecs export failed, falling back to MediaRecorder:", webCodecsError)
           lastAppliedStep.clear()
           videoBlob = await exportVideoMediaRecorder(
-            canvas, fps, totalFrames, selectedQuality.extraFrames, onProgress, recordFrame
+            canvas, fps, totalFrames, runs, selectedQuality.extraFrames, onProgress, recordFrame
           )
           extension = "webm"
         }
@@ -1258,8 +1294,8 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
 
       // Kept in the browser's video list (IndexedDB) as well.
-      const runs = appRef.current ? discreteRuns(p1, p2) : []
-      const longest = runs.reduce<DiscreteRun | null>((best, r) => (!best || r.range.length > best.range.length ? r : best), null)
+      const tracksRun = appRef.current ? discreteRuns(p1, p2) : []
+      const longest = tracksRun.reduce<DiscreteRun | null>((best, r) => (!best || r.range.length > best.range.length ? r : best), null)
       const stepLabel = longest && longest.range.length > 1
         ? `${longest.track.values[longest.range[0]]?.label ?? "?"} → ${longest.track.values[longest.range[longest.range.length - 1]]?.label ?? "?"}`
         : "Animation"
