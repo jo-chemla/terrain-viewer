@@ -37,10 +37,11 @@ import { useAtom, useAtomValue, getDefaultStore } from "jotai"
 import { track } from "@/lib/analytics"
 import { channelsMove, discreteTracksAtom, frameProgress, frameRuns, frameSchedule, isStaticTopDown, runTiming, type FrameRun, pickOf, stepAt, stepRange, type DiscretePick, type DiscreteTrack } from "@/lib/keyframe-steps"
 import { isMapSettled, visibleMaps, waitForMapsSettled } from "@/lib/map-settle"
-import { deleteVideo, formatBytes, getVideo, listVideos, saveVideo, type LngLat, type VideoMeta } from "@/lib/video-library"
+import { deleteVideo, formatBytes, getVideo, listVideos, saveVideo, type LngLat, type VideoDate, type VideoMeta } from "@/lib/video-library"
+import { formatClock, frameCorners } from "@/lib/video-timeline"
 import { addSnapshots, decodeSnapshot, encodeSnapshot, POSE_KEYS, subtractSnapshots, type AppSnapshot } from "@/lib/pose-codec"
 export type { AppSnapshot } from "@/lib/pose-codec"
-import { isVideoPlaced, placeVideoOnMaps, removeVideoFromMaps, subscribePlacedVideos } from "@/lib/video-overlay"
+import { isVideoPlaced, pausePlacedVideo, placedVideoPlayback, placeVideoOnMaps, playPlacedVideo, removeVideoFromMaps, seekPlacedVideo, subscribePlacedVideos, subscribePlacedVideoTime } from "@/lib/video-overlay"
 import type { Map as MaplibreMap } from "maplibre-gl"
 import { orbitRequestAtom } from "@/lib/settings-atoms"
 import { Tip } from "@/components/ui/tooltip"
@@ -1129,11 +1130,18 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
       // The ground under the four corners of the rendered frame, for "Place
       // on map": only a still, top-down, north-up camera maps a frame onto
       // the ground through its corners.
+      // Web Mercator arithmetic on the camera (lib/video-timeline.ts
+      // frameCorners), in CSS pixels: map.unproject() on the canvas edges
+      // read the terrain's coordinate buffer, which mixes relief and sea
+      // level hits at the corners and skewed the placed video.
       let corners: [LngLat, LngLat, LngLat, LngLat] | null = null
       if (isStaticTopDown(p1.pose, p2.pose)) {
-        const w = map.getContainer().clientWidth; const h = map.getContainer().clientHeight
-        const c = ([x, y]: [number, number]): LngLat => { const ll = map.unproject([x, y]); return [ll.lng, ll.lat] }
-        corners = [c([0, 0]), c([w, 0]), c([w, h]), c([0, h])]
+        const ctr = map.getCenter()
+        corners = frameCorners({
+          lng: ctr.lng, lat: ctr.lat, zoom: map.getZoom(),
+          width: map.getContainer().clientWidth, height: map.getContainer().clientHeight,
+          padding: map.getPadding(),
+        })
       }
 
       // MediaBunny first (real MP4/H.264, no format-conversion step) — falls back to
@@ -1172,6 +1180,10 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
       // Kept in the browser's video list (IndexedDB) as well.
       const tracksRun = appRef.current ? discreteRuns(p1, p2) : []
       const longest = tracksRun.reduce<DiscreteRun | null>((best, r) => (!best || r.range.length > best.range.length ? r : best), null)
+      // The dates the video steps through, for the timeline's video bracket.
+      const dates: VideoDate[] | undefined = longest && longest.range.length > 1
+        ? longest.range.map((i) => longest.track.values[i]).filter((v) => v && typeof v.order === "number").map((v) => ({ ms: v.order as number, label: v.label }))
+        : undefined
       const stepLabel = longest && longest.range.length > 1
         ? `${longest.track.values[longest.range[0]]?.label ?? "?"} → ${longest.track.values[longest.range[longest.range.length - 1]]?.label ?? "?"}`
         : "Animation"
@@ -1184,6 +1196,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
         mimeType: videoBlob.type || (extension === "mp4" ? "video/mp4" : "video/webm"),
         width: targetW, height: targetH, fps,
         corners,
+        ...(dates && dates.length === longest!.range.length ? { dates } : {}),
         blob: videoBlob,
       })
       if (!saved) setExportStatus((s) => `${s ? `${s}. ` : ""}Not kept in the video list (browser storage refused it)`)
@@ -1474,7 +1487,7 @@ function VideoList({ version, allMaps }: { version: number; allMaps: () => Mapli
     if (isVideoPlaced(meta.id)) { removeVideoFromMaps(allMaps(), meta.id); return }
     if (!meta.corners) return
     const rec = await getVideo(meta.id)
-    if (rec) placeVideoOnMaps(allMaps(), meta.id, rec.blob, meta.corners)
+    if (rec) placeVideoOnMaps(allMaps(), meta.id, rec.blob, meta.corners, { dates: meta.dates, durationSec: meta.durationSec })
   }
   const remove = async (meta: VideoMeta) => {
     if (isVideoPlaced(meta.id)) removeVideoFromMaps(allMaps(), meta.id)
@@ -1487,40 +1500,114 @@ function VideoList({ version, allMaps }: { version: number; allMaps: () => Mapli
     <div className="mt-3 min-w-0">
       <GroupHeading>Saved videos</GroupHeading>
       <ul className="flex flex-col gap-1.5 min-w-0">
-        {videos.map((v) => {
-          const placed = isVideoPlaced(v.id)
-          return (
-            <li key={v.id} className="flex items-center gap-1 min-w-0 rounded-md border px-2 py-1">
-              <div className="flex-1 min-w-0">
-                <p className="text-xs truncate" title={v.name}>{v.name}</p>
-                <p className="text-[11px] text-muted-foreground truncate">
-                  {new Date(v.createdAt).toLocaleString()} · {v.durationSec.toFixed(1)} s · {formatBytes(v.sizeBytes)}
-                </p>
-              </div>
-              <Tip content="Download">
-                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Download" onClick={() => download(v)}>
-                  <Download className="h-3.5 w-3.5" />
-                </Button>
-              </Tip>
-              {/* Only a still, top-down, north-up render lies back on the
-                  ground through its four corners. */}
-              {v.corners && (
-                <Tip content={placed ? "Remove from map" : "Place on map: drape the video on the area it was rendered from"}>
-                  <Button variant={placed ? "secondary" : "ghost"} size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={placed ? "Remove from map" : "Place on map"} onClick={() => togglePlace(v)}>
-                    {placed ? <MapPinOff className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
-                  </Button>
-                </Tip>
-              )}
-              <Tip content="Delete">
-                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Delete" onClick={() => remove(v)}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </Tip>
-            </li>
-          )
-        })}
+        {videos.map((v) => (
+          <VideoCard key={v.id} meta={v} placed={isVideoPlaced(v.id)}
+            onDownload={() => download(v)} onTogglePlace={() => togglePlace(v)} onRemove={() => remove(v)} />
+        ))}
       </ul>
     </div>
+  )
+}
+
+/** One saved video: its line, its buttons and its playback row. Play,
+ *  pause and the scrubber drive the placed overlay when the video is on the
+ *  map (lib/video-overlay.ts), otherwise a small preview in the card. */
+function VideoCard({ meta, placed, onDownload, onTogglePlace, onRemove }: {
+  meta: VideoMeta; placed: boolean
+  onDownload: () => void; onTogglePlace: () => void; onRemove: () => void
+}) {
+  // The placed overlay's clock: re-read on its time events.
+  const [, setTimeVersion] = useState(0)
+  useEffect(() => (placed ? subscribePlacedVideoTime(() => setTimeVersion((n) => n + 1)) : undefined), [placed])
+  const overlay = placed ? placedVideoPlayback(meta.id) : null
+
+  // The preview (not placed): the blob is read on the first play.
+  const previewRef = useRef<HTMLVideoElement | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [preview, setPreview] = useState({ currentTime: 0, duration: meta.durationSec, paused: true })
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl) }, [previewUrl])
+  // Placing the video takes over from the preview.
+  useEffect(() => { if (placed) previewRef.current?.pause() }, [placed])
+  const syncPreview = () => {
+    const el = previewRef.current
+    if (el) setPreview({ currentTime: el.currentTime, duration: Number.isFinite(el.duration) && el.duration > 0 ? el.duration : meta.durationSec, paused: el.paused })
+  }
+
+  const playback = overlay ?? preview
+  const duration = playback.duration > 0 ? playback.duration : meta.durationSec
+  const togglePlay = async () => {
+    if (placed) {
+      if (overlay?.paused ?? true) playPlacedVideo(meta.id); else pausePlacedVideo(meta.id)
+      return
+    }
+    if (!previewUrl) {
+      const rec = await getVideo(meta.id)
+      if (!rec) return
+      setPreviewUrl(URL.createObjectURL(rec.blob)) // autoPlay starts it
+      return
+    }
+    const el = previewRef.current
+    if (!el) return
+    if (el.paused) void el.play().catch(() => {}); else el.pause()
+  }
+  const seek = (t: number) => {
+    if (placed) { seekPlacedVideo(meta.id, t); return }
+    const el = previewRef.current
+    if (el) { el.currentTime = t; syncPreview() }
+  }
+  const paused = playback.paused
+
+  return (
+    <li className="flex flex-col gap-1 min-w-0 rounded-md border px-2 py-1">
+      <div className="flex items-center gap-1 min-w-0">
+        <div className="flex-1 min-w-0">
+          <p className="text-xs truncate" title={meta.name}>{meta.name}</p>
+          <p className="text-[11px] text-muted-foreground truncate">
+            {new Date(meta.createdAt).toLocaleString()} · {meta.durationSec.toFixed(1)} s · {formatBytes(meta.sizeBytes)}
+          </p>
+        </div>
+        <Tip content="Download">
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Download" onClick={onDownload}>
+            <Download className="h-3.5 w-3.5" />
+          </Button>
+        </Tip>
+        {/* Only a still, top-down, north-up render lies back on the
+            ground through its four corners. */}
+        {meta.corners && (
+          <Tip content={placed ? "Remove from map" : "Place on map: drape the video on the area it was rendered from"}>
+            <Button variant={placed ? "secondary" : "ghost"} size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={placed ? "Remove from map" : "Place on map"} onClick={onTogglePlace}>
+              {placed ? <MapPinOff className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
+            </Button>
+          </Tip>
+        )}
+        <Tip content="Delete">
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Delete" onClick={onRemove}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </Tip>
+      </div>
+      {!placed && previewUrl && (
+        <video ref={previewRef} src={previewUrl} autoPlay loop muted playsInline
+          className="w-full min-w-0 rounded-sm bg-black"
+          onPlay={syncPreview} onPause={syncPreview} onTimeUpdate={syncPreview} onLoadedMetadata={syncPreview} onSeeked={syncPreview} />
+      )}
+      <div className="flex items-center gap-1.5 min-w-0">
+        <Tip content={paused ? (placed ? "Play on the map" : "Play a preview") : "Pause"}>
+          <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 cursor-pointer" aria-label={paused ? "Play" : "Pause"} onClick={togglePlay}>
+            {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+          </Button>
+        </Tip>
+        <input type="range" min={0} max={duration || 0} step={0.01}
+          value={Math.min(playback.currentTime, duration || 0)}
+          disabled={!placed && !previewUrl}
+          aria-label="Video position"
+          className="flex-1 min-w-0 h-1 cursor-pointer accent-primary disabled:cursor-default disabled:opacity-50"
+          onChange={(e) => seek(Number(e.currentTarget.value))} />
+        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+          {formatClock(playback.currentTime)} / {formatClock(duration)}
+        </span>
+      </div>
+    </li>
   )
 }
 

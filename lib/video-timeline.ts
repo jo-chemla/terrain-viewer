@@ -1,0 +1,94 @@
+// Pure helpers for a placed timelapse video (lib/video-overlay.ts) and its
+// bracket on the shared timeline: the four ground corners of a top-down
+// frame, and which timeline date the video shows at a given time.
+
+import { stepAt } from "./keyframe-steps"
+import type { LngLat, VideoDate } from "./video-library"
+
+// ─── Frame corners ───────────────────────────────────────────────────────────
+
+const TILE_SIZE = 512 // MapLibre's world size at zoom 0, in CSS pixels
+const MAX_LAT = 85.051128779806604
+
+const mercX = (lng: number) => (lng + 180) / 360
+const mercY = (lat: number) => {
+  const φ = (Math.max(-MAX_LAT, Math.min(MAX_LAT, lat)) * Math.PI) / 180
+  return (1 - Math.log(Math.tan(Math.PI / 4 + φ / 2)) / Math.PI) / 2
+}
+const lngOf = (x: number) => x * 360 - 180
+const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI
+
+export interface FrameCornersInput {
+  /** The camera's centre and zoom (MapLibre's). */
+  lng: number
+  lat: number
+  zoom: number
+  /** The rendered frame's size in CSS pixels (the map container's
+   *  clientWidth/clientHeight, never canvas.width: the canvas counts device
+   *  pixels, devicePixelRatio times more). */
+  width: number
+  height: number
+  /** The map's padding in CSS pixels: the centre sits in the middle of
+   *  the padded box, not of the frame. */
+  padding?: { top?: number; bottom?: number; left?: number; right?: number }
+}
+
+/**
+ * The ground under the four corners of a still, top-down, north-up frame,
+ * in MapLibre's video source order (top left, top right, bottom right,
+ * bottom left). Pure Web Mercator arithmetic: at pitch 0 a CSS pixel spans
+ * 1 / (512 · 2^zoom) of the world on the plane the zoom is defined on (the
+ * centre's elevation), so the frame maps onto the ground linearly.
+ *
+ * It replaces map.unproject() on the four canvas corners, which with
+ * terrain on reads the terrain's coordinate framebuffer: a corner pixel on
+ * the frame's very edge falls outside that buffer and drops back to the sea
+ * level plane, other corners hit the relief, so the quad came out skewed
+ * and too large over high ground. The frame is draped on the terrain by
+ * mercator position, so the centre-elevation plane is the one that lines
+ * the video up with the map around the centre.
+ */
+export function frameCorners(o: FrameCornersInput): [LngLat, LngLat, LngLat, LngLat] {
+  const world = TILE_SIZE * 2 ** o.zoom
+  const pad = { top: 0, bottom: 0, left: 0, right: 0, ...o.padding }
+  // MapLibre's centre point: the middle of the padded box.
+  const cxPx = (o.width + pad.left - pad.right) / 2
+  const cyPx = (o.height + pad.top - pad.bottom) / 2
+  const cx = mercX(o.lng)
+  const cy = mercY(o.lat)
+  const at = (px: number, py: number): LngLat => [lngOf(cx + (px - cxPx) / world), latOf(cy + (py - cyPx) / world)]
+  return [at(0, 0), at(o.width, 0), at(o.width, o.height), at(0, o.height)]
+}
+
+// ─── Dates over the video's duration ──────────────────────────────────────────
+
+/** The index of the date shown at `currentTime`: the export spreads the
+ *  dates evenly over the duration (keyframe-steps stepAt), -1 without dates. */
+export function videoDateIndexAt(dateCount: number, currentTime: number, duration: number): number {
+  return stepAt(dateCount, duration > 0 ? currentTime / duration : 0)
+}
+
+/** The time to seek to for date `index`: the middle of its slot, so float
+ *  rounding never lands on the neighbour. */
+export function videoTimeForDateIndex(dateCount: number, index: number, duration: number): number {
+  if (dateCount <= 0 || !(duration > 0)) return 0
+  const i = Math.max(0, Math.min(dateCount - 1, Math.round(index)))
+  return ((i + 0.5) / dateCount) * duration
+}
+
+/** The date nearest `ms` (dates in ascending order), -1 without dates. */
+export function nearestVideoDateIndex(dates: VideoDate[], ms: number): number {
+  let best = -1
+  let bestD = Infinity
+  dates.forEach((d, i) => {
+    const dist = Math.abs(d.ms - ms)
+    if (dist < bestD) { best = i; bestD = dist }
+  })
+  return best
+}
+
+/** "1:05" for 65 s, "0:03" for 3.4 s. */
+export function formatClock(sec: number): string {
+  const s = Number.isFinite(sec) && sec > 0 ? Math.floor(sec) : 0
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
+}

@@ -3,6 +3,7 @@ import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
 import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, type CatalogItem } from "@/lib/timeline-catalogs"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { TickCard } from "./tick-card"
+import { VideoTimelineBracket } from "./video-timeline-bracket"
 import { PlanetTileCounter } from "./planet-tile-counter"
 import { NATIONAL_SOURCE_BY_ID } from "@/lib/national-historical"
 import { TimelineCatalogPicker } from "./timeline-catalog-picker"
@@ -2538,6 +2539,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                 whenever multiple handles coincide — per the user's
                 requested preference order (A, then B, then C, ...), the
                 opposite of DOM order's default "later element wins". */}
+            {/* A placed timelapse video's dates and current date (video-timeline-bracket.tsx). */}
+            <VideoTimelineBracket min={effectiveMin} max={effectiveMax} trackRef={trackRef} />
             {[...showingViews].reverse().map(renderHandle)}
           </div>
         </div>
