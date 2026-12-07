@@ -8,7 +8,8 @@
 - **[GEM-15 latest](/docs/dev/cell-routed-sources)**: always the newest version Google publishes.
 - **[Amazon geoglyphs](/docs/features/amazon-geoglyphs)**: 21 published geoglyphs of Acre, terrain beside imagery.
 - **[Mound detector measured](/docs/features/visualization-modes#two-methods-lrm--vetoes-or-scale-space-dog)**: recall and false positives against known mounds, and a Known mounds overlay.
-- **[3DTiled by format](/docs/features/coverage-overlays)**: the world aggregate by format (3D Tiles, I3S, COPC, EPT, Potree, splats) and size.
+- **[3DTiled by format and set](/docs/features/coverage-overlays)**: the world aggregate by format (3D Tiles, I3S, COPC, EPT, Potree, splats) or by set; footprints over 50 km start off.
+- **[National LiDAR coverage](/docs/features/coverage-overlays)**: where France, the Netherlands, Switzerland, England and the US have published airborne LiDAR.
 
 #### Details
 
@@ -29,6 +30,7 @@
 - Elevation profile: slope classes for hiking, road and cycling, ski and avalanche terrain.
 - Mound detector: reads to the source's last zoom (up to 18); DoG threshold 0.5 m by default.
 - Library: GEM-15 v1 entries; GEDI canopy height and biomass (NASA GIBS).
+- Sources Coverage: 3DTiled by set; its Large leaves left off by a group tick; national LiDAR programmes (IGN LiDAR HD, AHN, swissSURFACE3D, EA, USGS 3DEP).
 
 # Changelog — Météo-France Forecasts, Mound Detector, 3DTiled Coverage
 

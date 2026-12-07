@@ -367,6 +367,7 @@ const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObjec
  *  tolerated, exact matches first across the whole list): while it holds
  *  text the groups with a match are open and the rest hidden. */
 type CoverageGroupT = ReturnType<typeof coverageGroups>[number]
+type CoverageLeafT = CoverageGroupT["leaves"][number]
 const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; state: AppState; setState?: SetAppState }> = ({ mapRef, state, setState }) => {
   const [selected, setSelected] = useAtom(coverageOverlaysAtom)
   const [visible, setVisible] = useAtom(coverageVisibleAtom)
@@ -466,10 +467,14 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   })
   const timelineCatalogs: string[] = state.timelineCatalogs ?? []
   const leavesOf = (g: (typeof groups)[number]): (typeof g.leaves) => [...g.leaves, ...groups.filter((c) => c.parent === g.key).flatMap(leavesOf)]
+  // Opt-in leaves (the 3DTiled large footprints and by-set leaves) are left
+  // off by a group or section tick, unless the group holds nothing else: a
+  // box reads as ticked once every other leaf is on, and unticking clears all.
+  const autoLeaves = (leaves: CoverageLeafT[]) => { const auto = leaves.filter((l) => !l.optIn); return auto.length ? auto : leaves }
   const renderGroup = (g: (typeof groups)[number], depth: number) => {
     const leaves = leavesOf(g)
     const on = leaves.filter((l) => set.has(l.id)).length
-    const all = on === leaves.length
+    const all = autoLeaves(leaves).every((l) => set.has(l.id))
     const isOpen = search ? true : isOpenKey(`cov:${g.key}`)
     const mixed = g.leaves.some((l) => l.color !== g.color)
     const children = groups.filter((c) => c.parent === g.key && (!search || search.has(c)))
@@ -485,7 +490,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
             onCheckedChange={(v) => {
               // ELI folded and not loaded yet: ticking the group loads the index for the view and selects what it lists.
               if (g.key === "eli" && !leaves.length) { if (v === true) { setEliArmed(true); setFolds((prev) => ({ ...prev, "cov:eli": true })) }; return }
-              setMany(leaves.map((l) => l.id), v === true)
+              setMany((v === true ? autoLeaves(leaves) : leaves).map((l) => l.id), v === true)
             }} className="cursor-pointer" />
           {!mixed && !children.length && <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: g.color }} />}
           <Label htmlFor={`cov-g-${g.key}`} className="text-[10px] uppercase tracking-wide text-muted-foreground cursor-pointer block truncate flex-1 min-w-0" title={g.note ? `${g.label}: ${g.note}` : g.label}>{g.label}</Label>
@@ -559,13 +564,15 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const allTimelineCatalogs = useAtomValue(timelineCatalogsAtom)
   const historicalTicks = allTimelineCatalogs.filter((c) => !c.disabled).map((c) => c.id)
   const historicalCov = COVERAGE_ONLY_ENTRIES.map((c) => c.id)
-  const sectionState = (key: string): { on: number; total: number; toggle: (on: boolean) => void } => {
+  const sectionState = (key: string): { on: number; total: number; all?: boolean; toggle: (on: boolean) => void } => {
     if (key === "Historical") {
       const on = historicalTicks.filter((id) => timelineCatalogs.includes(id)).length + historicalCov.filter((id) => set.has(id)).length
       return { on, total: historicalTicks.length + historicalCov.length, toggle: (v) => { setState?.({ timelineCatalogs: v ? [...new Set([...timelineCatalogs, ...historicalTicks])] : timelineCatalogs.filter((id) => !historicalTicks.includes(id)) }); setMany(historicalCov, v) } }
     }
     const leaves = (key === "Terrain" ? terrainGroups : staticGroups).flatMap(leavesOf)
-    return { on: leaves.filter((l) => set.has(l.id)).length, total: leaves.length, toggle: (v) => setMany(leaves.map((l) => l.id), v) }
+    const auto = autoLeaves(leaves)
+    const on = leaves.filter((l) => set.has(l.id)).length
+    return { on, total: leaves.length, all: auto.length > 0 && auto.every((l) => set.has(l.id)), toggle: (v) => setMany((v ? auto : leaves).map((l) => l.id), v) }
   }
   // A section header: its fold, and a box that takes every leaf under it
   // (indeterminate while only some are on), so a whole section can be
@@ -574,13 +581,14 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   // parted by a solid rule, heavier than the dashed ones the historical
   // tree draws between its own groups, so the levels read apart.
   const sectionHeader = (key: string, label: string) => {
-    const { on, total, toggle } = sectionState(key)
+    const { on, total, all, toggle } = sectionState(key)
+    const checked = all ?? (total > 0 && on === total)
     return (
       <div className={`flex w-full min-w-0 items-center gap-1 py-0.5 ${key === "Terrain" ? "" : "mt-1.5 border-t-2 pt-1.5"}`}>
         <button type="button" className="cursor-pointer text-muted-foreground hover:text-foreground p-0.5 shrink-0" aria-label={secOpen(key) ? "Collapse" : "Expand"} disabled={!!search} onClick={() => setFolds((prev) => ({ ...prev, [`sec:${key}`]: !(prev[`sec:${key}`] ?? true) }))}>
           <ChevronDown className={`h-3.5 w-3.5 transition-transform ${secOpen(key) ? "" : "-rotate-90"}`} />
         </button>
-        <Checkbox id={`cov-sec-${key}`} checked={total > 0 && on === total} indeterminate={on > 0 && on < total} disabled={total === 0} onCheckedChange={(v) => toggle(v === true)} className="cursor-pointer" />
+        <Checkbox id={`cov-sec-${key}`} checked={checked} indeterminate={!checked && on > 0} disabled={total === 0} onCheckedChange={(v) => toggle(v === true)} className="cursor-pointer" />
         <Label htmlFor={`cov-sec-${key}`} className="text-[11px] font-semibold uppercase tracking-wide text-foreground/80 cursor-pointer block truncate flex-1 min-w-0" title={label}>{label}</Label>
         {total > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on}/{total}</span>}
       </div>
@@ -817,7 +825,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     })
   }
   // The overlay tree's order: terrain groups, then basemaps, then the catalogs.
-  const ORDER = ["mapterhorn", "sources3d", "opentopo", "tiled3d", "library", "yourTerrain", "eli", "qms", "allmaps", "yourBasemaps", "basemapLibrary"]
+  const ORDER = ["mapterhorn", "sources3d", "opentopo", "tiled3d", "nationalLidar", "library", "yourTerrain", "eli", "qms", "allmaps", "yourBasemaps", "basemapLibrary"]
   groups.sort((a, b) => (ORDER.indexOf(a.key) === -1 ? 99 : ORDER.indexOf(a.key)) - (ORDER.indexOf(b.key) === -1 ? 99 : ORDER.indexOf(b.key)))
   const total = groups.reduce((n, g) => n + g.rows.length, 0)
   const open = folds["sec:results"] ?? true

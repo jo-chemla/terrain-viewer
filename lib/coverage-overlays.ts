@@ -51,10 +51,46 @@ export function getMapterhornSourceMeta(): Promise<Record<string, MapterhornSour
   return mapterhornMeta
 }
 
-export interface CoverageLeaf { id: string; label: string; color: string; detail?: string; /** The dataset's own page (the label links there). */ url?: string; /** [west, south, east, north], for the zoom-to-fit button. */ bounds?: [number, number, number, number] }
+export interface CoverageLeaf { id: string; label: string; color: string; detail?: string; /** The dataset's own page (the label links there). */ url?: string; /** [west, south, east, north], for the zoom-to-fit button. */ bounds?: [number, number, number, number]; /** Left off when its group or section is ticked: only its own box turns it on (the 3DTiled large footprints and by-set leaves). */ optIn?: boolean }
 export interface CoverageGroup { key: string; label: string; color: string; leaves: CoverageLeaf[]; note?: string; section: "Terrain" | "Basemaps"; parent?: string }
 
 export const OVERLAY_COLORS = { qms: "#0891b2", allmaps: "#d946ef", mapterhorn: "#8b5cf6", library: "#10b981", basemapLibrary: "#f59e0b", eli: "#0ea5e9", yours: "#ec4899", yourBasemaps: "#ef4444", bing3d: "#6366f1", google3d: "#f43f5e", flai: "#14b8a6", esri3d: "#a855f7", otRaster: "#84cc16", otPointCloud: "#eab308", gliht: "#f97316", tiled3d: "#0d9488" }
+
+/** National LiDAR programmes (scripts/build-national-lidar-coverage.mjs ->
+ *  public/coverage/national-lidar.geojson): one leaf per programme, the
+ *  file's `source` property. Drawn as outlines: they are country-wide and
+ *  would tint whole countries over the 3D footprints. */
+export const NATIONAL_LIDAR_LEAVES: { id: string; source: string; label: string; detail: string; color: string; url: string }[] = [
+  { id: "natl-ign-lidarhd", source: "ign-lidarhd", label: "France: IGN LiDAR HD", detail: "classified clouds, 50 cm DTM and DSM", color: "#2563eb", url: "https://geoservices.ign.fr/lidarhd" },
+  { id: "natl-ahn", source: "ahn", label: "Netherlands: AHN", detail: "0.5 m DTM and DSM, point clouds", color: "#ea580c", url: "https://www.ahn.nl/" },
+  { id: "natl-swisssurface3d", source: "swisssurface3d", label: "Switzerland: swissSURFACE3D", detail: "point cloud, 0.5 m DSM", color: "#854d0e", url: "https://www.swisstopo.admin.ch/en/height-model-swisssurface3d" },
+  { id: "natl-ea-nlp", source: "ea-nlp", label: "England: EA National LIDAR Programme", detail: "1 m DTM and DSM, point clouds", color: "#16a34a", url: "https://environment.data.gov.uk/DefraDataDownload/?Mode=survey" },
+  { id: "natl-usgs-3dep", source: "usgs-3dep", label: "United States: USGS 3DEP", detail: "public point clouds (EPT)", color: "#7c3aed", url: "https://www.usgs.gov/3d-elevation-program" },
+]
+
+/** The sets of the 3DTiled world aggregate (jo-chemla/3dtiled-to-3dtiles,
+ *  packages/tile-server/aggregate-sets/<set>.json), as the 3DTiled build tags
+ *  each footprint (`set`), with the counts of its last run (2026-12-07) for
+ *  the leaf details. The same footprints as the format groups, cut the other
+ *  way: these leaves are opt-in (a group or section tick leaves them off) so
+ *  nothing is drawn twice. vexcel is not in the server's world index (its
+ *  tiles need a key), so it has no footprints. */
+export const TILED3D_SETS: { set: string; label: string; count: number; color: string }[] = [
+  { set: "photomeshes-world", label: "City photomeshes worldwide", count: 1031, color: "#e11d48" },
+  { set: "openheritage3d", label: "Open Heritage 3D", count: 441, color: "#be185d" },
+  { set: "pointclouds-world", label: "Colour point clouds worldwide", count: 401, color: "#0284c7" },
+  { set: "vendor-meshes", label: "Vendor demo meshes (not open)", count: 320, color: "#ea580c" },
+  { set: "splats-world", label: "Gaussian-splat tilesets", count: 146, color: "#7c3aed" },
+  { set: "flai", label: "FLAI national COPCs", count: 111, color: "#0d9488" },
+  { set: "japan-pointclouds", label: "Japan colour point clouds", count: 109, color: "#16a34a" },
+  { set: "cities", label: "Open city and national photomeshes", count: 58, color: "#f59e0b" },
+  { set: "restricted-meshes", label: "Restricted meshes (not open)", count: 54, color: "#78716c" },
+  { set: "buildings-3d", label: "Open 3D buildings (LoD1, LoD2)", count: 44, color: "#64748b" },
+  { set: "heritage-meshes", label: "Heritage meshes", count: 35, color: "#a16207" },
+  { set: "aerometrex", label: "Aerometrex (not open)", count: 12, color: "#0891b2" },
+  { set: "esri-3d", label: "Esri Living Atlas meshes", count: 10, color: "#9333ea" },
+  { set: "funes", label: "funes.world splats", count: 2, color: "#c026d3" },
+]
 
 /** NextGIS QMS: the services whose declared extent intersects the view, from
  *  the list endpoint's `intersects_extent` filter (the view as a WKT
@@ -283,14 +319,21 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
         { id: "3dtiledCities", label: "3DTiled cities", color: OVERLAY_COLORS.tiled3d, detail: `${TILED3D_CITIES_COUNT} national and city photomeshes`, url: "https://demo.3dtiled.iconem.com/" },
       ] },
     ...TILED3D_KINDS.map((k): CoverageGroup => ({ section: "Terrain", key: `tiled3d-${k.kind}`, parent: "tiled3d", label: k.label, color: k.color, note: k.note,
-      leaves: (["small", "large"] as const).map((size) => ({ id: `3dtiled-${k.kind}-${size}`, label: size === "small" ? "Small (< 50 km)" : "Large (\u2265 50 km)", color: k.color,
+      leaves: (["small", "large"] as const).map((size) => ({ id: `3dtiled-${k.kind}-${size}`, optIn: size === "large", label: size === "small" ? "Small (< 50 km)" : "Large (\u2265 50 km)", color: k.color,
         detail: k.counts[size] ? `${k.counts[size].toLocaleString("en-US").replace(/,/g, "\u202f")} tilesets` : "none in the last build" })) })),
+    { section: "Terrain", key: "tiled3d-sets", parent: "tiled3d", label: "By set", color: OVERLAY_COLORS.tiled3d,
+      note: "The same footprints, one switch per 3DTiled set (each set's large ones drawn hollow). Opt-in: ticking 3DTiled aggregates or a section leaves these off, so nothing is drawn twice.",
+      leaves: TILED3D_SETS.map((s) => ({ id: `3dtiled-set-${s.set}`, label: s.label, color: s.color, optIn: true,
+        detail: `${s.count.toLocaleString("en-US").replace(/,/g, " ")} tilesets`, url: "https://github.com/jo-chemla/3dtiled-to-3dtiles" })) },
     { section: "Terrain", key: "opentopo", parent: "sources3d", label: "OpenTopography", color: OVERLAY_COLORS.otRaster,
       note: "Datasets hosted on OpenTopography (opentopography.org): gridded DEMs, and the LiDAR point clouds many were made from. Global rasters (SRTM, GLO-30, ALOS...) are left out, continental ones drawn hollow. Click a footprint for the dataset page and its DOI.",
       leaves: [
         { id: "otRaster", label: "Rasters (DEMs)", color: OVERLAY_COLORS.otRaster, detail: "hosted, ~675 datasets" },
         { id: "otPointCloud", label: "Point clouds", color: OVERLAY_COLORS.otPointCloud, detail: "hosted LiDAR, 841 datasets" },
       ] },
+    { section: "Terrain", key: "nationalLidar", label: "National LiDAR programmes", color: NATIONAL_LIDAR_LEAVES[0].color,
+      note: "Where a national mapping agency has published airborne LiDAR, from its own tile index: coarser than the footprints above (cells of 1 to 5 km, dissolved and simplified) and drawn as outlines. Click an outline for the programme's page.",
+      leaves: NATIONAL_LIDAR_LEAVES.map(({ id, label, detail, color, url }) => ({ id, label, detail, color, url })) },
     { section: "Terrain", key: "library", label: "Terrain library", color: OVERLAY_COLORS.library, note: "Declared bounds of every library dataset, loaded or not.",
       leaves: TERRAIN_LIB.filter((s) => s.bounds).map((s) => ({ id: `lib:${s.id}`, label: s.name, color: OVERLAY_COLORS.library, url: s.infoUrl, bounds: s.bounds as [number, number, number, number] })) },
     { section: "Terrain", key: "yourTerrain", label: "Your terrain sources", color: OVERLAY_COLORS.yours, note: "Every loaded terrain source that declares bounds, library entries included.", leaves: yourTerrain },
@@ -332,6 +375,7 @@ const STATIC_GROUP_LEAVES: Record<string, string[]> = {
   ...Object.fromEntries(TILED3D_KINDS.map((k) => [`tiled3d-${k.kind}`, [`3dtiled-${k.kind}-small`, `3dtiled-${k.kind}-large`]])),
   tiled3d: ["3dtiledCities", ...TILED3D_LEAVES],
   sources3d: ["bing3d", "google3d", "esri3d", "flai", "gliht", "otRaster", "otPointCloud", "3dtiledCities", ...TILED3D_LEAVES],
+  nationalLidar: NATIONAL_LIDAR_LEAVES.map((l) => l.id),
 }
 
 /** Coverage overlays in the URL, folded to group keys wherever a group is
@@ -377,6 +421,22 @@ const rect = (b: number[]): Polygon => ({
 })
 
 const cache = new Map<string, Promise<FeatureCollection>>()
+
+/** A coverage file several leaves read (national-lidar),
+ *  fetched once per session and filtered per leaf; null when it is missing
+ *  (a clone that has not pulled it, or a release without it yet). */
+const sharedFiles = new Map<string, Promise<FeatureCollection | null>>()
+function sharedCoverageFile(name: string): Promise<FeatureCollection | null> {
+  let p = sharedFiles.get(name)
+  if (!p) {
+    p = fetch(`${import.meta.env.BASE_URL}coverage/${name}.geojson`, { cache: "no-cache" })
+      .then((res) => (res.ok ? (res.json() as Promise<FeatureCollection>) : null))
+      .catch(() => null)
+      .then((fc) => { if (!fc) sharedFiles.delete(name); return fc })
+    sharedFiles.set(name, p)
+  }
+  return p
+}
 
 /** Ground sample distance in metres, for ordering (coverageGsd below is the
  *  label): declared resolution, else one pixel at the max zoom. */
@@ -585,7 +645,8 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
   // which it reads to pick the renderer); the tileset URL is the index's, already wrapped in the
   // server's /stream for I3S, COPC and Potree.
   if (kind === "3dtiledCities" || kind.startsWith("3dtiled-")) {
-    const [, wantKind, wantSize] = kind.split("-")
+    const wantSet = kind.startsWith("3dtiled-set-") ? kind.slice("3dtiled-set-".length) : null
+    const [, wantKind, wantSize] = wantSet ? [] : kind.split("-")
     try {
       const res = await fetch(`${import.meta.env.BASE_URL}coverage/3dtiled.geojson`, { cache: "no-cache" })
       if (!res.ok) return empty
@@ -597,6 +658,7 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
         if (kind === "3dtiledCities" && !p.cities) return []
         const large = p.size ? p.size === "large" : (p.radiusM ?? 0) > 35000
         if (wantKind && (p.kind !== wantKind || (wantSize === "large") !== large)) return []
+        if (wantSet && p.set !== wantSet) return []
         // &type= only where the format says it: a 3D Tiles set may hold a point
         // cloud, and without it the viewer decides from the tileset itself.
         const type = p.format === "copc" || p.format === "potree" || p.format === "ept" ? "&type=pointcloud" : p.format === "sog" ? "&type=splat" : ""
@@ -607,7 +669,7 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
           p.set ? `set ${p.set}` : null,
         ].filter(Boolean).join(" · ")
         return [{ ...f, properties: { ...f.properties,
-          overlay: id, color: colorOf[p.kind ?? ""] ?? OVERLAY_COLORS.tiled3d, hollow: large, opacity: large ? 0.4 : 0.25,
+          overlay: id, color: (wantSet && TILED3D_SETS.find((s) => s.set === wantSet)?.color) || colorOf[p.kind ?? ""] || OVERLAY_COLORS.tiled3d, hollow: large, opacity: large ? 0.4 : 0.25,
           label: p.name ?? "3DTiled tileset",
           detail: `${bits} · click to open it in the 3DTiled viewer`,
           url: p.tileset ? `https://demo.3dtiled.iconem.com/?load=${encodeURIComponent(p.tileset)}${type}` : "https://demo.3dtiled.iconem.com/" } }]
@@ -643,6 +705,20 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
       })
       return { type: "FeatureCollection", features }
     } catch { return empty }
+  }
+  // National LiDAR programmes: one file, one leaf per `source`.
+  const natl = NATIONAL_LIDAR_LEAVES.find((l) => l.id === id)
+  if (natl) {
+    const fc = await sharedCoverageFile("national-lidar")
+    if (!fc) return empty
+    const features: Feature[] = fc.features.filter((f) => f.properties?.source === natl.source).map((f) => {
+      const p = (f.properties ?? {}) as { name?: string; products?: string; licence?: string; years?: string; tiles?: number; projects?: number; url?: string }
+      const bits = [p.products, p.years, p.tiles ? `${p.tiles.toLocaleString()} index tiles` : p.projects ? `${p.projects.toLocaleString()} projects` : null, p.licence].filter(Boolean).join(" · ")
+      return { ...f, properties: { ...f.properties, overlay: id, color: natl.color, hollow: true, opacity: 0.6,
+        label: p.name ?? natl.label, detail: `national LiDAR${bits ? ` · ${bits}` : ""} · footprint from the agency's tile index, dissolved · click for the programme's page`,
+        url: p.url ?? natl.url } }
+    })
+    return { type: "FeatureCollection", features }
   }
   if (kind === "eli") {
     const eli = await import("@osm-editor-kit/maplibre-editor-layer-index")

@@ -43,6 +43,13 @@
       "sha256": "2ebc3616696c53ed5da96748674fb9e507d5af3c0a6ca5b6717245282fd6ee7f"
     },
     {
+      "name": "national-lidar.geojson",
+      "dir": "public/coverage",
+      "size": 334114,
+      "sha256": "5c51f5f30e56b4ccc2cc2a4d9aa84e286d78481d8a277bab581d50f8192e5bcd",
+      "rolling": true
+    },
+    {
       "name": "opentopo-pointcloud.geojson",
       "dir": "public/coverage",
       "size": 1861236,

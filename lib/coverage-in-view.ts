@@ -5,7 +5,7 @@
 import { atom } from "jotai"
 import { area, bboxClip, booleanPointInPolygon, bboxPolygon } from "@turf/turf"
 import type { Feature, Geometry, MultiPolygon, Polygon } from "geojson"
-import { OVERLAY_COLORS } from "./coverage-overlays"
+import { NATIONAL_LIDAR_LEAVES, OVERLAY_COLORS } from "./coverage-overlays"
 
 export type ViewBbox = [number, number, number, number]
 
@@ -72,6 +72,7 @@ export function coverageGroupOfLeaf(leaf: string): { key: string; label: string;
   if (leaf.startsWith("allmaps")) return { key: "allmaps", label: "Old maps (Allmaps)", color: OVERLAY_COLORS.allmaps }
   if (leaf === "otRaster" || leaf === "otPointCloud") return { key: "opentopo", label: "OpenTopography", color: OVERLAY_COLORS.otRaster }
   if (leaf === "3dtiledCities" || leaf.startsWith("3dtiled")) return { key: "tiled3d", label: "3DTiled aggregates", color: OVERLAY_COLORS.tiled3d }
+  if (leaf.startsWith("natl-")) return { key: "nationalLidar", label: "National LiDAR programmes", color: NATIONAL_LIDAR_LEAVES[0].color }
   return { key: "sources3d", label: "3D and LiDAR coverage", color: OVERLAY_COLORS.bing3d }
 }
 
@@ -85,7 +86,8 @@ export function coverageSourcePrefix(overlay: string | undefined, label: string)
     : overlay.startsWith("terrain:") ? "Your terrain" : overlay.startsWith("basemap:") ? "Your basemaps"
     : overlay.startsWith("eli:") ? "ELI" : overlay.startsWith("qms:") ? "QMS" : overlay.startsWith("allmaps:") ? "Allmaps"
     : overlay === "flai" ? "FLAI" : overlay === "gliht" || overlay.startsWith("gliht:") ? "G-LiHT" : overlay === "bing3d" ? "Bing 3D" : overlay === "google3d" ? "Google 3D" : overlay === "esri3d" ? "Esri mesh" : overlay.startsWith("3dtiled") ? "3DTiled"
-    : overlay === "otRaster" || overlay === "otPointCloud" ? "OpenTopography" : ""
+    : overlay === "otRaster" || overlay === "otPointCloud" ? "OpenTopography"
+    : overlay.startsWith("natl-") ? (NATIONAL_LIDAR_LEAVES.find((l) => l.id === overlay)?.label.split(":")[0] ?? "National LiDAR") : ""
   if (!p || label.toLowerCase().startsWith(p.toLowerCase())) return ""
   return `${p} · `
 }

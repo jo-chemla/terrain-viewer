@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Rebuilds the coverage footprints that need no key (Esri Integrated Mesh,
-# FLAI open LiDAR, OpenTopography, Bing 3D, NASA G-LiHT, the 3DTiled aggregates) and replaces them on the
+# FLAI open LiDAR, OpenTopography, Bing 3D, NASA G-LiHT, the 3DTiled aggregates,
+# the national LiDAR programmes) and replaces them on the
 # dataset-indexes release when they changed. Google 3D is left out: it needs
 # an API key and moves rarely. Each script runs alone with a time limit; a
 # failure, a file that is not GeoJSON, or one that lost more than 40 % of its
@@ -73,6 +74,8 @@ run opentopo-pointcloud true
 run bing-3d node docs/scripts/build-bing-3d-coverage.mjs
 run gliht node scripts/build-gliht-coverage.mjs
 run 3dtiled node docs/scripts/build-3dtiled-coverage.mjs
+# national LiDAR programmes (IGN, AHN, swisstopo, EA, USGS) from their tile indexes
+run national-lidar node scripts/build-national-lidar-coverage.mjs
 [ "$changed" -gt 0 ] && gh release upload "$release" "$history" -R "$repo" --clobber
 echo "CHANGED=$changed" >> "${GITHUB_OUTPUT:-/dev/null}"
 echo "coverage: $changed file(s) replaced on the release"

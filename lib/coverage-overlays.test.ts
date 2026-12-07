@@ -6,7 +6,7 @@ import { COVERAGE_ID_ALIASES, TILED3D_KINDS, coverageGroups, parseAsCoverageOver
 const groups = coverageGroups({ terrains: [], basemaps: [], eliInView: [] })
 
 test("3DTiled: one group per format under the aggregate, each split small / large", () => {
-  const formats = groups.filter((g) => g.parent === "tiled3d")
+  const formats = groups.filter((g) => g.parent === "tiled3d" && g.key !== "tiled3d-sets")
   assert.deepEqual(formats.map((g) => g.key), TILED3D_KINDS.map((k) => `tiled3d-${k.kind}`))
   for (const g of formats) assert.deepEqual(g.leaves.map((l) => l.id.split("-").pop()), ["small", "large"])
   // cities stays a leaf of the aggregate itself
@@ -27,4 +27,18 @@ test("URL folding: a whole format group, the aggregate, and back", () => {
   assert.equal(parseAsCoverageOverlays.serialize(all), "tiled3d")
   const partial = all.filter((id) => id !== "3dtiled-copc-large")
   assert.deepEqual(parseAsCoverageOverlays.parse(parseAsCoverageOverlays.serialize(partial)), partial)
+})
+
+test("3DTiled: large footprints and by-set leaves are opt-in, nothing else is", () => {
+  const optIn = groups.flatMap((g) => g.leaves).filter((l) => l.optIn).map((l) => l.id)
+  assert.ok(optIn.length > TILED3D_KINDS.length)
+  assert.ok(optIn.every((id) => id.endsWith("-large") || id.startsWith("3dtiled-set-")))
+  const sets = groups.find((g) => g.key === "tiled3d-sets")
+  assert.ok(sets?.leaves.some((l) => l.id === "3dtiled-set-splats-world"))
+})
+
+test("national LiDAR: one leaf per programme, folded in a link", () => {
+  const natl = groups.find((g) => g.key === "nationalLidar")?.leaves.map((l) => l.id) ?? []
+  assert.equal(natl.length, 5)
+  assert.equal(parseAsCoverageOverlays.serialize(natl), "nationalLidar")
 })
