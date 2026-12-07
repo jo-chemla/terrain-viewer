@@ -13,8 +13,8 @@ import { atom } from "jotai"
 
 /** One value of a track. `order` (a date for the timeline) finds the nearest
  *  value when the exact id is gone (a Wayback tick whose date moved when its
- *  real capture date arrived); `group` (the timeline's source) keeps a
- *  stepping inside one source when both poses sit in it. */
+ *  real capture date arrived) and bounds the stepping; `group` (the
+ *  timeline's source) prefers a value of the same source when the id is gone. */
 export interface DiscreteValue { id: string; label: string; order?: number; group?: string }
 
 export interface DiscreteTrack {
@@ -65,18 +65,26 @@ export function resolvePickIndex(values: DiscreteValue[], pick: DiscretePick | u
 }
 
 /** The indices (into `values`) a stepping visits from pick `from` to pick
- *  `to`, both included, in playing order. When both picks share a group the
- *  stepping stays in it (Wayback to Wayback walks only Wayback releases,
- *  even with Google Earth ticks between them); otherwise it walks every
- *  value. Empty when either pick cannot be found. */
+ *  `to`, in playing order: every value between the two picks' dates, both
+ *  ends included, whatever its group. The values are the ticks the timeline
+ *  shows now (its sources and pills that are on), so the timelapse plays
+ *  exactly the dates on screen between Pose 1 and Pose 2, backwards when
+ *  pose 2 is older. Without dates (or when no value lies between them, a
+ *  pick whose ticks were all filtered off) it walks the index range between
+ *  the two resolved picks. Empty when either pick cannot be found. */
 export function stepRange(values: DiscreteValue[], from: DiscretePick | undefined, to: DiscretePick | undefined): number[] {
   const a = resolvePickIndex(values, from)
   const b = resolvePickIndex(values, to)
   if (a === -1 || b === -1) return []
-  const lo = Math.min(a, b); const hi = Math.max(a, b)
-  const group = from?.g != null && from.g === to?.g && values[a].group === values[b].group ? values[a].group : undefined
   const out: number[] = []
-  for (let i = lo; i <= hi; i++) if (group == null || values[i].group === group || i === a || i === b) out.push(i)
+  const fo = from?.o; const tob = to?.o
+  if (fo != null && tob != null && Number.isFinite(fo) && Number.isFinite(tob)) {
+    const lo = Math.min(fo, tob); const hi = Math.max(fo, tob)
+    values.forEach((v, i) => { if (v.order != null && v.order >= lo && v.order <= hi) out.push(i) })
+    if (out.length) return fo <= tob ? out : out.reverse()
+  }
+  const lo = Math.min(a, b); const hi = Math.max(a, b)
+  for (let i = lo; i <= hi; i++) out.push(i)
   return a <= b ? out : out.reverse()
 }
 

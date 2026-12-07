@@ -26,14 +26,25 @@ test("a pick resolves by id, then nearest order in its group, then nearest overa
   assert.deepEqual(pickOf(TICKS[1]), { v: "ge|2015", o: 2015, g: "ge-historical" })
 })
 
-test("stepping between two picks of one source walks only that source", () => {
-  const range = stepRange(TICKS, pickOf(TICKS[0]), pickOf(TICKS[5]))
-  assert.deepEqual(range, [0, 2, 4, 5])
+test("stepping between two picks of one source walks every tick shown between them", () => {
+  // Wayback to Wayback still visits the Google Earth captures in between:
+  // the timelapse plays every date on the timeline.
+  assert.deepEqual(stepRange(TICKS, pickOf(TICKS[0]), pickOf(TICKS[5])), [0, 1, 2, 3, 4, 5])
+})
+
+test("stepping is bounded by the two poses' dates, even when a pose's tick is filtered off", () => {
+  // Pose 1 was on a Bing tick of 2014.5 that the timeline no longer shows,
+  // pose 2 on 2018: the ticks from 2015 to 2018.
+  assert.deepEqual(stepRange(TICKS, { v: "bing|2014.5", o: 2014.5, g: "bing" }, pickOf(TICKS[4])), [1, 2, 3, 4])
+  // No tick between the two dates: the nearest ticks of each pick.
+  assert.deepEqual(stepRange(TICKS, { v: "x", o: 2018.2 }, { v: "y", o: 2018.4 }), [4])
+  // Picks without dates walk the index range.
+  assert.deepEqual(stepRange(TICKS, { v: "ge|2015" }, { v: "wayback|2018" }), [1, 2, 3, 4])
 })
 
 test("stepping across sources walks every tick, backwards when pose 2 is older", () => {
   assert.deepEqual(stepRange(TICKS, pickOf(TICKS[1]), pickOf(TICKS[4])), [1, 2, 3, 4])
-  assert.deepEqual(stepRange(TICKS, pickOf(TICKS[5]), pickOf(TICKS[0])), [5, 4, 2, 0])
+  assert.deepEqual(stepRange(TICKS, pickOf(TICKS[5]), pickOf(TICKS[0])), [5, 4, 3, 2, 1, 0])
   assert.deepEqual(stepRange(TICKS, pickOf(TICKS[2]), pickOf(TICKS[2])), [2])
   assert.deepEqual(stepRange(TICKS, { v: "missing" }, pickOf(TICKS[2])), [])
 })
