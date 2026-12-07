@@ -13,6 +13,7 @@ import sources from "./custom-sources.json"
 import {
   MF_LAYERS, apiOf, beraApiUrl, retryProbe, beraMassifNumber, classifyProbe, createRateLimiter, dimensionValues, getCapabilitiesUrl, getMapUrl,
   intersectBbox, layerDimensions, parseBera, parseMeteoFranceUrl, partRequest, pickDims, MF_MAX_WIDTH, resampleToMercator, tileBbox,
+  MF_MAX_HEIGHT, createQueue, domainRequest, firewallPauseMs, isFirewallAnswer, levelForZoom, withKey,
 } from "./meteofrance"
 
 test("address: layer id and tile of meteofrance://", () => {
@@ -32,7 +33,7 @@ test("GetMap: WMS 1.3.0, EPSG:4326 with the bbox lat first, dimensions when know
   assert.equal(u.searchParams.get("format"), "image/png")
   assert.equal(u.searchParams.get("reference_time"), "2026-12-06T00:00:00Z")
   assert.equal(u.searchParams.get("elevation"), "10")
-  assert.equal(u.searchParams.has("apikey"), false, "the key goes in a header, never in the address")
+  assert.equal(u.searchParams.has("apikey"), false, "the bare address holds no key: withKey adds it at fetch time only")
   assert.equal(new URL(getMapUrl(MF_LAYERS["arome-snow-depth"], [5, 45, 7, 46], 8, 8)).searchParams.has("time"), false)
   assert.equal(getCapabilitiesUrl(MF_LAYERS["arpege-snow-depth"].service), "https://public-api.meteofrance.fr/public/arpege/1.0/wms/MF-NWP-GLOBAL-ARPEGE-01-EUROPE-WMS/GetCapabilities?service=WMS&version=1.3.0&language=eng")
   assert.equal(apiOf(MF_LAYERS["aromepi-precipitation-rate"].service), "aromepi")
@@ -264,4 +265,73 @@ test("Library: every meteofrance:// entry names a known layer, needs the key, st
     assert.ok(s.maxzoom !== undefined && s.maxzoom <= 9, `${s.id}: a maxzoom keeps the 50-a-minute quota`)
     assert.deepEqual(s.bounds, MF_LAYERS[id].bounds, `${s.id}: bounds = the model's domain`)
   }
+})
+
+test("one picture per layer: the whole domain, square pixels, within the service maximum", () => {
+  const france = MF_LAYERS["arome-temperature"].bounds
+  const l0 = domainRequest(france, 0)
+  // Checked 2026-12-07: this exact GetMap (3072 x 1964) answers a 2.5 MB PNG
+  // filling the box (the AROME grid's curved edges transparent).
+  assert.equal(l0.width, 3072); assert.equal(l0.height, 1964)
+  assert.ok(l0.width <= MF_MAX_WIDTH && l0.height <= MF_MAX_HEIGHT)
+  assert.ok(Math.abs((l0.bbox[2] - l0.bbox[0]) / l0.width - (l0.bbox[3] - l0.bbox[1]) / l0.height) < 1e-9, "square pixels")
+  assert.ok(l0.bbox[2] >= france[2] && l0.bbox[3] >= france[3], "covers the domain")
+  assert.equal(domainRequest(france, 2).width, 768)
+  const eu = domainRequest(MF_LAYERS["arpege-gust"].bounds, 0)
+  assert.equal(eu.height, 2048); assert.ok(eu.width <= MF_MAX_WIDTH)
+  // The level a zoom needs: coarse at the user's zoom 4, the finest from 6.
+  assert.equal(levelForZoom(france, 3, 512), 2)
+  assert.equal(levelForZoom(france, 4, 512), 2)
+  assert.equal(levelForZoom(france, 5, 512), 1)
+  assert.equal(levelForZoom(france, 6, 512), 0)
+  assert.equal(levelForZoom(france, 7, 512), 0)
+})
+
+test("request budget: the 9 overlays of the user's link (zoom 4, France) fetch 9 pictures and 4 capabilities", () => {
+  // Before: one GetMap per tile and layer. 512 px tiles at z4 over the view,
+  // France's 2 x 2 tiles for each AROME layer, ARPEGE's Europe for its own.
+  const ids = ["arome-snowfall", "arome-snow-depth", "arome-gust", "arome-temperature", "arome-freezing-level", "aromepi-precipitation-rate", "arpege-snow-depth", "arpege-gust", "arpege-freezing-level"]
+  const z = 4
+  const pictures = new Set<string>(), services = new Set<string>()
+  const perApi: Record<string, number> = {}
+  for (const id of ids) {
+    const l = MF_LAYERS[id]
+    services.add(l.service)
+    const n = 2 ** z
+    for (let x = 6; x <= 9; x++) for (let y = 4; y <= 6; y++) {
+      if (!intersectBbox(tileBbox(z, x, y), l.bounds)) continue
+      const pic = `${id}|${levelForZoom(l.bounds, z, 512)}`
+      if (!pictures.has(pic)) { pictures.add(pic); perApi[apiOf(l.service)] = (perApi[apiOf(l.service)] ?? 0) + 1 }
+      assert.ok(x < n)
+    }
+  }
+  for (const s of services) perApi[apiOf(s)]++
+  assert.equal(pictures.size, 9)
+  assert.equal(services.size, 4)
+  assert.deepEqual(perApi, { arome: 7, aromepi: 2, arpege: 4 })
+})
+
+test("the key in the query (no CORS preflight), the firewall's page told apart", () => {
+  assert.equal(withKey("https://x/GetMap?a=1", "k+/="), "https://x/GetMap?a=1&apikey=k%2B%2F%3D")
+  assert.equal(withKey("https://x/BRA", "k"), "https://x/BRA?apikey=k")
+  assert.ok(isFirewallAnswer("text/html; charset=utf-8"))
+  assert.ok(isFirewallAnswer(null, '<script> window["bobcmn"] = "1011"'))
+  assert.ok(!isFirewallAnswer("image/png"))
+  assert.ok(!isFirewallAnswer("application/xml; charset=utf-8", "<mw:fault>"))
+  assert.equal(classifyProbe(200, "<html>", "text/html"), "blocked")
+  assert.equal(classifyProbe(400, "", "application/xml"), "ok")
+  assert.equal(retryProbe("blocked"), false)
+  assert.deepEqual([1, 2, 3, 4, 9].map((s) => firewallPauseMs(s) / 60_000), [10, 20, 40, 60, 60])
+})
+
+test("host queue: two at a time, starts spaced", async () => {
+  let t = 0
+  const starts: number[] = []
+  let live = 0, peak = 0
+  const run = createQueue(2, 250, () => t, async (ms) => { t += ms })
+  const task = async () => { starts.push(t); live++; peak = Math.max(peak, live); await Promise.resolve(); live-- ; return 1 }
+  const out = await Promise.all(Array.from({ length: 5 }, () => run(task)))
+  assert.deepEqual(out, [1, 1, 1, 1, 1])
+  assert.ok(peak <= 2)
+  for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= 250, `start ${i} spaced`)
 })
