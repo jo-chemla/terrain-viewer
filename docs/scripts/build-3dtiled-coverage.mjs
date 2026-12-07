@@ -36,7 +36,11 @@
 // besides `bounds.sphere`, `bounds.footprint`: the ground outline of the
 // tileset's root bounding volume as a closed [lon, lat] ring (four to seven
 // corners: the box or region projected to the ground; absent where the root
-// is a sphere). scripts/aggregate-bake-bounds.mjs in 3dtiled bakes both. Each
+// is a sphere). scripts/aggregate-bake-bounds.mjs in 3dtiled bakes both.
+// Since 2026-12-08 the footprint is traced from the dataset's own tiles a few
+// levels down (it follows the data, not the root box), and `bounds.footprints`
+// lists one ring per separate patch (largest first; `footprint` is then their
+// convex hull): those are used when present, as a MultiPolygon. Each
 // index dataset is matched to its manifest entry by source URL (the index URL
 // itself, or the `url=` parameter of the server's /stream wrapper) and drawn
 // with that footprint. A footprint wider than MAX_FOOTPRINT_DEG in longitude
@@ -110,7 +114,11 @@ async function footprints(sets) {
   await Promise.all([...sets].map(async (set) => {
     const res = await fetch(`${MANIFESTS}/${set}.json`, { headers: { "user-agent": "terrain-viewer coverage build" } })
     if (!res.ok) return
-    for (const e of (await res.json()).entries ?? []) if (e.url) out.set(e.url, e.bounds?.footprint ?? null)
+    for (const e of (await res.json()).entries ?? []) {
+      if (!e.url) continue
+      const b = e.bounds ?? {}
+      out.set(e.url, Array.isArray(b.footprints) && b.footprints.length ? b.footprints : b.footprint ? [b.footprint] : null)
+    }
   }))
   return out
 }
@@ -157,7 +165,8 @@ const features = [], skipped = [], badFootprint = [], circles = []
 for (const d of byUrl.values()) {
   const key = sourceUrls(d.url).find((u) => fps.has(u))
   const raw = key !== undefined ? fps.get(key) : null
-  const ring = usableRing(raw)
+  const rings = raw ? raw.map(usableRing) : []
+  const ring = rings.length && rings.every(Boolean) ? rings : null
   if (raw && !ring) badFootprint.push(`${d.name} (${d.set})`)
   if (!ring && (!Number.isFinite(d.lon) || !Number.isFinite(d.lat) || !(d.radius >= 0) || d.radius > MAX_RADIUS_M)) {
     skipped.push(`${d.name} (${d.set}, radius ${Math.round((d.radius ?? 0) / 1000)} km${raw ? ", footprint too wide" : ""})`)
@@ -165,9 +174,10 @@ for (const d of byUrl.values()) {
   }
   if (!ring) circles.push(`${d.name} (${d.set}${key === undefined ? ", not in a manifest" : ""})`)
   // a single object (a scanned artifact) can report a zero radius: still a place, drawn small
-  const radius = ring ? Math.max(halfDiagonalM(ring), MIN_RADIUS_M) : Math.max(d.radius, MIN_RADIUS_M)
-  const geometry = ring ?? circle(d.lon, d.lat, radius)
-  const sizeKm = sideKm(geometry.length ? geometry : [[d.lon, d.lat]])
+  const all = ring ? ring.flat() : null
+  const radius = ring ? Math.max(halfDiagonalM(all), MIN_RADIUS_M) : Math.max(d.radius, MIN_RADIUS_M)
+  const geometry = ring ?? [circle(d.lon, d.lat, radius)]
+  const sizeKm = sideKm(all ?? geometry[0])
   const props = {
     name: d.name,
     set: d.set ?? null,
@@ -184,7 +194,8 @@ for (const d of byUrl.values()) {
     radiusM: Math.round(radius),
     extent: ring ? "footprint" : "circle",
   }
-  features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [geometry] }, properties: props })
+  const g = geometry.length === 1 ? { type: "Polygon", coordinates: [geometry[0]] } : { type: "MultiPolygon", coordinates: geometry.map((r) => [r]) }
+  features.push({ type: "Feature", geometry: g, properties: props })
 }
 // largest first, so the small ones draw on top and win the click
 features.sort((a, b) => b.properties.radiusM - a.properties.radiusM)
