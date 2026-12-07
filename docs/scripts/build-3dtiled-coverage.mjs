@@ -18,6 +18,9 @@
 // data: vendor-meshes (vendor and contractor demos, 320 on 2026-12-07),
 // restricted-meshes (published with a viewing-only or internal-use licence,
 // 54) and aerometrex (12). Since 2026-12-07 this reads "world": every "open"
+// Since 2026-12-08 the FLAI country-wide lidar overviews are out of "world" (they
+// buried the site-scale datasets) and in "world-all" = world + flai, which
+// this reads, so the coverage layer keeps them.
 // tileset is in it, and each footprint keeps its licence, which the popup
 // shows. The sets the server knows are listed by its error message for a
 // missing ?set= (/aggregate/index.json with no parameter).
@@ -77,7 +80,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
 const OUT = resolve(args.find((a) => !a.startsWith("--")) ?? resolve(HERE, "../../public/coverage/3dtiled.geojson"))
 const SERVER = (args.find((a) => a.startsWith("--server="))?.slice(9) ?? "https://3dtiled.iconem.com").replace(/\/$/, "")
-const SETS = ["world", "cities"]
+const SETS = ["world-all", "cities"]
 const LARGE_KM = 50
 const MAX_RADIUS_M = 1_500_000
 const MAX_FOOTPRINT_DEG = 30
@@ -131,7 +134,7 @@ async function footprints(sets) {
 async function liveFootprints() {
   const out = new Map()
   try {
-    const res = await fetch(`${SERVER}/aggregate/footprints.geojson?set=world`, { headers: { "user-agent": "terrain-viewer coverage build" } })
+    const res = await fetch(`${SERVER}/aggregate/footprints.geojson?set=world-all`, { headers: { "user-agent": "terrain-viewer coverage build" } })
     if (!res.ok) return out
     for (const f of (await res.json()).features ?? []) {
       const g = f.geometry
@@ -225,7 +228,7 @@ features.sort((a, b) => b.properties.radiusM - a.properties.radiusM)
 
 const fc = {
   type: "FeatureCollection",
-  source: `${SERVER}/aggregate/index.json?set=world (+ set=cities)`,
+  source: `${SERVER}/aggregate/index.json?set=world-all (+ set=cities)`,
   builtAt: new Date().toISOString(),
   features,
 }
@@ -233,7 +236,7 @@ mkdirSync(dirname(OUT), { recursive: true })
 writeFileSync(OUT, JSON.stringify(fc))
 const bySet = {}
 for (const f of features) bySet[f.properties.set] = (bySet[f.properties.set] ?? 0) + 1
-console.log(`3dtiled: ${features.length} footprints (world ${world.count}, cities ${cities.count}), ${features.length - circles.length} ground outlines, ${circles.length} circles -> ${OUT}`)
+console.log(`3dtiled: ${features.length} footprints (world-all ${world.count}, cities ${cities.count}), ${features.length - circles.length} ground outlines, ${circles.length} circles -> ${OUT}`)
 if (badFootprint.length) console.log(["footprint too wide (bounds bug upstream):", ...badFootprint].join("\n  "))
 if (circles.length) console.log(["drawn as circles:", ...circles].join("\n  "))
 if (skipped.length) console.log(["left out, no usable footprint or bounding sphere:", ...skipped].join("\n  "))
