@@ -1,7 +1,7 @@
 // Run with: node scripts/test-lib.mjs lib/coverage-overlays.test.ts
 import test from "node:test"
 import assert from "node:assert/strict"
-import { COVERAGE_ID_ALIASES, TILED3D_KINDS, coverageGroups, parseAsCoverageOverlays } from "./coverage-overlays"
+import { COVERAGE_ID_ALIASES, TILED3D_KINDS, coverageGroups, i3sServiceKey, parseAsCoverageOverlays, tiled3dServiceKeys } from "./coverage-overlays"
 
 const groups = coverageGroups({ terrains: [], basemaps: [], eliInView: [] })
 
@@ -55,4 +55,16 @@ test("national LiDAR: one leaf per programme, folded in a link", () => {
   const natl = groups.find((g) => g.key === "nationalLidar")?.leaves.map((l) => l.id) ?? []
   assert.equal(natl.length, 5)
   assert.equal(parseAsCoverageOverlays.serialize(natl), "nationalLidar")
+})
+
+test("Esri meshes in 3DTiled: the wrapped /stream?url= service matches the bare one", () => {
+  const svc = "https://tiles.arcgis.com/tiles/MrNg7in2o1oq0yJk/arcgis/rest/services/3D_Model_Levanger/SceneServer"
+  const keys = tiled3dServiceKeys({ type: "FeatureCollection", features: [
+    { type: "Feature", geometry: null as never, properties: { tileset: `https://3dtiled.iconem.com/stream/tileset.json?format=i3s&url=${encodeURIComponent(svc)}&cache=none` } },
+    { type: "Feature", geometry: null as never, properties: { tileset: "https://example.org/a/tileset.json" } },
+  ] })
+  assert.ok(keys.has(i3sServiceKey(svc)))
+  assert.ok(keys.has(i3sServiceKey(`${svc.replace("https:", "http:")}/layers/0/`)))
+  assert.ok(!keys.has(i3sServiceKey(svc.replace("Levanger", "Trondheim"))))
+  assert.equal(tiled3dServiceKeys(null).size, 0)
 })

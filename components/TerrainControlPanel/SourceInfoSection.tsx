@@ -33,7 +33,7 @@ import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEn
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
-import { coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom } from "@/lib/settings-atoms"
+import { coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, coverageHideEsriIn3dtiledAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom } from "@/lib/settings-atoms"
 import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -373,6 +373,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const [visible, setVisible] = useAtom(coverageVisibleAtom)
   const [outlineOnly, setOutlineOnly] = useAtom(coverageOutlineOnlyAtom)
   const [lineWidth, setLineWidth] = useAtom(coverageLineWidthAtom)
+  const [hideEsriIn3dtiled, setHideEsriIn3dtiled] = useAtom(coverageHideEsriIn3dtiledAtom)
   const [footprints, setFootprints] = useAtom(timelineFootprintsAtom)
   const [follow, setFollow] = useAtom(timelineFollowViewportAtom)
   const [windowFilter, setWindowFilter] = useAtom(timelineWindowFilterAtom)
@@ -657,6 +658,10 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
         <Tooltip>
           <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={activeExtents} onCheckedChange={setActiveExtents} className="cursor-pointer scale-75 origin-left" />Active sources' extents</label>} />
           <TooltipContent><p>The declared extents of the sources on the views (terrain, basemap, overlays), dashed; a source row shows z≥N while the view is below the zoom it serves</p></TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={hideEsriIn3dtiled} onCheckedChange={setHideEsriIn3dtiled} className="cursor-pointer scale-75 origin-left" />Esri meshes not in 3DTiled</label>} />
+          <TooltipContent><p>Leave out the Esri Integrated Mesh footprints whose service the 3DTiled aggregates already hold (683 of 1 730), so the two overlays together draw each mesh once</p></TooltipContent>
         </Tooltip>
       </div>
       <Tip content="Width of every footprint's outline, filled or hollow (doubled under Outlines only). Wide outlines let small footprints show from far away.">
