@@ -95,3 +95,5 @@
 - [Avalanche, snow and weather survey](avalanche-weather-survey.md) — EAWS daily ratings joined to region tiles at view time (`join`), BERA endpoints keyed, GIBS daily snow blank at default, DWD radar slow off Germany, RainViewer/OWM/Copernicus rejected
 - [Unknown ids check](unknown-ids-check.md) — one function for ids nothing knows: links, bookmarks, `?project=`, `?view=`; which parameters, strict closed kinds, what was left out
 - [Amazon geoglyphs page](amazon-geoglyphs-page.md) — 21 published geoglyphs as hillshade/imagery split links; coordinate sources; no open DEM shows the ditches; GEM-15 caps zoom at 15
+- [Kaggle OpenAI to Z top 5](kaggle-otz-top5.md) — the five winning Amazon writeups (June 2025): data, method, code and licence, what to reuse; shortlist: Amazon known-earthworks overlay, Sustainable Landscapes lidar, Chactun as a detector test set
+- [Large figure geoglyphs page](large-geoglyphs-page.md) — 20 figures (Nazca, hill figures, US effigy mounds, Marree Man): 3 show in terrain (US mounds in 3DEP 1 m), 17 imagery only; OSM via QLever for positions; googlesat over Nazca
