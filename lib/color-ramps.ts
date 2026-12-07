@@ -8,6 +8,7 @@ import { atom } from "jotai"
 
 // import { parsePalette, colorRampCanvas } from 'cpt2js';
 import {parsePalette} from './cpt-city/cpt2js-stops';
+import { SLOPE_SCHEMES } from './profile-slope'
 
 export function extractStops(colors: unknown[]): number[] {
   const stops: number[] = []
@@ -434,6 +435,24 @@ function cptToObject(cptArray: ReturnType<typeof extendCptCity>): Record<string,
 }
 
 
+// The elevation profile's slope classes (SLOPE_SCHEMES, lib/profile-slope.ts)
+// as stepped ramps for the Slope mode, in the same colors so the map and the
+// profile chart read alike. The mode's values are degrees: a class bound in
+// grade (%) becomes atan(grade / 100). Each ramp spans 0 to 55°, the mode's
+// default range (the Slope Range inputs fall back to the ramp's own stops, and
+// computeColorReliefPaint stretches a ramp over that range), so its steps sit
+// at their exact angles until the range is changed; the last class holds to 55°.
+export const SLOPE_CLASS_RAMP_MAX_DEG = 55
+export function slopeClassRampStops(schemeId: string): CustomRampStop[] {
+  const scheme = SLOPE_SCHEMES.find((s) => s.id === schemeId) ?? SLOPE_SCHEMES[0]
+  const stops = scheme.classes.map((c) => ({ value: (Math.atan(c.min / 100) * 180) / Math.PI, color: c.color }))
+  return [...stops, { value: SLOPE_CLASS_RAMP_MAX_DEG, color: stops[stops.length - 1].color }]
+}
+const slopeClassRamps: Record<string, ColorRampEntry> = Object.fromEntries(SLOPE_SCHEMES.map((scheme) => [
+  `slope-classes-${scheme.id}`,
+  { name: `Slope classes: ${scheme.name}`, colors: buildCustomRampColors(slopeClassRampStops(scheme.id), true), continuous: false },
+]))
+
 export const colorRampsClassic = {
   // Original ramps - all continuous
   "black-and-white": {
@@ -762,6 +781,8 @@ export const colorRampsClassic = {
     ],
     continuous: true,
   },
+  // The elevation profile's slope classes, stepped (see slopeClassRamps above).
+  ...slopeClassRamps,
   // Compass bearing (0-360°, 0=North) from lib/aspect-protocol.ts — a single hue-wheel
   // cycle, red only at the two endpoints (0° and 360° both mean North, so they must
   // match; every other stop is a distinct hue). Linear ramps can't truly wrap a

@@ -66,6 +66,8 @@ export const DATED_IMAGERY_SOURCES: readonly DatedImagerySource[] = [
     description: "Every dated capture Google Earth holds at the place, read from its own quadtree packets.",
     infoUrl: "https://earth.google.com/",
     granularity: "capture", realDates: true, historicalEntry: true,
+    // A view's basemap only: no overlay layer reads its tiles.
+    overlay: false,
     tileSize: 256, maxzoom: 23, attribution: "Google, see dynamic attribution in source panel",
     fileStem: "google-earth", exportLabel: "GE Historical",
     listDates: async ({ lat, lng, zoom }, startMs, endMs) => listGeHistoricalTicksInRange(lat, lng, zoom, startMs, endMs),

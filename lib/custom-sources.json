@@ -1473,7 +1473,7 @@
             "minzoom": 6,
             "maxzoom": 17,
             "resolutionM": 1,
-            "bounds": [-180, -56, 180, 80],
+            "bounds": [-180, -57.33, 180, 83.37],
             "description": "High Resolution Canopy Height Maps by Meta and the World Resources Institute, version 2 (2026, DINOv3 model on sub-metre Maxar imagery, most of it from 2017 to 2020): the height of the tree canopy above the ground in whole metres, 0 over open land and water. A height-above-ground surface, not terrain: use it like an nDSM (colour relief, contours, 3D with exaggeration). One COG per Web Mercator quadkey cell on Meta's public S3 bucket, 213 109 cells of zoom 10 at 1.19 m and a 10 m mean derivative in 4 376 cells of zoom 7. The bucket answers Range requests but sends no CORS header, so the browser cannot read the files itself: every tile is asked from titiler (the endpoint in Settings), the 10 m cells to zoom 14 and the 1 m cells from zoom 15, about a second a tile the first time. A committed 133 KB index says which cells exist. Known limits: a false signal of about 10 m over polar ice and snow north of 70N, image-date seams, and heights that saturate in the tallest forests. Usable z6-17. CC BY 4.0, Meta and WRI, imagery (c) Maxar.",
             "infoUrl": "https://registry.opendata.aws/dataforgood-fb-forests/"
         },

@@ -184,9 +184,15 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
     // 2026-12-07 the panels are search, sources, state, style, map and filters,
     // on a satellite basemap (`basemap`) with named sites only (`named`). Until
     // then this entry opened the TerriaMap at the site's root through Terria's
-    // `#start=` init JSON (an extent, Terria has no center and zoom).
-    buildUrl: ({ lat, lng, zoom }) =>
-      `https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&z=${zoom.toFixed(2)}&open=search,sources,state,style,map,filters&color=source&invBeta=true&basemap=satellite&named=true`,
+    // `#start=` init JSON (an extent, Terria has no center and zoom). Since
+    // 2026-12-08 the camera's `pitch` and `bearing` go too (the tool reads
+    // both, defaulting to 0, and writes them back with 1 decimal, the bearing
+    // signed as MapLibre's): only when not 0 at that rounding.
+    buildUrl: ({ lat, lng, zoom, bearing, pitch }) => {
+      const signedBearing = bearing > 180 ? bearing - 360 : bearing
+      const camera = (+signedBearing.toFixed(1) ? `&bearing=${signedBearing.toFixed(1)}` : "") + (+pitch.toFixed(1) ? `&pitch=${pitch.toFixed(1)}` : "")
+      return `https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&z=${zoom.toFixed(2)}${camera}&open=search,sources,state,style,map,filters&color=source&invBeta=true&basemap=satellite&named=true`
+    },
   },
   {
     id: "bbbike-mapcompare",

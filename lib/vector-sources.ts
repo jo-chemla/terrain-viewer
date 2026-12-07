@@ -11,7 +11,7 @@
 import customSources from "./custom-sources.json"
 import { sourceCredit } from "./source-credit"
 import type { VectorSourceEntry } from "./source-schema"
-import { KNOWN_MOUND_SOURCES } from "./known-mounds"
+import { KNOWN_MOUND_SOURCES, KNOWN_MOUND_POINT_RADIUS } from "./known-mounds"
 
 const LISTED: VectorSourceEntry[] = ((customSources as unknown as { SAMPLE_VECTOR_SOURCES?: VectorSourceEntry[] }).SAMPLE_VECTOR_SOURCES ?? [])
   .map((s) => ({ ...s, kind: "vector" as const, section: s.section ?? ("library" as const) }))
@@ -25,6 +25,8 @@ const KNOWN_MOUNDS: VectorSourceEntry[] = KNOWN_MOUND_SOURCES.flatMap((k) => {
   const filter = k.filter()
   return [{
     ...base, id: k.id, name: k.name, shortName: k.shortName, color: k.color, filter,
+    // 1.5 times the default's 6 px: sparse dots over relief, read at a glance.
+    pointRadius: KNOWN_MOUND_POINT_RADIUS,
     companions: base.companions?.map((c) => ({ ...c, filter })),
     categories: undefined, categoryLabel: undefined,
     keywords: `known mounds tumulus tumuli barrow tell tepe höyük kurgan cairn burial mound detector ${base.keywords ?? ""}`,
@@ -98,7 +100,7 @@ export function hasCategories(entry: VectorSourceEntry): boolean {
  *  height, color by category without one). */
 export function vectorStyleOf(entry: VectorSourceEntry, saved?: Partial<VectorOverlayStyle>, shared?: Partial<VectorSharedStyle>): VectorOverlayStyle {
   const own = hasCategories(entry) ? ("source" as const) : ("single" as const)
-  const style = { ...VECTOR_STYLE_DEFAULT, ...(entry.color ? { color: entry.color } : {}), ...(entry.outline === false ? { outline: false } : {}), colorBy: own, ...saved }
+  const style = { ...VECTOR_STYLE_DEFAULT, ...(entry.color ? { color: entry.color } : {}), ...(entry.pointRadius ? { pointRadius: entry.pointRadius } : {}), ...(entry.outline === false ? { outline: false } : {}), colorBy: own, ...saved }
   if (shared?.mode) style.mode = shared.mode
   // LoD2 buildings are 3D unless this source is set flat on its own: the
   // shared Flat / 3D choice is about footprints.

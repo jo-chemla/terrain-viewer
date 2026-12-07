@@ -401,6 +401,9 @@ export interface VectorSourceEntry extends SourceEntryBase {
   styleLayerTypes?: ("fill" | "line" | "symbol" | "fill-extrusion" | "raster")[]
   /** The single color a new user sees (hex). */
   color?: string
+  /** The point radius a new user sees (pixels at zoom 16, smaller below, see
+   *  pointRadiusExpression); default VECTOR_STYLE_DEFAULT's 6. */
+  pointRadius?: number
   /** What is drawn of each source layer: polygons (fill, outline), lines
    *  and points (circles). Default polygons only (building footprints); a
    *  source of your own draws all three. */
@@ -542,6 +545,11 @@ export interface DatedImagerySource extends Pick<SourceEntryBase, "id" | "name" 
   /** Offered inside the sidebar's single "Historical Imagery" entry (Bing
    *  is a plain basemap there, but has a pill on the timeline). */
   historicalEntry: boolean
+  /** false: never drawn as an overlay, only as a view's basemap (Google
+   *  Earth Historical). The timeline refuses an overlay pill dropped on
+   *  its ticks and says why. Unset: no objection from the source (the
+   *  timeline still swaps in only catalog items, see overlayDropRefusal). */
+  overlay?: false
   tileSize: number
   /** Deepest zoom with real tiles: the map overzooms past it, the camera's
    *  ceiling follows it. */
