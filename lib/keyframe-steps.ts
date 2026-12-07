@@ -1,0 +1,122 @@
+// Discrete keyframe tracks: state that steps through an ordered list of
+// values instead of interpolating (the historical timeline's dates first,
+// one release per step). A track is published by whoever owns the list
+// (historical-timeline-panel.tsx publishes one per historical view) into
+// discreteTracksAtom; the Animation panel (CameraUtilities.tsx) records the
+// current value of each track in a pose, and between two poses steps from
+// pose 1's value to pose 2's, one index at a time.
+//
+// Pure and React-free apart from the atom, so the stepping and the frame
+// schedule are unit-tested: node scripts/test-lib.mjs lib/keyframe-steps.test.ts
+
+import { atom } from "jotai"
+
+/** One value of a track. `order` (a date for the timeline) finds the nearest
+ *  value when the exact id is gone (a Wayback tick whose date moved when its
+ *  real capture date arrived); `group` (the timeline's source) keeps a
+ *  stepping inside one source when both poses sit in it. */
+export interface DiscreteValue { id: string; label: string; order?: number; group?: string }
+
+export interface DiscreteTrack {
+  /** Stable id, e.g. "timeline:A". */
+  id: string
+  label: string
+  /** Ordered values (ascending `order` for the timeline). */
+  values: DiscreteValue[]
+  /** Index of the value the app shows now, -1 when none. */
+  currentIndex: number
+  /** App-state fields the track writes: left out of a pose's interpolated
+   *  numeric state (a date in epoch ms must never be lerped). */
+  ownedFields: string[]
+  /** Put values[index] on the app. */
+  apply: (index: number) => void
+}
+
+/** What a pose stores for one track: the value's id, order and group. */
+export interface DiscretePick { v: string; o?: number; g?: string }
+
+export const discreteTracksAtom = atom<Record<string, DiscreteTrack>>({})
+
+export function pickOf(value: DiscreteValue): DiscretePick {
+  const p: DiscretePick = { v: value.id }
+  if (value.order != null && Number.isFinite(value.order)) p.o = value.order
+  if (value.group != null) p.g = value.group
+  return p
+}
+
+/** Index of a stored pick in a track's values: the exact id, else the
+ *  nearest `order` in the same group, else the nearest `order` overall, else -1. */
+export function resolvePickIndex(values: DiscreteValue[], pick: DiscretePick | undefined): number {
+  if (!pick) return -1
+  const exact = values.findIndex((v) => v.id === pick.v)
+  if (exact !== -1) return exact
+  if (pick.o == null) return -1
+  const nearest = (sameGroup: boolean) => {
+    let best = -1; let bestDist = Infinity
+    values.forEach((v, i) => {
+      if (v.order == null || (sameGroup && v.group !== pick.g)) return
+      const d = Math.abs(v.order - pick.o!)
+      if (d < bestDist) { bestDist = d; best = i }
+    })
+    return best
+  }
+  const inGroup = pick.g != null ? nearest(true) : -1
+  return inGroup !== -1 ? inGroup : nearest(false)
+}
+
+/** The indices (into `values`) a stepping visits from pick `from` to pick
+ *  `to`, both included, in playing order. When both picks share a group the
+ *  stepping stays in it (Wayback to Wayback walks only Wayback releases,
+ *  even with Google Earth ticks between them); otherwise it walks every
+ *  value. Empty when either pick cannot be found. */
+export function stepRange(values: DiscreteValue[], from: DiscretePick | undefined, to: DiscretePick | undefined): number[] {
+  const a = resolvePickIndex(values, from)
+  const b = resolvePickIndex(values, to)
+  if (a === -1 || b === -1) return []
+  const lo = Math.min(a, b); const hi = Math.max(a, b)
+  const group = from?.g != null && from.g === to?.g && values[a].group === values[b].group ? values[a].group : undefined
+  const out: number[] = []
+  for (let i = lo; i <= hi; i++) if (group == null || values[i].group === group || i === a || i === b) out.push(i)
+  return a <= b ? out : out.reverse()
+}
+
+/** Which step of an n-step range a linear progress t (0..1) shows: each step
+ *  holds an equal share of the timeline, the last one reached at t = 1.
+ *  Linear on purpose: an eased t would rush the middle dates. */
+export function stepAt(n: number, t: number): number {
+  if (n <= 0) return -1
+  const c = Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0))
+  return Math.min(n - 1, Math.floor(c * n))
+}
+
+/** Frame count and length of an animation. With `framesPerStep` > 0 and a
+ *  stepping of `steps` values, every value gets exactly that many frames and
+ *  the duration follows (steps × framesPerStep / fps): one frame per release
+ *  at 4 fps is a 4-releases-a-second timelapse. Otherwise the duration rules
+ *  and the frame count is duration × fps, as before. */
+export function frameSchedule(o: { durationSec: number; fps: number; steps: number; framesPerStep: number }): { totalFrames: number; durationSec: number; stepped: boolean } {
+  const fps = o.fps > 0 && Number.isFinite(o.fps) ? o.fps : 30
+  if (o.framesPerStep > 0 && o.steps > 1) {
+    const totalFrames = Math.round(o.steps) * Math.round(o.framesPerStep)
+    return { totalFrames, durationSec: totalFrames / fps, stepped: true }
+  }
+  const totalFrames = Math.max(1, Math.ceil(Math.max(0, o.durationSec) * fps))
+  return { totalFrames, durationSec: o.durationSec, stepped: false }
+}
+
+/** Progress of frame i of `total` (0 for the first, never 1: the existing
+ *  export's convention). With a stepped schedule, frame i lands on step
+ *  floor(i / framesPerStep), since stepAt(steps, i / (steps × k)) = floor(i / k). */
+export const frameProgress = (i: number, total: number) => (total > 0 ? i / total : 0)
+
+/** True when the two cameras are the same, top-down and north-up: the only
+ *  renders "Place on map" can drape back onto the map from four corners. */
+export function isStaticTopDown(
+  a: { lat: number; lng: number; zoom: number; pitch: number; bearing: number; roll?: number },
+  b: { lat: number; lng: number; zoom: number; pitch: number; bearing: number; roll?: number },
+): boolean {
+  const near = (x: number, y: number, eps: number) => Math.abs(x - y) <= eps
+  const signedBearing = (deg: number) => { const d = ((deg % 360) + 360) % 360; return d > 180 ? d - 360 : d }
+  const flat = (p: typeof a) => near(p.pitch, 0, 0.01) && near(signedBearing(p.bearing), 0, 0.01) && near(p.roll ?? 0, 0, 0.01)
+  return flat(a) && flat(b) && near(a.lat, b.lat, 1e-7) && near(a.lng, b.lng, 1e-7) && near(a.zoom, b.zoom, 1e-6)
+}

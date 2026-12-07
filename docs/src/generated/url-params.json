@@ -4345,7 +4345,7 @@
       "enum": null,
       "default": false,
       "defaultSource": "false",
-      "note": "Keyframe/360 animation state (animDuration, animLoopMode, animSmoothCamera, animPlaying, animPlaying360, animPose1, animPose2Delta) lives in its own nuqs hook inside CameraUtilities.tsx, not in this …"
+      "note": "Keyframe/360 animation state (animDuration, animLoopMode, animSmoothCamera, animPlaying, animPlaying360, animPose1, animPose2Delta, animFramesPerStep) lives in its own nuqs hook inside CameraUtilitie…"
     },
     {
       "key": "maxBoundsMode",
@@ -5095,6 +5095,24 @@
       "key": "anim-fps",
       "default": "60",
       "note": ""
+    },
+    {
+      "file": "components/TerrainControlPanel/CameraUtilities.tsx",
+      "key": "anim-wait-tiles-export",
+      "default": "true",
+      "note": "Video export: wait for every visible map's tiles before each frame (a pre-rendered look, every frame complete)."
+    },
+    {
+      "file": "components/TerrainControlPanel/CameraUtilities.tsx",
+      "key": "anim-wait-tiles-playback",
+      "default": "false",
+      "note": "Live playback: hold the clock on each new timeline step until every visible map's tiles are in."
+    },
+    {
+      "file": "components/TerrainControlPanel/CameraUtilities.tsx",
+      "key": "anim-tile-timeout-sec",
+      "default": "20",
+      "note": "Longest wait for tiles per exported frame, in seconds: the frame is captured anyway after it."
     }
   ]
 }

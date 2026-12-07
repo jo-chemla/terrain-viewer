@@ -25,6 +25,7 @@ import { useBingCaptureDate } from "@/lib/bing"
 // EOX's years) come from the dated imagery schema; Wayback, Google Earth and
 // Bing are walked live per place by their hooks above and below.
 import { fixedDatedTicks } from "@/lib/dated-imagery"
+import { discreteTracksAtom, type DiscreteTrack } from "@/lib/keyframe-steps"
 import { TIMELINE_SOURCE_IDS, resolveActiveHistoricalSource } from "@/lib/historical-sources"
 import { planetKeyAtom, timelineWindowRequestAtom, timelineViewWindowAtom, activeViewAtom } from "@/lib/settings-atoms"
 import { historicalTimelinePanelHeightAtom, sideColorOverridesAtom, colorizeMapBordersAtom, timelineActiveSideAtom, timelineActiveOverlayAtom, profileDockHeightAtom, profileDockLiftPx, bottomSheetBarHeightAtom, BOTTOM_SHEET_STACK_GAP_PX } from "@/lib/layout-constants"
@@ -1430,6 +1431,48 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       if (inside && small) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 })
     }
   }, [resolveSide, setTickForSide, maybeRecenterWindow, mapRef, viewMapRefs, picksKeep, setCustomBasemaps, state, setState, setActiveOverlay, setActiveSide])
+
+  // Each historical view's ticks as a discrete keyframe track for the
+  // Animation panel (lib/keyframe-steps.ts): a pose records the view's tick,
+  // and a Complete-mode animation steps from pose 1's tick to pose 2's, one
+  // tick per step (a timelapse). The ticks are the axis as shown (the pills
+  // and catalogs that are on). Applying a step is a browse pick: the view's
+  // basemap swaps, nothing joins the overlays and the camera never moves
+  // (applyTick frames small catalog items, which a timelapse must not do).
+  const setDiscreteTracks = useSetAtom(discreteTracksAtom)
+  useEffect(() => {
+    const tracks: Record<string, DiscreteTrack> = {}
+    for (const side of activeViews) {
+      if (!showFor(side)) continue
+      const cur = resolveDisplayTick(side)
+      const values = items.map((t) => ({ id: `${t.source}|${t.ref ?? t.key}`, label: t.label, order: t.dateMs, group: t.source }))
+      const currentIndex = cur ? items.findIndex((t) => t === cur || (t.source === cur.source && t.key === cur.key && t.ref === cur.ref)) : -1
+      const ticks = items
+      tracks[`timeline:${side}`] = {
+        id: `timeline:${side}`,
+        label: dualMode ? `Timeline ${side}` : "Timeline",
+        values,
+        currentIndex,
+        ownedFields: (["date", "historicalActiveSource", "basemapSource"] as const).map((f) => viewFieldName(side, f, state.basemapPerView)),
+        apply: (index: number) => {
+          const tick = ticks[index]
+          if (!tick) return
+          pendingWaybackPicks.current.delete(side)
+          if (tick.provisional && tick.releaseNum) {
+            pinWaybackRelease(tick.dateMs, tick.releaseNum)
+            pendingWaybackPicks.current.set(side, { releaseNum: tick.releaseNum, releaseDate: tick.dateMs })
+          }
+          setTickForSide(side, tick)
+        },
+      }
+    }
+    setDiscreteTracks((prev) => {
+      const rest = Object.fromEntries(Object.entries(prev).filter(([id]) => !id.startsWith("timeline:")))
+      return { ...rest, ...tracks }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, activeViews.join(","), showFor, resolveDisplayTick, setTickForSide, dualMode, state.basemapPerView])
+  useEffect(() => () => setDiscreteTracks((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !id.startsWith("timeline:")))), [setDiscreteTracks])
 
   // The tick card: hovering a tick shows what it is and the buttons to put
   // it on a view (as basemap or overlay) or keep it among the user's sources.
