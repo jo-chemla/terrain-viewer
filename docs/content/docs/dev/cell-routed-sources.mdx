@@ -6,7 +6,7 @@ description: gem15:// and openbuildings:// — two Google datasets served as tho
 
 <OpenInApp href="/?appMode=terrain&terrainSourceA=custom-global-gem15-dtm&lat=45.56&lng=6.152&zoom=11&viewMode=2d&showRasterBasemap=true&basemapSourceA=google&rasterBasemapOpacity=0.2">Open GEM-15 over the Alps, on a faint Google basemap</OpenInApp>
 
-Two datasets in the terrain library are not one file, nor one VRT, but thousands of Cloud-Optimized GeoTIFFs on a public Google Cloud Storage bucket, each in its own UTM zone: Google's GEM-15 elevation models and Google's Open Buildings 2.5D building heights. A VRT has one coordinate system, so no single VRT can index either. Instead the library entries carry a URL of the shape `gem15://dtm` or `openbuildings://2023`, and the [VRT reader](/dev/vrt-protocol) resolves it per tile: it works out which cells the tile touches, builds a one-cell VRT in memory for each from metadata it fetches once, reads each through the usual reproject-read-composite pipeline, and composites the results. Nothing is re-hosted; the only thing in the repository is a 60 KB index for Open Buildings.
+Two datasets in the terrain library are not one file, nor one VRT, but thousands of Cloud-Optimized GeoTIFFs on a public Google Cloud Storage bucket, each in its own UTM zone: Google's GEM-15 elevation models and Google's Open Buildings 2.5D building heights. A VRT has one coordinate system, so no single VRT can index either. Instead the library entries carry a URL of the shape `gem15://latest/dtm` or `openbuildings://2023`, and the [VRT reader](/dev/vrt-protocol) resolves it per tile: it works out which cells the tile touches, builds a one-cell VRT in memory for each from metadata it fetches once, reads each through the usual reproject-read-composite pipeline, and composites the results. Nothing is re-hosted; the only thing in the repository is a 60 KB index for Open Buildings.
 
 ## The bucket has no CORS, the JSON API has
 
@@ -18,15 +18,23 @@ https://storage.googleapis.com/storage/v1/b/<bucket>/o/<url-encoded object path>
 
 The object path is URL-encoded as one segment, slashes included. Every read of both datasets goes through that endpoint, items and manifests as well as COG bytes; titiler's GDAL opens the same URLs. Found through [Bert Temme's GEM-15 viewer](https://bertt.github.io/gem15/). It also makes any other public Google bucket a candidate for the plain **COG** source type, see [Bring your own data](/features/byod#cogs-on-a-google-cloud-storage-bucket-without-cors).
 
-## GEM-15: `gem15://dtm` and `gem15://dsm`
+## GEM-15: `gem15://<version>/dtm` and `gem15://<version>/dsm`
 
 [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1) (Google Research, CC-BY 4.0, experimental) is a near-global 15 m surface model and bare-earth model from sub-metre optical stereo imagery acquired through 2024, 60°S to 84°N without Russia, China, Mongolia, Greenland and Antarctica. It is published as one COG per 1°×1° cell in the cell's UTM zone, about 13 500 cells per band, with a STAC item per cell.
 
-### Versions: v1.1 by default, v1 on request
+### Versions: the latest by default, any release on request
+
+The version is a parameter of the URL, `gem15://<version>/<band>` with `<band>` `dtm` or `dsm`:
+
+- `gem15://latest/dtm` (or `gem15://dtm`, no version) reads the newest release on Google's bucket. The reader lists the bucket's `gem-15_v*` folders once a session through the Cloud Storage JSON API (`storage/v1/b/climate-and-sustainability/o?prefix=gem-15_v&delimiter=/`, public and CORS-open like the media endpoint, checked 2026-12-07), sorts them by version and takes the newest that holds STAC items, so a folder still being uploaded, or one that holds only an index page, is skipped. When the bucket cannot be listed it falls back to v1.1. A new release is read the day Google publishes it, with no Library update. The Library entries use `latest` (ids unchanged).
+- An explicit release: `gem15://v1/dsm`, `gem15://v1.1/dtm`, `gem15://v1.1.0/dsm`, `gem15://1.1.0/dtm`, padded to three numbers.
+- A bucket folder name: `gem15://gem-15/dtm` (v1), `gem15://gem-15_v1.1.0/dsm`.
+
+v1 lives in `gem-15/`. The bucket also has a `gem-15_v1.0.0/` folder, but it holds only an index page pointing to `gem-15/`, so `v1`, `v1.0` and `v1.0.0` all read `gem-15/`. The tile service and the QGIS plugin read the same URLs (the service bundles this reader).
 
 | | v1 (October 2026) | v1.1 (2 December 2026) |
 |---|---|---|
-| URL in the app | `gem15://v1/dtm`, `gem15://v1/dsm` | `gem15://dtm`, `gem15://dsm` (the Library entries, ids unchanged) |
+| URL in the app | `gem15://v1/dtm`, `gem15://v1/dsm` | `gem15://v1.1/dtm`, `gem15://v1.1/dsm`, and `gem15://latest/<band>` while v1.1 is the newest (the Library entries) |
 | Bucket folder | `climate-and-sustainability/gem-15/` | `climate-and-sustainability/gem-15_v1.1.0/` |
 | STAC catalog | [`gem-15/stac/catalog.json`](https://storage.googleapis.com/climate-and-sustainability/gem-15/stac/catalog.json) | [`gem-15_v1.1.0/stac/catalog.json`](https://storage.googleapis.com/climate-and-sustainability/gem-15_v1.1.0/stac/catalog.json) |
 | Earth Engine | `projects/climate-and-sustainability/assets/gem-15_v1`, marked deprecated, "superseded by" v1.1 | [`projects/climate-and-sustainability/assets/gem-15_v1_1`](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1) |
@@ -36,7 +44,7 @@ The object path is URL-encoded as one segment, slashes included. Every read of b
 | Vertical datum | stated EGM96 (EPSG:5773; the code sample says EGM2008) | EGM2008 (EPSG:3855), like Copernicus GLO-30 |
 | Google's own benchmark, DTM against airborne lidar | DRMSE 4.82 m | 1.59 m (GEDI is an input, not a holdout) |
 
-Same cell layout, same STAC item paths under the folder, same BigTIFF COGs (DTM one float32 band, DSM five bands pixel-interleaved, NaN nodata), the same CORS answer from the media endpoint (checked 2026-12-06: HTTP 206 and the origin echoed for terrain-viewer.iconem.com). The v1.1 files were written on 2026-12-02; v1 is still on the bucket. So the Library entries and every link that names them read v1.1 with no change of id, and `gem15://v1/<band>`, pasted as the URL of a VRT source in [Bring Your Own Data](/features/byod), reads v1 for a comparison or an export made before.
+**No format change in v1.1.** Google serves v1.1 the way it served v1: same cell layout, same STAC item paths under the folder (assets `dtm` and `dsm`, same `proj:epsg`, `proj:shape` 8192×8192 and `proj:transform` at 15 m), and the same COGs. The headers of a v1 and a v1.1 file of the same cell match tag for tag (checked 2026-12-07 on `w2s48`, UTM 31N, and `wm75sm10`, UTM 18S, both bands): 8192×8192 pixels, float32, 512×512 tiles, DEFLATE with no predictor, pixel interleaving (the DSM's five bands in one plane), `GDAL_NODATA` NaN, four overviews (4096 down to 512). The media endpoint gives the same CORS answer (checked 2026-12-06: HTTP 206 and the origin echoed for terrain-viewer.iconem.com). Only the heights differ: a 2 km window over Paris averages 42.8 m in v1 and 38.9 m in v1.1. The v1.1 files were written on 2026-12-02; v1 is still on the bucket. So the Library entries and every link that names them read the newest release with no change of id, and `gem15://v1/<band>`, pasted as the URL of a VRT source in [Bring Your Own Data](/features/byod), reads v1 for a comparison or an export made before.
 
 The cell address follows from the coordinates, so no index is needed: the cell whose west edge is 0° and south edge 40° is `w0s40`, in the group folder `p40_p0` (the 10° square, `m` prefixing a negative number: `wm91sm1` in `m10_m100`), its item at `<folder>/stac/gem-15/p40_p0/w0s40/w0s40.json` and its COGs at `<folder>/p40_p0/w0s40/<dtm|dsm>/zall/mosaic.tif`, `<folder>` being `gem-15_v1.1.0` or `gem-15`. For each tile the reader lists the cells the tile touches (at most 25, which the minzoom of 7 guarantees), fetches each cell's item, builds a one-source VRT from its `proj:shape`, `proj:transform` and `proj:epsg` (the UTM proj4 string follows from the code, no epsg.io lookup) and reads it. A cell with no item is a 404 and a hole, like the sea or the excluded countries; the lookups are kept for the session. Three library entries: the DTM, the DSM, and their difference as a 15 m height-above-ground surface.
 
