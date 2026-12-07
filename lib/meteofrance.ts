@@ -14,8 +14,17 @@
 //   `apikey` header (the gateway's own 401 says so); an OAuth token as
 //   `Authorization: Bearer` also works but expires hourly. The gateway also
 //   reads `?apikey=` in the query (an invalid key there answers "Invalid
-//   Credentials", 900901, where none answers "Missing Credentials", 900902):
-//   the app sends the header, never a key in an address.
+//   Credentials", 900901, where none answers "Missing Credentials", 900902).
+//   Since 2026-12-07 the app sends it in the query (withKey: no CORS
+//   preflight), never in the page's own address.
+// - A firewall (F5 BIG-IP ASM: `TS…` cookies, a `bobcmn` script, "Your
+//   support ID is …", an image captcha) sits in front of the gateway. Once it
+//   flags an address, every GET from it, keyed or not and to any API, gets
+//   its HTML challenge with a 200 and no CORS headers (the browser shows CORS
+//   errors), while the preflight still passes. Seen 2026-12-07 after a map of
+//   9 overlays sent ~60 GetMaps plus their preflights in a second. Hence one
+//   picture per layer and hour (domainRequest), one line for the whole host
+//   (createQueue) and a pause with a toast when the firewall answers.
 // - Each API is subscribed separately on the portal (AROME, AROME-PI, ARPEGE,
 //   DonneesPubliquesBRA). Unsubscribed: 403 (900908). The free tier is
 //   "50PerMin": 50 requests a minute per API (the devportal lists that tier,
@@ -155,6 +164,77 @@ export function partRequest(tile: Bbox, part: Bbox, size: number): { bbox: Bbox;
   const deg = Math.max(Math.min((tile[2] - tile[0]) / size, (tile[3] - tile[1]) / size), lon / MF_MAX_WIDTH, lat / MF_MAX_HEIGHT)
   const width = Math.max(1, Math.ceil(lon / deg - 1e-6)), height = Math.max(1, Math.ceil(lat / deg - 1e-6))
   return { bbox: [part[0], part[1], part[0] + width * deg, part[1] + height * deg], width, height }
+}
+
+// ── One picture per layer and hour ──────────────────────────────────────────
+//
+// The tiles are cut in the browser from ONE GetMap of the model's whole domain
+// per layer, run, hour and level of detail, never one GetMap per tile.
+// Seen 2026-12-07: a map of 9 overlays at zoom 4 asked for about 60
+// GetMaps in the same second (plus as many CORS preflights, one per distinct
+// address), and the F5 firewall in front of the gateway then answered every
+// request from that address, keyed or not, with its HTML bot challenge (no
+// CORS headers, so the browser reports CORS errors). Three levels per layer:
+// the finest is the service's largest picture (3072 x 2048), which over France
+// is 0.0091° a pixel, about the AROME grid (0.01°): it covers zoom 6 and 7.
+
+/** Levels of detail per layer: 0 is the service maximum, each next one half. */
+export const MF_LEVELS = 3
+
+/** The GetMap of a model's whole domain at a level: square pixels in degrees
+ *  (as partRequest), the box grown north and east to whole pixels. */
+export function domainRequest(domain: Bbox, level: number): { bbox: Bbox; width: number; height: number; deg: number } {
+  const lon = domain[2] - domain[0], lat = domain[3] - domain[1]
+  const deg = Math.max(lon / MF_MAX_WIDTH, lat / MF_MAX_HEIGHT) * 2 ** level
+  const width = Math.max(1, Math.ceil(lon / deg - 1e-6)), height = Math.max(1, Math.ceil(lat / deg - 1e-6))
+  return { bbox: [domain[0], domain[1], domain[0] + width * deg, domain[1] + height * deg], width, height, deg }
+}
+
+/** The coarsest level still about as fine as a tile of zoom `z` drawn at
+ *  `size` px (its longitude pixel, a quarter coarser allowed). */
+export function levelForZoom(domain: Bbox, z: number, size: number): number {
+  const tileDeg = 360 / 2 ** z / size
+  for (let k = MF_LEVELS - 1; k > 0; k--) if (domainRequest(domain, k).deg <= tileDeg * 1.25) return k
+  return 0
+}
+
+/** The address with the key as `apikey` in the query, which the gateway
+ *  reads as well as the header: a GET with no custom header is a CORS
+ *  "simple request", with no preflight (an OPTIONS before every distinct
+ *  address, which doubled the requests the firewall saw). The key shows in
+ *  this browser's network panel only: the page's own address never holds it,
+ *  and the request goes to Météo-France alone. */
+export function withKey(url: string, key: string): string {
+  return `${url}${url.includes("?") ? "&" : "?"}apikey=${encodeURIComponent(key)}`
+}
+
+/** Whether an answer is the firewall's bot challenge rather than the API's:
+ *  an HTML page (the gateway itself answers JSON errors, XML or pictures). */
+export function isFirewallAnswer(contentType: string | null, body = ""): boolean {
+  return /text\/html/i.test(contentType ?? "") || /window\["bobcmn"\]|Your support ID is/.test(body)
+}
+
+/** How long the overlays pause after the firewall answered: 10 minutes the
+ *  first time, doubled at each new block in a row, an hour at most. */
+export const firewallPauseMs = (strikes: number) => Math.min(60, 10 * 2 ** Math.max(0, strikes - 1)) * 60_000
+
+/** At most `concurrency` tasks at once, each started `gapMs` after the one
+ *  before: the whole host in one line, so a map never sends a burst. */
+export function createQueue(concurrency = 2, gapMs = 250, now: () => number = Date.now, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))) {
+  let running = 0, lastStart = -Infinity
+  const waiting: (() => void)[] = []
+  const next = () => { if (running < concurrency && waiting.length) { running++; waiting.shift()!() } }
+  return async function run<T>(task: () => Promise<T>): Promise<T> {
+    await new Promise<void>((res) => { waiting.push(res); next() })
+    try {
+      const wait = lastStart + gapMs - now()
+      if (wait > 0) { lastStart += gapMs; await sleep(wait) } else lastStart = now()
+      return await task()
+    } finally {
+      running--
+      next()
+    }
+  }
 }
 
 /** A plate carrée picture of `src` (lon/lat extent) resampled onto the Web
@@ -328,7 +408,7 @@ export const MF_KEY_PROBES: { api: MfApi; label: string; url: string }[] = [
   { api: "DPBRA", label: "BERA (DonneesPubliquesBRA)", url: `${MF_API}/DPBRA/v1/massif/BRA?id-massif=0&format=xml` },
 ]
 
-export type ProbeResult = "ok" | "bad-key" | "not-subscribed" | "throttled" | "error"
+export type ProbeResult = "ok" | "bad-key" | "not-subscribed" | "throttled" | "blocked" | "error"
 
 /** Whether a probe's result is worth asking once more: a server error or no
  *  answer at all (ARPEGE once answered a 5xx to a good key), never a refusal. */
@@ -338,7 +418,8 @@ export const retryProbe = (r: ProbeResult) => r === "error"
  *  missing credentials (401), 900908 not subscribed (403), 900800/900802
  *  throttled (429). Anything the gateway let through (200, or the backend's
  *  400 for the probe's missing parameters) means the key opens that API. */
-export function classifyProbe(status: number, body = ""): ProbeResult {
+export function classifyProbe(status: number, body = "", contentType: string | null = null): ProbeResult {
+  if (isFirewallAnswer(contentType, body)) return "blocked"
   if (status === 401 || /"code"\s*:\s*"?90090[12]/.test(body)) return "bad-key"
   if (status === 403 || /"code"\s*:\s*"?900908/.test(body)) return "not-subscribed"
   if (status === 429) return "throttled"
