@@ -1,7 +1,7 @@
 // Run with: node scripts/test-lib.mjs lib/video-timeline.test.ts
 import test from "node:test"
 import assert from "node:assert/strict"
-import { formatClock, frameCorners, nearestVideoDateIndex, videoDateIndexAt, videoTimeForDateIndex } from "./video-timeline.ts"
+import { cornersBounds, formatClock, frameCorners, nearestVideoDateIndex, videoDateIndexAt, videoTimeForDateIndex } from "./video-timeline.ts"
 
 const near = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} != ${b}`)
 
@@ -65,4 +65,12 @@ test("nearest date and clock", () => {
   assert.equal(formatClock(65.4), "1:05")
   assert.equal(formatClock(3.4), "0:03")
   assert.equal(formatClock(NaN), "0:00")
+})
+
+test("cornersBounds: the box around the frame's four corners", () => {
+  const c = frameCorners({ lng: 2.35, lat: 48.85, zoom: 14, width: 1920, height: 1080 })
+  const b = cornersBounds(c)!
+  near(b[0], c[0][0]); near(b[2], c[1][0]); near(b[1], c[2][1]); near(b[3], c[0][1])
+  assert.equal(cornersBounds([]), null)
+  assert.equal(cornersBounds([[0, 0], [NaN, 1]]), null)
 })

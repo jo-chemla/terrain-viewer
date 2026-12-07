@@ -92,3 +92,14 @@ export function formatClock(sec: number): string {
   const s = Number.isFinite(sec) && sec > 0 ? Math.floor(sec) : 0
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
+
+// ─── Footprint ───────────────────────────────────────────────────────────────
+
+/** The [west, south, east, north] box around a placed video's four ground
+ *  corners, for "Fit video" (fitBounds). Null when a corner is not finite. */
+export function cornersBounds(corners: readonly LngLat[]): [number, number, number, number] | null {
+  if (!corners.length || corners.some((c) => !Number.isFinite(c[0]) || !Number.isFinite(c[1]))) return null
+  const lngs = corners.map((c) => c[0])
+  const lats = corners.map((c) => c[1])
+  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)]
+}
