@@ -4,7 +4,7 @@
 
 #### TL;DR
 
-- **[Timelapse videos](/docs/features/tools)**: a still camera stepping through the timeline's dates (Wayback, Google Earth historical), every frame waiting for its tiles, videos saved in the browser and placed back on the map.
+- **[Timelapse videos](/docs/features/tools#timelapse)**: a still camera stepping through the timeline's dates (Wayback, Google Earth historical), every frame waiting for its tiles, videos saved in the browser and placed back on the map.
 - **[Météo-France forecasts and bulletin, checked live](/docs/features/snow-avalanche-weather)**: the nine layers aligned and filled, and the avalanche card led by the slopes at risk and tomorrow's trend.
 - **[GEM-15 latest version](/docs/dev/cell-routed-sources)**: `gem15://latest/…` reads the newest version Google publishes; any version can be typed.
 - **[3DTiled real footprints](/docs/features/coverage-overlays)**: 2,390 open tilesets, drawn by their ground outlines.
