@@ -209,7 +209,13 @@ async function decode(blob: Blob, width: number, height: number): Promise<Uint8C
 function picture(layer: MfLayer, name: string, dims: MfDims, level: number, key: string): Promise<Picture> {
   const id = [layer.service, name, layer.style ?? "", dims.elevation ?? "", dims.reference_time ?? "", dims.time ?? "", level].join("|")
   const hit = mem.get(id)
-  if (hit) { mem.delete(id); mem.set(id, hit); return hit }
+  if (hit) {
+    // Most recently used last, in both maps (eviction walks memBytes).
+    mem.delete(id); mem.set(id, hit)
+    const b = memBytes.get(id)
+    if (b !== undefined) { memBytes.delete(id); memBytes.set(id, b) }
+    return hit
+  }
   const { bbox, width, height } = domainRequest(layer.bounds, level)
   const p = (async () => {
     let blob = await idbGet(id)
