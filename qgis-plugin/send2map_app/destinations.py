@@ -101,6 +101,20 @@ def _bing(c):
             f"&style=3d&eh={eh}&pi={to_fixed(c.pitch, 2)}&dir={to_fixed(c.bearing, 2)}")
 
 
+def _heritage_map(c):
+    # The tool reads pitch and bearing (default 0) and writes them with 1
+    # decimal, the bearing signed as MapLibre's: only sent when not 0 there.
+    # In QGIS the bearing is the canvas rotation (see send2map_apptool.py).
+    b = c.bearing if c.bearing <= 180 else c.bearing - 360
+    camera = ""
+    if float(to_fixed(b, 1)):
+        camera += f"&bearing={to_fixed(b, 1)}"
+    if float(to_fixed(c.pitch, 1)):
+        camera += f"&pitch={to_fixed(c.pitch, 1)}"
+    return (f"https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat={to_fixed(c.lat, 5)}&lng={to_fixed(c.lng, 5)}"
+            f"&z={to_fixed(c.zoom, 2)}{camera}&open=search,sources,state,style,map,filters&color=source&invBeta=true&basemap=satellite&named=true")
+
+
 def _terrain_viewer(path=""):
     # The app's own camera parameters (QUERY_STATE_PARSERS in TerrainViewer.tsx),
     # rounded as the app writes them. `path` is the folder of a mode's own page
@@ -176,8 +190,7 @@ DESTINATIONS = [
                 lambda c: f"https://shademap.app/@{to_fixed(c.lat, 5)},{to_fixed(c.lng, 5)},{to_fixed(c.zoom, 2)}z,{c.now_ms}t,{to_fixed(c.bearing, 1)}b,{to_fixed(c.pitch, 1)}p,0m"),
     Destination("openstreetmap", "OpenStreetMap",
                 lambda c: f"https://www.openstreetmap.org/#map={max(0, min(19, js_round(c.zoom + 1)))}/{to_fixed(c.lat, 5)}/{to_fixed(c.lng, 5)}"),
-    Destination("heritage-map", "Heritage Map",
-                lambda c: f"https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat={to_fixed(c.lat, 5)}&lng={to_fixed(c.lng, 5)}&z={to_fixed(c.zoom, 2)}&open=search,sources,state,style,map,filters&color=source&invBeta=true&basemap=satellite&named=true"),
+    Destination("heritage-map", "Heritage Map", _heritage_map),
     Destination("bbbike-mapcompare", "BBBike MapCompare",
                 lambda c: f"https://mc.bbbike.org/mc/?lon={js_str(c.lng)}&lat={js_str(c.lat)}&zoom={js_round(c.zoom)}&num=4&mt0=mapnik-german&mt1=cyclemap&mt2=bing-hybrid"),
     Destination("lidarlens", "LiDAR Lens (Britain and Ireland)",
