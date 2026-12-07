@@ -6,11 +6,15 @@
 
 - **[Timelapse videos](/docs/features/tools#timelapse)**: a still camera stepping through timeline dates, saved and placed back on the map.
 - **[GEM-15 latest](/docs/dev/cell-routed-sources)**: always the newest version Google publishes.
+- **[Amazon geoglyphs](/docs/features/amazon-geoglyphs)**: 21 published geoglyphs of Acre, terrain beside imagery.
+- **[Mound detector measured](/docs/features/visualization-modes#two-methods-lrm--vetoes-or-scale-space-dog)**: recall and false positives against known mounds, and a Known mounds overlay.
+- **[3DTiled by format](/docs/features/coverage-overlays)**: the world aggregate by format (3D Tiles, I3S, COPC, EPT, Potree, splats) and size.
 
 #### Details
 
 ##### QGIS Plugins
 
+- **0.12.18**: GEM-15 v1 entries; mound detection beyond zoom 15; GEDI canopy height and biomass.
 - **0.12.17**: GEM-15 entries follow the latest version.
 - **Send2MapApp 0.5.5**: Heritage Map opens on satellite with its panels.
 
@@ -19,7 +23,12 @@
 - Animation: dates step one tick at a time; export waits for tiles before each frame; videos kept in the browser with Place on map.
 - Météo-France: tiles aligned and filled, fewer requests at the quota; the avalanche card leads with the slopes at risk and tomorrow's trend.
 - GEM-15: the version in the URL (`latest`, `v1`, `v1.1`…).
-- 3DTiled coverage: 2,390 tilesets, drawn by their ground outlines where 3DTiled gives one.
+- 3DTiled coverage: the world aggregate (2,776 tilesets, licences shown), by format then small or large (50 km).
+- Animation: every timeline tick between the poses; each distinct frame rendered once.
+- Météo-France: one picture per layer cut into tiles, the key in the query (no preflight), a pause when the firewall answers; about 13 requests instead of 120 for nine overlays.
+- Elevation profile: slope classes for hiking, road and cycling, ski and avalanche terrain.
+- Mound detector: reads to the source's last zoom (up to 18); DoG threshold 0.5 m by default.
+- Library: GEM-15 v1 entries; GEDI canopy height and biomass (NASA GIBS).
 
 # Changelog — Météo-France Forecasts, Mound Detector, 3DTiled Coverage
 

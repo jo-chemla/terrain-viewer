@@ -319,7 +319,7 @@
   "tellsMethod": "lrm",
   "tellDogMinDiameter": 10,
   "tellDogMaxDiameter": 60,
-  "tellDogThreshold": 0.3,
+  "tellDogThreshold": 0.5,
   "tellDogEdgeRatio": 6,
   "tellDogMarkerScale": 1,
   "tellsFrozen": false,
