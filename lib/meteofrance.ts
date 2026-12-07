@@ -316,15 +316,23 @@ function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
 
 // ── The key test ────────────────────────────────────────────────────────────
 
-/** One cheap request per API, to tell whether the key opens it. */
+/** One cheap request per API, to tell whether the key opens it. Checked
+ *  with a real key on 2026-12-07: the three GetMaps without a layer answer
+ *  the backend's 400 "Check parameters error" (234 bytes), the BERA of a
+ *  massif that does not exist its 404 "no matching blob" (29 bytes; the list
+ *  of massifs it replaced is 375 KB); a wrong key answers 401 (900901). */
 export const MF_KEY_PROBES: { api: MfApi; label: string; url: string }[] = [
   { api: "arome", label: "AROME", url: `${MF_API}/${AROME_001}/GetMap?service=WMS&version=1.3.0` },
   { api: "aromepi", label: "AROME-PI", url: `${MF_API}/${AROMEPI_001}/GetMap?service=WMS&version=1.3.0` },
   { api: "arpege", label: "ARPEGE", url: `${MF_API}/${ARPEGE_01_EUROPE}/GetMap?service=WMS&version=1.3.0` },
-  { api: "DPBRA", label: "BERA (DonneesPubliquesBRA)", url: `${MF_API}/DPBRA/v1/liste-massifs` },
+  { api: "DPBRA", label: "BERA (DonneesPubliquesBRA)", url: `${MF_API}/DPBRA/v1/massif/BRA?id-massif=0&format=xml` },
 ]
 
 export type ProbeResult = "ok" | "bad-key" | "not-subscribed" | "throttled" | "error"
+
+/** Whether a probe's result is worth asking once more: a server error or no
+ *  answer at all (ARPEGE once answered a 5xx to a good key), never a refusal. */
+export const retryProbe = (r: ProbeResult) => r === "error"
 
 /** What a probe's answer says. The gateway's codes: 900901/900902 bad or
  *  missing credentials (401), 900908 not subscribed (403), 900800/900802
@@ -335,6 +343,7 @@ export function classifyProbe(status: number, body = ""): ProbeResult {
   if (status === 403 || /"code"\s*:\s*"?900908/.test(body)) return "not-subscribed"
   if (status === 429) return "throttled"
   if (status >= 200 && status < 500) return "ok"
+  // 5xx, or 0 for a request that got no answer (network, CORS on an error page).
   return "error"
 }
 
@@ -357,13 +366,19 @@ export interface BeraSummary {
   /** When it was issued, and until when it holds (local time, no zone). */
   issued: string
   validUntil: string
-  /** The levels: one, or one below and one above `altitude` m. */
-  levels: { level: number; where: string }[]
+  /** The levels: one, or one below and one above `altitude` m; `evolution`
+   *  is the level it turns to later in the day (EVOLURISQUE), when given. */
+  levels: { level: number; where: string; evolution?: number }[]
   maxLevel: number | null
   altitude?: number
   riskComment: string
   /** The aspects the bulletin marks (N, NE, …), all eight when all are. */
   aspects: string[]
+  /** The forecaster's note on the aspects (PENTE COMMENTAIRE), often empty. */
+  aspectsComment: string
+  /** The typical avalanche situations (SitAvalTyp SAT1, SAT2), as EAWS
+   *  avalanche problems. */
+  problems: string[]
   /** Spontaneous and skier-triggered avalanches, in a line each. */
   natural: string
   accidental: string
@@ -375,12 +390,21 @@ export interface BeraSummary {
   snowDepth: { altitude: number; north: number; south: number }[]
   snowLimit: { north?: number; south?: number }
   /** The next day: its highest level and the trend. */
-  nextDay: { maxLevel: number | null; text: string; comment: string }
+  nextDay: { maxLevel: number | null; text: string; comment: string; date: string }
   /** The 0 °C isotherm forecast, metres, by time. */
   freezingLevel: { at: string; metres: number }[]
 }
 
 const ASPECTS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+
+/** Météo-France's typical avalanche situations (SitAvalTyp), numbered in
+ *  the order of the EAWS avalanche problems. Checked against the live
+ *  bulletins of 2026-12-06: Mont-Blanc SAT1=2, SAT2=5 with a text on wind
+ *  slabs and glide avalanches ("plaques de fond"); Pays-Basque SAT1=6 with
+ *  level 1 and nothing to report. */
+export const BERA_PROBLEMS: Record<string, string> = {
+  "1": "new snow", "2": "wind slab", "3": "persistent weak layers", "4": "wet snow", "5": "gliding snow", "6": "favourable situation",
+}
 
 function attrs(tag: string): Record<string, string> {
   const out: Record<string, string> = {}
@@ -393,7 +417,7 @@ function text(xml: string, name: string): string {
   const m = new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)</${name}>`).exec(xml)
   if (!m) return ""
   const body = m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-  return decode(body).trim()
+  return decode(body).replace(/\r\n?/g, "\n").trim()
 }
 const num = (v: string | undefined) => (v !== undefined && v !== "" && Number.isFinite(+v) ? +v : null)
 
@@ -406,8 +430,10 @@ export function parseBera(xml: string): BeraSummary | null {
   const risk = attrs(firstTag(xml, "RISQUE") ?? "")
   const levels: BeraSummary["levels"] = []
   const l1 = num(risk.RISQUE1), l2 = num(risk.RISQUE2)
-  if (l1 !== null && l1 > 0) levels.push({ level: l1, where: risk.LOC1 ?? "" })
-  if (l2 !== null && l2 > 0) levels.push({ level: l2, where: risk.LOC2 ?? "" })
+  const evo = (v: string | undefined) => { const n = num(v); return n !== null && n > 0 ? { evolution: n } : {} }
+  if (l1 !== null && l1 > 0) levels.push({ level: l1, where: risk.LOC1 ?? "", ...evo(risk.EVOLURISQUE1) })
+  if (l2 !== null && l2 > 0) levels.push({ level: l2, where: risk.LOC2 ?? "", ...evo(risk.EVOLURISQUE2) })
+  const sat = attrs(firstTag(xml, "SitAvalTyp") ?? "")
   const slope = attrs(firstTag(xml, "PENTE") ?? "")
   const stab = /<STABILITE>([\s\S]*?)<\/STABILITE>/.exec(xml)?.[1] ?? ""
   const qual = /<QUALITE>([\s\S]*?)<\/QUALITE>/.exec(xml)?.[1] ?? ""
@@ -429,6 +455,8 @@ export function parseBera(xml: string): BeraSummary | null {
     ...(num(risk.ALTITUDE) ? { altitude: num(risk.ALTITUDE)! } : {}),
     riskComment: risk.COMMENTAIRE ?? "",
     aspects: ASPECTS.filter((a) => slope[a] === "true"),
+    aspectsComment: slope.COMMENTAIRE ?? "",
+    problems: [sat.SAT1, sat.SAT2].filter((v): v is string => !!v && v in BERA_PROBLEMS).map((v) => BERA_PROBLEMS[v]),
     natural: text(xml, "NATUREL"),
     accidental: text(xml, "ACCIDENTEL"),
     stabilityTitle: text(stab, "TITRE"),
@@ -436,7 +464,7 @@ export function parseBera(xml: string): BeraSummary | null {
     snowQuality: text(qual, "TEXTE"),
     snowDepth,
     snowLimit: { ...(num(snowAttrs.LimiteNord) !== null ? { north: num(snowAttrs.LimiteNord)! } : {}), ...(num(snowAttrs.LimiteSud) !== null ? { south: num(snowAttrs.LimiteSud)! } : {}) },
-    nextDay: { maxLevel: num(risk.RISQUEMAXIJ2), text: text(xml, "RisqueJ2"), comment: text(xml, "CommentaireRisqueJ2") },
+    nextDay: { maxLevel: num(risk.RISQUEMAXIJ2), text: text(xml, "RisqueJ2"), comment: text(xml, "CommentaireRisqueJ2"), date: risk.DATE_RISQUE_J2 ?? "" },
     freezingLevel,
   }
 }

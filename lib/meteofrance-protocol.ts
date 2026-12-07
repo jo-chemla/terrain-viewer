@@ -22,7 +22,7 @@ import {
 const TILE = 512
 const CAPS_TTL_MS = 10 * 60_000
 
-const limiters = new Map<MfApi, () => Promise<void>>()
+const limiters = new Map<MfApi, ReturnType<typeof createRateLimiter>>()
 const limiterOf = (api: MfApi) => {
   let l = limiters.get(api)
   if (!l) { l = createRateLimiter(); limiters.set(api, l) }

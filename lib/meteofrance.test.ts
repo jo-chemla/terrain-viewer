@@ -11,7 +11,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import sources from "./custom-sources.json"
 import {
-  MF_LAYERS, apiOf, beraApiUrl, beraMassifNumber, classifyProbe, createRateLimiter, dimensionValues, getCapabilitiesUrl, getMapUrl,
+  MF_LAYERS, apiOf, beraApiUrl, retryProbe, beraMassifNumber, classifyProbe, createRateLimiter, dimensionValues, getCapabilitiesUrl, getMapUrl,
   intersectBbox, layerDimensions, parseBera, parseMeteoFranceUrl, partRequest, pickDims, MF_MAX_WIDTH, resampleToMercator, tileBbox,
 } from "./meteofrance"
 
@@ -194,6 +194,13 @@ test("key test: what the gateway's answers mean", () => {
   assert.equal(classifyProbe(200), "ok")
   assert.equal(classifyProbe(400, "<ServiceException>missing layers</ServiceException>"), "ok")
   assert.equal(classifyProbe(503), "error")
+  assert.equal(classifyProbe(0), "error")
+  // The live answers of 2026-12-07: a GetMap without a layer, the BERA of no massif.
+  assert.equal(classifyProbe(400, `<mw:fault><mw:code>868400</mw:code><mw:message>Check parameters error</mw:message></mw:fault>`), "ok")
+  assert.equal(classifyProbe(404, `{"detail":"no matching blob"}`), "ok")
+  assert.equal(retryProbe("error"), true)
+  assert.equal(retryProbe("bad-key"), false)
+  assert.equal(retryProbe("not-subscribed"), false)
 })
 
 test("BERA: the massif number of an EAWS id, the keyed address", () => {
@@ -226,6 +233,23 @@ test("BERA: the recorded Mont-Blanc bulletin, parsed", () => {
   // The bulletin's own forecast, not the past week's (<BSH>).
   assert.deepEqual(b.freezingLevel.map((f) => f.metres), [2800, 2900, 3000, 2900])
   assert.equal(parseBera("<html>401</html>"), null)
+  assert.deepEqual(b.problems, ["wind slab", "gliding snow"])
+  assert.equal(b.nextDay.date, "2026-12-07T00:00:00")
+  assert.equal(b.aspectsComment, "")
+  assert.ok(!b.stabilityText.includes("\r"), "line ends normalised")
+})
+
+test("BERA: the keyed API's own answer (Pays-Basque, 2026-12-06): one level, no aspect marked", () => {
+  // Read from DPBRA/v1/massif/BRA?id-massif=64&format=xml with a key.
+  const b = parseBera(readFileSync("lib/fixtures/bera-pays-basque-2026-12-06-api.xml", "utf8"))!
+  assert.equal(b.massif, "Pays-Basque")
+  assert.deepEqual(b.levels, [{ level: 1, where: "" }])
+  assert.equal(b.altitude, undefined)
+  assert.deepEqual(b.aspects, [])
+  assert.deepEqual(b.problems, ["favourable situation"])
+  assert.deepEqual(b.nextDay, { maxLevel: 1, text: "Indice de risque faible", comment: "Pas d'évolution nivologique", date: "2026-12-08T00:00:00" })
+  assert.deepEqual(b.snowLimit, { north: 1400, south: 1800 })
+  assert.deepEqual(b.freezingLevel.map((f) => f.metres), [2700, 2900, 3100, 3300])
 })
 
 test("Library: every meteofrance:// entry names a known layer, needs the key, stays in the snow group", () => {

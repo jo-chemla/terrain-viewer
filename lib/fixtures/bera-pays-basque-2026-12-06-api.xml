@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<?xml-stylesheet type="text/xsl" href="../web/bra.xslt"?>
+<BULLETINS_NEIGE_AVALANCHE xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" TYPEBULLETIN="BRA" ID="64" MASSIF="Pays-Basque" DATEBULLETIN="2026-12-06T16:00:00" DATEECHEANCE="2026-12-07T18:00:00" DATEVALIDITE="2026-12-07T18:00:00" DATEDIFFUSION="2026-12-06T15:41:00" AMENDEMENT="false">
+  <DateValidite>2026-12-07T18:00:00</DateValidite>
+  <CARTOUCHERISQUE>
+    <RISQUE RISQUE1="1" EVOLURISQUE1="" LOC1="" ALTITUDE="" RISQUE2="" EVOLURISQUE2="" LOC2="" RISQUEMAXI="1" COMMENTAIRE="Indice de risque faible." RISQUEMAXIJ2="1" DATE_RISQUE_J2="2026-12-08T00:00:00"/>
+    <PENTE NE="false" E="false" SE="false" S="false" SW="false" W="false" NW="false" N="false" COMMENTAIRE=""/>
+    <ACCIDENTEL><![CDATA[Rien à signaler]]></ACCIDENTEL>
+    <NATUREL><![CDATA[Très peu probable]]></NATUREL>
+    <RESUME><![CDATA[Départs spontanés : Très peu probable
+Déclenchements skieurs : Rien à signaler]]></RESUME>
+    <RisqueJ2><![CDATA[Indice de risque faible]]></RisqueJ2>
+    <CommentaireRisqueJ2><![CDATA[Pas d'évolution nivologique]]></CommentaireRisqueJ2>
+    <AVIS/>
+    <VIGILANCE/>
+    <ImageRisque>montagne_risques_64.png</ImageRisque>
+    <ImagePente>rose_pentes_64.png</ImagePente>
+  </CARTOUCHERISQUE>
+  <STABILITE>
+    <SitAvalTyp SAT1="6" SAT2=""/>
+    <TITRE><![CDATA[MANTEAU PRINTANIER]]></TITRE>
+    <TEXTESANSTITRE><![CDATA[Déclenchements provoqués : Le manteau neigeux en place est bien stabilisé par les cycles gel/dégel.
+
+Départs spontanés :  Petit coulé peu probable, mais encore possible très localement près des rochers au fil de l'ensoleillement (quantités modestes en place dans les versants ensoleillés).]]></TEXTESANSTITRE>
+    <TEXTE><![CDATA[MANTEAU PRINTANIER
+
+Déclenchements provoqués : Le manteau neigeux en place est bien stabilisé par les cycles gel/dégel.
+
+Départs spontanés :  Petit coulé peu probable, mais encore possible très localement près des rochers au fil de l'ensoleillement (quantités modestes en place dans les versants ensoleillés).]]></TEXTE>
+  </STABILITE>
+  <QUALITE>
+    <TEXTE><![CDATA[Enneigement : Débutant vers 1400m en versants nord, 1800m en sud.
+
+Qualité de la neige : Manteau printanier, bien tassé et humidifié sur toute l'épaisseur. Au petit matin, la neige est regelée à toutes altitudes et se ramollit lentement dans les pentes ensoleillées. Ailleurs, elle reste dur. 
+
+Autres : Risque de glissades en versants nord, dont la neige regelée ne ramollit pas sous le soleil rasant.]]></TEXTE>
+  </QUALITE>
+  <ENNEIGEMENT DATE="2026-12-06T00:00:00" LimiteSud="1800" LimiteNord="1400">
+    <NIVEAU ALTI="1000" N="0" S="0"/>
+    <NIVEAU ALTI="1500" N="5" S="0"/>
+    <NIVEAU ALTI="2000" N="40" S="25"/>
+    <ImageEnneigement>montagne_enneigement_64.png</ImageEnneigement>
+  </ENNEIGEMENT>
+  <NEIGEFRAICHE ALTITUDESS="1800">
+    <NEIGE24H DATE="2026-12-03T00:00:00" SS24Min="0" SS24Max="0" RR24="0"/>
+    <NEIGE24H DATE="2026-12-04T00:00:00" SS24Min="0" SS24Max="0" RR24="0"/>
+    <NEIGE24H DATE="2026-12-05T00:00:00" SS24Min="0" SS24Max="0" RR24="0"/>
+    <NEIGE24H DATE="2026-12-06T00:00:00" SS24Min="0" SS24Max="1" RR24="0"/>
+    <NEIGE24H DATE="2026-12-07T00:00:00" SS24Min="0" SS24Max="0" RR24="0"/>
+    <NEIGE24H DATE="2026-12-08T00:00:00" SS24Min="0" SS24Max="0" RR24="0"/>
+    <ImageNeigeFraiche>graphe_neige_fraiche_64.png</ImageNeigeFraiche>
+  </NEIGEFRAICHE>
+  <METEO ALTITUDEVENT1="1000" ALTITUDEVENT2="2000">
+    <COMMENTAIRE>Conditions anticycloniques, le soleil brille sans partage. L'isotherme 0°C repart en hausse. </COMMENTAIRE>
+    <ECHEANCE DATE="2026-12-07T06:00:00" FF1="5" DD1="S" FF2="15" DD2="E" ISO0="2700" PLUIENEIGE="-1" TEMPSSENSIBLE="0" MERNUAGES="-1"/>
+    <ECHEANCE DATE="2026-12-07T12:00:00" FF1="5" DD1="NE" FF2="15" DD2="E" ISO0="2900" PLUIENEIGE="-1" TEMPSSENSIBLE="0" MERNUAGES="-1"/>
+    <ECHEANCE DATE="2026-12-07T18:00:00" FF1="5" DD1="N" FF2="15" DD2="NE" ISO0="3100" PLUIENEIGE="-1" TEMPSSENSIBLE="0" MERNUAGES="-1"/>
+    <ECHEANCE DATE="2026-12-08T00:00:00" FF1="5" DD1="NE" FF2="15" DD2="E" ISO0="3300" PLUIENEIGE="-1" TEMPSSENSIBLE="0" MERNUAGES="-1"/>
+    <ImageMeteo>apercu_meteo_64.png</ImageMeteo>
+  </METEO>
+  <BSH>
+    <METEO>
+      <ECHEANCE DATE="2026-11-30T06:00:00" FF1="10" DD1="N" FF2="25" DD2="NE" ISO0="2100" PLUIENEIGE="-1" TEMPSSENSIBLE="32"/>
+      <ECHEANCE DATE="2026-11-30T12:00:00" FF1="10" DD1="SE" FF2="15" DD2="SO" ISO0="2800" PLUIENEIGE="-1" TEMPSSENSIBLE="1"/>
+      <ECHEANCE DATE="2026-11-30T18:00:00" FF1="10" DD1="S" FF2="15" DD2="SO" ISO0="3000" PLUIENEIGE="-1" TEMPSSENSIBLE="6"/>
+      <ECHEANCE DATE="2026-12-01T00:00:00" FF1="10" DD1="S" FF2="10" DD2="S" ISO0="3200" PLUIENEIGE="-1" TEMPSSENSIBLE="6"/>
+      <ECHEANCE DATE="2026-12-01T06:00:00" FF1="10" DD1="S" FF2="10" DD2="S" ISO0="3200" PLUIENEIGE="-1" TEMPSSENSIBLE="6"/>
+      <ECHEANCE DATE="2026-12-01T12:00:00" FF1="5" DD1="S" FF2="10" DD2="NE" ISO0="3100" PLUIENEIGE="-1" TEMPSSENSIBLE="4"/>
+      <ECHEANCE DATE="2026-12-01T18:00:00" FF1="10" DD1="S" FF2="20" DD2="E" ISO0="3100" PLUIENEIGE="-1" TEMPSSENSIBLE="4"/>
+      <ECHEANCE DATE="2026-12-02T00:00:00" FF1="5" DD1="S" FF2="20" DD2="NE" ISO0="3200" PLUIENEIGE="-1" TEMPSSENSIBLE="2"/>
+      <ECHEANCE DATE="2026-12-02T06:00:00" FF1="5" DD1="S" FF2="10" DD2="Vrb" ISO0="3300" PLUIENEIGE="-1" TEMPSSENSIBLE="6"/>
+      <ECHEANCE DATE="2026-12-02T12:00:00" FF1="10" DD1="S" FF2="15" DD2="SE" ISO0="3400" PLUIENEIGE="-1" TEMPSSENSIBLE="1"/>
+      <ECHEANCE DATE="2026-12-02T18:00:00" FF1="10" DD1="SO" FF2="15" DD2="S" ISO0="3400" PLUIENEIGE="-1" TEMPSSENSIBLE="6"/>
+      <ECHEANCE DATE="2026-12-03T00:00:00" FF1="10" DD1="S" FF2="20" DD2="SO" ISO0="3300" PLUIENEIGE="-1" TEMPSSENSIBLE="6"/>
+      <ECHEANCE DATE="2026-12-03T06:00:00" FF1="10" DD1="S" FF2="20" DD2="SO" ISO0="3200" PLUIENEIGE="-1" TEMPSSENSIBLE="4"/>
+      <ECHEANCE DATE="2026-12-03T12:00:00" FF1="5" DD1="S" FF2="10" DD2="SO" ISO0="3100" PLUIENEIGE="-1" TEMPSSENSIBLE="4"/>
+      <ECHEANCE DATE="2026-12-03T18:00:00" FF1="5" DD1="S" FF2="10" DD2="NO" ISO0="3000" PLUIENEIGE="-1" TEMPSSENSIBLE="2"/>
+      <ECHEANCE DATE="2026-12-04T00:00:00" FF1="5" DD1="S" FF2="10" DD2="O" ISO0="2900" PLUIENEIGE="-1" TEMPSSENSIBLE="1"/>
+      <ECHEANCE DATE="2026-12-04T06:00:00" FF1="5" DD1="S" FF2="10" DD2="S" ISO0="2900" PLUIENEIGE="-1" TEMPSSENSIBLE="0"/>
+      <ECHEANCE DATE="2026-12-04T12:00:00" FF1="5" DD1="S" FF2="10" DD2="S" ISO0="2900" PLUIENEIGE="-1" TEMPSSENSIBLE="0"/>
+      <ECHEANCE DATE="2026-12-04T18:00:00" FF1="5" DD1="SO" FF2="15" DD2="S" ISO0="2800" PLUIENEIGE="-1" TEMPSSENSIBLE="1"/>
+      <ECHEANCE DATE="2026-12-05T00:00:00" FF1="5" DD1="S" FF2="15" DD2="S" ISO0="2800" PLUIENEIGE="-1" TEMPSSENSIBLE="1"/>
+      <ECHEANCE DATE="2026-12-05T06:00:00" FF1="5" DD1="S" FF2="15" DD2="E" ISO0="2800" PLUIENEIGE="-1" TEMPSSENSIBLE="1"/>
+      <ECHEANCE DATE="2026-12-05T12:00:00" FF1="10" DD1="NE" FF2="20" DD2="NE" ISO0="2400" PLUIENEIGE="-1" TEMPSSENSIBLE="1"/>
+      <ECHEANCE DATE="2026-12-05T18:00:00" FF1="10" DD1="N" FF2="25" DD2="NE" ISO0="2200" PLUIENEIGE="-1" TEMPSSENSIBLE="4"/>
+      <ECHEANCE DATE="2026-12-06T00:00:00" FF1="10" DD1="NE" FF2="25" DD2="NE" ISO0="1900" PLUIENEIGE="1600" TEMPSSENSIBLE="61"/>
+      <ECHEANCE DATE="2026-12-06T06:00:00" FF1="10" DD1="NE" FF2="25" DD2="NE" ISO0="1800" PLUIENEIGE="-1" TEMPSSENSIBLE="4"/>
+      <ECHEANCE DATE="2026-12-06T12:00:00" FF1="10" DD1="E" FF2="25" DD2="E" ISO0="2100" PLUIENEIGE="-1" TEMPSSENSIBLE="7"/>
+      <ECHEANCE DATE="2026-12-06T18:00:00" FF1="5" DD1="N" FF2="25" DD2="E" ISO0="2400" PLUIENEIGE="-1" TEMPSSENSIBLE="7"/>
+      <ECHEANCE DATE="2026-12-07T00:00:00" FF1="5" DD1="E" FF2="20" DD2="E" ISO0="2600" PLUIENEIGE="-1" TEMPSSENSIBLE="7"/>
+    </METEO>
+    <ENNEIGEMENTS>
+      <ENNEIGEMENT DATE="2026-11-30T00:00:00" LimiteSud="1600" LimiteNord="1400">
+        <NIVEAU ALTI="1000" N="0" S="0"/>
+        <NIVEAU ALTI="1500" N="10" S="0"/>
+        <NIVEAU ALTI="2000" N="40" S="35"/>
+      </ENNEIGEMENT>
+      <ENNEIGEMENT DATE="2026-12-01T00:00:00" LimiteSud="1600" LimiteNord="1400">
+        <NIVEAU ALTI="1000" N="0" S="0"/>
+        <NIVEAU ALTI="1500" N="10" S="0"/>
+        <NIVEAU ALTI="2000" N="40" S="35"/>
+      </ENNEIGEMENT>
+      <ENNEIGEMENT DATE="2026-12-02T00:00:00" LimiteSud="1700" LimiteNord="1400">
+        <NIVEAU ALTI="1000" N="0" S="0"/>
+        <NIVEAU ALTI="1500" N="10" S="0"/>
+        <NIVEAU ALTI="2000" N="40" S="30"/>
+      </ENNEIGEMENT>
+      <ENNEIGEMENT DATE="2026-12-03T00:00:00" LimiteSud="1700" LimiteNord="1400">
+        <NIVEAU ALTI="1000" N="0" S="0"/>
+        <NIVEAU ALTI="1500" N="5" S="0"/>
+        <NIVEAU ALTI="2000" N="40" S="30"/>
+      </ENNEIGEMENT>
+      <ENNEIGEMENT DATE="2026-12-04T00:00:00" LimiteSud="1700" LimiteNord="1400">
+        <NIVEAU ALTI="1000" N="0" S="0"/>
+        <NIVEAU ALTI="1500" N="5" S="0"/>
+        <NIVEAU ALTI="2000" N="40" S="30"/>
+      </ENNEIGEMENT>
+      <ENNEIGEMENT DATE="2026-12-05T00:00:00" LimiteSud="1800" LimiteNord="1400">
+        <NIVEAU ALTI="1000" N="0" S="0"/>
+        <NIVEAU ALTI="1500" N="5" S="0"/>
+        <NIVEAU ALTI="2000" N="40" S="25"/>
+      </ENNEIGEMENT>
+      <ENNEIGEMENT DATE="2026-12-06T00:00:00" LimiteSud="1800" LimiteNord="1400">
+        <NIVEAU ALTI="1000" N="0" S="0"/>
+        <NIVEAU ALTI="1500" N="5" S="0"/>
+        <NIVEAU ALTI="2000" N="40" S="25"/>
+      </ENNEIGEMENT>
+    </ENNEIGEMENTS>
+    <NEIGEFRAICHE ALTITUDESS="1800">
+      <NEIGE24H DATE="2026-12-01T00:00:00" SS24Min="0" SS24Max="0"/>
+      <NEIGE24H DATE="2026-12-02T00:00:00" SS24Min="0" SS24Max="0"/>
+      <NEIGE24H DATE="2026-12-03T00:00:00" SS24Min="0" SS24Max="0"/>
+      <NEIGE24H DATE="2026-12-04T00:00:00" SS24Min="0" SS24Max="0"/>
+      <NEIGE24H DATE="2026-12-05T00:00:00" SS24Min="0" SS24Max="0"/>
+      <NEIGE24H DATE="2026-12-06T00:00:00" SS24Min="0" SS24Max="1"/>
+    </NEIGEFRAICHE>
+    <RISQUES>
+      <RISQUE DATE="2026-11-30T00:00:00" RISQUEMAXI="2"/>
+      <RISQUE DATE="2026-12-01T00:00:00" RISQUEMAXI="1"/>
+      <RISQUE DATE="2026-12-02T00:00:00" RISQUEMAXI="1"/>
+      <RISQUE DATE="2026-12-03T00:00:00" RISQUEMAXI="1"/>
+      <RISQUE DATE="2026-12-04T00:00:00" RISQUEMAXI="1"/>
+      <RISQUE DATE="2026-12-05T00:00:00" RISQUEMAXI="1"/>
+      <RISQUE DATE="2026-12-06T00:00:00" RISQUEMAXI="1"/>
+    </RISQUES>
+    <Image7derniersjours>sept_derniers_jours_64.png</Image7derniersjours>
+    <Image7derniersjours_portrait>sept_derniers_jours_portrait_64.png</Image7derniersjours_portrait>
+  </BSH>
+  <TexteMeta>
+    <Vigilance>Pour consulter la vigilance en cours, veuillez vous rendre sur le site <a href="https://vigilance.meteofrance.fr/fr">https://vigilance.meteofrance.fr/fr</a></Vigilance>
+    <EnteteGenerique/>
+    <BasDePageGenerique/>
+    <LienDocumentation>La documentation utile à la bonne lecture de ce BRA est disponible sur <a href="https://meteofrance.fr/sites/meteofrance.fr/files/files/editorial/guide-avalanche-2025-meteo-france.pdf">le guide avalanche 2025</a></LienDocumentation>
+    <Partenaires>Rédigé par Météo-France avec la contribution des observateurs du réseau nivo-météorologique. Partenariat : ANMSM (Maires de Stations de Montagne), DSF (Domaines Skiables de France), ADSP (Directeurs de Pistes et de la Sécurité des Stations de Sports d'Hiver) et autres acteurs de la montagne.</Partenaires>
+  </TexteMeta>
+</BULLETINS_NEIGE_AVALANCHE>
