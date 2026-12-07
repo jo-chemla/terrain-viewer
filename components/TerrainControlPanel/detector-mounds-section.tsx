@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label"
 import { Section, CycleButtonGroup, SegmentedToggle } from "./controls-components"
 import { TellsFields } from "./tells-options-section"
 import { ColorAlphaSwatch } from "./color-picker"
+import { KNOWN_MOUND_SOURCE_IDS } from "@/lib/known-mounds"
 
 // "hidden" is deliberately NOT an option here — visibility is the topmost
 // checkbox below (and the Tells toggle in Visualization Modes), not a style.
@@ -54,6 +55,16 @@ export const DetectorMoundsSection: React.FC<{
     setState({ tellsStyle: keys[newIndex] as AppState["tellsStyle"] })
   }, [styleOptions, shownStyle, setState])
 
+  // "Known mounds": the three filtered heritage overlays (lib/known-mounds.ts)
+  // added to or removed from view A's vector overlays (every view's, unless
+  // basemaps are set per view), drawn and listed like any other overlay.
+  const overlayIds: string[] = state.vectorOverlayIds ?? []
+  const knownMoundsOn = KNOWN_MOUND_SOURCE_IDS.every((id) => overlayIds.includes(id))
+  const setKnownMounds = (on: boolean) => {
+    const rest = overlayIds.filter((id) => !(KNOWN_MOUND_SOURCE_IDS as readonly string[]).includes(id))
+    setState({ vectorOverlayIds: on ? [...rest, ...KNOWN_MOUND_SOURCE_IDS] : rest })
+  }
+
   if (!state.tellsBeta) return null
 
   return (
@@ -72,6 +83,20 @@ export const DetectorMoundsSection: React.FC<{
           />
           <Label htmlFor="tells-show-markers" className="text-sm cursor-pointer">
             Show candidates
+          </Label>
+        </div>
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="tells-known-mounds"
+            checked={knownMoundsOn}
+            onCheckedChange={(checked) => setKnownMounds(checked === true)}
+          />
+          <Label
+            htmlFor="tells-known-mounds"
+            className="text-sm cursor-pointer"
+            title="Recorded mounds from the Heritage overlays, cut down to tumuli, barrows, tells, kurgans and cairns: Wikidata (yellow), OpenStreetMap (cyan), national inventories (green). The reference the detector was scored against."
+          >
+            Known mounds
           </Label>
         </div>
         <div className="flex items-center gap-2">
