@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Builds public/coverage/3dtiled.geojson: one footprint per tileset of the
-// 3DTiled "open" aggregate (jo-chemla/3dtiled-to-3dtiles, served at
-// 3dtiled.iconem.com), tagged with the sets it comes from, "cities" included.
+// 3DTiled "world" aggregate (jo-chemla/3dtiled-to-3dtiles, served at
+// 3dtiled.iconem.com), tagged with the set it comes from, "cities" included,
+// its format family (`kind`) and its size class (`size`), which the app's
+// coverage tree splits on (lib/coverage-overlays.ts, TILED3D_KINDS).
 //
 // ## Where the list comes from
 //
@@ -12,6 +14,13 @@
 // RESOURCES.md open data. The "open" set is every one of them that is open or
 // evaluation data from outside Iconem (DEMO_SETS.open in aggregate-live.js);
 // "cities" (national and city photomeshes) is one of the sets it includes.
+// "world" (DEMO_SETS.world) is "open" plus what is viewable but not open
+// data: vendor-meshes (vendor and contractor demos, 320 on 2026-12-07),
+// restricted-meshes (published with a viewing-only or internal-use licence,
+// 54) and aerometrex (12). Since 2026-12-07 this reads "world": every "open"
+// tileset is in it, and each footprint keeps its licence, which the popup
+// shows. The sets the server knows are listed by its error message for a
+// missing ?set= (/aggregate/index.json with no parameter).
 // The server answers /aggregate/index.json?set=<name> with every placed
 // dataset: name, format, source URL, provider, licence, date, country, and the
 // centre (lon, lat) and radius of its bounding sphere. That index is what the
@@ -40,6 +49,16 @@
 // survey centred in Siberia, a Catalan one in Algeria), so the dataset is left
 // out and named in the log.
 //
+// ## Format and size, for the tree
+//
+// `kind` is the format family: the index's `format` (3dtiles, i3s, copc, ept,
+// potree, sog), except that the splats-world set (Gaussian splats published
+// as 3D Tiles, KHR_gaussian_splatting / SPZ) and sog are both "splat".
+// `size` is "large" when the outline's bounding box is 50 km or more on its
+// longer side (`sizeKm`), "small" otherwise: the root volumes are not data
+// extents, and the large ones (a country's survey, a root box hundreds of km
+// wide around a few buildings) are what tiled Europe with rectangles.
+//
 //   node docs/scripts/build-3dtiled-coverage.mjs [out.geojson] [--server=https://3dtiled.iconem.com]
 //
 // Then: pnpm datasets:push public/coverage/3dtiled.geojson, commit datasets.lock.json.
@@ -51,7 +70,8 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
 const OUT = resolve(args.find((a) => !a.startsWith("--")) ?? resolve(HERE, "../../public/coverage/3dtiled.geojson"))
 const SERVER = (args.find((a) => a.startsWith("--server="))?.slice(9) ?? "https://3dtiled.iconem.com").replace(/\/$/, "")
-const SETS = ["open", "cities"]
+const SETS = ["world", "cities"]
+const LARGE_KM = 50
 const MAX_RADIUS_M = 1_500_000
 const MAX_FOOTPRINT_DEG = 30
 const MANIFESTS = "https://raw.githubusercontent.com/jo-chemla/3dtiled-to-3dtiles/main/packages/tile-server/aggregate-sets"
@@ -116,10 +136,20 @@ function halfDiagonalM(ring) {
   return Math.hypot(w, h) / 2
 }
 
-const [open, cities] = await Promise.all(SETS.map(index))
+/** Width and height of a ring's bounding box in km; its longer side. */
+function sideKm(ring) {
+  const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1])
+  const lat = (Math.max(...ys) + Math.min(...ys)) / 2
+  const w = (Math.max(...xs) - Math.min(...xs)) * 111.32 * Math.cos(lat * Math.PI / 180), h = (Math.max(...ys) - Math.min(...ys)) * 110.574
+  return Math.max(w, h)
+}
+
+const kindOf = (d) => (d.format === "sog" || d.set === "splats-world" ? "splat" : d.format)
+
+const [world, cities] = await Promise.all(SETS.map(index))
 const inCities = new Set(cities.datasets.map((d) => d.url))
 const byUrl = new Map()
-for (const d of [...open.datasets, ...cities.datasets]) if (!byUrl.has(d.url)) byUrl.set(d.url, d)
+for (const d of [...world.datasets, ...cities.datasets]) if (!byUrl.has(d.url)) byUrl.set(d.url, d)
 const fps = await footprints(new Set([...byUrl.values()].map((d) => d.set).filter(Boolean)))
 const sourceUrls = (u) => { const c = [u]; try { const q = new URL(u).searchParams.get("url"); if (q) c.push(q) } catch { /* not a URL */ } return c }
 
@@ -136,11 +166,16 @@ for (const d of byUrl.values()) {
   if (!ring) circles.push(`${d.name} (${d.set}${key === undefined ? ", not in a manifest" : ""})`)
   // a single object (a scanned artifact) can report a zero radius: still a place, drawn small
   const radius = ring ? Math.max(halfDiagonalM(ring), MIN_RADIUS_M) : Math.max(d.radius, MIN_RADIUS_M)
+  const geometry = ring ?? circle(d.lon, d.lat, radius)
+  const sizeKm = sideKm(geometry.length ? geometry : [[d.lon, d.lat]])
   const props = {
     name: d.name,
     set: d.set ?? null,
     cities: inCities.has(d.url) || undefined,
     format: d.format,
+    kind: kindOf(d),
+    size: sizeKm >= LARGE_KM ? "large" : "small",
+    sizeKm: +sizeKm.toFixed(sizeKm < 10 ? 2 : 0),
     tileset: d.url,
     provider: d.provider ?? undefined,
     date: d.date ?? undefined,
@@ -149,14 +184,14 @@ for (const d of byUrl.values()) {
     radiusM: Math.round(radius),
     extent: ring ? "footprint" : "circle",
   }
-  features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [ring ?? circle(d.lon, d.lat, radius)] }, properties: props })
+  features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [geometry] }, properties: props })
 }
 // largest first, so the small ones draw on top and win the click
 features.sort((a, b) => b.properties.radiusM - a.properties.radiusM)
 
 const fc = {
   type: "FeatureCollection",
-  source: `${SERVER}/aggregate/index.json?set=open (+ set=cities)`,
+  source: `${SERVER}/aggregate/index.json?set=world (+ set=cities)`,
   builtAt: new Date().toISOString(),
   features,
 }
@@ -164,8 +199,11 @@ mkdirSync(dirname(OUT), { recursive: true })
 writeFileSync(OUT, JSON.stringify(fc))
 const bySet = {}
 for (const f of features) bySet[f.properties.set] = (bySet[f.properties.set] ?? 0) + 1
-console.log(`3dtiled: ${features.length} footprints (open ${open.count}, cities ${cities.count}), ${features.length - circles.length} ground outlines, ${circles.length} circles -> ${OUT}`)
+console.log(`3dtiled: ${features.length} footprints (world ${world.count}, cities ${cities.count}), ${features.length - circles.length} ground outlines, ${circles.length} circles -> ${OUT}`)
 if (badFootprint.length) console.log(["footprint too wide (bounds bug upstream):", ...badFootprint].join("\n  "))
 if (circles.length) console.log(["drawn as circles:", ...circles].join("\n  "))
 if (skipped.length) console.log(["left out, no usable footprint or bounding sphere:", ...skipped].join("\n  "))
 console.log(bySet)
+const byKind = {}
+for (const f of features) { const k = f.properties.kind; byKind[k] ??= { small: 0, large: 0 }; byKind[k][f.properties.size]++ }
+console.log(byKind, "cities:", features.filter((f) => f.properties.cities).length)
