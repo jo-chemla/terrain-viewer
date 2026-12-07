@@ -18,11 +18,11 @@
 // data: vendor-meshes (vendor and contractor demos, 320 on 2026-12-07),
 // restricted-meshes (published with a viewing-only or internal-use licence,
 // 54) and aerometrex (12). Since 2026-12-07 this reads "world": every "open"
-// Since 2026-12-08 the FLAI country-wide lidar overviews are out of "world" (they
-// buried the site-scale datasets) and in "world-all" = world + flai, which
-// this reads, so the coverage layer keeps them.
 // tileset is in it, and each footprint keeps its licence, which the popup
-// shows. The sets the server knows are listed by its error message for a
+// shows. Since 2026-12-08 it reads "world-all" = world + flai: the FLAI
+// country-wide lidar overviews left "world" (they buried the site-scale
+// datasets), and the coverage layer keeps them. The sets the server knows
+// are listed by its error message for a
 // missing ?set= (/aggregate/index.json with no parameter).
 // The server answers /aggregate/index.json?set=<name> with every placed
 // dataset: name, format, source URL, provider, licence, date, country, and the
