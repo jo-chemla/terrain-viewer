@@ -98,3 +98,4 @@
 - [Kaggle OpenAI to Z top 5](kaggle-otz-top5.md) — the five winning Amazon writeups (June 2025): data, method, code and licence, what to reuse; shortlist: Amazon known-earthworks overlay, Sustainable Landscapes lidar, Chactun as a detector test set
 - [Large figure geoglyphs page](large-geoglyphs-page.md) — 20 figures (Nazca, hill figures, US effigy mounds, Marree Man): 3 show in terrain (US mounds in 3DEP 1 m), 17 imagery only; OSM via QLever for positions; googlesat over Nazca
 - [Amazon lidar access](amazon-lidar-access.md) — Brazil lidar/DTMs are Earthdata-login only; Walker 2023 sites source and limits
+- [Idea: 360 imagery overlay](idea-360-imagery-overlay.md) — Mapillary, Panoramax, later Street View as an overlay; not scheduled
