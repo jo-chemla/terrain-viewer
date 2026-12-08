@@ -28,7 +28,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select"
 import type { MapRef } from "react-map-gl/maplibre"
-import { Play, Pause, Check, Video, Download, Trash2, MapPin, MapPinOff, Fullscreen } from "lucide-react"
+import { Play, Pause, Check, Video, Download, Trash2, MapPin, MapPinOff, Fullscreen, ScanLine, Move3d } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Section, GroupHeading, MobileSlider } from "./controls-components"
@@ -1585,9 +1585,21 @@ function VideoCard({ meta, placed, onDownload, onTogglePlace, onFit, onRemove }:
       <div className="flex items-center gap-1 min-w-0">
         <div className="flex-1 min-w-0">
           <p className="text-xs truncate" title={meta.name}>{meta.name}</p>
-          <p className="text-[11px] text-muted-foreground truncate">
-            {new Date(meta.createdAt).toLocaleString()} · {meta.durationSec.toFixed(1)} s · {formatBytes(meta.sizeBytes)}
-          </p>
+          <div className="flex items-center gap-1 min-w-0 text-[11px] text-muted-foreground">
+            {/* The kind: a top-down still render (corners kept: it can be
+                placed on the map) or one whose camera moves or tilts. */}
+            <Tip content={meta.corners
+              ? "Top-down: a still, north-up render, which can be placed on the map"
+              : "Camera move: the camera moves or is tilted, so it can't be placed on the map"}>
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 leading-4">
+                {meta.corners ? <ScanLine className="h-3 w-3" /> : <Move3d className="h-3 w-3" />}
+                {meta.corners ? "Top-down" : "Camera move"}
+              </span>
+            </Tip>
+            <span className="min-w-0 truncate">
+              {new Date(meta.createdAt).toLocaleString()} · {meta.durationSec.toFixed(1)} s · {formatBytes(meta.sizeBytes)}
+            </span>
+          </div>
         </div>
         <Tip content="Download">
           <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Download" onClick={onDownload}>
