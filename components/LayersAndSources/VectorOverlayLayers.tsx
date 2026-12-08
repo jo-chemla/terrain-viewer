@@ -11,6 +11,8 @@ import { acquireSprite, releaseSprite, routeGlyphs, spriteIdOf, spriteUrl, withS
 import { sourceCredit } from "@/lib/source-credit"
 import { joinedEntry, loadedVectorJoin, loadVectorJoin, type VectorJoinData } from "@/lib/vector-join"
 import { VectorFeaturePopup } from "./VectorFeaturePopup"
+import { loadLandmarksLib } from "./LandmarksLayers"
+import { overlayDrawsRoofs, overlayExtrusionIds, roofFieldsOf } from "@/lib/vector-roofs-3d"
 
 /**
  * Vector overlays of one view: the vector sources (the Library's building
@@ -131,18 +133,71 @@ const TileOverlay: React.FC<{ entry: VectorSourceEntry; style: VectorOverlayStyl
   // the day's values are in; the layer ids do not change.
   const join = useVectorJoin(entry)
   const layers = useMemo(() => vectorLayerSpecs(joinedEntry(entry, join), style, sourceId, defaultHeight), [entry, join, style, sourceId, defaultHeight])
+  const roofs = overlayDrawsRoofs(entry, style)
+  const walls = useMemo(() => (roofs ? overlayExtrusionIds(layers) : []), [roofs, layers])
   if (!source) return null
   // Keyed on the address: react-map-gl does not move a mounted source to
   // another URL, and a <Layer>'s source is fixed when it is created. The
   // layer ids carry their type (-fill, -line, -3d), so flat to 3D mounts
   // new layers instead of retyping one.
   return (
-    <Source key={url} id={sourceId} {...(source as SourceSpecification & { type: "vector" })}>
-      {layers.map((l) => (
-        <SpecLayer key={l.id} beforeId={LAYER_SLOTS.VECTOR_OVERLAYS} {...l} source={sourceId} />
-      ))}
-    </Source>
+    <>
+      <Source key={url} id={sourceId} {...(source as SourceSpecification & { type: "vector" })}>
+        {layers.map((l) => (
+          <SpecLayer key={l.id} beforeId={LAYER_SLOTS.VECTOR_OVERLAYS} {...l} source={sourceId} />
+        ))}
+      </Source>
+      {/* Keyed on the walls' specs: the roofs wrap the walls' height paint,
+          which react-map-gl overwrites when it updates a wall, so they are
+          rebuilt with them. */}
+      {walls.length > 0 && <OverlayRoofs key={`${url}|${JSON.stringify(layers.filter((l) => walls.includes(l.id)))}`} entry={entry} sourceId={sourceId} walls={walls} />}
+    </>
   )
+}
+
+/**
+ * Roof shapes on an overlay's 3D buildings in Color by roof shape
+ * (lib/vector-roofs-3d.ts): maplibre-landmarks' RoofsLayer, the Landmarks'
+ * roofs, on the overlay's own source and walls. The library is fetched on
+ * first use (LandmarksLayers' loadLandmarksLib). Added once the walls are on
+ * the map, again after a style change dropped it; removing it gives the
+ * walls their own height paint back.
+ */
+const OverlayRoofs: React.FC<{ entry: VectorSourceEntry; sourceId: string; walls: string[] }> = ({ entry, sourceId, walls }) => {
+  const { current: mapRef } = useMap()
+  const [lib, setLib] = useState<Awaited<ReturnType<typeof loadLandmarksLib>> | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    loadLandmarksLib().then((l) => { if (!cancelled) setLib(l) }, (err) => console.warn("[vector overlay roofs] could not load the library", err))
+    return () => { cancelled = true }
+  }, [])
+  useEffect(() => {
+    const map = mapRef?.getMap()
+    if (!map || !lib) return
+    const id = `${sourceId}-roofs`
+    let cancelled = false
+    const ensure = () => {
+      if (cancelled || !map.style || map.getLayer(id) || !map.getSource(sourceId) || !walls.every((w) => map.getLayer(w))) return
+      try {
+        map.addLayer(new lib.RoofsLayer({
+          id, source: sourceId, extrusionLayer: walls, fields: roofFieldsOf(entry),
+          // The walls keep the overlay's colors (by roof shape), not the facades'.
+          wallColors: false, farCutoff: false,
+          onError: (err) => console.warn("[vector overlay roofs]", err),
+        }), map.getLayer(LAYER_SLOTS.VECTOR_OVERLAYS) ? LAYER_SLOTS.VECTOR_OVERLAYS : undefined)
+      } catch (err) { console.warn("[vector overlay roofs]", err) }
+    }
+    ensure()
+    map.on("styledata", ensure)
+    map.on("sourcedata", ensure)
+    return () => {
+      cancelled = true
+      map.off("styledata", ensure)
+      map.off("sourcedata", ensure)
+      try { if (map.style && map.getLayer(id)) map.removeLayer(id) } catch { /* the map is being torn down */ }
+    }
+  }, [mapRef, lib, entry, sourceId, walls])
+  return null
 }
 
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] }

@@ -1,5 +1,5 @@
 import { setHoverCursor, releaseHoverCursor } from "@/lib/map-cursor"
-import { memo, useEffect, useMemo, useState, type RefObject } from "react"
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { AllmapsOverlayLayer } from "./AllmapsOverlayLayer"
 import { Layer, Source, type MapRef, type LayerProps } from "react-map-gl/maplibre"
 
@@ -10,8 +10,10 @@ type CirclePaint = PaintOf<"circle">
 type BuiltPaint = Record<string, unknown>
 import * as maplibregl from "maplibre-gl"
 import type { MapMouseEvent } from "maplibre-gl"
-import { useAtom } from "jotai"
-import { highResTerrainAtom, georefImageAtom } from "@/lib/settings-atoms"
+import { useAtom, useAtomValue } from "jotai"
+import { highResTerrainAtom, georefImageAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom } from "@/lib/settings-atoms"
+import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
+import { anyClickToolActive } from "@/lib/map-click-tools"
 import { fitGeoref, gcpsFromParam, isBendingType, type GeorefType } from "@/lib/georef"
 import { warpGeorefImage, type WarpedImage } from "@/lib/georef-warp"
 
@@ -847,6 +849,13 @@ TellsMarkersLayer.displayName = "TellsMarkersLayer"
 // no-op-ing. A "hidden" style still passes this guard (the layer stays mounted)
 // but layout.visibility:"none" makes queryRenderedFeatures return nothing anyway.
 export const TellsInspectPopup = memo(({ mapRef, active }: { mapRef: RefObject<MapRef | null>; active: boolean }) => {
+  // Stands aside while a map click tool is on (lib/map-click-tools.ts).
+  const pickerActive = useAtomValue(elevationPickerActiveAtom)
+  const sunActive = useAtomValue(sunShadowActiveAtom)
+  const georefActive = useAtomValue(georefActiveAtom)
+  const drawMode = useAtomValue(activeDrawModeAtom)
+  const toolActiveRef = useRef(false)
+  toolActiveRef.current = anyClickToolActive({ elevationPicker: pickerActive, sunShadow: sunActive, georef: georefActive }, drawMode)
   useEffect(() => {
     const map = mapRef.current?.getMap()
     if (!map || !active) return
@@ -857,6 +866,7 @@ export const TellsInspectPopup = memo(({ mapRef, active }: { mapRef: RefObject<M
     const popup = new maplibregl.Popup({ closeButton: true, closeOnClick: false, maxWidth: "220px" })
 
     const handleClick = (e: MapMouseEvent) => {
+      if (toolActiveRef.current) return
       if (!map.getLayer("tells-markers")) return
       const [feature] = map.queryRenderedFeatures(e.point, { layers: ["tells-markers"] })
       if (!feature) { popup.remove(); return }

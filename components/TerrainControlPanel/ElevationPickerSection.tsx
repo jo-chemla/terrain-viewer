@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input"
 import { customTerrainSourcesAtom, elevationPickerPointsAtom, elevationPickerActiveAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom, profileDockedAtom, profileChartAtom, profileHoverIndexAtom, profileColorBySlopeAtom, profileSlopeSchemeAtom } from "@/lib/settings-atoms"
 import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
 import { activeDrawModeAtom } from "./TerraDrawSystem"
+import { drawClaimsClicks } from "@/lib/map-click-tools"
 import { getClientExportSource, type ClientExportSource } from "@/lib/client-export"
 import { queryTerrainElevationAtPoint, sampleClientElevationAtPoint, sampleClientElevationPath, viewTileZoom, type ProfilePoint } from "@/lib/elevation-query"
 import { buildLrmProtocolUrl, lrmFetchTileBlob } from "@/lib/lrm-protocol"
@@ -120,7 +121,9 @@ export const ElevationPickerSection: React.FC<{
   // user switches back to Select without the store itself changing (e.g.
   // right after drawing something), permanently disabling this toggle.
   const activeDrawMode = useAtomValue(activeDrawModeAtom)
-  const drawModeActive = activeDrawMode !== "select"
+  // Select (editing drawings) or a drawing mode picked: this tool goes off
+  // (lib/map-click-tools.ts; the drawing tools wait in "static" while it is on).
+  const drawModeActive = drawClaimsClicks(activeDrawMode)
   // Profile / line-of-sight sub-tool: samples the DEM along the line between the
   // two picked points and charts it, flagging terrain that blocks the direct
   // sight line (with an optional equal mast/pole height at each end).
@@ -198,8 +201,13 @@ export const ElevationPickerSection: React.FC<{
   // ours — turn the picker off the moment an actual drawing mode (not just the
   // idle "select" mode) is armed, and keep it off until drawing mode returns to
   // select, mirroring TerraDrawControls' own mode tracking (TerraDrawSystem.tsx).
+  // On the switch to Select or a drawing mode only, not on mount: a tool
+  // turned on as the section mounts (the walkthrough) sees "select" for the
+  // one render before the drawing tools go static.
+  const drawWasActiveRef = useRef(drawModeActive)
   useEffect(() => {
-    if (drawModeActive) setIsActive(false)
+    if (drawModeActive && !drawWasActiveRef.current) setIsActive(false)
+    drawWasActiveRef.current = drawModeActive
   }, [drawModeActive, setIsActive])
 
   // Click handling is registered once per toggle-on, so the handler needs live
@@ -699,19 +707,12 @@ export const ElevationPickerSection: React.FC<{
           id="elevation-picker-toggle"
           checked={isActive}
           onCheckedChange={handleToggle}
-          disabled={drawModeActive}
           className="cursor-pointer"
         />
         <Label htmlFor="elevation-picker-toggle" className="text-sm font-medium">
           Pick elevation on click
         </Label>
       </div>
-
-      {drawModeActive && (
-        <p className="text-xs text-muted-foreground">
-          Unavailable while a drawing tool is active — switch Tools: Drawing back to Select first.
-        </p>
-      )}
 
       {isActive && (
         <div className="space-y-2">

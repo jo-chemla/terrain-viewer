@@ -32,6 +32,7 @@ import { georefImageAtom, georefActiveAtom, georefEditingIdAtom, customBasemapSo
 import { registerLocalFileAtom, makeLocalFileUrl } from "@/lib/local-file-store"
 import { pushToast } from "@/components/ui/toast"
 import { activeDrawModeAtom } from "./TerraDrawSystem"
+import { drawClaimsClicks } from "@/lib/map-click-tools"
 import { GEOREF_TYPES, fitGeoref, fitBounds, gcpsFromParam, gcpsToParam, minPointsFor, worldFile, type GeorefGcp, type GeorefType } from "@/lib/georef"
 import { track } from "@/lib/analytics"
 import { Tip } from "@/components/ui/tooltip"
@@ -88,7 +89,9 @@ export const GeorefSection: React.FC<{
   const [image, setImage] = useAtom(georefImageAtom)
   const [isActive, setIsActive] = useAtom(georefActiveAtom)
   const activeDrawMode = useAtomValue(activeDrawModeAtom)
-  const drawModeActive = activeDrawMode !== "select"
+  // Select (editing drawings) or a drawing mode picked: this tool goes off
+  // (lib/map-click-tools.ts; the drawing tools wait in "static" while it is on).
+  const drawModeActive = drawClaimsClicks(activeDrawMode)
   const [urlInput, setUrlInput] = useState("")
   const [urlDialogOpen, setUrlDialogOpen] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -115,7 +118,12 @@ export const GeorefSection: React.FC<{
   const fit = useMemo(() => (image ? fitGeoref(gcps, type, image.width, image.height) : null), [gcps, type, image])
   const needed = minPointsFor(type)
 
-  useEffect(() => { if (drawModeActive) setIsActive(false) }, [drawModeActive, setIsActive])
+  // On the switch to Select or a drawing mode only, not on mount.
+  const drawWasActiveRef = useRef(drawModeActive)
+  useEffect(() => {
+    if (drawModeActive && !drawWasActiveRef.current) setIsActive(false)
+    drawWasActiveRef.current = drawModeActive
+  }, [drawModeActive, setIsActive])
 
   // URL <-> lists. The lists are the source of truth while editing; complete
   // pairs are written to georefGcps. A param that differs from what was
@@ -350,10 +358,9 @@ export const GeorefSection: React.FC<{
           </div>
 
           <div className="flex items-center gap-2">
-            <Switch id="georef-toggle" checked={isActive} onCheckedChange={setIsActive} disabled={drawModeActive} className="cursor-pointer" />
+            <Switch id="georef-toggle" checked={isActive} onCheckedChange={setIsActive} className="cursor-pointer" />
             <Label htmlFor="georef-toggle" className="text-sm font-medium">Place control points</Label>
           </div>
-          {drawModeActive && <p className="text-xs text-muted-foreground">Unavailable while a drawing tool is active.</p>}
 
           <div className="flex items-center gap-2">
             <Switch id="georef-window" checked={windowOpen} onCheckedChange={setWindowOpen} className="cursor-pointer" />
