@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
 import { catalogFootprintsAtom } from "@/lib/timeline-catalogs"
 import { CATALOG_FOOTPRINTS_FILL_ID } from "./CatalogFootprintsLayer"
 import { eliThumbsAt } from "@/lib/eli-thumb"
-import { footprintDots } from "@/lib/coverage-dots"
+import { dotMinPx, footprintDots } from "@/lib/coverage-dots"
 
 const SOURCE_ID = "coverage-overlays"
 /** Coordinates at any depth (a ring, a polygon, a multipolygon). */
@@ -227,7 +227,14 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     features: geoIds.flatMap((id) => shownCollections[id]?.features ?? []),
   }), [geoIds, shownCollections])
 
-  const dots = useMemo(() => footprintDots(data), [data])
+  // A part turns into a dot under max(4 px, two outline widths), the width as
+  // the outline layer draws it. The zoom filter can't read a paint value, so
+  // dotMaxZoom is computed here, again when the width changes.
+  const strokeFactor = outlineOnly ? 2 * widthScale : widthScale
+  const dots = useMemo(() => footprintDots(data, (p) => {
+    const w = Number(p?.lineWidth)
+    return dotMinPx(strokeFactor * (Number.isFinite(w) ? w : 1.5))
+  }), [data, strokeFactor])
 
   // The whole footprint behind a rendered (tile-cut) feature, for the overlap.
   const geometryByKey = useMemo(() => {
@@ -446,13 +453,15 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
         </Source>
       )}
       {geoIds.length > 0 && (
-        // A dot while the part spans under DOT_MIN_PX: geojson-vt leaves no
+        // A dot while the part spans under dotMinPx: geojson-vt leaves no
         // fill or outline for a sub-pixel ring. Its own source, so the
         // overlap stats keep reading the polygons.
         <Source id={DOT_SOURCE_ID} type="geojson" data={dots}>
           <Layer id={DOT_ID} type="circle" filter={["<", ["zoom"], ["get", "dotMaxZoom"]]} paint={{
             "circle-color": ["get", "color"],
-            "circle-radius": Math.max(1.5, widthScale * 1.5),
+            // The radius is the footprint's outline width (as the line layer
+            // draws it), at least 1 px.
+            "circle-radius": ["max", 1, ["*", strokeFactor, ["coalesce", ["get", "lineWidth"], 1.5]]],
             "circle-opacity": ["coalesce", ["get", "lineOpacity"], 0.9],
           }} />
         </Source>

@@ -19,11 +19,12 @@
 // restricted-meshes (published with a viewing-only or internal-use licence,
 // 54) and aerometrex (12). Since 2026-12-07 this reads "world": every "open"
 // tileset is in it, and each footprint keeps its licence, which the popup
-// shows. Since 2026-12-08 it reads "world-all" = world + flai: the FLAI
-// country-wide lidar overviews left "world" (they buried the site-scale
-// datasets), and the coverage layer keeps them. The sets the server knows
-// are listed by its error message for a
-// missing ?set= (/aggregate/index.json with no parameter).
+// shows. The FLAI country-wide lidar overviews left "world" on 2026-12-08
+// (they buried the site-scale datasets). This read "world-all" = world + flai
+// for a day; it is back to "world", since the app already has FLAI's own
+// coverage (the "FLAI open LiDAR" leaf, coverage/flai-open-lidar.geojson).
+// The sets the server knows are listed by its error message for a missing
+// ?set= (/aggregate/index.json with no parameter).
 // The server answers /aggregate/index.json?set=<name> with every placed
 // dataset: name, format, source URL, provider, licence, date, country, and the
 // centre (lon, lat) and radius of its bounding sphere. That index is what the
@@ -80,7 +81,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
 const OUT = resolve(args.find((a) => !a.startsWith("--")) ?? resolve(HERE, "../../public/coverage/3dtiled.geojson"))
 const SERVER = (args.find((a) => a.startsWith("--server="))?.slice(9) ?? "https://3dtiled.iconem.com").replace(/\/$/, "")
-const SETS = ["world-all", "cities"]
+const SETS = ["world", "cities"]
 const LARGE_KM = 50
 const MAX_RADIUS_M = 1_500_000
 const MAX_FOOTPRINT_DEG = 30
@@ -134,7 +135,7 @@ async function footprints(sets) {
 async function liveFootprints() {
   const out = new Map()
   try {
-    const res = await fetch(`${SERVER}/aggregate/footprints.geojson?set=world-all`, { headers: { "user-agent": "terrain-viewer coverage build" } })
+    const res = await fetch(`${SERVER}/aggregate/footprints.geojson?set=world`, { headers: { "user-agent": "terrain-viewer coverage build" } })
     if (!res.ok) return out
     for (const f of (await res.json()).features ?? []) {
       const g = f.geometry
@@ -228,7 +229,7 @@ features.sort((a, b) => b.properties.radiusM - a.properties.radiusM)
 
 const fc = {
   type: "FeatureCollection",
-  source: `${SERVER}/aggregate/index.json?set=world-all (+ set=cities)`,
+  source: `${SERVER}/aggregate/index.json?set=world (+ set=cities)`,
   builtAt: new Date().toISOString(),
   features,
 }
@@ -236,7 +237,7 @@ mkdirSync(dirname(OUT), { recursive: true })
 writeFileSync(OUT, JSON.stringify(fc))
 const bySet = {}
 for (const f of features) bySet[f.properties.set] = (bySet[f.properties.set] ?? 0) + 1
-console.log(`3dtiled: ${features.length} footprints (world-all ${world.count}, cities ${cities.count}), ${features.length - circles.length} ground outlines, ${circles.length} circles -> ${OUT}`)
+console.log(`3dtiled: ${features.length} footprints (world ${world.count}, cities ${cities.count}), ${features.length - circles.length} ground outlines, ${circles.length} circles -> ${OUT}`)
 if (badFootprint.length) console.log(["footprint too wide (bounds bug upstream):", ...badFootprint].join("\n  "))
 if (circles.length) console.log(["drawn as circles:", ...circles].join("\n  "))
 if (skipped.length) console.log(["left out, no usable footprint or bounding sphere:", ...skipped].join("\n  "))
