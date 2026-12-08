@@ -51,7 +51,7 @@ import { terrainShortLabel } from "@/lib/terrain-sources"
 import { HistoricalTimelinePanel, SOURCE_CONFIG } from "./TerrainControlPanel/historical-timeline-panel"
 import { isHistoricalSourceActive, resolveActiveHistoricalSource, TIMELINE_SOURCE_IDS, timelineSourceOn } from "@/lib/historical-sources"
 import { isEliBasemapId } from "@/lib/eli-timeline"
-import { isCatalogBasemapId, resolveCatalogSourceId } from "@/lib/timeline-catalogs"
+import { isCatalogBasemapId, oldMapTimelineOn, resolveCatalogSourceId } from "@/lib/timeline-catalogs"
 import { useEsriLiveCaptureDate } from "@/lib/wayback"
 import { LIGHT_TILE_THROTTLE_MS, useDebouncedValue, useThrottledValue } from "./TerrainControlPanel/use-debounced-state"
 import customSourcesData from "@/lib/custom-sources.json"
@@ -3403,8 +3403,13 @@ export function TerrainViewer() {
   // plain basemap, nothing was left on screen to bring it back, and only a
   // Bing capture date could (Jonathan, 2026-10-21). A view not on a
   // historical source shows no handle; a tick click puts it on one.
+  // An old-maps catalog on (Sources Coverage's Basemaps · Historical, any
+  // group or subgroup of old maps: Allmaps, Rumsey, Map Warper, CORONA...)
+  // shows it too, whatever the views and the Raster Basemap mode: its maps
+  // are only dated on the timeline (lib/timeline-catalogs.ts oldMapTimelineOn).
   const historicalTimelineActive = isHistoricalMode
     || (isHistoricalSourceActive(state) && state.showRasterBasemap)
+    || oldMapTimelineOn(state.timelineCatalogs)
   const historicalTimelineVisible = historicalTimelineActive && !state.historicalTimelineCollapsed
 
   // Linked terrain/basemap pairs (e.g. a fresco's DTM + its own albedo photo

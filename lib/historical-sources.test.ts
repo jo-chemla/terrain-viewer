@@ -26,3 +26,16 @@ test("unsynced views read their own list, unset meaning the defaults", () => {
   // C has no list of its own: every source, Wayback included.
   assert.equal(timelineSourceOn(state, "wayback", ["A", "C"], true), true)
 })
+
+test("an old-maps catalog on shows the timeline; other catalogs and footprint rows do not", async () => {
+  const { oldMapTimelineOn, OLD_MAP_DATED_COUNTERPART } = await import("./timeline-catalogs")
+  assert.equal(oldMapTimelineOn(["cat-rumsey"]), true)
+  assert.equal(oldMapTimelineOn(["cat-oam", "cat-corona"]), true)
+  assert.equal(oldMapTimelineOn(["cat-oam"]), false)
+  // Old Maps Online is listed but cannot be queried from a browser.
+  assert.equal(oldMapTimelineOn(["cat-oldmapsonline"]), false)
+  assert.equal(oldMapTimelineOn(["allmapsAll"]), false)
+  assert.equal(oldMapTimelineOn(undefined), false)
+  // The footprint rows bring their dated catalogs, which do show it.
+  assert.equal(oldMapTimelineOn(Object.values(OLD_MAP_DATED_COUNTERPART)), true)
+})
