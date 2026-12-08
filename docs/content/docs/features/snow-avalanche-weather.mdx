@@ -1,6 +1,6 @@
 ---
 title: Snow, Avalanche and Weather
-description: "The day's avalanche danger of every European warning region (the BERA of the French massifs included) as a vector overlay, and snow depth, snow cover, radar, cloud and ski touring rasters in the Library: what is open without a key, what needs one, and what was left out."
+description: "The day's avalanche danger of every European warning region (the BERA of the French massifs included) as a vector overlay, and snow depth, snow cover, radar, cloud, temperature, wind and ski touring rasters in the Library: what is open without a key, what needs one, and what was left out."
 ---
 
 <OpenInApp href="/?appMode=terrain&zoom=7&lat=45.92&lng=6.87&vectorOverlayIds=eaws-avalanche-danger">Today's avalanche danger over the Alps</OpenInApp>
@@ -67,10 +67,34 @@ The day is the browser's. A view left open overnight keeps the day it loaded: re
 | BAFU wildlife quiet zones | Where winter sports are forbidden or kept to routes | Switzerland | With the map editions | BAFU OGD |
 | BAFU SilvaProtect avalanches | Modelled release areas and runouts (a model, not a hazard map) | Switzerland | Fixed | BAFU OGD |
 | NVE steepness and runout | Slopes steep enough to release (from about 27 degrees, in classes) and the zones a slide can reach (short, medium, long) | Norway, Svalbard, to zoom 16 | Fixed (2024) | NVE, NLOD |
+| Air temperature, ECCC GDPS | 2 m temperature, the global model's forecast for the current hour; opaque | World, 15 km | Hourly steps, four runs a day | ECCC, free with attribution |
+| Precipitation rate, ECCC GDPS | Rain and snow rate forecast for the current hour, transparent where dry; covers the oceans and the countries without radar | World, 15 km | Hourly steps | ECCC |
+| Cloud cover, ECCC GDPS | Total cloud cover forecast, grays, transparent under a clear sky | World, 15 km | Hourly steps | ECCC |
+| Wind speed, ECCC GDPS | 10 m wind speed (WEonG products, experimental at ECCC); opaque | World, 15 km | Hourly steps | ECCC |
+| Wind arrows, ECCC GDPS | 10 m wind as arrows colored by speed, transparent between them | World, 25 km | Hourly steps | ECCC |
+| Infrared clouds, GOES-East / GOES-West / Himawari | Band 13 infrared, day and night: cold cloud tops in color; opaque | Americas and Atlantic / eastern Pacific / Asia and Oceania, 2 km, zoom 6 | 10 min, 20 to 40 min behind | NASA GIBS (NOAA, JMA), open |
+| GeoColor clouds, GOES-East / GOES-West | True color by day, infrared over city lights by night (the American Meteosat GeoColour) | Americas, eastern Pacific, 1 km, zoom 7 | 10 min | NASA GIBS (NOAA, CIRA), open |
+| Sea-level pressure isobars, ECMWF | Isobars every 5 hPa, labelled, with coastlines: the weather chart's highs and lows. Slow (2 to 3 s a tile) | World | The latest run | ECMWF, CC BY 4.0 |
 
 **Rain radar now (RainViewer).** RainViewer gathers the national weather radars into one mosaic and lists its frames (the last two hours, ten minutes apart) in a file renewed every 10 minutes; each frame has its own tile address. The entry's address, `rainviewer://{z}/{x}/{y}`, is the app's: it reads that list when the overlay's tiles are asked for, keeps it five minutes, and draws the latest frame. Tiles already on screen keep their frame: switch the overlay off and on to renew them (neighbouring tiles can be a frame apart after a pan). RainViewer serves zoom 7 at most, and the map enlarges those tiles beyond. One color scheme is left on its free service (Universal Blue). Free for personal, educational and non-commercial use, with credit to RainViewer; no key. Not in the QGIS plugin, which cannot follow the frame list. Frame by frame (a slider over the two hours) is not done yet.
 
 **Snow depth as tiles: what exists.** Checked 2026-12-04. Keyless and served as tiles or WMS: Canada's GeoMet (a worldwide model at 15 km, Canada and the northern US at 2.5 km, forecast and analysis), NOAA's SNODAS (US, 1 km, daily) and NASA's SMAP snow mass (world, 9 km, a few days behind), all in the table above. **Nothing at slope scale over the Alps or the Pyrenees**: no European service publishes snow depth as open tiles. SLF's and Météo-France's snow depth maps are shown on their own sites only; GeoSphere Austria's SNOWGRID and Norway's seNorge are data APIs (values at points or grid extracts, no tiles); Copernicus (ERA5-Land snow depth, the Sentinel-based snow products) and C-SNOW are files behind an account or for download; DWD, swisstopo, FMI, EUMETSAT and ECMWF's public WMS have no snow depth layer. Over Europe the GDPS layer (15 km) and SMAP (9 km) are the open answer, and the MODIS snow extent says where snow lies.
+
+**Worldwide weather: what was checked.** Checked 2026-12-08, every row live (a tile fetched with an `Origin` header, the CORS answer read):
+
+| Service | Layers looked at | Verdict |
+| --- | --- | --- |
+| Canada's MSC GeoMet (`geo.weather.gc.ca`) | GDPS 2 m temperature, precipitation rate, total cloud cover, WEonG wind speed, GEML 10 m wind arrows | **Added** (five rows above): keyless, `Access-Control-Allow-Origin: *`, time left to the current step, 1 to 7 s a tile, free with attribution |
+| NASA GIBS (`gibs.earthdata.nasa.gov`) | GOES-East, GOES-West and Himawari band 13 infrared; GOES-East and GOES-West GeoColor | **Added** (two rows above): keyless, CORS-open, the `default` time is the latest 10-minute image |
+| NASA GIBS | VIIRS and MODIS daily true color, MODIS cloud top temperature, AIRS daily air temperature | Left out: their `default` is today, still being filled (black or empty swaths); a raster Library entry cannot name yesterday. Add one for a date with **Add Basemap, WMTS**. IMERG is already in |
+| ECMWF open charts WMS (`eccharts.ecmwf.int`, `token=public`) | Sea-level pressure, 850 hPa temperature and wind, 500 hPa geopotential (the public token opens no surface field) | **Added**: the isobars only. CORS-open through a redirect, CC BY 4.0; slow. The upper-air fields are for forecasters |
+| RainViewer | Radar mosaic | Already in (above) |
+| NOAA nowCOAST (`nowcoast.noaa.gov`) | Radar reflectivity mosaics, tropical cyclones | CORS-open, keyless, but the radar is the US and its territories only; RainViewer covers them. Not added |
+| EUMETSAT EUMETView, DWD | Meteosat, radar, ICON | Already in (Europe, Africa, Germany) |
+| OpenWeatherMap | Precipitation, clouds, wind, temperature tiles | Needs a key (see below) |
+| Open-Meteo | Forecasts | No tiles: a JSON API at points (see below) |
+| Windy, Zoom Earth | Everything | No open tile service: Windy's layers come through its keyed Map Forecast API (paid for commercial use), Zoom Earth publishes no API. Not tested further |
+| Copernicus (CAMS, ERA5) | Air quality, reanalysis | Behind an account (ADS, CDS) or as files. ECMWF's WMS lists CAMS composition layers (PM10, aerosol optical depth); not tried here |
 
 **Avalanche terrain elsewhere.** The app's own **Slope** mode colors any terrain source by angle, everywhere (set its classes at 30, 35, 40, 45 degrees). France's ready-made slope map, IGN's *Carte des pentes* of the mountain areas, is in the Library under Pre-rendered relief.
 
