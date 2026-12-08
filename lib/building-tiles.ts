@@ -49,9 +49,11 @@ const holdsPolygons = (e: VectorSourceEntry) => e.type !== "style" && e.type !==
  *  dataset of mostly points or of other features that happens to carry a
  *  height (Heritage Watch's OpenStreetMap exports, destroyed and disappeared
  *  features) is not offered; a source of your own only needs polygons and a
- *  height field. */
+ *  height field. An entry with a filter is left out: the shadow decoder
+ *  reads every feature of a tile (the OSM-only view of Overture's archive
+ *  would cast the Google and Microsoft footprints' shadows too). */
 export function isBuildingSource(entry: VectorSourceEntry | undefined): entry is VectorSourceEntry {
-  return !!entry && !!entry.heightField && holdsPolygons(entry) && (sourceSection(entry) === "custom" || entry.libraryGroup === "buildings")
+  return !!entry && !!entry.heightField && holdsPolygons(entry) && !entry.filter && (sourceSection(entry) === "custom" || entry.libraryGroup === "buildings")
 }
 
 /** What the shadows read for a source id, else the default (an id that is

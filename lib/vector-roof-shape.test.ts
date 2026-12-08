@@ -22,6 +22,7 @@ import type { VectorSourceEntry } from "./source-schema"
 const fromRoot = createRequire(join(process.cwd(), "package.json"))
 const spec = createRequire(fromRoot.resolve("maplibre-gl/package.json"))("@maplibre/maplibre-gl-style-spec") as {
   validateStyleMin: (style: unknown) => { message: string }[]
+  featureFilter: (f: unknown, key: string) => { filter: (g: { zoom: number }, f: { type: number; properties: Record<string, unknown>; geometry: unknown[] }) => boolean }
   expression: { createExpression: (e: unknown, rootKey: string) => { result: string; value: { evaluate: (g: { zoom: number }, f: { properties: Record<string, unknown>; type?: string }) => unknown } } }
 }
 
@@ -100,4 +101,35 @@ test("line width: 0.5 to 5 px, the default draws as before, the stops scale", ()
   const outline = vectorLayerSpecs(overture, vectorStyleOf(overture, { lineWidth: 3.6 }), "p").find((l) => l.id.endsWith("-line"))!
   assert.deepEqual(outline.paint["line-width"], ["interpolate", ["linear"], ["zoom"], 12, 1.2, 16, 3.6])
   assert.ok(drawsLines(overture))
+})
+
+test("OSM buildings with roof shapes: Overture's archive, only the OSM features, roof shape, height and levels mapped", () => {
+  const roofs = findVectorSource("osm-buildings-overture")!
+  assert.equal(roofs.url, overture.url)
+  assert.equal(roofs.roofShapeField, "roof_shape")
+  assert.equal(roofs.heightField, "height")
+  assert.equal(roofs.floorsField, "num_floors")
+  assert.equal(roofs.licenseName, "ODbL 1.0")
+  assert.match(roofs.attribution ?? "", /© OpenStreetMap contributors/)
+  assert.equal(vectorStyleOf(roofs, undefined, { colorBy: "roof" }).colorBy, "roof")
+  // Every layer, flat and 3D (the building parts too), carries the filter.
+  for (const mode of ["flat", "3d"] as const) {
+    const layers = vectorLayerSpecs(roofs, { ...vectorStyleOf(roofs, undefined, { colorBy: "roof" }), mode }, "p")
+    assert.ok(layers.some((l) => l["source-layer"] === "building_part") || mode === "flat")
+    for (const l of layers) assert.match(JSON.stringify(l.filter), /@geometry_source/, `${mode} ${l.id}`)
+    assert.deepEqual(spec.validateStyleMin({ version: 8, sources: { s: vectorSourceSpec(roofs, "https://example.com/a.pmtiles") }, layers: layers.map((l) => ({ ...l, source: "s" })) }).map((e) => e.message), [])
+  }
+  // On the recorded tile: the filter keeps the OSM footprints, all those
+  // with a roof shape among them, and drops the others.
+  const keep = spec.featureFilter(roofs.filter, "layers[0].filter")
+  const layer = new VectorTile(new Pbf(readFileSync("lib/fixtures/building-tiles/overture-buildings-14-8681-5725.mvt"))).layers.building
+  let kept = 0, dropped = 0, keptRoofs = 0
+  for (let i = 0; i < layer.length; i++) {
+    const properties = layer.feature(i).properties as Record<string, unknown>
+    const on = keep.filter({ zoom: 15 }, { type: 3, properties, geometry: [] })
+    assert.equal(on, properties["@geometry_source"] === "OpenStreetMap")
+    if (on) { kept++; if (properties.roof_shape) keptRoofs++ } else dropped++
+  }
+  assert.ok(kept > 0, "OSM footprints kept")
+  assert.equal(keptRoofs, 44, "every roof shape of the tile is OSM's")
 })

@@ -106,6 +106,7 @@ test("the sources with a height can cast shadows, the default is OpenFreeMap", (
 test("only building polygons with heights are listed: Heritage Watch's OSM exports and points-only sources are left out", () => {
   const listed = VECTOR_LIBRARY.filter(isBuildingSource).map((s) => s.id)
   assert.deepEqual(listed, ["overture-buildings", "osm-buildings-openfreemap"])
+  assert.ok(!isBuildingSource(findVectorSource("osm-buildings-overture")), "a filtered view of a tile: the decoder would read every feature")
   for (const id of ["hwai-heritage-osm", "hwai-heritage-osm-condition"]) assert.equal(buildingSourceEntry(id).id, osm.id, id)
   for (const id of ["hwai-heritage-wikidata", "unesco-world-heritage", "hwai-heritage-inventories", "overture-land-use"]) assert.ok(!isBuildingSource(findVectorSource(id)), id)
   const points = { id: "vec-pts", name: "Points", kind: "vector", type: "pmtiles", url: "https://example.org/p.pmtiles", sourceLayers: ["p"], geometries: ["point"], heightField: "height", section: "custom" } as VectorSourceEntry
