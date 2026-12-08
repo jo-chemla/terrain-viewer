@@ -687,6 +687,18 @@ export function useEsriLiveCaptureDate(latitudeRaw: number, longitudeRaw: number
   return result
 }
 
+/** useEsriLiveCaptureDate's lookup, once, for a place: the raster basemap
+ *  section's "?" button runs it on a click when the date is not resolved on
+ *  its own (the timeline's Wayback pill off, or no view showing Esri), so
+ *  nothing walks Wayback on map moves. Same walk and metadata caches. */
+export async function resolveEsriLiveCaptureDate(latitudeRaw: number, longitudeRaw: number, zoomRaw: number): Promise<{ dateMs: number; label: string } | null> {
+  const { latitude, longitude, zoom } = quantizeLocation(latitudeRaw, longitudeRaw, zoomRaw)
+  const items = await getCachedLocalChanges(latitude, longitude, zoom)
+  const newest = items[0]
+  if (!newest) return null
+  return fetchWaybackCaptureMeta(latitude, longitude, zoom, newest.releaseNum, true)
+}
+
 const WAYBACK_ATTRIBUTION_FALLBACK = { srcDesc: "Esri, Maxar, Earthstar Geographics", niceDesc: "Esri, Maxar, Earthstar Geographics" }
 
 /**

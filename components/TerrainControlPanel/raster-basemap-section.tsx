@@ -5,7 +5,7 @@ import { hasEntryKey, type SourceApiKey } from "@/lib/source-schema"
 import { useMemo, useCallback, useState } from "react"
 import { useAtom, useAtomValue } from "jotai"
 import { osmBuildings3dAtom, osmBuildingsStyleAtom, OSM_BUILDINGS_STYLE_DEFAULT, type OsmBuildingsStyle } from "@/lib/settings-atoms"
-import { ChevronDown, Settings2 } from "lucide-react"
+import { ChevronDown, CircleHelp, Loader2, Settings2 } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -23,7 +23,8 @@ import { Section, CycleButtonGroup, SliderControl, SourceGridToggle, GroupHeadin
 import { BasemapByodSection } from "./basemap-byod-section"
 import { BuiltinSourceInfoButton } from "./builtin-source-info"
 import { useBingCaptureDate } from "@/lib/bing"
-import { useEsriLiveCaptureDate } from "@/lib/wayback"
+import { resolveEsriLiveCaptureDate, useEsriLiveCaptureDate } from "@/lib/wayback"
+import { Button } from "@/components/ui/button"
 import { activeViews, viewFieldName, VIEW_IDS, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
 import { Tip } from "@/components/ui/tooltip"
 
@@ -146,7 +147,26 @@ export const RasterBasemapSection: React.FC<{
   // Nor with the timeline's Wayback pill off (any view's, when unsynced).
   const timelineSyncEnabled = useAtomValue(historicalTimelineSyncAtom)
   const waybackTimelineOn = timelineSourceOn(state as Record<string, unknown>, "wayback", VIEW_IDS, !!state.basemapPerView && state.splitStyle !== "off" && !timelineSyncEnabled)
-  const { label: esriCaptureLabel } = useEsriLiveCaptureDate(state.lat, state.lng, state.zoom, isOpen && esriShown && waybackTimelineOn)
+  const esriAuto = esriShown && waybackTimelineOn
+  const { label: esriAutoLabel } = useEsriLiveCaptureDate(state.lat, state.lng, state.zoom, isOpen && esriAuto)
+  // When the date is not resolved on its own, a "?" button resolves it once,
+  // for the view's centre and zoom at the click; map moves don't refetch it.
+  const [esriManual, setEsriManual] = useState<{ label: string | null; loading: boolean }>({ label: null, loading: false })
+  const resolveEsriDate = useCallback(() => {
+    setEsriManual((m) => ({ ...m, loading: true }))
+    resolveEsriLiveCaptureDate(state.lat, state.lng, state.zoom)
+      .then((meta) => setEsriManual({ label: meta?.label ?? "unknown", loading: false }))
+      .catch(() => setEsriManual({ label: "unknown", loading: false }))
+  }, [state.lat, state.lng, state.zoom])
+  const esriCaptureLabel = esriAuto ? esriAutoLabel : esriManual.label
+  const esriDateButton = esriAuto ? null : (
+    <Tip content="Find the capture date of Esri imagery at the map centre">
+      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 cursor-pointer text-muted-foreground" aria-label="Find the capture date of Esri imagery at the map centre"
+        disabled={esriManual.loading} onClick={resolveEsriDate}>
+        {esriManual.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CircleHelp className="h-4 w-4" />}
+      </Button>
+    </Tip>
+  )
 
   const visibleBuiltinOptions = useMemo(
     () => BUILTIN_BASEMAP_OPTIONS.filter((o) => hasEntryKey(o, { hereKey, mapboxKey, maptilerKey })),
@@ -267,6 +287,7 @@ export const RasterBasemapSection: React.FC<{
                         />
                         <TooltipContent><p>Set all views to {label}</p></TooltipContent>
                       </Tooltip>
+                      {value === "esri" && esriDateButton}
                       <BuiltinSourceInfoButton id={value} name={label} />
                     </div>
                   )
@@ -293,6 +314,7 @@ export const RasterBasemapSection: React.FC<{
                           <span className="ml-1.5 text-[10px] text-muted-foreground font-normal tabular-nums">({esriCaptureLabel})</span>
                         )}
                       </Label>
+                      {value === "esri" && esriDateButton}
                       <BuiltinSourceInfoButton id={value} name={label} />
                     </div>
                   ))}
