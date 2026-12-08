@@ -11,7 +11,7 @@
 import customSources from "./custom-sources.json"
 import { sourceCredit } from "./source-credit"
 import type { VectorSourceEntry } from "./source-schema"
-import { KNOWN_MOUND_SOURCES, KNOWN_MOUND_POINT_RADIUS } from "./known-mounds"
+import { KNOWN_MOUND_SOURCES, KNOWN_MOUND_POINT_RADIUS, KNOWN_MOUND_SAMPLE } from "./known-mounds"
 
 const LISTED: VectorSourceEntry[] = ((customSources as unknown as { SAMPLE_VECTOR_SOURCES?: VectorSourceEntry[] }).SAMPLE_VECTOR_SOURCES ?? [])
   .map((s) => ({ ...s, kind: "vector" as const, section: s.section ?? ("library" as const) }))
@@ -27,6 +27,9 @@ const KNOWN_MOUNDS: VectorSourceEntry[] = KNOWN_MOUND_SOURCES.flatMap((k) => {
     ...base, id: k.id, name: k.name, shortName: k.shortName, color: k.color, filter,
     // 1.5 times the default's 6 px: sparse dots over relief, read at a glance.
     pointRadius: KNOWN_MOUND_POINT_RADIUS,
+    // Its own place to zoom to, not the base entry's (Paris for the
+    // inventories, where no mound is recorded).
+    sample: { ...KNOWN_MOUND_SAMPLE }, bounds: undefined,
     companions: base.companions?.map((c) => ({ ...c, filter })),
     categories: undefined, categoryLabel: undefined,
     keywords: `known mounds tumulus tumuli barrow tell tepe höyük kurgan cairn burial mound detector ${base.keywords ?? ""}`,
