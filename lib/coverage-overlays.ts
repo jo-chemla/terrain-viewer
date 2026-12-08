@@ -70,24 +70,26 @@ export const NATIONAL_LIDAR_LEAVES: { id: string; source: string; label: string;
 
 /** The sets of the 3DTiled world aggregate (jo-chemla/3dtiled-to-3dtiles,
  *  packages/tile-server/aggregate-sets/<set>.json), as the 3DTiled build tags
- *  each footprint (`set`), with the counts of its last run (2026-12-07) for
+ *  each footprint (`set`), with the counts of its last run (2026-12-08) for
  *  the leaf details. The same footprints as the format groups, cut the other
  *  way: these leaves are opt-in (a group or section tick leaves them off) so
  *  nothing is drawn twice. vexcel is not in the server's world index (its
- *  tiles need a key), so it has no footprints. */
+ *  tiles need a key), so it has no footprints; neither is flai since
+ *  2026-12-08 (FLAI has its own leaf, "FLAI open LiDAR"), and a
+ *  `3dtiled-set-flai` id left in a link loads nothing. The 3 built-in
+ *  RESOURCES.md demos are tagged set "world" and have no leaf here. */
 export const TILED3D_SETS: { set: string; label: string; count: number; color: string }[] = [
-  { set: "photomeshes-world", label: "City photomeshes worldwide", count: 1031, color: "#e11d48" },
+  { set: "photomeshes-world", label: "City photomeshes worldwide", count: 1421, color: "#e11d48" },
+  { set: "vendor-meshes", label: "Vendor demo meshes (not open)", count: 607, color: "#ea580c" },
   { set: "openheritage3d", label: "Open Heritage 3D", count: 441, color: "#be185d" },
-  { set: "pointclouds-world", label: "Colour point clouds worldwide", count: 401, color: "#0284c7" },
-  { set: "vendor-meshes", label: "Vendor demo meshes (not open)", count: 320, color: "#ea580c" },
+  { set: "pointclouds-world", label: "Colour point clouds worldwide", count: 417, color: "#0284c7" },
   { set: "splats-world", label: "Gaussian-splat tilesets", count: 146, color: "#7c3aed" },
-  { set: "flai", label: "FLAI national COPCs", count: 111, color: "#0d9488" },
   { set: "japan-pointclouds", label: "Japan colour point clouds", count: 109, color: "#16a34a" },
   { set: "cities", label: "Open city and national photomeshes", count: 58, color: "#f59e0b" },
-  { set: "restricted-meshes", label: "Restricted meshes (not open)", count: 54, color: "#78716c" },
-  { set: "buildings-3d", label: "Open 3D buildings (LoD1, LoD2)", count: 44, color: "#64748b" },
+  { set: "restricted-meshes", label: "Restricted meshes (not open)", count: 58, color: "#78716c" },
+  { set: "buildings-3d", label: "Open 3D buildings (LoD1, LoD2)", count: 46, color: "#64748b" },
   { set: "heritage-meshes", label: "Heritage meshes", count: 35, color: "#a16207" },
-  { set: "aerometrex", label: "Aerometrex (not open)", count: 12, color: "#0891b2" },
+  { set: "aerometrex", label: "Aerometrex (not open)", count: 11, color: "#0891b2" },
   { set: "esri-3d", label: "Esri Living Atlas meshes", count: 10, color: "#9333ea" },
   { set: "funes", label: "funes.world splats", count: 2, color: "#c026d3" },
 ]
@@ -253,15 +255,15 @@ export async function loadAllmapsCoverage(leafId: string, bounds: { getWest(): n
 
 
 /** The 3DTiled format families, as the build tags them (`kind`), with the
- *  counts of its last run (2026-12-07, world aggregate: 2 776 footprints) for
+ *  counts of its last run (2026-12-08, world aggregate: 3 364 footprints) for
  *  the leaf details. Rerun docs/scripts/build-3dtiled-coverage.mjs and copy
  *  its per-kind table here. */
 export const TILED3D_KINDS: { kind: string; label: string; color: string; note: string; counts: { small: number; large: number } }[] = [
-  { kind: "3dtiles", label: "3D Tiles", color: "#0d9488", counts: { small: 674, large: 50 }, note: "OGC 3D Tiles: photomeshes, city models (PLATEAU, CityGML), Japanese point clouds, vendor demos. Splats published as 3D Tiles are under Gaussian splats." },
-  { kind: "i3s", label: "I3S (Esri scene layers)", color: "#0284c7", counts: { small: 1216, large: 62 }, note: "Esri I3S scene layers: integrated meshes and point-cloud layers found on ArcGIS Online, streamed through the 3DTiled server." },
-  { kind: "copc", label: "COPC", color: "#65a30d", counts: { small: 10, large: 103 }, note: "Cloud Optimized Point Clouds: the FLAI national LiDAR surveys, mostly country-sized." },
+  { kind: "3dtiles", label: "3D Tiles", color: "#0d9488", counts: { small: 701, large: 45 }, note: "OGC 3D Tiles: photomeshes, city models (PLATEAU, CityGML), Japanese point clouds, vendor demos. Splats published as 3D Tiles are under Gaussian splats." },
+  { kind: "i3s", label: "I3S (Esri scene layers)", color: "#0284c7", counts: { small: 1918, large: 43 }, note: "Esri I3S scene layers: integrated meshes and point-cloud layers found on ArcGIS Online, streamed through the 3DTiled server." },
+  { kind: "copc", label: "COPC", color: "#65a30d", counts: { small: 2, large: 0 }, note: "Cloud Optimized Point Clouds. The FLAI national LiDAR surveys are not in the world aggregate: see FLAI open LiDAR under 3D and point-cloud sources." },
   { kind: "ept", label: "EPT (Entwine)", color: "#4d7c0f", counts: { small: 3, large: 12 }, note: "Entwine Point Tiles point clouds." },
-  { kind: "potree", label: "Potree", color: "#ca8a04", counts: { small: 495, large: 3 }, note: "Potree point clouds: OpenHeritage3D scans and other heritage sites." },
+  { kind: "potree", label: "Potree", color: "#ca8a04", counts: { small: 490, large: 2 }, note: "Potree point clouds: OpenHeritage3D scans and other heritage sites." },
   { kind: "splat", label: "Gaussian splats", color: "#be185d", counts: { small: 148, large: 0 }, note: "Tiled Gaussian splats: 3D Tiles with splat content (Esri's splat scenes and others) and SOG." },
 ]
 const TILED3D_CITIES_COUNT = 58
@@ -465,7 +467,7 @@ export function i3sServiceKey(url: string | undefined | null): string {
 
 /** The I3S services the 3DTiled aggregate already holds, as i3sServiceKey()s:
  *  an Esri Integrated Mesh footprint whose service is in here is drawn twice
- *  when both overlays are on (815 of 1 730 on 2026-12-08, matched exactly). */
+ *  when both overlays are on (1 220 of 1 730 on 2026-12-08 evening, matched exactly). */
 export function tiled3dServiceKeys(fc: FeatureCollection | null | undefined): Set<string> {
   const out = new Set<string>()
   for (const f of fc?.features ?? []) if (f.properties?.tileset) out.add(i3sServiceKey(f.properties.tileset))
