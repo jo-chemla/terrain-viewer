@@ -36,6 +36,8 @@ import { persistVectorLayerFeatures, readPersistedVectorLayerFeatures, deletePer
 
 import { Tip } from "@/components/ui/tooltip"
 import { styleLoaded } from "@/lib/maplibre-internals"
+import { elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom } from "@/lib/settings-atoms"
+import { exclusiveClickTools, DRAW_IDLE_MODE, type ClickToolState } from "@/lib/map-click-tools"
 import type { Feature as GeoFeature, FeatureCollection as GeoFeatureCollection, Geometry, LineString, Point, Polygon } from "geojson"
 
 
@@ -602,6 +604,35 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
     const drawRef = useRef<TerraDraw | null>(null)
     const backspaceCleanupRef = useRef<(() => void) | null>(null)
 
+    // The map click tools are exclusive (lib/map-click-tools.ts): the one
+    // switched on last switches the others off, and while one is on the
+    // drawing tools wait in Terra Draw's pointer-ignoring "static" mode, so
+    // a click on a drawing does not also select or drag it. Picking Select or
+    // a drawing mode switches them off (each section watches the mode).
+    // Here, in the hook, because the hook is mounted for the whole session
+    // while the Drawing section's controls are not.
+    const [pickerOn, setPickerOn] = useAtom(elevationPickerActiveAtom)
+    const [sunOn, setSunOn] = useAtom(sunShadowActiveAtom)
+    const [georefOn, setGeorefOn] = useAtom(georefActiveAtom)
+    const clickToolsRef = useRef<ClickToolState>({ elevationPicker: false, sunShadow: false, georef: false })
+    const anyClickToolOnRef = useRef(false)
+    useEffect(() => {
+        const next: ClickToolState = { elevationPicker: pickerOn, sunShadow: sunOn, georef: georefOn }
+        const fixed = exclusiveClickTools(clickToolsRef.current, next)
+        clickToolsRef.current = fixed
+        if (fixed.elevationPicker !== pickerOn) setPickerOn(fixed.elevationPicker)
+        if (fixed.sunShadow !== sunOn) setSunOn(fixed.sunShadow)
+        if (fixed.georef !== georefOn) setGeorefOn(fixed.georef)
+        const anyOn = fixed.elevationPicker || fixed.sunShadow || fixed.georef
+        anyClickToolOnRef.current = anyOn
+        if (!draw) return
+        try {
+            const mode = draw.getMode()
+            if (anyOn && mode !== DRAW_IDLE_MODE) { draw.setMode(DRAW_IDLE_MODE); setActiveDrawMode(DRAW_IDLE_MODE) }
+            else if (!anyOn && mode === DRAW_IDLE_MODE) { draw.setMode('select'); setActiveDrawMode('select') }
+        } catch { /* not started yet, or stopped */ }
+    }, [pickerOn, sunOn, georefOn, draw, setPickerOn, setSunOn, setGeorefOn, setActiveDrawMode])
+
     const persistVectorLayers = useAtomValue(persistVectorLayersAtom)
     // Gates the persist-on-change effect below until the OPFS restore has had
     // its chance to run (see that effect's own comment for why this matters —
@@ -772,7 +803,8 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
                     ],
                 })
                 newDraw.start()
-                newDraw.setMode('select')
+                // Static while a map click tool is on (see clickToolsRef above).
+                newDraw.setMode(anyClickToolOnRef.current ? DRAW_IDLE_MODE : 'select')
                 // Dev builds only, like window.__tv (TerrainViewer.tsx): lets an
                 // automated browser add features and test hover and selection.
                 if (import.meta.env.DEV) { window.__draw = newDraw; window.__drawPerf = drawPerf; window.__drawAdapter = adapter }
@@ -840,7 +872,7 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
                 // instance was last left in — keep the shared atom in sync so
                 // ElevationPickerSection/sun-shadow-calculator-section don't
                 // stay stuck thinking a drawing mode is still active.
-                setActiveDrawMode('select')
+                setActiveDrawMode(anyClickToolOnRef.current ? DRAW_IDLE_MODE : 'select')
 
                 // Freehand drawing (point/line/polygon tools) only ever updated TerraDraw's
                 // own internal store — nothing synced it back to drawingFeaturesAtom, so
@@ -1043,7 +1075,8 @@ function TerraDrawControls({ draw, mapRef }: { draw: TerraDraw | null; mapRef: R
     useEffect(() => {
         if (!draw || !drawBlockedReason) return
         try {
-            if (draw.getMode() !== 'select') { draw.setMode('select'); setActiveDrawMode('select') }
+            const mode = draw.getMode()
+            if (mode !== 'select' && mode !== DRAW_IDLE_MODE) { draw.setMode('select'); setActiveDrawMode('select') }
         } catch { }
     }, [draw, drawBlockedReason, setActiveDrawMode])
 
@@ -1068,7 +1101,7 @@ function TerraDrawControls({ draw, mapRef }: { draw: TerraDraw | null; mapRef: R
         // The element that holds every view's pane, so the crosshair shows
         // on all of them (the minimap sits outside it).
         const container = (map.getContainer().closest('[data-snapshot-root]') as HTMLElement | null) ?? map.getContainer()
-        container.classList.toggle('terradraw-drawing-active', activeDrawMode !== 'select')
+        container.classList.toggle('terradraw-drawing-active', activeDrawMode !== 'select' && activeDrawMode !== DRAW_IDLE_MODE)
         return () => { container.classList.remove('terradraw-drawing-active') }
     }, [activeDrawMode, mapRef])
 
@@ -1080,7 +1113,7 @@ function TerraDrawControls({ draw, mapRef }: { draw: TerraDraw | null; mapRef: R
     useEffect(() => {
         if (!draw) return
         const handler = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape' || draw.getMode() === 'select') return
+            if (e.key !== 'Escape' || draw.getMode() === 'select' || draw.getMode() === DRAW_IDLE_MODE) return
             const target = e.target as HTMLElement | null
             if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
             draw.setMode('select')

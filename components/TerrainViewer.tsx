@@ -24,6 +24,7 @@ import FullscreenControlThemed from "./MapControls/FullscreenControlThemed"
 import OpenInNewTabControl, { isInIframe } from "./MapControls/OpenInNewTabControl"
 import GeolocateControlThemed from "./MapControls/GeolocateControlThemed"
 import { GEOREF_TYPE_IDS } from "@/lib/georef"
+import { mapZoomLimits } from "@/lib/map-zoom-limits"
 import { parseVizViews, viewDrawsMode, distinctModeLabels, allModeLabels } from "@/lib/viz-views"
 import { COLOR_RAMP_IDS, computePropertyRampExpression, parseAsCustomRampStops, DEFAULT_SLOPE_CUSTOM_STOPS, DEFAULT_SHAPE_INDEX_CUSTOM_STOPS, rampSessionOverridesAtom } from "@/lib/color-ramps"
 import {HILLSHADE_METHODS, type TerrainSource } from "@/lib/terrain-types"
@@ -203,9 +204,6 @@ const PADDING_EASE_MS = 200
 // the sub-metre wobble between one re-anchor's chosen center and the next —
 // see resettleTerrainElevation for why an exact test would never converge.
 const ELEVATION_SETTLE_EPSILON_M = 1
-// How far past a custom source's native maxzoom the camera may still go, with
-// maplibre resampling the parent tile — see effectiveMaxZoom.
-const OVERZOOM_LEVELS = 2
 // 'shape-index' stays a valid internal curvature:// mode (ShapeIndexSource
 // below reads it directly) even though nothing in the UI exposes setting
 // curvatureMode to it anymore — it moved to its own standalone toggle instead
@@ -3342,20 +3340,14 @@ export function TerrainViewer() {
     setZoomRanges((prev) => (sameRange(prev[side], r) ? prev : { ...prev, [side]: r }))])) as Record<ViewId, (r: ZoomRange) => void>, [])
   const basemapZoomRangeSetters = useMemo(() => Object.fromEntries(VIEW_IDS.map((side) => [side, (r: ZoomRange) =>
     setBasemapZoomRanges((prev) => (sameRange(prev[side], r) ? prev : { ...prev, [side]: r }))])) as Record<ViewId, (r: ZoomRange) => void>, [])
-  const zoomRangeA = zoomRanges.A ?? null
-  const zoomRangeBasemap = basemapZoomRanges.A ?? null
 
   // Only include a range in the computation if it came from a custom source — checked
   // directly against the id (a builtin source reporting a coincidental maxzoom of 20
   // shouldn't be mistaken for "no custom range" the way a fallback-value heuristic would).
   // A source the camera follows: any entry but the built-in pyramids, which
-  // are left at z22 (see effectiveMaxZoom). GEM-15, a Worldwide Default
+  // are left unlimited (see lib/map-zoom-limits.ts). GEM-15, a Worldwide Default
   // from the library, keeps its range and its extent like any library entry.
   const followsSourceRange = (id: string | undefined) => !!id && !BUILTIN_TERRAIN_IDS.has(id) && !!findTerrainSource(id, customTerrainSources)
-  const isTerrainCustom = followsSourceRange(state.sourceA)
-  // effectiveMinZoom/effectiveMaxZoom below are driven by the primary map only, so the
-  // "active basemap" for zoom purposes is always map A's — basemapSourceA in per-view
-  // mode, basemapSource otherwise.
   // Per-view resolution of basemap id + scrubbed date — generalizes the old
   // activeBasemapSourceA/B + activeDateA/B pairs to every letter (A-F). Cheap
   // (plain field lookups, no fetch), so recomputed every render rather than
@@ -3414,7 +3406,6 @@ export function TerrainViewer() {
   const historicalTimelineActive = isHistoricalMode
     || (isHistoricalSourceActive(state) && state.showRasterBasemap)
   const historicalTimelineVisible = historicalTimelineActive && !state.historicalTimelineCollapsed
-  const isBasemapCustom = customBasemapSources.some(s => s.id === activeBasemapSourceA)
 
   // Linked terrain/basemap pairs (e.g. a fresco's DTM + its own albedo photo
   // COG, see CustomTerrainSource.linkedBasemapId / CustomBasemapSource.
@@ -3630,47 +3621,26 @@ export function TerrainViewer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapPaddingFor, mapLoaded, activeViewsKey, resettleTerrainElevation, reconcileSyncedViews])
 
-  // Per view: the larger of its custom terrain's and custom basemap's maxzoom
-  // (a basemap that can still refine keeps the camera going), plus the
-  // overzoom allowance. Across the synced views: the smallest of those, so no
-  // view is ever asked for a zoom its own MapLibre would clamp.
-  const viewZoomCaps = useMemo(() => activeViewIds.map((side) => {
-      const terrainCustom = followsSourceRange(stateAny[sourceFieldName(side)])
-      const basemapCustom = customBasemapSources.some((s) => s.id === perViewResolved[side].basemapSource)
-      const t = terrainCustom ? zoomRanges[side] : undefined
-      const b = basemapCustom ? basemapZoomRanges[side] : undefined
-      const maxs = [t?.maxzoom, b?.maxzoom].filter((v): v is number => v !== undefined)
-      const mins = [t?.minzoom, b?.minzoom].filter((v): v is number => v !== undefined)
-      return { max: maxs.length ? Math.min(22, Math.max(...maxs) + OVERZOOM_LEVELS) : 22, min: mins.length ? Math.min(...mins) : 0 }
+  // The camera's zoom limits (lib/map-zoom-limits.ts): the highest maxzoom
+  // among every active view's terrain and every raster basemap a view
+  // actually draws, plus one level of overzoom. Overlays (raster, vector,
+  // coverage) never limit it, a hidden basemap neither, and a coarse source
+  // in one view (GEM-15, z13) no longer caps the views that can still refine.
+  const { minZoom: effectiveMinZoom, maxZoom: effectiveMaxZoom } = useMemo(() => {
+      const vizMask = parseVizViews(state.vizSync ? "" : state.vizViews)
+      return mapZoomLimits(activeViewIds.map((side) => {
+          const terrainCustom = followsSourceRange(stateAny[sourceFieldName(side)])
+          const basemapCustom = customBasemapSources.some((s) => s.id === perViewResolved[side].basemapSource)
+          const drawsBasemap = isHistoricalMode || (state.showRasterBasemap && (!isSplit || state.vizSync || viewDrawsMode(vizMask, "showRasterBasemap", side)))
+          return {
+              terrain: terrainCustom ? zoomRanges[side] : undefined,
+              terrainCounts: !isHistoricalMode,
+              basemap: basemapCustom ? basemapZoomRanges[side] : undefined,
+              basemapVisible: drawsBasemap,
+          }
+      }))
       // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [activeViewsKey, zoomRanges, basemapZoomRanges, customTerrainSources, customBasemapSources, ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource)])
-
-  const effectiveMaxZoom = useMemo(() => {
-      if (viewZoomCaps.length) return Math.min(...viewZoomCaps.map((c) => c.max))
-      const candidates = [
-          isTerrainCustom && zoomRangeA ? zoomRangeA.maxzoom : null,
-          isBasemapCustom && zoomRangeBasemap ? zoomRangeBasemap.maxzoom : null,
-      ].filter((v): v is number => v !== null)
-      // + OVERZOOM_LEVELS: a source's maxzoom is where one tile pixel meets one
-      // screen pixel, not where the data stops being worth looking at. Past it
-      // maplibre resamples the parent tile, which is the ordinary, useful
-      // behaviour every built-in source already gets (they are all left at 22) —
-      // and the layers that CAN still refine, a basemap or an overlay, keep
-      // refining. Hard-stopping the camera at a custom source's native GSD only
-      // made BYOD and library sources feel arbitrarily more restricted than the
-      // built-ins. Two levels is the same allowance the difference source
-      // already takes on its own Source (see MapSources.tsx).
-      return candidates.length > 0 ? Math.min(22, Math.max(...candidates) + OVERZOOM_LEVELS) : 22
-  }, [zoomRangeA, zoomRangeBasemap, isTerrainCustom, isBasemapCustom, viewZoomCaps])
-
-  const effectiveMinZoom = useMemo(() => {
-      if (viewZoomCaps.length) return Math.max(...viewZoomCaps.map((c) => c.min))
-      const candidates = [
-          isTerrainCustom && zoomRangeA ? zoomRangeA.minzoom : null,
-          isBasemapCustom && zoomRangeBasemap ? zoomRangeBasemap.minzoom : null,
-      ].filter((v): v is number => v !== null)
-      return candidates.length > 0 ? Math.min(...candidates) : 0
-  }, [zoomRangeA, zoomRangeBasemap, isTerrainCustom, isBasemapCustom, viewZoomCaps])
+  }, [activeViewsKey, zoomRanges, basemapZoomRanges, customTerrainSources, customBasemapSources, isHistoricalMode, isSplit, state.showRasterBasemap, state.vizSync, state.vizViews, ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource)])
 
   // <Map minZoom/maxZoom> are left as fixed constants (see the JSX below) rather
   // than driven declaratively from effectiveMinZoom/effectiveMaxZoom: react-map-

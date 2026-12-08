@@ -1,6 +1,6 @@
 ---
 name: amazon-geoglyphs-page
-description: Amazon geoglyphs docs page (2026-12-07) - coordinate sources, split-link recipe, why no open DEM shows the ditches, GEM-15 zoom cap at 15
+description: Amazon geoglyphs docs page (2026-12-07) - coordinate sources, split-link recipe, why no open DEM shows the ditches, GEM-15 zoom cap (rule changed 2026-12-08)
 metadata:
   type: project
 ---
@@ -11,4 +11,4 @@ metadata:
 
 **Result: terrain shows none of them.** Mapterhorn there is GLO-30 (30 m, a DSM: canopy dominates); GEM-15 DSM/DTM are flat in pasture with void patches, and ANADEM is smoother still. Only airborne lidar shows the ditches (Peripato et al. 2023), none streamable.
 
-**GEM-15 caps the camera at zoom 15** (maxzoom 13 + OVERZOOM_LEVELS 2, the smallest across synced views, `viewZoomCaps` in TerrainViewer.tsx): a link asking z16 on GEM-15 opens at 15, and with it in any view of a split the whole split is capped.
+**GEM-15 zoom cap** (until 2026-12-08: maxzoom 13 + 2, the smallest across synced views, so it capped a whole split at 15). Since 2026-12-08 the rule is `lib/map-zoom-limits.ts`: 1 + the highest maxzoom among every view's terrain and every drawn raster basemap, built-ins unlimited (22), overlays never; GEM-15 alone with the basemap hidden caps at 14, and any shown built-in basemap or a finer view lifts it.

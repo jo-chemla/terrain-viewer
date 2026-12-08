@@ -28,17 +28,35 @@ import { CopyModalLinkButton } from "./controls-components"
 import { CrossLibraryHint, LibraryTabBar, libraryMatchCount } from "./sample-sources-modal"
 import { Tip } from "@/components/ui/tooltip"
 import { withRasterBasemapOn } from "@/lib/raster-auto-on"
+import { geometriesBounds, overlayLayerIds } from "@/lib/vector-zoom"
 
 /** What a row says its tiles are. */
 const TRANSPORT: Record<VectorSourceEntry["type"], string> = { pmtiles: "pmtiles", mvt: "mvt", tilejson: "tilejson", style: "style", geojson: "geojson", cityjson: "cityjson" }
 
-/** Moves a map to a source: its bounds, else the place it names as a sample. */
+/** Moves a map to a source: its bounds; else, for a worldwide tiled source
+ *  with no useful extent, the features of it the map has drawn in the view
+ *  (lib/vector-zoom.ts); else the place it names as a sample. */
 export function zoomToVectorSource(map: MapRef | null | undefined, entry: VectorSourceEntry): boolean {
   const target = vectorZoomTarget(entry)
   const m = map?.getMap()
-  if (!target || !m) return false
-  if ("bounds" in target) m.fitBounds([[target.bounds[0], target.bounds[1]], [target.bounds[2], target.bounds[3]]], { padding: 40, duration: 800 })
-  else m.flyTo({ center: target.center, zoom: Math.max(target.zoom, entry.minzoom ?? 0), duration: 1200 })
+  if (!m) return false
+  if (target && "bounds" in target) {
+    m.fitBounds([[target.bounds[0], target.bounds[1]], [target.bounds[2], target.bounds[3]]], { padding: 40, duration: 800 })
+    return true
+  }
+  // The overlay's drawn features, when it is on in this view and has drawn some.
+  try {
+    const layers = overlayLayerIds(m.getStyle()?.layers ?? [], entry.id, entry.type === "style")
+    const drawn = layers.length ? m.queryRenderedFeatures({ layers }) : []
+    const box = geometriesBounds(drawn.map((f) => f.geometry))
+    if (box) {
+      // One point (or a tight cluster) is not zoomed into to street level.
+      m.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 60, duration: 800, maxZoom: Math.max(16, m.getZoom()) })
+      return true
+    }
+  } catch { /* style mid-reload: the sample below */ }
+  if (!target) return false
+  m.flyTo({ center: target.center, zoom: Math.max(target.zoom, entry.minzoom ?? 0), duration: 1200 })
   return true
 }
 
@@ -144,7 +162,7 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
                             </a></Tip>
                           )}
                           {canZoom && (
-                            <Tip content={s.bounds ? "Zoom to this source's extent" : "Zoom to a place that shows this source"}><Button variant="outline" size="icon-sm" className="cursor-pointer shrink-0" aria-label={`Zoom to ${s.name}`}
+                            <Tip content={s.bounds ? "Zoom to this source's extent" : "Frame the features drawn in the view, or a place that shows this source when none are"}><Button variant="outline" size="icon-sm" className="cursor-pointer shrink-0" aria-label={`Zoom to ${s.name}`}
                               onClick={() => zoomToVectorSource(mapRef.current, s)}>
                               <Maximize2 className="h-4 w-4" />
                             </Button></Tip>

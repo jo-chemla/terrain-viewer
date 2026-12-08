@@ -11,6 +11,7 @@ import { customVectorSourcesAtom, elevationPickerActiveAtom, georefActiveAtom, m
 import { beraMassifNumber } from "@/lib/meteofrance"
 import { BeraCard } from "./BeraCard"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
+import { anyClickToolActive } from "@/lib/map-click-tools"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { joinedProperties, loadedVectorJoin } from "@/lib/vector-join"
 import { findVectorSource, vectorLayerSpecs, vectorParts, vectorStyleOf } from "@/lib/vector-sources"
@@ -53,7 +54,7 @@ export const VectorFeaturePopup = memo(({ ids }: { ids: string[] }) => {
   const sunActive = useAtomValue(sunShadowActiveAtom)
   const georefActive = useAtomValue(georefActiveAtom)
   const drawMode = useAtomValue(activeDrawModeAtom)
-  const toolActive = pickerActive || sunActive || georefActive || drawMode !== "select"
+  const toolActive = anyClickToolActive({ elevationPicker: pickerActive, sunShadow: sunActive, georef: georefActive }, drawMode)
   const toolActiveRef = useRef(toolActive)
   toolActiveRef.current = toolActive
   const [selected, setSelected] = useState<Selected | null>(null)

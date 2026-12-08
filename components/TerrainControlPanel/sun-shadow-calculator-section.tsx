@@ -16,6 +16,7 @@ import { LightDirectionControl } from "./light-direction-control"
 import { ColorAlphaSwatch } from "./color-picker"
 import { track } from "@/lib/analytics"
 import { activeDrawModeAtom } from "./TerraDrawSystem"
+import { drawClaimsClicks } from "@/lib/map-click-tools"
 import { sunShadowPicksAtom, sunShadowActiveAtom, sunShadowModeAtom, sunShadowHeightAtom } from "@/lib/settings-atoms"
 import { inverseSunPosition, formatDayOfYear, formatHour } from "@/lib/solar-position"
 import { utcOffsetHoursAt, utcInstantForDayOfYear } from "@/lib/timezone"
@@ -102,9 +103,16 @@ export const SunShadowCalculatorSection: React.FC<{
   // Select without the store itself changing, permanently disabling this
   // toggle.
   const activeDrawMode = useAtomValue(activeDrawModeAtom)
-  const drawModeActive = activeDrawMode !== "select"
+  // Select (editing drawings) or a drawing mode picked: this tool goes off
+  // (lib/map-click-tools.ts; the drawing tools wait in "static" while it is on).
+  const drawModeActive = drawClaimsClicks(activeDrawMode)
+  // On the switch to Select or a drawing mode only, not on mount: a tool
+  // turned on as the section mounts (the walkthrough) sees "select" for the
+  // one render before the drawing tools go static.
+  const drawWasActiveRef = useRef(drawModeActive)
   useEffect(() => {
-    if (drawModeActive) setIsActive(false)
+    if (drawModeActive && !drawWasActiveRef.current) setIsActive(false)
+    drawWasActiveRef.current = drawModeActive
   }, [drawModeActive, setIsActive])
 
   const handleMapClick = useCallback((e: MapMouseEvent) => {
@@ -350,19 +358,12 @@ export const SunShadowCalculatorSection: React.FC<{
           id="sun-shadow-calc-toggle"
           checked={isActive}
           onCheckedChange={handleToggle}
-          disabled={drawModeActive}
           className="cursor-pointer"
         />
         <Label htmlFor="sun-shadow-calc-toggle" className="text-sm font-medium">
           Pick point on click
         </Label>
       </div>
-
-      {drawModeActive && (
-        <p className="text-xs text-muted-foreground">
-          Unavailable while a drawing tool is active — switch Tools: Drawing back to Select first.
-        </p>
-      )}
 
       {isActive && (
         <div className="space-y-3">

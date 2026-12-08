@@ -33,6 +33,7 @@ import { BuildingDefaultHeightSlider } from "./building-default-height"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Slider } from "@/components/ui/slider"
 import { vectorOverlayField as fieldOf, zoomToVectorSource } from "./vector-library-panel"
+import { overlayDrawsRoofs } from "@/lib/vector-roofs-3d"
 import { Tip } from "@/components/ui/tooltip"
 
 export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetAppState; mapRef?: React.RefObject<MapRef | null> }> = ({ state, setState, mapRef }) => {
@@ -129,7 +130,7 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
                   {source.shortName ?? source.name}
                 </span>
                 {mapRef && vectorZoomTarget(source) && (
-                  <Tip content={source.bounds ? "Zoom to this source's extent" : "Zoom to a place that shows this source"}><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={`Zoom to ${source.shortName ?? source.name}`}
+                  <Tip content={source.bounds ? "Zoom to this source's extent" : "Frame the features drawn in the view, or a place that shows this source when none are"}><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={`Zoom to ${source.shortName ?? source.name}`}
                     onClick={() => zoomToVectorSource(mapRef.current, source)}>
                     <Maximize2 className="h-3.5 w-3.5" />
                   </Button></Tip>
@@ -300,7 +301,7 @@ const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: Vector
           </div>
         )}
         {styled && style.colorBy === "roof" && (
-          <p className="text-muted-foreground">Colored by roof shape: a stated shape, else a height or floors, else neither.{roofCounts ? " Counts: the buildings drawn in the view." : ""}</p>
+          <p className="text-muted-foreground">Colored by roof shape: a stated shape, else a height or floors, else neither.{overlayDrawsRoofs(source, style) ? " In 3D the stated shapes are built as roofs (gabled, hipped, dome …)." : ""}{roofCounts ? " Counts: the buildings drawn in the view." : ""}</p>
         )}
         {styled && style.colorBy === "source" && hasCategories(source) && (
           <p className="text-muted-foreground">Colored by {(source.categoryLabel ?? "origin").toLowerCase()}.</p>
