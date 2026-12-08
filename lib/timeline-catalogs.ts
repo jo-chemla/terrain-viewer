@@ -38,7 +38,8 @@ import { trimSlash, type StacItem } from "./stac-crawl"
 import { STAC_DATED_CATALOGS, searchStacItems, stacAssetHref } from "./stac-dated"
 import { datedEliLayersInView, eliLayersToTicks } from "./eli-timeline"
 import { loadAllmapsCoverage, allmapsMeta } from "./coverage-overlays"
-import { commonsDate, formatItemDate, iiifManifestDate, iiifManifestTitle, iiifThumbUrl, parseYearText, titleYear, type ItemDate } from "./iiif-date"
+import { commonsDate, formatItemDate, iiifManifestDate, iiifManifestTitle, iiifThumbUrl, parseYearText, titleYear, type IiifManifestLike, type ItemDate } from "./iiif-date"
+import { createRecordReader, type RecordReader } from "./record-reader"
 
 const ALLMAPS_ANNOTATIONS = "https://annotations.allmaps.org"
 import { gsdFromZoom } from "./gsd"
@@ -184,8 +185,8 @@ export const TIMELINE_CATALOGS: TimelineCatalog[] = [
   ...NATIONAL_SOURCES.map((s) => ({ id: s.id, label: s.label, short: s.short, group: "Mapping agencies national catalogs", region: s.group.replace(/^Historical · /, ""), ...natPlace(s), color: s.color, note: s.note, resClass: s.resClass, bbox: s.bbox })),
   // A shipped STAC catalog in the My STAC catalogs group, through the same loader as the attached ones.
   { id: "cat-planet-heritage", label: "Planet Eyes on Heritage 2026", short: "Heritage", group: MY_CATALOGS_ROOT, color: "#fdba74", bbox: [-9, 11, 64, 38], note: "Yearly Planet SkySat, Pelican and PlanetScope series 2017-2026 clipped to eight cultural heritage sites (Agadez, Aleppo, Damascus, Derna, Herat, Historic Cairo, Marrakesh, Timbuktu), released for the Eyes on Heritage hackathon on Source Cooperative (CC BY-NC 4.0): 145 scenes, one tick each; the 50 cm SkySat ones are VHR, the 3 m PlanetScope ones medium.", stac: { endpoint: PLANET_HERITAGE_STAC, kind: "static", licence: "CC BY-NC 4.0" } },
-  { id: "cat-allmaps", label: "Allmaps, dated maps in view", short: "Allmaps", group: "Old maps", color: "#d946ef", note: "Georeferenced IIIF maps from the Allmaps annotations API dated by the archive's own record: the IIIF manifest's date (one read per map in view, up to 40 new ones per view, the dates appearing as they come), else a year before 1950 in the title, marked c. (approximate); the georeferencing date is never used. One tick per map, draped as an overlay when picked." },
-  { id: "cat-rumsey", label: "David Rumsey, dated maps in view", short: "Rumsey", group: "Old maps", color: "#c026d3", note: "The David Rumsey Map Collection's maps georeferenced in Allmaps, dated by Rumsey's own catalog (the Date of its LUNA IIIF manifest, one read per map in view, up to 40 new ones per view, the dates appearing as they come), with a thumbnail. One tick per map, draped as an overlay when picked." },
+  { id: "cat-allmaps", label: "Allmaps, dated maps in view", short: "Allmaps", group: "Old maps", color: "#d946ef", note: "Georeferenced IIIF maps from the Allmaps annotations API dated by the archive's own record: the IIIF manifest's date (one read per map in view, the dates appearing as they come; reads that fail are asked again), else a year before 1950 in the title, marked c. (approximate); the georeferencing date is never used. One tick per map, draped as an overlay when picked." },
+  { id: "cat-rumsey", label: "David Rumsey, dated maps in view", short: "Rumsey", group: "Old maps", color: "#c026d3", note: "The David Rumsey Map Collection's maps georeferenced in Allmaps, dated by Rumsey's own catalog (the Date of its LUNA IIIF manifest, one read per map in view, one at a time as Rumsey asks, the dates appearing as they come; reads that fail are asked again), with a thumbnail. One tick per map, draped as an overlay when picked." },
 ]
 const BUILTIN_CATALOG_BY_ID = Object.fromEntries(TIMELINE_CATALOGS.map((c) => [c.id, c])) as Record<string, TimelineCatalog>
 
@@ -271,6 +272,24 @@ export const COVERAGE_ONLY_ENTRIES: TimelineCatalog[] = [
   { id: "qmsAll", label: "NextGIS QMS services in view", short: "QMS", group: "Community indexes", color: "#0891b2", note: "Services from NextGIS Quick Map Services whose extent touches the view, sized to the zoom; outlines, no dates." },
 ]
 type Bbox = [number, number, number, number]
+
+/** The dated catalog behind an old-maps footprint row: switching the
+ *  footprints on switches its dates on too, so the maps reach the timeline. */
+export const OLD_MAP_DATED_COUNTERPART: Record<string, string> = { allmapsAll: "cat-allmaps", allmapsRumsey: "cat-rumsey" }
+
+/** Whether an old-maps catalog (any group or subgroup of "Old maps,
+ *  digitised and warped": Allmaps, David Rumsey, Map Warper, CORONA...) is
+ *  on among the timeline catalogs. Such a catalog is what "Basemaps ·
+ *  Historical" means for the timeline: it shows the panel in either app
+ *  mode, with no view on historical imagery and the Raster Basemap mode
+ *  off (a pick drapes the map and turns that mode on). */
+export function oldMapTimelineOn(timelineCatalogs: unknown): boolean {
+  if (!Array.isArray(timelineCatalogs)) return false
+  return timelineCatalogs.some((id) => {
+    const c = typeof id === "string" ? BUILTIN_CATALOG_BY_ID[id] : undefined
+    return !!c && c.group === "Old maps" && !c.disabled
+  })
+}
 
 const basemaps = new Map<string, CustomBasemapSource>()
 /** The basemap a catalog tick stands for (filled while ticks load). */
@@ -1092,39 +1111,23 @@ function serviceInfo(base: string, signal?: AbortSignal): Promise<ArcgisServiceI
 // Gallica and CONTENTdm) usually carries one: lib/iiif-date.ts reads it
 // (BnF's "Date", Rumsey's canvas "Date" and "Pub Date", Leiden's
 // "Published", a navDate) and skips the digital copy's dates. One read per
-// map, cached for the session, at most 40 new ones per load, six at a
-// time; the ticks are handed over as each read lands (onPartial), so the
-// timeline fills in progressively instead of after the slowest archive.
+// map through lib/record-reader.ts: answers cached for the session, failed
+// reads (David Rumsey's 429s above all) retried and never cached, one read
+// at a time on hosts that refuse bursts; every map in view is read (the
+// annotations API returns at most 200), the ticks handed over as each read
+// lands (onPartial), so the timeline fills in progressively instead of after
+// the slowest archive.
 interface ManifestInfo { date: ItemDate | null; title?: string }
-const manifestCache = new Map<string, Promise<ManifestInfo>>()
-const manifestSettled = new Set<string>()
-function manifestInfo(url: string, signal?: AbortSignal): Promise<ManifestInfo> {
-  let p = manifestCache.get(url)
-  if (!p) {
-    p = fetch(url, { signal }).then((r) => (r.ok ? r.json() : null)).then((m) => {
-      manifestSettled.add(url)
-      return { date: iiifManifestDate(m), title: iiifManifestTitle(m) }
-    }, () => {
-      // An aborted read (the view moved) is asked again next time.
-      if (signal?.aborted) manifestCache.delete(url)
-      else manifestSettled.add(url)
-      return { date: null } as ManifestInfo
-    })
-    manifestCache.set(url, p)
-  }
-  return p
-}
+const manifestReader = createRecordReader<ManifestInfo>((m) => ({ date: iiifManifestDate(m as IiifManifestLike), title: iiifManifestTitle(m as IiifManifestLike) }))
 // A canvas label that says nothing ("NP", "image 9", "f. 12", "Recto"):
 // the manifest's own title instead.
 const VAGUE_LABEL = /^(np|n\.?p\.?|recto|verso|front|back|image|img|page|p\.?|f\.?|folio|sheet|blad|vue|view|carte|map|plan)?\s*[\divxlc.-]*$/i
 const betterTitle = (canvas: string | undefined, manifest: string | undefined): string | undefined =>
   canvas && !VAGUE_LABEL.test(canvas.trim()) ? canvas : manifest ?? canvas
-const MANIFEST_READS_PER_LOAD = 40
-const MANIFEST_CONCURRENCY = 6
 type AllmapsMeta = NonNullable<ReturnType<typeof allmapsMeta>>
-async function allmapsTicks(catalog: "cat-allmaps" | "cat-rumsey", bbox: Bbox, signal?: AbortSignal, onPartial?: (ticks: CatalogTick[]) => void): Promise<CatalogTick[]> {
-  const bounds = { getWest: () => bbox[0], getSouth: () => bbox[1], getEast: () => bbox[2], getNorth: () => bbox[3] }
-  const fc = await loadAllmapsCoverage(catalog === "cat-rumsey" ? "allmapsRumsey" : "allmapsAll", bounds, signal)
+/** The dated ticks of a set of Allmaps maps (exported for the offline test:
+ *  `reader` and the features are injected there). */
+export async function allmapsTicksOf(catalog: "cat-allmaps" | "cat-rumsey", features: { properties?: unknown }[], signal?: AbortSignal, onPartial?: (ticks: CatalogTick[]) => void, reader: RecordReader<ManifestInfo> = manifestReader): Promise<CatalogTick[]> {
   const ticks: CatalogTick[] = []
   const push = (id: string, meta: AllmapsMeta, date: ItemDate, title: string) => {
     const when = formatItemDate(date)
@@ -1133,15 +1136,14 @@ async function allmapsTicks(catalog: "cat-allmaps" | "cat-rumsey", bbox: Bbox, s
       description: `Georeferenced IIIF map, Allmaps annotation ${id} · ${meta.detail}`, infoUrl: meta.pageUrl, provider: "allmaps", bounds: meta.bounds,
     } as Omit<CustomBasemapSource, "id">, { provider: meta.providerLabel ?? "Allmaps", url: meta.pageUrl, gsd: meta.gsd, thumb: meta.thumb, date: when, approximate: date.approximate, dateSource: date.source }))
   }
-  // The maps whose date needs a manifest read; the ones already read this
-  // session cost nothing and do not count towards the cap.
   const queue: { id: string; meta: AllmapsMeta }[] = []
-  let fresh = 0
-  for (const f of fc.features) {
+  const seen = new Set<string>()
+  for (const f of features) {
     const id = String((f.properties as { overlay?: string } | null)?.overlay ?? "").replace(/^allmaps:/, "")
     const meta = allmapsMeta(id)
-    if (!meta) continue
-    if (meta.manifest && (manifestSettled.has(meta.manifest) || fresh++ < MANIFEST_READS_PER_LOAD)) queue.push({ id, meta })
+    if (!meta || seen.has(id)) continue
+    seen.add(id)
+    if (meta.manifest) queue.push({ id, meta })
     else {
       // No manifest to read: a year in the title, before 1950, as the last
       // resort (a later year in a title is as often the scan's or the
@@ -1151,21 +1153,25 @@ async function allmapsTicks(catalog: "cat-allmaps" | "cat-rumsey", bbox: Bbox, s
     }
   }
   if (ticks.length) onPartial?.(ticks.slice())
-  // Cached reads first: they land at once.
-  queue.sort((a, b) => Number(manifestSettled.has(b.meta.manifest!)) - Number(manifestSettled.has(a.meta.manifest!)))
-  await Promise.all(Array.from({ length: MANIFEST_CONCURRENCY }, async () => {
-    for (let job = queue.shift(); job; job = queue.shift()) {
-      if (signal?.aborted) return
-      const { id, meta } = job
-      const info = await manifestInfo(meta.manifest!, signal)
-      const date = info.date ?? titleYear(meta.title ?? info.title)
-      if (!date) continue
-      push(id, meta, date, betterTitle(meta.title, info.title) ?? meta.label)
-      onPartial?.(ticks.slice())
-    }
+  // Cached reads first: they land at once. The reader paces the rest per host.
+  queue.sort((a, b) => Number(reader.settled(b.meta.manifest!)) - Number(reader.settled(a.meta.manifest!)))
+  await Promise.all(queue.map(async ({ id, meta }) => {
+    let info: ManifestInfo | null
+    try { info = await reader.read(meta.manifest!, signal) } catch { return }
+    // A read that failed this time (asked again by the next load): the title's
+    // year meanwhile, if it has one.
+    const date = info?.date ?? titleYear(meta.title ?? info?.title)
+    if (!date) return
+    push(id, meta, date, betterTitle(meta.title, info?.title) ?? meta.label)
+    onPartial?.(ticks.slice())
   }))
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError")
   return ticks
+}
+async function allmapsTicks(catalog: "cat-allmaps" | "cat-rumsey", bbox: Bbox, signal?: AbortSignal, onPartial?: (ticks: CatalogTick[]) => void): Promise<CatalogTick[]> {
+  const bounds = { getWest: () => bbox[0], getSouth: () => bbox[1], getEast: () => bbox[2], getNorth: () => bbox[3] }
+  const fc = await loadAllmapsCoverage(catalog === "cat-rumsey" ? "allmapsRumsey" : "allmapsAll", bounds, signal)
+  return allmapsTicksOf(catalog, fc.features, signal, onPartial)
 }
 
 // ── Text search across the checked catalogs, anywhere ─────────────────────

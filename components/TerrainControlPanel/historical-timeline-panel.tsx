@@ -1,6 +1,6 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
-import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, type CatalogItem } from "@/lib/timeline-catalogs"
+import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, oldMapTimelineOn, type CatalogItem } from "@/lib/timeline-catalogs"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { TickCard } from "./tick-card"
 import { VideoTimelineBracket } from "./video-timeline-bracket"
@@ -524,13 +524,23 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     if (state.appMode !== "historical" && !state.showRasterBasemap) return false
     for (const side of VIEW_IDS) {
       if (!activeViews.includes(side) || !isHistoricalFor(side)) continue
+      // A view showing this source needs its ticks whatever the pills say:
+      // its handle sits on one, and a view with no date yet takes the newest
+      // (the first-landing effect below). A view put on Historical Imagery
+      // starts on ESRI Wayback (historicalActiveSource's default); with the
+      // Wayback pill off nothing walked Wayback, so that view never got a
+      // date, drew nothing (a Wayback view with no date renders no tiles)
+      // and had no handle: several views set to historical showed no pills.
+      // The walk costs nothing more here: MapSources walks the same place
+      // for that view's tiles once it has a date (shared caches).
+      if (activeBasemapSourceFor(side) === id) return true
       // The list the pills edit for this view (lib/historical-sources.ts):
       // its own only while unsynced. A per-view list left from an unsynced
       // session used to keep Wayback walking after the shared pill went off.
       if (timelineSourceOnIn(timelineSourceListFor(state, side, dualUnsynced), id)) return true
     }
     return false
-  }, [state, activeViews, isHistoricalFor, dualUnsynced])
+  }, [state, activeViews, isHistoricalFor, activeBasemapSourceFor, dualUnsynced])
   const waybackWanted = useMemo(() => timelineWants("wayback"), [timelineWants])
   // Same for Google Earth's dates and Bing's capture date: each costs
   // requests on every move, and they ran with the panel hidden.
@@ -1028,7 +1038,17 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // them; in terrain mode the raster basemap has to be on to see it.
   const allViewsToHistorical = () => {
     const patch: Record<string, unknown> = { basemapSource: "historical", basemapPerView: true }
-    for (const side of VIEW_IDS) patch[viewFieldName(side, "basemapSource", true)] = "historical"
+    // A view not on historical imagery yet takes the source of the first view
+    // that is (view A's Google Earth, say), not the stored default (ESRI
+    // Wayback), so the new views land where the others already browse; its
+    // date stays its own (none: the newest tick of that source).
+    const lead = activeViews.find(isHistoricalFor)
+    const leadSource = lead ? stateField<string>(state, viewFieldName(lead, "historicalActiveSource", state.basemapPerView)) : undefined
+    const leadIsProvider = !!leadSource && TIMELINE_SOURCE_IDS.has(leadSource) && leadSource !== "bing"
+    for (const side of VIEW_IDS) {
+      patch[viewFieldName(side, "basemapSource", true)] = "historical"
+      if (leadIsProvider && !isHistoricalFor(side)) patch[viewFieldName(side, "historicalActiveSource", true)] = leadSource
+    }
     if (state.appMode !== "historical") patch.showRasterBasemap = true
     setState(patch)
   }
@@ -1608,8 +1628,12 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // edge cases).
   // Historical mode keeps the panel whatever the views sit on, so it can
   // always be reached (mirrors TerrainViewer.tsx's historicalTimelineActive).
-  const panelVisible = (activeViews.some(showFor) || state.appMode === "historical") && !collapsed
-    && (state.appMode === "historical" || state.showRasterBasemap)
+  // An old-maps catalog on shows it as well, in terrain mode with no view on
+  // historical imagery and the Raster Basemap mode off (same as
+  // TerrainViewer.tsx's historicalTimelineActive): its maps are dated here only.
+  const oldMapsOn = oldMapTimelineOn(state.timelineCatalogs)
+  const panelVisible = (activeViews.some(showFor) || state.appMode === "historical" || oldMapsOn) && !collapsed
+    && (state.appMode === "historical" || state.showRasterBasemap || oldMapsOn)
   // The primary basemap SOURCE is always mounted regardless of this toggle
   // (RasterBasemapSource in MapSources.tsx) — but its LAYER's visibility is
   // separately gated by state.showRasterBasemap (MapLayers.tsx), and that
@@ -2684,7 +2708,12 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
             sourceLabel={SOURCE_CONFIG[tickCard.tick.source]?.label ?? tickCard.tick.source}
             headline={tickHeadline(tickCard.tick)} itemName={tickItemName(tickCard.tick)}
             activeSides={showingViews.filter((s) => tickBySide[s]?.source === tickCard.tick.source && tickBySide[s]?.key === tickCard.tick.key)}
-            views={showingViews}
+            // Every view of the split, not only the ones already on historical
+            // imagery: the grid is how an item reaches a view still on Esri or
+            // Google (as an overlay, or as its basemap). With showingViews it
+            // shrank to a single "put" button whenever one view alone was
+            // historical, which is how the grid went missing.
+            views={activeViews}
             gridLayout={gridLayoutForTimeline}
             asOverlay={!!tickCard.tick.ref && (picksKeep || catalogBasemap(tickCard.tick.ref)?.role === "overlay")}
             isOn={(side) => !!tickCard.tick.ref && ((picksKeep || catalogBasemap(tickCard.tick.ref)?.role === "overlay") ? ((stateField(state, side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`) as string[] | undefined) ?? []).includes(tickCard.tick.ref) : activeBasemapSourceFor(side) === tickCard.tick.ref)}

@@ -34,7 +34,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENTRIES, ISO3_NAMES, MY_CATALOGS_ROOT, catalogStatusAtom, timelineCatalogsAtom, isStacCatalogId, stacCatalogDef, stacSpecOfId, type TimelineCatalog } from "@/lib/timeline-catalogs"
+import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENTRIES, OLD_MAP_DATED_COUNTERPART, ISO3_NAMES, MY_CATALOGS_ROOT, catalogStatusAtom, timelineCatalogsAtom, isStacCatalogId, stacCatalogDef, stacSpecOfId, type TimelineCatalog } from "@/lib/timeline-catalogs"
 import { coverageOverlaysAtom } from "@/lib/coverage-overlays"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom } from "@/lib/settings-atoms"
 import { AddTimelineCatalogDialog } from "./add-timeline-catalog-dialog"
@@ -150,7 +150,12 @@ export const HistoricalCatalogTree: React.FC<{
   const [folds, setFolds] = useAtom(coverageFoldsAtom)
   const isOn = (c: Entry) => (c.coverageOnly ? coverage.includes(c.id) : selected.includes(c.id))
   const setMany = (cats: Entry[], on: boolean) => {
-    const ticks = cats.filter((c) => !c.coverageOnly).map((c) => c.id)
+    // An old-maps footprint row switched on (alone, or by its group or a
+    // section) brings its dated catalog along: the maps get their dates on
+    // the timeline, which an old-maps catalog shows (oldMapTimelineOn).
+    // Switching the footprints off leaves the dates as they are.
+    const counterparts = on ? cats.filter((c) => c.coverageOnly && OLD_MAP_DATED_COUNTERPART[c.id]).map((c) => OLD_MAP_DATED_COUNTERPART[c.id]) : []
+    const ticks = [...cats.filter((c) => !c.coverageOnly).map((c) => c.id), ...counterparts]
     const covs = cats.filter((c) => c.coverageOnly).map((c) => c.id)
     if (ticks.length) { const next = new Set(selected); for (const id of ticks) on ? next.add(id) : next.delete(id); onChange([...next]) }
     if (covs.length) setCoverage((prev) => { const next = new Set(prev); for (const id of covs) on ? next.add(id) : next.delete(id); return [...next] })
@@ -195,13 +200,20 @@ export const HistoricalCatalogTree: React.FC<{
     const away = !covers(c, center)
     const on = isOn(c)
     return (
-      <div key={c.id} className={cn("flex items-center gap-1.5 min-w-0", (c.disabled || away) && "opacity-50")}>
+      // A regional catalog away from the view centre (CORONA over Europe, or
+      // seen from a world zoom) is not disabled: it can be switched on
+      // anywhere, at any zoom, and lists its items once the view reaches
+      // them. Only its name is dimmed, with a "not here" hint; the box keeps
+      // full contrast so it does not read as greyed out. A catalog a browser
+      // cannot query (c.disabled) is the only one that cannot be ticked.
+      <div key={c.id} className={cn("flex items-center gap-1.5 min-w-0", c.disabled && "opacity-50")}>
         <Checkbox id={`tlcat-${c.id}`} checked={on} disabled={!!c.disabled} onCheckedChange={(v) => setMany([c], v === true)} className="cursor-pointer" />
-        <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: c.color }} />
+        <span className={cn("h-2.5 w-2.5 rounded-full shrink-0", away && !c.disabled && "opacity-50")} style={{ background: c.color }} />
         <Tooltip>
-          <TooltipTrigger render={<Label htmlFor={`tlcat-${c.id}`} className="text-xs cursor-pointer block truncate flex-1 min-w-0">{c.label}</Label>} />
-          <TooltipContent className="max-w-80"><p>{c.disabled ?? c.note}{away && !c.disabled ? " (nothing at the view centre)" : ""}</p></TooltipContent>
+          <TooltipTrigger render={<Label htmlFor={`tlcat-${c.id}`} className={cn("text-xs cursor-pointer block truncate flex-1 min-w-0", away && !c.disabled && "text-muted-foreground")}>{c.label}</Label>} />
+          <TooltipContent className="max-w-80"><p>{c.disabled ?? c.note}{away && !c.disabled ? " Nothing at the view centre: it can be switched on anyway, and lists its items once the view reaches its area." : ""}</p></TooltipContent>
         </Tooltip>
+        {away && !c.disabled && !on && <span className="text-[10px] text-muted-foreground shrink-0">not here</span>}
         {c.coverageOnly && <span className="text-[10px] text-muted-foreground shrink-0">footprints</span>}
         {on && !c.coverageOnly && (loading[c.id]
           ? <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />
