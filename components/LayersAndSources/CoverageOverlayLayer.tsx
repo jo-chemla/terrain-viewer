@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils"
 import { catalogFootprintsAtom } from "@/lib/timeline-catalogs"
 import { CATALOG_FOOTPRINTS_FILL_ID } from "./CatalogFootprintsLayer"
 import { eliThumbsAt } from "@/lib/eli-thumb"
-import { dotMinPx, footprintDots } from "@/lib/coverage-dots"
+import { COVERAGE_MAX_ZOOM, COVERAGE_TOLERANCE_PX, footprintDots } from "@/lib/coverage-dots"
 
 const SOURCE_ID = "coverage-overlays"
 /** Coordinates at any depth (a ring, a polygon, a multipolygon). */
@@ -30,7 +30,7 @@ type NestedPositions = Position | NestedPositions[]
 
 const FILL_ID = "coverage-overlays-fill"
 const LINE_ID = "coverage-overlays-line"
-// The footprints too small to draw at this zoom, as dots (lib/coverage-dots.ts).
+// The footprints geojson-vt cuts away at this zoom, as dots (lib/coverage-dots.ts).
 const DOT_SOURCE_ID = "coverage-overlays-dots"
 const DOT_ID = "coverage-overlays-dot"
 const MH_SOURCE_ID = "mapterhorn-coverage"
@@ -227,14 +227,11 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     features: geoIds.flatMap((id) => shownCollections[id]?.features ?? []),
   }), [geoIds, shownCollections])
 
-  // A part turns into a dot under max(4 px, two outline widths), the width as
-  // the outline layer draws it. The zoom filter can't read a paint value, so
-  // dotMaxZoom is computed here, again when the width changes.
+  // A part turns into a dot at the zooms where geojson-vt drops its ring or
+  // simplifies it under 4 points (lib/coverage-dots.ts), from the source's
+  // tolerance and maxzoom, both set explicitly on the source below.
   const strokeFactor = outlineOnly ? 2 * widthScale : widthScale
-  const dots = useMemo(() => footprintDots(data, (p) => {
-    const w = Number(p?.lineWidth)
-    return dotMinPx(strokeFactor * (Number.isFinite(w) ? w : 1.5))
-  }), [data, strokeFactor])
+  const dots = useMemo(() => footprintDots(data, COVERAGE_TOLERANCE_PX, COVERAGE_MAX_ZOOM), [data])
 
   // The whole footprint behind a rendered (tile-cut) feature, for the overlap.
   const geometryByKey = useMemo(() => {
@@ -432,7 +429,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
         </Source>
       )}
       {geoIds.length > 0 && (
-        <Source id={SOURCE_ID} type="geojson" data={data}>
+        <Source id={SOURCE_ID} type="geojson" data={data} tolerance={COVERAGE_TOLERANCE_PX} maxzoom={COVERAGE_MAX_ZOOM}>
           <Layer id={FILL_ID} type="fill" paint={{
             "fill-color": ["get", "color"],
             // noFill: outline-only sets (Allmaps: hundreds of overlapping maps
@@ -453,10 +450,10 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
         </Source>
       )}
       {geoIds.length > 0 && (
-        // A dot while the part spans under dotMinPx: geojson-vt leaves no
-        // fill or outline for a sub-pixel ring. Its own source, so the
-        // overlap stats keep reading the polygons.
-        <Source id={DOT_SOURCE_ID} type="geojson" data={dots}>
+        // A dot only while geojson-vt has cut the part away (dotMaxZoom,
+        // evaluated per tile at the tile's zoom, as the polygons are cut).
+        // Its own source, so the overlap stats keep reading the polygons.
+        <Source id={DOT_SOURCE_ID} type="geojson" data={dots} maxzoom={COVERAGE_MAX_ZOOM}>
           <Layer id={DOT_ID} type="circle" filter={["<", ["zoom"], ["get", "dotMaxZoom"]]} paint={{
             "circle-color": ["get", "color"],
             // The radius is the footprint's outline width (as the line layer
