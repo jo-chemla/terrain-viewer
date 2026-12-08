@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tip } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { useAtom } from "jotai"
-import { COVERAGE_SORTS, NO_COVERAGE_FILTER, NO_COVERAGE_OVERLAP, OVERLAP_STEPS, coverageOverlapFilterAtom, effectiveCoverageFilter, coverageGroups, filterCoverage, hasPicture, isCoverageFiltered, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
+import { COVERAGE_SORTS, NO_COVERAGE_FILTER, NO_COVERAGE_SESSION, OVERLAP_STEPS, coverageSessionFilterAtom, effectiveCoverageFilter, coverageGroups, filterCoverage, hasPicture, isCoverageFiltered, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
 import type { useCoverageResultsLayout } from "./use-coverage-results-layout"
 import { ImagePreviewDialog, ThumbPreview } from "./ThumbPreview"
 
@@ -36,17 +36,17 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
   onCountChange?: (shown: number) => void
 }) {
   const { view, setView, sort, setSort, large } = layout
-  // The words, source and switches: this click's. The overlap minimums: the
-  // session's (coverageOverlapFilterAtom, "In view ≥ 5 %" at first).
+  // The words and source: this click's. The switches and overlap minimums:
+  // the session's (coverageSessionFilterAtom, "In view ≥ 5 %" at first).
   const [localFilter, setLocalFilter] = useState<CoverageFilter>(NO_COVERAGE_FILTER)
-  const [overlap, setOverlap] = useAtom(coverageOverlapFilterAtom)
+  const [session, setSession] = useAtom(coverageSessionFilterAtom)
   const hasStats = useMemo(() => hits.some((h) => h.stats), [hits])
-  const filter = useMemo(() => effectiveCoverageFilter(localFilter, overlap, hasStats), [localFilter, overlap, hasStats])
+  const filter = useMemo(() => effectiveCoverageFilter(localFilter, session, hasStats), [localFilter, session, hasStats])
   const [limit, setLimit] = useState(PAGE)
   // The hit shown, not its index: the list may gain pictures under it.
   const [previewHit, setPreviewHit] = useState<CoverageHit | null>(null)
-  // A new click is a new list: filters and paging start over, the overlap
-  // minimums, the order and the view kept.
+  // A new click is a new list: the words, source and paging start over, the
+  // switches, overlap minimums, order and view kept.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setLocalFilter(NO_COVERAGE_FILTER); setLimit(PAGE); setPreviewHit(null) }, [listKey ?? hits])
   const groups = useMemo(() => coverageGroups(hits), [hits])
@@ -63,9 +63,10 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
   const openerRef = useRef<HTMLElement | null>(null)
   const openPreview = (h: CoverageHit, opener: HTMLElement) => { if (pictures.includes(h)) { openerRef.current = opener; setPreviewHit(h) } }
   const set = (patch: Partial<CoverageFilter>) => {
-    const { minCover, minInView, ...rest } = patch
-    if (minCover !== undefined || minInView !== undefined) setOverlap((o) => ({ ...o, ...(minCover !== undefined && { minCover }), ...(minInView !== undefined && { minInView }) }))
-    if (Object.keys(rest).length) setLocalFilter((f) => ({ ...f, ...rest }))
+    // The words and source to this list, the switches and minimums to the session.
+    const { text, group, ...sessionPatch } = patch
+    if (Object.keys(sessionPatch).length) setSession((s) => ({ ...s, ...sessionPatch }))
+    if (text !== undefined || group !== undefined) setLocalFilter((f) => ({ ...f, ...(text !== undefined && { text }), ...(group !== undefined && { group }) }))
     setLimit(PAGE)
   }
   const filtered = isCoverageFiltered(filter)
@@ -139,7 +140,7 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
         {hasStats && overlapSelect("minCover", "Covers view", "Only the items covering at least this share of the view")}
         {hasStats && overlapSelect("minInView", "In view", "Only the items with at least this share of their footprint in the view: drops country-wide maps when zoomed on a city")}
         {filtered && (
-          <button type="button" onClick={() => { setLocalFilter(NO_COVERAGE_FILTER); setOverlap(NO_COVERAGE_OVERLAP); setLimit(PAGE) }} className="cursor-pointer text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Clear filters</button>
+          <button type="button" onClick={() => { setLocalFilter(NO_COVERAGE_FILTER); setSession(NO_COVERAGE_SESSION); setLimit(PAGE) }} className="cursor-pointer text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Clear filters</button>
         )}
         <div className="ml-auto inline-flex h-7 shrink-0 overflow-hidden rounded-md border" role="radiogroup" aria-label="Layout">
           {([["list", List, "List: rows, a small thumbnail beside each name"], ["grid", LayoutGrid, "Grid: thumbnail cards"]] as const).map(([v, Icon, tip]) => (
