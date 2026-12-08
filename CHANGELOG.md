@@ -8,6 +8,7 @@
 - **[Brazil lidar coverage](/docs/features/coverage-overlays)**: where NASA flew 1 m lidar over the Amazon, 2008-2018.
 - **[Video on the timeline](/docs/features/tools#timelapse)**: a saved video's dates as a bracket on the timeline, a pill on the current frame, drag to seek.
 - **[Fit video](/docs/features/tools#timelapse)**: move the map to a saved video's footprint.
+- **[Roof shape colors](/docs/features/vector-overlays)**: Overture buildings colored by roof shape known, height only, or neither.
 
 #### Details
 
@@ -17,9 +18,11 @@
 
 ##### App, docs
 
-- Sources Coverage: every small footprint stays visible zoomed out (a dot under 4 px); outline width up to 5 px; 3DTiled footprints follow the data, one outline per patch, FLAI kept (3,072, no circles).
+- Sources Coverage: every small footprint stays visible zoomed out, as a dot as wide as its outline; outline width up to 5 px; 3DTiled footprints follow the data, one outline per patch, from the world set only (3,364, no circles; FLAI has its own leaf).
 - Coverage gallery: In view ≥ 5 % by default; the overlap filters stay for the session.
 - Esri Wayback off: no requests and no spinner.
+- Esri World Imagery: a ? button finds its capture date at the map centre when Wayback is off.
+- Vector library: a line width per overlay. Saved videos: Top-down or Camera move badge.
 
 # Changelog — Video Playback, Coverage Filters, Large Geoglyphs
 
