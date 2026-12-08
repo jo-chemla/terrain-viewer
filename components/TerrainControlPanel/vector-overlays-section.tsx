@@ -4,11 +4,11 @@
 // TileJSON, a tile template, a MapLibre style, a GeoJSON, KML or GPX file,
 // read by lib/vector-source-detect.ts), each with its switch (one per view
 // in a split), its opacity, a Zoom to button and a settings popover (color
-// with transparency, point size, outlines, legend, credit, and Remove for
-// your own).
+// with transparency, point size, line width, outlines, legend with counts
+// in color by roof shape, credit, and Remove for your own).
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import type { MapRef } from "react-map-gl/maplibre"
 import { ChevronDown, ExternalLink, Library, Maximize2, Plus, Settings2, Shapes, Trash2 } from "lucide-react"
@@ -25,7 +25,7 @@ import { byodVectorOverlaysOpenAtom, customVectorSourcesAtom, vectorLibraryIdsAt
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { SourceCite, hasCitation } from "./source-cite"
 import { TileUrlRows } from "./source-metadata"
-import { allVectorSources, drawsPoints, hasCategories, POINT_RADIUS_MAX, POINT_RADIUS_MIN, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, vectorZoomTarget, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
+import { allVectorSources, drawsLines, drawsPoints, hasCategories, LINE_WIDTH_MAX, LINE_WIDTH_MIN, POINT_RADIUS_MAX, POINT_RADIUS_MIN, ROOF_CLASSES, roofClass, vectorLayerSpecs, type RoofClass, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, vectorZoomTarget, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
 import { detectVectorSource, heightFieldsOf, type DetectedVectorSource } from "@/lib/vector-source-detect"
 import { GroupHeading, SourceGridToggle, TooltipButton } from "./controls-components"
 import { ColorAlphaSwatch } from "./color-picker"
@@ -58,6 +58,7 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
   const active = sources.filter((s) => idsOf("A").includes(s.id)).length
   const shown = sources.filter((s) => onAnyView(s.id) && s.type !== "style")
   const anyHeight = sources.some((s) => !!s.heightField)
+  const anyRoof = sources.some((s) => !!s.roofShapeField)
   const add = (entry: VectorSourceEntry) => {
     setCustoms((prev) => [...prev.filter((s) => s.id !== entry.id), entry])
     if (!idsOf("A").includes(entry.id)) toggle("A", entry.id)
@@ -93,12 +94,15 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
                 </SelectContent>
               </Select>
             )}
-            <Select value={shared.colorBy} items={{ auto: "Color by category", single: "One color each", height: "Color by height" }} onValueChange={(v) => v && setShared({ ...shared, colorBy: v as VectorSharedStyle["colorBy"] })}>
+            <Select value={shared.colorBy} items={{ auto: "Color by category", single: "One color each", height: "Color by height", roof: "Color by roof shape" }} onValueChange={(v) => v && setShared({ ...shared, colorBy: v as VectorSharedStyle["colorBy"] })}>
               <Tip content="What colors every vector overlay"><SelectTrigger className="h-7 flex-1 min-w-0 text-xs"><SelectValue /></SelectTrigger></Tip>
               <SelectContent>
                 <SelectItem value="auto"><span className="block">Color by category</span><span className="block text-[10px] text-muted-foreground">Origin, kind or condition, where a source has one</span></SelectItem>
                 <SelectItem value="single"><span className="block">One color each</span><span className="block text-[10px] text-muted-foreground">Each source in its own color</span></SelectItem>
                 <SelectItem value="height"><span className="block">Color by height</span><span className="block text-[10px] text-muted-foreground">Where a source has heights</span></SelectItem>
+                {(anyRoof || shared.colorBy === "roof") && (
+                  <SelectItem value="roof"><span className="block">Color by roof shape</span><span className="block text-[10px] text-muted-foreground">Roof shape, height only, or neither (Overture buildings)</span></SelectItem>
+                )}
               </SelectContent>
             </Select>
           </div>
@@ -130,7 +134,7 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
                     <Maximize2 className="h-3.5 w-3.5" />
                   </Button></Tip>
                 )}
-                <VectorOverlaySettings source={source} style={style} onChange={(change) => patch(source.id, change)} onRemove={source.section === "custom" ? () => remove(source.id) : undefined} />
+                <VectorOverlaySettings source={source} style={style} mapRef={mapRef} onChange={(change) => patch(source.id, change)} onRemove={source.section === "custom" ? () => remove(source.id) : undefined} />
               </div>
             )
           })}
@@ -230,11 +234,51 @@ const AddVectorSourceDialog: React.FC<{ open: boolean; onOpenChange: (open: bool
   )
 }
 
-const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: VectorOverlayStyle; onChange: (change: Partial<VectorOverlayStyle>) => void; onRemove?: () => void }> = ({ source, style, onChange, onRemove }) => {
+/** The features of view A's map in color by roof shape, per class, while
+ *  the popover is open: the ones drawn in the view (a building cut by a
+ *  tile edge counted once), recounted when the map settles. Null when the
+ *  overlay is not in color by roof shape or not on view A. */
+function useRoofCounts(mapRef: React.RefObject<MapRef | null> | undefined, source: VectorSourceEntry, style: VectorOverlayStyle, open: boolean): Record<RoofClass, number> | null {
+  const [counts, setCounts] = useState<Record<RoofClass, number> | null>(null)
+  const active = open && style.colorBy === "roof" && !!source.roofShapeField
+  useEffect(() => {
+    const map = mapRef?.current?.getMap()
+    if (!active || !map) { setCounts(null); return }
+    const layerIds = vectorLayerSpecs(source, style, `vector-overlay-${source.id}`).filter((l) => l.type !== "circle").map((l) => l.id)
+    const ownLayers = new Set(source.sourceLayers ?? [])
+    const count = () => {
+      const present = layerIds.filter((id) => map.getLayer(id))
+      if (!present.length) { setCounts(null); return }
+      const seen = new Set<string>()
+      const out: Record<RoofClass, number> = { roof: 0, height: 0, none: 0 }
+      for (const f of map.queryRenderedFeatures({ layers: present })) {
+        // The buildings, not their parts (Overture's building_part, in 3D).
+        if (f.sourceLayer && ownLayers.size && !ownLayers.has(f.sourceLayer)) continue
+        const key = String(f.properties?.id ?? f.id ?? "")
+        if (key && seen.has(key)) continue
+        if (key) seen.add(key)
+        out[roofClass(source, f.properties ?? {})]++
+      }
+      setCounts(out)
+    }
+    count()
+    map.on("idle", count)
+    return () => { map.off("idle", count) }
+  }, [active, mapRef, source, style])
+  return counts
+}
+
+const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: VectorOverlayStyle; mapRef?: React.RefObject<MapRef | null>; onChange: (change: Partial<VectorOverlayStyle>) => void; onRemove?: () => void }> = ({ source, style, mapRef, onChange, onRemove }) => {
   const styled = source.type !== "style"
   const legend = vectorLegend(source, style)
+  const [open, setOpen] = useState(false)
+  const roofCounts = useRoofCounts(mapRef, source, style, open)
+  const countOf = (label: string): number | undefined => {
+    const c = roofCounts && ROOF_CLASSES.find((r) => r.label === label)
+    return c ? roofCounts[c.key] : undefined
+  }
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           <Tip content="Style, legend and credit"><Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 cursor-pointer" aria-label={`${source.shortName ?? source.name}: style and credit`}>
@@ -255,6 +299,9 @@ const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: Vector
             <span className="text-muted-foreground tabular-nums">{Math.round(style.opacity * 100)} %</span>
           </div>
         )}
+        {styled && style.colorBy === "roof" && (
+          <p className="text-muted-foreground">Colored by roof shape: a stated shape, else a height or floors, else neither.{roofCounts ? " Counts: the buildings drawn in the view." : ""}</p>
+        )}
         {styled && style.colorBy === "source" && hasCategories(source) && (
           <p className="text-muted-foreground">Colored by {(source.categoryLabel ?? "origin").toLowerCase()}.</p>
         )}
@@ -264,6 +311,14 @@ const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: Vector
             <Slider className="flex-1 min-w-0" aria-label="Point size" min={POINT_RADIUS_MIN} max={POINT_RADIUS_MAX} step={0.5}
               value={style.pointRadius} onValueChange={(v) => onChange({ pointRadius: v as number })} />
             <Tip content="Radius of a point at zoom 16 and beyond; smaller when zoomed out"><span className="text-muted-foreground tabular-nums shrink-0 w-10 text-right">{style.pointRadius} px</span></Tip>
+          </div>
+        )}
+        {styled && drawsLines(source) && (
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-muted-foreground shrink-0 w-16">Line width</span>
+            <Slider className="flex-1 min-w-0" aria-label="Line width" min={LINE_WIDTH_MIN} max={LINE_WIDTH_MAX} step={0.1}
+              value={style.lineWidth} onValueChange={(v) => onChange({ lineWidth: Math.round((v as number) * 10) / 10 })} />
+            <Tip content="Width of lines and polygon outlines at zoom 16 and beyond; thinner when zoomed out"><span className="text-muted-foreground tabular-nums shrink-0 w-10 text-right">{style.lineWidth} px</span></Tip>
           </div>
         )}
         {styled && (
@@ -278,6 +333,7 @@ const VectorOverlaySettings: React.FC<{ source: VectorSourceEntry; style: Vector
               <span key={label} className="inline-flex items-center gap-1 min-w-0">
                 <span className="h-2.5 w-2.5 rounded-sm shrink-0 border border-black/20" style={{ background: color }} />
                 <span className="truncate">{label}</span>
+                {countOf(label) !== undefined && <span className="text-muted-foreground tabular-nums">{countOf(label)!.toLocaleString()}</span>}
               </span>
             ))}
           </div>

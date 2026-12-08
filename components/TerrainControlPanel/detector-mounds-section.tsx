@@ -12,9 +12,6 @@ import { TellsFields } from "./tells-options-section"
 import { ColorAlphaSwatch } from "./color-picker"
 import { KNOWN_MOUND_SOURCE_IDS } from "@/lib/known-mounds"
 
-/** The Library entry of Walker et al. 2023's Amazonian sites (lib/custom-sources.json). */
-const AMAZON_SITES_ID = "amazon-sites-walker2023"
-
 // "hidden" is deliberately NOT an option here — visibility is the topmost
 // checkbox below (and the Tells toggle in Visualization Modes), not a style.
 const TELLS_STYLE_OPTIONS = [
@@ -74,14 +71,6 @@ export const DetectorMoundsSection: React.FC<{
     const rest = overlayIds.filter((id) => !(KNOWN_MOUND_SOURCE_IDS as readonly string[]).includes(id))
     setState({ vectorOverlayIds: on ? [...rest, ...KNOWN_MOUND_SOURCE_IDS] : rest })
   }
-  // The Amazon's known sites (Walker et al. 2023, a Library overlay): the
-  // reference for candidates over Amazonian earthworks, where the heritage
-  // exports hold few mounds.
-  const amazonOn = overlayIds.includes(AMAZON_SITES_ID)
-  const setAmazon = (on: boolean) => {
-    const rest = overlayIds.filter((id) => id !== AMAZON_SITES_ID)
-    setState({ vectorOverlayIds: on ? [...rest, AMAZON_SITES_ID] : rest })
-  }
 
   if (!state.tellsBeta) return null
 
@@ -117,22 +106,8 @@ export const DetectorMoundsSection: React.FC<{
             Known mounds
           </Label>
         </div>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="tells-amazon-sites"
-            checked={amazonOn}
-            onCheckedChange={(checked) => setAmazon(checked === true)}
-          />
-          <Label
-            htmlFor="tells-amazon-sites"
-            className="text-sm cursor-pointer"
-            title="The 2,081 known Amazonian sites of Walker et al. 2023 (PeerJ): earthworks (orange), dark earths (violet), other sites (grey). A reference for candidates over Amazonian earthworks; coordinates are often given to 10 m or 1 km."
-          >
-            Amazon earthworks
-          </Label>
-        </div>
         <p className="text-xs text-muted-foreground">
-          Reference layers to check candidates against: both are Vector overlays (Heritage group), listed and styled there.
+          A reference layer to check candidates against: three Vector overlays (Heritage group), listed and styled there.
         </p>
         <div className="flex items-center gap-2">
           <Label className="text-sm shrink-0 w-20">Method</Label>

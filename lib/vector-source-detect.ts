@@ -28,6 +28,7 @@ export const GEOJSON_MAX_BYTES = 10e6
 const HEIGHT_FIELDS = ["height", "render_height", "Height", "HEIGHT", "building:height", "hauteur"]
 const MIN_HEIGHT_FIELDS = ["min_height", "render_min_height"]
 const FLOOR_FIELDS = ["num_floors", "building:levels", "levels", "floors"]
+const ROOF_SHAPE_FIELDS = ["roof_shape", "roof:shape"]
 
 type VectorLayerMeta = { id?: unknown; fields?: Record<string, unknown>; minzoom?: unknown; maxzoom?: unknown }
 
@@ -58,12 +59,15 @@ function nameOf(url: string): string {
   } catch { return url }
 }
 
-/** The height, base and floor fields among the chosen layers' properties. */
-export function heightFieldsOf(layers: DetectedLayer[]): Pick<VectorSourceEntry, "heightField" | "minHeightField" | "floorsField"> {
+/** The height, base, floor and roof shape fields among the chosen layers'
+ *  properties (a roof shape offers color by roof shape, with or without a
+ *  height). */
+export function heightFieldsOf(layers: DetectedLayer[]): Pick<VectorSourceEntry, "heightField" | "minHeightField" | "floorsField" | "roofShapeField"> {
   const fields = new Set(layers.flatMap((l) => l.fields))
   const first = (names: string[]) => names.find((n) => fields.has(n))
   const heightField = first(HEIGHT_FIELDS)
-  return heightField ? { heightField, minHeightField: first(MIN_HEIGHT_FIELDS), floorsField: first(FLOOR_FIELDS) } : {}
+  const roofShapeField = first(ROOF_SHAPE_FIELDS)
+  return { ...(heightField ? { heightField, minHeightField: first(MIN_HEIGHT_FIELDS), floorsField: first(FLOOR_FIELDS) } : {}), ...(roofShapeField ? { roofShapeField } : {}) }
 }
 
 const base = (url: string, type: VectorSourceEntry["type"], name?: string): VectorSourceEntry => ({

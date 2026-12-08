@@ -57,7 +57,7 @@ export function allVectorSources(customs: readonly VectorSourceEntry[] = []): Ve
 export interface VectorOverlayStyle {
   /** "flat": footprints draped on the terrain; "3d": extruded by height. */
   mode: "flat" | "3d"
-  colorBy: "single" | "source" | "height"
+  colorBy: "single" | "source" | "height" | "roof"
   /** The single color (hex). */
   color: string
   /** 0..1 */
@@ -67,16 +67,31 @@ export interface VectorOverlayStyle {
   /** The radius of a point in pixels at zoom 16 and beyond; smaller at lower
    *  zooms, in proportion (POINT_RADIUS_MIN to POINT_RADIUS_MAX). */
   pointRadius: number
+  /** The width in pixels of lines and polygon outlines at zoom 16 and
+   *  beyond; thinner at lower zooms, in proportion (LINE_WIDTH_MIN to
+   *  LINE_WIDTH_MAX, the coverage overlays' outline range). */
+  lineWidth: number
 }
 
 export const POINT_RADIUS_MIN = 2
 export const POINT_RADIUS_MAX = 16
-export const VECTOR_STYLE_DEFAULT: VectorOverlayStyle = { mode: "flat", colorBy: "single", color: "#f97316", opacity: 0.7, outline: true, pointRadius: 6 }
+export const LINE_WIDTH_MIN = 0.5
+export const LINE_WIDTH_MAX = 5
+/** The width the layers were drawn with before the setting: an outline of
+ *  1.2 px at zoom 16 (a path and a lone perimeter 2.2 px, in proportion). */
+export const LINE_WIDTH_DEFAULT = 1.2
+export const VECTOR_STYLE_DEFAULT: VectorOverlayStyle = { mode: "flat", colorBy: "single", color: "#f97316", opacity: 0.7, outline: true, pointRadius: 6, lineWidth: LINE_WIDTH_DEFAULT }
 
 /** Whether the entry (or one of its companions) draws points: its settings
  *  then offer a point size. */
 export function drawsPoints(entry: VectorSourceEntry): boolean {
   return entry.type !== "style" && vectorParts(entry).some((p) => (p.geometries ?? ["polygon"]).includes("point"))
+}
+
+/** Whether the entry draws lines or polygon outlines: its settings then
+ *  offer a line width. */
+export function drawsLines(entry: VectorSourceEntry): boolean {
+  return entry.type !== "style" && vectorParts(entry).some((p) => (p.geometries ?? ["polygon"]).some((g) => g === "line" || g === "polygon"))
 }
 
 /** What every vector overlay shares (vectorOverlaySharedAtom): flat or 3D,
@@ -85,7 +100,7 @@ export function drawsPoints(entry: VectorSourceEntry): boolean {
  *  no category) falls back, as vectorStyleOf does for its own. */
 export interface VectorSharedStyle {
   mode: "flat" | "3d"
-  colorBy: "auto" | "single" | "source" | "height"
+  colorBy: "auto" | "single" | "source" | "height" | "roof"
 }
 
 /** Whether the entry has categories to color by (its `categories`, or the
@@ -111,8 +126,10 @@ export function vectorStyleOf(entry: VectorSourceEntry, saved?: Partial<VectorOv
     if (style.colorBy === "height") style.colorBy = own
   }
   if (!hasCategories(entry) && style.colorBy === "source") style.colorBy = "single"
+  if (!entry.roofShapeField && style.colorBy === "roof") style.colorBy = own
   style.opacity = Math.max(0, Math.min(1, Number.isFinite(style.opacity) ? style.opacity : VECTOR_STYLE_DEFAULT.opacity))
   style.pointRadius = Math.max(POINT_RADIUS_MIN, Math.min(POINT_RADIUS_MAX, Number.isFinite(style.pointRadius) ? style.pointRadius : VECTOR_STYLE_DEFAULT.pointRadius))
+  style.lineWidth = Math.max(LINE_WIDTH_MIN, Math.min(LINE_WIDTH_MAX, Number.isFinite(style.lineWidth) ? style.lineWidth : LINE_WIDTH_DEFAULT))
   return style
 }
 
@@ -233,6 +250,33 @@ export function featureHeight(entry: VectorSourceEntry, properties: Record<strin
   return fallback
 }
 
+// ── Roof shape ──────────────────────────────────────────────────────────────
+
+/** Color by roof shape, three classes: a stated roof shape (whatever it is,
+ *  "flat" included), else a known height (a height, or floors: the floors
+ *  count as a height, FLOOR_M each, as they do in 3D), else neither. Yellow
+ *  for the height only, apart from a grey basemap. */
+export type RoofClass = "roof" | "height" | "none"
+export const ROOF_CLASSES: readonly { key: RoofClass; label: string; color: string }[] = [
+  { key: "roof", label: "roof shape", color: "#16a34a" },
+  { key: "height", label: "height, no roof shape", color: "#facc15" },
+  { key: "none", label: "no height, no roof shape", color: "#dc2626" },
+]
+const ROOF_COLOR = Object.fromEntries(ROOF_CLASSES.map((c) => [c.key, c.color])) as Record<RoofClass, string>
+
+/** A decoded feature's class (keep in step with roofShapeExpression). */
+export function roofClass(entry: VectorSourceEntry, properties: Record<string, unknown>): RoofClass {
+  const shape = entry.roofShapeField ? properties[entry.roofShapeField] : undefined
+  if (shape !== undefined && shape !== null && String(shape) !== "") return "roof"
+  return featureHeight(entry, properties, -1) > 0 ? "height" : "none"
+}
+
+/** The color by roof shape as a MapLibre value. */
+export function roofShapeExpression(entry: VectorSourceEntry): Expr {
+  const field = entry.roofShapeField ?? ""
+  return ["case", ["!=", ["to-string", ["get", field]], ""], ROOF_COLOR.roof, [">", heightExpression(entry, -1), 0], ROOF_COLOR.height, ROOF_COLOR.none]
+}
+
 /** The color of a feature by its category, as a MapLibre value: the first
  *  matching category of `categories`, else the `sourceField` match, else
  *  the single color. */
@@ -266,6 +310,7 @@ export function colorExpression(entry: VectorSourceEntry, style: VectorOverlaySt
     const h = heightExpression(entry, -1)
     return ["case", ["<", h, 0], NO_HEIGHT_COLOR, ["interpolate", ["linear"], h, ...HEIGHT_RAMP.flat()]]
   }
+  if (style.colorBy === "roof" && entry.roofShapeField) return roofShapeExpression(entry)
   return style.color
 }
 
@@ -292,6 +337,13 @@ export function darken(hex: string, by = 0.45): string {
 export function pointRadiusExpression(radius: number = VECTOR_STYLE_DEFAULT.pointRadius): Expr {
   const r = (f: number) => Math.round(radius * f * 10) / 10
   return ["interpolate", ["linear"], ["zoom"], 3, r(1.6 / 6), 9, r(0.5), 16, r(1)]
+}
+
+/** A line width by zoom: `stops` (zoom, width at the default line width)
+ *  scaled to the style's line width, rounded to a hundredth. */
+export function lineWidthExpression(lineWidth: number, stops: readonly [number, number][]): Expr {
+  const k = (Number.isFinite(lineWidth) && lineWidth > 0 ? lineWidth : LINE_WIDTH_DEFAULT) / LINE_WIDTH_DEFAULT
+  return ["interpolate", ["linear"], ["zoom"], ...stops.flatMap(([z, w]) => [z, Math.round(w * k * 100) / 100])]
 }
 
 /** The layers an entry is drawn with, bottom first; ids start with
@@ -337,17 +389,17 @@ export function vectorLayerSpecs(entry: VectorSourceEntry, style: VectorOverlayS
         // Outlines only, in the color a fill would have had: a perimeter the
         // size of a region stays a line.
         out.push({ id: `${prefix}-${layer}-line`, type: "line", ...sl(layer), minzoom, filter: polygon, layout: { "line-join": "round" },
-          paint: { "line-color": color, "line-opacity": lineOpacity, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 0.8, 12, 1.4, 16, 2.2] } })
+          paint: { "line-color": color, "line-opacity": lineOpacity, "line-width": lineWidthExpression(style.lineWidth, [[6, 0.8], [12, 1.4], [16, 2.2]]) } })
       } else if (style.outline) {
         out.push({ id: `${prefix}-${layer}-line`, type: "line", ...sl(layer), minzoom, filter: polygon, layout: { "line-join": "round" },
-          paint: { "line-color": lineColor, "line-opacity": lineOpacity, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.4, 16, 1.2] } })
+          paint: { "line-color": lineColor, "line-opacity": lineOpacity, "line-width": lineWidthExpression(style.lineWidth, [[12, 0.4], [16, 1.2]]) } })
       }
     }
     // Lines and points of a source of your own, in the fill color.
     if (geometries.has("line")) {
       out.push({ id: `${prefix}-${layer}-path`, type: "line", ...sl(layer), minzoom, filter: only(["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false]),
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": color, "line-opacity": lineOpacity, "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 16, 2.2] } })
+        paint: { "line-color": color, "line-opacity": lineOpacity, "line-width": lineWidthExpression(style.lineWidth, [[8, 0.6], [16, 2.2]]) } })
     }
     if (geometries.has("point")) {
       out.push({ id: `${prefix}-${layer}-point`, type: "circle", ...sl(layer), minzoom, filter: only(["match", ["geometry-type"], ["Point", "MultiPoint"], true, false]),
@@ -377,6 +429,7 @@ export function vectorLegend(entry: VectorSourceEntry, style: VectorOverlayStyle
     return [...entry.categories.filter((c) => !seen.has(c.label) && !!seen.add(c.label)).map((c): [string, string] => [c.label, c.color]), ["other", style.color]]
   }
   if (style.colorBy === "source" && entry.sourceColors) return Object.entries(entry.sourceColors)
+  if (style.colorBy === "roof" && entry.roofShapeField) return ROOF_CLASSES.map((c): [string, string] => [c.label, c.color])
   if (style.colorBy === "height" && entry.heightField) return [...HEIGHT_RAMP.map(([m, c]): [string, string] => [`${m} m`, c]), ["no height", NO_HEIGHT_COLOR]]
   return []
 }
