@@ -28,7 +28,7 @@ import { ownTileUrl } from "@/lib/source-tile-urls"
 import { pushToast } from "@/components/ui/toast"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { coverageOverlaysAtom, coverageGroups, type EliLike } from "@/lib/coverage-overlays"
+import { coverageOverlaysAtom, coverageGroups, coverageGainsIds, tickCoverageOverlaysAtom, type EliLike } from "@/lib/coverage-overlays"
 import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEntries } from "./historical-catalog-tree"
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
@@ -465,12 +465,20 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   }, [eliWanted, mapRef, state.lat, state.lng, state.zoom])
   const groups = useMemo(() => coverageGroups({ terrains, basemaps, eliInView }), [terrains, basemaps, eliInView])
   const set = new Set(selected)
-  const setMany = (ids: string[], on: boolean) => setSelected((prev) => {
+  // A user tick: switching a footprint on also turns the master switch on.
+  const tickSelected = useSetAtom(tickCoverageOverlaysAtom)
+  const setMany = (ids: string[], on: boolean) => tickSelected((prev) => {
     const next = new Set(prev)
     for (const id of ids) on ? next.add(id) : next.delete(id)
     return [...next]
   })
   const timelineCatalogs: string[] = state.timelineCatalogs ?? []
+  // The historical catalogs ticked here: their items' footprints are drawn
+  // under the same master switch, so a catalog switched on turns it on.
+  const setTimelineCatalogs = (ids: string[]) => {
+    setState?.({ timelineCatalogs: ids })
+    if (!visible && coverageGainsIds(timelineCatalogs, ids)) setVisible(true)
+  }
   const leavesOf = (g: (typeof groups)[number]): (typeof g.leaves) => [...g.leaves, ...groups.filter((c) => c.parent === g.key).flatMap(leavesOf)]
   // Opt-in leaves (the 3DTiled large footprints and by-set leaves) are left
   // off by a group or section tick, unless the group holds nothing else: a
@@ -572,7 +580,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const sectionState = (key: string): { on: number; total: number; all?: boolean; toggle: (on: boolean) => void } => {
     if (key === "Historical") {
       const on = historicalTicks.filter((id) => timelineCatalogs.includes(id)).length + historicalCov.filter((id) => set.has(id)).length
-      return { on, total: historicalTicks.length + historicalCov.length, toggle: (v) => { setState?.({ timelineCatalogs: v ? [...new Set([...timelineCatalogs, ...historicalTicks])] : timelineCatalogs.filter((id) => !historicalTicks.includes(id)) }); setMany(historicalCov, v) } }
+      return { on, total: historicalTicks.length + historicalCov.length, toggle: (v) => { setTimelineCatalogs(v ? [...new Set([...timelineCatalogs, ...historicalTicks])] : timelineCatalogs.filter((id) => !historicalTicks.includes(id))); setMany(historicalCov, v) } }
     }
     const leaves = (key === "Terrain" ? terrainGroups : staticGroups).flatMap(leavesOf)
     const auto = autoLeaves(leaves)
@@ -692,7 +700,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
       {(!search || search.catalogs.size > 0) && sectionHeader("Historical", "Basemaps · Historical")}
       {(!search || search.catalogs.size > 0) && secOpen("Historical") && (
         <div className="pl-1 min-w-0">
-          <HistoricalCatalogTree compact roots={HISTORICAL_TREE_ROOTS} selected={timelineCatalogs} onChange={(ids) => setState?.({ timelineCatalogs: ids })} center={state.lng != null && state.lat != null ? [state.lng, state.lat] : undefined}
+          <HistoricalCatalogTree compact roots={HISTORICAL_TREE_ROOTS} selected={timelineCatalogs} onChange={setTimelineCatalogs} center={state.lng != null && state.lat != null ? [state.lng, state.lat] : undefined}
             filter={search ? { query: q, ids: search.catalogs } : undefined} />
         </div>
       )}

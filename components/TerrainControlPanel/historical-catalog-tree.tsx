@@ -35,7 +35,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENTRIES, ISO3_NAMES, MY_CATALOGS_ROOT, catalogStatusAtom, timelineCatalogsAtom, isStacCatalogId, stacCatalogDef, stacSpecOfId, type TimelineCatalog } from "@/lib/timeline-catalogs"
-import { coverageOverlaysAtom } from "@/lib/coverage-overlays"
+import { coverageOverlaysAtom, tickCoverageOverlaysAtom } from "@/lib/coverage-overlays"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom } from "@/lib/settings-atoms"
 import { AddTimelineCatalogDialog } from "./add-timeline-catalog-dialog"
 import { Tip } from "@/components/ui/tooltip"
@@ -143,7 +143,9 @@ export const HistoricalCatalogTree: React.FC<{
     if (!spec) return
     setCustomCatalogs((prev) => (prev.some((x) => x.id === c.id) ? prev : [...prev, { id: c.id, label: c.label, short: c.short, endpoint: spec.endpoint, kind: spec.kind, collection: spec.collection, color: c.color }]))
   }
-  const [coverage, setCoverage] = useAtom(coverageOverlaysAtom)
+  const coverage = useAtomValue(coverageOverlaysAtom)
+  // A footprint-only catalog ticked on also turns the coverage master on.
+  const setCoverage = useSetAtom(tickCoverageOverlaysAtom)
   const [footprints, setFootprints] = useAtom(timelineFootprintsAtom)
   const [windowFilter, setWindowFilter] = useAtom(timelineWindowFilterAtom)
   const [follow, setFollow] = useAtom(timelineFollowViewportAtom)

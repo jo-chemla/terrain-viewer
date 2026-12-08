@@ -4,7 +4,7 @@ import { atom } from "jotai"
 import { createParser } from "nuqs"
 import type { FeatureCollection, Feature, Polygon, Position } from "geojson"
 import customSources from "./custom-sources.json"
-import type { CustomTerrainSource, CustomBasemapSource } from "./settings-atoms"
+import { coverageVisibleAtom, type CustomTerrainSource, type CustomBasemapSource } from "./settings-atoms"
 import { loadEliCoverageFeatures } from "./eli-geometry"
 import { QMS_API, QMS_SUPPORTED_TYPES, parseQmsExtent, type QmsSearchResult } from "./qms"
 
@@ -34,6 +34,27 @@ import { QMS_API, QMS_SUPPORTED_TYPES, parseQmsExtent, type QmsSearchResult } fr
  * detail, color, hollow, url.
  */
 export const coverageOverlaysAtom = atom<string[]>([])
+
+/** True when `next` holds an id `prev` does not: a write that switches a
+ *  footprint on. */
+export function coverageGainsIds(prev: readonly string[], next: readonly string[]): boolean {
+  const had = new Set(prev)
+  return next.some((id) => !had.has(id))
+}
+
+/** A user tick in the coverage tree (a leaf, a group, a section): writes the
+ *  selection and, when it switches a footprint on while the master switch
+ *  (coverageVisibleAtom) is off, turns the master on too, or the tick would
+ *  draw nothing. Unticking never touches the master. The automatic writes
+ *  (the URL mirror, the active sources' extents) go to coverageOverlaysAtom
+ *  directly and leave the master as the user set it. */
+export const tickCoverageOverlaysAtom = atom(null, (get, set, update: (prev: string[]) => string[]) => {
+  const prev = get(coverageOverlaysAtom)
+  const next = update(prev)
+  if (next === prev) return
+  set(coverageOverlaysAtom, next)
+  if (coverageGainsIds(prev, next) && !get(coverageVisibleAtom)) set(coverageVisibleAtom, true)
+})
 
 export const MAPTERHORN_COVERAGE_TILES = "https://single-archive-tiles.mapterhorn.com/coverage/{z}/{x}/{y}.mvt"
 export const MAPTERHORN_COVERAGE_LAYER = "coverage"

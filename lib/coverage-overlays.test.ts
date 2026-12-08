@@ -83,3 +83,25 @@ test("Sustainable Landscapes Brazil: a leaf of 3D and LiDAR coverage; tiles grou
   assert.equal(boxRing("-2.42361 -59.8642 -2.42361 -59.8472"), null, "a box with no height")
   assert.equal(pointsBox(["-3 -54 -2 -54 -2 -53 -3 -53"]), "-3 -54 -2 -53")
 })
+
+test("coverageGainsIds: a write that switches a footprint on", async () => {
+  const { coverageGainsIds } = await import("./coverage-overlays")
+  assert.equal(coverageGainsIds([], ["mapterhorn"]), true)
+  assert.equal(coverageGainsIds(["a", "b"], ["b"]), false)
+  assert.equal(coverageGainsIds(["a"], ["a"]), false)
+  assert.equal(coverageGainsIds(["a"], ["b"]), true)
+})
+
+test("tickCoverageOverlaysAtom: ticking on turns the master on, unticking leaves it", async () => {
+  const { createStore } = await import("jotai")
+  const { tickCoverageOverlaysAtom, coverageOverlaysAtom } = await import("./coverage-overlays")
+  const { coverageVisibleAtom } = await import("./settings-atoms")
+  const store = createStore()
+  store.set(coverageVisibleAtom, false)
+  store.set(tickCoverageOverlaysAtom, (prev) => [...prev, "mapterhorn"])
+  assert.deepEqual(store.get(coverageOverlaysAtom), ["mapterhorn"])
+  assert.equal(store.get(coverageVisibleAtom), true)
+  store.set(coverageVisibleAtom, false)
+  store.set(tickCoverageOverlaysAtom, () => [])
+  assert.equal(store.get(coverageVisibleAtom), false)
+})
