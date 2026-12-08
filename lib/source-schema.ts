@@ -349,6 +349,9 @@ export interface VectorSourceEntry extends SourceEntryBase {
   minHeightField?: string
   /** Property holding a number of floors, for a feature with no height. */
   floorsField?: string
+  /** Property holding a roof shape ("gabled", "hipped", "flat"; Overture's
+   *  roof_shape, OSM's roof:shape): offers color by roof shape. */
+  roofShapeField?: string
   /** Property naming where a feature comes from (OSM, Microsoft, Google):
    *  offers color by source, with `sourceColors` (value to color; a value
    *  not listed takes the single color). */
