@@ -35,6 +35,7 @@ import { activeDrawModeAtom } from "./TerraDrawSystem"
 import { GEOREF_TYPES, fitGeoref, fitBounds, gcpsFromParam, gcpsToParam, minPointsFor, worldFile, type GeorefGcp, type GeorefType } from "@/lib/georef"
 import { track } from "@/lib/analytics"
 import { Tip } from "@/components/ui/tooltip"
+import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 
 const MARKER_COLOR = "#f59e0b"
 const WKT_4326 = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]'
@@ -235,7 +236,7 @@ export const GeorefSection: React.FC<{
     } as CustomBasemapSource
     setCustomBasemapSources((prev) => existing ? prev.map((s) => (s.id === existing.id ? entry : s)) : [...prev, entry])
     const ids: string[] = state.overlayBasemapIds || []
-    setState({ overlayBasemapIds: ids.includes(entry.id) ? ids : [...ids, entry.id], showRasterBasemap: true, georefImage: "", georefGcps: "" })
+    setState({ ...withRasterBasemapOn(state, { overlayBasemapIds: ids.includes(entry.id) ? ids : [...ids, entry.id] }), georefImage: "", georefGcps: "" })
     track("georef-save-overlay", { type: fit.type, points: gcps.length, local: type === "image-local" })
     pushToast({ key: "georef", title: existing ? "Overlay updated" : "Saved as a basemap overlay", body: "Basemap > Bring Your Own Data > Overlays. Edit its points again from there.", duration: 6000 })
     setImage(null); setImagePts([]); setMapPts([]); setSelected(null); setIsActive(false); setEditingId(null); fileRef.current = null

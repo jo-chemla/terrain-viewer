@@ -27,6 +27,7 @@ import { VECTOR_LIBRARY, vectorLibraryGroups, vectorSearchText, vectorZoomTarget
 import { CopyModalLinkButton } from "./controls-components"
 import { CrossLibraryHint, LibraryTabBar, libraryMatchCount } from "./sample-sources-modal"
 import { Tip } from "@/components/ui/tooltip"
+import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 
 /** What a row says its tiles are. */
 const TRANSPORT: Record<VectorSourceEntry["type"], string> = { pmtiles: "pmtiles", mvt: "mvt", tilejson: "tilejson", style: "style", geojson: "geojson", cityjson: "cityjson" }
@@ -63,7 +64,7 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
     if (!show || !state || !setState) return
     const side: ViewId = state.basemapPerView && state.splitStyle !== "off" ? activeView ?? "A" : "A"
     const missing = rows.map((s) => s.id).filter((id) => !idsOf(side).includes(id))
-    if (missing.length) setState({ [vectorOverlayField(side)]: [...idsOf(side), ...missing] })
+    if (missing.length) setState(withRasterBasemapOn(state, { [vectorOverlayField(side)]: [...idsOf(side), ...missing] }))
   }
   // Off the list and off every view: a source a view still shows stays
   // listed, so the minus would otherwise seem to do nothing.

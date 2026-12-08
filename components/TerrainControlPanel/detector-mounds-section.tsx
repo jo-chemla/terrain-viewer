@@ -11,6 +11,7 @@ import { Section, CycleButtonGroup, SegmentedToggle } from "./controls-component
 import { TellsFields } from "./tells-options-section"
 import { ColorAlphaSwatch } from "./color-picker"
 import { KNOWN_MOUND_SOURCE_IDS } from "@/lib/known-mounds"
+import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 
 // "hidden" is deliberately NOT an option here — visibility is the topmost
 // checkbox below (and the Tells toggle in Visualization Modes), not a style.
@@ -69,7 +70,7 @@ export const DetectorMoundsSection: React.FC<{
   const knownMoundsOn = KNOWN_MOUND_SOURCE_IDS.every((id) => overlayIds.includes(id))
   const setKnownMounds = (on: boolean) => {
     const rest = overlayIds.filter((id) => !(KNOWN_MOUND_SOURCE_IDS as readonly string[]).includes(id))
-    setState({ vectorOverlayIds: on ? [...rest, ...KNOWN_MOUND_SOURCE_IDS] : rest })
+    setState(withRasterBasemapOn(state, { vectorOverlayIds: on ? [...rest, ...KNOWN_MOUND_SOURCE_IDS] : rest }))
   }
 
   if (!state.tellsBeta) return null

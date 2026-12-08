@@ -85,6 +85,7 @@ import { resolveLinkedTerrainId } from "@/lib/linked-sources"
 import customSources from "@/lib/custom-sources.json"
 import { TITILER_CACHE_KEY } from "@/lib/titiler-health"
 import { Tip } from "@/components/ui/tooltip"
+import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 const SAMPLE_BASEMAP_SOURCES = customSources['SAMPLE_BASEMAPS_SOURCES']
 
 export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppState; mapRef: React.RefObject<MapRef | null> }> = ({ state, setState, mapRef }) => {
@@ -226,14 +227,15 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
       // with "Basemap" unticked in Visualization looked like a silent failure.
       // An 'overlay'-role source (ELI flags some layers that way) is not in the
       // basemap list at all: it goes onto the overlay stack instead.
-      const show = state.showRasterBasemap ? {} : { showRasterBasemap: true }
+      // (lib/raster-auto-on.ts: on for the views that get it.)
+      const show = (u: Record<string, unknown>) => withRasterBasemapOn(state, u)
       if (newSource.role === "overlay") {
         const ids: string[] = state.overlayBasemapIds || []
-        setState({ ...show, overlayBasemapIds: ids.includes(newSource.id) ? ids : [...ids, newSource.id] })
+        setState(show({ overlayBasemapIds: ids.includes(newSource.id) ? ids : [...ids, newSource.id] }))
       } else if (newSource.linkedTerrainId) {
-        setState(fanOutWhenSingle(state, { ...show, basemapSource: newSource.id, basemapSourceA: newSource.id, sourceA: newSource.linkedTerrainId }))
+        setState(show(fanOutWhenSingle(state, { basemapSource: newSource.id, basemapSourceA: newSource.id, sourceA: newSource.linkedTerrainId })))
       } else {
-        setState(fanOutWhenSingle(state, { ...show, basemapSource: newSource.id, basemapSourceA: newSource.id }))
+        setState(show(fanOutWhenSingle(state, { basemapSource: newSource.id, basemapSourceA: newSource.id })))
       }
     }
   }, [customBasemapSources, setCustomBasemapSources, setState, state])

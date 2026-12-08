@@ -36,6 +36,7 @@ import { Tip } from "@/components/ui/tooltip"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo, type BuiltinSourceRef } from "./builtin-source-info"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
+import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 
 // historicalTimelineSyncAtom lives in lib/settings-atoms.ts: TerrainViewer
 // reads it too (which pill list gates the live Esri date's Wayback walk).
@@ -987,8 +988,13 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     }
   }, [state.basemapPerView])
 
+  // A view moved onto historical imagery gets the Raster Basemap mode
+  // (lib/raster-auto-on.ts), as when a basemap is picked in the sidebar.
+  // The state through a ref: the callback stays stable (effects depend on it).
+  const tickStateRef = useRef(state)
+  tickStateRef.current = state
   const setTickForSide = useCallback((side: ViewId, tick: TimelineTick) => {
-    setState(buildTickUpdates(side, tick))
+    setState(withRasterBasemapOn(tickStateRef.current as Record<string, unknown>, buildTickUpdates(side, tick)))
   }, [buildTickUpdates, setState])
 
   // A dashed tick picked before its imagery date is known: the view shows that
@@ -1418,7 +1424,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
         const cat = catalogOfBasemapId(tick.ref)
         const replaces = !!NATIONAL_SOURCE_BY_ID[cat]?.complete
         const next = [...current.filter((id) => id !== tick.ref && !(replaces && isCatalogBasemapId(id) && catalogOfBasemapId(id) === cat)), tick.ref]
-        if (next.length !== current.length || next.some((id, i) => id !== current[i])) setState({ [field]: next, ...(state.showRasterBasemap ? {} : { showRasterBasemap: true }) })
+        if (next.length !== current.length || next.some((id, i) => id !== current[i])) setState(withRasterBasemapOn(state, { [field]: next }))
       }
     }
     // A catalog item much smaller than the view (a city plan, one flight)
@@ -1502,7 +1508,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     const field = side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`
     const current: string[] = stateField(state, field) || []
     // A second press on the same view takes the overlay off it.
-    setState({ [field]: current.includes(tick.ref) ? current.filter((x) => x !== tick.ref) : [...current, tick.ref], ...(state.showRasterBasemap ? {} : { showRasterBasemap: true }) })
+    setState(withRasterBasemapOn(state, { [field]: current.includes(tick.ref) ? current.filter((x) => x !== tick.ref) : [...current, tick.ref] }))
   }, [setTickForSide, setCustomBasemaps, state, setState])
   // Kept as an overlay: it stacks on the basemap of whichever view wants it.
   const keepTick = useCallback((tick: TimelineTick) => {
