@@ -79,6 +79,14 @@ export const KNOWN_MOUND_SOURCE_IDS = ["known-mounds-inventories", "known-mounds
  *  pointRadiusExpression): 1.5 times the vector overlays' default of 6. */
 export const KNOWN_MOUND_POINT_RADIUS = 9
 
+/** Where the Known mounds' Zoom to button goes: the Normanton Down and
+ *  Stonehenge Down barrow cemeteries (the detector's first evaluation area,
+ *  scripts/eval-mound-detector.mjs), where all three exports hold mounds.
+ *  Each entry needs its own: the base entries' samples (Paris for the
+ *  inventories, Damascus for OSM, Rome for Wikidata) show heritage sites,
+ *  not mounds, and Paris has none. */
+export const KNOWN_MOUND_SAMPLE = { lng: -1.83, lat: 51.17, zoom: 14 } as const
+
 /** Each Known mounds entry: the Library entry it filters and its filter. */
 export const KNOWN_MOUND_SOURCES: readonly { id: (typeof KNOWN_MOUND_SOURCE_IDS)[number]; base: string; name: string; shortName: string; color: string; filter: () => Expr }[] = [
   { id: "known-mounds-wikidata", base: "hwai-heritage-wikidata", name: "Known mounds - Wikidata (tumuli, barrows, tells, kurgans, cairns)", shortName: "Mounds: Wikidata", color: "#facc15", filter: moundClassFilter },

@@ -67,7 +67,7 @@ def building_sources():
         entries = json.load(f).get("SAMPLE_VECTOR_SOURCES", [])
     return [{k: e[k] for k in BUILDING_FIELDS if k in e} for e in entries
             if e.get("heightField") and e.get("type") != "style" and e.get("sourceLayers")
-            and e.get("libraryGroup") == "buildings"]
+            and e.get("libraryGroup") == "buildings" and "filter" not in e]
 
 
 VECTOR_FIELDS = ("id", "name", "shortName", "type", "url", "format", "resolver", "fallbackRelease", "minzoom", "maxzoom", "bounds",
@@ -82,10 +82,13 @@ def vector_sources():
     kind, its layers and geometries, its categories and colors, its
     attribution and licence. An entry whose colors come from values joined
     at view time (`join`: the day's avalanche danger per region) is left out:
-    the plugin has no such join, and would draw its regions in one color."""
+    the plugin has no such join, and would draw its regions in one color.
+    So is an entry with a MapLibre `filter` (OpenStreetMap buildings with
+    roof shapes: Overture's archive cut down to its OSM features): the plugin
+    applies none, and would draw every feature under the entry's name."""
     with open(os.path.join(ROOT, "lib", "custom-sources.json"), encoding="utf-8") as f:
         entries = json.load(f).get("SAMPLE_VECTOR_SOURCES", [])
-    return [{k: e[k] for k in VECTOR_FIELDS if k in e} for e in entries if "join" not in e]
+    return [{k: e[k] for k in VECTOR_FIELDS if k in e} for e in entries if "join" not in e and "filter" not in e]
 
 
 RASTER_FIELDS = ("id", "name", "shortName", "type", "url", "role", "scheme", "minzoom", "maxzoom", "bounds", "tileSize", "apiKey", "domainLocked",
