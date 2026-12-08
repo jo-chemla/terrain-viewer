@@ -56,6 +56,7 @@ import { useBlendToggleShortcut } from "@/lib/use-blend-toggle-shortcut"
 import { useUrlStateHistory } from "@/lib/use-url-state-history"
 import { cn } from "@/lib/utils"
 import { embedSafeStorage } from "@/lib/embed-storage"
+import { rasterBasemapOnPatch, withRasterBasemapOn } from "@/lib/raster-auto-on"
 
 // --- Persisted state ---
 export const isSidebarOpenAtom = atomWithStorage("isSidebarOpen", true, embedSafeStorage<boolean>())
@@ -297,16 +298,16 @@ export function TerrainControlPanel({
   // The state through a ref: the callback stays stable across camera moves.
   const basemapStateRef = useRef(state)
   basemapStateRef.current = state
+  // A basemap picked or an overlay switched on for a view turns the mode on
+  // for that view only, with per-view modes (lib/raster-auto-on.ts); a
+  // restyle (opacity, per-view basemaps) turns it on when no view shows it.
   const setBasemapState = useCallback((updates: Record<string, unknown>, options?: { shallow?: boolean }) => {
-    const addsOverlay = (k: string) => {
-      const next = updates[k], prev = (basemapStateRef.current as Record<string, unknown>)[k]
-      return Array.isArray(next) && next.some((id) => !(Array.isArray(prev) && prev.includes(id)))
-    }
-    const touchesBasemap = Object.keys(updates).some((k) =>
-      k.startsWith("basemapSource") || k.startsWith("rasterBasemap") || k === "basemapPerView" || (k.startsWith("overlayBasemapIds") && addsOverlay(k)))
-    if (touchesBasemap && !state.showRasterBasemap && !("showRasterBasemap" in updates)) setState({ ...updates, showRasterBasemap: true }, options)
-    else setState(updates, options)
-  }, [setState, state.showRasterBasemap])
+    const prev = basemapStateRef.current as Record<string, unknown>
+    let next = withRasterBasemapOn(prev, updates)
+    if (next === updates && !("showRasterBasemap" in updates) && Object.keys(updates).some((k) => k.startsWith("rasterBasemap") || k === "basemapPerView"))
+      next = { ...updates, ...rasterBasemapOnPatch({ ...prev, ...updates }, [], true) }
+    setState(next, options)
+  }, [setState])
   const { draw } = useTerraDraw(mapRef, viewMapRefs)
   // drawingUrl (state list) <-> drawingUrlsAtom, both ways: the URL seeds
   // the atom, and a layer imported with "Keep in the link" or deleted in the

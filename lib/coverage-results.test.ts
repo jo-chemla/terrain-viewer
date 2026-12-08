@@ -1,7 +1,7 @@
 // node scripts/test-lib.mjs lib/coverage-results.test.ts
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { filterCoverage, isCoverageFiltered, sortCoverage, coverageGroups, hitDate, yearInText, coverageResultsKind, coverageResultsDefaults, coverageMostlyPictured, hasPicture, brokenThumbs, NO_COVERAGE_FILTER, NO_COVERAGE_OVERLAP, COVERAGE_OVERLAP_DEFAULT, coverageOverlapFilterAtom, effectiveCoverageFilter, type CoverageHit } from "./coverage-results"
+import { filterCoverage, isCoverageFiltered, sortCoverage, coverageGroups, hitDate, yearInText, coverageResultsKind, coverageResultsDefaults, coverageMostlyPictured, hasPicture, brokenThumbs, NO_COVERAGE_FILTER, NO_COVERAGE_OVERLAP, COVERAGE_OVERLAP_DEFAULT, COVERAGE_SESSION_DEFAULT, NO_COVERAGE_SESSION, coverageSessionFilterAtom, effectiveCoverageFilter, type CoverageHit } from "./coverage-results"
 import { createStore } from "jotai"
 import { mapWarperPreview, mapWarperViewQuery, mapWarperItems, type UndatedCatalogItem } from "./timeline-catalogs"
 
@@ -57,16 +57,37 @@ test("overlap defaults: In view >= 5 % for the session, off without stats", () =
   assert.deepEqual(COVERAGE_OVERLAP_DEFAULT, { minCover: 0, minInView: 0.05 })
   // the session atom starts there, holds a pick, and a fresh store (a reload) starts over
   const store = createStore()
-  assert.deepEqual(store.get(coverageOverlapFilterAtom), COVERAGE_OVERLAP_DEFAULT)
-  store.set(coverageOverlapFilterAtom, { minCover: 0.25, minInView: 0 })
-  assert.deepEqual(store.get(coverageOverlapFilterAtom), { minCover: 0.25, minInView: 0 })
-  assert.deepEqual(createStore().get(coverageOverlapFilterAtom), COVERAGE_OVERLAP_DEFAULT)
+  assert.deepEqual(store.get(coverageSessionFilterAtom), COVERAGE_SESSION_DEFAULT)
+  assert.deepEqual(COVERAGE_SESSION_DEFAULT, { dated: false, withPicture: false, usable: false, ...COVERAGE_OVERLAP_DEFAULT })
+  store.set(coverageSessionFilterAtom, { ...COVERAGE_SESSION_DEFAULT, minCover: 0.25, minInView: 0 })
+  assert.deepEqual(store.get(coverageSessionFilterAtom), { ...COVERAGE_SESSION_DEFAULT, minCover: 0.25, minInView: 0 })
+  assert.deepEqual(createStore().get(coverageSessionFilterAtom), COVERAGE_SESSION_DEFAULT)
   // the list's own fields plus the session's minimums; none when no hit has stats
   const local = { ...NO_COVERAGE_FILTER, text: "paris" }
-  assert.deepEqual(effectiveCoverageFilter(local, COVERAGE_OVERLAP_DEFAULT, true), { ...local, minInView: 0.05 })
-  assert.deepEqual(effectiveCoverageFilter(local, COVERAGE_OVERLAP_DEFAULT, false), { ...local, ...NO_COVERAGE_OVERLAP })
+  assert.deepEqual(effectiveCoverageFilter(local, COVERAGE_SESSION_DEFAULT, true), { ...local, minInView: 0.05 })
+  assert.deepEqual(effectiveCoverageFilter(local, COVERAGE_SESSION_DEFAULT, false), { ...local, ...NO_COVERAGE_OVERLAP })
   // the default drops the country- and continent-wide maps of the city click
-  assert.deepEqual(filterCoverage(hits, effectiveCoverageFilter(NO_COVERAGE_FILTER, COVERAGE_OVERLAP_DEFAULT, true)).map((h) => h.label), ["Plan de Paris", "Paris 1900"])
+  assert.deepEqual(filterCoverage(hits, effectiveCoverageFilter(NO_COVERAGE_FILTER, COVERAGE_SESSION_DEFAULT, true)).map((h) => h.label), ["Plan de Paris", "Paris 1900"])
+})
+
+test("switches: Dated, With picture and Usable stick for the session like the minimums", () => {
+  const store = createStore()
+  store.set(coverageSessionFilterAtom, { ...COVERAGE_SESSION_DEFAULT, dated: true, usable: true })
+  // a new click: the list's words and source start over, the session's switches stay
+  const session = store.get(coverageSessionFilterAtom)
+  const f = effectiveCoverageFilter(NO_COVERAGE_FILTER, session, true)
+  assert.equal(f.text, "")
+  assert.equal(f.group, "all")
+  assert.equal(f.dated, true)
+  assert.equal(f.usable, true)
+  assert.equal(f.withPicture, false)
+  // they apply even when the list has no overlap stats (only the minimums go)
+  const noStats = effectiveCoverageFilter(NO_COVERAGE_FILTER, session, false)
+  assert.equal(noStats.dated, true)
+  assert.equal(noStats.minInView, 0)
+  // a reload starts over; Clear filters sets every session field off
+  assert.deepEqual(createStore().get(coverageSessionFilterAtom), COVERAGE_SESSION_DEFAULT)
+  assert.equal(isCoverageFiltered(effectiveCoverageFilter(NO_COVERAGE_FILTER, NO_COVERAGE_SESSION, true)), false)
 })
 
 test("dates: catalog ms, a year property, a year in the label (approximate), none", () => {

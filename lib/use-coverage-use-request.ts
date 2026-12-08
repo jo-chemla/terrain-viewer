@@ -9,6 +9,7 @@ import { eliLayerAsBasemap } from "./eli-timeline"
 import { catalogPickRequestAtom, catalogBasemap } from "./timeline-catalogs"
 import { glihtTemplate } from "./gliht-kmz"
 import { customTerrainSourcesAtom, customBasemapSourcesAtom, type CustomTerrainSource, type CustomBasemapSource } from "./settings-atoms"
+import { withRasterBasemapOn } from "./raster-auto-on"
 
 /**
  * "Use this source for view A" from the coverage click modal (see
@@ -40,12 +41,12 @@ export function activateBasemapSource(
     const field = !side || side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`
     setState((prev) => {
       const ids = stateField<string[]>(prev, field) ?? []
-      return { [field]: side && ids.includes(source.id) ? ids.filter((x) => x !== source.id) : ids.includes(source.id) ? ids : [...ids, source.id], showRasterBasemap: true }
+      return withRasterBasemapOn(prev, { [field]: side && ids.includes(source.id) ? ids.filter((x) => x !== source.id) : ids.includes(source.id) ? ids : [...ids, source.id] })
     })
   } else if (side && side !== "A") {
-    setState({ [viewFieldName(side, "basemapSource", true)]: source.id, basemapPerView: true, showRasterBasemap: true })
+    setState((prev) => withRasterBasemapOn(prev, { [viewFieldName(side, "basemapSource", true)]: source.id, basemapPerView: true }))
   } else {
-    setState({ basemapSource: source.id, basemapSourceA: source.id, showRasterBasemap: true })
+    setState((prev) => withRasterBasemapOn(prev, { basemapSource: source.id, basemapSourceA: source.id }))
   }
 }
 
