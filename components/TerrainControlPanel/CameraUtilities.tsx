@@ -28,7 +28,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select"
 import type { MapRef } from "react-map-gl/maplibre"
-import { Play, Pause, Check, Video, Download, Trash2, MapPin, MapPinOff, Fullscreen, ScanLine, Move3d } from "lucide-react"
+import { Play, Pause, Check, Video, Download, Trash2, Eye, EyeOff, Fullscreen, ScanLine, Move3d } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Section, GroupHeading, MobileSlider } from "./controls-components"
@@ -37,7 +37,7 @@ import { useAtom, useAtomValue, getDefaultStore } from "jotai"
 import { track } from "@/lib/analytics"
 import { channelsMove, discreteTracksAtom, frameProgress, frameRuns, frameSchedule, isStaticTopDown, runTiming, type FrameRun, pickOf, stepAt, stepRange, type DiscretePick, type DiscreteTrack } from "@/lib/keyframe-steps"
 import { isMapSettled, visibleMaps, waitForMapsSettled } from "@/lib/map-settle"
-import { deleteVideo, formatBytes, getVideo, listVideos, saveVideo, type LngLat, type VideoDate, type VideoMeta } from "@/lib/video-library"
+import { deleteVideo, formatBytes, getVideo, listVideos, renameVideo, saveVideo, videoFileName, type LngLat, type VideoDate, type VideoMeta } from "@/lib/video-library"
 import { cornersBounds, formatClock, frameCorners } from "@/lib/video-timeline"
 import { fitPaddingFor } from "@/lib/underzoom"
 import { addSnapshots, decodeSnapshot, encodeSnapshot, POSE_KEYS, subtractSnapshots, type AppSnapshot } from "@/lib/pose-codec"
@@ -1111,7 +1111,9 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
         const t0 = performance.now()
         while (!discreteCommitted() && performance.now() - t0 < 3000) await new Promise(r => requestAnimationFrame(r))
       }
-      const ok = await waitForMapsSettled(visibleMaps(allMaps()), {
+      // View A only: the export records view A's canvas, so the other
+      // views of a split or grid are not waited on (faster exports).
+      const ok = await waitForMapsSettled([map], {
         timeoutMs,
         // After a step, the source swap can trail the commit by a moment:
         // a longer quiet window keeps a map idle on the old date from
@@ -1129,8 +1131,8 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     try {
       prev = await resizeCanvasForExport(map, targetW, targetH, p1)
       // The ground under the four corners of the rendered frame, for "Place
-      // on map": only a still, top-down, north-up camera maps a frame onto
-      // the ground through its corners.
+      // on map": only a still, top-down camera maps a frame onto the ground
+      // through its corners (rotated by the bearing when it is not 0).
       // Web Mercator arithmetic on the camera (lib/video-timeline.ts
       // frameCorners), in CSS pixels: map.unproject() on the canvas edges
       // read the terrain's coordinate buffer, which mixes relief and sea
@@ -1142,6 +1144,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
           lng: ctr.lng, lat: ctr.lat, zoom: map.getZoom(),
           width: map.getContainer().clientWidth, height: map.getContainer().clientHeight,
           padding: map.getPadding(),
+          bearing: map.getBearing(),
         })
       }
 
@@ -1213,7 +1216,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
       setProgress(0); setExporting(false)
       map?.setCenterClampedToGround(false)
     }
-  }, [mapRef, stopPlay, selectedResolution, resolutionKey, selectedQuality, fps, waitTilesExport, tileTimeoutSec, allMaps])
+  }, [mapRef, stopPlay, selectedResolution, resolutionKey, selectedQuality, fps, waitTilesExport, tileTimeoutSec])
 
   // ═══ Cleanup on unmount — do NOT stop engines, just detach ════════════════
   // We intentionally do NOT stop engines on unmount so animation continues
@@ -1409,7 +1412,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
       </div>
 
       <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
-        <Tip content="Before each frame, wait until every visible map (all views of a split or grid) has loaded its tiles and stopped drawing: every frame complete, a pre-rendered look. Off: the old fast path, a fixed number of frames per step.">
+        <Tip content="Before each frame, wait until view A, the view the export records, has loaded its tiles and stopped drawing (other views of a split or grid are not waited on): every frame complete, a pre-rendered look. Off: the old fast path, a fixed number of frames per step.">
           <Label className="text-xs text-muted-foreground">Wait for tiles</Label>
         </Tip>
         <Switch checked={waitTilesExport} onCheckedChange={setWaitTilesExport} disabled={exporting} className="cursor-pointer" />
@@ -1488,8 +1491,16 @@ function VideoList({ version, allMaps }: { version: number; allMaps: () => Mapli
     if (!rec) return
     const url = URL.createObjectURL(rec.blob)
     const a = document.createElement("a")
-    a.href = url; a.download = `terrain-${meta.createdAt}.${meta.mimeType.includes("webm") ? "webm" : "mp4"}`; a.click()
+    // The video's name (renamed or not) as the file name, sanitised.
+    const ext = meta.mimeType.includes("webm") ? "webm" : "mp4"
+    a.href = url; a.download = `${videoFileName(meta.name, `terrain-${meta.createdAt}`)}.${ext}`; a.click()
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+  const rename = async (meta: VideoMeta, name: string) => {
+    // Shown at once; the list is re-read from IndexedDB after the write.
+    setVideos((vs) => vs.map((v) => (v.id === meta.id ? { ...v, name } : v)))
+    await renameVideo(meta.id, name)
+    setVideos(await listVideos())
   }
   const togglePlace = async (meta: VideoMeta) => {
     if (isVideoPlaced(meta.id)) { removeVideoFromMaps(allMaps(), meta.id); return }
@@ -1525,19 +1536,64 @@ function VideoList({ version, allMaps }: { version: number; allMaps: () => Mapli
       <ul className="flex flex-col gap-1.5 min-w-0">
         {videos.map((v) => (
           <VideoCard key={v.id} meta={v} placed={isVideoPlaced(v.id)}
-            onDownload={() => download(v)} onTogglePlace={() => togglePlace(v)} onFit={() => fit(v)} onRemove={() => remove(v)} />
+            onDownload={() => download(v)} onTogglePlace={() => togglePlace(v)} onFit={() => fit(v)} onRemove={() => remove(v)}
+            onRename={(name) => rename(v, name)} />
         ))}
       </ul>
     </div>
   )
 }
 
+/** A saved video's name, renamed in place: a click turns it into a text
+ *  field; Enter or leaving the field saves, Escape cancels. An empty name
+ *  is not kept. */
+function VideoTitle({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(name)
+  // Escape blurs the field too: the blur must not save then.
+  const cancelled = useRef(false)
+  const start = () => { setDraft(name); cancelled.current = false; setEditing(true) }
+  const commit = () => {
+    setEditing(false)
+    if (cancelled.current) return
+    const next = draft.trim()
+    if (next && next !== name) onRename(next)
+  }
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        value={draft}
+        aria-label="Video name"
+        className="block w-full min-w-0 rounded-sm border bg-background px-1 text-xs leading-4 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setDraft(e.currentTarget.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur() }
+          else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelled.current = true; e.currentTarget.blur() }
+        }}
+      />
+    )
+  }
+  return (
+    <button type="button"
+      className="block w-full min-w-0 cursor-text truncate rounded-sm text-left text-xs leading-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+      title={`${name} (click to rename)`}
+      aria-label={`Rename video: ${name}`}
+      onClick={start}>
+      {name}
+    </button>
+  )
+}
+
 /** One saved video: its line, its buttons and its playback row. Play,
  *  pause and the scrubber drive the placed overlay when the video is on the
  *  map (lib/video-overlay.ts), otherwise a small preview in the card. */
-function VideoCard({ meta, placed, onDownload, onTogglePlace, onFit, onRemove }: {
+function VideoCard({ meta, placed, onDownload, onTogglePlace, onFit, onRemove, onRename }: {
   meta: VideoMeta; placed: boolean
   onDownload: () => void; onTogglePlace: () => void; onFit: () => void; onRemove: () => void
+  onRename: (name: string) => void
 }) {
   // The placed overlay's clock: re-read on its time events.
   const [, setTimeVersion] = useState(0)
@@ -1583,13 +1639,33 @@ function VideoCard({ meta, placed, onDownload, onTogglePlace, onFit, onRemove }:
   return (
     <li className="flex flex-col gap-1 min-w-0 rounded-md border px-2 py-1">
       <div className="flex items-center gap-1 min-w-0">
+        {/* Show / hide on the map, before the title. Only a still, top-down
+            render lies back on the ground through its four corners; other
+            rows keep the slot, a muted disabled eye, so titles line up. */}
+        {meta.corners ? (
+          <Tip content={placed ? "Hide from map" : "Show on map"}>
+            <Button variant={placed ? "secondary" : "ghost"} size="icon" className="h-7 w-7 shrink-0 cursor-pointer"
+              aria-label={placed ? "Hide from map" : "Show on map"} aria-pressed={placed} onClick={onTogglePlace}>
+              {placed ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            </Button>
+          </Tip>
+        ) : (
+          <Tip content="Only top-down videos can be shown on the map">
+            {/* A disabled button gets no pointer events: the span carries the tooltip. */}
+            <span className="inline-flex shrink-0" tabIndex={0} aria-label="Only top-down videos can be shown on the map">
+              <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground/50" disabled aria-hidden tabIndex={-1}>
+                <EyeOff className="h-3.5 w-3.5" />
+              </Button>
+            </span>
+          </Tip>
+        )}
         <div className="flex-1 min-w-0">
-          <p className="text-xs truncate" title={meta.name}>{meta.name}</p>
+          <VideoTitle name={meta.name} onRename={onRename} />
           <div className="flex items-center gap-1 min-w-0 text-[11px] text-muted-foreground">
             {/* The kind: a top-down still render (corners kept: it can be
                 placed on the map) or one whose camera moves or tilts. */}
             <Tip content={meta.corners
-              ? "Top-down: a still, north-up render, which can be placed on the map"
+              ? "Top-down: a still render looking straight down (any bearing), which can be shown on the map"
               : "Camera move: the camera moves or is tilted, so it can't be placed on the map"}>
               <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-muted px-1 leading-4">
                 {meta.corners ? <ScanLine className="h-3 w-3" /> : <Move3d className="h-3 w-3" />}
@@ -1606,15 +1682,6 @@ function VideoCard({ meta, placed, onDownload, onTogglePlace, onFit, onRemove }:
             <Download className="h-3.5 w-3.5" />
           </Button>
         </Tip>
-        {/* Only a still, top-down, north-up render lies back on the
-            ground through its four corners. */}
-        {meta.corners && (
-          <Tip content={placed ? "Remove from map" : "Place on map: drape the video on the area it was rendered from"}>
-            <Button variant={placed ? "secondary" : "ghost"} size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={placed ? "Remove from map" : "Place on map"} onClick={onTogglePlace}>
-              {placed ? <MapPinOff className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
-            </Button>
-          </Tip>
-        )}
         {meta.corners && (
           <Tip content="Fit video: move the map to the area the video covers">
             <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Fit video" onClick={onFit}>

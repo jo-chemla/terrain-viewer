@@ -116,13 +116,18 @@ test("a moving camera renders every frame; runs always cover the frames exactly"
   }
 })
 
-test("place on map: only a still, top-down, north-up camera", () => {
+test("place on map: only a still, top-down camera, any bearing", () => {
   const cam = { lat: 48.85, lng: 2.35, zoom: 14, pitch: 0, bearing: 0, roll: 0 }
   assert.equal(isStaticTopDown(cam, { ...cam }), true)
   assert.equal(isStaticTopDown(cam, { ...cam, bearing: 360 }), true)
   assert.equal(isStaticTopDown(cam, { ...cam, bearing: -0.001 }), true)
   assert.equal(isStaticTopDown(cam, { ...cam, pitch: 30 }), false)
-  assert.equal(isStaticTopDown(cam, { ...cam, bearing: 12 }), false)
+  assert.equal(isStaticTopDown(cam, { ...cam, bearing: 12 }), false) // the camera turns
+  const rotated = { ...cam, bearing: 37 } // rotated nadir
+  assert.equal(isStaticTopDown(rotated, { ...rotated }), true)
+  assert.equal(isStaticTopDown({ ...cam, bearing: 179.999 }, { ...cam, bearing: -180 }), true)
+  assert.equal(isStaticTopDown(rotated, { ...rotated, pitch: 10 }), false)
+  assert.equal(isStaticTopDown(rotated, { ...rotated, roll: 5 }), false)
   assert.equal(isStaticTopDown(cam, { ...cam, zoom: 14.5 }), false)
   assert.equal(isStaticTopDown(cam, { ...cam, lng: 2.36 }), false)
 })

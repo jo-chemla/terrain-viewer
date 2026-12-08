@@ -40,6 +40,55 @@ test("padding moves the centre into the padded box", () => {
   near(padded[0][1], plain[0][1], 1e-12)
 })
 
+// Corners back to mercator pixels, relative to the camera centre.
+const TILE = 512
+const mx = (lng: number) => (lng + 180) / 360
+const my = (lat: number) => (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2
+const px = (c: readonly [number, number], o: { lng: number; lat: number; zoom: number }) => {
+  const w = TILE * 2 ** o.zoom
+  return [(mx(c[0]) - mx(o.lng)) * w, (my(c[1]) - my(o.lat)) * w]
+}
+
+test("bearing 90: the frame turns a quarter clockwise around its centre", () => {
+  const cam = { lng: 2.35, lat: 48.85, zoom: 14 }
+  const c = frameCorners({ ...cam, width: 800, height: 400, bearing: 90 })
+  // East at the top: the frame's top left lies north-east of the centre,
+  // its top right south-east (screen x → south, screen up → east).
+  const [tl, tr, br, bl] = c.map((k) => px(k, cam))
+  near(tl[0], 200, 1e-6); near(tl[1], -400, 1e-6)
+  near(tr[0], 200, 1e-6); near(tr[1], 400, 1e-6)
+  near(br[0], -200, 1e-6); near(br[1], 400, 1e-6)
+  near(bl[0], -200, 1e-6); near(bl[1], -400, 1e-6)
+  // Centre preserved.
+  near((c[0][0] + c[2][0]) / 2, cam.lng, 1e-9)
+  near((my(c[0][1]) + my(c[2][1])) / 2, my(cam.lat), 1e-12)
+})
+
+test("bearing 45: corners rotated, sides kept, centre preserved", () => {
+  const cam = { lng: -73.98, lat: 40.75, zoom: 13 }
+  const flat = frameCorners({ ...cam, width: 1000, height: 600 }).map((k) => px(k, cam))
+  const rot = frameCorners({ ...cam, width: 1000, height: 600, bearing: 45 }).map((k) => px(k, cam))
+  const r = Math.SQRT1_2
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = flat[i]
+    near(rot[i][0], x * r - y * r, 1e-6)
+    near(rot[i][1], x * r + y * r, 1e-6)
+  }
+  // Same side lengths, in frame order.
+  const len = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1])
+  near(len(rot[0], rot[1]), 1000, 1e-6); near(len(rot[1], rot[2]), 600, 1e-6)
+  // Diagonals cross at the camera centre.
+  near((rot[0][0] + rot[2][0]) / 2, 0, 1e-6); near((rot[0][1] + rot[2][1]) / 2, 0, 1e-6)
+  near((rot[1][0] + rot[3][0]) / 2, 0, 1e-6); near((rot[1][1] + rot[3][1]) / 2, 0, 1e-6)
+})
+
+test("bearing turns around the padded centre point, not the frame middle", () => {
+  const cam = { lng: 0, lat: 0, zoom: 3 }
+  const c = frameCorners({ ...cam, width: 1000, height: 500, padding: { left: 400 }, bearing: 180 }).map((k) => px(k, cam))
+  // Centre point 700 px from the left: unrotated, the top left is at (-700, -250).
+  near(c[0][0], 700, 1e-6); near(c[0][1], 250, 1e-6)
+})
+
 test("dates are spread evenly over the duration", () => {
   assert.equal(videoDateIndexAt(5, 0, 10), 0)
   assert.equal(videoDateIndexAt(5, 1.99, 10), 0)

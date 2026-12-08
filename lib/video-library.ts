@@ -93,6 +93,52 @@ export async function saveVideo(rec: VideoRecord): Promise<boolean> {
   }
 }
 
+/** Renames a saved video in place (the blob is read and written back in one
+ *  transaction). False when the video is gone or the write was refused. */
+export async function renameVideo(id: string, name: string): Promise<boolean> {
+  try {
+    const db = await openDb()
+    try {
+      return await new Promise<boolean>((resolve, reject) => {
+        const tx = db.transaction(STORE, "readwrite")
+        const store = tx.objectStore(STORE)
+        let found = false
+        const req = store.get(id) as IDBRequest<VideoRecord | undefined>
+        req.onsuccess = () => {
+          const rec = req.result
+          if (!rec) return
+          found = true
+          store.put({ ...rec, name })
+        }
+        tx.oncomplete = () => resolve(found)
+        tx.onerror = () => reject(tx.error ?? req.error)
+        tx.onabort = () => reject(tx.error ?? new Error("transaction aborted"))
+      })
+    } finally {
+      db.close()
+    }
+  } catch (e) {
+    console.warn("Video library rename failed:", e)
+    return false
+  }
+}
+
+/** A file name from a video's name: no path or reserved characters, spaces
+ *  folded, at most 120 characters; `fallback` when nothing is left. */
+export function videoFileName(name: string, fallback: string): string {
+  const base = name
+    .normalize("NFKC")
+    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
+    .replace(/×/g, "x").replace(/[→·]/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/-+/g, "-")
+    .trim()
+    .replace(/^[.\- ]+|[.\- ]+$/g, "")
+    .slice(0, 120)
+    .trim()
+  return base || fallback
+}
+
 export async function deleteVideo(id: string): Promise<boolean> {
   try {
     await withStore("readwrite", (s) => s.delete(id))

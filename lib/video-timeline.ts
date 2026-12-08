@@ -31,14 +31,23 @@ export interface FrameCornersInput {
   /** The map's padding in CSS pixels: the centre sits in the middle of
    *  the padded box, not of the frame. */
   padding?: { top?: number; bottom?: number; left?: number; right?: number }
+  /** The camera's bearing in degrees (MapLibre's: the compass direction at
+   *  the top of the frame, clockwise from north). 0 when left out. */
+  bearing?: number
 }
 
 /**
- * The ground under the four corners of a still, top-down, north-up frame,
- * in MapLibre's video source order (top left, top right, bottom right,
- * bottom left). Pure Web Mercator arithmetic: at pitch 0 a CSS pixel spans
- * 1 / (512 · 2^zoom) of the world on the plane the zoom is defined on (the
- * centre's elevation), so the frame maps onto the ground linearly.
+ * The ground under the four corners of a still, top-down (nadir) frame, in
+ * MapLibre's video source order (top left, top right, bottom right, bottom
+ * left of the frame). Pure Web Mercator arithmetic: at pitch 0 a CSS pixel
+ * spans 1 / (512 · 2^zoom) of the world on the plane the zoom is defined on
+ * (the centre's elevation), so the frame maps onto the ground linearly.
+ *
+ * A bearing turns the frame around MapLibre's centre point: each corner's
+ * offset from that point is rotated by the bearing in mercator pixel space
+ * (y down, so a positive angle turns clockwise, as the bearing does), then
+ * unprojected. The quad is no longer north-up then, which the image and
+ * video sources take as it is: four corners, in frame order.
  *
  * It replaces map.unproject() on the four canvas corners, which with
  * terrain on reads the terrain's coordinate framebuffer: a corner pixel on
@@ -56,7 +65,14 @@ export function frameCorners(o: FrameCornersInput): [LngLat, LngLat, LngLat, Lng
   const cyPx = (o.height + pad.top - pad.bottom) / 2
   const cx = mercX(o.lng)
   const cy = mercY(o.lat)
-  const at = (px: number, py: number): LngLat => [lngOf(cx + (px - cxPx) / world), latOf(cy + (py - cyPx) / world)]
+  const θ = ((o.bearing ?? 0) * Math.PI) / 180
+  const cos = Math.cos(θ)
+  const sin = Math.sin(θ)
+  const at = (px: number, py: number): LngLat => {
+    const dx = px - cxPx
+    const dy = py - cyPx
+    return [lngOf(cx + (dx * cos - dy * sin) / world), latOf(cy + (dx * sin + dy * cos) / world)]
+  }
   return [at(0, 0), at(o.width, 0), at(o.width, o.height), at(0, o.height)]
 }
 

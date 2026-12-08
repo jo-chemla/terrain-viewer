@@ -150,14 +150,16 @@ export function frameRuns(o: { totalFrames: number; moving: boolean; stepLengths
 /** A run's sample timing in seconds. */
 export const runTiming = (r: FrameRun, fps: number) => ({ timestamp: r.start / fps, duration: r.length / fps })
 
-/** True when the two cameras are the same, top-down and north-up: the only
- *  renders "Place on map" can drape back onto the map from four corners. */
+/** True when the two cameras are the same and top-down (nadir: pitch and
+ *  roll 0, any bearing, the same on both): the only renders "Place on map"
+ *  can drape back onto the map from four corners, rotated by the bearing
+ *  (lib/video-timeline.ts frameCorners). */
 export function isStaticTopDown(
   a: { lat: number; lng: number; zoom: number; pitch: number; bearing: number; roll?: number },
   b: { lat: number; lng: number; zoom: number; pitch: number; bearing: number; roll?: number },
 ): boolean {
   const near = (x: number, y: number, eps: number) => Math.abs(x - y) <= eps
   const signedBearing = (deg: number) => { const d = ((deg % 360) + 360) % 360; return d > 180 ? d - 360 : d }
-  const flat = (p: typeof a) => near(p.pitch, 0, 0.01) && near(signedBearing(p.bearing), 0, 0.01) && near(p.roll ?? 0, 0, 0.01)
-  return flat(a) && flat(b) && near(a.lat, b.lat, 1e-7) && near(a.lng, b.lng, 1e-7) && near(a.zoom, b.zoom, 1e-6)
+  const flat = (p: typeof a) => near(p.pitch, 0, 0.01) && near(p.roll ?? 0, 0, 0.01)
+  return flat(a) && flat(b) && near(signedBearing(a.bearing - b.bearing), 0, 0.01) && near(a.lat, b.lat, 1e-7) && near(a.lng, b.lng, 1e-7) && near(a.zoom, b.zoom, 1e-6)
 }
