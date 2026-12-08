@@ -8,7 +8,8 @@
 - **[Brazil lidar coverage](/docs/features/coverage-overlays)**: where NASA flew 1 m lidar over the Amazon, 2008-2018.
 - **[Video on the timeline](/docs/features/tools#timelapse)**: a saved video's dates as a bracket on the timeline, a pill on the current frame, drag to seek.
 - **[Fit video](/docs/features/tools#timelapse)**: move the map to a saved video's footprint.
-- **[Roof shape colors](/docs/features/vector-overlays)**: Overture buildings colored by roof shape known, height only, or neither.
+- **[Roof shape colors](/docs/features/vector-overlays)**: Overture and OpenStreetMap buildings colored by roof shape known, height only, or neither.
+- **[Saved videos](/docs/features/tools#timelapse)**: rename them, show or hide them on the map, rotated top-down renders included.
 
 #### Details
 
@@ -22,7 +23,10 @@
 - Coverage gallery: In view ≥ 5 % by default; the overlap filters stay for the session.
 - Esri Wayback off: no requests and no spinner.
 - Esri World Imagery: a ? button finds its capture date at the map centre when Wayback is off.
-- Vector library: a line width per overlay. Saved videos: Top-down or Camera move badge.
+- Vector library: a line width per overlay; OpenStreetMap buildings with roof shapes (from Overture's tiles); Known mounds zoom to Normanton Down.
+- Saved videos: Top-down or Camera move badge; exports wait on view A only.
+- Turning a basemap or overlay on turns Raster Basemap on for that view.
+- Coverage: a dot exactly where MapLibre drops a footprint; the gallery's switches stay for the session.
 
 # Changelog — Video Playback, Coverage Filters, Large Geoglyphs
 
