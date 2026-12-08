@@ -20,7 +20,6 @@
 - Sources Coverage: every small footprint stays visible zoomed out (a dot under 4 px); outline width up to 5 px; 3DTiled footprints follow the data, one outline per patch, FLAI kept (3,072, no circles).
 - Coverage gallery: In view ≥ 5 % by default; the overlap filters stay for the session.
 - Esri Wayback off: no requests and no spinner.
-- Mound detector: Known mounds and Amazon earthworks as reference layers.
 
 # Changelog — Video Playback, Coverage Filters, Large Geoglyphs
 
