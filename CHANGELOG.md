@@ -1,3 +1,31 @@
+# Changelog — Weather Overlays, 3D Roofs, Craters
+
+<!-- released: 2026-12-09T00:30 -->
+
+#### TL;DR
+
+- **[Worldwide weather overlays](/docs/features/snow-avalanche-weather)**: model temperature, precipitation, clouds and wind (ECCC), geostationary infrared and GeoColor (NASA GIBS), isobars (ECMWF).
+- **[3D roof shapes](/docs/features/vector-overlays)**: in 3D with Color by roof shape, buildings with a known roof shape show their gabled, hipped or dome roof.
+- **[Impact craters](/docs/features/craters)**: a gallery of thirteen craters and the crater candidates walk, under a new Galleries section with the REM and geoglyph pages.
+- **[One map tool at a time](/docs/features/tools)**: drawing, Pick elevation, the sun pick and georef control points switch each other off.
+
+#### Details
+
+##### QGIS Plugins
+
+- **Terrain Viewer 0.12.20**: the worldwide weather overlays in the Library.
+
+##### App, docs
+
+- Max zoom: 1 + the finest terrain or shown basemap over all views; overlays and hidden basemaps never cap it.
+- Vector overlays: Zoom to frames the features drawn in view for worldwide tiled sources (Known mounds included).
+- Historical imagery: every historical view gets its ticks and date, Wayback pill off included; the timeline button gives new views the source the others use.
+- David Rumsey dates: read one at a time with retries, every map in view, so none stay undated.
+- Old maps: switching on an old-maps catalog or footprint row shows the timeline; footprint rows bring their dated catalog.
+- Catalogs outside the view are dimmed with "not here" but stay switchable (CORONA from a world view).
+- Timeline tick card: the send-to-view grid lists every view of the split.
+- Sources Coverage: ticking an item or group turns the coverage switch on.
+
 # Changelog — Amazon Earthworks, Fit Video
 
 <!-- released: 2026-12-08T22:00 -->
