@@ -1,6 +1,6 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
-import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, oldMapTimelineOn, type CatalogItem, type CatalogProgress } from "@/lib/timeline-catalogs"
+import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, historicalTimelineGroupOn, type CatalogItem, type CatalogProgress } from "@/lib/timeline-catalogs"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { TickCard } from "./tick-card"
 import { VideoTimelineBracket } from "./video-timeline-bracket"
@@ -1636,10 +1636,11 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // edge cases).
   // Historical mode keeps the panel whatever the views sit on, so it can
   // always be reached (mirrors TerrainViewer.tsx's historicalTimelineActive).
-  // An old-maps catalog on shows it as well, in terrain mode with no view on
+  // Any item of Basemaps · Historical on (a dated catalog of any group, or a
+  // footprint row) shows it as well, in terrain mode with no view on
   // historical imagery and the Raster Basemap mode off (same as
-  // TerrainViewer.tsx's historicalTimelineActive): its maps are dated here only.
-  const oldMapsOn = oldMapTimelineOn(state.timelineCatalogs)
+  // TerrainViewer.tsx's historicalTimelineActive).
+  const oldMapsOn = historicalTimelineGroupOn(state.timelineCatalogs, state.coverageOverlays)
   const panelVisible = (activeViews.some(showFor) || state.appMode === "historical" || oldMapsOn) && !collapsed
     && (state.appMode === "historical" || state.showRasterBasemap || oldMapsOn)
   // The primary basemap SOURCE is always mounted regardless of this toggle
@@ -1878,6 +1879,15 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   }
   const dragTarget = overlayDrag ? nearestTickForClientX(overlayDrag.x) : null
   const dragRefusal = dragTarget && dragTarget.ref !== overlayDrag?.ref ? overlayDropRefusal(dragTarget) : null
+  // An overlay pill tells itself from a basemap handle by its look in either
+  // style (grey, or the view colours of Colorize Map Borders): a basemap
+  // handle is a FILLED disc (the view's colour, or black/primary), an
+  // overlay pill is OUTLINED (a 1.5 px ring in the view's colour or grey on
+  // the panel's background, a faint tint inside) and leads with a Layers2
+  // icon; its tooltip and accessible name say "Overlay". The view letter
+  // follows the icon only while two or more map views show (a split, a grid
+  // or the overlay compare): a single view has nothing to tell apart.
+  const multiView = state.splitStyle !== "off"
   const renderOverlayPills = (t: TimelineTick, sides: ViewId[] | undefined) => {
     const isTarget = !!dragTarget && dragTarget.source === t.source && dragTarget.key === t.key && dragTarget.ref !== overlayDrag?.ref
     return (
@@ -1888,14 +1898,15 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
           const ghost = !!overlayDrag && overlayDrag.ref === t.ref && overlayDrag.side === side
           const selected = activeOverlay === t.ref && side === activeSide
           return (
-            <Tip key={side} content={`Overlay on view ${side}: drag onto another tick to swap it; selected, the arrow keys move it through the catalog items`}><div
-              className={cn("absolute top-1/2 z-20 h-4 min-w-4 -translate-y-1/2 rounded-full border border-background px-1 text-center text-[9px] font-semibold leading-[14px] shadow-sm", overlayDrag && dragRefusal ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing", selected && "outline outline-2 outline-offset-1 outline-foreground/80")}
-              style={{ left: `calc(50% - 8px + ${i * 15}px)`, background: c ? `color-mix(in srgb, ${c} 45%, white)` : "var(--muted-foreground)", color: c ? "#111" : "var(--background)", opacity: ghost ? 0.35 : 1 }}
+            <Tip key={side} content={`${multiView ? `Overlay on view ${side}` : "Overlay"}: drag onto another tick to swap it; selected, the arrow keys move it through the catalog items`}><div
+              role="img" aria-label={multiView ? `Overlay on view ${side}` : "Overlay"}
+              className={cn("absolute top-1/2 z-20 h-4 min-w-4 -translate-y-1/2 rounded-full border-[1.5px] px-0.5 flex items-center justify-center gap-px text-[9px] font-semibold leading-none shadow-sm", overlayDrag && dragRefusal ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing", selected && "outline outline-2 outline-offset-1 outline-foreground/80")}
+              style={{ left: `calc(50% - 8px + ${i * (multiView ? 22 : 15)}px)`, borderColor: c ?? "var(--muted-foreground)", background: c ? `color-mix(in srgb, ${c} 18%, var(--background))` : "var(--background)", color: "var(--foreground)", opacity: ghost ? 0.35 : 1 }}
               onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setActiveSide(side); setActiveOverlay(t.ref!); setActiveView(null); setOverlayDrag({ ref: t.ref!, side, x: e.clientX, y: e.clientY }) }}
               onPointerMove={(e) => { if (overlayDrag) setOverlayDrag((d) => (d ? { ...d, x: e.clientX, y: e.clientY } : d)) }}
               onPointerUp={(e) => { const d = overlayDrag; setOverlayDrag(null); if (!d) return; const target = nearestTickForClientX(e.clientX); if (target && target.ref !== d.ref && !overlayDropRefusal(target)) swapOverlayTick(d.ref, d.side, target) }}
               onPointerCancel={() => setOverlayDrag(null)}
-            >{side}</div></Tip>
+            ><Layers2 className="h-2.5 w-2.5 shrink-0" aria-hidden />{multiView && <span>{side}</span>}</div></Tip>
           )
         })}
       </>
@@ -2005,7 +2016,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
               </button>
             }
           />
-          <TooltipContent>{side} — off-screen ({captionBySide[side]}), click to zoom out toward it</TooltipContent>
+          <TooltipContent>{showHandleLetters ? `Basemap ${side}` : "Basemap"} — off-screen ({captionBySide[side]}), click to zoom out toward it</TooltipContent>
         </Tooltip>
       )
     }
@@ -2097,6 +2108,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                 ctrlGroupDragRef.current = null
               }}
               data-snapshot-plain
+              role="img" aria-label={`${showHandleLetters ? `Basemap of view ${side}` : "Basemap"}: ${captionBySide[side] ?? ""}`}
               className={cn(
                 "absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full border-2 border-background shadow cursor-grab active:cursor-grabbing z-30",
                 !bg && "bg-primary",
@@ -2121,11 +2133,11 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
           {group.length > 1 ? (
             <>
               {group.map((s) => (
-                <div key={s}>{s} — {SOURCE_CONFIG[tickBySide[s]!.source]?.label ?? tickBySide[s]!.source}: {captionBySide[s]}</div>
+                <div key={s}>Basemap {s} — {SOURCE_CONFIG[tickBySide[s]!.source]?.label ?? tickBySide[s]!.source}: {captionBySide[s]}</div>
               ))}
             </>
           ) : (
-            <>{side} — {SOURCE_CONFIG[tick.source]?.label ?? tick.source}: {captionBySide[side]}</>
+            <>{showHandleLetters ? `Basemap ${side}` : "Basemap"} — {SOURCE_CONFIG[tick.source]?.label ?? tick.source}: {captionBySide[side]}</>
           )}
         </TooltipContent>
       </Tooltip>

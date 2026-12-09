@@ -965,6 +965,10 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
                             try {
                                 const f = newDraw.getSnapshotFeature(id) as GeoJSONFeature | undefined
                                 if (!f || f.properties?.layerId != null || GUIDANCE_KEYS.some((k) => f.properties?.[k])) continue
+                                // No layer (all deleted; a tool's own shape, the nDSM
+                                // volume polygon or a REM centerline): left untagged,
+                                // it falls back to the first layer like legacy features.
+                                if (!activeLayerIdRef.current || !layersRef.current.some((l) => l.id === activeLayerIdRef.current)) continue
                                 newDraw.updateFeatureProperties(id, { layerId: activeLayerIdRef.current })
                             } catch (e) { console.error('[TerraDraw] failed to tag feature with layer:', id, e) }
                         }
@@ -1100,18 +1104,21 @@ function TerraDrawControls({ draw, mapRef }: { draw: TerraDraw | null; mapRef: R
     const activeLayerId = useAtomValue(activeLayerIdAtom)
     const drawingsVisible = useAtomValue(drawingsVisibleAtom)
     const activeLayer = layers.find((l) => l.id === activeLayerId) ?? layers[0]
+    // No layer at all (the last one deleted): a drawing would land nowhere.
+    // The modes stay clickable so the click can say why, in a toast.
+    const noLayer = !activeLayer
     const drawBlockedReason = !drawingsVisible
         ? 'Drawings are hidden: tick "Show drawings" to draw'
         : activeLayer?.hidden
             ? `"${activeLayer.name}" is hidden: show it, or pick another layer, to draw`
             : null
     useEffect(() => {
-        if (!draw || !drawBlockedReason) return
+        if (!draw || (!drawBlockedReason && !noLayer)) return
         try {
             const mode = draw.getMode()
             if (mode !== 'select' && mode !== DRAW_IDLE_MODE) { draw.setMode('select'); setActiveDrawMode('select') }
         } catch { }
-    }, [draw, drawBlockedReason, setActiveDrawMode])
+    }, [draw, drawBlockedReason, noLayer, setActiveDrawMode])
 
     useEffect(() => {
         if (!draw) return
@@ -1182,7 +1189,13 @@ function TerraDrawControls({ draw, mapRef }: { draw: TerraDraw | null; mapRef: R
                     <Tip key={id} content={id !== 'select' && drawBlockedReason ? drawBlockedReason : undefined}><Button
                         variant={activeDrawMode === id ? 'default' : 'outline'}
                         size="sm"
-                        onClick={() => { draw.setMode(id); setActiveDrawMode(id); if (id !== "select") track("tools-drawing", { action: "mode", mode: id }) }}
+                        onClick={() => {
+                            if (id !== 'select' && noLayer) {
+                                pushToast({ key: 'drawing-no-layer', tone: 'warn', title: 'No drawing layer', body: 'Create a drawing layer first (Add Layer, below), then pick a drawing mode.', duration: 6000 })
+                                return
+                            }
+                            draw.setMode(id); setActiveDrawMode(id); if (id !== "select") track("tools-drawing", { action: "mode", mode: id })
+                        }}
                         disabled={id !== 'select' && !!drawBlockedReason}
                         className="cursor-pointer"
                     >
@@ -1269,21 +1282,22 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
 
     const setDrawingUrls = useSetAtom(drawingUrlsAtom)
 
-    // Deleting the only layer empties it instead: its features and its link go,
-    // and a fresh empty "Layer 1" takes its place, since drawing always needs a
-    // layer to land in (issue 31: an imported route could not be removed).
+    // Any layer can go, the last one too (issue 31: an imported route could
+    // not be removed): its features and its link go with it. With no layer
+    // left the list is empty, and the drawing modes refuse to start with a
+    // toast asking for a layer first (TerraDrawControls) until Add Layer, an
+    // import or a ?drawingUrl= link makes one.
     const deleteLayer = (layerId: string) => {
         const idsToDelete = features.filter((f) => f.properties?.layerId === layerId).map((f) => f.id).filter(Boolean) as string[]
         if (idsToDelete.length > 0) {
             try { draw?.removeFeatures(idsToDelete) } catch (e) { console.error('Error removing layer features:', e) }
             setFeatures((prev) => prev.filter((f) => f.properties?.layerId !== layerId))
         }
-        const others = layers.filter((l) => l.id !== layerId)
-        const remaining = others.length ? others : [makeLayer(0, 'Layer 1')]
+        const remaining = layers.filter((l) => l.id !== layerId)
         const gone = layers.find((l) => l.id === layerId)
         if (gone?.sourceUrl) { loadedDrawingUrls.delete(gone.sourceUrl); setDrawingUrls((prev) => prev.filter((u) => u !== gone.sourceUrl)) }
         setLayers(remaining)
-        if (activeLayerId === layerId) setActiveLayerId(remaining[0].id)
+        if (activeLayerId === layerId) setActiveLayerId(remaining[0]?.id ?? '')
         deletePersistedVectorLayer(layerId)
     }
 
@@ -1793,7 +1807,7 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
                                                 </Button>
                                             }
                                         />
-                                        <TooltipContent><p>{layers.length <= 1 ? 'Delete layer (and its features), leaving an empty Layer 1' : 'Delete layer (and its features)'}</p></TooltipContent>
+                                        <TooltipContent><p>{layers.length <= 1 ? 'Delete the last layer (and its features): add a layer again before drawing' : 'Delete layer (and its features)'}</p></TooltipContent>
                                     </Tooltip>
                                 )}
                             </div>
@@ -1959,10 +1973,17 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
                         </div>
                     )}
 
+                    {layers.length === 0 && <p className="text-xs text-muted-foreground">No drawing layer: add one to draw, or import a file.</p>}
                     <Button variant="outline" size="sm" onClick={addLayer} className="cursor-pointer w-full">
                         <Plus className="h-4 w-4 mr-1" /> Add Layer
                     </Button>
                 </>
+            )}
+            {/* Single-layer mode has no layer list: with every layer deleted it still needs a way back. */}
+            {!multiLayerMode && layers.length === 0 && (
+                <Button variant="outline" size="sm" onClick={addLayer} className="cursor-pointer w-full">
+                    <Plus className="h-4 w-4 mr-1" /> Add Layer
+                </Button>
             )}
         </div>
     )

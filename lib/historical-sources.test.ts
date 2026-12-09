@@ -27,15 +27,26 @@ test("unsynced views read their own list, unset meaning the defaults", () => {
   assert.equal(timelineSourceOn(state, "wayback", ["A", "C"], true), true)
 })
 
-test("an old-maps catalog on shows the timeline; other catalogs and footprint rows do not", async () => {
-  const { oldMapTimelineOn, OLD_MAP_DATED_COUNTERPART } = await import("./timeline-catalogs")
-  assert.equal(oldMapTimelineOn(["cat-rumsey"]), true)
-  assert.equal(oldMapTimelineOn(["cat-oam", "cat-corona"]), true)
-  assert.equal(oldMapTimelineOn(["cat-oam"]), false)
-  // Old Maps Online is listed but cannot be queried from a browser.
-  assert.equal(oldMapTimelineOn(["cat-oldmapsonline"]), false)
-  assert.equal(oldMapTimelineOn(["allmapsAll"]), false)
-  assert.equal(oldMapTimelineOn(undefined), false)
-  // The footprint rows bring their dated catalogs, which do show it.
-  assert.equal(oldMapTimelineOn(Object.values(OLD_MAP_DATED_COUNTERPART)), true)
+test("any item of Basemaps · Historical on keeps the timeline; switching one group off leaves it while another is on", async () => {
+  const { historicalTimelineGroupOn, OLD_MAP_DATED_COUNTERPART, stacCatalogId } = await import("./timeline-catalogs")
+  // A dated catalog of any root: old maps, post-crisis open data, national archives, community indexes.
+  assert.equal(historicalTimelineGroupOn(["cat-rumsey"]), true)
+  assert.equal(historicalTimelineGroupOn(["cat-oam"]), true)
+  assert.equal(historicalTimelineGroupOn(["cat-ign"]), true)
+  assert.equal(historicalTimelineGroupOn(["eli"]), true)
+  // The bug: the Old maps groups switched off, OAM still on, hid the timeline.
+  assert.equal(historicalTimelineGroupOn(["cat-oam", "cat-agol"]), true)
+  // A STAC catalog of My STAC catalogs, from its id alone.
+  assert.equal(historicalTimelineGroupOn([stacCatalogId({ endpoint: "https://example.org/stac", kind: "api" })]), true)
+  // A footprint row (Allmaps, Rumsey, QMS) among the coverage overlays.
+  assert.equal(historicalTimelineGroupOn([], ["allmapsAll"]), true)
+  assert.equal(historicalTimelineGroupOn(undefined, ["qmsAll"]), true)
+  // Old Maps Online is listed but cannot be queried from a browser; unknown ids and other coverage leaves do not count.
+  assert.equal(historicalTimelineGroupOn(["cat-oldmapsonline"]), false)
+  assert.equal(historicalTimelineGroupOn(["nope"], ["mapterhorn"]), false)
+  assert.equal(historicalTimelineGroupOn(["cat-stac-%%%"]), false)
+  // Everything off: no timeline from this group.
+  assert.equal(historicalTimelineGroupOn([], []), false)
+  assert.equal(historicalTimelineGroupOn(undefined), false)
+  assert.equal(historicalTimelineGroupOn(Object.values(OLD_MAP_DATED_COUNTERPART)), true)
 })

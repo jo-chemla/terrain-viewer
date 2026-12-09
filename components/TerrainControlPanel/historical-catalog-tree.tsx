@@ -38,6 +38,7 @@ import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENT
 import { coverageLoadingAtom, coverageOverlaysAtom, tickCoverageOverlaysAtom } from "@/lib/coverage-overlays"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom } from "@/lib/settings-atoms"
 import { AddTimelineCatalogDialog } from "./add-timeline-catalog-dialog"
+import { aggregateProgress, formatAggregateProgress, type LeafProgress } from "@/lib/catalog-progress"
 import { Tip } from "@/components/ui/tooltip"
 
 const SwitchRow: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label: string; tip: string }> = ({ checked, onChange, label, tip }) => (
@@ -111,6 +112,31 @@ export function useCatalogEntries(selected: string[], roots: string[] = CATALOG_
   return useMemo(() => [...entriesOf(catalogs), ...unlisted.map((c) => ({ ...c, unlisted: true }))].filter((c) => roots.includes(rootOf(c))), [catalogs, unlistedKey, roots.join("|")]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+/** How far a switched-on row is, for the aggregate count of the groups above
+ *  it (lib/catalog-progress.ts): a catalog loading reports the records read
+ *  over the records expected, or its ticks so far when it has no total; a
+ *  catalog done its tick count; a footprint-only row (Allmaps, Rumsey, QMS)
+ *  only whether it is fetching. Off, disabled or in error: nothing. */
+export function catalogLeafProgress(c: Entry, on: boolean, status: { loading: Record<string, boolean>; counts: Record<string, number>; errors: Record<string, string>; progress?: Record<string, { done: number; total?: number }> }, coverageLoading: Record<string, boolean>): LeafProgress | null {
+  if (!on || c.disabled) return null
+  if (c.coverageOnly) return { loading: !!coverageLoading[c.id] }
+  if (status.loading[c.id]) {
+    const p = status.progress?.[c.id]
+    return p?.total ? { loading: true, done: p.done, total: p.total } : { loading: true, done: status.counts[c.id] ?? 0 }
+  }
+  return status.errors[c.id] ? null : { loading: false, done: status.counts[c.id] ?? 0 }
+}
+/** The "17/87" a still-loading group shows, with its tooltip; null when nothing under it loads. */
+export const AggregateProgressBadge: React.FC<{ leaves: (LeafProgress | null)[] }> = ({ leaves }) => {
+  const agg = aggregateProgress(leaves.filter((l): l is LeafProgress => !!l))
+  if (!agg) return null
+  return (
+    <Tip content={`Read so far over expected, summed over the catalogs on below: ${agg.done} of ${agg.total}${agg.open ? " at least (some do not know their total yet)" : ""}; a finished catalog counts its items`}>
+      <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{formatAggregateProgress(agg)}</span>
+    </Tip>
+  )
+}
+
 export const HistoricalCatalogTree: React.FC<{
   /** The timeline catalogs on (state.timelineCatalogs). */
   selected: string[]
@@ -130,7 +156,8 @@ export const HistoricalCatalogTree: React.FC<{
   filter?: { query: string; ids: ReadonlySet<string> }
   className?: string
 }> = ({ selected, onChange, center, compact = false, roots = CATALOG_ROOT_ORDER, bare = false, filter, className }) => {
-  const { loading, counts, errors, progress = {} } = useAtomValue(catalogStatusAtom)
+  const catalogStatus = useAtomValue(catalogStatusAtom)
+  const { loading, counts, errors, progress = {} } = catalogStatus
   // The footprint-only rows (Allmaps, Rumsey, QMS) load through the coverage layer.
   const coverageLoading = useAtomValue(coverageLoadingAtom)
   const entries = useCatalogEntries(selected)
@@ -156,7 +183,7 @@ export const HistoricalCatalogTree: React.FC<{
   const setMany = (cats: Entry[], on: boolean) => {
     // An old-maps footprint row switched on (alone, or by its group or a
     // section) brings its dated catalog along: the maps get their dates on
-    // the timeline, which an old-maps catalog shows (oldMapTimelineOn).
+    // the timeline, which any of these rows keeps shown (historicalTimelineGroupOn).
     // Switching the footprints off leaves the dates as they are.
     const counterparts = on ? cats.filter((c) => c.coverageOnly && OLD_MAP_DATED_COUNTERPART[c.id]).map((c) => OLD_MAP_DATED_COUNTERPART[c.id]) : []
     const ticks = [...cats.filter((c) => !c.coverageOnly).map((c) => c.id), ...counterparts]
@@ -197,6 +224,7 @@ export const HistoricalCatalogTree: React.FC<{
         <Checkbox id={`tlcat-g-${key}`} checked={on === usable.length && usable.length > 0} indeterminate={on > 0 && on < usable.length} disabled={!usable.length}
           onCheckedChange={(v) => setMany(usable, v === true)} className="cursor-pointer" />
         {loadingHere(cats) && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />}
+        {loadingHere(cats) && <AggregateProgressBadge leaves={cats.map((c) => catalogLeafProgress(c, isOn(c), catalogStatus, coverageLoading))} />}
         <Label htmlFor={`tlcat-g-${key}`} title={label} className={cn("cursor-pointer block truncate flex-1 min-w-0 tracking-wide text-muted-foreground", depth === 0 ? "uppercase text-[11px] font-semibold text-foreground/80" : depth === 1 ? "uppercase text-[10px]" : "text-[10px]")}>{label}</Label>
         {on > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on} on</span>}
         {regional && here > 0 && <Tip content="Sources covering the view centre"><span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{here} here</span></Tip>}

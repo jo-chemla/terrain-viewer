@@ -285,18 +285,25 @@ type Bbox = [number, number, number, number]
  *  footprints on switches its dates on too, so the maps reach the timeline. */
 export const OLD_MAP_DATED_COUNTERPART: Record<string, string> = { allmapsAll: "cat-allmaps", allmapsRumsey: "cat-rumsey" }
 
-/** Whether an old-maps catalog (any group or subgroup of "Old maps,
- *  digitised and warped": Allmaps, David Rumsey, Map Warper, CORONA...) is
- *  on among the timeline catalogs. Such a catalog is what "Basemaps ·
- *  Historical" means for the timeline: it shows the panel in either app
- *  mode, with no view on historical imagery and the Raster Basemap mode
- *  off (a pick drapes the map and turns that mode on). */
-export function oldMapTimelineOn(timelineCatalogs: unknown): boolean {
-  if (!Array.isArray(timelineCatalogs)) return false
-  return timelineCatalogs.some((id) => {
-    const c = typeof id === "string" ? BUILTIN_CATALOG_BY_ID[id] : undefined
-    return !!c && c.group === "Old maps" && !c.disabled
+/** Whether any item of Sources Coverage's "Basemaps · Historical" group is
+ *  on: a dated catalog of any of its roots (post-crisis open data, community
+ *  indexes, national archives, old maps, a STAC catalog of My STAC catalogs)
+ *  among the timeline catalogs, or one of its footprint rows (Allmaps,
+ *  Rumsey, QMS: COVERAGE_ONLY_ENTRIES) among the coverage overlays. Such an
+ *  item keeps the timeline shown in either app mode, with no view on
+ *  historical imagery and the Raster Basemap mode off (a pick drapes the map
+ *  and turns that mode on): switching one group off leaves it up while
+ *  another item is still on. A catalog a browser cannot query (disabled)
+ *  and an unknown id do not count. */
+export function historicalTimelineGroupOn(timelineCatalogs: unknown, coverageOverlays?: unknown): boolean {
+  const catalogOn = Array.isArray(timelineCatalogs) && timelineCatalogs.some((id) => {
+    if (typeof id !== "string") return false
+    if (isStacCatalogId(id)) return !!stacSpecOfId(id)
+    const c = BUILTIN_CATALOG_BY_ID[id]
+    return !!c && !c.disabled
   })
+  if (catalogOn) return true
+  return Array.isArray(coverageOverlays) && coverageOverlays.some((id) => COVERAGE_ONLY_ENTRIES.some((e) => e.id === id))
 }
 
 const basemaps = new Map<string, CustomBasemapSource>()

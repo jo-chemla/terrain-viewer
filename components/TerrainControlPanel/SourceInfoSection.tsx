@@ -29,7 +29,7 @@ import { pushToast } from "@/components/ui/toast"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { coverageOverlaysAtom, coverageLoadingAtom, coverageGroups, coverageGainsIds, tickCoverageOverlaysAtom, type EliLike } from "@/lib/coverage-overlays"
-import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEntries } from "./historical-catalog-tree"
+import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEntries, catalogLeafProgress, AggregateProgressBadge } from "./historical-catalog-tree"
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
@@ -494,7 +494,8 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   // Spinners: a leaf fetching its footprints, every group above it, and the
   // section; the historical section while any of its catalogs is at work.
   const coverageLoading = useAtomValue(coverageLoadingAtom)
-  const catalogLoading = useAtomValue(catalogStatusAtom).loading
+  const catalogStatus = useAtomValue(catalogStatusAtom)
+  const catalogLoading = catalogStatus.loading
   const leafLoading = (id: string) => set.has(id) && !!coverageLoading[id]
   const groupLoading = (g: (typeof groups)[number]) => leavesOf(g).some((l) => leafLoading(l.id))
   const spinner = <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />
@@ -616,6 +617,9 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const sectionLoading = (key: string) => key === "Historical"
     ? Object.entries(catalogLoading).some(([id, on]) => on && timelineCatalogs.includes(id)) || historicalCov.some(leafLoading)
     : (key === "Terrain" ? terrainGroups : staticGroups).some(groupLoading)
+  // The historical rows' progress, for the aggregate count of the section
+  // header and of the Catalogs fold above it while any of them loads.
+  const historicalLeafProgress = () => catalogEntries.map((c) => catalogLeafProgress(c, c.coverageOnly ? set.has(c.id) : timelineCatalogs.includes(c.id), catalogStatus, coverageLoading))
   const sectionHeader = (key: string, label: string) => {
     const { on, total, all, toggle } = sectionState(key)
     const checked = all ?? (total > 0 && on === total)
@@ -626,6 +630,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
         </button>
         <Checkbox id={`cov-sec-${key}`} checked={checked} indeterminate={!checked && on > 0} disabled={total === 0} onCheckedChange={(v) => toggle(v === true)} className="cursor-pointer" />
         {sectionLoading(key) && spinner}
+        {key === "Historical" && sectionLoading(key) && <AggregateProgressBadge leaves={historicalLeafProgress()} />}
         <Label htmlFor={`cov-sec-${key}`} className="text-[11px] font-semibold uppercase tracking-wide text-foreground/80 cursor-pointer block truncate flex-1 min-w-0" title={label}>{label}</Label>
         {total > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on}/{total}</span>}
       </div>
@@ -648,6 +653,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
         <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${(key === "catalogs" ? secOpen(key) : isOpenKey(`sec:${key}`, true)) ? "" : "-rotate-90"}`} />
         {label}
         {key === "catalogs" && ["Terrain", "Static", "Historical"].some(sectionLoading) && spinner}
+        {key === "catalogs" && sectionLoading("Historical") && <AggregateProgressBadge leaves={historicalLeafProgress()} />}
       </button>
       {right}
     </div>
