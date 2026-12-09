@@ -69,7 +69,8 @@ function useResolvedUrl(entry: VectorSourceEntry): string | null {
 // A KML or GPX source is fetched and converted to GeoJSON here (the drawing
 // tools' reader, lib/remote-vector.ts), once per address and session; a
 // "compact" GeoJSON file (short keys, shared values said once) is put back
-// into plain features by expandCompactGeoJSON.
+// into plain features by expandCompactGeoJSON; an "arcgis" FeatureServer
+// query is read page after page (lib/arcgis-features.ts).
 const converted = new Map<string, Promise<GeoJSON.FeatureCollection>>()
 function useConvertedData(entry: VectorSourceEntry, url: string | null): GeoJSON.FeatureCollection | null | undefined {
   const [data, setData] = useState<GeoJSON.FeatureCollection | null>(null)
@@ -79,7 +80,9 @@ function useConvertedData(entry: VectorSourceEntry, url: string | null): GeoJSON
     let cancelled = false
     let p = converted.get(url)
     if (!p) {
-      p = (format === "compact"
+      p = (format === "arcgis"
+        ? import("@/lib/arcgis-features").then(({ fetchArcgisGeoJSON }) => fetchArcgisGeoJSON(url))
+        : format === "compact"
         ? fetch(url).then(async (res) => {
           if (!res.ok) throw new Error(`HTTP ${res.status}`)
           return expandCompactGeoJSON((await res.json()) as GeoJSON.FeatureCollection)

@@ -99,7 +99,7 @@ export function vectorDatasetExtent(entry: VectorSourceEntry, opts: ExtentOption
   if (!url || url.includes("{release}")) return Promise.resolve(null)
   const json = async () => { const r = await fetcher(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<unknown> }
   let ask: (() => Promise<Bbox | null>) | null = null
-  if (entry.type === "geojson" && entry.format !== "kml" && entry.format !== "gpx") ask = async () => geojsonBounds(await json())
+  if (entry.type === "geojson" && entry.format !== "kml" && entry.format !== "gpx" && entry.format !== "arcgis") ask = async () => geojsonBounds(await json())
   else if (entry.type === "tilejson") ask = async () => { const b = (await json() as { bounds?: unknown })?.bounds; return isBbox(b) ? b : null }
   else if (entry.type === "pmtiles") ask = () => (opts.pmtiles ?? pmtilesHeaderBounds)(url.replace(/^pmtiles:\/\//i, ""))
   else if (entry.type === "style") ask = async () => styleBounds(await json())

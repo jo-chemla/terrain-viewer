@@ -176,7 +176,7 @@ test("companions are sources of their own; a GeoJSON source has no source-layer;
 
 test("the Library's order: heritage as the Heritage map lists it, OSM condition in the library only", () => {
   const heritage = VECTOR_LIBRARY.filter((s) => s.libraryGroup === "heritage").map((s) => s.id)
-  assert.deepEqual(heritage, ["hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-osm-condition", "hwai-heritage-inventories", "unesco-world-heritage", "unesco-world-heritage-components", "amazon-sites-walker2023", "known-mounds-wikidata", "known-mounds-osm", "known-mounds-inventories"])
+  assert.deepEqual(heritage, ["hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-osm-condition", "hwai-heritage-inventories", "unesco-world-heritage", "unesco-world-heritage-components", "he-nhle-scheduled-monuments", "he-nhle-parks-gardens", "he-nhle-battlefields", "he-nhle-protected-wrecks", "he-heritage-at-risk-2026", "ie-nms-holy-wells", "ie-nms-stone-circles", "ie-nms-rock-art", "amazon-sites-walker2023", "known-mounds-wikidata", "known-mounds-osm", "known-mounds-inventories"])
   assert.deepEqual(vectorLibraryGroups().map((g) => g.key), ["buildings", "heritage", "timeatlas", "landcover", "snow-weather", "reference"])
   assert.deepEqual(vectorLibraryGroups().find((g) => g.key === "landcover")!.rows.map((s) => s.id), ["overture-land-cover", "overture-land-use", "ign-ocsge-couverture", "ign-ocsge-usage", "ign-ocsge-couverture-2017-2020", "ign-ocsge-usage-2017-2020"])
   // Every group in use is in the registry (a title and a blurb).
@@ -470,4 +470,28 @@ test("3DBAG LoD2.2: a CityJSON entry drawn in 3D from a GeoJSON source, valid la
   assert.equal(layers[0]["source-layer"], undefined)
   assert.equal(layers[0].minzoom, 15)
   assert.deepEqual(validateStyleMin({ version: 8, sources: { s: spec }, layers: layers.map((l) => ({ ...l, source: "s" })) }).map((e) => e.message), [])
+})
+
+test("national registers on ArcGIS: read page after page, bounded, with their bounds and licence", async () => {
+  const { fetchArcgisGeoJSON, arcgisPageUrl } = await import("./arcgis-features")
+  const registers = VECTOR_LIBRARY.filter((s) => s.type === "geojson" && s.format === "arcgis")
+  assert.equal(registers.length, 8)
+  for (const r of registers) {
+    assert.ok(Array.isArray(r.bounds) && r.bounds.length === 4, r.id)
+    assert.ok(r.licenseName && r.attribution && r.sample, r.id)
+    assert.match(r.url, /\/FeatureServer\/\d+\/query\?.*f=geojson/, r.id)
+    assert.match(r.url, /outSR=4326/, r.id)
+  }
+  assert.equal(new URL(arcgisPageUrl(registers[0].url, 4000)).searchParams.get("resultOffset"), "4000")
+  // Three pages: two full ones flagged as truncated, then the rest.
+  const asked: string[] = []
+  const page = (n: number, more: boolean) => ({ type: "FeatureCollection", properties: more ? { exceededTransferLimit: true } : {}, features: Array.from({ length: n }, (_, i) => ({ type: "Feature", properties: { i }, geometry: { type: "Point", coordinates: [0, 0] } })) })
+  const pages = [page(2000, true), page(2000, true), page(991, false)]
+  const fc = await fetchArcgisGeoJSON(registers[0].url, { fetchFn: async (u) => { asked.push(u); const p = pages[asked.length - 1]; return { ok: true, status: 200, json: async () => p } } })
+  assert.equal(fc.features.length, 4991)
+  assert.deepEqual(asked.map((u) => new URL(u).searchParams.get("resultOffset")), [null, "2000", "4000"])
+  // maxPages stops a register larger than wanted; an ArcGIS error is an error.
+  const capped = await fetchArcgisGeoJSON(registers[0].url, { maxPages: 2, fetchFn: async () => ({ ok: true, status: 200, json: async () => page(2000, true) }) })
+  assert.equal(capped.features.length, 4000)
+  await assert.rejects(fetchArcgisGeoJSON(registers[0].url, { fetchFn: async () => ({ ok: true, status: 200, json: async () => ({ error: { message: "Invalid query" } }) }) }), /Invalid query/)
 })

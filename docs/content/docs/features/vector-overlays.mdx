@@ -73,11 +73,32 @@ The sources of Heritage Watch AI's [Heritage map](https://terria-catalog.prod.he
 | **UNESCO World Heritage components** | The 5,612 parts of the 486 serial properties (the Aalto works, the Struve arc), each with its name, its reference and its property | The same | CC BY-SA 4.0 |
 | **Amazonian archaeological sites - Walker et al. 2023** | The 2,081 known sites of the Amazon basin compiled by Walker et al. 2023, one point each, with how precise its coordinates are ([below](#amazonian-archaeological-sites-walker-et-al-2023)) | Earthwork, dark earth (ADE), other site | CC BY 4.0 |
 
-The first two are listed by default; the others are in the **Vector library**. Points draw at every zoom.
+The first two and the inventories are listed by default (the inventories since 2026-12-09: before, they were only in the **Vector library**, so they looked missing beside the other two; a list saved earlier gets them once); the others are in the **Vector library**. Points draw at every zoom.
 
 An item of Wikidata often has several classes (a basilica is a church building, a temple and a shrine): it takes the color of the first group of the legend it belongs to, and its card lists all its classes by name. The third source was named "OSM condition" before; its id in a link, `hwai-heritage-osm-condition`, has not changed.
 
 The inventories' footprints are drawn as **outlines, not fills**. A register's perimeters run from a house to the Great Barrier Reef, a canal or a whole protected landscape, in dozens of inventories, and the archive carries no size to tell them apart: filled, a handful of them hid whole regions. As a line, a large perimeter stays out of the way and a small one is still seen. The boxes that are only the extent of an export (the Humanitarian OpenStreetMap exports) are left out.
+
+In the inventories, about a third of the names of France's Géoportail de l'Urbanisme servitudes (one of the inventories, measured 2026-12-09) come double-encoded in the archive ("HÃ´tel" for "Hôtel"); a feature's card repairs them. The labels on the map, if any, are not repaired.
+
+### National registers read live
+
+Some national registers publish no vector tiles or file, only an ArcGIS FeatureServer, open to browsers and without a key. The app reads such a layer whole, page after page (2,000 records a request, the services' cap; at most 16 pages), when it is switched on, and keeps it for the session:
+
+| Overlay | What it holds | Requests | Licence |
+|---|---|---|---|
+| **Scheduled Monuments - England** | The 20,006 scheduled monuments of Historic England's National Heritage List, as their scheduled areas (simplified to about 4 m) | 11, about 2 MB compressed | OGL v3 |
+| **Registered Parks and Gardens - England** | 1,721 designed landscapes, by grade I, II*, II | 1 | OGL v3 |
+| **Registered Battlefields - England** | The 47 registered battlefields, outlines | 1 | OGL v3 |
+| **Protected Wreck Sites - England** | The 57 protected wrecks, their restricted areas at sea | 1 | OGL v3 |
+| **Heritage at Risk Register 2026 - England** | 4,991 listed buildings, monuments, conservation areas, parks, battlefields and wrecks at risk, by designation | 3 | OGL v3 |
+| **Holy wells - Ireland** | The 3,025 holy wells of the National Monuments Service's Sites and Monuments Record, with their Ordnance Survey names | 2 | CC BY 4.0 |
+| **Stone circles - Ireland** | 255 stone circles of the same record | 1 | CC BY 4.0 |
+| **Prehistoric rock art - Ireland** | 950 rock art records: rock art, cupmarked stones, passage tomb art | 1 | CC BY 4.0 |
+
+A card links to the register's own page (Historic England's list entry, Ireland's Historic Environment Viewer). In QGIS the plugin opens the same layers with GDAL's ESRIJSON driver, which pages the service itself.
+
+Searched on 2026-12-09 and not added: Historic England's listed buildings (about 400,000 points) and Ireland's whole Sites and Monuments Record (151,308 points), far too many to read whole; the Netherlands' Rijksmonumenten (PDOK OGC API Features, CORS-open and CC BY 4.0, but about 60,000 records by pages of 1,000); Historic Environment Scotland, Canmore and Denmark's Fund og Fortidsminder (raster map services only, already in the inventories for Canmore); Wales' DataMapWales (refuses scripts); France's Mérimée (in the inventories already, and its data.culture.gouv.fr API redirects). These need vector tiles or a prepared file to be drawn here.
 
 UNESCO's two files are compact copies of the open data portal's World Heritage dataset, which weighs 23 MB with its texts in six languages: 0.65 MB for the properties and 0.9 MB for the components (about 0.16 MB each once compressed by the server), served by the app itself. The components file says a property's name, category and danger flag once for all its parts instead of once per part (it was 1.4 MB); the app puts them back, so a component's card still shows its property. A serial property stands on the component nearest to the middle of its parts. There is no Tentative List source: UNESCO's open data does not publish one with coordinates.
 

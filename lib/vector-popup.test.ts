@@ -1,7 +1,7 @@
 // node scripts/test-lib.mjs lib/vector-popup.test.ts   (offline)
 import test from "node:test"
 import assert from "node:assert/strict"
-import { commonsImage, featureCard, fieldLabel, fillLink, geometryBounds, propertyText, POPUP_ROWS_MAX, POPUP_VALUE_MAX } from "./vector-popup"
+import { commonsImage, featureCard, repairMojibake, fieldLabel, fillLink, geometryBounds, propertyText, POPUP_ROWS_MAX, POPUP_VALUE_MAX } from "./vector-popup"
 import { expandCompactGeoJSON, findVectorSource, VECTOR_LIBRARY } from "./vector-sources"
 import { buildUnesco, cap, parseComponents } from "../scripts/build-unesco-vectors.mjs"
 import { buildWalker, precisionLabel } from "../scripts/build-amazon-earthworks.mjs"
@@ -172,4 +172,13 @@ test("Walker 2023: type, source and coordinate decimals; the card shows those th
   assert.equal(card.title, "Earthwork") // the type, as the title (not repeated as a row)
   assert.deepEqual(card.rows.map((r) => [r.label, r.value]), [["Source", "Walker et al. 2023 (compiled list)"], ["Coordinates", "4 decimals (about 10 m)"]])
   assert.deepEqual(card.links.map((l) => l.href), ["https://doi.org/10.7717/peerj.15137", "https://doi.org/10.5281/zenodo.7651334"])
+})
+
+test("double-encoded UTF-8 is repaired, real text is not touched", () => {
+  assert.equal(repairMojibake("HÃ´tel Saint-James et d'Albany"), "Hôtel Saint-James et d'Albany")
+  assert.equal(repairMojibake("MausolÃ©e du prince impÃ©rial"), "Mausolée du prince impérial")
+  assert.equal(repairMojibake("Église Notre-Dame"), "Église Notre-Dame")
+  assert.equal(repairMojibake("Ã la carte"), "Ã la carte")
+  assert.equal(repairMojibake("Государственный"), "Государственный")
+  assert.equal(propertyText("PlanÃ¨te"), "Planète")
 })
