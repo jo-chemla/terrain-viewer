@@ -1577,13 +1577,14 @@ function VideoTitle({ name, onRename }: { name: string; onRename: (name: string)
     )
   }
   return (
-    <button type="button"
-      className="block w-full min-w-0 cursor-text truncate rounded-sm text-left text-xs leading-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      title={`${name} (click to rename)`}
-      aria-label={`Rename video: ${name}`}
-      onClick={start}>
-      {name}
-    </button>
+    <Tip content={`${name} (click to rename)`}>
+      <button type="button"
+        className="block w-full min-w-0 cursor-text truncate rounded-sm text-left text-xs leading-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        aria-label={`Rename video: ${name}`}
+        onClick={start}>
+        {name}
+      </button>
+    </Tip>
   )
 }
 

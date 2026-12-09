@@ -699,7 +699,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
             // copied into dist/docs alongside the app by the GH Pages
             // workflow; in dev, vite.config.ts's own /docs proxy forwards
             // here to the docs app's separate dev server instead).
-            href="docs/"
+            href="docs/overview/"
           />
           <TooltipIconButton
             icon={allSettingsFolded ? ChevronsUpDown : ChevronsDownUp}
@@ -1239,6 +1239,32 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                 </div>
 
                 <div className="space-y-2">
+                  <Label htmlFor="planet-key">Planet API Key</Label>
+                  <PasswordInput
+                    id="planet-key"
+                    value={planetKey}
+                    onChange={(e) => setPlanetKey(e.target.value)}
+                    className="cursor-text"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Unlocks Planet Monthly Mosaics as a historical Basemap option — hidden until set. Also signs the per-scene tiles of the Planet STAC search.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="planet-access-token">Planet access token (STAC search)</Label>
+                  <PasswordInput
+                    id="planet-access-token"
+                    value={planetAccessToken}
+                    onChange={(e) => setPlanetAccessToken(e.target.value)}
+                    className="cursor-text"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Planet's STAC API (api.planet.com/x/data) only takes an OpenID token, not the API key: <code>pip install planet</code>, <code>planet auth login</code>, then paste the output of <code>planet auth print-access-token</code> (eyJ…). It expires after about 2 h 20; paste a fresh one then.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
                   <Label htmlFor="protomaps-key">Protomaps API Key</Label>
                   <PasswordInput
                     id="protomaps-key"
@@ -1286,32 +1312,6 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
 
                 <MeteoFranceKeyField />
 
-                <div className="space-y-2">
-                  <Label htmlFor="planet-key">Planet API Key</Label>
-                  <PasswordInput
-                    id="planet-key"
-                    value={planetKey}
-                    onChange={(e) => setPlanetKey(e.target.value)}
-                    className="cursor-text"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Unlocks Planet Monthly Mosaics as a historical Basemap option — hidden until set. Also signs the per-scene tiles of the Planet STAC search.
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="planet-access-token">Planet access token (STAC search)</Label>
-                  <PasswordInput
-                    id="planet-access-token"
-                    value={planetAccessToken}
-                    onChange={(e) => setPlanetAccessToken(e.target.value)}
-                    className="cursor-text"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Planet's STAC API (api.planet.com/x/data) only takes an OpenID token, not the API key: <code>pip install planet</code>, <code>planet auth login</code>, then paste the output of <code>planet auth print-access-token</code> (eyJ…). It expires after about 2 h 20; paste a fresh one then.
-                  </p>
-                </div>
-
                 {/* Was batch-only (GOOGLE_API_KEY round-tripped, but there was no
                     field for it), which made it look like it had no home. */}
                 <div className="space-y-2">
@@ -1323,7 +1323,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                     className="cursor-text"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Used by the Google Open-In destinations (Street View, the 3D area explorer). Nothing on the map itself needs it.
+                    Not used yet: kept here (and in saved projects and the batch list) for the Google Map Tiles services a later version may read. Nothing in the app sends it today; the Google "Open in" links need no key.
                   </p>
                 </div>
 

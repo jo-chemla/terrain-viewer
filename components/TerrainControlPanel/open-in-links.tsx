@@ -151,19 +151,10 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
     buildUrl: ({ lat, lng, zoom, bearing, pitch }) =>
       `https://shademap.app/@${lat.toFixed(5)},${lng.toFixed(5)},${zoom.toFixed(2)}z,${Date.now()}t,${bearing.toFixed(1)}b,${pitch.toFixed(1)}p,0m`,
   },
-  {
-    id: "windy",
-    label: "Windy (weather forecast)",
-    // windy.com/?{overlay},{lat},{lon},{zoom}: the overlay first (wind,
-    // rain, temp, clouds, snowcover, gust...), then the center and a whole
-    // Leaflet zoom (256 px tiles, so one more than maplibre's). Windy has no
-    // open tile service: its layers come through the keyed, Leaflet-only Map
-    // Forecast API, so a link out is the integration (docs, Snow, Avalanche
-    // and Weather). Opens on wind, Windy's own default; snow depth is one
-    // click away there.
-    buildUrl: ({ lat, lng, zoom }) =>
-      `https://www.windy.com/?wind,${lat.toFixed(3)},${lng.toFixed(3)},${Math.max(3, Math.min(18, Math.round(zoom + 1)))}`,
-  },
+  // Windy (weather forecast) was a destination here and was removed on
+  // 2026-12-09: Zoom Earth below covers live weather and satellite, and the
+  // list was getting long. Windy stays documented as a rejected layer source
+  // (docs, Snow, Avalanche and Weather).
   {
     id: "zoom-earth",
     label: "Zoom Earth (live satellite)",

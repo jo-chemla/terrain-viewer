@@ -397,7 +397,7 @@ export const TerrainSourceSection: React.FC<{
       <Section id="tour-terrain-section" title="Terrain" isOpen={isOpen} onOpenChange={onOpenChange}>
         <Collapsible open={isWorldwideOpen} onOpenChange={setIsWorldwideOpen}>
           <CollapsibleTrigger className="flex items-center justify-between w-full py-1 cursor-pointer">
-            <GroupHeading>Worldwide Defaults</GroupHeading>
+            <GroupHeading>Default Terrains</GroupHeading>
             <ChevronDown className={`h-4 w-4 transition-transform ${isWorldwideOpen ? "rotate-180" : ""}`} />
           </CollapsibleTrigger>
           <CollapsibleContent className="space-y-2 pt-1 pl-2.5">

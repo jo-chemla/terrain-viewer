@@ -3,7 +3,7 @@ import type React from "react"
 import { ExternalLink } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { type Bounds } from "@/lib/controls-utils"
 import type { TerrainSourceEntry } from "@/lib/source-schema"
 import { SourceInfoDialog } from "./source-info-dialog"
@@ -22,9 +22,13 @@ export const SourceDetails: React.FC<{
   onSelect?: (key: string) => void
 }> = ({ entry, linkCallback, getMapBounds, state, onSelect }) => (
   <>
-    <Label htmlFor={`source-${entry.id}`} onClick={onSelect ? () => onSelect(entry.id) : undefined} title={onSelect ? "Use on every view" : entry.name} className="flex-1 text-sm truncate min-w-0 cursor-pointer">
-      <span className="truncate min-w-0">{defaultsRowName(entry)}</span>
-    </Label>
+    {/* Split layouts: the click hint as a tooltip; otherwise the full name
+     *  as a native hover title (a truncation hover, per the overflow rule). */}
+    <Tip content={onSelect ? `${entry.name}: use on every view` : undefined}>
+      <Label htmlFor={`source-${entry.id}`} onClick={onSelect ? () => onSelect(entry.id) : undefined} title={onSelect ? undefined : entry.name} className="flex-1 text-sm truncate min-w-0 cursor-pointer">
+        <span className="truncate min-w-0">{defaultsRowName(entry)}</span>
+      </Label>
+    </Tip>
     {/* No datum badge here. An "ellipsoidal" pill next to the name read as a
      *  warning on a source that is not wrong, just referenced differently, and
      *  it crowded a row that already carries two icon buttons. The fact still

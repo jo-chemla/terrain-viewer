@@ -110,13 +110,15 @@ export const PRESET_BOOKMARKS: PresetBookmark[] = [
     // Sixth, not near the top: it reloads the page and fetches a large CSV.
     // A whole link rather than a set of fields: it loads a remote drawing
     // and starts the Feature Iterator, which only a page load does (see
-    // restorePreset).
+    // restorePreset). lat/lng are the first candidate by quality (Roter
+    // Kamm, Namibia): the map waits there while the 32,751-row CSV loads,
+    // and the iterator starts on the same spot (docs, Craters).
     id: "preset-crater-candidates",
     name: "Crater candidates — Feature Iterator on a remote CSV, four views",
     ts: 0,
     thumb: "/bookmark-thumbs/crater-candidates.jpg",
     reload: true,
-    search: "zoom=12.24&splitStyle=side-by-side&gridLayout=2x2&terrainSourceB=mapterhorn&showColorRelief=true&showRasterBasemap=true&vizSync=false&vizViews=showHillshade:A;showColorRelief:A;showRasterBasemap:B;showLightingEffects:C;showPhong:C;showReliefVisualization:D;showSvf:D;showSlope:A;showTerrainAnalysis:A&drawingUrl=https://raw.githubusercontent.com/wrong-nebula/earth-anomalies/refs/heads/main/detections.csv&scrollTo=featureIterator&iteratorSort=quality&customHypsoMinMax=true&hypsoAutoRange=true&showLightingEffects=true&slopeMaxDegrees=14&showReliefVisualization=true&showSvf=true&showLrm=false&svfMin=90&showTerrainAnalysis=true&illuminationDir=16.59&illuminationAlt=53.36&lightDayOfYear=110&lightTimeOfDay=11.25&basemapSourceA=google&basemapSourceC=google&colorRamp=deep",
+    search: "lat=-27.76683&lng=16.28945&zoom=12.24&splitStyle=side-by-side&gridLayout=2x2&terrainSourceB=mapterhorn&showColorRelief=true&showRasterBasemap=true&vizSync=false&vizViews=showHillshade:A;showColorRelief:A;showRasterBasemap:B;showLightingEffects:C;showPhong:C;showReliefVisualization:D;showSvf:D;showSlope:A;showTerrainAnalysis:A&drawingUrl=https://raw.githubusercontent.com/wrong-nebula/earth-anomalies/refs/heads/main/detections.csv&scrollTo=featureIterator&iteratorSort=quality&customHypsoMinMax=true&hypsoAutoRange=true&showLightingEffects=true&slopeMaxDegrees=14&showReliefVisualization=true&showSvf=true&showLrm=false&svfMin=90&showTerrainAnalysis=true&illuminationDir=16.59&illuminationAlt=53.36&lightDayOfYear=110&lightTimeOfDay=11.25&basemapSourceA=google&basemapSourceC=google&colorRamp=deep",
   },
   {
     // The Rio Purus as a River REM. The terrain there is a surface model

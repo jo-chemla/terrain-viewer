@@ -1,6 +1,7 @@
 import { useAtomValue } from "jotai"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { iteratorNavAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
+import { Tip } from "@/components/ui/tooltip"
 
 /** While the Feature Iterator runs: two round buttons halfway down the map,
  *  one at its left edge and one at its right edge (left of the sidebar when
@@ -23,12 +24,16 @@ export function IteratorChevrons({ leftPx, rightPx, bottomPx }: {
   const label = (dir: string) => `${dir} feature (${nav.index + 1} of ${nav.total})`
   return (
     <>
-      <button type="button" className={cls} style={{ left: leftPx, top }} aria-label={label("Previous")} title={label("Previous")} onClick={() => nav.step(-1)}>
-        <ChevronLeft className="h-5 w-5" />
-      </button>
-      <button type="button" className={cls} style={{ right: rightPx, top }} aria-label={label("Next")} title={label("Next")} onClick={() => nav.step(1)}>
-        <ChevronRight className="h-5 w-5" />
-      </button>
+      <Tip content={label("Previous")} side="right">
+        <button type="button" className={cls} style={{ left: leftPx, top }} aria-label={label("Previous")} onClick={() => nav.step(-1)}>
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+      </Tip>
+      <Tip content={label("Next")} side="left">
+        <button type="button" className={cls} style={{ right: rightPx, top }} aria-label={label("Next")} onClick={() => nav.step(1)}>
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      </Tip>
     </>
   )
 }
