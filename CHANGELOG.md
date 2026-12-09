@@ -1,3 +1,31 @@
+# Changelog — Feature Iterator Links, Rumsey Dates in Bulk, Copernicus Weather
+
+<!-- released: 2026-12-09T12:00 -->
+
+#### TL;DR
+
+- **[Feature Iterator links](/docs/features/embedding)**: a link or an iframe starts the iterator on a layer at a given feature (`iteratorLayer`, `iteratorFeature`, `iteratorIndex`), with floating previous and next buttons on the map.
+- **[David Rumsey dates in bulk](/docs/features/historical-sources)**: 50 maps dated per request, a view of Paris in about a second.
+- **[Copernicus weather](/docs/features/snow-avalanche-weather)**: desert dust, aerosols, PM2.5, 10-day precipitation, fire weather index and wave height; Open in Windy and Zoom Earth.
+- **[Galleries](/docs/features/craters)**: a foldable docs section with REMs, geoglyphs and impact craters, each crater with its picture.
+
+#### Details
+
+##### QGIS Plugins
+
+- **Terrain Viewer 0.12.21**: the Copernicus weather overlays in the Library.
+- **Send2MapApp 0.5.7**: Open in Windy and Zoom Earth.
+
+##### App, docs
+
+- Changing a sub-setting turns its parent on: basemap and overlay opacity, the overlay stack and Phong albedo turn Raster Basemap on (for the view picked, or view A); coverage footprints and extents turn coverage on; drawing styles show drawings; mound settings show candidates; georef opacity shows the overlay.
+- Split view with one basemap for all views: picking view A's basemap works again.
+- Zoom to fits the whole dataset's extent (bounds, GeoJSON, TileJSON, PMTiles), for every vector overlay.
+- Timeline: every catalog adds its ticks as they arrive, with "12/40" progress and a spinner on the row and every group above it; coverage footprint loads spin too.
+- Allmaps: views with more than 50 maps are read by quarters, up to 250.
+- Add Basemap: a bare Rumsey id is named with its title and date, and says whether Allmaps has it.
+- Background options reachable from Options; Contours LRM disabled for a local COG.
+
 # Changelog — Weather Overlays, 3D Roofs, Craters
 
 <!-- released: 2026-12-09T00:30 -->
