@@ -488,6 +488,39 @@ let restoredLinkedLayers = false
  *  the selection accent (IteratorHighlightLayer). */
 export const iteratorHighlightAtom = atom<GeoJSONFeature | null>(null)
 export const ITERATOR_ACCENT = "#f59e0b"
+/** The running Feature Iterator, for controls outside the Drawing panel (the
+ *  floating prev/next chevrons on the map, IteratorChevrons.tsx): where it
+ *  is, and a step function (+1 next, -1 previous, wrapping). null when the
+ *  iterator is off or its layer is empty. */
+export const iteratorNavAtom = atom<{ index: number; total: number; step: (delta: number) => void } | null>(null)
+
+/** A link that starts the Feature Iterator: `scrollTo=featureIterator`, or
+ *  any of the parameters that say where to start it (`iteratorLayer`,
+ *  `iteratorIndex`, `iteratorFeature`), which imply it. */
+export function linkStartsIterator(params: URLSearchParams): boolean {
+    return params.get("scrollTo") === "featureIterator"
+        || params.has("iteratorLayer") || params.has("iteratorIndex") || params.has("iteratorFeature")
+}
+
+/** `?iteratorFeature=` -> the index of that feature in the walked list, or -1.
+ *  `property:value` matches a property (compared as text; the first `:`
+ *  splits, so a value may hold colons); a bare value matches the feature's
+ *  id, then an `id`, `name` or `title` property. */
+export function findIteratorFeature(features: GeoJSONFeature[], spec: string): number {
+    const i = spec.indexOf(":")
+    if (i > 0) {
+        const k = spec.slice(0, i), v = spec.slice(i + 1)
+        const at = features.findIndex((f) => f.properties?.[k] !== undefined && f.properties?.[k] !== null && String(f.properties[k]) === v)
+        if (at !== -1) return at
+    }
+    const byId = features.findIndex((f) => f.id !== undefined && String(f.id) === spec)
+    if (byId !== -1) return byId
+    for (const k of ["id", "name", "title"]) {
+        const at = features.findIndex((f) => f.properties?.[k] !== undefined && f.properties?.[k] !== null && String(f.properties[k]) === spec)
+        if (at !== -1) return at
+    }
+    return -1
+}
 /** URLs already fetched into a layer this session (module-level, like
  *  hasHydratedVectorLayers: a remount must not refetch). */
 const loadedDrawingUrls = new Set<string>()
@@ -1332,17 +1365,47 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
     // Jumping to a brand-new layer (or one that's now empty) starts over at
     // the first feature rather than carrying over an index that may no
     // longer exist there.
-    useEffect(() => { setIteratorIndex(0) }, [iteratorLayerId, iteratorSortActive, iteratorSort, iteratorSortAsc, iteratorFilterActive, iteratorFilter])
-    // ?scrollTo=featureIterator: a link that starts the iterator. One shot,
-    // once a layer has features: the first ?drawingUrl= layer, or else the
+    // A link's starting feature (?iteratorIndex=, 1-based, or
+    // ?iteratorFeature=) is held until the iterator first runs on the
+    // link's layer, then resolved here, where a fresh layer or order would
+    // otherwise start over at 0: the same commit, so the link's index wins.
+    const linkStartRef = useRef<{ index?: number; feature?: string } | null>((() => {
+        const p = new URLSearchParams(window.location.search)
+        const n = Number(p.get("iteratorIndex"))
+        const feature = p.get("iteratorFeature") || undefined
+        const index = p.has("iteratorIndex") && Number.isFinite(n) && n >= 1 ? Math.round(n) - 1 : undefined
+        return index !== undefined || feature ? { index, feature } : null
+    })())
+    useEffect(() => {
+        const start = linkStartRef.current
+        if (start && iteratorLayerId && iteratorFeatures.length > 0) {
+            linkStartRef.current = null
+            const at = start.feature ? findIteratorFeature(iteratorFeatures, start.feature) : -1
+            if (start.feature && at === -1) pushToast({ key: "iterator-feature-missing", tone: "warn", title: `No feature "${start.feature}" in this layer`, body: `The Feature Iterator starts at ${start.index !== undefined ? `feature ${start.index + 1}` : "the first one"}.`, duration: 7000 })
+            setIteratorIndex(at !== -1 ? at : Math.min(start.index ?? 0, iteratorFeatures.length - 1))
+            return
+        }
+        setIteratorIndex(0)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [iteratorLayerId, iteratorSortActive, iteratorSort, iteratorSortAsc, iteratorFilterActive, iteratorFilter])
+    // ?scrollTo=featureIterator (or ?iteratorLayer= / ?iteratorIndex= /
+    // ?iteratorFeature=, which imply it): a link that starts the iterator.
+    // One shot, once a layer has features: the layer ?iteratorLayer= names
+    // (its name, case-insensitive, its id or its drawingUrl; a layer kept
+    // in this browser counts), else the first ?drawingUrl= layer, else the
     // first layer with any. The panel is then scrolled into view (the
     // sidebar opened the Drawing section for it, TerrainControlPanel.tsx).
     const linkIteratorDoneRef = useRef(false)
     useEffect(() => {
         if (linkIteratorDoneRef.current) return
-        if (new URLSearchParams(window.location.search).get("scrollTo") !== "featureIterator") { linkIteratorDoneRef.current = true; return }
+        const params = new URLSearchParams(window.location.search)
+        if (!linkStartsIterator(params)) { linkIteratorDoneRef.current = true; return }
         const has = (l: DrawLayer) => features.some((f) => (f.properties?.layerId ?? layers[0]?.id) === l.id)
-        const layer = layers.find((l) => l.sourceUrl && has(l)) ?? (layers.some((l) => l.sourceUrl) ? undefined : layers.find(has))
+        const wanted = params.get("iteratorLayer")?.trim()
+        const named = wanted ? layers.find((l) => l.id === wanted || l.sourceUrl === wanted || l.name.trim().toLowerCase() === wanted.toLowerCase()) : undefined
+        const layer = wanted
+            ? (named && has(named) ? named : undefined)
+            : layers.find((l) => l.sourceUrl && has(l)) ?? (layers.some((l) => l.sourceUrl) ? undefined : layers.find(has))
         if (!layer) return
         linkIteratorDoneRef.current = true
         setIteratorLayerId(layer.id)
@@ -1425,6 +1488,17 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
         if (iteratorTotal === 0) return
         setIteratorIndex(((i % iteratorTotal) + iteratorTotal) % iteratorTotal) // wraps both ways, matching the Repeat2/"loop through" framing
     }
+    // Published for the floating chevrons on the map. The step reads the
+    // latest index through a ref, so its identity stays put.
+    const setIteratorNav = useSetAtom(iteratorNavAtom)
+    const iteratorStepRef = useRef<(delta: number) => void>(() => { })
+    iteratorStepRef.current = (delta: number) => goToIteratorIndex(iteratorIndex + delta)
+    const iteratorStep = useCallback((delta: number) => iteratorStepRef.current(delta), [])
+    const iteratorRunning = !!iteratorLayerId && iteratorTotal > 0
+    useEffect(() => {
+        setIteratorNav(iteratorRunning ? { index: iteratorIndex, total: iteratorTotal, step: iteratorStep } : null)
+    }, [iteratorRunning, iteratorIndex, iteratorTotal, iteratorStep, setIteratorNav])
+    useEffect(() => () => setIteratorNav(null), [setIteratorNav])
 
     // Clicking a feature on the map (TerraDraw's own select mode, not
     // anything the iterator drives — see the "Deliberately NOT calling

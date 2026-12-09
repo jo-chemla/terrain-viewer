@@ -37,7 +37,7 @@ import { BackgroundOptionsSection } from "./background-options-section"
 import { FooterSection } from "./footer-section"
 import { TooltipIconButton, MacroSeparator } from "./controls-components"
 
-import { useTerraDraw, TerraDrawSection, drawingUrlsAtom } from "./TerraDrawSystem"
+import { useTerraDraw, TerraDrawSection, drawingUrlsAtom, linkStartsIterator } from "./TerraDrawSystem"
 import { RiverRemSections } from "./river-rem-sections"
 import { riverRemSectionsOpenAtom, RIVER_REM_SECTION_KEYS, riverRemOn } from "@/lib/river-rem-atoms"
 import { coverageOverlaysAtom } from "@/lib/coverage-overlays"
@@ -491,7 +491,8 @@ export function TerrainControlPanel({
   const setRiverRemOpenForLink = useSetAtom(riverRemSectionsOpenAtom)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const target = params.get("scrollTo")
+    // The iterator's own link parameters imply scrollTo=featureIterator.
+    const target = params.get("scrollTo") ?? (linkStartsIterator(params) ? "featureIterator" : null)
     if (!target) return
     // An explicit sidebarCollapsed=true keeps the sidebar folded (a docs
     // embed showing the map alone): the sections still open, and the panel
