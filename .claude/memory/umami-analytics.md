@@ -164,3 +164,18 @@ the Pro plan (confirmed 2026-10-09); Jonathan exports the data by hand.
    pageview).
 3. Last resort: `data-auto-track="false"` on the tracker and one manual
    pageview per load, so docs navigation stops counting per page.
+
+## Nov-Dec 2026: custom events were the spend; deduped per session (2026-12-09)
+
+The 30-day export of 2026-12-09 (website_event.csv + event_data.csv):
+8.9k pageviews, 52.3k custom events. November ran out on the 18th (no rows
+Nov 19-30). December's first 9 days: 5.0k pageviews and 28.7k custom
+events, on course for about 121k a month. Top names: viz-mode 9.2k (16 per
+session), app-mode 4.4k, source-basemap 2.6k, viz-sub-mode 2.0k,
+source-terrain 2.1k, error-map-source 1.4k (raster-basemap-source 614,
+contour-source 256). A few sessions sent 500-1,200 events each.
+`lib/analytics.ts` now sends each (event name + data) once per tab session
+(sessionStorage `tv-umami-sent`): estimated 63k a month, every "did this
+session use X" signal kept. Counts per name now mean sessions, not clicks.
+Analysis scripts used: scratch only; `scripts/umami-export-analyze.mjs`
+covers pageviews.

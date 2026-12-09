@@ -25,9 +25,34 @@ const pending: Array<[string, Record<string, unknown> | undefined]> = []
 let flushTimer: number | null = null
 let waitedMs = 0
 
+// Once per tab session: the same event with the same data is sent once.
+// The free Umami plan counts 100,000 events a month, pageviews included, and
+// the November and December 2026 exports ran out before the month ended:
+// custom events were 85 % of the spend, mostly repeats within a session
+// (viz-mode alone 16 per session). "Did this session use X" is the signal we
+// read, so repeats are dropped; the export of 2026-12-09 estimated about
+// 121k events a month before and 63k after. Kept in sessionStorage so a
+// reload in the same tab does not resend.
+const SENT_KEY = "tv-umami-sent"
+let sent: Set<string> | null = null
+export function trackKey(event: string, data?: Record<string, unknown>): string {
+  const d = data ? Object.keys(data).sort().map((k) => `${k}=${String(data[k])}`).join("&") : ""
+  return `${event}|${d}`
+}
+function firstInSession(key: string): boolean {
+  try {
+    if (!sent) sent = new Set(JSON.parse(sessionStorage.getItem(SENT_KEY) ?? "[]") as string[])
+  } catch { sent = sent ?? new Set() }
+  if (sent.has(key)) return false
+  sent.add(key)
+  try { sessionStorage.setItem(SENT_KEY, JSON.stringify([...sent])) } catch { /* private mode: memory only */ }
+  return true
+}
+
 export function track(event: string, data?: Record<string, unknown>) {
   if (typeof window === "undefined") return
   try {
+    if (!firstInSession(trackKey(event, data))) return
     const umami = getUmami()
     if (umami?.track) {
       umami.track(event, data)
