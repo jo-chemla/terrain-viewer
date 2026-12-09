@@ -71,6 +71,12 @@ export const cesiumIonKeyAtom = atomWithStorage("cesiumIonKey", import.meta.env.
 // the `apikey` header, never in an address or a shared link; kept in this
 // browser only. No env default: a key must never reach a build.
 export const meteoFranceKeyAtom = atomWithStorage("meteoFranceKey", "")
+// Georeferencer (Old Maps Online) map key: the `key` of the tile links its
+// "Map links for GIS apps" panel shows a signed-in user (a free Old Maps
+// Online account; wmts.oldmapsonline.org refuses tiles without it and
+// refuses a MapTiler key). Saved sources carry {georeferencerKey} instead
+// (lib/key-placeholders.ts, lib/georeferencer.ts). No env default.
+export const georeferencerKeyAtom = atomWithStorage("georeferencerKey", "")
 // Copernicus Data Space Sentinel Hub configuration ("instance") id. The OGC
 // services at sh.dataspace.copernicus.eu/ogc/{wms,wmts}/<id> authenticate by
 // this id alone, so it is a credential: entered by the visitor, kept in this
@@ -435,10 +441,13 @@ export const buildingDefaultHeightAtom = atomWithStorage("buildingDefaultHeight"
  *  dialog ticks them); one switched on by a link shows too. */
 /** The vector sources listed until the user chooses otherwise: the three
  *  building sources, the roads and labels, and Heritage Watch AI's
- *  OpenStreetMap and Wikidata exports. Listed, not switched on. */
-export const VECTOR_LIBRARY_DEFAULT_IDS = ["overture-buildings", "vida-open-buildings", "osm-buildings-openfreemap", "osm-liberty-lines-labels", "hwai-heritage-osm", "hwai-heritage-wikidata"]
+ *  OpenStreetMap, Wikidata and national and regional inventories exports.
+ *  Listed, not switched on. */
+export const VECTOR_LIBRARY_DEFAULT_IDS = ["overture-buildings", "vida-open-buildings", "osm-buildings-openfreemap", "osm-liberty-lines-labels", "hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-inventories"]
 // A list saved before a default existed gets it once (lib/default-list.ts):
-// the two heritage sources joined the defaults after the first lists were saved.
+// the OSM and Wikidata heritage sources joined the defaults after the first
+// lists were saved, the inventories on 2026-12-09 (until then they were only
+// in the Library, so "missing" from the sidebar beside the other two).
 applyNewDefaults("vectorLibraryIds", VECTOR_LIBRARY_DEFAULT_IDS)
 export const vectorLibraryIdsAtom = atomWithStorage<string[]>("vectorLibraryIds", VECTOR_LIBRARY_DEFAULT_IDS, undefined, { getOnInit: true })
 /** The user's own vector sources (Bring Your Own Data > Vector overlays > Add):

@@ -2,7 +2,7 @@
 title: "API keys: where to get each one, and what it unlocks"
 sidebarTitle: API keys
 icon: KeyRound
-description: "Every key Terrain Viewer accepts in Settings, API Keys: Mapbox, MapTiler, HERE, Planet, Cesium ion, Google, Météo-France and the Copernicus Sentinel Hub instance id. What each unlocks, the page where you create it, and how the app keeps it out of links and builds."
+description: "Every key Terrain Viewer accepts in Settings, API Keys: Mapbox, MapTiler, HERE, Planet, Cesium ion, Google, Météo-France, the Copernicus Sentinel Hub instance id and the Georeferencer map key. What each unlocks, the page where you create it, and how the app keeps it out of links and builds."
 ---
 
 Most of Terrain Viewer needs no account. A few sources do, and their keys go in **Settings → API Keys**. Each key stays in your browser (local storage): it is never sent anywhere but to its own provider, never put into a shared link or an exported source list, and never built into the website or the desktop app. A source that needs a key is saved with a placeholder such as `{planetKey}` or `{shInstance}`, which your own key fills when the tiles are requested, so a colleague opening your link uses theirs.
@@ -18,6 +18,7 @@ Most of Terrain Viewer needs no account. A few sources do, and their keys go in 
 | Google API key | The Google "Open in" destinations (Street View, the 3D area explorer); nothing on the map needs it | [Google Cloud console, credentials](https://console.cloud.google.com/google/maps-apis/credentials) ([how](https://developers.google.com/maps/documentation/tile/get-api-key)) | Free tier with a card |
 | Météo-France API key | The AROME, AROME-PI and ARPEGE forecast overlays of the Library (snow depth, snowfall, gusts, temperature, freezing level, precipitation now) and the day's full BERA in a French massif's avalanche card | Below | Free, 50 requests a minute per API |
 | Copernicus Sentinel Hub instance id | Copernicus Data Space scenes on the map: Sentinel-2 true color by date from the catalogue search, and your configuration's layers in Add Basemap | Below | Free |
+| Georeferencer map key (Old Maps Online) | Maps georeferenced in Klokan's Georeferencer, pasted as their XYZ or WMTS link (David Rumsey's 24,000 maps that are not in Allmaps, other libraries') | Below | Free account |
 
 ## Copernicus Sentinel Hub instance id
 
@@ -44,6 +45,10 @@ Météo-France's data is open (Licence Ouverte 2.0), but its live services answe
 4. Paste it in **Settings → API Keys → Météo-France API key** and click **Test**: each API says *works*, *key refused*, *not subscribed*, or *Météo-France server error, try again* (a server error the app saw twice in a row, two seconds apart: not a problem with the key).
 
 The key goes to Météo-France only, as `apikey` in the address of each request (which spares a CORS preflight per request); it is never written into the page's address, a shared link or a build, and shows only in this browser's network panel. The free plan allows 50 requests a minute per API: the overlays fetch one picture of the model's domain per layer and forecast hour (nine overlays at once cost 13 requests) and keep it in the browser for a day. Météo-France's firewall can still block a browser that sends too much at once (a page with an image code instead of the data, seen as CORS errors): the app then pauses its Météo-France requests for 10 minutes or more and says so; wait, then switch the overlays off and on ([what to do](/features/snow-avalanche-weather#météo-france-key)). What the key opens is on [Snow, avalanche and weather](/features/snow-avalanche-weather#météo-france-key).
+
+## Georeferencer map key
+
+Georeferencer's tiles (`wmts.oldmapsonline.org`) are open to browsers but answer only with the `key` of a signed-in user's map links; a MapTiler key is refused. Create a free account on [oldmapsonline.org](https://www.oldmapsonline.org/), open a georeferenced map, and copy a link of its **Map links for GIS apps** panel: paste it in Add Basemap → Auto (the first link pasted fills **Settings → API Keys → Georeferencer map key**) or copy its `key=` value into the field. Saved layers, shared links and exports carry `{georeferencerKey}` instead. In the batch view the key is `GEOREFERENCER_KEY`. Why and what else was tried: [Historical Sources, Georeferencer](/features/historical-sources#georeferencer-old-maps-online).
 
 ## Other services that need an account
 

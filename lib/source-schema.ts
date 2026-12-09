@@ -387,8 +387,10 @@ export interface VectorSourceEntry extends SourceEntryBase {
   /** "geojson" only: the file is KML or GPX, converted in the browser
    *  (lib/remote-vector.ts) before it is drawn; or "compact", a GeoJSON
    *  file with short property keys and the values its features share
-   *  factored out, put back by expandCompactGeoJSON (lib/vector-sources.ts). */
-  format?: "kml" | "gpx" | "compact"
+   *  factored out, put back by expandCompactGeoJSON (lib/vector-sources.ts);
+   *  or "arcgis", an ArcGIS FeatureServer `query` address read page after
+   *  page as GeoJSON (lib/arcgis-features.ts): give the entry `bounds`. */
+  format?: "kml" | "gpx" | "compact" | "arcgis"
   /** "cityjson" only: the EPSG code of the coordinates when the files do
    *  not state it (a tile of Urbs's is Web Mercator, 3857, with no metadata). */
   crs?: number

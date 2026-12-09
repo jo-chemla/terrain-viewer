@@ -7,6 +7,9 @@
 
 import { formatItemDate } from "./iiif-date"
 import { rumseyBatch } from "./rumsey-batch"
+import { georeferencerTemplate, parseGeoreferencerLink, rumseyGeoreferencerUrl } from "./georeferencer"
+import { georeferencerKeyAtom } from "./settings-atoms"
+import { getDefaultStore } from "jotai"
 
 export type DetectTarget = "basemap" | "terrain"
 
@@ -83,6 +86,21 @@ export function detectFromUrl(raw: string, target: DetectTarget): DetectedSource
   }
   if (has(url, /\/manifests?(\.json)?($|\?|\/)|\/info\.json($|\?)|\/iiif\//i) && target === "basemap") {
     return { type: "iiif", url: `https://annotations.allmaps.org/?url=${encodeURIComponent(url)}`, label: "IIIF manifest or image", note: "Looked up in Allmaps: it drapes only if someone georeferenced it there." }
+  }
+
+  // Georeferencer (Old Maps Online): a tile link from a map's "Map links for
+  // GIS apps" panel. Its key goes to Settings (the first one pasted, when
+  // none is set) and the saved link carries the placeholder.
+  const gr = parseGeoreferencerLink(url)
+  if (gr) {
+    const store = getDefaultStore()
+    const stored = store.get(georeferencerKeyAtom).trim()
+    if (gr.key && !stored) store.set(georeferencerKeyAtom, gr.key)
+    const keyNote = !gr.key && !stored ? "No key yet: set your Georeferencer map key in Settings, API keys (the key= of a link from the map's \"Map links for GIS apps\" panel, signed in)." : gr.key && stored && gr.key !== stored ? "This link's key differs from the one in Settings, which is used: change it there if this one is yours." : "Your key stays in Settings; the saved link carries a placeholder."
+    if (target !== "basemap") return { type: "unsupported", url, label: "A Georeferencer map", note: "A georeferenced map is a picture, not elevation: add it with Add Basemap." }
+    return gr.kind === "wmts"
+      ? { type: "wmts-picker", url: georeferencerTemplate(gr), label: "Georeferencer map (WMTS capabilities)", note: keyNote }
+      : { type: "tms", url: georeferencerTemplate(gr), label: "Georeferencer map (Old Maps Online tiles)", note: keyNote }
   }
 
   // OGC services.
@@ -197,7 +215,7 @@ export async function detectByFetching(raw: string, target: DetectTarget, signal
     const named = record?.title ? `David Rumsey · ${record.title}${record.date ? `, ${formatItemDate(record.date)}` : ""}` : "A David Rumsey map"
     if (!page) return { type: "unsupported", url, label: named, note: record?.georeferenced
       // Georeferenced on Rumsey's Georeferencer (Klokan, now on oldmapsonline.org), not in Allmaps: about 24,000 of its 31,000 georeferenced maps.
-      ? "Georeferenced in David Rumsey's Georeferencer but not in Allmaps. Its control points live on oldmapsonline.org, which a browser cannot read (a Cloudflare challenge, no CORS). Two ways in: paste the XYZ or WMTS link from its Georeferencer page (\"Map links for GIS apps\", it carries your own key), or georeference it on editor.allmaps.org."
+      ? `Georeferenced in David Rumsey's Georeferencer but not in Allmaps. Its control points stay on Old Maps Online (no CORS, a Cloudflare challenge, and an encrypted API). Two ways in: open it on Georeferencer${record.listNo ? ` (${rumseyGeoreferencerUrl(record.listNo)})` : ""}, sign in (a free Old Maps Online account) and paste here the XYZ or WMTS link of its "Map links for GIS apps" panel (your key goes to Settings); or georeference it on editor.allmaps.org.`
       : "Not georeferenced in Allmaps (no annotation for its IIIF image), so it cannot be draped. Georeference it on editor.allmaps.org first." }
     if (target !== "basemap") return { type: "unsupported", url: annotation, label: "A David Rumsey map", note: "A georeferenced map is a picture, not elevation: add it with Add Basemap." }
     // Rumsey's own IIIF server answers a tile in half a second or in two

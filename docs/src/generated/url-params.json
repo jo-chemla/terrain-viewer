@@ -4607,6 +4607,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "georeferencerKey",
+      "default": "\"\"",
+      "note": "Georeferencer (Old Maps Online) map key: the `key` of the tile links its \"Map links for GIS apps\" panel shows a signed-in user (a free Old Maps Online account; wmts.oldmapsonline.org refuses tiles wi…"
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "sentinelHubInstanceId",
       "default": "import.meta.env.VITE_SENTINEL_HUB_INSTANCE_ID ?? \"\"",
       "note": "Copernicus Data Space Sentinel Hub configuration (\"instance\") id."

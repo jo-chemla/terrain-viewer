@@ -27,7 +27,8 @@ export const RUMSEY_BATCH_SIZE = 50
 /** A LUNA image id: RUMSEY~8~1~<record>~<media>. */
 export const RUMSEY_ID_RE = /RUMSEY~\d+~\d+~\d+~\d+/
 
-export interface RumseyRecord { id: string; date: ItemDate | null; title?: string; georeferenced?: boolean }
+/** `listNo`: the catalog's List No (2730.001), Georeferencer's id for the map (lib/georeferencer.ts). */
+export interface RumseyRecord { id: string; date: ItemDate | null; title?: string; georeferenced?: boolean; listNo?: string }
 
 /** The query for a batch of ids. */
 export const rumseyBatchUrl = (ids: string[]): string => `${RUMSEY_LUNA}/as/fetchMediaSearch?mid=${ids.join(",")}&fullData=true&bs=${ids.length}`
@@ -47,7 +48,8 @@ export function parseRumseyRecord(r: unknown): RumseyRecord | null {
   }
   const title = text(a.short_title) || text(a.displayTitle) || (typeof rec.displayName === "string" ? rec.displayName : "") || undefined
   const status = text(a.georeferencer_status)
-  return { id: rec.id, date, title, ...(status ? { georeferenced: status === "georeferenced" } : {}) }
+  const listNo = text(a.list_no).trim()
+  return { id: rec.id, date, title, ...(status ? { georeferenced: status === "georeferenced" } : {}), ...(/^[\w.-]{1,40}$/.test(listNo) ? { listNo } : {}) }
 }
 
 export interface RumseyBatchOptions {

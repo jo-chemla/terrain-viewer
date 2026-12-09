@@ -69,3 +69,22 @@ links lost their overlays.
   `rumsey://` protocol for those maps is not buildable client-side; the
   routes are a Georeferencer key + ids from Klokan, or an Allmaps re-import.
   The old "57,000 in Allmaps" figure in the docs was wrong.
+
+## Georeferencer protocol, measured (2026-12-09, second pass)
+
+- Rumsey's Georeferencer custom id is the LUNA `list_no` (`2730.001`), not the
+  LUNA id: `https://davidrumsey.georeferencer.com/id/2730.001` (→ /maps/<uuid>/view),
+  `/state?callback=` JSONP (georeferenced / ungeoreferenced / not_found),
+  `/link` (back to LUNA). `RumseyRecord.listNo` carries it (lib/rumsey-batch.ts).
+- `/api/v1/georeferences/<id>` answers an **encrypted** base64 string (also in
+  Wayback copies since 2019); the viewer's view.js decodes it and warps
+  client-side. Do not decode it: that is the access control.
+- Tiles: `wmts.oldmapsonline.org/maps/<mapId>/<version ISO timestamp>/{z}/{x}/{y}.png?key=`
+  (+ `WMTSCapabilities.xml`), CORS `*` on BunnyCDN. Errors: no key → "Missing
+  key parameter"; MapTiler key → "Invalid map key". The key is the signed-in
+  user's (viewer 3D mode: "You need to sign in"; "Map links for GIS apps").
+  Keys seen in archived public links belong to their publishers: never use.
+- Built: `lib/georeferencer.ts` (parse a pasted link, `{georeferencerKey}`
+  placeholder, mask), `georeferencerKeyAtom` (Settings, batch name
+  GEOREFERENCER_KEY), detection in `detectFromUrl` (adopts the first pasted key).
+  Not buildable: id-only rumsey:// source, footprints of the ~24,000 maps.

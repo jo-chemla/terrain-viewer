@@ -39,7 +39,7 @@ import { persistVectorLayersAtom } from "./TerraDrawSystem"
 import { useTheme } from "@/lib/controls-utils"
 import { PasswordInput, SegmentedToggle } from "./controls-components"
 import { MeteoFranceKeyField } from "./meteofrance-key-field"
-import { meteoFranceKeyAtom } from "@/lib/settings-atoms"
+import { georeferencerKeyAtom, meteoFranceKeyAtom } from "@/lib/settings-atoms"
 import { TooltipIconButton } from "./controls-components"
 import { JsonEditor } from "@/components/ui/json-editor"
 import { ColorThemeSelect, SOURCE_GROUPS, DEFAULT_GROUP_SOURCES } from "@/components/theme-switcher"
@@ -416,6 +416,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [cesiumIonKey, setCesiumIonKey] = useAtom(cesiumIonKeyAtom)
   const [shInstanceId, setShInstanceId] = useAtom(sentinelHubInstanceIdAtom)
   const [meteoFranceKey, setMeteoFranceKey] = useAtom(meteoFranceKeyAtom)
+  const [georeferencerKey, setGeoreferencerKey] = useAtom(georeferencerKeyAtom)
   const [cesiumDetailOffset, setCesiumDetailOffset] = useAtom(cesiumDetailOffsetAtom)
   const [googleKey, setGoogleKey] = useAtom(googleKeyAtom)
   const [titilerEndpoint, setTitilerEndpoint] = useAtom(titilerEndpointAtom)
@@ -634,11 +635,12 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
           if (key.trim() === "CESIUM_ION_TOKEN") setCesiumIonKey(value.trim())
           if (key.trim() === "SENTINEL_HUB_INSTANCE_ID") setShInstanceId(value.trim())
           if (key.trim() === "METEO_FRANCE_API_KEY") setMeteoFranceKey(value.trim())
+          if (key.trim() === "GEOREFERENCER_KEY") setGeoreferencerKey(value.trim())
         }
       })
     }
     setApiKeysViewMode(mode)
-  }, [batchApiKeys, mapboxKey, googleKey, maptilerKey, hereKey, planetKey, cesiumIonKey, shInstanceId, meteoFranceKey, setMapboxKey, setGoogleKey, setMaptilerKey, setHereKey, setPlanetKey, setCesiumIonKey, setShInstanceId, setMeteoFranceKey])
+  }, [batchApiKeys, mapboxKey, googleKey, maptilerKey, hereKey, planetKey, cesiumIonKey, shInstanceId, meteoFranceKey, georeferencerKey, setMapboxKey, setGoogleKey, setMaptilerKey, setHereKey, setPlanetKey, setCesiumIonKey, setShInstanceId, setMeteoFranceKey, setGeoreferencerKey])
 
   return (
     <Dialog
@@ -1285,6 +1287,21 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                 </div>
 
                 <MeteoFranceKeyField />
+
+                <div className="space-y-2">
+                  <Label htmlFor="georeferencer-key">Georeferencer map key (Old Maps Online)</Label>
+                  <PasswordInput
+                    id="georeferencer-key"
+                    value={georeferencerKey}
+                    onChange={(e) => setGeoreferencerKey(e.target.value)}
+                    className="cursor-text"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Draws maps georeferenced in Klokan&apos;s Georeferencer (David Rumsey&apos;s 24,000 maps that are not in Allmaps, and other libraries&apos;). Free: sign in on{" "}
+                    <a href="https://www.oldmapsonline.org/" target="_blank" rel="noopener noreferrer" className="underline">oldmapsonline.org</a>, open a georeferenced map and copy a link from its &quot;Map links for GIS apps&quot; panel: paste it in Add Basemap, Auto (the first link pasted fills this field), or copy its <code>key=</code> value here. A MapTiler key does not work. Kept in this browser; saved and shared layers carry a placeholder instead. See{" "}
+                    <a href="/docs/features/historical-sources/#georeferencer-old-maps-online" target="_blank" rel="noopener noreferrer" className="underline">Historical Sources</a>.
+                  </p>
+                </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="planet-key">Planet API Key</Label>

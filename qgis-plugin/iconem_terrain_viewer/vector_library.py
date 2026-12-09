@@ -13,6 +13,7 @@ What QGIS reads, measured in QGIS 4.2 and 3.44 (2026-11-27):
 | pmtiles GDAL cannot read: on Overture's host (it answers 400 to the HEAD and the un-ranged GET GDAL sizes a file with, whatever GDAL's use_head), or any archive when GDAL has no PMTiles driver (before 3.8) | A vector tile layer on the plugin's own 127.0.0.1 server, which reads the archive by range requests (live/pmtiles.py, /pmtiles/{z}/{x}/{y}.pbf): drawn while the panel is open |
 | geojson | A vector layer of GDAL (the file downloaded whole) |
 | geojson, format "compact" | The file downloaded, its properties put back (expand_compact, the app's expandCompactGeoJSON), written to the profile's terrain_viewer/vector folder and opened from there |
+| geojson, format "arcgis" (an ArcGIS FeatureServer query) | A vector layer of GDAL's ESRIJSON driver: the query asked as `f=json`, which GDAL pages itself (resultOffset, its FEATURE_SERVER_PAGING default) where `f=geojson` would stop at the server's 2,000 records |
 
 QGIS's own vector tile layer reads no PMTiles archive, local or remote
 (checked 2026-11-27 in 3.44.11 and 4.2.0: its providers are
@@ -188,6 +189,14 @@ def compact_file(entry, url, fallback=None, fetch=_get, folder=None):
     return path
 
 
+def arcgis_esrijson(url):
+    """An ArcGIS FeatureServer query (the app's format "arcgis", asked as
+    f=geojson) as GDAL's ESRIJSON driver pages it: f=json."""
+    base, _, query = url.partition("?")
+    params = [p for p in query.split("&") if p and not p.lower().startswith("f=")]
+    return base + "?" + "&".join(params + ["f=json"])
+
+
 def plan(entry, fetch=_get, release=None, gdal_pmtiles=None):
     """The QGIS layers an entry becomes: [{"provider": "vectortile" | "ogr",
     "uri", "name", "layers": [source layers], "geometries", "part": the
@@ -214,6 +223,8 @@ def plan(entry, fetch=_get, release=None, gdal_pmtiles=None):
                 item["fallback"] = APP_FILES_RELEASE + url.rsplit("/", 1)[-1]
             if part.get("format") == "compact":
                 item["compact"] = True
+            if part.get("format") == "arcgis":
+                item["uri"] = arcgis_esrijson(url)
             out.append(item)
         elif kind == "pmtiles" and (not gdal_pmtiles or url.split("//", 1)[-1].split("/", 1)[0] in NO_GDAL_HOSTS):
             out.append({"provider": "vectortile", "archive": url, "uri": None, "name": name, "zmin": part.get("minzoom") or 0,
