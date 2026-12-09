@@ -151,6 +151,31 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
     buildUrl: ({ lat, lng, zoom, bearing, pitch }) =>
       `https://shademap.app/@${lat.toFixed(5)},${lng.toFixed(5)},${zoom.toFixed(2)}z,${Date.now()}t,${bearing.toFixed(1)}b,${pitch.toFixed(1)}p,0m`,
   },
+  {
+    id: "windy",
+    label: "Windy (weather forecast)",
+    // windy.com/?{overlay},{lat},{lon},{zoom}: the overlay first (wind,
+    // rain, temp, clouds, snowcover, gust...), then the center and a whole
+    // Leaflet zoom (256 px tiles, so one more than maplibre's). Windy has no
+    // open tile service: its layers come through the keyed, Leaflet-only Map
+    // Forecast API, so a link out is the integration (docs, Snow, Avalanche
+    // and Weather). Opens on wind, Windy's own default; snow depth is one
+    // click away there.
+    buildUrl: ({ lat, lng, zoom }) =>
+      `https://www.windy.com/?wind,${lat.toFixed(3)},${lng.toFixed(3)},${Math.max(3, Math.min(18, Math.round(zoom + 1)))}`,
+  },
+  {
+    id: "zoom-earth",
+    label: "Zoom Earth (live satellite)",
+    // zoom.earth/maps/{layer}/#view={lat},{lon},{zoom}z - the hash its own
+    // bundle writes (app-pilot.js, Dec 2026: "view="+lat+","+lon+","+zoom+"z").
+    // Layers: satellite, satellite-hd, radar, precipitation, wind-speed,
+    // temperature... Its globe counts 256 px tiles, so maplibre's zoom + 1.
+    // Zoom Earth publishes no API and its tiles are not for reuse, hence a
+    // link rather than a Library entry.
+    buildUrl: ({ lat, lng, zoom }) =>
+      `https://zoom.earth/maps/satellite/#view=${lat.toFixed(4)},${lng.toFixed(4)},${Math.max(1, Math.min(18, zoom + 1)).toFixed(2)}z`,
+  },
   // Esri 3D Buildings (Scene Viewer, layer b8fec5af7dfe4866b1b8ac2d2800f282)
   // used to be a destination here and was removed: it is Esri's one global
   // I3S layer of MODELLED buildings (TomTom, Vantor, Community Maps,
