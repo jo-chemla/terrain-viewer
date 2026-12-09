@@ -48,3 +48,24 @@ type: project
 
 **Why:** these three came up together when tilted views broke and shared
 links lost their overlays.
+
+## David Rumsey: bulk dates, the 50 cap, the coverage gap (2026-12-09)
+
+- **Bulk dates**: `https://www.davidrumsey.com/luna/servlet/as/fetchMediaSearch?mid=<id>,<id>,...&fullData=true&bs=50`
+  (CORS `*`): one record per known id, `attributes` a JSON string with
+  `date`, `pub_date`, `short_title`, `georeferencer_status`. Without
+  `fullData` no date; without `bs` 10 records; a repeated `mid` keeps only
+  the first. Ids are not searchable via `/as/search` (only catalog fields:
+  `list_no="10059.013" OR ...` works). `lib/rumsey-batch.ts`; 49 Paris maps
+  dated in 0.9 s live, versus tens of seconds of manifests.
+- **Allmaps `/maps.geojson` returns 50 max** whatever `limit` says, no paging:
+  `loadAllmapsCoverage` asks the four quarters when a call is full (≤ 250).
+- **Coverage gap**: LUNA `georeferencer_status="georeferenced"` = 31,365;
+  image-hash sample (400): ~23% in Allmaps (~7,000-8,500); 16% of Allmaps'
+  Rumsey maps are not marked georeferenced in LUNA. The rest's GCPs are only
+  on Georeferencer (davidrumsey.georeferencer.com → oldmapsonline.org,
+  Cloudflare managed challenge, no CORS); `wmts.oldmapsonline.org` tiles are
+  CORS-open but need a per-user `key`. LUNA manifests carry no geodata. A
+  `rumsey://` protocol for those maps is not buildable client-side; the
+  routes are a Georeferencer key + ids from Klokan, or an Allmaps re-import.
+  The old "57,000 in Allmaps" figure in the docs was wrong.

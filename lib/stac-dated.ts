@@ -104,11 +104,11 @@ export interface StacSearchSpec { endpoint: string; kind: "api" | "static"; coll
 /** Items of a catalog over a box: an API's /search (GET, or POST when the
  *  server refuses GET or a query is set), `next` pages followed until
  *  `maxItems`; a static tree crawled (lib/stac-crawl.ts). */
-export async function searchStacItems(spec: StacSearchSpec, bbox: Bbox, opts: { range?: [number, number]; signal?: AbortSignal; maxItems?: number; pageSize?: number } = {}): Promise<StacItem[]> {
-  const { range, signal } = opts
+export async function searchStacItems(spec: StacSearchSpec, bbox: Bbox, opts: { range?: [number, number]; signal?: AbortSignal; maxItems?: number; pageSize?: number; /** The items so far, after each page (or each batch a static crawl reads), with how far the search is when known. */ onPage?: (items: StacItem[], progress: { done: number; total?: number }) => void } = {}): Promise<StacItem[]> {
+  const { range, signal, onPage } = opts
   const maxItems = opts.maxItems ?? 300
   if (spec.kind === "static") {
-    return crawlStaticItems(spec.collections?.[0] ?? spec.endpoint, bbox, maxItems, undefined, signal, range ? { from: range[0], to: range[1] } : undefined)
+    return crawlStaticItems(spec.collections?.[0] ?? spec.endpoint, bbox, maxItems, undefined, signal, range ? { from: range[0], to: range[1] } : undefined, onPage ? (items, read, total) => onPage(items, { done: read, total }) : undefined)
   }
   const base = trimSlash(spec.endpoint)
   const limit = Math.min(opts.pageSize ?? 100, maxItems)
@@ -129,6 +129,11 @@ export async function searchStacItems(spec: StacSearchSpec, bbox: Bbox, opts: { 
     else throw new Error(`STAC ${res.status} from ${new URL(base).host}`)
   }
   const items: StacItem[] = [...(page.features ?? [])]
+  // The server's count when it gives one (numberMatched, or the older context.matched).
+  const matched = Number((page as { numberMatched?: unknown }).numberMatched ?? (page as { context?: { matched?: unknown } }).context?.matched)
+  const total = Number.isFinite(matched) && matched > 0 ? Math.min(matched, maxItems) : undefined
+  const pageDone = () => onPage?.(items.slice(0, maxItems), { done: Math.min(items.length, maxItems), total })
+  pageDone()
   let lastBody = body
   for (let i = 0; i < 10 && items.length < maxItems && page.features?.length; i++) {
     const next = page.links?.find((l) => l.rel === "next") as (StacLink & { method?: string; body?: Record<string, unknown>; merge?: boolean }) | undefined
@@ -138,6 +143,7 @@ export async function searchStacItems(spec: StacSearchSpec, bbox: Bbox, opts: { 
       page = await post(lastBody, next.href)
     } else page = await fetchJson(next.href, { signal })
     items.push(...(page.features ?? []))
+    pageDone()
   }
   return items.slice(0, maxItems)
 }

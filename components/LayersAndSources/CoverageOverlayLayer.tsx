@@ -6,7 +6,7 @@ import type { MapLayerMouseEvent, ExpressionSpecification, MapSourceDataEvent } 
 import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection, Geometry, GeoJsonProperties, Position } from "geojson"
 import { useAtomValue, useSetAtom } from "jotai"
-import { coverageOverlaysAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
+import { coverageOverlaysAtom, coverageLoadingAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
 import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, coverageHideEsriIn3dtiledAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import { anyClickToolActive } from "@/lib/map-click-tools"
@@ -167,6 +167,16 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   // Leaves drawn from a per-view query (Allmaps, QMS): refetched on moveend.
   const viewIds = useMemo(() => geoIds.filter((id) => id in VIEW_COVERAGE_LEAVES), [geoIds])
   const viewKey = viewIds.join(",")
+  // Which leaves are fetching, for the trees' spinners.
+  const setCoverageLoading = useSetAtom(coverageLoadingAtom)
+  // Counted per leaf: a fetch the view or the source list restarted ends after
+  // its successor started, and must not clear the successor's spinner.
+  const loadingCount = useRef(new Map<string, number>())
+  const markLoading = (id: string, on: boolean) => {
+    const n = Math.max(0, (loadingCount.current.get(id) ?? 0) + (on ? 1 : -1))
+    loadingCount.current.set(id, n)
+    setCoverageLoading((prev) => (!!prev[id] === n > 0 ? prev : n > 0 ? { ...prev, [id]: true } : Object.fromEntries(Object.entries(prev).filter(([k]) => k !== id))))
+  }
   useEffect(() => {
     const m = map?.getMap()
     if (!m || !viewIds.length) return
@@ -178,9 +188,11 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
       const signal = ctrl.signal
       const bounds = m.getBounds()
       for (const id of viewIds) {
+        markLoading(id, true)
         VIEW_COVERAGE_LEAVES[id](bounds, signal)
           .then((fc) => { if (!signal.aborted) setCollections((prev) => ({ ...prev, [id]: fc })) })
           .catch(() => {})
+          .finally(() => markLoading(id, false))
       }
     }
     const onMoveEnd = () => { if (timer) clearTimeout(timer); timer = setTimeout(refresh, 400) }
@@ -211,7 +223,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     let cancelled = false
     for (const id of geoIds) {
       if (collections[id] || id in VIEW_COVERAGE_LEAVES) continue
-      loadCoverageFeatures(id, { terrains, basemaps }).then((fc) => { if (!cancelled) setCollections((prev) => (prev[id] ? prev : { ...prev, [id]: fc })) }).catch(() => {})
+      markLoading(id, true)
+      loadCoverageFeatures(id, { terrains, basemaps }).then((fc) => { if (!cancelled) setCollections((prev) => (prev[id] ? prev : { ...prev, [id]: fc })) }).catch(() => {}).finally(() => markLoading(id, false))
     }
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps

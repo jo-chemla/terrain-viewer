@@ -35,7 +35,8 @@ export const SourceUrlAutoPanel: React.FC<{
     if (!u) return
     const found = detectFromUrl(u, target)
     if (found) { accept(found); return }
-    if (!/^https?:\/\/[^/]+\.[^/]+/i.test(u)) return
+    // A URL, or a bare David Rumsey id (RUMSEY~8~1~287234~90059497).
+    if (!/^https?:\/\/[^/]+\.[^/]+/i.test(u) && !/^RUMSEY~\d+~\d+~\d+~\d+$/i.test(u)) return
     // Nothing in the URL itself: read the response once typing pauses.
     const ctrl = new AbortController()
     ctrlRef.current = ctrl

@@ -28,7 +28,7 @@ import { ownTileUrl } from "@/lib/source-tile-urls"
 import { pushToast } from "@/components/ui/toast"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { coverageOverlaysAtom, coverageGroups, coverageGainsIds, tickCoverageOverlaysAtom, type EliLike } from "@/lib/coverage-overlays"
+import { coverageOverlaysAtom, coverageLoadingAtom, coverageGroups, coverageGainsIds, tickCoverageOverlaysAtom, type EliLike } from "@/lib/coverage-overlays"
 import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEntries } from "./historical-catalog-tree"
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
@@ -38,7 +38,7 @@ import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { customBasemapSourcesAtom, customTerrainSourcesAtom, type CustomTerrainSource, type CustomBasemapSource } from "@/lib/settings-atoms"
-import { catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, catalogBasemap, HISTORICAL_TREE_ROOTS, searchCatalogs, COVERAGE_ONLY_ENTRIES, timelineCatalogsAtom, type CatalogItem, type CatalogSearchResult, type UndatedCatalogItem } from "@/lib/timeline-catalogs"
+import { catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, catalogBasemap, HISTORICAL_TREE_ROOTS, searchCatalogs, COVERAGE_ONLY_ENTRIES, timelineCatalogsAtom, type CatalogItem, type CatalogSearchResult, type UndatedCatalogItem } from "@/lib/timeline-catalogs"
 import { Input } from "@/components/ui/input"
 import { Search, X, Loader2 } from "lucide-react"
 import { compareWithMapterhorn, formatRes } from "@/lib/mapterhorn-compare"
@@ -491,6 +491,13 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   // The styling controls only show while the master is on: dimmed otherwise.
   const dimWhenHidden = visible ? "" : "opacity-50"
   const leavesOf = (g: (typeof groups)[number]): (typeof g.leaves) => [...g.leaves, ...groups.filter((c) => c.parent === g.key).flatMap(leavesOf)]
+  // Spinners: a leaf fetching its footprints, every group above it, and the
+  // section; the historical section while any of its catalogs is at work.
+  const coverageLoading = useAtomValue(coverageLoadingAtom)
+  const catalogLoading = useAtomValue(catalogStatusAtom).loading
+  const leafLoading = (id: string) => set.has(id) && !!coverageLoading[id]
+  const groupLoading = (g: (typeof groups)[number]) => leavesOf(g).some((l) => leafLoading(l.id))
+  const spinner = <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />
   // Opt-in leaves (the 3DTiled large footprints and by-set leaves) are left
   // off by a group or section tick, unless the group holds nothing else: a
   // box reads as ticked once every other leaf is on, and unticking clears all.
@@ -517,6 +524,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
               setMany((v === true ? autoLeaves(leaves) : leaves).map((l) => l.id), v === true)
             }} className="cursor-pointer" />
           {!mixed && !children.length && <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: g.color }} />}
+          {groupLoading(g) && spinner}
           <Label htmlFor={`cov-g-${g.key}`} className="text-[10px] uppercase tracking-wide text-muted-foreground cursor-pointer block truncate flex-1 min-w-0" title={g.note ? `${g.label}: ${g.note}` : g.label}>{g.label}</Label>
           {leaves.length > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on}/{leaves.length}</span>}
         </div>
@@ -532,6 +540,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
                     <Checkbox id={`cov-${l.id}`} checked={set.has(l.id)} onCheckedChange={(v) => setMany([l.id], v === true)} className="cursor-pointer" />
                     {(mixed || children.length > 0) && <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: l.color }} />}
                     <Label htmlFor={`cov-${l.id}`} className="text-xs cursor-pointer block truncate min-w-0" title={l.label}>{l.label}</Label>
+                    {leafLoading(l.id) && spinner}
                     {l.detail && <span className="text-[10px] text-muted-foreground truncate min-w-0 flex-1" title={l.detail}>{l.detail}</span>}
                     {l.bounds && (
                       <Tip content="Zoom to its extent"><button aria-label="Zoom to its extent" type="button" className="cursor-pointer ml-auto shrink-0 text-muted-foreground hover:text-foreground"
@@ -604,6 +613,9 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   // The three roots (Terrain, Basemaps · Static, Basemaps · Historical) are
   // parted by a solid rule, heavier than the dashed ones the historical
   // tree draws between its own groups, so the levels read apart.
+  const sectionLoading = (key: string) => key === "Historical"
+    ? Object.entries(catalogLoading).some(([id, on]) => on && timelineCatalogs.includes(id)) || historicalCov.some(leafLoading)
+    : (key === "Terrain" ? terrainGroups : staticGroups).some(groupLoading)
   const sectionHeader = (key: string, label: string) => {
     const { on, total, all, toggle } = sectionState(key)
     const checked = all ?? (total > 0 && on === total)
@@ -613,6 +625,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
           <ChevronDown className={`h-3.5 w-3.5 transition-transform ${secOpen(key) ? "" : "-rotate-90"}`} />
         </button>
         <Checkbox id={`cov-sec-${key}`} checked={checked} indeterminate={!checked && on > 0} disabled={total === 0} onCheckedChange={(v) => toggle(v === true)} className="cursor-pointer" />
+        {sectionLoading(key) && spinner}
         <Label htmlFor={`cov-sec-${key}`} className="text-[11px] font-semibold uppercase tracking-wide text-foreground/80 cursor-pointer block truncate flex-1 min-w-0" title={label}>{label}</Label>
         {total > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on}/{total}</span>}
       </div>
@@ -634,6 +647,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
       <button type="button" className="flex items-center gap-1 cursor-pointer text-xs font-medium" onClick={() => setFolds((prev) => ({ ...prev, [`sec:${key}`]: !(prev[`sec:${key}`] ?? true) }))}>
         <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${(key === "catalogs" ? secOpen(key) : isOpenKey(`sec:${key}`, true)) ? "" : "-rotate-90"}`} />
         {label}
+        {key === "catalogs" && ["Terrain", "Static", "Historical"].some(sectionLoading) && spinner}
       </button>
       {right}
     </div>

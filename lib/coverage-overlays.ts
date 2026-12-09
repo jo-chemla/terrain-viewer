@@ -34,6 +34,10 @@ import { QMS_API, QMS_SUPPORTED_TYPES, parseQmsExtent, type QmsSearchResult } fr
  * detail, color, hollow, url.
  */
 export const coverageOverlaysAtom = atom<string[]>([])
+/** Coverage leaves whose footprints are being fetched (a per-view query or
+ *  a file), for the spinners of the Sources Coverage and catalog trees;
+ *  set by CoverageOverlayLayer. */
+export const coverageLoadingAtom = atom<Record<string, boolean>>({})
 
 /** True when `next` holds an id `prev` does not: a write that switches a
  *  footprint on. */
@@ -174,11 +178,13 @@ export interface EliLike { id: string; name: string; category?: string; countryC
 
 /** Allmaps (annotations.allmaps.org): one endpoint, /maps.geojson, returns
  *  the warped outline of every georeferenced map intersecting a bbox, at most
- *  200 per call, filterable by the IIIF image host (David Rumsey's maps are
+ *  50 per call (the view's quarters are asked too when it is full), filterable by the IIIF image host (David Rumsey's maps are
  *  in there, imported from his Georeferencer data). The two Allmaps leaves
  *  are drawn from it for the current view (CoverageOverlayLayer refetches on
  *  moveend), not one entry per map. */
 export const ALLMAPS_API = "https://annotations.allmaps.org"
+/** The most maps one maps.geojson call returns, whatever `limit` asks. */
+export const ALLMAPS_PAGE_CAP = 50
 export const ALLMAPS_VIEW_LEAVES: Record<string, { domain?: string }> = {
   allmapsAll: {},
   allmapsRumsey: { domain: "www.davidrumsey.com" },
@@ -237,7 +243,7 @@ function allmapsLikeOf(p: AllmapsMapRecord): AllmapsLike {
   return { id, label: title ? (providerLabel ? `${providerLabel} · ${title}` : title) : label, detail, annotationUrl, pageUrl, title, manifest, providerLabel, year, gsd, thumb }
 }
 /** Every map outline in the view, as coverage features. The area window
- *  keeps the 200 that matter at this scale: city plans when zoomed in,
+ *  keeps the ones that matter at this scale: city plans when zoomed in,
  *  regional maps when zoomed out, and no world map tinting a street view.
  *  The upper bound never drops below 2,000 km²: zoomed into a street, the
  *  city plans (Paris is 105 km²) must stay. */
@@ -249,16 +255,30 @@ export async function loadAllmapsCoverage(leafId: string, bounds: { getWest(): n
   // Latitude first: the API reads the box as minLat,minLng,maxLat,maxLng (a
   // longitude-first box lands somewhere else entirely and returns only the
   // world maps that happen to cover both places).
-  const q = new URLSearchParams({ intersects: [s, w, n, e].map((v) => v.toFixed(4)).join(","), limit: "200", minArea: String(Math.round(viewM2 / 500)), maxArea: String(Math.round(Math.max(viewM2 * 200, 2e9))) })
   const domain = ALLMAPS_VIEW_LEAVES[leafId]?.domain
-  if (domain) q.set("imageServiceDomain", domain)
-  const res = await fetch(`${ALLMAPS_API}/maps.geojson?${q}`, { signal })
-  if (!res.ok) throw new Error(`Allmaps ${res.status}`)
-  const fc = (await res.json()) as FeatureCollection
+  const ask = async (box: [number, number, number, number]): Promise<Feature[]> => {
+    const q = new URLSearchParams({ intersects: box.map((v) => v.toFixed(4)).join(","), limit: String(ALLMAPS_PAGE_CAP), minArea: String(Math.round(viewM2 / 500)), maxArea: String(Math.round(Math.max(viewM2 * 200, 2e9))) })
+    if (domain) q.set("imageServiceDomain", domain)
+    const res = await fetch(`${ALLMAPS_API}/maps.geojson?${q}`, { signal })
+    if (!res.ok) throw new Error(`Allmaps ${res.status}`)
+    return ((await res.json()) as FeatureCollection).features ?? []
+  }
+  // The API answers at most 50 maps a call whatever `limit` says (measured
+  // 2026-12-09: limit=200, 500, 5000 all give 50) and has no paging. A full
+  // answer is asked again for the view's four quarters (same area window),
+  // so a busy city gets up to 250 maps, not the first 50.
+  let found = await ask([s, w, n, e])
+  if (found.length >= ALLMAPS_PAGE_CAP) {
+    const ms = (s + n) / 2, mw = (w + e) / 2
+    const quarters = await Promise.all(([[s, w, ms, mw], [s, mw, ms, e], [ms, w, n, mw], [ms, mw, n, e]] as [number, number, number, number][]).map((b) => ask(b).catch((err) => { if (signal?.aborted) throw err; return [] as Feature[] })))
+    found = [...found, ...quarters.flat()]
+  }
   const features: Feature[] = []
-  for (const f of fc.features) {
+  const seenIds = new Set<string>()
+  for (const f of found) {
     const meta = allmapsLikeOf(f.properties ?? {})
-    if (!meta.id || !f.geometry) continue
+    if (!meta.id || !f.geometry || seenIds.has(meta.id)) continue
+    seenIds.add(meta.id)
     const pts: [number, number][] = []
     const walk = (c: NestedPositions) => { if (typeof c[0] === "number") pts.push(c as [number, number]); else (c as NestedPositions[]).forEach(walk) }
     if ("coordinates" in f.geometry) walk(f.geometry.coordinates)
@@ -381,7 +401,7 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
       note: "Services from NextGIS Quick Map Services whose declared extent touches the view (working TMS and WMS only), from the catalog's intersects query, sized to the zoom: tiny services are left out when zoomed out, continental and worldwide ones when zoomed in. Click an outline for its catalog page and to use it as the basemap.",
       leaves: [{ id: "qmsAll", label: "QMS services in view", color: OVERLAY_COLORS.qms, detail: "TMS and WMS, sized to the zoom", url: "https://qms.nextgis.com/" }] },
     { section: "Basemaps", key: "allmaps", label: "Old maps (Allmaps)", color: OVERLAY_COLORS.allmaps,
-      note: "Georeferenced historical maps from the Allmaps annotations API: every map whose outline touches the view, up to 200, sized to the zoom. David Rumsey's collection is in there too. Click an outline for its page and to drape it as an overlay.",
+      note: "Georeferenced historical maps from the Allmaps annotations API: every map whose outline touches the view, up to 250 (the API gives 50 a call: the view, then its four quarters), sized to the zoom. David Rumsey's collection is in there too. Click an outline for its page and to drape it as an overlay.",
       leaves: [
         { id: "allmapsAll", label: "All georeferenced maps", color: OVERLAY_COLORS.allmaps, detail: "every collection, per view", url: "https://allmaps.org/" },
         { id: "allmapsRumsey", label: "David Rumsey Map Collection", color: OVERLAY_COLORS.allmaps, detail: "its maps in Allmaps", url: "https://www.davidrumsey.com/" },

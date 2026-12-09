@@ -35,7 +35,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENTRIES, OLD_MAP_DATED_COUNTERPART, ISO3_NAMES, MY_CATALOGS_ROOT, catalogStatusAtom, timelineCatalogsAtom, isStacCatalogId, stacCatalogDef, stacSpecOfId, type TimelineCatalog } from "@/lib/timeline-catalogs"
-import { coverageOverlaysAtom, tickCoverageOverlaysAtom } from "@/lib/coverage-overlays"
+import { coverageLoadingAtom, coverageOverlaysAtom, tickCoverageOverlaysAtom } from "@/lib/coverage-overlays"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom } from "@/lib/settings-atoms"
 import { AddTimelineCatalogDialog } from "./add-timeline-catalog-dialog"
 import { Tip } from "@/components/ui/tooltip"
@@ -130,7 +130,9 @@ export const HistoricalCatalogTree: React.FC<{
   filter?: { query: string; ids: ReadonlySet<string> }
   className?: string
 }> = ({ selected, onChange, center, compact = false, roots = CATALOG_ROOT_ORDER, bare = false, filter, className }) => {
-  const { loading, counts, errors } = useAtomValue(catalogStatusAtom)
+  const { loading, counts, errors, progress = {} } = useAtomValue(catalogStatusAtom)
+  // The footprint-only rows (Allmaps, Rumsey, QMS) load through the coverage layer.
+  const coverageLoading = useAtomValue(coverageLoadingAtom)
   const entries = useCatalogEntries(selected)
   const setCustomCatalogs = useSetAtom(customTimelineCatalogsAtom)
   const [addOpen, setAddOpen] = useState(false)
@@ -178,7 +180,10 @@ export const HistoricalCatalogTree: React.FC<{
   const foldAll = (fold: boolean) => setFolds((prev) => ({ ...prev, ...Object.fromEntries(keys.map((k) => [`cat:${k}`, !fold])) }))
   const toggleFold = (key: string, openNow: boolean) => setFolds((prev) => ({ ...prev, [`cat:${key}`]: !openNow }))
 
-  const loadingHere = (cats: Entry[]) => cats.some((c) => isOn(c) && loading[c.id])
+  // A row is loading while its catalog reads (or its footprints are fetched);
+  // a group shows the spinner while any row under it, at any depth, does.
+  const rowLoading = (c: Entry) => isOn(c) && (c.coverageOnly ? !!coverageLoading[c.id] : !!loading[c.id])
+  const loadingHere = (cats: Entry[]) => cats.some(rowLoading)
   const groupHeader = (key: string, label: string, cats: Entry[], openNow: boolean, depth: number) => {
     const usable = cats.filter((c) => !c.disabled)
     const on = usable.filter(isOn).length
@@ -217,8 +222,13 @@ export const HistoricalCatalogTree: React.FC<{
         </Tooltip>
         {away && !c.disabled && !on && <span className="text-[10px] text-muted-foreground shrink-0">not here</span>}
         {c.coverageOnly && <span className="text-[10px] text-muted-foreground shrink-0">footprints</span>}
+        {c.coverageOnly && rowLoading(c) && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />}
         {on && !c.coverageOnly && (loading[c.id]
-          ? <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />
+          ? <span className="inline-flex items-center gap-1 shrink-0">
+              {/* How far a catalog reading one record per item is (maps dated, services read). */}
+              {progress[c.id]?.total ? <Tip content={`${counts[c.id] ?? 0} ticks so far; ${progress[c.id].done} of ${progress[c.id].total} records read`}><span className="text-[10px] text-muted-foreground tabular-nums">{progress[c.id].done}/{progress[c.id].total}</span></Tip> : counts[c.id] ? <span className="text-[10px] text-muted-foreground tabular-nums">{counts[c.id]}</span> : null}
+              <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+            </span>
           : errors[c.id]
           ? <Tip content={errors[c.id]}><span className="text-[10px] text-destructive shrink-0">error</span></Tip>
           : <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{counts[c.id] ?? 0}</span>)}

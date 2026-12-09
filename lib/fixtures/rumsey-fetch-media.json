@@ -1,0 +1,35 @@
+{
+ "recorded": "2026-12-09, https://www.davidrumsey.com/luna/servlet/as/fetchMediaSearch?mid=<50 ids over Paris>&fullData=true&bs=50, first six records, attributes trimmed to the fields read",
+ "records": [
+  {
+   "id": "RUMSEY~8~1~331468~90100094",
+   "displayName": "Plan Geometral De Paris et De Ses Agrandissements",
+   "attributes": "{\"id\":\"RUMSEY~8~1~331468~90100094\",\"date\":\"1858\",\"pub_date\":\"1858\",\"short_title\":\"Plan Geometral De Paris et De Ses Agrandissements\",\"displayTitle\":\"Plan Geometral De Paris et De Ses Agrandissements\",\"list_no\":\"10736.005\"}"
+  },
+  {
+   "id": "RUMSEY~8~1~340611~90108866",
+   "displayName": "Le Plan de Cinema à Paris",
+   "attributes": "{\"id\":\"RUMSEY~8~1~340611~90108866\",\"date\":\"1975\",\"pub_date\":\"1975\",\"short_title\":\"Le Plan de Cinema à Paris\",\"displayTitle\":\"Le Plan de Cinema à Paris\",\"list_no\":\"15015.001\"}"
+  },
+  {
+   "id": "RUMSEY~8~1~273900~90047259",
+   "displayName": "Paris",
+   "attributes": "{\"id\":\"RUMSEY~8~1~273900~90047259\",\"date\":\"1901\",\"pub_date\":\"1901\",\"short_title\":\"Paris\",\"displayTitle\":\"Paris\",\"georeferencer_status\":\"georeferenced\",\"list_no\":\"1910.180\"}"
+  },
+  {
+   "id": "RUMSEY~8~1~287234~90059497",
+   "displayName": "Sheet 12. Paris. Plan de Turgot",
+   "attributes": "{\"id\":\"RUMSEY~8~1~287234~90059497\",\"date\":\"1739\",\"pub_date\":\"1860\",\"short_title\":\"Sheet 12. Paris. Plan de Turgot\",\"displayTitle\":\"Sheet 12. Paris. Plan de Turgot\",\"georeferencer_status\":\"georeferenced\",\"list_no\":\"10059.013\"}"
+  },
+  {
+   "id": "RUMSEY~8~1~287243~90059509",
+   "displayName": "Key Sheet. Paris. Plan de Turgot",
+   "attributes": "{\"id\":\"RUMSEY~8~1~287243~90059509\",\"date\":\"1739\",\"pub_date\":\"1860\",\"short_title\":\"Key Sheet. Paris. Plan de Turgot\",\"displayTitle\":\"Key Sheet. Paris. Plan de Turgot\",\"georeferencer_status\":\"georeferenced\",\"list_no\":\"10059.022\"}"
+  },
+  {
+   "id": "RUMSEY~8~1~287244~90059510",
+   "displayName": "Composite: Paris. Plan de Turgot",
+   "attributes": "{\"id\":\"RUMSEY~8~1~287244~90059510\",\"date\":\"1739\",\"pub_date\":\"1860\",\"short_title\":\"Composite: Paris. Plan de Turgot\",\"displayTitle\":\"Composite: Paris. Plan de Turgot\",\"georeferencer_status\":\"georeferenced\",\"list_no\":\"10059.023\"}"
+  }
+ ]
+}
