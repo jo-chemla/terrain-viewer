@@ -1,0 +1,10 @@
+{
+  "title": "Galleries",
+  "defaultOpen": true,
+  "pages": [
+    "../rems-after-dan-coe",
+    "../amazon-geoglyphs",
+    "../large-geoglyphs",
+    "../craters"
+  ]
+}

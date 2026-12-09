@@ -179,6 +179,51 @@
             }
           },
           {
+            "name": "iteratorSort",
+            "in": "query",
+            "required": false,
+            "description": "Instruction. Feature Iterator order: a numeric property, highest first (<property>:asc for lowest first).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "iteratorFilter",
+            "in": "query",
+            "required": false,
+            "description": "Instruction. Feature Iterator filter: <property>:<value>, walks only the features with that value.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "iteratorIndex",
+            "in": "query",
+            "required": false,
+            "description": "Instruction. Feature Iterator start: the n-th feature (1 = first) of the walked list. Starts the iterator (implies scrollTo=featureIterator).",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "iteratorFeature",
+            "in": "query",
+            "required": false,
+            "description": "Instruction. Feature Iterator start: <property>:<value>, or a bare feature id / id / name / title value. Starts the iterator; wins over iteratorIndex.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "iteratorLayer",
+            "in": "query",
+            "required": false,
+            "description": "Instruction. Feature Iterator layer: a drawing layer's name, id or drawingUrl (a layer kept in the browser counts). Starts the iterator; default the first drawingUrl layer.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "startTour",
             "in": "query",
             "required": false,

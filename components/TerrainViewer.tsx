@@ -173,6 +173,7 @@ import { GraticuleLayer } from "./LayersAndSources/GraticuleLayer"
 import { CoverageOverlayLayer } from "./LayersAndSources/CoverageOverlayLayer"
 import { VectorOverlayLayers } from "./LayersAndSources/VectorOverlayLayers"
 import { IteratorHighlightLayer } from "./LayersAndSources/IteratorHighlightLayer"
+import { IteratorChevrons } from "./MapControls/IteratorChevrons"
 
 import { createParser } from 'nuqs'
 import { parseAsColor } from "@/lib/nuqs-parser-color"
@@ -5441,6 +5442,11 @@ export function TerrainViewer() {
           )
         )}
       </div>
+      <IteratorChevrons
+        leftPx={ctrlSideMarginPx}
+        rightPx={sidebarFootprintPx > 0 ? sidebarFootprintPx + ctrlSideMarginPx : ctrlSideMarginPx}
+        bottomPx={timelineBottomPaddingPx}
+      />
       <LightControlOverlay state={state} setState={setState} mapRef={mapRefs.A} />
       {/* The edges composite's two filters (grid-layouts' edgeFilterPrimitives):
           the whole picture for B, and for A the edges right of the wipe

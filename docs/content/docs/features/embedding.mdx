@@ -88,6 +88,8 @@ These are read once on load and are never written by the app. They stay in the U
 | `project=<id>` | A named preset (see below): hidden panels, initial state, bundled sources. |
 | `openSections=a,b` / `closeSections=a,b` | Sidebar sections to expand or collapse on load (`general`, `terrainSource`, `hillshade`, `drawing`, …). |
 | `scrollTo=<section>` | Opens that section (and the group it is in) and scrolls the side panel to it, so a link can land on the hillshade light pad: `scrollTo=hillshade`. `scrollTo=lightDirection` opens Lighting Effects in advanced mode with the shadows' Light Direction pad unfolded (shown while Shadows or Building shadows is on). `scrollTo=featureIterator` opens Drawing and starts the Feature Iterator on the layer a `drawingUrl` loaded (nothing starts when no layer has features: the link just opens Drawing; the view goes to the first feature at the link's zoom, not to the whole layer); add `iteratorSort=<property>` to walk the layer by a numeric property, highest first (`iteratorSort=<property>:asc` for lowest first), and `iteratorFilter=<property>:<value>` to walk only the features with that value of a text property. Section keys as above, or any element id. The side panel opens with it, unless the link also says `sidebarCollapsed=true`: the sections still open, and the panel lands on the target when the reader first opens it. |
+| `iteratorSort=<property>` / `iteratorFilter=<property>:<value>` | The Feature Iterator's order (highest first; `<property>:asc` for lowest first) and filter. See [below](#start-the-feature-iterator). |
+| `iteratorIndex=<n>` / `iteratorFeature=<property>:<value>` / `iteratorLayer=<name>` | Where the Feature Iterator starts: the n-th feature (from 1), the first feature with that property value, on that layer. Each starts the iterator on its own, as `scrollTo=featureIterator` does. See [below](#start-the-feature-iterator). |
 | `startTour=true` | Starts the product walkthrough. |
 | `bookmarksGallery=true` | Opens the Bookmarks gallery modal on arrival. |
 | `openLibrary=terrain` / `basemap` | Opens that [Library](/features/terrain-sources) modal, the curated list of national and global datasets, on arrival. One or the other: they are both dialogs. |
@@ -101,6 +103,33 @@ These are read once on load and are never written by the app. They stay in the U
 The side panel and the timeline are ordinary state: `sidebarCollapsed=true` and `historicalTimelineCollapsed=true`. So is `colorizeMapBorders=true` (Split and compare › Colorize Map Borders, off by default), which lives only in the URL: it is never stored in the browser, so a page without it shows plain borders. Which sections are folded, and the panel's scroll position, are not in the URL beyond `openSections` / `closeSections` / `scrollTo`: they change constantly in a session and would churn the address bar.
 
 Everything else in the URL is state: `lat`, `lng`, `zoom`, `pitch`, `bearing`, `viewMode` (`2d`/`3d`/`globe`), `appMode` (`terrain`/`historical`/`rem`), `splitStyle` (`off`/`overlay`/`side-by-side`), `gridLayout`, `showHillshade`, `showRasterBasemap`, `date`/`dateA`…, and so on. The quickest way to learn a parameter's name is to set it in the sidebar and read the address bar.
+
+### Start the Feature Iterator
+
+A link can open a vector layer and walk it one feature at a time with the [Feature Iterator](/features/tools#feature-iterator), starting on a given feature, the side panel scrolled to the iterator:
+
+| Parameter | Meaning |
+|---|---|
+| `drawingUrl=<url>` | The layer to walk (GeoJSON, KML, GPX, FlatGeobuf, Shapefile or CSV with latitude and longitude columns). |
+| `iteratorLayer=<name>` | Which layer, when the link loads several or none: a layer's name (case-insensitive), its id, or its `drawingUrl`. A layer kept in the visitor's browser counts, so a link can name one of your own layers; it then only works in your browser. Without it, the first `drawingUrl` layer. |
+| `iteratorIndex=<n>` | Start at the n-th feature, 1 being the first, counted in the walked list (after `iteratorFilter`, in the `iteratorSort` order). Past the end: the last one. |
+| `iteratorFeature=<property>:<value>` | Start at the first feature whose property has that value: `id:54`, `name:Lago Titicaca` (encoded `name%3ALago%20Titicaca`). Only the first `:` splits, so a value may hold colons. A bare value is looked up as the feature's id, then as its `id`, `name` or `title` property. Wins over `iteratorIndex`, which stays the fallback when nothing matches (a warning says so). |
+| `iteratorSort`, `iteratorFilter` | The walk's order and filter, as above. |
+
+Any of `iteratorLayer`, `iteratorIndex` and `iteratorFeature` opens Drawing and starts the iterator, so `scrollTo=featureIterator` is not needed with them. In an iframe add `sidebarCollapsed=true` to show the map alone: the iterator still runs, and its two round buttons on the map's left and right edges step through the features.
+
+```text
+https://terrain-viewer.iconem.com/?viewMode=2d&drawingUrl=https%3A%2F%2Fraw.githubusercontent.com%2Fnvkelso%2Fnatural-earth-vector%2Fmaster%2Fgeojson%2Fne_110m_lakes.geojson&iteratorFeature=name%3ALago%20Titicaca
+```
+
+```html
+<iframe
+  src="https://terrain-viewer.iconem.com/?viewMode=2d&drawingUrl=https%3A%2F%2Fraw.githubusercontent.com%2Fwrong-nebula%2Fearth-anomalies%2Frefs%2Fheads%2Fmain%2Fdetections.csv&iteratorSort=quality&iteratorIndex=10&zoom=13&sidebarCollapsed=true&historicalTimelineCollapsed=true"
+  width="100%" height="480" style="border:0" allow="fullscreen" loading="lazy"
+  title="Crater candidates, walked by quality from the tenth"></iframe>
+```
+
+<OpenInApp href="/?viewMode=2d&drawingUrl=https%3A%2F%2Fraw.githubusercontent.com%2Fnvkelso%2Fnatural-earth-vector%2Fmaster%2Fgeojson%2Fne_110m_lakes.geojson&iteratorFeature=name%3ALago%20Titicaca">Open the Feature Iterator on Natural Earth's lakes, at Lake Titicaca</OpenInApp>
 
 ## Project presets
 
