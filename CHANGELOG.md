@@ -1,3 +1,31 @@
+# Changelog — Heritage Registers, Georeferencer Links, Group Totals
+
+<!-- released: 2026-12-09T18:00 -->
+
+#### TL;DR
+
+- **[Heritage registers](/docs/features/vector-overlays)**: England's scheduled monuments, parks and gardens, battlefields, protected wrecks and heritage at risk, Ireland's holy wells, stone circles and rock art; the national inventories overlay now in the sidebar.
+- **[Georeferencer maps](/docs/features/historical-sources)**: paste an Old Maps Online link in Add Basemap with your free Georeferencer key, for David Rumsey maps not in Allmaps.
+- **Group totals**: catalog groups show their running total ("17/87") while they load.
+- **[Galleries](/docs/overview)**: REMs, geoglyphs and craters move to the docs root, beside Features, Dev and Resources.
+
+#### Details
+
+##### QGIS Plugins
+
+- **Terrain Viewer 0.12.22**: the eight heritage registers in the Library.
+- **Send2MapApp 0.5.8**: Open in Windy removed.
+
+##### App, docs
+
+- Overlay pills: no letter with a single view; outlined with a layers icon so they read apart from basemap pills.
+- The timeline stays while any Basemaps - Historical source is on.
+- Drawing: the last drawing layer can be deleted; drawing with no layer asks to create one first.
+- "Worldwide defaults" renamed Default Basemaps and Default Terrains; Planet key and access token above the Protomaps key.
+- Docs buttons open the overview; tooltips on the Feature Iterator buttons; Open in Windy removed.
+- The craters docs link starts the iterator on the craters layer even when a drawing layer exists.
+- Analytics: each event sent once per session.
+
 # Changelog — Feature Iterator Links, Rumsey Dates in Bulk, Copernicus Weather
 
 <!-- released: 2026-12-09T12:00 -->
