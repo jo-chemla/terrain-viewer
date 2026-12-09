@@ -5,6 +5,9 @@
 // says nothing, the start of the response is read once (content type, JSON
 // keys, XML root) with a short timeout.
 
+import { formatItemDate } from "./iiif-date"
+import { rumseyBatch } from "./rumsey-batch"
+
 export type DetectTarget = "basemap" | "terrain"
 
 export interface DetectedSource {
@@ -171,26 +174,37 @@ function detectFromHeaders(res: Response, url: string, target: DetectTarget): De
  *  Range request: a TIFF's magic number, JSON keys, an XML root). A whole
  *  COG is never fetched. */
 export async function detectByFetching(raw: string, target: DetectTarget, signal?: AbortSignal): Promise<DetectedSource | null> {
-  const url = normalizeSourceUrl(raw)
+  // A bare LUNA id (RUMSEY~8~1~287234~90059497) stands for its detail page.
+  const bareRumsey = /^\s*(RUMSEY~\d+~\d+~\d+~\d+)\s*$/i.exec(raw)
+  const url = bareRumsey ? `https://www.davidrumsey.com/luna/servlet/detail/${bareRumsey[1].toUpperCase()}` : normalizeSourceUrl(raw)
   if (!/^https?:\/\//i.test(url)) return null
   const timeout = AbortSignal.timeout(6000)
   const sig = signal && "any" in AbortSignal ? AbortSignal.any([signal, timeout]) : timeout
   // A David Rumsey detail page: Allmaps keys the annotation by the IIIF
   // image's URL (the first 16 hex digits of its SHA-1), so the map's page is
   // enough to ask whether it was georeferenced.
-  const rumsey = /davidrumsey\.com\/luna\/servlet\/(?:detail|iiif)\/(RUMSEY~[0-9~]+)/i.exec(url)
+  const rumsey = /davidrumsey\.com\/luna\/servlet\/(?:detail|iiif)\/(RUMSEY~\d+~\d+~\d+~\d+)/i.exec(url)
   if (rumsey) {
     const image = `https://www.davidrumsey.com/luna/servlet/iiif/${rumsey[1]}`
     const hex = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(image)))).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16)
     const annotation = `https://annotations.allmaps.org/images/${hex}`
-    const page = await fetch(annotation, { signal: sig }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-    if (!page) return { type: "unsupported", url, label: "A David Rumsey map", note: "Not georeferenced in Allmaps (no annotation for its IIIF image), so it cannot be draped. Georeference it on editor.allmaps.org first." }
+    // Its catalog record (title, date, whether Rumsey's own Georeferencer
+    // holds it) beside the Allmaps lookup: one LUNA call (lib/rumsey-batch.ts).
+    const [page, record] = await Promise.all([
+      fetch(annotation, { signal: sig }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      rumseyBatch.read([rumsey[1]], sig).then((m) => m.get(rumsey[1]) ?? null).catch(() => null),
+    ])
+    const named = record?.title ? `David Rumsey · ${record.title}${record.date ? `, ${formatItemDate(record.date)}` : ""}` : "A David Rumsey map"
+    if (!page) return { type: "unsupported", url, label: named, note: record?.georeferenced
+      // Georeferenced on Rumsey's Georeferencer (Klokan, now on oldmapsonline.org), not in Allmaps: about 24,000 of its 31,000 georeferenced maps.
+      ? "Georeferenced in David Rumsey's Georeferencer but not in Allmaps. Its control points live on oldmapsonline.org, which a browser cannot read (a Cloudflare challenge, no CORS). Two ways in: paste the XYZ or WMTS link from its Georeferencer page (\"Map links for GIS apps\", it carries your own key), or georeference it on editor.allmaps.org."
+      : "Not georeferenced in Allmaps (no annotation for its IIIF image), so it cannot be draped. Georeference it on editor.allmaps.org first." }
     if (target !== "basemap") return { type: "unsupported", url: annotation, label: "A David Rumsey map", note: "A georeferenced map is a picture, not elevation: add it with Add Basemap." }
     // Rumsey's own IIIF server answers a tile in half a second or in two
     // minutes, uncached: Allmaps' tile server warps the map server-side and
     // caches the tiles, so the second visit is fast.
     const mapId = /\/maps\/([0-9a-f]{16})/.exec(String((page.items?.[0] ?? page).id ?? ""))?.[1]
-    return { type: "iiif", url: mapId ? `https://annotations.allmaps.org/maps/${mapId}` : annotation, label: "David Rumsey map, georeferenced in Allmaps", allmapsTiles: true, note: "Drawn from Allmaps' tile server (cached, much faster than Rumsey's own image server); switch Draw it to the browser for the sharpest warp." }
+    return { type: "iiif", url: mapId ? `https://annotations.allmaps.org/maps/${mapId}` : annotation, label: record?.title ? `${named} (Allmaps)` : "David Rumsey map, georeferenced in Allmaps", allmapsTiles: true, note: "Drawn from Allmaps' tile server (cached, much faster than Rumsey's own image server); switch Draw it to the browser for the sharpest warp." }
   }
   try {
     const head = await fetch(url, { method: "HEAD", signal: sig })

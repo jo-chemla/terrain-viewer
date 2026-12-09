@@ -1,6 +1,6 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
-import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, oldMapTimelineOn, type CatalogItem } from "@/lib/timeline-catalogs"
+import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, oldMapTimelineOn, type CatalogItem, type CatalogProgress } from "@/lib/timeline-catalogs"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { TickCard } from "./tick-card"
 import { VideoTimelineBracket } from "./video-timeline-bracket"
@@ -704,13 +704,14 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const [catalogTicks, setCatalogTicks] = useState<Record<string, TimelineTick[]>>({})
   const [catalogLoading, setCatalogLoading] = useState<Record<string, boolean>>({})
   const [catalogErrors, setCatalogErrors] = useState<Record<string, string>>({})
+  const [catalogProgress, setCatalogProgress] = useState<Record<string, CatalogProgress>>({})
   const catalogKey = catalogsToLoad.join(",")
   const footprintsOn = useAtomValue(timelineFootprintsAtom)
   const windowFilterOn = useAtomValue(timelineWindowFilterAtom)
   const followViewport = useAtomValue(timelineFollowViewportAtom)
   // The trees (here and in Sources Coverage) read the loading state.
   const setCatalogStatus = useSetAtom(catalogStatusAtom)
-  useEffect(() => { setCatalogStatus({ loading: catalogLoading, counts: Object.fromEntries(Object.entries(catalogTicks).map(([k, v]) => [k, v.length])), errors: catalogErrors }) }, [catalogLoading, catalogTicks, catalogErrors, setCatalogStatus])
+  useEffect(() => { setCatalogStatus({ loading: catalogLoading, counts: Object.fromEntries(Object.entries(catalogTicks).map(([k, v]) => [k, v.length])), errors: catalogErrors, progress: catalogProgress }) }, [catalogLoading, catalogTicks, catalogErrors, catalogProgress, setCatalogStatus])
   const windowRange: [number, number] | undefined = windowFilterOn && viewWindow ? [viewWindow.min, viewWindow.max] : undefined
   const windowKey = windowRange ? `${Math.round(windowRange[0] / 864e5)}-${Math.round(windowRange[1] / 864e5)}` : ""
   useEffect(() => {
@@ -719,6 +720,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     const ctrl = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     const pending: Record<string, TimelineTick[]> = {}
+    const pendingProgress: Record<string, CatalogProgress> = {}
     let flushTimer: ReturnType<typeof setTimeout> | undefined
     const flush = () => {
       flushTimer = undefined
@@ -726,6 +728,9 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       const batch = { ...pending }
       for (const k of Object.keys(pending)) delete pending[k]
       if (Object.keys(batch).length) setCatalogTicks((prev) => ({ ...prev, ...batch }))
+      const prog = { ...pendingProgress }
+      for (const k of Object.keys(pendingProgress)) delete pendingProgress[k]
+      if (Object.keys(prog).length) setCatalogProgress((prev) => ({ ...prev, ...prog }))
     }
     const run = () => {
       const map = mapRef.current?.getMap()
@@ -740,20 +745,23 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       const bbox: [number, number, number, number] = [Math.max(-180, w), Math.max(-85, s), Math.min(180, e), Math.min(85, n)]
       for (const id of catalogsToLoad) {
         setCatalogLoading((prev) => ({ ...prev, [id]: true }))
+        setCatalogProgress((prev) => { if (!(id in prev)) return prev; const n = { ...prev }; delete n[id]; return n })
         // A catalog reading one record per item (Allmaps and Rumsey
         // manifests, ArcGIS Online services) hands its ticks over as they
         // come: the latest list per catalog, flushed at most every 100 ms so
         // the axis does not re-render per manifest. A move aborts the loads
         // (cleanup) and `cancelled` drops whatever the old view still sends.
-        const onPartial = (ticks: TimelineTick[]) => {
+        // The load's progress (12/40 maps dated) goes with them, for the trees.
+        const onPartial = (ticks: TimelineTick[], progress?: CatalogProgress) => {
           if (cancelled) return
           pending[id] = ticks
+          if (progress) pendingProgress[id] = progress
           flushTimer ??= setTimeout(flush, 100)
         }
         loadCatalogTicks(id, bbox, ctrl.signal, windowRange, onPartial)
           .then((ticks) => { if (!cancelled) { delete pending[id]; setCatalogTicks((prev) => ({ ...prev, [id]: ticks })); setCatalogErrors((prev) => { const n = { ...prev }; delete n[id]; return n }) } })
           .catch((e) => { if (!cancelled && !ctrl.signal.aborted) setCatalogErrors((prev) => ({ ...prev, [id]: String(e?.message ?? e) })) })
-          .finally(() => { if (!cancelled) setCatalogLoading((prev) => ({ ...prev, [id]: false })) })
+          .finally(() => { if (!cancelled) { delete pendingProgress[id]; setCatalogLoading((prev) => ({ ...prev, [id]: false })); setCatalogProgress((prev) => { if (!(id in prev)) return prev; const n = { ...prev }; delete n[id]; return n }) } })
       }
     }
     timer = setTimeout(run, 500)

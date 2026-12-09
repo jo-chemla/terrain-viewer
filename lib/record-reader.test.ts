@@ -6,6 +6,7 @@ import assert from "node:assert/strict"
 import { createRecordReader, defaultHostConcurrency } from "./record-reader"
 import { allmapsTicksOf } from "./timeline-catalogs"
 import { loadAllmapsCoverage } from "./coverage-overlays"
+import { createRumseyBatch } from "./rumsey-batch"
 import recorded from "./fixtures/iiif-manifest-dates.json"
 
 type Res = { ok: boolean; status: number; json(): Promise<unknown> }
@@ -119,7 +120,9 @@ test("Rumsey: every map in view gets its date despite 429s, past 40 maps", async
     fetch: async () => (++burst > 10 ? res(429) : res(200, rumseyLuna)),
   })
   let partials = 0
-  const ticks = await allmapsTicksOf("cat-rumsey", fc.features, undefined, () => { partials++ }, reader)
+  // The bulk LUNA call down (lib/rumsey-batch.ts): every map read from its manifest.
+  const batchDown = createRumseyBatch({ retries: 0, fetch: async () => res(503) })
+  const ticks = await allmapsTicksOf("cat-rumsey", fc.features, undefined, () => { partials++ }, reader, batchDown)
   assert.equal(ticks.length, N)
   assert.ok(ticks.every((t) => new Date(t.dateMs).getUTCFullYear() === 1885))
   assert.ok(partials >= N, "ticks handed over as each read lands")

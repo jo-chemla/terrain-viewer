@@ -104,7 +104,7 @@ const fetchItem = (u: string, signal?: AbortSignal) => {
  *  levels, item links collected, then fetched in small batches. Whole
  *  collections that cannot overlap `bbox` or `window` (their extents) are
  *  skipped; items are filtered by bbox and datetime. */
-export async function crawlStaticItems(url: string, bbox: number[] | null, limit: number, onProgress?: (msg: string) => void, signal?: AbortSignal, window?: { from: number; to: number }): Promise<StacItem[]> {
+export async function crawlStaticItems(url: string, bbox: number[] | null, limit: number, onProgress?: (msg: string) => void, signal?: AbortSignal, window?: { from: number; to: number }, onItems?: (items: StacItem[], read: number, total: number) => void): Promise<StacItem[]> {
   const items: StacItem[] = []
   const queue: { url: string; depth: number }[] = [{ url, depth: 0 }]
   const itemLinks: string[] = []
@@ -151,6 +151,8 @@ export async function crawlStaticItems(url: string, bbox: number[] | null, limit
       if (window && !withinDatetime(it, window.from, window.to)) continue
       items.push(it)
     }
+    // The items so far, for a caller that shows them as they come.
+    onItems?.(items.slice(0, limit), Math.min(i + 16, itemLinks.length), itemLinks.length)
   }
   return items
 }

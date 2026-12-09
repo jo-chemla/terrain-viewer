@@ -40,6 +40,7 @@ import { datedEliLayersInView, eliLayersToTicks } from "./eli-timeline"
 import { loadAllmapsCoverage, allmapsMeta } from "./coverage-overlays"
 import { commonsDate, formatItemDate, iiifManifestDate, iiifManifestTitle, iiifThumbUrl, parseYearText, titleYear, type IiifManifestLike, type ItemDate } from "./iiif-date"
 import { createRecordReader, type RecordReader } from "./record-reader"
+import { rumseyBatch, rumseyIdOf, type RumseyBatch } from "./rumsey-batch"
 
 const ALLMAPS_ANNOTATIONS = "https://annotations.allmaps.org"
 import { gsdFromZoom } from "./gsd"
@@ -186,7 +187,7 @@ export const TIMELINE_CATALOGS: TimelineCatalog[] = [
   // A shipped STAC catalog in the My STAC catalogs group, through the same loader as the attached ones.
   { id: "cat-planet-heritage", label: "Planet Eyes on Heritage 2026", short: "Heritage", group: MY_CATALOGS_ROOT, color: "#fdba74", bbox: [-9, 11, 64, 38], note: "Yearly Planet SkySat, Pelican and PlanetScope series 2017-2026 clipped to eight cultural heritage sites (Agadez, Aleppo, Damascus, Derna, Herat, Historic Cairo, Marrakesh, Timbuktu), released for the Eyes on Heritage hackathon on Source Cooperative (CC BY-NC 4.0): 145 scenes, one tick each; the 50 cm SkySat ones are VHR, the 3 m PlanetScope ones medium.", stac: { endpoint: PLANET_HERITAGE_STAC, kind: "static", licence: "CC BY-NC 4.0" } },
   { id: "cat-allmaps", label: "Allmaps, dated maps in view", short: "Allmaps", group: "Old maps", color: "#d946ef", note: "Georeferenced IIIF maps from the Allmaps annotations API dated by the archive's own record: the IIIF manifest's date (one read per map in view, the dates appearing as they come; reads that fail are asked again), else a year before 1950 in the title, marked c. (approximate); the georeferencing date is never used. One tick per map, draped as an overlay when picked." },
-  { id: "cat-rumsey", label: "David Rumsey, dated maps in view", short: "Rumsey", group: "Old maps", color: "#c026d3", note: "The David Rumsey Map Collection's maps georeferenced in Allmaps, dated by Rumsey's own catalog (the Date of its LUNA IIIF manifest, one read per map in view, one at a time as Rumsey asks, the dates appearing as they come; reads that fail are asked again), with a thumbnail. One tick per map, draped as an overlay when picked." },
+  { id: "cat-rumsey", label: "David Rumsey, dated maps in view", short: "Rumsey", group: "Old maps", color: "#c026d3", note: "The David Rumsey Map Collection's maps georeferenced in Allmaps, dated by Rumsey's own catalog (its Date field, 50 maps per LUNA call, one call at a time as Rumsey asks; a map the call misses is dated from its IIIF manifest; the dates appear as they come, reads that fail are asked again), with a thumbnail. One tick per map, draped as an overlay when picked." },
 ]
 const BUILTIN_CATALOG_BY_ID = Object.fromEntries(TIMELINE_CATALOGS.map((c) => [c.id, c])) as Record<string, TimelineCatalog>
 
@@ -256,13 +257,20 @@ export const isCatalogBasemapId = (id: string | undefined | null): boolean => !!
 export const catalogOfBasemapId = (id: string): string => id.slice(CATALOG_BASEMAP_PREFIX.length).split("--")[0]
 
 export interface CatalogTick { source: string; key: number; dateMs: number; label: string; ref: string; meta?: TickMeta }
+/** How far a catalog load is: records (maps, pages, layers) read out of
+ *  `total` when known. */
+export interface CatalogProgress { done: number; total?: number }
+/** The ticks found so far by a load still at it, and how far it is. */
+export type PartialTicks = (ticks: CatalogTick[], progress?: CatalogProgress) => void
 /** What a catalog knows about an item beyond its date, for the tick card. */
 export interface TickMeta { gsd?: number; date?: string; licence?: string; url?: string; thumb?: string; /** A larger picture than `thumb` for the preview window (Map Warper's is 100 px). */ preview?: string; provider?: string; /** The item's extent when it is not a registered basemap's (ELI). */ bounds?: [number, number, number, number]
   /** The date is a guess (a year in the title, "[1739?]", a decade): printed "c. …". */ approximate?: boolean
   /** Where the date was read ("metadata: Pub Date", "title"). */ dateSource?: string }
 
 /** The timeline panel's loading state, for the trees in both places. */
-export const catalogStatusAtom = atom<{ loading: Record<string, boolean>; counts: Record<string, number>; errors: Record<string, string> }>({ loading: {}, counts: {}, errors: {} })
+/** The catalogs' load state for the trees: loading, tick counts, errors, and
+ *  how far a loading catalog is (`progress`, set while it reads records). */
+export const catalogStatusAtom = atom<{ loading: Record<string, boolean>; counts: Record<string, number>; errors: Record<string, string>; progress?: Record<string, CatalogProgress> }>({ loading: {}, counts: {}, errors: {}, progress: {} })
 
 /** Entries of the historical tree that draw footprints only: their maps
  *  carry no capture date, so no ticks. Toggled in coverageOverlays. */
@@ -418,12 +426,19 @@ export const isStacBackedCatalog = (catalog: string): boolean => !!stacSpecOf(ca
  *  collections' extents as the filter (lib/stac-crawl.ts, cached for the
  *  session). One tick per acquisition: Maxar and Vantor cut a capture into
  *  many tiles, drawn together (lib/capture-mosaic.ts). */
-async function stacTicks(catalog: string, spec: StacSpec, bbox: Bbox, signal?: AbortSignal, range?: [number, number]): Promise<CatalogTick[]> {
+async function stacTicks(catalog: string, spec: StacSpec, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks): Promise<CatalogTick[]> {
+  // The adapter's search (lib/stac-dated.ts): GET, POST where refused, next
+  // pages up to 200 items; a static tree crawled. The ticks of the items so
+  // far go to the timeline after each page.
+  const features = await searchStacItems({ endpoint: spec.endpoint, kind: spec.kind, collections: spec.collection ? [spec.collection] : undefined }, bbox, {
+    range, signal, maxItems: spec.kind === "api" ? 200 : 400, pageSize: 200,
+    onPage: onPartial ? (items, progress) => { if (!signal?.aborted) onPartial(stacItemsToTicks(catalog, spec, bbox, items), progress) } : undefined,
+  })
+  return stacItemsToTicks(catalog, spec, bbox, features)
+}
+function stacItemsToTicks(catalog: string, spec: StacSpec, bbox: Bbox, features: StacItem[]): CatalogTick[] {
   const def = TIMELINE_CATALOG_BY_ID[catalog]
   const base = trimSlash(spec.endpoint)
-  // The adapter's search (lib/stac-dated.ts): GET, POST where refused, next
-  // pages up to 200 items; a static tree crawled.
-  const features = await searchStacItems({ endpoint: spec.endpoint, kind: spec.kind, collections: spec.collection ? [spec.collection] : undefined }, bbox, { range, signal, maxItems: spec.kind === "api" ? 200 : 400, pageSize: 200 })
   const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2
   const groups = new Map<string, StacItem[]>()
   for (const f of features) {
@@ -496,12 +511,17 @@ async function loadPlanetIndex(): Promise<PlanetCollection[]> {
   }
   return out
 }
-async function planetTicks(bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]> {
+async function planetTicks(bbox: Bbox, signal?: AbortSignal, onPartial?: PartialTicks): Promise<CatalogTick[]> {
   if (!planetIndex) planetIndex = loadPlanetIndex().catch((e) => { planetIndex = null; throw e })
   const cols = (await planetIndex).filter((c) => intersects(c.bbox, bbox))
   const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2
   const ticks: CatalogTick[] = []
-  for (const c of cols.slice(0, 30)) {
+  // One collection after the other (at most 8 item reads each): each tick
+  // goes to the timeline as its collection is read.
+  const shownCols = cols.slice(0, 30)
+  let colsDone = 0
+  for (const c of shownCols) {
+    if (colsDone++ && !signal?.aborted) onPartial?.(ticks.slice(), { done: colsDone - 1, total: shownCols.length })
     // The scene under the view centre, from at most 8 item reads.
     let pick: { it: { bbox?: number[]; assets?: Record<string, RawAsset>; properties?: Record<string, unknown>; id?: string; [k: string]: unknown }; href: string } | null = null
     for (const href of c.items.slice(0, 8)) {
@@ -548,7 +568,7 @@ const WARPERS: Record<string, { host: string; short: string }> = {
 export function mapWarperViewQuery(host: string, bbox: [number, number, number, number], page = 1): string {
   return `${host}/api/v1/maps?bbox=${bbox.map((v) => v.toFixed(5)).join(",")}&operation=intersect&sort_key=status&sort_order=desc&show_warped=1&per_page=100&page=${page}`
 }
-async function mapWarperTicks(catalog: string, bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]> {
+async function mapWarperTicks(catalog: string, bbox: Bbox, signal?: AbortSignal, onPartial?: PartialTicks): Promise<CatalogTick[]> {
   const { host, short } = WARPERS[catalog]
   // The view itself (it used to be `within` a box three views wide and at
   // least a city wide, which missed a plan larger than that box and listed
@@ -561,7 +581,17 @@ async function mapWarperTicks(catalog: string, bbox: Bbox, signal?: AbortSignal)
   }
   const first = await page(1)
   const pages = Math.min(3, Number(first.meta?.total_pages) || 1)
-  const rest = pages > 1 ? await Promise.all(Array.from({ length: pages - 1 }, (_, i) => page(i + 2).catch(() => ({ data: [] })))) : []
+  // Each page's maps go to the timeline as the page lands (Wikimaps once
+  // their Commons dates are read), the full list at the end.
+  const got: WarperRecord[] = [...(first.data ?? [])]
+  let pagesDone = 1
+  const partial = async () => {
+    if (!onPartial || pagesDone >= pages || signal?.aborted) return
+    const dates = catalog === "cat-wikimaps" ? await commonsDates(got, signal).catch(() => undefined) : undefined
+    if (!signal?.aborted) onPartial(mapWarperItems(catalog, got, bbox, undefined, dates, []), { done: pagesDone, total: pages })
+  }
+  await partial()
+  const rest = pages > 1 ? await Promise.all(Array.from({ length: pages - 1 }, (_, i) => page(i + 2).catch(() => ({ data: [] as WarperRecord[] })).then(async (d) => { got.push(...(d.data ?? [])); pagesDone++; await partial(); return d }))) : []
   const data = [first, ...rest].flatMap((d) => d.data ?? [])
   const undated: UndatedCatalogItem[] = []
   const ticks = mapWarperItems(catalog, data, bbox, undefined, catalog === "cat-wikimaps" ? await commonsDates(data, signal) : undefined, undated)
@@ -826,7 +856,7 @@ async function loadIgnIndex(): Promise<IgnLayer[]> {
 const ignTileUrl = (l: IgnLayer) =>
   `${IGN_WMTS}?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${encodeURIComponent(l.id)}&STYLE=${encodeURIComponent(l.style)}&FORMAT=${encodeURIComponent(l.format)}&TILEMATRIXSET=${encodeURIComponent(l.tms)}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`
 const ignProbe = new Map<string, Promise<boolean>>()
-async function ignTicks(bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]> {
+async function ignTicks(bbox: Bbox, signal?: AbortSignal, onPartial?: PartialTicks): Promise<CatalogTick[]> {
   if (!ignIndex) ignIndex = loadIgnIndex().catch((e) => { ignIndex = null; throw e })
   const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2
   // The layer must cover the view centre. Its extent says so for regional
@@ -850,9 +880,14 @@ async function ignTicks(bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]
         ignProbe.set(key, p)
       }
       covered.set(l.id, await p)
+      // Each layer found at the centre goes to the timeline as its probe lands.
+      if (onPartial && !signal?.aborted) onPartial(ignLayerTicks(candidates.filter((c) => covered.get(c.id))), { done: covered.size, total: candidates.length })
     }
   }))
-  return candidates.filter((l) => covered.get(l.id)).map((l) =>
+  return ignLayerTicks(candidates.filter((l) => covered.get(l.id)))
+}
+function ignLayerTicks(layers: IgnLayer[]): CatalogTick[] {
+  return layers.map((l) =>
     register("cat-ign", l.id, Date.UTC(l.year, 0, 1), `IGN · ${l.title} · ${l.span}`, {
       name: `IGN ${l.title}`,
       url: ignTileUrl(l),
@@ -868,7 +903,7 @@ const CH_BBOX: Bbox = [5.9, 45.8, 10.5, 47.85]
 /** The edition fields of the identify answer read here (metadata layers). */
 type SwisstopoProps = { flightyear?: number | string; bgdi_flugjahr?: number | string; release_year?: number | string; years?: number | string; produkt?: string; colormode?: string; gsd?: string; kbbez?: string; kbnum?: string }
 type SwisstopoResult = { properties?: SwisstopoProps; attributes?: SwisstopoProps }
-async function swisstopoTicks(catalog: "cat-swissimage" | "cat-swiss-maps", bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]> {
+async function swisstopoTicks(catalog: "cat-swissimage" | "cat-swiss-maps", bbox: Bbox, signal?: AbortSignal, onPartial?: PartialTicks): Promise<CatalogTick[]> {
   const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2
   if (!containsPt(CH_BBOX, cx, cy)) return []
   const layer = catalog === "cat-swissimage" ? "ch.swisstopo.swissimage-product.metadata" : "ch.swisstopo.zeitreihen"
@@ -882,41 +917,50 @@ async function swisstopoTicks(catalog: "cat-swissimage" | "cat-swiss-maps", bbox
   const eras = catalog === "cat-swiss-maps" ? Array.from({ length: 19 }, (_, i) => 1845 + i * 6) : []
   // One after the other: a burst of parallel calls is queued server-side
   // (30 s), in sequence each answers in about 0.1 s.
+  // The editions found so far go to the timeline after each call.
   const results = await identify()
-  for (const y of eras) results.push(...(await identify(y).catch(() => [])))
-  const d = { results }
-  // Several time values show the same edition (a sheet stays current for
-  // years; a flight year feeds several yearly mosaics): one tick per edition,
-  // drawn at the first time value that shows it.
-  const editions = new Map<number, { time: number; props: SwisstopoProps; products: Set<string> }>()
-  for (const r of d.results ?? []) {
-    const p = r.properties ?? r.attributes ?? {}
-    const edition = Number(catalog === "cat-swissimage" ? p.flightyear : p.release_year || p.years)
-    const time = Number(catalog === "cat-swissimage" ? p.bgdi_flugjahr : p.years)
-    if (!edition || !time) continue
-    const e = editions.get(edition) ?? { time, props: p, products: new Set<string>() }
-    if (time < e.time) { e.time = time; e.props = p }
-    if (p.produkt) e.products.add(String(p.produkt).replace(/^lk/i, "LK ").replace(/^ta/i, "Siegfried 1:").replace(/^tk/i, "Dufour 1:").replace(/1:(\d+)$/, (_m, n) => `1:${n}'000`))
-    editions.set(edition, e)
+  const total = eras.length + 1
+  if (eras.length && !signal?.aborted) onPartial?.(build(results), { done: 1, total })
+  for (const [i, y] of eras.entries()) {
+    results.push(...(await identify(y).catch(() => [])))
+    if (!signal?.aborted) onPartial?.(build(results), { done: i + 2, total })
   }
-  const ticks: CatalogTick[] = []
-  for (const [year, { time, props: p, products }] of editions) {
-    if (catalog === "cat-swissimage") {
-      ticks.push(register(catalog, String(year), Date.UTC(year, 0, 1), `SWISSIMAGE · flown ${year}${p.colormode ? ` · ${p.colormode}` : ""}${p.gsd ? ` · ${p.gsd}` : ""}`, {
-        name: `SWISSIMAGE Zeitreise ${year}`, url: `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage-product/default/${time}/3857/{z}/{x}/{y}.jpeg`,
-        type: "tms", role: "basemap", bounds: CH_BBOX, maxzoom: 20,
-        description: `swisstopo SWISSIMAGE Zeitreise, flown ${year} (mosaic ${time})`, infoUrl: "https://map.geo.admin.ch/?layers=ch.swisstopo.swissimage-product",
-      } as Omit<CustomBasemapSource, "id">))
-    } else {
-      const series = [...products].sort().join(" / ")
-      ticks.push(register(catalog, String(year), Date.UTC(year, 0, 1), `swisstopo maps · ${series} · ${p.kbbez ?? ""} · edition ${year}`, {
-        name: `swisstopo Zeitreise ${year}`, url: `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.zeitreihen/default/${time}1231/3857/{z}/{x}/{y}.png`,
-        type: "tms", role: "basemap", bounds: CH_BBOX, maxzoom: 18,
-        description: `swisstopo Zeitreise map series (${series}), sheet ${p.kbbez ?? p.kbnum ?? ""}, edition ${year}; the scale follows the zoom`, infoUrl: "https://map.geo.admin.ch/?layers=ch.swisstopo.zeitreihen",
-      } as Omit<CustomBasemapSource, "id">))
+  return build(results)
+  function build(results: SwisstopoResult[]): CatalogTick[] {
+    const d = { results }
+    // Several time values show the same edition (a sheet stays current for
+    // years; a flight year feeds several yearly mosaics): one tick per edition,
+    // drawn at the first time value that shows it.
+    const editions = new Map<number, { time: number; props: SwisstopoProps; products: Set<string> }>()
+    for (const r of d.results ?? []) {
+      const p = r.properties ?? r.attributes ?? {}
+      const edition = Number(catalog === "cat-swissimage" ? p.flightyear : p.release_year || p.years)
+      const time = Number(catalog === "cat-swissimage" ? p.bgdi_flugjahr : p.years)
+      if (!edition || !time) continue
+      const e = editions.get(edition) ?? { time, props: p, products: new Set<string>() }
+      if (time < e.time) { e.time = time; e.props = p }
+      if (p.produkt) e.products.add(String(p.produkt).replace(/^lk/i, "LK ").replace(/^ta/i, "Siegfried 1:").replace(/^tk/i, "Dufour 1:").replace(/1:(\d+)$/, (_m, n) => `1:${n}'000`))
+      editions.set(edition, e)
     }
+    const ticks: CatalogTick[] = []
+    for (const [year, { time, props: p, products }] of editions) {
+      if (catalog === "cat-swissimage") {
+        ticks.push(register(catalog, String(year), Date.UTC(year, 0, 1), `SWISSIMAGE · flown ${year}${p.colormode ? ` · ${p.colormode}` : ""}${p.gsd ? ` · ${p.gsd}` : ""}`, {
+          name: `SWISSIMAGE Zeitreise ${year}`, url: `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage-product/default/${time}/3857/{z}/{x}/{y}.jpeg`,
+          type: "tms", role: "basemap", bounds: CH_BBOX, maxzoom: 20,
+          description: `swisstopo SWISSIMAGE Zeitreise, flown ${year} (mosaic ${time})`, infoUrl: "https://map.geo.admin.ch/?layers=ch.swisstopo.swissimage-product",
+        } as Omit<CustomBasemapSource, "id">))
+      } else {
+        const series = [...products].sort().join(" / ")
+        ticks.push(register(catalog, String(year), Date.UTC(year, 0, 1), `swisstopo maps · ${series} · ${p.kbbez ?? ""} · edition ${year}`, {
+          name: `swisstopo Zeitreise ${year}`, url: `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.zeitreihen/default/${time}1231/3857/{z}/{x}/{y}.png`,
+          type: "tms", role: "basemap", bounds: CH_BBOX, maxzoom: 18,
+          description: `swisstopo Zeitreise map series (${series}), sheet ${p.kbbez ?? p.kbnum ?? ""}, edition ${year}; the scale follows the zoom`, infoUrl: "https://map.geo.admin.ch/?layers=ch.swisstopo.zeitreihen",
+        } as Omit<CustomBasemapSource, "id">))
+      }
+    }
+    return ticks
   }
-  return ticks
 }
 
 // Regional series (lib/national-historical.ts): layers whose extent holds
@@ -964,7 +1008,7 @@ async function tilePicture(url: string, signal?: AbortSignal): Promise<string | 
     return null
   }
 }
-async function nationalTicks(src: NatSource, bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[]> {
+async function nationalTicks(src: NatSource, bbox: Bbox, signal?: AbortSignal, onPartial?: PartialTicks): Promise<CatalogTick[]> {
   const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2
   if (!containsPt(src.bbox, cx, cy)) return []
   const candidates = (await loadNationalLayers(src)).filter((l) => !l.bbox || containsPt(l.bbox, cx, cy))
@@ -975,29 +1019,41 @@ async function nationalTicks(src: NatSource, bbox: Bbox, signal?: AbortSignal): 
   if (dates) kept = candidates.filter((l) => dates![l.key]?.length)
   else if (src.complete) kept = candidates
   else {
+    // Probed in year order, six at a time. The same picture under several
+    // layers is one capture: a map sheet that did not change between editions
+    // (NGI), or a time-enabled WMS showing the latest flight up to the year
+    // asked (Baden-Württemberg, Hamburg). Only the earliest layer showing it
+    // is kept, so a layer's tick is final once every earlier layer is probed:
+    // the ticks of that prefix go to the timeline as the probes land.
+    const byYear = [...candidates].sort((x, y) => x.year - y.year)
     const picture = new Map<string, string | null>()
-    const queue = [...candidates]
+    const keptOf = (layers: NatLayer[]) => {
+      const firstOf = new Set<string>()
+      return layers.filter((l) => {
+        const f = picture.get(l.key)
+        if (!f || firstOf.has(f)) return false
+        firstOf.add(f)
+        return true
+      })
+    }
+    let prefix = 0
+    const queue = [...byYear]
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let l = queue.shift(); l; l = queue.shift()) {
         const url = natTileAt(l, cx, cy)
         let p = natProbe.get(url)
         if (!p) { p = tilePicture(url, signal); natProbe.set(url, p); p.catch(() => natProbe.delete(url)) }
         picture.set(l.key, await p)
+        while (prefix < byYear.length && picture.has(byYear[prefix].key)) prefix++
+        if (onPartial && !signal?.aborted) {
+          onPartial(keptOf(byYear.slice(0, prefix)).map(natTick), { done: picture.size, total: byYear.length })
+        }
       }
     }))
-    // The same picture under several layers is one capture: a map sheet that
-    // did not change between editions (NGI), or a time-enabled WMS showing the
-    // latest flight up to the year asked (Baden-Württemberg, Hamburg). Only
-    // the earliest layer showing it is kept.
-    const firstOf = new Set<string>()
-    kept = [...candidates].sort((x, y) => x.year - y.year).filter((l) => {
-      const f = picture.get(l.key)
-      if (!f || firstOf.has(f)) return false
-      firstOf.add(f)
-      return true
-    })
+    kept = keptOf(byYear)
   }
-  return kept.map((l) => {
+  return kept.map(natTick)
+  function natTick(l: NatLayer): CatalogTick {
     const flown = dates?.[l.key]?.[0]
     const dateMs = flown ? Date.parse(flown) : l.dateMs ?? Date.UTC(l.year, 0, 1)
     const when = flown && !flown.endsWith("-01-01") ? flown : l.endYear ? `${l.year}-${l.endYear}` : String(l.year)
@@ -1007,7 +1063,7 @@ async function nationalTicks(src: NatSource, bbox: Bbox, signal?: AbortSignal): 
       name: `${src.label}: ${l.label}`, url: t.tiles[0], type: l.type, role: "basemap", bounds: t.bounds, maxzoom: l.maxzoom, minzoom: l.minzoom, ...(l.tileSize ? { tileSize: l.tileSize } : {}),
       description: `${src.label}, ${l.label}${flown ? `, flown ${flown}` : ""}. ${src.licence}.`, infoUrl: src.infoUrl,
     } as Omit<CustomBasemapSource, "id">, { licence: src.licence, provider: src.label, gsd: gsdM, date: flown })
-  })
+  }
 }
 
 // Kartverket (Norway): the county maps (amtskart, 1826-1916), the one dated
@@ -1025,7 +1081,7 @@ function kartverketTicks(bbox: Bbox): CatalogTick[] {
 }
 
 // ── ArcGIS Online search ──────────────────────────────────────────────────
-async function agolTicks(bbox: Bbox | null, signal?: AbortSignal, text?: string, onPartial?: (ticks: CatalogTick[]) => void): Promise<CatalogTick[]> {
+async function agolTicks(bbox: Bbox | null, signal?: AbortSignal, text?: string, onPartial?: PartialTicks): Promise<CatalogTick[]> {
   // A text search looks for the words anywhere in the world; the view query
   // for imagery keywords over the view.
   const q = text
@@ -1059,7 +1115,10 @@ async function agolTicks(bbox: Bbox | null, signal?: AbortSignal, text?: string,
   // is tiled in Web Mercator, /export or /exportImage when the server can
   // render (it reprojects), nothing for tiles-only services in another grid
   // (the Dutch Luchtfoto layers are EPSG:28992: MapLibre cannot draw them).
-  await Promise.all(candidates.map(async ({ r, b, year, base }) => {
+  const total = candidates.length
+  let done = 0
+  if (total) onPartial?.([], { done, total })
+  const one = async ({ r, b, year, base }: (typeof candidates)[number]) => {
     const info = await serviceInfo(base, signal)
     if (!info) return
     const isImage = r.type === "Image Service"
@@ -1081,7 +1140,11 @@ async function agolTicks(bbox: Bbox | null, signal?: AbortSignal, text?: string,
       name: `${r.title}`, url, type, role: "basemap", bounds: b,
       description: `ArcGIS Online ${r.type}, ${r.owner}, title year ${year}`, infoUrl: `https://www.arcgis.com/home/item.html?id=${r.id}`,
     } as Omit<CustomBasemapSource, "id">, { gsd, provider: `ArcGIS Online (${r.owner})`, licence: r.licenseInfo ? String(r.licenseInfo).replace(/<[^>]+>/g, "").slice(0, 120) : undefined, thumb: r.thumbnail ? `https://www.arcgis.com/sharing/rest/content/items/${r.id}/info/${r.thumbnail}` : undefined, url: `https://www.arcgis.com/home/item.html?id=${r.id}`, approximate: true, dateSource: "title" }))
-    onPartial?.(ticks.slice())
+  }
+  await Promise.all(candidates.map(async (c) => {
+    await one(c)
+    done++
+    onPartial?.(ticks.slice(), { done, total })
   }))
   return ticks
 }
@@ -1114,9 +1177,12 @@ function serviceInfo(base: string, signal?: AbortSignal): Promise<ArcgisServiceI
 // map through lib/record-reader.ts: answers cached for the session, failed
 // reads (David Rumsey's 429s above all) retried and never cached, one read
 // at a time on hosts that refuse bursts; every map in view is read (the
-// annotations API returns at most 200), the ticks handed over as each read
-// lands (onPartial), so the timeline fills in progressively instead of after
-// the slowest archive.
+// annotations API gives 50 a call, up to 250 with the view's quarters), the
+// ticks handed over as each read lands (onPartial), so the timeline fills in
+// progressively instead of after the slowest archive. David Rumsey's maps
+// are dated in bulk first, 50 per LUNA call (lib/rumsey-batch.ts, the
+// catalog's own Date field, what the manifest says too); only the ones that
+// call misses go through their manifests.
 interface ManifestInfo { date: ItemDate | null; title?: string }
 const manifestReader = createRecordReader<ManifestInfo>((m) => ({ date: iiifManifestDate(m as IiifManifestLike), title: iiifManifestTitle(m as IiifManifestLike) }))
 // A canvas label that says nothing ("NP", "image 9", "f. 12", "Recto"):
@@ -1127,7 +1193,7 @@ const betterTitle = (canvas: string | undefined, manifest: string | undefined): 
 type AllmapsMeta = NonNullable<ReturnType<typeof allmapsMeta>>
 /** The dated ticks of a set of Allmaps maps (exported for the offline test:
  *  `reader` and the features are injected there). */
-export async function allmapsTicksOf(catalog: "cat-allmaps" | "cat-rumsey", features: { properties?: unknown }[], signal?: AbortSignal, onPartial?: (ticks: CatalogTick[]) => void, reader: RecordReader<ManifestInfo> = manifestReader): Promise<CatalogTick[]> {
+export async function allmapsTicksOf(catalog: "cat-allmaps" | "cat-rumsey", features: { properties?: unknown }[], signal?: AbortSignal, onPartial?: PartialTicks, reader: RecordReader<ManifestInfo> = manifestReader, batch: RumseyBatch = rumseyBatch): Promise<CatalogTick[]> {
   const ticks: CatalogTick[] = []
   const push = (id: string, meta: AllmapsMeta, date: ItemDate, title: string) => {
     const when = formatItemDate(date)
@@ -1152,23 +1218,52 @@ export async function allmapsTicksOf(catalog: "cat-allmaps" | "cat-rumsey", feat
       if (d) push(id, meta, d, meta.title ?? meta.label)
     }
   }
-  if (ticks.length) onPartial?.(ticks.slice())
+  const total = queue.length
+  let done = 0
+  const report = () => onPartial?.(ticks.slice(), { done, total })
+  if (ticks.length || total) report()
+  // David Rumsey's maps: their catalog records, 50 per call. A record
+  // with a date makes its tick; a record without one takes the title's
+  // year; a map the call misses (a failed chunk, an id LUNA does not
+  // return) is read from its manifest below.
+  let manifestQueue = queue
+  const luna = new Map<string, { id: string; meta: AllmapsMeta }>()
+  for (const q of queue) { const l = rumseyIdOf(q.meta.manifest); if (l && !reader.settled(q.meta.manifest!)) luna.set(l, q) }
+  if (luna.size) {
+    const resolved = new Set<string>()
+    try {
+      await batch.read([...luna.keys()], signal, (found) => {
+        for (const r of found) {
+          const q = luna.get(r.id)
+          if (!q || resolved.has(q.id)) continue
+          resolved.add(q.id)
+          const date = r.date ?? titleYear(q.meta.title ?? r.title)
+          if (date) push(q.id, q.meta, date, betterTitle(q.meta.title, r.title) ?? q.meta.label)
+        }
+        done = resolved.size
+        report()
+      })
+    } catch (e) {
+      if ((e as Error)?.name === "AbortError") throw e
+    }
+    manifestQueue = queue.filter((q) => !resolved.has(q.id))
+  }
   // Cached reads first: they land at once. The reader paces the rest per host.
-  queue.sort((a, b) => Number(reader.settled(b.meta.manifest!)) - Number(reader.settled(a.meta.manifest!)))
-  await Promise.all(queue.map(async ({ id, meta }) => {
+  manifestQueue.sort((a, b) => Number(reader.settled(b.meta.manifest!)) - Number(reader.settled(a.meta.manifest!)))
+  await Promise.all(manifestQueue.map(async ({ id, meta }) => {
     let info: ManifestInfo | null
     try { info = await reader.read(meta.manifest!, signal) } catch { return }
+    done++
     // A read that failed this time (asked again by the next load): the title's
     // year meanwhile, if it has one.
     const date = info?.date ?? titleYear(meta.title ?? info?.title)
-    if (!date) return
-    push(id, meta, date, betterTitle(meta.title, info?.title) ?? meta.label)
-    onPartial?.(ticks.slice())
+    if (date) push(id, meta, date, betterTitle(meta.title, info?.title) ?? meta.label)
+    report()
   }))
   if (signal?.aborted) throw new DOMException("Aborted", "AbortError")
   return ticks
 }
-async function allmapsTicks(catalog: "cat-allmaps" | "cat-rumsey", bbox: Bbox, signal?: AbortSignal, onPartial?: (ticks: CatalogTick[]) => void): Promise<CatalogTick[]> {
+async function allmapsTicks(catalog: "cat-allmaps" | "cat-rumsey", bbox: Bbox, signal?: AbortSignal, onPartial?: PartialTicks): Promise<CatalogTick[]> {
   const bounds = { getWest: () => bbox[0], getSouth: () => bbox[1], getEast: () => bbox[2], getNorth: () => bbox[3] }
   const fc = await loadAllmapsCoverage(catalog === "cat-rumsey" ? "allmapsRumsey" : "allmapsAll", bounds, signal)
   return allmapsTicksOf(catalog, fc.features, signal, onPartial)
@@ -1306,7 +1401,7 @@ export async function searchCatalogs(ids: string[], text: string, signal?: Abort
  *  `onPartial` receives the ticks found so far while a catalog that reads
  *  one record per item (Allmaps and David Rumsey manifests, ArcGIS Online
  *  service descriptions) is still at it; the promise holds the full list. */
-export async function loadCatalogTicks(catalog: string, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: (ticks: CatalogTick[]) => void): Promise<CatalogTick[]> {
+export async function loadCatalogTicks(catalog: string, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks): Promise<CatalogTick[]> {
   const finish = (list: CatalogTick[]): CatalogTick[] => {
     // The timeline's window, when the picker asks for it (STAC searches
     // already asked the server; the rest is filtered here).
@@ -1319,16 +1414,16 @@ export async function loadCatalogTicks(catalog: string, bbox: Bbox, signal?: Abo
     }
     return out
   }
-  const partial = onPartial ? (list: CatalogTick[]) => { if (!signal?.aborted) onPartial(finish(list)) } : undefined
+  const partial: PartialTicks | undefined = onPartial ? (list, progress) => { if (!signal?.aborted) onPartial(finish(list), progress) } : undefined
   let ticks: CatalogTick[] = []
   if (catalog === "eli") ticks = eliLayersToTicks(await datedEliLayersInView(bbox))
-  else if (stacSpecOf(catalog)) ticks = await stacTicks(catalog, stacSpecOf(catalog)!, bbox, signal, range)
-  else if (catalog === "cat-ign") ticks = await ignTicks(bbox, signal)
-  else if (catalog === "cat-swissimage" || catalog === "cat-swiss-maps") ticks = await swisstopoTicks(catalog, bbox, signal)
+  else if (stacSpecOf(catalog)) ticks = await stacTicks(catalog, stacSpecOf(catalog)!, bbox, signal, range, partial)
+  else if (catalog === "cat-ign") ticks = await ignTicks(bbox, signal, partial)
+  else if (catalog === "cat-swissimage" || catalog === "cat-swiss-maps") ticks = await swisstopoTicks(catalog, bbox, signal, partial)
   else if (catalog === "cat-kartverket") ticks = kartverketTicks(bbox)
-  else if (catalog in NATIONAL_SOURCE_BY_ID) ticks = await nationalTicks(NATIONAL_SOURCE_BY_ID[catalog], bbox, signal)
-  else if (catalog === "cat-planet") ticks = await planetTicks(bbox, signal)
-  else if (catalog in WARPERS) ticks = await mapWarperTicks(catalog, bbox, signal)
+  else if (catalog in NATIONAL_SOURCE_BY_ID) ticks = await nationalTicks(NATIONAL_SOURCE_BY_ID[catalog], bbox, signal, partial)
+  else if (catalog === "cat-planet") ticks = await planetTicks(bbox, signal, partial)
+  else if (catalog in WARPERS) ticks = await mapWarperTicks(catalog, bbox, signal, partial)
   else if (catalog === "cat-usgs-topo") ticks = await usgsTopoTicks(bbox, signal)
   else if (catalog === "cat-slub") ticks = await slubTicks(bbox, signal)
   else if (catalog === "cat-corona") ticks = coronaTicks(bbox)

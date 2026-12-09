@@ -27,7 +27,7 @@
 - [Iso-line over any measure, coverage tree plumbing](isoline-and-coverage-tree.md) — measures table and scales, luma:// over grey, the fill-alpha shadowing bug, fold atom keys, catalog pick/tickByRef plumbing, Allmaps dating
 - [Recording demos with agent-browser](agent-browser-recording.md) — `record` drops map takes (encoder lag); CDP screencast capture instead; GPU flags, storage, Git Bash and IIIF-host traps; Remocn/Remotion notes
 - [Docs, slides and video tooling](docs-slides-video-tooling.md) — Fumadocs, open-slide, agent-browser in use; Nextra, Slidev, Lumae rated
-- [Allmaps overlays](allmaps-overlays.md) — no pitch support (hidden while tilted), self-describing catalog ids for links, overlay order
+- [Allmaps overlays](allmaps-overlays.md) — no pitch support (hidden while tilted), self-describing catalog ids for links, overlay order; Rumsey bulk dates (LUNA fetchMediaSearch), Allmaps 50-per-call cap, ~23% of Rumsey's 31k georeferenced maps in Allmaps
 - [MapLibre 3D overlays, later](maplibre-3d-overlays-idea.md) — PR #8567 is the hook for 3D overlays when wanted
 - [Reminders](reminders.md) — things to bring up at the start of a session (upstream requests to post, Google Search Console service account)
 - [MapLibre 6.13 draping](maplibre-613-drape.md) — renderToTerrainTile etc.: planned route for Allmaps on 3D terrain, live Phong/Matcap, building shadows
