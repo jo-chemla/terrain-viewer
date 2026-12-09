@@ -13,6 +13,7 @@ import { ColorAlphaSwatch } from "./color-picker"
 import { KNOWN_MOUND_SOURCE_IDS } from "@/lib/known-mounds"
 import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 import { withFlagOn } from "@/lib/parent-auto-on"
+import { Tip } from "@/components/ui/tooltip"
 
 // "hidden" is deliberately NOT an option here — visibility is the topmost
 // checkbox below (and the Tells toggle in Visualization Modes), not a style.
@@ -103,13 +104,14 @@ export const DetectorMoundsSection: React.FC<{
             checked={knownMoundsOn}
             onCheckedChange={(checked) => setKnownMounds(checked === true)}
           />
-          <Label
-            htmlFor="tells-known-mounds"
-            className="text-sm cursor-pointer"
-            title="Recorded mounds from the Heritage overlays, cut down to tumuli, barrows, tells, kurgans and cairns: Wikidata (yellow), OpenStreetMap (cyan), national inventories (green). The reference the detector was scored against."
-          >
-            Known mounds
-          </Label>
+          <Tip content="Recorded mounds from the Heritage overlays, cut down to tumuli, barrows, tells, kurgans and cairns: Wikidata (yellow), OpenStreetMap (cyan), national inventories (green). The reference the detector was scored against.">
+            <Label
+              htmlFor="tells-known-mounds"
+              className="text-sm cursor-pointer"
+            >
+              Known mounds
+            </Label>
+          </Tip>
         </div>
         <p className="text-xs text-muted-foreground">
           A reference layer to check candidates against: three Vector overlays (Heritage group), listed and styled there.

@@ -199,7 +199,7 @@ export const RasterBasemapSection: React.FC<{
       <Collapsible open={isWorldwideOpen} onOpenChange={setIsWorldwideOpen}>
         <div className="flex items-center justify-between gap-2">
           <CollapsibleTrigger className="flex-1 min-w-0 text-left cursor-pointer">
-            <GroupHeading>Worldwide Defaults</GroupHeading>
+            <GroupHeading>Default Basemaps</GroupHeading>
           </CollapsibleTrigger>
           <div className="flex items-center gap-3 shrink-0">
             {/* Meaningless once the viewport itself is already split — split

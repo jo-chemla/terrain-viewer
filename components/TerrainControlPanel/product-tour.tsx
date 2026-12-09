@@ -469,7 +469,7 @@ const GENERAL_STEPS: TourStepDef[] = [
             Relative "docs/" href — same subpath reasoning as settings-dialog's
             BookOpen button and makeDocsStep's links. */}
         <a
-          href="docs/"
+          href="docs/overview/"
           target="_blank"
           rel="noopener noreferrer"
           className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-full no-underline")}
@@ -605,7 +605,7 @@ const makeDocsStep = (key: string): TourStepDef => ({
     <>
       <p className="pb-2">
         This tour only skims the surface — the{" "}
-        <a href="docs/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+        <a href="docs/overview/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
           documentation site
         </a>{" "}
         covers every feature in detail:

@@ -3,7 +3,7 @@ title: One Source Schema
 description: Built-in terrain sources, library entries and your own sources are one record type, looked up by id in one place and resolved by one function.
 ---
 
-A terrain source is the same record wherever it is listed: a Worldwide Default shipped with the app, a Library entry, or a source you added. Only where it surfaces differs. Imagery basemaps with a fixed tile address follow the same schema.
+A terrain source is the same record wherever it is listed: a Default Terrain shipped with the app ("Worldwide Defaults" before 2026-12-09), a Library entry, or a source you added. Only where it surfaces differs. Imagery basemaps with a fixed tile address follow the same schema.
 
 ## The record
 
@@ -15,7 +15,7 @@ A terrain source is the same record wherever it is listed: a Worldwide Default s
 | `TerrainSourceEntry` | An elevation transport (`type`: terrarium, terrainrgb, cog, vrt, wms-raw, lerc, quantized-mesh, dem-diff, ...) and its decoding settings (nodata, RGB packing, difference operands) |
 | `RasterSourceEntry` | An imagery transport (`type`: tms, wms, wmts, cog, iiif, ...) and its display settings (role, opacity, scheme). A `tms` template whose tiles are 512 px says `tileSize: 512` (`rasterTileSize` in `lib/source-builder.ts`: TimeAtlas's maps of Venice); every other raster source is drawn at 256 |
 
-`section` says where an entry surfaces: `defaults` (Worldwide Defaults, the built-in basemaps), `library` (the Library dialogs) or `custom` (your own list). The saved lists in your browser and the library file predate the field, so an entry without it is read from the list it sits in.
+`section` says where an entry surfaces: `defaults` (the sidebar's Default Terrains and Default Basemaps), `library` (the Library dialogs) or `custom` (your own list). The saved lists in your browser and the library file predate the field, so an entry without it is read from the list it sits in.
 
 Ids never change: a shared link names a source by id (`?terrainSourceA=mapterhorn`, `?terrainSourceA=custom-global-gem15-dtm`).
 
@@ -33,8 +33,8 @@ An `apiKey` names the setting whose value fills the `{API_KEY}` placeholder of `
 
 | File | Entries |
 |---|---|
-| `lib/terrain-sources.ts` | The built-in Worldwide Defaults: Mapterhorn, Esri, Mapbox, MapTiler, AWS, Cesium World Terrain |
-| `lib/custom-sources.json` | The Library. An entry with `"section": "defaults"` is also a Worldwide Default: GEM-15 DTM, last in the list |
+| `lib/terrain-sources.ts` | The built-in Default Terrains: Mapterhorn, Esri, Mapbox, MapTiler, AWS, Cesium World Terrain |
+| `lib/custom-sources.json` | The Library. An entry with `"section": "defaults"` is also a Default Terrain: GEM-15 DTM, last in the list |
 | `lib/basemap-sources.ts` | The built-in basemaps with a fixed address: Google Hybrid and Satellite, Bing, Esri, Mapbox, MapTiler, HERE |
 | Your browser (`customTerrainSources`, `customBasemapSources`) | Your own sources and the Library entries you added |
 
@@ -42,7 +42,7 @@ The dated imagery has an address per date rather than one address: it has its ow
 
 ## One lookup, one resolver
 
-`lib/terrain-catalog.ts` holds the lookup: `findTerrainSource(id, yourSources)` returns your entry of that id, else the Worldwide Default. `WORLDWIDE_DEFAULTS` is the picker's list and `visibleWorldwideDefaults(keys)` the part of it your keys open.
+`lib/terrain-catalog.ts` holds the lookup: `findTerrainSource(id, yourSources)` returns your entry of that id, else the Default Terrain of that id. `WORLDWIDE_DEFAULTS` is the picker's list and `visibleWorldwideDefaults(keys)` the part of it your keys open.
 
 Everything that reads a terrain source goes through that lookup, with no branch for built-ins:
 

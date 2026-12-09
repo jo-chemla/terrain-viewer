@@ -38,6 +38,7 @@ import { Tip } from "@/components/ui/tooltip"
 import { styleLoaded } from "@/lib/maplibre-internals"
 import { elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom } from "@/lib/settings-atoms"
 import { exclusiveClickTools, DRAW_IDLE_MODE, type ClickToolState } from "@/lib/map-click-tools"
+import { linkDrawingUrls, pickLinkIteratorLayer } from "@/lib/feature-iterator-link"
 import type { Feature as GeoFeature, FeatureCollection as GeoFeatureCollection, Geometry, LineString, Point, Polygon } from "geojson"
 
 
@@ -1404,22 +1405,23 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
     }, [iteratorLayerId, iteratorSortActive, iteratorSort, iteratorSortAsc, iteratorFilterActive, iteratorFilter])
     // ?scrollTo=featureIterator (or ?iteratorLayer= / ?iteratorIndex= /
     // ?iteratorFeature=, which imply it): a link that starts the iterator.
-    // One shot, once a layer has features: the layer ?iteratorLayer= names
+    // One shot, once its layer has features: the layer ?iteratorLayer= names
     // (its name, case-insensitive, its id or its drawingUrl; a layer kept
-    // in this browser counts), else the first ?drawingUrl= layer, else the
-    // first layer with any. The panel is then scrolled into view (the
-    // sidebar opened the Drawing section for it, TerrainControlPanel.tsx).
+    // in this browser counts), else the link's own ?drawingUrl= layer, waited
+    // for even when a remembered layer already has features, else the first
+    // layer with any (lib/feature-iterator-link.ts). The link's parameters are
+    // read at load: the remembered linked layers' addresses join drawingUrl
+    // later. The panel is then scrolled into view (the sidebar opened the
+    // Drawing section for it, TerrainControlPanel.tsx).
     const linkIteratorDoneRef = useRef(false)
+    const linkParamsRef = useRef<URLSearchParams | null>(null)
+    if (!linkParamsRef.current) linkParamsRef.current = new URLSearchParams(window.location.search)
     useEffect(() => {
         if (linkIteratorDoneRef.current) return
-        const params = new URLSearchParams(window.location.search)
+        const params = linkParamsRef.current!
         if (!linkStartsIterator(params)) { linkIteratorDoneRef.current = true; return }
         const has = (l: DrawLayer) => features.some((f) => (f.properties?.layerId ?? layers[0]?.id) === l.id)
-        const wanted = params.get("iteratorLayer")?.trim()
-        const named = wanted ? layers.find((l) => l.id === wanted || l.sourceUrl === wanted || l.name.trim().toLowerCase() === wanted.toLowerCase()) : undefined
-        const layer = wanted
-            ? (named && has(named) ? named : undefined)
-            : layers.find((l) => l.sourceUrl && has(l)) ?? (layers.some((l) => l.sourceUrl) ? undefined : layers.find(has))
+        const layer = pickLinkIteratorLayer(layers, has, { iteratorLayer: params.get("iteratorLayer"), drawingUrls: linkDrawingUrls(params) })
         if (!layer) return
         linkIteratorDoneRef.current = true
         setIteratorLayerId(layer.id)
