@@ -14,6 +14,7 @@
 ##### QGIS Plugins
 
 - **Terrain Viewer 0.12.22**: the eight heritage registers in the Library.
+- **Terrain Viewer 0.12.23**: the unused Google API key removed from Settings.
 - **Send2MapApp 0.5.8**: Open in Windy removed.
 
 ##### App, docs
@@ -25,6 +26,9 @@
 - Docs buttons open the overview; tooltips on the Feature Iterator buttons; Open in Windy removed.
 - The craters docs link starts the iterator on the craters layer even when a drawing layer exists.
 - Analytics: each event sent once per session.
+- Settings: the unused Google API key and the Georeferencer key field removed (the key comes from the pasted link).
+- Sources Coverage: Terrain and Basemaps · Static groups show footprints loaded over sources on while loading.
+- Docs: an Open in app button for Planet Eyes on Heritage 2026 over Historic Cairo.
 
 # Changelog — Feature Iterator Links, Rumsey Dates in Bulk, Copernicus Weather
 
