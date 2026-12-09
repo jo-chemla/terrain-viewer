@@ -36,11 +36,12 @@ export const vizActivationAtom = atom<Record<string, number>>({})
 // These were hardcoded literals committed here — all moved to local, gitignored
 // VITE_*_API_KEY / VITE_MAPBOX_ACCESS_TOKEN vars (see .env) instead, same pattern
 // as hereKeyAtom below. There is no GH Actions injection for any of them: nothing
-// in .github/ references mapbox/maptiler/google, so these had only ever lived here.
+// in .github/ references mapbox/maptiler, so these had only ever lived here.
+// (A Google key atom sat here, read by nothing; removed 2026-12-09. The build's
+// VITE_GOOGLE_API_KEY stays the Drive key fallback, lib/cloud-storage/view-file.ts.)
 export const mapboxKeyAtom = atomWithStorage("mapboxKey", import.meta.env.VITE_MAPBOX_ACCESS_TOKEN ?? "")
-export const googleKeyAtom = atomWithStorage("googleKey", import.meta.env.VITE_GOOGLE_API_KEY ?? "")
 export const maptilerKeyAtom = atomWithStorage("maptilerKey", import.meta.env.VITE_MAPTILER_API_KEY ?? "")
-// Unlike mapbox/maptiler/google above, no public demo key is committed here — HERE
+// Unlike mapbox/maptiler above, no public demo key is committed here — HERE
 // requires a paid account, so its default comes from a local, gitignored VITE_HERE_API_KEY
 // (see .env) instead of a hardcoded literal. Falls back to "" for anyone without that env
 // var; HERE Maps satellite only appears in BUILTIN_BASEMAP_OPTIONS (raster-basemap-
@@ -75,7 +76,9 @@ export const meteoFranceKeyAtom = atomWithStorage("meteoFranceKey", "")
 // "Map links for GIS apps" panel shows a signed-in user (a free Old Maps
 // Online account; wmts.oldmapsonline.org refuses tiles without it and
 // refuses a MapTiler key). Saved sources carry {georeferencerKey} instead
-// (lib/key-placeholders.ts, lib/georeferencer.ts). No env default.
+// (lib/key-placeholders.ts, lib/georeferencer.ts). No env default. No field
+// in Settings since 2026-12-09: the first Georeferencer link pasted in Add
+// Basemap, Auto sets it (lib/source-url-detect.ts).
 export const georeferencerKeyAtom = atomWithStorage("georeferencerKey", "")
 // Copernicus Data Space Sentinel Hub configuration ("instance") id. The OGC
 // services at sh.dataspace.copernicus.eu/ogc/{wms,wmts}/<id> authenticate by

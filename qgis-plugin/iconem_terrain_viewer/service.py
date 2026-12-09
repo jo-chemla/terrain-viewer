@@ -14,10 +14,9 @@ from qgis.core import QgsNetworkAccessManager
 KEY_PARAMS = ("mapboxKey", "maptilerKey", "cesiumIonKey")
 # Every key the panel keeps (QGIS settings terrain_viewer/<name>), with its
 # label. Mapbox, MapTiler and HERE are also the keys of those basemaps (the
-# Basemap row offers one once its key is set); Google's is kept, sent
-# nowhere today.
-ALL_KEYS = (("mapboxKey", "Mapbox"), ("maptilerKey", "MapTiler"), ("hereKey", "HERE"), ("googleKey", "Google"),
-            ("cesiumIonKey", "Cesium ion"))
+# Basemap row offers one once its key is set). The Google key, kept but sent
+# nowhere, was removed in 0.12.23.
+ALL_KEYS = (("mapboxKey", "Mapbox"), ("maptilerKey", "MapTiler"), ("hereKey", "HERE"), ("cesiumIonKey", "Cesium ion"))
 # The view's parameters that are the app's alone (the layout, the camera,
 # the other views): never put in a tile address.
 APP_ONLY = re.compile(r"^(splitRatio|splitStyle|splitScreen|viewMode|zoom|lat|lng|pitch|bearing|roll|fov|terrainSource[A-H]|"

@@ -4559,12 +4559,6 @@
     },
     {
       "file": "lib/settings-atoms.ts",
-      "key": "googleKey",
-      "default": "import.meta.env.VITE_GOOGLE_API_KEY ?? \"\"",
-      "note": ""
-    },
-    {
-      "file": "lib/settings-atoms.ts",
       "key": "maptilerKey",
       "default": "import.meta.env.VITE_MAPTILER_API_KEY ?? \"\"",
       "note": ""
@@ -4573,7 +4567,7 @@
       "file": "lib/settings-atoms.ts",
       "key": "hereKey",
       "default": "import.meta.env.VITE_HERE_API_KEY ?? \"\"",
-      "note": "Unlike mapbox/maptiler/google above, no public demo key is committed here — HERE requires a paid account, so its default comes from a local, gitignored VITE_HERE_API_KEY (see .env) instead of a hardc…"
+      "note": "Unlike mapbox/maptiler above, no public demo key is committed here — HERE requires a paid account, so its default comes from a local, gitignored VITE_HERE_API_KEY (see .env) instead of a hardcoded li…"
     },
     {
       "file": "lib/settings-atoms.ts",

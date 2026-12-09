@@ -39,7 +39,7 @@ test("keys never stay in a saved address, and come back from Settings", () => {
   assert.equal(maskGeoreferencerKey(`${BASE}/{z}/{x}/{y}.png?key=${KEY}`), `${BASE}/{z}/{x}/{y}.png?key=${GEOREFERENCER_KEY_PLACEHOLDER}`)
   assert.equal(maskKeys(`${BASE}/{z}/{x}/{y}.png?key=${KEY}`), `${BASE}/{z}/{x}/{y}.png?key=${GEOREFERENCER_KEY_PLACEHOLDER}`)
   assert.equal(maskGeoreferencerKey("https://example.com/t/{z}/{x}/{y}.png?key=abc"), "https://example.com/t/{z}/{x}/{y}.png?key=abc")
-  // Pasting a link adopts its key when Settings has none.
+  // Pasting a link keeps its key in this browser.
   const d = detectFromUrl(`${BASE}/%7Bz%7D/%7Bx%7D/%7By%7D.png?key=${KEY}`, "basemap")!
   assert.equal(d.type, "tms")
   assert.ok(!d.url.includes(KEY))
@@ -47,6 +47,9 @@ test("keys never stay in a saved address, and come back from Settings", () => {
   assert.equal(fillKeyPlaceholders(d.url), `${BASE}/{z}/{x}/{y}.png?key=${KEY}`)
   assert.equal(detectFromUrl(`${BASE}/WMTSCapabilities.xml?key=${KEY}`, "basemap")?.type, "wmts-picker")
   assert.equal(detectFromUrl(`${BASE}/WMTSCapabilities.xml?key=${KEY}`, "terrain")?.type, "unsupported")
+  // No Settings field: a link with another key replaces the kept one.
+  detectFromUrl(`${BASE}/{z}/{x}/{y}.png?key=other`, "basemap")
+  assert.equal(store.get(georeferencerKeyAtom), "other")
   store.set(georeferencerKeyAtom, "")
 })
 

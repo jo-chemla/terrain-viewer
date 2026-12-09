@@ -2,7 +2,7 @@
 title: "API keys: where to get each one, and what it unlocks"
 sidebarTitle: API keys
 icon: KeyRound
-description: "Every key Terrain Viewer accepts in Settings, API Keys: Mapbox, MapTiler, HERE, Planet, Cesium ion, Google, Météo-France, the Copernicus Sentinel Hub instance id and the Georeferencer map key. What each unlocks, the page where you create it, and how the app keeps it out of links and builds."
+description: "Every key Terrain Viewer accepts in Settings, API Keys: Mapbox, MapTiler, HERE, Planet, Cesium ion, Météo-France and the Copernicus Sentinel Hub instance id, plus the Georeferencer map key a pasted link brings. What each unlocks, the page where you create it, and how the app keeps it out of links and builds."
 ---
 
 Most of Terrain Viewer needs no account. A few sources do, and their keys go in **Settings → API Keys**. Each key stays in your browser (local storage): it is never sent anywhere but to its own provider, never put into a shared link or an exported source list, and never built into the website or the desktop app. A source that needs a key is saved with a placeholder such as `{planetKey}` or `{shInstance}`, which your own key fills when the tiles are requested, so a colleague opening your link uses theirs.
@@ -15,10 +15,9 @@ Most of Terrain Viewer needs no account. A few sources do, and their keys go in 
 | Planet API key | Planet Monthly Mosaics as a historical basemap, and the tiles of Planet scenes found in the catalogue search | [planet.com, account settings](https://www.planet.com/account/) ([how](https://docs.planet.com/develop/authentication/)) | Paid or research account |
 | Planet access token | Searching Planet's own STAC catalogue, which takes a short-lived token rather than the key | `pip install planet`, `planet auth login`, then `planet auth print-access-token`; it lasts about 2 h 20 | Same account |
 | Cesium ion access token | Cesium World Terrain and any ion terrain asset as a terrain source | [ion.cesium.com, access tokens](https://ion.cesium.com/tokens) | Free tier |
-| Google API key | Not used yet: kept (in saved projects and the batch list too) for Google Map Tiles services a later version may read. The Google "Open in" links need no key, and public Google Drive links use the deployment's own key (see [cloud storage](/features/cloud-storage)) | [Google Cloud console, credentials](https://console.cloud.google.com/google/maps-apis/credentials) ([how](https://developers.google.com/maps/documentation/tile/get-api-key)) | Free tier with a card |
 | Météo-France API key | The AROME, AROME-PI and ARPEGE forecast overlays of the Library (snow depth, snowfall, gusts, temperature, freezing level, precipitation now) and the day's full BERA in a French massif's avalanche card | Below | Free, 50 requests a minute per API |
 | Copernicus Sentinel Hub instance id | Copernicus Data Space scenes on the map: Sentinel-2 true color by date from the catalogue search, and your configuration's layers in Add Basemap | Below | Free |
-| Georeferencer map key (Old Maps Online) | Maps georeferenced in Klokan's Georeferencer, pasted as their XYZ or WMTS link (David Rumsey's 24,000 maps that are not in Allmaps, other libraries') | Below | Free account |
+| Georeferencer map key (Old Maps Online), no field: taken from the pasted link | Maps georeferenced in Klokan's Georeferencer, pasted as their XYZ or WMTS link (David Rumsey's 24,000 maps that are not in Allmaps, other libraries') | Below | Free account |
 
 ## Copernicus Sentinel Hub instance id
 
@@ -48,12 +47,14 @@ The key goes to Météo-France only, as `apikey` in the address of each request 
 
 ## Georeferencer map key
 
-Georeferencer's tiles (`wmts.oldmapsonline.org`) are open to browsers but answer only with the `key` of a signed-in user's map links; a MapTiler key is refused. Create a free account on [oldmapsonline.org](https://www.oldmapsonline.org/), open a georeferenced map, and copy a link of its **Map links for GIS apps** panel: paste it in Add Basemap → Auto (the first link pasted fills **Settings → API Keys → Georeferencer map key**) or copy its `key=` value into the field. Saved layers, shared links and exports carry `{georeferencerKey}` instead. In the batch view the key is `GEOREFERENCER_KEY`. Why and what else was tried: [Historical Sources, Georeferencer](/features/historical-sources#georeferencer-old-maps-online).
+Georeferencer's tiles (`wmts.oldmapsonline.org`) are open to browsers but answer only with the `key` of a signed-in user's map links; a MapTiler key is refused. Create a free account on [oldmapsonline.org](https://www.oldmapsonline.org/), open a georeferenced map, and copy a link of its **Map links for GIS apps** panel: paste it in Add Basemap → Auto. The key is taken from the pasted link and kept in this browser (no field in Settings since 2026-12-09; a link pasted later with another key replaces it). Saved layers, shared links and exports carry `{georeferencerKey}` instead, filled by each browser's own key. Why and what else was tried: [Historical Sources, Georeferencer](/features/historical-sources#georeferencer-old-maps-online).
 
 ## Other services that need an account
 
 - **OpenTopography** global datasets are read without a key from their public bucket. Its API (not used by the viewer) takes a key from the [OpenTopography portal](https://portal.opentopography.org/requestService?service=api).
 - **Titiler**, the tile server some sources go through, is a URL rather than a key: Settings, Titiler Endpoint, with `https://titiler.xyz` by default.
 - **G-LiHT proxy** is not a key either, but sits at the bottom of **Settings → API Keys** (in both the per-key and the batch view): the address NASA G-LiHT's KMZs are read through. Its explanation shows on hover over the label or the field; the arrow next to the label puts the default back. See [Streaming settings](/features/advanced/streaming-settings#g-liht-proxy).
+
+No Google key is asked for: the Google "Open in" links need none, and public Google Drive links use the deployment's own key (see [cloud storage](/features/cloud-storage)). The unused Google API key field left Settings on 2026-12-09.
 
 The rest of the app's sources need nothing: Mapterhorn, AWS terrain tiles, the national LiDAR models, Esri Wayback, Google Earth historical imagery and Timelapse, and the open STAC catalogues.

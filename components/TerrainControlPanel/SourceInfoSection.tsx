@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { coverageOverlaysAtom, coverageLoadingAtom, coverageGroups, coverageGainsIds, tickCoverageOverlaysAtom, type EliLike } from "@/lib/coverage-overlays"
 import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEntries, catalogLeafProgress, AggregateProgressBadge } from "./historical-catalog-tree"
+import { footprintLeafProgress } from "@/lib/catalog-progress"
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
@@ -498,6 +499,8 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const catalogLoading = catalogStatus.loading
   const leafLoading = (id: string) => set.has(id) && !!coverageLoading[id]
   const groupLoading = (g: (typeof groups)[number]) => leavesOf(g).some((l) => leafLoading(l.id))
+  // The "3/7" beside a Terrain or Static spinner: sources in over sources on.
+  const footprintProgress = (leaves: CoverageLeafT[]) => leaves.map((l) => footprintLeafProgress(set.has(l.id), leafLoading(l.id)))
   const spinner = <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />
   // Opt-in leaves (the 3DTiled large footprints and by-set leaves) are left
   // off by a group or section tick, unless the group holds nothing else: a
@@ -526,6 +529,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
             }} className="cursor-pointer" />
           {!mixed && !children.length && <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: g.color }} />}
           {groupLoading(g) && spinner}
+          {groupLoading(g) && <AggregateProgressBadge sources leaves={footprintProgress(leaves)} />}
           <Label htmlFor={`cov-g-${g.key}`} className="text-[10px] uppercase tracking-wide text-muted-foreground cursor-pointer block truncate flex-1 min-w-0" title={g.note ? `${g.label}: ${g.note}` : g.label}>{g.label}</Label>
           {leaves.length > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on}/{leaves.length}</span>}
         </div>
@@ -631,6 +635,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
         <Checkbox id={`cov-sec-${key}`} checked={checked} indeterminate={!checked && on > 0} disabled={total === 0} onCheckedChange={(v) => toggle(v === true)} className="cursor-pointer" />
         {sectionLoading(key) && spinner}
         {key === "Historical" && sectionLoading(key) && <AggregateProgressBadge leaves={historicalLeafProgress()} />}
+        {key !== "Historical" && sectionLoading(key) && <AggregateProgressBadge sources leaves={footprintProgress((key === "Terrain" ? terrainGroups : staticGroups).flatMap(leavesOf))} />}
         <Label htmlFor={`cov-sec-${key}`} className="text-[11px] font-semibold uppercase tracking-wide text-foreground/80 cursor-pointer block truncate flex-1 min-w-0" title={label}>{label}</Label>
         {total > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on}/{total}</span>}
       </div>

@@ -89,14 +89,15 @@ export function detectFromUrl(raw: string, target: DetectTarget): DetectedSource
   }
 
   // Georeferencer (Old Maps Online): a tile link from a map's "Map links for
-  // GIS apps" panel. Its key goes to Settings (the first one pasted, when
-  // none is set) and the saved link carries the placeholder.
+  // GIS apps" panel. Its key is kept in this browser (georeferencerKeyAtom, no
+  // Settings field since 2026-12-09: the last link pasted with a key sets it)
+  // and the saved link carries the placeholder.
   const gr = parseGeoreferencerLink(url)
   if (gr) {
     const store = getDefaultStore()
     const stored = store.get(georeferencerKeyAtom).trim()
-    if (gr.key && !stored) store.set(georeferencerKeyAtom, gr.key)
-    const keyNote = !gr.key && !stored ? "No key yet: set your Georeferencer map key in Settings, API keys (the key= of a link from the map's \"Map links for GIS apps\" panel, signed in)." : gr.key && stored && gr.key !== stored ? "This link's key differs from the one in Settings, which is used: change it there if this one is yours." : "Your key stays in Settings; the saved link carries a placeholder."
+    if (gr.key && gr.key !== stored) store.set(georeferencerKeyAtom, gr.key)
+    const keyNote = !gr.key && !stored ? "No key yet: paste the link with its key= (from the map's \"Map links for GIS apps\" panel, signed in on oldmapsonline.org) once; it is then kept in this browser." : "The link's key is kept in this browser; the saved link carries a placeholder."
     if (target !== "basemap") return { type: "unsupported", url, label: "A Georeferencer map", note: "A georeferenced map is a picture, not elevation: add it with Add Basemap." }
     return gr.kind === "wmts"
       ? { type: "wmts-picker", url: georeferencerTemplate(gr), label: "Georeferencer map (WMTS capabilities)", note: keyNote }

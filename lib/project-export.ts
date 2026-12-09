@@ -32,13 +32,18 @@ const PROJECT_EXPORT_VERSION = 1
  *  Sources, bookmarks -> Bookmarks, drawingLayers -> Drawings), keeping this
  *  bucket to values a user would actually want to carry to a new machine. */
 const SETTINGS_STORAGE_KEYS = [
-  "mapboxKey", "googleKey", "mapzenKey", "maptilerKey", "titilerEndpoint", "maxResolution",
+  "mapboxKey", "mapzenKey", "maptilerKey", "titilerEndpoint", "maxResolution",
   "licenseFilter", "highResTerrain", "cacheVizTiles", "nativeTerrainDrape",
   "terrainAnalysisAdvanced", "reliefVisualizationAdvanced",
   "useCogProtocolVsTitiler", "useClientExport", "isTransparentUi",
   "customThemes", "persistVectorLayers", "persistLocalCogs",
   "anim-resolution-key", "anim-render-quality", "anim-fps", "anim-target-size-mb",
 ] as const
+
+/** Settings older project files may still hold, no longer read: skipped on
+ *  import so they do not come back into this browser's storage. The Google
+ *  API key had no use and left Settings on 2026-12-09. */
+const RETIRED_SETTINGS_KEYS = new Set(["googleKey"])
 
 export interface ProjectExportSelection {
   sources: boolean
@@ -415,7 +420,9 @@ export async function applyProjectImport(
   }
 
   if (payload.settings) {
-    for (const [key, value] of Object.entries(payload.settings)) writeLocalJSON(key, value)
+    for (const [key, value] of Object.entries(payload.settings)) {
+      if (!RETIRED_SETTINGS_KEYS.has(key)) writeLocalJSON(key, value)
+    }
   }
 
   const persistedCogIds: string[] = []

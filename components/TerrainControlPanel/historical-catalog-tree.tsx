@@ -127,11 +127,11 @@ export function catalogLeafProgress(c: Entry, on: boolean, status: { loading: Re
   return status.errors[c.id] ? null : { loading: false, done: status.counts[c.id] ?? 0 }
 }
 /** The "17/87" a still-loading group shows, with its tooltip; null when nothing under it loads. */
-export const AggregateProgressBadge: React.FC<{ leaves: (LeafProgress | null)[] }> = ({ leaves }) => {
+export const AggregateProgressBadge: React.FC<{ leaves: (LeafProgress | null)[]; /** Footprint overlays (Terrain, Basemaps · Static): the count is of sources, not records. */ sources?: boolean }> = ({ leaves, sources }) => {
   const agg = aggregateProgress(leaves.filter((l): l is LeafProgress => !!l))
   if (!agg) return null
   return (
-    <Tip content={`Read so far over expected, summed over the catalogs on below: ${agg.done} of ${agg.total}${agg.open ? " at least (some do not know their total yet)" : ""}; a finished catalog counts its items`}>
+    <Tip content={sources ? `Footprint sources in over sources switched on below: ${agg.done} of ${agg.total}` : `Read so far over expected, summed over the catalogs on below: ${agg.done} of ${agg.total}${agg.open ? " at least (some do not know their total yet)" : ""}; a finished catalog counts its items`}>
       <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{formatAggregateProgress(agg)}</span>
     </Tip>
   )

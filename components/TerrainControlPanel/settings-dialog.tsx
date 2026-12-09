@@ -19,7 +19,7 @@ import { CollapsibleSection } from "./collapsible-section"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
-  mapboxKeyAtom, googleKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, protomapsKeyAtom, planetAccessTokenAtom, cesiumIonKeyAtom, sentinelHubInstanceIdAtom, cesiumDetailOffsetAtom, titilerEndpointAtom, tileServerUrlAtom, glihtBaseUrlAtom,
+  mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, protomapsKeyAtom, planetAccessTokenAtom, cesiumIonKeyAtom, sentinelHubInstanceIdAtom, cesiumDetailOffsetAtom, titilerEndpointAtom, tileServerUrlAtom, glihtBaseUrlAtom,
   useCogProtocolVsTitilerAtom, transparentUiAtom, highResTerrainAtom,
   useClientExportAtom, customTerrainSourcesAtom, customBasemapSourcesAtom, cacheVizTilesAtom, nativeTerrainDrapeAtom, geHiDpiTilesAtom,
   customThemesAtom, atprotoBetaEnabledAtom,
@@ -39,7 +39,7 @@ import { persistVectorLayersAtom } from "./TerraDrawSystem"
 import { useTheme } from "@/lib/controls-utils"
 import { PasswordInput, SegmentedToggle } from "./controls-components"
 import { MeteoFranceKeyField } from "./meteofrance-key-field"
-import { georeferencerKeyAtom, meteoFranceKeyAtom } from "@/lib/settings-atoms"
+import { meteoFranceKeyAtom } from "@/lib/settings-atoms"
 import { TooltipIconButton } from "./controls-components"
 import { JsonEditor } from "@/components/ui/json-editor"
 import { ColorThemeSelect, SOURCE_GROUPS, DEFAULT_GROUP_SOURCES } from "@/components/theme-switcher"
@@ -416,9 +416,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [cesiumIonKey, setCesiumIonKey] = useAtom(cesiumIonKeyAtom)
   const [shInstanceId, setShInstanceId] = useAtom(sentinelHubInstanceIdAtom)
   const [meteoFranceKey, setMeteoFranceKey] = useAtom(meteoFranceKeyAtom)
-  const [georeferencerKey, setGeoreferencerKey] = useAtom(georeferencerKeyAtom)
   const [cesiumDetailOffset, setCesiumDetailOffset] = useAtom(cesiumDetailOffsetAtom)
-  const [googleKey, setGoogleKey] = useAtom(googleKeyAtom)
   const [titilerEndpoint, setTitilerEndpoint] = useAtom(titilerEndpointAtom)
   const tileServerUrl = useAtomValue(tileServerUrlAtom)
   const [glihtBaseUrl, setGlihtBaseUrl] = useAtom(glihtBaseUrlAtom)
@@ -618,7 +616,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   // from Batch always commits whatever text is currently there.
   const handleApiKeysViewModeChange = useCallback((mode: "individual" | "batch") => {
     if (mode === "batch") {
-      setBatchApiKeys([`MAPBOX_ACCESS_TOKEN=${mapboxKey}`, `MAPTILER_API_KEY=${maptilerKey}`, `HERE_API_KEY=${hereKey}`, `PLANET_API_KEY=${planetKey}`, `GOOGLE_API_KEY=${googleKey}`, `CESIUM_ION_TOKEN=${cesiumIonKey}`, `SENTINEL_HUB_INSTANCE_ID=${shInstanceId}`, `METEO_FRANCE_API_KEY=${meteoFranceKey}`].join("\n"))
+      setBatchApiKeys([`MAPBOX_ACCESS_TOKEN=${mapboxKey}`, `MAPTILER_API_KEY=${maptilerKey}`, `HERE_API_KEY=${hereKey}`, `PLANET_API_KEY=${planetKey}`, `CESIUM_ION_TOKEN=${cesiumIonKey}`, `SENTINEL_HUB_INSTANCE_ID=${shInstanceId}`, `METEO_FRANCE_API_KEY=${meteoFranceKey}`].join("\n"))
     } else {
       batchApiKeys.split("\n").forEach((line) => {
         // Split on the FIRST "=" only: a base64 token can legitimately carry
@@ -631,16 +629,14 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
           if (key.trim() === "MAPTILER_API_KEY") setMaptilerKey(value.trim())
           if (key.trim() === "HERE_API_KEY") setHereKey(value.trim())
           if (key.trim() === "PLANET_API_KEY") setPlanetKey(value.trim())
-          if (key.trim() === "GOOGLE_API_KEY") setGoogleKey(value.trim())
           if (key.trim() === "CESIUM_ION_TOKEN") setCesiumIonKey(value.trim())
           if (key.trim() === "SENTINEL_HUB_INSTANCE_ID") setShInstanceId(value.trim())
           if (key.trim() === "METEO_FRANCE_API_KEY") setMeteoFranceKey(value.trim())
-          if (key.trim() === "GEOREFERENCER_KEY") setGeoreferencerKey(value.trim())
         }
       })
     }
     setApiKeysViewMode(mode)
-  }, [batchApiKeys, mapboxKey, googleKey, maptilerKey, hereKey, planetKey, cesiumIonKey, shInstanceId, meteoFranceKey, georeferencerKey, setMapboxKey, setGoogleKey, setMaptilerKey, setHereKey, setPlanetKey, setCesiumIonKey, setShInstanceId, setMeteoFranceKey, setGeoreferencerKey])
+  }, [batchApiKeys, mapboxKey, maptilerKey, hereKey, planetKey, cesiumIonKey, shInstanceId, meteoFranceKey, setMapboxKey, setMaptilerKey, setHereKey, setPlanetKey, setCesiumIonKey, setShInstanceId, setMeteoFranceKey])
 
   return (
     <Dialog
@@ -1313,36 +1309,6 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                 </div>
 
                 <MeteoFranceKeyField />
-
-                <div className="space-y-2">
-                  <Label htmlFor="georeferencer-key">Georeferencer map key (Old Maps Online)</Label>
-                  <PasswordInput
-                    id="georeferencer-key"
-                    value={georeferencerKey}
-                    onChange={(e) => setGeoreferencerKey(e.target.value)}
-                    className="cursor-text"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Draws maps georeferenced in Klokan&apos;s Georeferencer (David Rumsey&apos;s 24,000 maps that are not in Allmaps, and other libraries&apos;). Free: sign in on{" "}
-                    <a href="https://www.oldmapsonline.org/" target="_blank" rel="noopener noreferrer" className="underline">oldmapsonline.org</a>, open a georeferenced map and copy a link from its &quot;Map links for GIS apps&quot; panel: paste it in Add Basemap, Auto (the first link pasted fills this field), or copy its <code>key=</code> value here. A MapTiler key does not work. Kept in this browser; saved and shared layers carry a placeholder instead. See{" "}
-                    <a href="/docs/features/historical-sources/#georeferencer-old-maps-online" target="_blank" rel="noopener noreferrer" className="underline">Historical Sources</a>.
-                  </p>
-                </div>
-
-                {/* Was batch-only (GOOGLE_API_KEY round-tripped, but there was no
-                    field for it), which made it look like it had no home. */}
-                <div className="space-y-2">
-                  <Label htmlFor="google-key">Google API Key</Label>
-                  <PasswordInput
-                    id="google-key"
-                    value={googleKey}
-                    onChange={(e) => setGoogleKey(e.target.value)}
-                    className="cursor-text"
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Not used yet: kept here (and in saved projects and the batch list) for the Google Map Tiles services a later version may read. Nothing in the app sends it today; the Google "Open in" links need no key.
-                  </p>
-                </div>
 
               </>
             )}

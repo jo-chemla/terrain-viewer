@@ -6,6 +6,10 @@
 // with no total yet adds what it has (its ticks so far) and marks the sum
 // open ("17/87+"); a leaf done adds n/n (its tick count); a leaf off, or one
 // done with nothing known, adds nothing. Nothing loading: no count at all.
+// The Terrain and Basemaps · Static groups hold footprint overlays, each
+// fetched in one piece: a leaf counts as one source (footprintLeafProgress),
+// so their count reads "3/7", the sources switched on whose footprints are
+// in over the sources switched on, beside the spinner while one loads.
 
 /** One switched-on leaf of a tree, as the spinners know it. */
 export interface LeafProgress {
@@ -31,3 +35,10 @@ export function aggregateProgress(leaves: Iterable<LeafProgress>): AggregateProg
 
 /** "17/87", "17/87+", or "" when nothing is loading. */
 export const formatAggregateProgress = (p: AggregateProgress | null): string => (p ? `${p.done}/${p.total}${p.open ? "+" : ""}` : "")
+
+/** A footprint overlay leaf (Terrain, Basemaps · Static): one unit, in once
+ *  its footprints are fetched (or failed); off: nothing. */
+export function footprintLeafProgress(on: boolean, loading: boolean): LeafProgress | null {
+  if (!on) return null
+  return loading ? { loading: true, done: 0, total: 1 } : { loading: false, done: 1 }
+}
