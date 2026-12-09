@@ -100,3 +100,4 @@
 - [Amazon lidar access](amazon-lidar-access.md) — Brazil lidar/DTMs are Earthdata-login only; Walker 2023 sites source and limits
 - [Idea: 360 imagery overlay](idea-360-imagery-overlay.md) — Mapillary, Panoramax, later Street View as an overlay; not scheduled
 - [Zoom limits and exclusive click tools](map-zoom-and-click-tools.md) — maxZoom = 1 + max(terrain, drawn basemap) over views, overlays never; click tools exclusive via useTerraDraw arbiter and Terra Draw static mode
+- [Roadmap verdicts 2026-12](roadmap-2026-12.md) — wanted 360 imagery; later blend-modes merge; Allmaps 3D drape still open; MCP host postponed; mound follow-ups dropped
