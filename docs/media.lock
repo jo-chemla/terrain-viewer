@@ -1,8 +1,8 @@
 {
   "release": "docs-media",
-  "asset": "screenshots-adc2c2f73ee0.tar",
-  "sha256": "adc2c2f73ee0051777372874d7b624b47efc0fce4deadde26c99497bc320a92b",
-  "size": 201850880,
-  "files": 225,
-  "pushed": "2026-12-07"
+  "asset": "screenshots-af6cdc1896f7.tar",
+  "sha256": "af6cdc1896f717760c23304baecb9469382889d11d0e8fc3dc318f3aea2155fe",
+  "size": 204738560,
+  "files": 238,
+  "pushed": "2026-12-09"
 }
