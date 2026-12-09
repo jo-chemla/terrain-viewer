@@ -12,6 +12,7 @@ import { TellsFields } from "./tells-options-section"
 import { ColorAlphaSwatch } from "./color-picker"
 import { KNOWN_MOUND_SOURCE_IDS } from "@/lib/known-mounds"
 import { withRasterBasemapOn } from "@/lib/raster-auto-on"
+import { withFlagOn } from "@/lib/parent-auto-on"
 
 // "hidden" is deliberately NOT an option here — visibility is the topmost
 // checkbox below (and the Tells toggle in Visualization Modes), not a style.
@@ -52,6 +53,9 @@ export const DetectorMoundsSection: React.FC<{
   // tellsSourceMaxzoom(it) (lib/tells-protocol.ts), for the resolution hint.
   const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
   const terrainMaxzoom = findTerrainSource(state.sourceA, customTerrainSources)?.maxzoom
+  // The candidates' method, thresholds and style change nothing on the map
+  // while "Show candidates" is off: editing one turns it on.
+  const setCandidates: SetAppState = (u) => setState(withFlagOn(state, u, "tellsMarkersVisible"))
   const dog = state.tellsMethod === "dog"
   const styleOptions = dog ? DOG_STYLE_OPTIONS : TELLS_STYLE_OPTIONS
   // What the map draws (TerrainViewer falls back to Outline the same way).
@@ -60,8 +64,8 @@ export const DetectorMoundsSection: React.FC<{
     const keys = styleOptions.map(({ value }) => value)
     const currentIndex = Math.max(0, keys.indexOf(shownStyle))
     const newIndex = (currentIndex + direction + keys.length) % keys.length
-    setState({ tellsStyle: keys[newIndex] as AppState["tellsStyle"] })
-  }, [styleOptions, shownStyle, setState])
+    setCandidates({ tellsStyle: keys[newIndex] as AppState["tellsStyle"] })
+  }, [styleOptions, shownStyle, setCandidates])
 
   // "Known mounds": the three filtered heritage overlays (lib/known-mounds.ts)
   // added to or removed from view A's vector overlays (every view's, unless
@@ -115,7 +119,7 @@ export const DetectorMoundsSection: React.FC<{
           <SegmentedToggle
             className="flex-1 min-w-0"
             value={dog ? "dog" : "lrm"}
-            onChange={(v) => setState({ tellsMethod: v })}
+            onChange={(v) => setCandidates({ tellsMethod: v })}
             options={[
               { value: "lrm", label: "LRM + vetoes", tooltip: "One difference of two LRM smoothing levels, maxima merged by Tell Size, then blobness, plan curvature and det-Hessian vetoes" },
               { value: "dog", label: "Scale-space DoG", tooltip: "A ladder of Gaussian blurs in meters from a diameter range: extrema in position and scale, so each candidate has its own size and height" },
@@ -132,7 +136,7 @@ export const DetectorMoundsSection: React.FC<{
         <SegmentedToggle
           className="flex-1"
           value={(state.tellsPolarity ?? "mounds") as "mounds" | "pits" | "both"}
-          onChange={(v) => setState({ tellsPolarity: v })}
+          onChange={(v) => setCandidates({ tellsPolarity: v })}
           options={[
             { value: "mounds", label: "Mounds", tooltip: "Local maxima of the relief: tells, tumuli, platform mounds" },
             { value: "pits", label: "Pits", tooltip: "Local minima: quarries, sinkholes, craters, cisterns, robbed-out tombs" },
@@ -155,7 +159,7 @@ export const DetectorMoundsSection: React.FC<{
         <CycleButtonGroup
           value={shownStyle}
           options={styleOptions}
-          onChange={(v) => setState({ tellsStyle: v as AppState["tellsStyle"] })}
+          onChange={(v) => setCandidates({ tellsStyle: v as AppState["tellsStyle"] })}
           onCycle={cycleTellsStyle}
           middle={shownStyle === "outline" ? (
             <div className="flex items-center gap-1">
@@ -163,7 +167,7 @@ export const DetectorMoundsSection: React.FC<{
                 <ColorAlphaSwatch
                   title="Mound outline color — red by default; white or black read better over some ramps."
                   color={state.tellsOutlineColor}
-                  onChange={(hex) => setState({ tellsOutlineColor: hex })}
+                  onChange={(hex) => setCandidates({ tellsOutlineColor: hex })}
                   size="h-7 w-7"
                   className="rounded"
                 />
@@ -172,7 +176,7 @@ export const DetectorMoundsSection: React.FC<{
                 <ColorAlphaSwatch
                   title="Pit outline color — blue by default."
                   color={state.tellsPitColor ?? "#3b82f6"}
-                  onChange={(hex) => setState({ tellsPitColor: hex })}
+                  onChange={(hex) => setCandidates({ tellsPitColor: hex })}
                   size="h-7 w-7"
                   className="rounded"
                 />
@@ -180,7 +184,7 @@ export const DetectorMoundsSection: React.FC<{
             </div>
           ) : undefined}
         />
-        <TellsFields state={state} setState={setState} tileSize={terrainTileSize} terrainMaxzoom={terrainMaxzoom} mapRef={mapRef} />
+        <TellsFields state={state} setState={setCandidates} tileSize={terrainTileSize} terrainMaxzoom={terrainMaxzoom} mapRef={mapRef} />
       </div>
     </Section>
   )

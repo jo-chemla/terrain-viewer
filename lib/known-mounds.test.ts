@@ -7,7 +7,8 @@ import assert from "node:assert/strict"
 import { createRequire } from "node:module"
 import { join } from "node:path"
 import { moundClassFilter, moundOsmFilter, moundNameFilter, KNOWN_MOUND_SOURCE_IDS } from "./known-mounds"
-import { findVectorSource, vectorLayerSpecs, vectorStyleOf, vectorZoomTarget } from "./vector-sources"
+import { findVectorSource, vectorLayerSpecs, vectorStyleOf } from "./vector-sources"
+import { resetDatasetExtents, vectorZoomTarget, WORLD_BBOX } from "./dataset-extent"
 
 const fromRoot = createRequire(join(process.cwd(), "package.json"))
 const { featureFilter } = createRequire(fromRoot.resolve("maplibre-gl/package.json"))("@maplibre/maplibre-gl-style-spec") as {
@@ -60,16 +61,19 @@ test("the Known mounds entries: the heritage tiles with the filter on every laye
   assert.equal(findVectorSource("known-mounds-osm")?.url, findVectorSource("hwai-heritage-osm")?.url)
 })
 
-test("the Known mounds' Zoom to goes to a barrow cemetery, not the base entry's sample (Paris)", () => {
+test("the Known mounds' Zoom to fits the archive's extent; the barrow cemetery only when none is found", async () => {
   // Normanton Down, the detector's evaluation area (scripts/eval-mound-detector.mjs).
   const [w, s, e, n] = [-1.86, 51.155, -1.80, 51.185]
   for (const id of KNOWN_MOUND_SOURCE_IDS) {
-    const t = vectorZoomTarget(findVectorSource(id)!)
-    assert.ok(t && "center" in t, `${id}: a place to zoom to`)
+    const entry = findVectorSource(id)!
+    resetDatasetExtents()
+    // A worldwide export: its header says the world, and Zoom to fits it.
+    if (entry.type === "pmtiles") assert.deepEqual(await vectorZoomTarget(entry, { pmtiles: async () => [-180, -90, 180, 90] }), { bounds: WORLD_BBOX }, id)
+    resetDatasetExtents()
+    const t = await vectorZoomTarget(entry, { pmtiles: async () => null, fetcher: (async () => new Response("{}")) as typeof fetch })
+    assert.ok("center" in t, `${id}: the sample when no extent is found`)
     const [lng, lat] = t.center
     assert.ok(lng >= w && lng <= e && lat >= s && lat <= n, `${id}: ${lng}, ${lat} inside Normanton Down`)
     assert.ok(t.zoom >= 13, `${id}: close enough to see single barrows`)
   }
-  // The base entries keep their own samples.
-  assert.deepEqual(vectorZoomTarget(findVectorSource("hwai-heritage-inventories")!), { center: [2.35, 48.86], zoom: 13 })
 })

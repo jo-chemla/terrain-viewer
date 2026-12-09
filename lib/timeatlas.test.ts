@@ -12,7 +12,7 @@ import { nationalLayerBasemapId, nationalLayerTiles } from "./national-dated"
 import { findDatedImagery } from "./dated-imagery"
 import { LIBRARY_GROUPS } from "./library-groups"
 import { rasterTileSize } from "./source-builder"
-import { VECTOR_LIBRARY, findVectorSource, vectorLayerSpecs, vectorLegend, vectorSourceSpec, vectorStyleOf, vectorZoomTarget, vectorSearchText } from "./vector-sources"
+import { VECTOR_LIBRARY, findVectorSource, vectorLayerSpecs, vectorLegend, vectorSourceSpec, vectorStyleOf, vectorSearchText } from "./vector-sources"
 import { featureCard } from "./vector-popup"
 import { searchLibrary } from "./library-search"
 import { yearInText } from "./coverage-results"
@@ -72,7 +72,7 @@ test("the seven vector overlays: valid layers, one group, a card that links only
     const layers = vectorLayerSpecs(s, style, "p")
     assert.ok(layers.length, s.id)
     assert.deepEqual(validateStyleMin({ version: 8, sources: { s: vectorSourceSpec(s, s.url) }, layers: layers.map((l) => ({ ...l, source: "s" })) }).map((e) => e.message), [], s.id)
-    assert.ok(vectorZoomTarget(s), `${s.id}: zoom to`)
+    assert.ok(s.bounds || s.sample, `${s.id}: zoom to`)
     assert.match(s.attribution ?? "", /TimeAtlas/, s.id)
   }
   const types = (id: string) => vectorLayerSpecs(findVectorSource(id)!, vectorStyleOf(findVectorSource(id)!), "p").map((l) => l.type)

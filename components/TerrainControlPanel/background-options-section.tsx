@@ -22,6 +22,10 @@ export const BackgroundOptionsSection: React.FC<{
 
   return (
     <Section title="Background" isOpen={isOpen} onOpenChange={onOpenChange} withSeparator={false} pulseKey="showBackground">
+      {/* Sky, horizon and fog are drawn above a tilted 3D horizon only. */}
+      {state.viewMode === "2d" && (
+        <p className="text-xs text-muted-foreground break-words">Sky, horizon and fog show in 3D view only, with the map tilted.</p>
+      )}
       <div className="flex items-center justify-between py-0.5">
         <Checkbox
           id="match-theme"

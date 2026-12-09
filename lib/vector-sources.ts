@@ -437,17 +437,9 @@ export function vectorLegend(entry: VectorSourceEntry, style: VectorOverlayStyle
   return []
 }
 
-// ── Zoom to, search ─────────────────────────────────────────────────────────
+// ── Search ─────────────────────────────────────────────────────────
 
-/** Where "Zoom to" takes the view: the bounds of the entry (or of one of
- *  its companions) when smaller than the world, else the place the entry
- *  names as a sample, else nothing (a worldwide source: no button). */
-export function vectorZoomTarget(entry: VectorSourceEntry): { bounds: [number, number, number, number] } | { center: [number, number]; zoom: number } | null {
-  const b = entry.bounds
-  if (b && b.length === 4 && b.every(Number.isFinite) && (b[2] - b[0] < 300 || b[3] - b[1] < 140)) return { bounds: b }
-  if (entry.sample && Number.isFinite(entry.sample.lng) && Number.isFinite(entry.sample.lat)) return { center: [entry.sample.lng, entry.sample.lat], zoom: entry.sample.zoom }
-  return null
-}
+// Zoom to: lib/dataset-extent.ts (the dataset's whole extent).
 
 /** What the Library's search reads of a vector source. */
 export const vectorSearchText = (s: VectorSourceEntry) => {

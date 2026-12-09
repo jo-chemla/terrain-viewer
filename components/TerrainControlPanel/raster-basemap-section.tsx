@@ -25,7 +25,7 @@ import { BuiltinSourceInfoButton } from "./builtin-source-info"
 import { useBingCaptureDate } from "@/lib/bing"
 import { resolveEsriLiveCaptureDate, useEsriLiveCaptureDate } from "@/lib/wayback"
 import { Button } from "@/components/ui/button"
-import { activeViews, viewFieldName, VIEW_IDS, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
+import { activeViews, basemapFieldFor, viewFieldName, VIEW_IDS, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
 import { Tip } from "@/components/ui/tooltip"
 
 // Kept as the full static list (including key-gated providers) so callers like
@@ -255,18 +255,19 @@ export const RasterBasemapSection: React.FC<{
                   const gridLayout: GridLayoutId = state.splitStyle === "overlay" ? "2x1" : (state.gridLayout ?? "2x1")
                   const setAllViewsToThisSource = () => {
                     const patch: Record<string, string> = {}
-                    for (const side of activeViews(gridLayout)) patch[viewFieldName(side, "basemapSource", true)] = value
+                    for (const side of activeViews(gridLayout)) patch[basemapFieldFor(state, side)] = value
                     setState(patch)
                   }
                   return (
                     <div key={value} className="flex items-center gap-2 min-w-0 min-h-8">
                       <SourceGridToggle
                         gridLayout={gridLayout}
-                        // isSplit always means per-view basemap fields, even if
-                        // basemapPerView's own persisted value happens to be
-                        // false — see perViewEffective's header comment above.
-                        isActive={(side: ViewId) => stateField(state, viewFieldName(side, "basemapSource", true)) === value}
-                        onSelect={(side: ViewId) => setState({ [viewFieldName(side, "basemapSource", true)]: value })}
+                        // The field each view reads: view A's is the plain
+                        // basemapSource while basemapPerView is off, even in a
+                        // split (it used to write basemapSourceA, which A
+                        // does not read then: picking A's basemap did nothing).
+                        isActive={(side: ViewId) => stateField(state, basemapFieldFor(state, side)) === value}
+                        onSelect={(side: ViewId) => setState({ [basemapFieldFor(state, side)]: value })}
                       />
                       <Tooltip>
                         <TooltipTrigger
@@ -301,7 +302,7 @@ export const RasterBasemapSection: React.FC<{
                     info button (h-8, the built-ins with a record: not
                     Historical, OSM or None), and as the user's own source
                     rows below. */}
-                <RadioGroup value={state.basemapSourceA} onValueChange={(value) => setState({ basemapSourceA: value })} className="gap-2">
+                <RadioGroup value={stateField<string>(state, basemapFieldFor(state, "A"))} onValueChange={(value) => setState({ [basemapFieldFor(state, "A")]: value })} className="gap-2">
                   {visibleBuiltinOptions.map(({ value, label }) => (
                     <div key={value} className="flex items-center gap-2 min-w-0 min-h-8">
                       <RadioGroupItem value={value} id={`basemap-source-${value}`} className="cursor-pointer shrink-0" />

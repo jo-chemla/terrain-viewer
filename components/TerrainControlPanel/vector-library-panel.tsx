@@ -5,8 +5,8 @@
 // lists the source under Vector overlays in the sidebar, where it is switched
 // on per view. Adding one row also switches it on in the current view (the
 // selected view of a split with per-view basemaps, else view A, which every
-// view follows); removing switches it off everywhere. A row with a place to
-// go offers Zoom to.
+// view follows); removing switches it off everywhere.
+// Zoom to on every row fits the dataset's whole extent.
 //
 // Unlike the two tile libraries, this list belongs to no sidebar section: it
 // reads and writes atoms only, so the host renders it directly.
@@ -23,42 +23,30 @@ import { activeViewAtom, libraryQueryAtom, vectorLibraryIdsAtom } from "@/lib/se
 import { VIEW_IDS, type ViewId } from "@/lib/grid-layouts"
 import { searchLibrary } from "@/lib/library-search"
 import type { VectorSourceEntry } from "@/lib/source-schema"
-import { VECTOR_LIBRARY, vectorLibraryGroups, vectorSearchText, vectorZoomTarget } from "@/lib/vector-sources"
+import { VECTOR_LIBRARY, appFileUrl, resolveVectorUrl, vectorLibraryGroups, vectorSearchText } from "@/lib/vector-sources"
 import { CopyModalLinkButton } from "./controls-components"
 import { CrossLibraryHint, LibraryTabBar, libraryMatchCount } from "./sample-sources-modal"
 import { Tip } from "@/components/ui/tooltip"
 import { withRasterBasemapOn } from "@/lib/raster-auto-on"
-import { geometriesBounds, overlayLayerIds } from "@/lib/vector-zoom"
+import { vectorZoomTarget } from "@/lib/dataset-extent"
 
 /** What a row says its tiles are. */
 const TRANSPORT: Record<VectorSourceEntry["type"], string> = { pmtiles: "pmtiles", mvt: "mvt", tilejson: "tilejson", style: "style", geojson: "geojson", cityjson: "cityjson" }
 
-/** Moves a map to a source: its bounds; else, for a worldwide tiled source
- *  with no useful extent, the features of it the map has drawn in the view
- *  (lib/vector-zoom.ts); else the place it names as a sample. */
-export function zoomToVectorSource(map: MapRef | null | undefined, entry: VectorSourceEntry): boolean {
-  const target = vectorZoomTarget(entry)
+/** Zoom to: fits the dataset's whole extent (its bounds, the GeoJSON's
+ *  box, the TileJSON's or PMTiles header's bounds, the style's sources';
+ *  the world for a worldwide one), lib/dataset-extent.ts. */
+export async function zoomToVectorSource(map: MapRef | null | undefined, entry: VectorSourceEntry): Promise<void> {
+  const resolved = await resolveVectorUrl(entry)
+  const target = await vectorZoomTarget(entry, { url: resolved ? appFileUrl(resolved, import.meta.env.BASE_URL) : null })
   const m = map?.getMap()
-  if (!m) return false
-  if (target && "bounds" in target) {
-    m.fitBounds([[target.bounds[0], target.bounds[1]], [target.bounds[2], target.bounds[3]]], { padding: 40, duration: 800 })
-    return true
-  }
-  // The overlay's drawn features, when it is on in this view and has drawn some.
-  try {
-    const layers = overlayLayerIds(m.getStyle()?.layers ?? [], entry.id, entry.type === "style")
-    const drawn = layers.length ? m.queryRenderedFeatures({ layers }) : []
-    const box = geometriesBounds(drawn.map((f) => f.geometry))
-    if (box) {
-      // One point (or a tight cluster) is not zoomed into to street level.
-      m.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 60, duration: 800, maxZoom: Math.max(16, m.getZoom()) })
-      return true
-    }
-  } catch { /* style mid-reload: the sample below */ }
-  if (!target) return false
-  m.flyTo({ center: target.center, zoom: Math.max(target.zoom, entry.minzoom ?? 0), duration: 1200 })
-  return true
+  if (!m) return
+  if ("bounds" in target) m.fitBounds([[target.bounds[0], target.bounds[1]], [target.bounds[2], target.bounds[3]]], { padding: 40, duration: 800 })
+  else m.flyTo({ center: target.center, zoom: target.zoom, duration: 1200 })
 }
+
+/** One tooltip for every Zoom to of a vector overlay. */
+export const VECTOR_ZOOM_TIP = "Zoom to the whole dataset's extent"
 
 /** The URL field of a view's vector overlays. */
 export const vectorOverlayField = (side: ViewId) => (side === "A" ? "vectorOverlayIds" : `vectorOverlayIds${side}`)
@@ -149,7 +137,6 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
                 <div className="pl-2 divide-y divide-border/50 min-w-0">
                   {g.rows.map((s) => {
                     const on = present.has(s.id)
-                    const canZoom = !!vectorZoomTarget(s)
                     return (
                       <div key={s.id} className="py-1 min-w-0" data-vector-library-row={s.id}>
                         <div className="flex items-center gap-2 min-w-0">
@@ -161,12 +148,10 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
                               <ExternalLink className="h-3.5 w-3.5" />
                             </a></Tip>
                           )}
-                          {canZoom && (
-                            <Tip content={s.bounds ? "Zoom to this source's extent" : "Frame the features drawn in the view, or a place that shows this source when none are"}><Button variant="outline" size="icon-sm" className="cursor-pointer shrink-0" aria-label={`Zoom to ${s.name}`}
-                              onClick={() => zoomToVectorSource(mapRef.current, s)}>
-                              <Maximize2 className="h-4 w-4" />
-                            </Button></Tip>
-                          )}
+                          <Tip content={VECTOR_ZOOM_TIP}><Button variant="outline" size="icon-sm" className="cursor-pointer shrink-0" aria-label={`Zoom to ${s.name}`}
+                            onClick={() => { void zoomToVectorSource(mapRef.current, s) }}>
+                            <Maximize2 className="h-4 w-4" />
+                          </Button></Tip>
                           <Tip content={on ? "Remove from your Vector overlays list, and from the views showing it" : "Add to your Vector overlays list and switch it on"}><Button variant={on ? "outline" : "secondary"} size="icon-sm" className="cursor-pointer shrink-0"
                             aria-label={on ? `Remove ${s.name}` : `Add ${s.name}`}
                             onClick={() => (on ? remove([s]) : add([s], true))}>

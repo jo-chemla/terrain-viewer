@@ -1210,16 +1210,28 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
         setLayers(layers.map((l) => (l.id === layerId ? { ...l, name } : l)))
     }
 
+    // Restyling or showing a layer while "Show drawings" is off would
+    // change nothing on the map: it turns "Show drawings" on.
+    const [drawingsVisible, setDrawingsVisible] = useAtom(drawingsVisibleAtom)
+    const showDrawings = () => {
+        if (drawingsVisible) return
+        setDrawingsVisible(true)
+        drawAdapter?.setVisible(true)
+    }
+
     const setLayerColor = (layerId: string, key: 'strokeColor' | 'fillColor', value: string) => {
         setLayers(layers.map((l) => (l.id === layerId ? { ...l, [key]: value } : l)))
+        showDrawings()
     }
 
     const setLayerStrokeWidth = (layerId: string, strokeWidth: number) => {
         setLayers(layers.map((l) => (l.id === layerId ? { ...l, strokeWidth } : l)))
+        showDrawings()
     }
 
     const setLayerHidden = (layerId: string, hidden: boolean) => {
         setLayers(layers.map((l) => (l.id === layerId ? { ...l, hidden: hidden || undefined } : l)))
+        if (!hidden) showDrawings()
     }
 
     const setDrawingUrls = useSetAtom(drawingUrlsAtom)
@@ -1953,10 +1965,12 @@ function TerraDrawActions({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Re
         drawAdapter?.setVisible(checked)
     }
 
+    // The opacity of hidden drawings shows nothing: dragging it shows them.
     const handleOpacityChange = (value: number) => {
         const newOpacity = value
         setOpacity(newOpacity)
         drawAdapter?.setOpacity(newOpacity)
+        if (!visible) handleVisibilityChange(true)
     }
 
     const exportGeoJSON = () => {

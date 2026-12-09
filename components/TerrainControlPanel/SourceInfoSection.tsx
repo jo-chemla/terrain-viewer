@@ -475,10 +475,21 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const timelineCatalogs: string[] = state.timelineCatalogs ?? []
   // The historical catalogs ticked here: their items' footprints are drawn
   // under the same master switch, so a catalog switched on turns it on.
+  // The items are drawn by "Items' footprints", which goes on too.
   const setTimelineCatalogs = (ids: string[]) => {
     setState?.({ timelineCatalogs: ids })
-    if (!visible && coverageGainsIds(timelineCatalogs, ids)) setVisible(true)
+    if (!coverageGainsIds(timelineCatalogs, ids)) return
+    if (!visible) setVisible(true)
+    if (!footprints) setFootprints(true)
   }
+  // The two layer switches draw under the master switch: turning one on
+  // turns the master on.
+  const switchLayerOn = (setter: (v: boolean) => void) => (on: boolean) => {
+    setter(on)
+    if (on && !visible) setVisible(true)
+  }
+  // The styling controls only show while the master is on: dimmed otherwise.
+  const dimWhenHidden = visible ? "" : "opacity-50"
   const leavesOf = (g: (typeof groups)[number]): (typeof g.leaves) => [...g.leaves, ...groups.filter((c) => c.parent === g.key).flatMap(leavesOf)]
   // Opt-in leaves (the 3DTiled large footprints and by-set leaves) are left
   // off by a group or section tick, unless the group holds nothing else: a
@@ -655,7 +666,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
           <TooltipContent><p>Only items dated within the timeline's current window (STAC searches pass it to the server); the catalogs are asked again when this changes</p></TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={outlineOnly} onCheckedChange={setOutlineOnly} className="cursor-pointer scale-75 origin-left" />Outlines only</label>} />
+          <TooltipTrigger render={<label className={`flex items-center gap-1.5 cursor-pointer ${dimWhenHidden}`}><Switch checked={outlineOnly} onCheckedChange={setOutlineOnly} className="cursor-pointer scale-75 origin-left" />Outlines only</label>} />
           <TooltipContent><p>No fill, borders twice as bold</p></TooltipContent>
         </Tooltip>
         <Tooltip>
@@ -663,20 +674,20 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
           <TooltipContent><p>On: a timeline pick is added to your basemaps as well as set on the view. Off: it only becomes the view's basemap, listed nowhere else</p></TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={footprints} onCheckedChange={setFootprints} className="cursor-pointer scale-75 origin-left" />Items' footprints</label>} />
+          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={footprints} onCheckedChange={switchLayerOn(setFootprints)} className="cursor-pointer scale-75 origin-left" />Items' footprints</label>} />
           <TooltipContent><p>Every item the historical catalogs found for the view, drawn as an outline in its catalog's colour</p></TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={activeExtents} onCheckedChange={setActiveExtents} className="cursor-pointer scale-75 origin-left" />Active sources' extents</label>} />
+          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={activeExtents} onCheckedChange={switchLayerOn(setActiveExtents)} className="cursor-pointer scale-75 origin-left" />Active sources' extents</label>} />
           <TooltipContent><p>The declared extents of the sources on the views (terrain, basemap, overlays), dashed; a source row shows z≥N while the view is below the zoom it serves</p></TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={hideEsriIn3dtiled} onCheckedChange={setHideEsriIn3dtiled} className="cursor-pointer scale-75 origin-left" />Esri meshes not in 3DTiled</label>} />
+          <TooltipTrigger render={<label className={`flex items-center gap-1.5 cursor-pointer ${dimWhenHidden}`}><Switch checked={hideEsriIn3dtiled} onCheckedChange={setHideEsriIn3dtiled} className="cursor-pointer scale-75 origin-left" />Esri meshes not in 3DTiled</label>} />
           <TooltipContent><p>Leave out the Esri Integrated Mesh footprints whose service the 3DTiled aggregates already hold (about 1 220 of 1 730), so the two overlays together draw each mesh once</p></TooltipContent>
         </Tooltip>
       </div>
       <Tip content="Width of every footprint's outline, filled or hollow (doubled under Outlines only). Wide outlines let small footprints show from far away.">
-        <div className="min-w-0">
+        <div className={`min-w-0 ${dimWhenHidden}`}>
           <SliderControl label="Outline width" value={lineWidth} onChange={setLineWidth} min={COVERAGE_LINE_WIDTH_MIN} max={COVERAGE_LINE_WIDTH_MAX} step={0.5} decimals={1} suffix=" px" sliderId="coverage-line-width" />
         </div>
       </Tip>

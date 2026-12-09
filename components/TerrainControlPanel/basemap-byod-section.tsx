@@ -66,7 +66,7 @@ const PaperControl: React.FC<{ maps: { id: string; name: string; key: string }[]
   )
 }
 import { allmapsAnnotationBounds } from "@/lib/allmaps-bounds"
-import { viewFieldName, sourceFieldName, VIEW_IDS, fanOutWhenSingle, GRID_LAYOUTS, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
+import { basemapFieldFor, viewFieldName, sourceFieldName, VIEW_IDS, fanOutWhenSingle, GRID_LAYOUTS, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
 import {
   isBasemapByodOpenAtom, byodBasemapsOpenAtom, byodOverlaysOpenAtom, customBasemapSourcesAtom, customTerrainSourcesAtom,
   useCogProtocolVsTitilerAtom, titilerEndpointAtom,
@@ -155,20 +155,19 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
   // replaced a pair of reactive effects that used to live in TerrainViewer.tsx.
   const selectBasemapA = useCallback((id: string) => {
     const linkedTerrainId = resolveLinkedTerrainId(id, customTerrainSources, customBasemapSources)
-    setState(fanOutWhenSingle(state, linkedTerrainId ? { basemapSourceA: id, sourceA: linkedTerrainId } : { basemapSourceA: id }))
+    const field = basemapFieldFor(state, "A")
+    setState(fanOutWhenSingle(state, linkedTerrainId ? { [field]: id, sourceA: linkedTerrainId } : { [field]: id }))
   }, [customTerrainSources, customBasemapSources, state, setState])
 
-  // Every non-A view (B-F) — this whole branch only ever renders once
-  // isSplit is true, which per viewFieldName's rule always means suffixed
-  // fields regardless of basemapPerView's own persisted value (see
-  // raster-basemap-section.tsx's perViewEffective comment for why).
+  // Every non-A view (B-H) reads its own suffixed field whatever
+  // basemapPerView says; view A goes through selectBasemapA.
   const selectBasemapSide = useCallback((side: ViewId, id: string) => {
     if (side === "A") { selectBasemapA(id); return }
     const linkedTerrainId = resolveLinkedTerrainId(id, customTerrainSources, customBasemapSources)
     setState(linkedTerrainId
-      ? { [viewFieldName(side, "basemapSource", true)]: id, [sourceFieldName(side)]: linkedTerrainId }
-      : { [viewFieldName(side, "basemapSource", true)]: id })
-  }, [customTerrainSources, customBasemapSources, setState, selectBasemapA])
+      ? { [basemapFieldFor(state, side)]: id, [sourceFieldName(side)]: linkedTerrainId }
+      : { [basemapFieldFor(state, side)]: id })
+  }, [customTerrainSources, customBasemapSources, setState, selectBasemapA, state])
 
   // The label click in a split: the basemap on every view, with its linked
   // terrain on every view too (the terrain side's selectTerrainAll twin).
@@ -480,14 +479,14 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
           {basemapRoleSources.length > 0 && (
             <>
             {foldHeading("Raster basemaps", basemapsOpen, () => setBasemapsOpen(!basemapsOpen), basemapRoleSources.length)}
-            {basemapsOpen && (state.basemapPerView ? (
+            {basemapsOpen && (state.basemapPerView || state.splitStyle !== "off" ? (
               state.splitStyle !== "off" ? (
                 <div className="space-y-1.5">
                   {basemapRoleSources.map((source) => (
                     <div key={source.id} className="flex items-center gap-2 min-w-0">
                       <SourceGridToggle
                         gridLayout={state.splitStyle === "overlay" ? "2x1" : state.gridLayout}
-                        isActive={(side: ViewId) => stateField(state, viewFieldName(side, "basemapSource", true)) === source.id}
+                        isActive={(side: ViewId) => stateField(state, basemapFieldFor(state, side)) === source.id}
                         onSelect={(side: ViewId) => selectBasemapSide(side, source.id)}
                       />
                       <CustomSourceDetails
@@ -503,7 +502,7 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
                   ))}
                 </div>
               ) : (
-                <RadioGroup value={state.basemapSourceA} onValueChange={selectBasemapA} className="gap-2">
+                <RadioGroup value={stateField<string>(state, basemapFieldFor(state, "A"))} onValueChange={selectBasemapA} className="gap-2">
                   {basemapRoleSources.map((source) => (
                     <div key={source.id} className="flex items-center gap-2 min-w-0">
                       <RadioGroupItem

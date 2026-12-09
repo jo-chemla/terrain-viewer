@@ -2,13 +2,13 @@ import type { AppState, AppStateUpdater } from "@/lib/app-state"
 import type React from "react"
 import { useState, useMemo, useCallback, useEffect, useRef  } from "react"
 import { useQueryStates } from "nuqs"
-import { useAtom, useSetAtom } from "jotai"
+import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { atomWithStorage } from "jotai/utils"
 import { PanelRightOpen, PanelRightClose, PanelBottomOpen, PanelBottomClose, ChevronsDownUp, ChevronsUpDown, ArrowLeftRight, Layers, BookOpen } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { transparentUiAtom, activeSliderAtom, activeProjectConfigAtom, vizModePinnedAtom, vizActivationAtom, type AppMode, revealSectionAtom, dataLayersModalOpenAtom } from "@/lib/settings-atoms"
+import { transparentUiAtom, activeSliderAtom, activeProjectConfigAtom, vizModePinnedAtom, vizActivationAtom, type AppMode, revealSectionAtom, dataLayersModalOpenAtom, activeViewAtom } from "@/lib/settings-atoms"
 import { useCoverageUseRequest } from "@/lib/use-coverage-use-request"
 import { ProductTour } from "./product-tour"
 import type { MapRef } from "react-map-gl/maplibre"
@@ -56,7 +56,7 @@ import { useBlendToggleShortcut } from "@/lib/use-blend-toggle-shortcut"
 import { useUrlStateHistory } from "@/lib/use-url-state-history"
 import { cn } from "@/lib/utils"
 import { embedSafeStorage } from "@/lib/embed-storage"
-import { rasterBasemapOnPatch, withRasterBasemapOn } from "@/lib/raster-auto-on"
+import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 
 // --- Persisted state ---
 export const isSidebarOpenAtom = atomWithStorage("isSidebarOpen", true, embedSafeStorage<boolean>())
@@ -301,12 +301,13 @@ export function TerrainControlPanel({
   // A basemap picked or an overlay switched on for a view turns the mode on
   // for that view only, with per-view modes (lib/raster-auto-on.ts); a
   // restyle (opacity, per-view basemaps) turns it on when no view shows it.
+  // A restyle (opacities, overlay stack) turns it on for the view selected
+  // through its pill, else everywhere when no view shows it.
+  const activeView = useAtomValue(activeViewAtom)
+  const activeViewRef = useRef(activeView)
+  activeViewRef.current = activeView
   const setBasemapState = useCallback((updates: Record<string, unknown>, options?: { shallow?: boolean }) => {
-    const prev = basemapStateRef.current as Record<string, unknown>
-    let next = withRasterBasemapOn(prev, updates)
-    if (next === updates && !("showRasterBasemap" in updates) && Object.keys(updates).some((k) => k.startsWith("rasterBasemap") || k === "basemapPerView"))
-      next = { ...updates, ...rasterBasemapOnPatch({ ...prev, ...updates }, [], true) }
-    setState(next, options)
+    setState(withRasterBasemapOn(basemapStateRef.current as Record<string, unknown>, updates, activeViewRef.current), options)
   }, [setState])
   const { draw } = useTerraDraw(mapRef, viewMapRefs)
   // drawingUrl (state list) <-> drawingUrlsAtom, both ways: the URL seeds
@@ -617,7 +618,8 @@ export function TerrainControlPanel({
     state.showColorRelief ||
     (!hiddenSections.includes("reliefVisualization") && state.showReliefVisualization) ||
     (!hiddenSections.includes("terrainAnalysis") && state.showTerrainAnalysis) ||
-    state.showLightingEffects
+    state.showLightingEffects ||
+    state.showBackground
 
   // A pinned section (currently just Visualization Modes, via its own pin
   // toggle) is excluded from the "is everything folded" check and left

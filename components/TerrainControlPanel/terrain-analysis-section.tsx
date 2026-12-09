@@ -154,7 +154,7 @@ export const TerrainAnalysisOptionsSection: React.FC<{
             sliderValue={state.shapeIndexOpacity}
             onSliderChange={(value) => setState({ shapeIndexOpacity: value })}
           />
-          {state.showShapeIndex && advanced && <ShapeIndexFields state={state} setState={setState} />}
+          {modeOnVisibleView(state, "showShapeIndex") && advanced && <ShapeIndexFields state={state} setState={setState} />}
         </div>
 
         </FoldableGroup>
@@ -170,7 +170,7 @@ export const TerrainAnalysisOptionsSection: React.FC<{
             sliderValue={state.blobnessOpacity}
             onSliderChange={(value) => setState({ blobnessOpacity: value })}
           />
-          {state.showBlobness && advanced && <BlobnessFields state={state} setState={setState} />}
+          {modeOnVisibleView(state, "showBlobness") && advanced && <BlobnessFields state={state} setState={setState} />}
         </div>
 
         <div className="space-y-2">
@@ -196,7 +196,7 @@ export const TerrainAnalysisOptionsSection: React.FC<{
             sliderValue={state.orientationOpacity}
             onSliderChange={(value) => setState({ orientationOpacity: value })}
           />
-          {state.showOrientation && advanced && <OrientationFields state={state} setState={setState} />}
+          {modeOnVisibleView(state, "showOrientation") && advanced && <OrientationFields state={state} setState={setState} />}
         </div>
         </FoldableGroup>
       </div>
