@@ -11,7 +11,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Section, CheckboxWithSlider, SliderControl, SegmentedToggle, AdvancedModeToggle } from "./controls-components"
 import { LightDirectionControl } from "./light-direction-control"
 import { LIGHT_TILE_DEBOUNCE_MS, useDebouncedState } from "./use-debounced-state"
-import { activeProjectConfigAtom, buildingDefaultHeightAtom, buildingShadowStatsAtom, customVectorSourcesAtom, lightingEffectsAdvancedAtom, shadowLiveUnsupportedAtom } from "@/lib/settings-atoms"
+import { activeProjectConfigAtom, buildingDefaultHeightAtom, buildingShadowStatsAtom, customVectorSourcesAtom, lightingEffectsAdvancedAtom, shadowLiveUnsupportedAtom, activeViewAtom } from "@/lib/settings-atoms"
+import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 import { buildingSourceEntry, isBuildingSource, DEFAULT_BUILDING_SOURCE_ID } from "@/lib/building-tiles"
 import { allVectorSources } from "@/lib/vector-sources"
 import { BuildingDefaultHeightSlider } from "./building-default-height"
@@ -92,6 +93,9 @@ export const LightingEffectsOptionsSection: React.FC<{
   // (AdvancedModeToggle in the header): Basic collapses each sub-mode
   // (Phong/Matcap/Shadows) to just its checkbox + opacity row.
   const [advanced, setAdvanced] = useAtom(lightingEffectsAdvancedAtom)
+  // Albedo is the basemap opacity: dragging it turns the basemap on (the
+  // selected view, else every view when none shows it).
+  const activeView = useAtomValue(activeViewAtom)
   useEffect(() => {
     if (linkedToLightPad()) setAdvanced(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -192,7 +196,7 @@ export const LightingEffectsOptionsSection: React.FC<{
                   Intensities<ChevronDown className={`h-4 w-4 transition-transform ${isIntensitiesOpen ? "rotate-180" : ""}`} />
                 </CollapsibleTrigger>
                 <CollapsibleContent className="space-y-3 pt-1">
-                  <SliderControl label="Albedo (Raster Basemap Opacity)" value={state.rasterBasemapOpacity} onChange={(v) => setState({ rasterBasemapOpacity: v })} min={0} max={1} step={0.05} decimals={2} sliderId="phong-albedo" />
+                  <SliderControl label="Albedo (Raster Basemap Opacity)" value={state.rasterBasemapOpacity} onChange={(v) => setState(withRasterBasemapOn(state, { rasterBasemapOpacity: v }, activeView))} min={0} max={1} step={0.05} decimals={2} sliderId="phong-albedo" />
                   <SliderControl label="Diffuse Strength" value={phongDiffuseStrength} onChange={setPhongDiffuseStrength} min={0} max={1} step={0.05} decimals={2} sliderId="phong-diffuse" />
                   <SliderControl label="Specular Strength" value={phongSpecularStrength} onChange={setPhongSpecularStrength} min={0} max={1} step={0.05} decimals={2} sliderId="phong-specular" />
                   {/* Fresnel rim: view dependent (the camera's own direction),

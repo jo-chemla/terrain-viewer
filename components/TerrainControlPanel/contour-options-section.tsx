@@ -14,6 +14,9 @@ import { Section, SliderControl, CheckboxWithSlider, GroupHeading } from "./cont
 import { ElevationReferenceToggle } from "./elevation-reference-toggle"
 import { ColorAlphaSwatch } from "./color-picker"
 import { useTheme } from "@/lib/controls-utils"
+import { useAtomValue } from "jotai"
+import { customTerrainSourcesAtom } from "@/lib/settings-atoms"
+import { findTerrainSource } from "@/lib/terrain-catalog"
 
 const WEIGHT_TOGGLE_ITEM_CLASS = "cursor-pointer px-2 text-xs text-muted-foreground font-normal data-pressed:bg-white data-pressed:font-bold data-pressed:text-foreground"
 
@@ -46,6 +49,10 @@ export const ContourOptionsSection: React.FC<{
   // lines → translucent black/white by theme, grid → themeAntiColor): light →
   // black, dark → white.
   const { theme } = useTheme()
+  // A local COG terrain has no LRM contour path (ContoursLayer traces its
+  // absolute elevation whatever the reference says).
+  const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
+  const lrmUnavailable = findTerrainSource(state.sourceA, customTerrainSources)?.type === "cog-local"
   const autoHex = theme === "dark" ? "#ffffff" : "#000000"
 
   if (!state.showContoursAndGraticules) return null
@@ -173,6 +180,7 @@ export const ContourOptionsSection: React.FC<{
               <ElevationReferenceToggle
                 value={state.contourReferenceMode}
                 onChange={(v) => setState({ contourReferenceMode: v })}
+                lrmUnavailable={lrmUnavailable ? "LRM contours are not available for a local COG terrain: the lines trace absolute elevation." : undefined}
               />
               <SliderControl
                 label={minorOff ? "Minor: Off" : `Minor: ${snappedMinor}m`}

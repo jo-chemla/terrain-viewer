@@ -25,14 +25,14 @@ import { byodVectorOverlaysOpenAtom, customVectorSourcesAtom, vectorLibraryIdsAt
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { SourceCite, hasCitation } from "./source-cite"
 import { TileUrlRows } from "./source-metadata"
-import { allVectorSources, drawsLines, drawsPoints, hasCategories, LINE_WIDTH_MAX, LINE_WIDTH_MIN, POINT_RADIUS_MAX, POINT_RADIUS_MIN, ROOF_CLASSES, roofClass, vectorLayerSpecs, type RoofClass, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, vectorZoomTarget, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
+import { allVectorSources, drawsLines, drawsPoints, hasCategories, LINE_WIDTH_MAX, LINE_WIDTH_MIN, POINT_RADIUS_MAX, POINT_RADIUS_MIN, ROOF_CLASSES, roofClass, vectorLayerSpecs, type RoofClass, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
 import { detectVectorSource, heightFieldsOf, type DetectedVectorSource } from "@/lib/vector-source-detect"
 import { GroupHeading, SourceGridToggle, TooltipButton } from "./controls-components"
 import { ColorAlphaSwatch } from "./color-picker"
 import { BuildingDefaultHeightSlider } from "./building-default-height"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Slider } from "@/components/ui/slider"
-import { vectorOverlayField as fieldOf, zoomToVectorSource } from "./vector-library-panel"
+import { vectorOverlayField as fieldOf, zoomToVectorSource, VECTOR_ZOOM_TIP } from "./vector-library-panel"
 import { overlayDrawsRoofs } from "@/lib/vector-roofs-3d"
 import { Tip } from "@/components/ui/tooltip"
 
@@ -129,9 +129,9 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
                 <span className="flex-1 min-w-0 truncate text-sm cursor-pointer" title={source.name} onClick={() => (perView ? undefined : toggle("A", source.id))}>
                   {source.shortName ?? source.name}
                 </span>
-                {mapRef && vectorZoomTarget(source) && (
-                  <Tip content={source.bounds ? "Zoom to this source's extent" : "Frame the features drawn in the view, or a place that shows this source when none are"}><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={`Zoom to ${source.shortName ?? source.name}`}
-                    onClick={() => zoomToVectorSource(mapRef.current, source)}>
+                {mapRef && (
+                  <Tip content={VECTOR_ZOOM_TIP}><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={`Zoom to ${source.shortName ?? source.name}`}
+                    onClick={() => { void zoomToVectorSource(mapRef.current, source) }}>
                     <Maximize2 className="h-3.5 w-3.5" />
                   </Button></Tip>
                 )}

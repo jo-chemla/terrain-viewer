@@ -8,7 +8,7 @@ import { sourceKind } from "./source-schema"
 import {
   VECTOR_LIBRARY, findVectorSource, needsResolving, resolveVectorUrl, resetVectorResolvers, vectorLayerSpecs, vectorSourceSpec,
   vectorStyleOf, vectorLegend, darken, VECTOR_FOOTPRINT_MINZOOM, vectorParts, categoryExpression, hasCategories,
-  appFileUrl, isAppFile, splitAlpha, withAlpha, vectorZoomTarget, vectorLibraryGroups, vectorSearchText, VECTOR_LIBRARY_GROUPS,
+  appFileUrl, isAppFile, splitAlpha, withAlpha, vectorLibraryGroups, vectorSearchText, VECTOR_LIBRARY_GROUPS,
   drawsPoints, expandCompactGeoJSON, pointRadiusExpression, POINT_RADIUS_MAX, POINT_RADIUS_MIN,
 } from "./vector-sources"
 import { mergeNewDefaults } from "./default-list"
@@ -245,7 +245,7 @@ test("styles from gpx.studio, Carte Facile and swisstopo: found by name, credite
   const swiss = findVectorSource("swisstopo-lightbasemap-labels")!
   assert.deepEqual(swiss.styleLayerTypes, ["symbol"])
   assert.match(swiss.url, /^https:\/\/vectortiles\.geo\.admin\.ch\//)
-  assert.deepEqual(vectorZoomTarget(swiss), { bounds: [5.9, 45.8, 10.55, 47.85] })
+  assert.deepEqual(swiss.bounds, [5.9, 45.8, 10.55, 47.85])
   assert.match(swiss.attribution!, /swisstopo/)
 })
 
@@ -297,15 +297,7 @@ test("an entry's filter joins every layer; outlines only draws a line in the fil
   assert.equal((vectorLayerSpecs(overture, vectorStyleOf(overture), "p")[0].filter as unknown[])[0], "match")
 })
 
-test("Zoom to: the bounds of a regional source, the sample place of a worldwide one, nothing without either", () => {
-  assert.deepEqual(vectorZoomTarget(findVectorSource("ign-ocsge-couverture")!), { bounds: [-5.150528, 41.324748, 9.5711517, 51.0992102] })
-  assert.deepEqual(vectorZoomTarget(overture), { center: [-73.985, 40.755], zoom: 15 })
-  assert.equal(vectorZoomTarget(findVectorSource("unesco-world-heritage")!), null)
-  assert.equal(vectorZoomTarget(liberty), null)
-  // The whole world as bounds is no place to zoom to.
-  assert.equal(vectorZoomTarget({ ...vida, sample: undefined, bounds: [-180, -85, 180, 85] }), null)
-  assert.deepEqual(vectorZoomTarget({ ...vida, sample: undefined, bounds: [2, 44, 6, 47] }), { bounds: [2, 44, 6, 47] })
-  // A sample is at or past the zoom its layers draw from.
+test("a sample place is at or past the zoom its layers draw from (Zoom to's last resort)", () => {
   for (const s of VECTOR_LIBRARY) if (s.sample) assert.ok(s.sample.zoom >= (s.minzoom ?? 0), `${s.id}: sample zoom`)
 })
 

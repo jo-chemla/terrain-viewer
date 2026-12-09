@@ -262,6 +262,13 @@ export function viewFieldName(side: ViewId, base: PerViewBase, basemapPerView: b
   return `${base}${side}`
 }
 
+/** The basemap field view `side` reads (TerrainViewer's perViewResolved):
+ *  view A's is basemapSourceA with per-view basemaps and basemapSource
+ *  without, also in a split; every picker writes through this. */
+export function basemapFieldFor(state: { basemapPerView?: unknown }, side: ViewId): string {
+  return viewFieldName(side, "basemapSource", !!state.basemapPerView)
+}
+
 const PER_VIEW_BASES: PerViewBase[] = ["basemapSource", "date", "historicalActiveSource", "timelineSources"]
 
 /** URL-state updates that move what view `from[i]` shows into view `to[i]`

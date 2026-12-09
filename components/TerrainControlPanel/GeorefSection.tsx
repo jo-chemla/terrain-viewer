@@ -37,6 +37,7 @@ import { GEOREF_TYPES, fitGeoref, fitBounds, gcpsFromParam, gcpsToParam, minPoin
 import { track } from "@/lib/analytics"
 import { Tip } from "@/components/ui/tooltip"
 import { withRasterBasemapOn } from "@/lib/raster-auto-on"
+import { withFlagOn } from "@/lib/parent-auto-on"
 
 const MARKER_COLOR = "#f59e0b"
 const WKT_4326 = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]'
@@ -428,7 +429,7 @@ export const GeorefSection: React.FC<{
                 <Label htmlFor="georef-visible" className="text-sm font-medium">Show on map</Label>
                 <div className="ml-auto flex items-center gap-2">
                   <Label className="text-sm">Opacity</Label>
-                  <MobileSlider className="w-24" min={0} max={1} step={0.05} value={state.georefOpacity} onValueChange={(v: number | readonly number[]) => setState({ georefOpacity: Array.isArray(v) ? v[0] : v })} />
+                  <MobileSlider className="w-24" min={0} max={1} step={0.05} value={state.georefOpacity} onValueChange={(v: number | readonly number[]) => setState(withFlagOn(state, { georefOpacity: Array.isArray(v) ? v[0] : v }, "showGeoref"))} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
