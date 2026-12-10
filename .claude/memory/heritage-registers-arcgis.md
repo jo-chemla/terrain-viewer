@@ -1,10 +1,29 @@
 ---
 name: heritage-registers-arcgis
-description: National heritage registers read live from ArcGIS FeatureServers (format "arcgis", paged at 2,000), which inventories endpoints were rejected, the inventories default-list fix and the GPU mojibake
+description: ArcGIS heritage registers added 2026-12-09 and discarded by the user 2026-12-10 (heritage kept to HW.ai OSM, Wikidata, inventories); endpoints kept in lib/fixtures; format "arcgis" reader kept; rejected inventories; GPU mojibake
 type: project
 ---
 
-# Heritage registers (2026-12-09)
+# Heritage registers (2026-12-09, discarded 2026-12-10)
+
+**2026-12-10: the user discarded them.** Heritage in the Library is only
+`hwai-heritage-osm`, `hwai-heritage-wikidata`, `hwai-heritage-inventories`
+(plus the Known mounds filters built on them). Removed with the eight ArcGIS
+registers: `hwai-heritage-osm-condition`, `unesco-world-heritage`,
+`unesco-world-heritage-components`, `amazon-sites-walker2023`. Their full
+entries (urls, bounds, categories, popups) are in
+`lib/fixtures/retired-heritage-sources.json`, used by the tests
+(`retiredHeritageSource(id)`) and the QGIS panel checks; re-adding one is
+moving its line back into `lib/custom-sources.json`. Their files stay on the
+dataset release and the build scripts stay. `lib/arcgis-features.ts` kept
+(43 lines, tested, no user). Do not re-add a heritage overlay unasked.
+
+Endpoints (FeatureServer `query?...&f=geojson`, CORS open, no key):
+- NHLE `services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/{6 scheduled monuments, 7 parks and gardens, 8 battlefields, 9 protected wrecks}` (OGL v3)
+- Heritage at Risk 2026: same org, `Historic%20England%20Heritage%20at%20Risk%20Register%202026%20points/FeatureServer/0`
+- Ireland NMS (CC BY 4.0): `services-eu1.arcgis.com/HyjXgkV6KGMSF3jt/arcgis/rest/services/{National_Monuments_Service_Holy_Wells, National_Monuments_Service_Stone_Circles, National_Monuments_Services_Prehistoric_Rock_Art}/FeatureServer/0`
+
+## As built on 2026-12-09
 
 - `hwai-heritage-inventories` loaded fine (layer `sources`, 9.3 M points;
   companion `shapes`); it "did not show" because it was not in
