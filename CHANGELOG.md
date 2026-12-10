@@ -1,3 +1,27 @@
+# Changelog — Timeline Item Outlines, Coverage Under the Cursor
+
+<!-- released: 2026-12-10T12:00 -->
+
+#### TL;DR
+
+- **[Timeline item outlines](/docs/features/coverage-overlays)**: catalog items in the timeline window are outlined on the map, the hovered one bolder.
+- **[Coverage under the cursor](/docs/features/coverage-overlays)**: pick several sources at once in a searchable list.
+
+#### Details
+
+##### QGIS Plugins
+
+- **Terrain Viewer 0.12.24**: heritage overlays cut to HW.ai OSM, Wikidata and inventories.
+
+##### App, docs
+
+- Catalog items used as overlays show their timeline pill whatever the view's basemap.
+- Sources Coverage: group headers count items ("17/87" while loading); the on/off switch sits in the title.
+- Heritage overlays cut to HW.ai OSM, Wikidata and the national and regional inventories (England and Ireland registers, UNESCO, Walker 2023 and the condition layer removed).
+- Landmarks controls shown while it is off, and changing one turns it on; Default Basemaps loses its inner title.
+- Drawing-link files download in parallel at page load; COG elevation profiles read all points at once.
+- Docs: the craters link names its layer; Eyes on Heritage opens over Bing.
+
 # Changelog — Heritage Registers, Georeferencer Links, Group Totals
 
 <!-- released: 2026-12-09T18:00 -->
