@@ -28,13 +28,13 @@ import { ownTileUrl } from "@/lib/source-tile-urls"
 import { pushToast } from "@/components/ui/toast"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { coverageOverlaysAtom, coverageLoadingAtom, coverageGroups, coverageGainsIds, tickCoverageOverlaysAtom, type EliLike } from "@/lib/coverage-overlays"
-import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEntries, catalogLeafProgress, AggregateProgressBadge } from "./historical-catalog-tree"
-import { footprintLeafProgress } from "@/lib/catalog-progress"
+import { coverageOverlaysAtom, coverageLoadingAtom, coverageCountsAtom, coverageGroups, coverageGainsIds, tickCoverageOverlaysAtom, type EliLike } from "@/lib/coverage-overlays"
+import { HistoricalCatalogTree, catalogTreeKeys, catalogSearchText, useCatalogEntries, catalogLeafProgress, ItemCountBadge } from "./historical-catalog-tree"
+import { footprintLeafItems } from "@/lib/catalog-progress"
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
-import { coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom } from "@/lib/settings-atoms"
+import { coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom, timelineItemOutlinesOnAtom } from "@/lib/settings-atoms"
 import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -379,6 +379,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const [lineWidth, setLineWidth] = useAtom(coverageLineWidthAtom)
   const [hideEsriIn3dtiled, setHideEsriIn3dtiled] = useAtom(coverageHideEsriIn3dtiledAtom)
   const [footprints, setFootprints] = useAtom(timelineFootprintsAtom)
+  const [itemOutlines, setItemOutlines] = useAtom(timelineItemOutlinesOnAtom)
   const [follow, setFollow] = useAtom(timelineFollowViewportAtom)
   const [windowFilter, setWindowFilter] = useAtom(timelineWindowFilterAtom)
   const [folds, setFolds] = useAtom(coverageFoldsAtom)
@@ -495,12 +496,14 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   // Spinners: a leaf fetching its footprints, every group above it, and the
   // section; the historical section while any of its catalogs is at work.
   const coverageLoading = useAtomValue(coverageLoadingAtom)
+  const coverageCounts = useAtomValue(coverageCountsAtom)
   const catalogStatus = useAtomValue(catalogStatusAtom)
   const catalogLoading = catalogStatus.loading
   const leafLoading = (id: string) => set.has(id) && !!coverageLoading[id]
   const groupLoading = (g: (typeof groups)[number]) => leavesOf(g).some((l) => leafLoading(l.id))
-  // The "3/7" beside a Terrain or Static spinner: sources in over sources on.
-  const footprintProgress = (leaves: CoverageLeafT[]) => leaves.map((l) => footprintLeafProgress(set.has(l.id), leafLoading(l.id)))
+  // The item count on the right of a Terrain or Static header: the
+  // footprints of the leaves on below it ("42/42+" while one still loads).
+  const footprintItems = (leaves: CoverageLeafT[]) => leaves.map((l) => footprintLeafItems(set.has(l.id), leafLoading(l.id), coverageCounts[l.id]))
   const spinner = <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />
   // Opt-in leaves (the 3DTiled large footprints and by-set leaves) are left
   // off by a group or section tick, unless the group holds nothing else: a
@@ -529,9 +532,8 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
             }} className="cursor-pointer" />
           {!mixed && !children.length && <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: g.color }} />}
           {groupLoading(g) && spinner}
-          {groupLoading(g) && <AggregateProgressBadge sources leaves={footprintProgress(leaves)} />}
           <Label htmlFor={`cov-g-${g.key}`} className="text-[10px] uppercase tracking-wide text-muted-foreground cursor-pointer block truncate flex-1 min-w-0" title={g.note ? `${g.label}: ${g.note}` : g.label}>{g.label}</Label>
-          {leaves.length > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on}/{leaves.length}</span>}
+          <ItemCountBadge leaves={footprintItems(leaves)} />
         </div>
         {isOpen && (
           <>
@@ -621,9 +623,8 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const sectionLoading = (key: string) => key === "Historical"
     ? Object.entries(catalogLoading).some(([id, on]) => on && timelineCatalogs.includes(id)) || historicalCov.some(leafLoading)
     : (key === "Terrain" ? terrainGroups : staticGroups).some(groupLoading)
-  // The historical rows' progress, for the aggregate count of the section
-  // header and of the Catalogs fold above it while any of them loads.
-  const historicalLeafProgress = () => catalogEntries.map((c) => catalogLeafProgress(c, c.coverageOnly ? set.has(c.id) : timelineCatalogs.includes(c.id), catalogStatus, coverageLoading))
+  // The historical rows' items, for the item count of the section header.
+  const historicalLeafProgress = () => catalogEntries.map((c) => catalogLeafProgress(c, c.coverageOnly ? set.has(c.id) : timelineCatalogs.includes(c.id), catalogStatus, coverageLoading, coverageCounts))
   const sectionHeader = (key: string, label: string) => {
     const { on, total, all, toggle } = sectionState(key)
     const checked = all ?? (total > 0 && on === total)
@@ -634,10 +635,8 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
         </button>
         <Checkbox id={`cov-sec-${key}`} checked={checked} indeterminate={!checked && on > 0} disabled={total === 0} onCheckedChange={(v) => toggle(v === true)} className="cursor-pointer" />
         {sectionLoading(key) && spinner}
-        {key === "Historical" && sectionLoading(key) && <AggregateProgressBadge leaves={historicalLeafProgress()} />}
-        {key !== "Historical" && sectionLoading(key) && <AggregateProgressBadge sources leaves={footprintProgress((key === "Terrain" ? terrainGroups : staticGroups).flatMap(leavesOf))} />}
         <Label htmlFor={`cov-sec-${key}`} className="text-[11px] font-semibold uppercase tracking-wide text-foreground/80 cursor-pointer block truncate flex-1 min-w-0" title={label}>{label}</Label>
-        {total > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on}/{total}</span>}
+        <ItemCountBadge leaves={key === "Historical" ? historicalLeafProgress() : footprintItems((key === "Terrain" ? terrainGroups : staticGroups).flatMap(leavesOf))} />
       </div>
     )
   }
@@ -658,7 +657,6 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
         <ChevronDown className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${(key === "catalogs" ? secOpen(key) : isOpenKey(`sec:${key}`, true)) ? "" : "-rotate-90"}`} />
         {label}
         {key === "catalogs" && ["Terrain", "Static", "Historical"].some(sectionLoading) && spinner}
-        {key === "catalogs" && sectionLoading("Historical") && <AggregateProgressBadge leaves={historicalLeafProgress()} />}
       </button>
       {right}
     </div>
@@ -673,10 +671,6 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-muted-foreground tabular-nums">{selected.length ? `${selected.length} shown` : "none"}</span>
           {selected.length > 0 && <button type="button" className="text-[11px] underline text-muted-foreground hover:text-foreground cursor-pointer" onClick={() => setSelected([])}>clear</button>}
-          <Tooltip>
-            <TooltipTrigger render={<Switch id="coverage-visible" checked={visible} onCheckedChange={setVisible} className="cursor-pointer" />} />
-            <TooltipContent><p>Show or hide every coverage footprint at once, the selection kept</p></TooltipContent>
-          </Tooltip>
         </div>
       ))}
       {isOpenKey("sec:controls", true) && <>
@@ -701,6 +695,10 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
         <Tooltip>
           <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={footprints} onCheckedChange={switchLayerOn(setFootprints)} className="cursor-pointer scale-75 origin-left" />Items' footprints</label>} />
           <TooltipContent><p>Every item the historical catalogs found for the view, drawn as an outline in its catalog's colour</p></TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={itemOutlines} onCheckedChange={setItemOutlines} className="cursor-pointer scale-75 origin-left" />Timeline items' outlines</label>} />
+          <TooltipContent><p>The catalog items in the timeline's window outlined on the map, in their catalog's colour; the one under the pointer on the timeline is drawn bolder. Independent of the coverage switch</p></TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={activeExtents} onCheckedChange={switchLayerOn(setActiveExtents)} className="cursor-pointer scale-75 origin-left" />Active sources' extents</label>} />
@@ -984,6 +982,9 @@ export const SourceInfoSection: React.FC<{
 
   const sourceKind = sourceKindOf(state.sourceA)
   const [folds, setFolds] = useAtom(coverageFoldsAtom)
+  // The master switch of every coverage footprint, in the section's title
+  // row (left of its chevron), so it is reachable with the section folded.
+  const [coverageVisible, setCoverageVisible] = useAtom(coverageVisibleAtom)
   const part = (key: string, fallback = true) => folds[`sec:${key}`] ?? fallback
   const setPart = (key: string, open: boolean) => setFolds((prev) => ({ ...prev, [`sec:${key}`]: open }))
   const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
@@ -1066,7 +1067,12 @@ export const SourceInfoSection: React.FC<{
   )
 
   return (
-    <Section title="Sources Coverage" isOpen={isOpen} onOpenChange={onOpenChange} withSeparator={withSeparator}>
+    <Section title="Sources Coverage" isOpen={isOpen} onOpenChange={onOpenChange} withSeparator={withSeparator} headerExtra={
+      <Tooltip>
+        <TooltipTrigger render={<Switch id="coverage-visible" aria-label="Show the coverage footprints" checked={coverageVisible} onCheckedChange={setCoverageVisible} className="cursor-pointer" />} />
+        <TooltipContent><p>Show or hide every coverage footprint at once, the selection kept</p></TooltipContent>
+      </Tooltip>
+    }>
       {/* Two parts: the coverage footprints (terrain and basemaps) with the
           search results, then the provenance of what is on screen, the
           basemap first, then the terrain (meaningless in historical mode,

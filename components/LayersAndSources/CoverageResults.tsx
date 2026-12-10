@@ -4,10 +4,11 @@ import { CalendarDays, Image as ImageIcon, ImageOff, LayoutGrid, List, Maximize2
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger } from "@/components/ui/combobox"
 import { Tip } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { useAtom } from "jotai"
-import { COVERAGE_SORTS, NO_COVERAGE_FILTER, NO_COVERAGE_SESSION, OVERLAP_STEPS, coverageSessionFilterAtom, effectiveCoverageFilter, coverageGroups, filterCoverage, hasPicture, isCoverageFiltered, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
+import { COVERAGE_SORTS, NO_COVERAGE_FILTER, NO_COVERAGE_SESSION, OVERLAP_STEPS, coverageSessionFilterAtom, effectiveCoverageFilter, coverageGroups, filterCoverage, selectedCoverageGroups, hasPicture, isCoverageFiltered, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
 import type { useCoverageResultsLayout } from "./use-coverage-results-layout"
 import { ImagePreviewDialog, ThumbPreview } from "./ThumbPreview"
 
@@ -64,9 +65,11 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
   const openPreview = (h: CoverageHit, opener: HTMLElement) => { if (pictures.includes(h)) { openerRef.current = opener; setPreviewHit(h) } }
   const set = (patch: Partial<CoverageFilter>) => {
     // The words and source to this list, the switches and minimums to the session.
-    const { text, group, ...sessionPatch } = patch
+    const { text, group, groups, ...sessionPatch } = patch
     if (Object.keys(sessionPatch).length) setSession((s) => ({ ...s, ...sessionPatch }))
-    if (text !== undefined || group !== undefined) setLocalFilter((f) => ({ ...f, ...(text !== undefined && { text }), ...(group !== undefined && { group }) }))
+    // A single source written the old way becomes the list of one.
+    const nextGroups = groups ?? (group !== undefined ? selectedCoverageGroups({ groups: [], group }) : undefined)
+    if (text !== undefined || nextGroups !== undefined) setLocalFilter((f) => ({ ...f, ...(text !== undefined && { text }), ...(nextGroups !== undefined && { groups: nextGroups, group: undefined }) }))
     setLimit(PAGE)
   }
   const filtered = isCoverageFiltered(filter)
@@ -75,7 +78,15 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
     return Object.fromEntries(Object.entries(COVERAGE_SORTS).filter(([k]) =>
       (k.startsWith("date") ? counts.dated > 0 : k === "match" || k === "cover" || k === "inView" ? hasStats : true) || k === sort)) as Record<string, string>
   }, [hasStats, counts.dated, sort])
-  const groupItems = useMemo(() => ({ all: `All sources (${hits.length})`, ...Object.fromEntries(groups.map((g) => [g.key, `${g.label} (${g.count})`])) }), [groups, hits.length])
+  // The sources the list is narrowed to (several at once; none: all), as
+  // the combobox's items. A source picked earlier that this list no longer
+  // holds is dropped from the value shown, not from the filter.
+  type GroupItem = { value: string; label: string }
+  const groupItems = useMemo<GroupItem[]>(() => groups.map((g) => ({ value: g.key, label: `${g.label} (${g.count})` })), [groups])
+  const pickedGroups = selectedCoverageGroups(filter)
+  const pickedItems = groupItems.filter((g) => pickedGroups.includes(g.value))
+  const groupsLabel = pickedItems.length === 0 ? `All sources (${hits.length})` : pickedItems.length === 1 ? pickedItems[0].label : `${pickedItems.length} sources`
+  const groupsTitle = pickedItems.length > 1 ? pickedItems.map((g) => g.label).join(", ") : groupsLabel
   const toggle = (key: "dated" | "withPicture" | "usable", Icon: React.ElementType, label: string, tip: string, n: number) => (
     <Tip content={`${tip} (${n} of ${hits.length})`}>
       <button type="button" aria-pressed={filter[key]} disabled={!n && !filter[key]} onClick={() => set({ [key]: !filter[key] })}
@@ -116,12 +127,26 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
         </div>
         {groups.length > 1 && (
           <div className="flex min-w-0 flex-[1_1_9rem]">
-            <Select value={filter.group} onValueChange={(v) => set({ group: String(v) })} items={groupItems}>
-              <SelectTrigger size="sm" aria-label="Source" className="h-7 w-full cursor-pointer text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {Object.entries(groupItems).map(([k, label]) => <SelectItem key={k} value={k} className="text-xs">{label}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            {/* Several sources at once, with a search: a pick keeps the
+                popup open and the typed words (Base UI cancels the clear). */}
+            <Combobox multiple items={groupItems} value={pickedItems}
+              onValueChange={(v) => set({ groups: (v as GroupItem[]).map((g) => g.value) })}
+              onInputValueChange={(_v, details) => { if (details.isItemPress) details.cancel() }}
+              itemToStringLabel={(g) => (g as GroupItem).label} isItemEqualToValue={(a, b) => (a as GroupItem).value === (b as GroupItem).value}>
+              <ComboboxTrigger size="sm" aria-label="Sources" title={groupsTitle} className={cn("h-7 w-full px-2 text-xs", pickedItems.length > 0 && "border-foreground")}>{groupsLabel}</ComboboxTrigger>
+              <ComboboxContent aria-label="Sources">
+                <ComboboxInput placeholder="Search the sources…" aria-label="Search the sources" className="h-7 text-xs" />
+                {pickedItems.length > 0 && (
+                  <button type="button" className="mx-1 mt-1 cursor-pointer rounded-sm px-2 py-1 text-left text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground" onClick={() => set({ groups: [] })}>
+                    All sources ({hits.length})
+                  </button>
+                )}
+                <ComboboxEmpty className="text-xs">No source matches.</ComboboxEmpty>
+                <ComboboxList>
+                  {(g: GroupItem) => <ComboboxItem key={g.value} value={g} className="text-xs">{g.label}</ComboboxItem>}
+                </ComboboxList>
+              </ComboboxContent>
+            </Combobox>
           </div>
         )}
         <div className="flex min-w-0 flex-[1_1_9rem]">

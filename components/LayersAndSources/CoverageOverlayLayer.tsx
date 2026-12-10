@@ -6,7 +6,7 @@ import type { MapLayerMouseEvent, ExpressionSpecification, MapSourceDataEvent } 
 import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection, Geometry, GeoJsonProperties, Position } from "geojson"
 import { useAtomValue, useSetAtom } from "jotai"
-import { coverageOverlaysAtom, coverageLoadingAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
+import { coverageOverlaysAtom, coverageLoadingAtom, coverageCountsAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
 import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, coverageHideEsriIn3dtiledAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import { anyClickToolActive } from "@/lib/map-click-tools"
@@ -237,6 +237,18 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     if (!hideEsriIn3dtiled || !esri) return collections
     return { ...collections, esri3d: { ...esri, features: esri.features.filter((f) => !f.properties?.in3dtiled) } }
   }, [collections, hideEsriIn3dtiled])
+  // The counts the Sources Coverage headers sum (only leaves that are on),
+  // from the primary view only (every view holds the same collections).
+  const setCoverageCounts = useSetAtom(coverageCountsAtom)
+  useEffect(() => {
+    if (!publishInView) return
+    const next: Record<string, number> = {}
+    for (const id of geoIds) if (shownCollections[id]) next[id] = shownCollections[id].features.length
+    setCoverageCounts((prev) => {
+      const keys = Object.keys(next)
+      return keys.length === Object.keys(prev).length && keys.every((k) => prev[k] === next[k]) ? prev : next
+    })
+  }, [publishInView, geoIds, shownCollections, setCoverageCounts])
   const data = useMemo<FeatureCollection>(() => ({
     type: "FeatureCollection",
     features: geoIds.flatMap((id) => shownCollections[id]?.features ?? []),

@@ -3,6 +3,7 @@
 import { BuildingShadowLayer } from "@/components/LayersAndSources/BuildingShadowLayer"
 import { LandmarksLayers } from "@/components/LayersAndSources/LandmarksLayers"
 import { CatalogFootprintsLayer } from "@/components/LayersAndSources/CatalogFootprintsLayer"
+import { TimelineItemOutlinesLayer } from "@/components/LayersAndSources/TimelineItemOutlinesLayer"
 import { solarPosition } from "@/lib/solar-position"
 import { utcOffsetHoursAt, utcInstantForDayOfYear } from "@/lib/timezone"
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -4564,6 +4565,8 @@ export function TerrainViewer() {
               hillshade alone. */}
           <VectorOverlayLayers ids={vectorOverlayIdsForView(side)} />
           <CatalogFootprintsLayer />
+          {/* The catalog items in the timeline's window, outlined (hovered: bolder). */}
+          <TimelineItemOutlinesLayer />
           <ColorReliefLayer
             showColorRelief={state.showColorRelief && !isHistoricalMode && vm("showColorRelief")}
             colorReliefPaint={colorReliefPaint}

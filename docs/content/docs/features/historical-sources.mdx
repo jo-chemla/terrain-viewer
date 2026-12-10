@@ -149,7 +149,7 @@ Elsewhere, for what an old map can become once it is georeferenced: Mormon Negro
 
 Your own STAC catalogs, attached to the tree, and one shipped there: **Planet Eyes on Heritage 2026**, the yearly SkySat, Pelican and PlanetScope series over eight cultural heritage sites released for the Eyes on Heritage hackathon (Abu Dhabi, 2026; 145 scenes, CC BY-NC 4.0; source: [Planet on Source Cooperative](https://source.coop/planet/heritage-hackathon-2026)), also a preset of the STAC search. Each catalog is a STAC API (one `/search` with the view's bbox per move, the timeline window passed as `datetime` when the filter is on) or a static `catalog.json` tree (crawled a few levels down, collections skipped by their extent, items filtered by bbox and date, cached for the session), optionally narrowed to one collection (an API collection id, or one child of a static tree). The same loader serves the HOT catalogs above. Each item covering the view is a tick: its `visual`, `cog` or `image` asset (else the first GeoTIFF that is not a mask), drawn through TiTiler since most are in UTM; `gsd`, a thumbnail and the licence come along when the item has them.
 
-<OpenInApp href="/?appMode=historical&viewMode=2d&lat=30.0415&lng=31.261&zoom=15&showHillshade=false&showRasterBasemap=true&timelineSources=none&timelineCatalogs=cat-planet-heritage">Open Planet Eyes on Heritage 2026 over Historic Cairo</OpenInApp>
+<OpenInApp href="/?appMode=historical&viewMode=2d&lat=30.0415&lng=31.261&zoom=15&showHillshade=false&showRasterBasemap=true&splitStyle=off&basemapSourceA=bing&timelineSources=none&timelineCatalogs=cat-planet-heritage">Open Planet Eyes on Heritage 2026 over Historic Cairo</OpenInApp>
 
 Three ways in:
 
