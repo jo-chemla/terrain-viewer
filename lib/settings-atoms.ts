@@ -158,6 +158,9 @@ export const elevationPickerActiveAtom = atom(false)
 // The timeline's Catalogs picker switches: item footprints drawn on the
 // map, and only items dated within the timeline's window.
 export const timelineFootprintsAtom = atomWithStorage("timelineFootprints", false)
+// The outlines of the catalog items in the timeline's window on the map (the
+// one under the pointer on the timeline bolder): on unless switched off.
+export const timelineItemOutlinesOnAtom = atomWithStorage("timelineItemOutlines", true)
 export const timelineWindowFilterAtom = atomWithStorage("timelineWindowFilter", false)
 // Off: the catalogs are not asked again as the map moves (the ticks stay).
 export const timelineFollowViewportAtom = atomWithStorage("timelineFollowViewport", true)

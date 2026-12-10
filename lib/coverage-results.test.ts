@@ -27,7 +27,15 @@ test("orders: best match, view coverage, footprint in view, dates with undated l
 test("filters: source, dated, with a picture, usable, every word in name, detail or source", () => {
   const f = (o: Partial<typeof NO_COVERAGE_FILTER>) => filterCoverage(hits, { ...NO_COVERAGE_FILTER, ...o }).map((h) => h.label)
   assert.equal(f({}).length, 4)
+  assert.deepEqual(f({ groups: ["allmaps"] }), ["Plan de Paris", "Paris 1900"])
+  // Several sources at once (the combobox).
+  assert.deepEqual(f({ groups: ["allmaps", "qms"] }), ["Plan de Paris", "France 1:50k", "Paris 1900"])
+  // The former single value still filters; "all" and an empty list keep everything.
   assert.deepEqual(f({ group: "allmaps" }), ["Plan de Paris", "Paris 1900"])
+  assert.equal(f({ group: "all" }).length, 4)
+  assert.equal(f({ groups: [] }).length, 4)
+  assert.equal(isCoverageFiltered({ ...NO_COVERAGE_FILTER, groups: ["qms"] }), true)
+  assert.equal(isCoverageFiltered({ ...NO_COVERAGE_FILTER, group: "all" }), false)
   assert.deepEqual(f({ dated: true }), ["Plan de Paris", "Europe", "Paris 1900"])
   assert.deepEqual(f({ withPicture: true }), ["Plan de Paris", "Europe"])
   assert.deepEqual(f({ usable: true }), ["France 1:50k"])
@@ -77,7 +85,7 @@ test("switches: Dated, With picture and Usable stick for the session like the mi
   const session = store.get(coverageSessionFilterAtom)
   const f = effectiveCoverageFilter(NO_COVERAGE_FILTER, session, true)
   assert.equal(f.text, "")
-  assert.equal(f.group, "all")
+  assert.deepEqual(f.groups, [])
   assert.equal(f.dated, true)
   assert.equal(f.usable, true)
   assert.equal(f.withPicture, false)

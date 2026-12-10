@@ -38,6 +38,11 @@ export const coverageOverlaysAtom = atom<string[]>([])
  *  a file), for the spinners of the Sources Coverage and catalog trees;
  *  set by CoverageOverlayLayer. */
 export const coverageLoadingAtom = atom<Record<string, boolean>>({})
+/** Each coverage leaf's footprint count as drawn (the Esri meshes 3DTiled
+ *  holds left out when asked), for the item counts of the Sources Coverage
+ *  headers (lib/catalog-progress.ts); set by CoverageOverlayLayer. A leaf
+ *  drawn from vector tiles (Mapterhorn) has none. */
+export const coverageCountsAtom = atom<Record<string, number>>({})
 
 /** True when `next` holds an id `prev` does not: a write that switches a
  *  footprint on. */

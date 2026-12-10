@@ -96,8 +96,11 @@ export function coverageResultsDefaults(kind: CoverageResultsKind, session: Cove
 
 export interface CoverageFilter {
   text: string
-  /** A group key, or "all". */
-  group: string
+  /** The source groups shown (keys); empty: every source. */
+  groups: string[]
+  /** The single source of the former select: a group key or "all". Still
+   *  read when `groups` is empty, so a filter written the old way loads. */
+  group?: string
   dated: boolean
   withPicture: boolean
   usable: boolean
@@ -109,7 +112,7 @@ export interface CoverageFilter {
   minInView: number
 }
 
-export const NO_COVERAGE_FILTER: CoverageFilter = { text: "", group: "all", dated: false, withPicture: false, usable: false, minCover: 0, minInView: 0 }
+export const NO_COVERAGE_FILTER: CoverageFilter = { text: "", groups: [], dated: false, withPicture: false, usable: false, minCover: 0, minInView: 0 }
 
 /** The fields of the filter that stick for the session
  *  (coverageSessionFilterAtom): the three switches and the two overlap
@@ -138,9 +141,16 @@ export const effectiveCoverageFilter = (local: CoverageFilter, session: Coverage
 /** The steps the two overlap filters offer, as shares (0 is off). */
 export const OVERLAP_STEPS = [0, 0.01, 0.05, 0.1, 0.25, 0.5] as const
 
+/** The source groups a filter keeps: its `groups`, else the former single
+ *  `group` unless "all"; empty means every source. */
+export function selectedCoverageGroups(f: Pick<CoverageFilter, "groups" | "group">): string[] {
+  if (f.groups?.length) return f.groups
+  return f.group && f.group !== "all" ? [f.group] : []
+}
+
 /** Whether a filter narrows the list at all. */
 export const isCoverageFiltered = (f: CoverageFilter): boolean =>
-  !!f.text || f.group !== "all" || f.dated || f.withPicture || f.usable || f.minCover > 0 || f.minInView > 0
+  !!f.text || selectedCoverageGroups(f).length > 0 || f.dated || f.withPicture || f.usable || f.minCover > 0 || f.minInView > 0
 
 /** A year written in a label ("Plan de Paris 1739", "[1820?]"), not after
  *  this year: a hit's date when its source gives none. */
@@ -177,8 +187,10 @@ export function coverageGroups(hits: CoverageHit[]): { key: string; label: strin
 
 export function filterCoverage(hits: CoverageHit[], f: CoverageFilter): CoverageHit[] {
   const words = f.text.toLowerCase().split(/\s+/).filter(Boolean)
+  const groups = selectedCoverageGroups(f)
+  const inGroups = groups.length ? new Set(groups) : null
   return hits.filter((h) => {
-    if (f.group !== "all" && h.group.key !== f.group) return false
+    if (inGroups && !inGroups.has(h.group.key)) return false
     if (f.dated && h.dateMs == null) return false
     if (f.withPicture && !hasPicture(h)) return false
     if (f.usable && !(h.useAs && h.overlay && !h.needsKey)) return false

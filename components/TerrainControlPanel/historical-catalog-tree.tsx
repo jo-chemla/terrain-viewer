@@ -35,10 +35,10 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENTRIES, OLD_MAP_DATED_COUNTERPART, ISO3_NAMES, MY_CATALOGS_ROOT, catalogStatusAtom, timelineCatalogsAtom, isStacCatalogId, stacCatalogDef, stacSpecOfId, type TimelineCatalog } from "@/lib/timeline-catalogs"
-import { coverageLoadingAtom, coverageOverlaysAtom, tickCoverageOverlaysAtom } from "@/lib/coverage-overlays"
-import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom } from "@/lib/settings-atoms"
+import { coverageCountsAtom, coverageLoadingAtom, coverageOverlaysAtom, tickCoverageOverlaysAtom } from "@/lib/coverage-overlays"
+import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom, timelineItemOutlinesOnAtom } from "@/lib/settings-atoms"
 import { AddTimelineCatalogDialog } from "./add-timeline-catalog-dialog"
-import { aggregateProgress, formatAggregateProgress, type LeafProgress } from "@/lib/catalog-progress"
+import { aggregateItems, footprintLeafItems, formatItemCount, type LeafProgress } from "@/lib/catalog-progress"
 import { Tip } from "@/components/ui/tooltip"
 
 const SwitchRow: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label: string; tip: string }> = ({ checked, onChange, label, tip }) => (
@@ -112,27 +112,31 @@ export function useCatalogEntries(selected: string[], roots: string[] = CATALOG_
   return useMemo(() => [...entriesOf(catalogs), ...unlisted.map((c) => ({ ...c, unlisted: true }))].filter((c) => roots.includes(rootOf(c))), [catalogs, unlistedKey, roots.join("|")]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** How far a switched-on row is, for the aggregate count of the groups above
- *  it (lib/catalog-progress.ts): a catalog loading reports the records read
+/** A switched-on row's items, for the item count of the headers above it
+ *  (lib/catalog-progress.ts): a catalog loading reports the records read
  *  over the records expected, or its ticks so far when it has no total; a
  *  catalog done its tick count; a footprint-only row (Allmaps, Rumsey, QMS)
- *  only whether it is fetching. Off, disabled or in error: nothing. */
-export function catalogLeafProgress(c: Entry, on: boolean, status: { loading: Record<string, boolean>; counts: Record<string, number>; errors: Record<string, string>; progress?: Record<string, { done: number; total?: number }> }, coverageLoading: Record<string, boolean>): LeafProgress | null {
+ *  its footprints once fetched. Off, disabled or in error: nothing. */
+export function catalogLeafProgress(c: Entry, on: boolean, status: { loading: Record<string, boolean>; counts: Record<string, number>; errors: Record<string, string>; progress?: Record<string, { done: number; total?: number }> }, coverageLoading: Record<string, boolean>, coverageCounts: Record<string, number> = {}): LeafProgress | null {
   if (!on || c.disabled) return null
-  if (c.coverageOnly) return { loading: !!coverageLoading[c.id] }
+  if (c.coverageOnly) return footprintLeafItems(true, !!coverageLoading[c.id], coverageCounts[c.id])
   if (status.loading[c.id]) {
     const p = status.progress?.[c.id]
     return p?.total ? { loading: true, done: p.done, total: p.total } : { loading: true, done: status.counts[c.id] ?? 0 }
   }
   return status.errors[c.id] ? null : { loading: false, done: status.counts[c.id] ?? 0 }
 }
-/** The "17/87" a still-loading group shows, with its tooltip; null when nothing under it loads. */
-export const AggregateProgressBadge: React.FC<{ leaves: (LeafProgress | null)[]; /** Footprint overlays (Terrain, Basemaps · Static): the count is of sources, not records. */ sources?: boolean }> = ({ leaves, sources }) => {
-  const agg = aggregateProgress(leaves.filter((l): l is LeafProgress => !!l))
-  if (!agg) return null
+/** The item count on the right of a group or section header: "87" items
+ *  under it, "17/87" read over expected while some row still loads, with its
+ *  tooltip; nothing when no row under it is on. */
+export const ItemCountBadge: React.FC<{ leaves: (LeafProgress | null)[] }> = ({ leaves }) => {
+  const c = aggregateItems(leaves)
+  if (!c) return null
   return (
-    <Tip content={sources ? `Footprint sources in over sources switched on below: ${agg.done} of ${agg.total}` : `Read so far over expected, summed over the catalogs on below: ${agg.done} of ${agg.total}${agg.open ? " at least (some do not know their total yet)" : ""}; a finished catalog counts its items`}>
-      <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{formatAggregateProgress(agg)}</span>
+    <Tip content={c.loading
+      ? `Items read so far over items expected, summed over the sources on below: ${c.done} of ${c.total}${c.open ? " at least (some do not know their total yet)" : ""}`
+      : `${c.total} item${c.total === 1 ? "" : "s"} (records, footprints, maps) in the sources on below`}>
+      <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{formatItemCount(c)}</span>
     </Tip>
   )
 }
@@ -160,6 +164,7 @@ export const HistoricalCatalogTree: React.FC<{
   const { loading, counts, errors, progress = {} } = catalogStatus
   // The footprint-only rows (Allmaps, Rumsey, QMS) load through the coverage layer.
   const coverageLoading = useAtomValue(coverageLoadingAtom)
+  const coverageCounts = useAtomValue(coverageCountsAtom)
   const entries = useCatalogEntries(selected)
   const setCustomCatalogs = useSetAtom(customTimelineCatalogsAtom)
   const [addOpen, setAddOpen] = useState(false)
@@ -176,6 +181,7 @@ export const HistoricalCatalogTree: React.FC<{
   // A footprint-only catalog ticked on also turns the coverage master on.
   const setCoverage = useSetAtom(tickCoverageOverlaysAtom)
   const [footprints, setFootprints] = useAtom(timelineFootprintsAtom)
+  const [itemOutlines, setItemOutlines] = useAtom(timelineItemOutlinesOnAtom)
   const [windowFilter, setWindowFilter] = useAtom(timelineWindowFilterAtom)
   const [follow, setFollow] = useAtom(timelineFollowViewportAtom)
   const [folds, setFolds] = useAtom(coverageFoldsAtom)
@@ -224,9 +230,8 @@ export const HistoricalCatalogTree: React.FC<{
         <Checkbox id={`tlcat-g-${key}`} checked={on === usable.length && usable.length > 0} indeterminate={on > 0 && on < usable.length} disabled={!usable.length}
           onCheckedChange={(v) => setMany(usable, v === true)} className="cursor-pointer" />
         {loadingHere(cats) && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground shrink-0" />}
-        {loadingHere(cats) && <AggregateProgressBadge leaves={cats.map((c) => catalogLeafProgress(c, isOn(c), catalogStatus, coverageLoading))} />}
         <Label htmlFor={`tlcat-g-${key}`} title={label} className={cn("cursor-pointer block truncate flex-1 min-w-0 tracking-wide text-muted-foreground", depth === 0 ? "uppercase text-[11px] font-semibold text-foreground/80" : depth === 1 ? "uppercase text-[10px]" : "text-[10px]")}>{label}</Label>
-        {on > 0 && <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{on} on</span>}
+        <ItemCountBadge leaves={cats.map((c) => catalogLeafProgress(c, isOn(c), catalogStatus, coverageLoading, coverageCounts))} />
         {regional && here > 0 && <Tip content="Sources covering the view centre"><span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{here} here</span></Tip>}
       </div>
     )
@@ -303,6 +308,7 @@ export const HistoricalCatalogTree: React.FC<{
             <SwitchRow checked={follow} onChange={setFollow} label="Follow the view" tip="Off: the catalogs are not asked again as the map moves, so the ticks stay as they are; on again asks them for the current view" />
             <SwitchRow checked={windowFilter} onChange={setWindowFilter} label="Within the timeline window" tip="Only items dated within the timeline's current window (STAC searches pass it to the server); the catalogs are asked again when this changes" />
             <SwitchRow checked={footprints} onChange={setFootprints} label="Footprints on the map" tip="Every item found drawn as an outline in its catalog's colour" />
+            <SwitchRow checked={itemOutlines} onChange={setItemOutlines} label="Outline the items in the window" tip="The items in the timeline's window outlined on the map; the one under the pointer on the timeline is drawn bolder" />
           </div>
           <Tooltip>
             <TooltipTrigger render={

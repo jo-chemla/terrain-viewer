@@ -104,3 +104,4 @@
 - [Parent auto-on and Zoom to extent](parent-auto-on-and-zoom-extent.md) — sub-setting edits turn the parent on (view rule in lib/parent-auto-on.ts), basemapFieldFor for view A, Zoom to = whole dataset extent
 - [Idea: bookmark galleries](idea-bookmark-galleries.md) — a list of bookmark lists in the app (REMs, geoglyphs, craters), mirroring the docs Galleries; not scheduled
 - [Heritage registers on ArcGIS](heritage-registers-arcgis.md) — discarded by the user 2026-12-10: heritage kept to HW.ai OSM, Wikidata, inventories; removed entries and ArcGIS endpoints in lib/fixtures/retired-heritage-sources.json; format "arcgis" reader kept; rejected inventories, GPU mojibake
+- [Timeline outlines, item counts, overlay pills](timeline-outlines-item-counts.md) — items in the timeline window outlined (hover bolder), header item counts, overlay pills over static basemaps, multi-source combobox

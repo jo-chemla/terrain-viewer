@@ -4643,6 +4643,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "timelineItemOutlines",
+      "default": "true",
+      "note": "The outlines of the catalog items in the timeline's window on the map (the one under the pointer on the timeline bolder): on unless switched off."
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "timelineWindowFilter",
       "default": "false",
       "note": ""

@@ -1,7 +1,8 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
 import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, historicalTimelineGroupOn, type CatalogItem, type CatalogProgress } from "@/lib/timeline-catalogs"
-import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom } from "@/lib/settings-atoms"
+import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom, timelineItemOutlinesOnAtom } from "@/lib/settings-atoms"
+import { timelineItemOutlines, timelineItemOutlinesAtom, timelineHoveredItemAtom, outlinesKey } from "@/lib/timeline-item-outlines"
 import { TickCard } from "./tick-card"
 import { VideoTimelineBracket } from "./video-timeline-bracket"
 import { PlanetTileCounter } from "./planet-tile-counter"
@@ -1581,10 +1582,13 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     setState({ [field]: next })
   }, [state, setState, setCustomBasemaps])
   const step = useCallback((direction: number) => {
-    const which = resolveSide()
     // An overlay pill selected: it walks the catalog items (the ticks with
-    // an item), swapping the view's overlay as a drag would.
-    const overlaysOfSide: string[] = (stateField(state, which === "A" ? "overlayBasemapIds" : `overlayBasemapIds${which}`) as string[] | undefined) ?? []
+    // an item), swapping the view's overlay as a drag would. Its view is the
+    // one whose pill was pressed (activeSide), which may sit on a static
+    // basemap and so be left out by resolveSide.
+    const overlaysOf = (side: ViewId): string[] => (stateField(state, side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`) as string[] | undefined) ?? []
+    const which = activeOverlay && overlaysOf(activeSide).includes(activeOverlay) ? activeSide : resolveSide()
+    const overlaysOfSide = overlaysOf(which)
     if (activeOverlay && overlaysOfSide.includes(activeOverlay)) {
       const catalogTicks = items.filter((t) => t.ref)
       const i = catalogTicks.findIndex((t) => t.ref === activeOverlay)
@@ -1614,7 +1618,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     const newIdx = idx + direction
     if (newIdx < 0 || newIdx >= items.length) return
     applyTick(items[newIdx], undefined, true)
-  }, [resolveSide, resolveDisplayTick, displaySourceFor, dateForSide, items, applyTick, activeOverlay, state, swapOverlayTick, setActiveOverlay, maybeRecenterWindow])
+  }, [resolveSide, resolveDisplayTick, displaySourceFor, dateForSide, items, applyTick, activeOverlay, activeSide, state, swapOverlayTick, setActiveOverlay, maybeRecenterWindow])
   // A pick from the map (a footprint click) or the search results.
   const [pickRequest, setPickRequest] = useAtom(catalogPickRequestAtom)
   useEffect(() => {
@@ -1643,6 +1647,22 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const oldMapsOn = historicalTimelineGroupOn(state.timelineCatalogs, state.coverageOverlays)
   const panelVisible = (activeViews.some(showFor) || state.appMode === "historical" || oldMapsOn) && !collapsed
     && (state.appMode === "historical" || state.showRasterBasemap || oldMapsOn)
+  // The outlines of the catalog items in the window, for the map
+  // (TimelineItemOutlinesLayer): rebuilt only when the items in the window
+  // change, cleared while the timeline is hidden or the switch is off.
+  const outlinesOn = useAtomValue(timelineItemOutlinesOnAtom)
+  const setItemOutlines = useSetAtom(timelineItemOutlinesAtom)
+  const setHoveredItem = useSetAtom(timelineHoveredItemAtom)
+  const itemOutlines = useMemo(() => (panelVisible && outlinesOn
+    ? timelineItemOutlines(visibleItems, (t) => (t.ref ? catalogBasemap(t.ref)?.bounds : undefined) ?? t.meta?.bounds, (source) => SOURCE_CONFIG[source]?.color ?? "#888")
+    : null), [panelVisible, outlinesOn, visibleItems])
+  const itemOutlinesKey = itemOutlines?.features.length ? outlinesKey(itemOutlines) : ""
+  useEffect(() => {
+    setItemOutlines(itemOutlines?.features.length ? itemOutlines : null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemOutlinesKey, setItemOutlines])
+  useEffect(() => () => { setItemOutlines(null); setHoveredItem(null) }, [setItemOutlines, setHoveredItem])
+  useEffect(() => { if (!panelVisible) setHoveredItem(null) }, [panelVisible, setHoveredItem])
   // The primary basemap SOURCE is always mounted regardless of this toggle
   // (RasterBasemapSource in MapSources.tsx) — but its LAYER's visibility is
   // separately gated by state.showRasterBasemap (MapLayers.tsx), and that
@@ -1856,8 +1876,14 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     </Tooltip>
   )
   // The catalog items on a view as an overlay, for the timeline's grey marks.
+  // Every active view, not only those on historical imagery: a catalog item
+  // is dated whatever the basemap under it, so a view on Google Hybrid or
+  // any static basemap with a catalog item as its overlay shows its pill too.
+  // (Built from showingViews until 2026-12-10, so the pills appeared only
+  // once the view moved onto Wayback or Bing, the only timeline sources a
+  // view can sit on directly.)
   const overlaySidesByRef = new Map<string, ViewId[]>()
-  for (const side of showingViews) {
+  for (const side of activeViews) {
     for (const id of ((stateField(state, side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`) as string[] | undefined) ?? [])) {
       overlaySidesByRef.set(id, [...(overlaySidesByRef.get(id) ?? []), side])
     }
@@ -2563,8 +2589,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                     // source's tick, not whichever tied source sorts
                     // earlier under the track's nearest-pixel fallback.
                     onPointerDown={(e) => { e.stopPropagation(); applyTick(t) }}
-                    onPointerEnter={(e) => { if (e.pointerType !== "touch") showTickCard(t, e.currentTarget as HTMLElement) }}
-                    onPointerLeave={(e) => { if (e.pointerType !== "touch") hideTickCardSoon() }}
+                    onPointerEnter={(e) => { setHoveredItem(t.ref ?? null); if (e.pointerType !== "touch") showTickCard(t, e.currentTarget as HTMLElement) }}
+                    onPointerLeave={(e) => { setHoveredItem(null); if (e.pointerType !== "touch") hideTickCardSoon() }}
                     // z-20 when it holds pills: every tick is its own stacking
                     // context (the translate), so a later tick's bar would
                     // otherwise paint over this tick's pills.
@@ -2581,8 +2607,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
               })}
               {extraOverlayTicks.filter((t) => t.dateMs >= effectiveMin && t.dateMs <= effectiveMax).map((t) => (
                 <div key={`overlay-${t.ref}`}
-                  onPointerEnter={(e) => { if (e.pointerType !== "touch") showTickCard(t, e.currentTarget as HTMLElement) }}
-                  onPointerLeave={(e) => { if (e.pointerType !== "touch") hideTickCardSoon() }}
+                  onPointerEnter={(e) => { setHoveredItem(t.ref ?? null); if (e.pointerType !== "touch") showTickCard(t, e.currentTarget as HTMLElement) }}
+                  onPointerLeave={(e) => { setHoveredItem(null); if (e.pointerType !== "touch") hideTickCardSoon() }}
                   className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2 h-11 cursor-pointer z-20"
                   style={{ left: `${tickLeftPct(t)}%` }}
                 >
