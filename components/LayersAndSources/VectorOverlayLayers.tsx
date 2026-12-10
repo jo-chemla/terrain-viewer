@@ -87,11 +87,11 @@ function useConvertedData(entry: VectorSourceEntry, url: string | null): GeoJSON
           if (!res.ok) throw new Error(`HTTP ${res.status}`)
           return expandCompactGeoJSON((await res.json()) as GeoJSON.FeatureCollection)
         })
-        : import("@/lib/remote-vector").then(async ({ parseVector }) => {
-          const res = await fetch(url)
-          if (!res.ok) throw new Error(`HTTP ${res.status}`)
-          return parseVector(await res.arrayBuffer(), format) as Promise<GeoJSON.FeatureCollection>
-        })
+        // The reader's chunk and the file come down side by side.
+        : Promise.all([
+          import("@/lib/remote-vector"),
+          fetch(url).then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.arrayBuffer() }),
+        ]).then(([{ parseVector }, bytes]) => parseVector(bytes, format) as Promise<GeoJSON.FeatureCollection>)
       ).catch((e) => { converted.delete(url); throw e })
       converted.set(url, p)
     }

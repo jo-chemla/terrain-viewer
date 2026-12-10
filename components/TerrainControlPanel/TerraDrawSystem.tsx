@@ -525,6 +525,20 @@ export function findIteratorFeature(features: GeoJSONFeature[], spec: string): n
 /** URLs already fetched into a layer this session (module-level, like
  *  hasHydratedVectorLayers: a remount must not refetch). */
 const loadedDrawingUrls = new Set<string>()
+/** drawingUrl downloads started before Terra Draw is ready (it waits for the
+ *  map's style): the fetch and the parse run while the map loads, the import
+ *  waits for the instance. Dropped once imported or failed. */
+const prefetchedDrawingUrls = new Map<string, ReturnType<typeof fetchVector>>()
+function fetchDrawingUrl(url: string): ReturnType<typeof fetchVector> {
+    let p = prefetchedDrawingUrls.get(url)
+    if (!p) {
+        p = fetchVector(url)
+        // Read later by the import; a failure is reported there.
+        p.catch(() => {})
+        prefetchedDrawingUrls.set(url, p)
+    }
+    return p
+}
 
 /**
  * Adds a parsed GeoJSON to the drawing as its own layer - the one funnel for
@@ -1058,6 +1072,12 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
         if (stored.length) setDrawingUrlsList((prev) => [...prev, ...stored.filter((u) => !prev.includes(u))])
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [draw])
+    // The downloads start at once, without waiting for Terra Draw (which
+    // waits for the map's style) and side by side; the import below takes
+    // them in the link's order, so the layers keep it.
+    useEffect(() => {
+        for (const u of drawingUrls) if (u && !loadedDrawingUrls.has(u)) fetchDrawingUrl(u)
+    }, [drawingUrls])
     useEffect(() => {
         if (!draw) return
         const pending = drawingUrls.filter((u) => u && !loadedDrawingUrls.has(u))
@@ -1067,16 +1087,18 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
         // A link that starts the Feature Iterator frames its first feature
         // itself: fitting the whole layer first would leave the zoom there.
         const fit = !params.has("lat") && !params.has("lng") && params.get("scrollTo") !== "featureIterator"
+        const downloads = pending.map((url) => fetchDrawingUrl(url))
         ;(async () => {
             setDrawingUrlsLoading((prev) => [...new Set([...prev, ...pending])])
-            for (const url of pending) {
+            for (const [i, url] of pending.entries()) {
                 try {
-                    const { geojson, format } = await fetchVector(url)
+                    const { geojson, format } = await downloads[i]
                     importDrawing(geojson, nameFromUrl(url), format, { sourceUrl: url, fit })
                 } catch (e) {
                     loadedDrawingUrls.delete(url)
                     console.error(`[TerraDraw] drawingUrl ${url}:`, e)
                 } finally {
+                    prefetchedDrawingUrls.delete(url)
                     setDrawingUrlsLoading((prev) => prev.filter((u) => u !== url))
                 }
             }

@@ -172,27 +172,38 @@ async function exportCogWindow(
  *  image directly and computes the pixel offset itself from its own geotransform,
  *  skipping geotiff.js's bbox-to-window resolution entirely. */
 export async function sampleCogPointElevation(url: string, lng: number, lat: number): Promise<number | null> {
+  return (await sampleCogElevations(url, [[lng, lat]]))[0]
+}
+
+/** The elevation at each point of a COG (null outside it or on a failed
+ *  read): the file opened once, the points read side by side (geotiff's
+ *  blocked source groups and caches the block requests). A profile used to
+ *  reopen the file and wait for each point in turn. */
+export async function sampleCogElevations(url: string, coords: readonly (readonly [number, number] | readonly number[])[]): Promise<(number | null)[]> {
+  if (!coords.length) return []
   const { fromUrl } = await import("geotiff")
   const tiff = await fromUrl(url)
   const image = await tiff.getImage(0)
-  const [reqX, reqY] = reprojectBboxToRasterCrs(image, [lng, lat, lng, lat])
-
   const rasterBbox = image.getBoundingBox() as [number, number, number, number]
   const [minX, minY, maxX, maxY] = rasterBbox
   const imgWidth = image.getWidth()
   const imgHeight = image.getHeight()
   const pixelScaleX = (maxX - minX) / imgWidth
   const pixelScaleY = (maxY - minY) / imgHeight
-  if (!(pixelScaleX > 0) || !(pixelScaleY > 0)) return null
+  if (!(pixelScaleX > 0) || !(pixelScaleY > 0)) return coords.map(() => null)
 
-  const px = Math.floor((reqX - minX) / pixelScaleX)
-  // Row 0 is the raster's NORTH (max Y) edge — pixel rows increase southward.
-  const py = Math.floor((maxY - reqY) / pixelScaleY)
-  if (px < 0 || px >= imgWidth || py < 0 || py >= imgHeight) return null
-
-  const rasters = await image.readRasters({ window: [px, py, px + 1, py + 1], resampleMethod: "nearest" })
-  const value = (rasters[0] as ArrayLike<number>)[0]
-  return Number.isFinite(value) ? value : null
+  return Promise.all(coords.map(async ([lng, lat]) => {
+    try {
+      const [reqX, reqY] = reprojectBboxToRasterCrs(image, [lng, lat, lng, lat])
+      const px = Math.floor((reqX - minX) / pixelScaleX)
+      // Row 0 is the raster's NORTH (max Y) edge — pixel rows increase southward.
+      const py = Math.floor((maxY - reqY) / pixelScaleY)
+      if (px < 0 || px >= imgWidth || py < 0 || py >= imgHeight) return null
+      const rasters = await image.readRasters({ window: [px, py, px + 1, py + 1], resampleMethod: "nearest" })
+      const value = (rasters[0] as ArrayLike<number>)[0]
+      return Number.isFinite(value) ? value : null
+    } catch { return null }
+  }))
 }
 
 export interface ExportElevationClientSideParams {

@@ -14,7 +14,7 @@
 import type { Map as MapLibreMap } from "maplibre-gl"
 import { terrainrgbToElevation, terrariumToElevation } from "./elevation-encoding"
 import { fetchTileMosaic, pickZoomForResolution, isRetryableTileError } from "./tile-mosaic"
-import { sampleCogPointElevation, type ClientExportSource } from "./client-export"
+import { sampleCogElevations, sampleCogPointElevation, type ClientExportSource } from "./client-export"
 
 export interface ProfilePoint {
   lng: number
@@ -133,11 +133,7 @@ export async function sampleClientElevationPath(
   if (coords.length === 0) return []
 
   if (source.type === "cog") {
-    const out: (number | null)[] = []
-    for (const [lng, lat] of coords) {
-      try { out.push(await sampleCogPointElevation(source.url, lng, lat)) } catch { out.push(null) }
-    }
-    return out
+    try { return await sampleCogElevations(source.url, coords) } catch { return coords.map(() => null) }
   }
 
   const eps = 1e-9
