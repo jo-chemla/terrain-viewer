@@ -3,9 +3,10 @@
 // features (2,000 on ArcGIS Online, whatever resultRecordCount asks) and says
 // `exceededTransferLimit: true` when more remain; the next page is the same
 // query with `resultOffset` moved past what came. The vector overlays'
-// `format: "arcgis"` (heritage registers published only as FeatureServers,
-// with CORS open: Historic England's NHLE and Heritage at Risk, Ireland's
-// National Monuments Service). Bounded by `maxPages` so a register of
+// `format: "arcgis"`. No Library entry uses it since 2026-12-10 (the English
+// and Irish heritage registers it was written for were removed; their entries
+// are in lib/fixtures/retired-heritage-sources.json): kept, small and tested,
+// for the next FeatureServer-only source. Bounded by `maxPages` so a register of
 // 150,000 records is never pulled whole by mistake.
 
 import type { Feature, FeatureCollection } from "geojson"

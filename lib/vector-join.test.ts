@@ -130,7 +130,7 @@ test("joined: categories become lists of ids, every one gray before the feed ans
   // Past regions (an end_date) are filtered out of every layer.
   assert.deepEqual((vectorLayerSpecs(after, vectorStyleOf(after), "x")[0].filter as unknown[]).at(-1), ["!", ["has", "end_date"]])
   // An entry without a join comes back as it is.
-  const plain = findVectorSource("unesco-world-heritage")!
+  const plain = findVectorSource("hwai-heritage-wikidata")!
   assert.equal(joinedEntry(plain, data), plain)
 })
 

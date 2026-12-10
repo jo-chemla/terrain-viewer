@@ -19,11 +19,17 @@ _Project.instance().clear()
 spin(50)
 canvas.freeze(True)
 _entries = {e["id"]: e for e in vl.entries()}
-check(len(_entries) >= 14 and {"overture-buildings", "osm-liberty-lines-labels", "unesco-world-heritage", "ign-ocsge-couverture",
+check(len(_entries) >= 14 and {"overture-buildings", "osm-liberty-lines-labels", "ign-ocsge-couverture",
                                "hwai-heritage-osm"} <= set(_entries),
       f"Vector library: the plugin carries the app's {len(_entries)} entries (assets/app_defaults.json)")
 check([t for t, _ in vl.grouped()][:3] == ["Buildings", "Heritage", "Land cover and land use"]
       and sum(len(es) for _, es in vl.grouped()) == len(_entries), "Vector library: grouped as in the app, every entry in a group")
+# The heritage entries the app's Library dropped on 2026-12-10 (UNESCO's
+# GeoJSON and compact files, OSM destroyed features, the ArcGIS registers)
+# stay as fixtures of the kinds of entry they exercise (lib/fixtures).
+with open(_os.path.join(here_dir, "..", "lib", "fixtures", "retired-heritage-sources.json"), encoding="utf-8") as _f:
+    for _e in _json.load(_f)["entries"]:
+        _entries.setdefault(_e["id"], dict(_e, section=_e.get("section", "library")))
 
 
 def _no_fetch(url):

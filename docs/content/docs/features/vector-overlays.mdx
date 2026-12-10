@@ -1,7 +1,7 @@
 ---
 title: Building Footprints and Vector Overlays
 sidebarTitle: Vector Overlays
-description: "Open building footprints (Overture, VIDA, OpenStreetMap), heritage sites and monuments (Heritage Watch AI's OpenStreetMap and Wikidata exports, UNESCO, the known Amazonian earthworks), land use and land cover (Overture, IGN OCS GE), LoD2 buildings with their roofs (3DBAG, Urbs, CityJSON) and your own PMTiles, TileJSON, style, GeoJSON, KML, GPX or CityJSON over any terrain or basemap, flat or in 3D, per view in a split. Click a feature for its card."
+description: "Open building footprints (Overture, VIDA, OpenStreetMap), heritage sites and monuments (Heritage Watch AI's OpenStreetMap and Wikidata exports and national and regional inventories), land use and land cover (Overture, IGN OCS GE), LoD2 buildings with their roofs (3DBAG, Urbs, CityJSON) and your own PMTiles, TileJSON, style, GeoJSON, KML, GPX or CityJSON over any terrain or basemap, flat or in 3D, per view in a split. Click a feature for its card."
 ---
 
 <OpenInApp href="/?appMode=terrain&zoom=15.2&lat=45.7578&lng=4.8320&vectorOverlayIds=overture-buildings">Overture's buildings over Lyon</OpenInApp>
@@ -57,60 +57,27 @@ The source is drawn in 3D whatever the shared Footprints / 3D choice (which is a
 
 ## Heritage sites and monuments
 
-<OpenInApp href="/?appMode=terrain&zoom=11.5&lat=33.51&lng=36.29&showRasterBasemap=true&showHillshade=false&vectorOverlayIds=hwai-heritage-osm,hwai-heritage-osm-condition,unesco-world-heritage">Heritage in OpenStreetMap around Damascus, with what is marked destroyed</OpenInApp>
+<OpenInApp href="/?appMode=terrain&zoom=11.5&lat=33.51&lng=36.29&showRasterBasemap=true&showHillshade=false&vectorOverlayIds=hwai-heritage-osm,hwai-heritage-wikidata">Heritage in OpenStreetMap and Wikidata around Damascus</OpenInApp>
 
-![Heritage points around Damascus: places of worship in blue, historic features in brown, objects OpenStreetMap marks as destroyed in red](/screenshots/vector-overlays-heritage-damascus.jpg)
+![Heritage points around Damascus: places of worship in blue, historic features in brown](/screenshots/vector-overlays-heritage-damascus.jpg)
 
-The sources of Heritage Watch AI's [Heritage map](https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/), exported weekly as PMTiles and listed in the map's own order, then UNESCO's list:
+The sources of Heritage Watch AI's [Heritage map](https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/), exported weekly as PMTiles and listed in the map's own order:
 
 | Overlay | What it holds | Colored by | Licence |
 |---|---|---|---|
 | **HW.ai Heritage Map - OSM** | 4.46 million objects: `historic=*`, `heritage=*`, places of worship, museums; points, with footprints from a second archive | Kind: historic, place of worship, heritage, museum | ODbL 1.0 |
 | **HW.ai Heritage Map - Wikidata** | 1.7 million items of 40 heritage classes and 1.2 million more by heritage designation alone, as points, many with a picture | Heritage class, the 40 classes in nine colors: castle and fortification, archaeological site and ruins, place of worship, memorial and tomb, palace and historic house, museum, monument, landmark and historic district, heritage site; then designation alone, natural designation, other. Items Wikidata marks as gone are red | CC0 1.0 |
-| **OSM destroyed and disappeared features (HW.ai)** | 663 thousand objects of any kind that OpenStreetMap marks with a lifecycle prefix (`destroyed:`, `damaged:`, `demolished:`, `razed:`, `removed:`, `was:`): buildings, roads, amenities, and not only heritage | Condition: destroyed, damaged, demolished or razed, removed or former | ODbL 1.0 |
 | **HW.ai Heritage Map - National and regional inventories** | A compilation in progress of monument registers and archaeological site records, points and footprints | Kind: monuments, archaeology, mixed | Per inventory |
-| **UNESCO World Heritage List** | The inscribed properties, one point each (1,271 of 1,273; two have no coordinates), with category, year, criteria, States Parties and a short description | In danger, cultural, natural, mixed | CC BY-SA 4.0 |
-| **UNESCO World Heritage components** | The 5,612 parts of the 486 serial properties (the Aalto works, the Struve arc), each with its name, its reference and its property | The same | CC BY-SA 4.0 |
-| **Amazonian archaeological sites - Walker et al. 2023** | The 2,081 known sites of the Amazon basin compiled by Walker et al. 2023, one point each, with how precise its coordinates are ([below](#amazonian-archaeological-sites-walker-et-al-2023)) | Earthwork, dark earth (ADE), other site | CC BY 4.0 |
 
-The first two and the inventories are listed by default (the inventories since 2026-12-09: before, they were only in the **Vector library**, so they looked missing beside the other two; a list saved earlier gets them once); the others are in the **Vector library**. Points draw at every zoom.
+All three are listed by default (the inventories since 2026-12-09: before, they were only in the **Vector library**, so they looked missing beside the other two; a list saved earlier gets them once). Points draw at every zoom.
 
-An item of Wikidata often has several classes (a basilica is a church building, a temple and a shrine): it takes the color of the first group of the legend it belongs to, and its card lists all its classes by name. The third source was named "OSM condition" before; its id in a link, `hwai-heritage-osm-condition`, has not changed.
+The Library listed more heritage overlays until 2026-12-10 (OSM destroyed and disappeared features, UNESCO's World Heritage List and its components, the Amazonian sites of Walker et al. 2023, and eight English and Irish registers read live from ArcGIS); they were removed to keep the list to the three sources above. A saved list or a link that names one of them still opens: the id is left out, with a warning for a link.
+
+An item of Wikidata often has several classes (a basilica is a church building, a temple and a shrine): it takes the color of the first group of the legend it belongs to, and its card lists all its classes by name.
 
 The inventories' footprints are drawn as **outlines, not fills**. A register's perimeters run from a house to the Great Barrier Reef, a canal or a whole protected landscape, in dozens of inventories, and the archive carries no size to tell them apart: filled, a handful of them hid whole regions. As a line, a large perimeter stays out of the way and a small one is still seen. The boxes that are only the extent of an export (the Humanitarian OpenStreetMap exports) are left out.
 
 In the inventories, about a third of the names of France's Géoportail de l'Urbanisme servitudes (one of the inventories, measured 2026-12-09) come double-encoded in the archive ("HÃ´tel" for "Hôtel"); a feature's card repairs them. The labels on the map, if any, are not repaired.
-
-### National registers read live
-
-Some national registers publish no vector tiles or file, only an ArcGIS FeatureServer, open to browsers and without a key. The app reads such a layer whole, page after page (2,000 records a request, the services' cap; at most 16 pages), when it is switched on, and keeps it for the session:
-
-| Overlay | What it holds | Requests | Licence |
-|---|---|---|---|
-| **Scheduled Monuments - England** | The 20,006 scheduled monuments of Historic England's National Heritage List, as their scheduled areas (simplified to about 4 m) | 11, about 2 MB compressed | OGL v3 |
-| **Registered Parks and Gardens - England** | 1,721 designed landscapes, by grade I, II*, II | 1 | OGL v3 |
-| **Registered Battlefields - England** | The 47 registered battlefields, outlines | 1 | OGL v3 |
-| **Protected Wreck Sites - England** | The 57 protected wrecks, their restricted areas at sea | 1 | OGL v3 |
-| **Heritage at Risk Register 2026 - England** | 4,991 listed buildings, monuments, conservation areas, parks, battlefields and wrecks at risk, by designation | 3 | OGL v3 |
-| **Holy wells - Ireland** | The 3,025 holy wells of the National Monuments Service's Sites and Monuments Record, with their Ordnance Survey names | 2 | CC BY 4.0 |
-| **Stone circles - Ireland** | 255 stone circles of the same record | 1 | CC BY 4.0 |
-| **Prehistoric rock art - Ireland** | 950 rock art records: rock art, cupmarked stones, passage tomb art | 1 | CC BY 4.0 |
-
-A card links to the register's own page (Historic England's list entry, Ireland's Historic Environment Viewer). In QGIS the plugin opens the same layers with GDAL's ESRIJSON driver, which pages the service itself.
-
-Searched on 2026-12-09 and not added: Historic England's listed buildings (about 400,000 points) and Ireland's whole Sites and Monuments Record (151,308 points), far too many to read whole; the Netherlands' Rijksmonumenten (PDOK OGC API Features, CORS-open and CC BY 4.0, but about 60,000 records by pages of 1,000); Historic Environment Scotland, Canmore and Denmark's Fund og Fortidsminder (raster map services only, already in the inventories for Canmore); Wales' DataMapWales (refuses scripts); France's Mérimée (in the inventories already, and its data.culture.gouv.fr API redirects). These need vector tiles or a prepared file to be drawn here.
-
-UNESCO's two files are compact copies of the open data portal's World Heritage dataset, which weighs 23 MB with its texts in six languages: 0.65 MB for the properties and 0.9 MB for the components (about 0.16 MB each once compressed by the server), served by the app itself. The components file says a property's name, category and danger flag once for all its parts instead of once per part (it was 1.4 MB); the app puts them back, so a component's card still shows its property. A serial property stands on the component nearest to the middle of its parts. There is no Tentative List source: UNESCO's open data does not publish one with coordinates.
-
-### Amazonian archaeological sites (Walker et al. 2023)
-
-<OpenInApp href="/?appMode=terrain&zoom=8&lat=-10.0&lng=-67.6&showRasterBasemap=true&basemapSourceA=esri&showHillshade=false&vectorOverlayIds=amazon-sites-walker2023">The known earthworks of Acre over Esri imagery</OpenInApp>
-
-The sites that [Walker et al. 2023](https://doi.org/10.7717/peerj.15137) (*PeerJ* 11:e15137, "Predicting the geographic distribution of ancient Amazonian archaeological sites with machine learning") compiled from published surveys to train their model: **2,081 points**, **1,253 earthworks** (geoglyphs, ring ditches, mound villages; most in Acre, Rondônia and the Bolivian Llanos de Mojos) in orange, **455 Amazonian Dark Earth** (terra preta) sites in violet and **373 other sites** in grey. A site's card gives its type, the source (the compiled list: the file names no source paper per site) and **Coordinates**, how many decimals the position was written with: 2 decimals is about 1 km, 3 about 110 m, 4 about 10 m (most earthworks). That is how it was written, not a measured accuracy, so a candidate a few hundred metres from a 3-decimal point may well be that site.
-
-It is a reference layer: for the [Amazon geoglyphs](/features/amazon-geoglyphs) views, and to check the [mound detector](/features/visualization-modes#known-mounds-overlay)'s candidates or anything seen in imagery against what is already recorded. Switch it on here, in the Vector library (Heritage group).
-
-Source: the `submit.csv` of the authors' code and data release, [Zenodo 10.5281/zenodo.7651334](https://doi.org/10.5281/zenodo.7651334) (GitHub `RobertSWalker/ancient_amazonia_archaeology`, v1.0.0), which the article's data statement names; the article is CC BY 4.0 and Zenodo marks the release open. Kept: type and position (the 70 climate, soil and river columns are left out). Built by `scripts/build-amazon-earthworks.mjs` into `public/vector/amazon-sites-walker2023.geojson` (0.46 MB), served by the app. Credit: Walker RS, Ferguson JR, Olmeda A, Hamilton MJ, Elghammer J, Buchanan B (2023).
 
 ## Land use and land cover
 
@@ -205,7 +172,7 @@ Several styles can be on at once, each drawn with its own fonts and its own icon
 
 ## Click a feature
 
-<OpenInApp href="/?appMode=terrain&zoom=13.6&lat=33.5105&lng=36.3075&showRasterBasemap=true&showHillshade=false&vectorOverlayIds=hwai-heritage-osm,hwai-heritage-wikidata,unesco-world-heritage">Heritage over the old city of Damascus: click a point</OpenInApp>
+<OpenInApp href="/?appMode=terrain&zoom=13.6&lat=33.5105&lng=36.3075&showRasterBasemap=true&showHillshade=false&vectorOverlayIds=hwai-heritage-osm,hwai-heritage-wikidata">Heritage over the old city of Damascus: click a point</OpenInApp>
 
 ![The card of a clicked Wikidata item over Damascus: its picture, its name in English and Arabic, its designation, Zoom to and a link to Wikidata](/screenshots/vector-overlays-feature-card.jpg)
 
@@ -214,7 +181,7 @@ A click on a feature of a vector overlay opens its card, and the feature is ring
 - its **name** (and its name in the local language where the source has both), with the picture Wikidata gives it;
 - its **properties**: for the Library's sources the ones worth reading, labeled (a kind, a state, a date of damage, a height); for a source of your own, every property that has a value;
 - **Zoom to**, which frames the feature;
-- a link to **where it comes from**, when a property names it: the Wikidata item, the OpenStreetMap object, UNESCO's page of the property, the record of a heritage inventory.
+- a link to **where it comes from**, when a property names it: the Wikidata item, the OpenStreetMap object, the record of a heritage inventory.
 
 The pointer turns to a hand over a feature: a point, a line or a shape, of every overlay but the roads and labels, in each view of a split. In a split each view has its own card, for the overlays of that view. A card closes with its cross, with a click on the bare map, or when its overlay is switched off.
 
@@ -269,7 +236,7 @@ Each overlay that is switched on adds its short credit to the map's attribution 
 
 | Parameter | Value |
 |---|---|
-| `vectorOverlayIds` | The overlays of view A (and of every view without per-view basemaps), comma-separated: `overture-buildings`, `vida-open-buildings`, `osm-buildings-openfreemap`, `osm-buildings-overture`, `3dbag-lod22`, `osm-liberty-lines-labels`, `hwai-heritage-osm`, `hwai-heritage-wikidata`, `hwai-heritage-osm-condition`, `hwai-heritage-inventories`, `unesco-world-heritage`, `unesco-world-heritage-components`, `amazon-sites-walker2023`, `overture-land-cover`, `overture-land-use`, `ign-ocsge-couverture`, `ign-ocsge-usage` |
+| `vectorOverlayIds` | The overlays of view A (and of every view without per-view basemaps), comma-separated: `overture-buildings`, `vida-open-buildings`, `osm-buildings-openfreemap`, `osm-buildings-overture`, `3dbag-lod22`, `osm-liberty-lines-labels`, `hwai-heritage-osm`, `hwai-heritage-wikidata`, `hwai-heritage-inventories`, `overture-land-cover`, `overture-land-use`, `ign-ocsge-couverture`, `ign-ocsge-usage` |
 | `vectorOverlayIdsB` … `vectorOverlayIdsH` | The overlays of the other views |
 | `openLibrary=vector` | Opens the Library on its Vector tab |
 

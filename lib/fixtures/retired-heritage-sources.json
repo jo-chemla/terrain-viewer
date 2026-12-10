@@ -1,0 +1,1027 @@
+{
+ "_comment": "Heritage overlays the Library listed until 2026-12-10, when the user kept only the HW.ai OSM, Wikidata and inventories exports. Kept as test fixtures (generic features they exercised: compact GeoJSON, app files, paged ArcGIS, feature cards) and as the endpoint list for a later return.",
+ "entries": [
+  {
+   "id": "hwai-heritage-osm-condition",
+   "name": "OSM destroyed and disappeared features (HW.ai)",
+   "shortName": "OSM destroyed, disappeared",
+   "kind": "vector",
+   "type": "pmtiles",
+   "url": "https://terria-catalog.prod.heritagewatch.ai/exports/osm-damage-planet.pmtiles",
+   "minzoom": 0,
+   "maxzoom": 14,
+   "sourceLayers": [
+    "shapes",
+    "damage"
+   ],
+   "geometries": [
+    "polygon",
+    "line",
+    "point"
+   ],
+   "heightField": "height",
+   "floorsField": "levels",
+   "color": "#0891b2",
+   "categoryLabel": "Condition",
+   "categories": [
+    {
+     "label": "destroyed",
+     "color": "#dc2626",
+     "field": "status",
+     "value": "destroyed"
+    },
+    {
+     "label": "damaged",
+     "color": "#f59e0b",
+     "field": "status",
+     "value": "damaged"
+    },
+    {
+     "label": "demolished or razed",
+     "color": "#6b7280",
+     "field": "status",
+     "value": [
+      "demolished",
+      "razed"
+     ]
+    },
+    {
+     "label": "removed or former",
+     "color": "#9ca3af",
+     "field": "status",
+     "value": [
+      "removed",
+      "was"
+     ]
+    }
+   ],
+   "libraryGroup": "heritage",
+   "keywords": "osm openstreetmap destroyed disappeared damaged demolished razed removed former lifecycle conflict war damage heritage heritagewatch hwai",
+   "description": "Every object OpenStreetMap marks with a lifecycle prefix (destroyed:, damaged:, demolished:, razed:, removed:, was:), of any kind and not only heritage: 663 thousand buildings, roads, amenities and historic features, with the date, event and type of damage where mappers gave one. Points and footprints in one archive, exported weekly by Heritage Watch AI for its Heritage map.",
+   "infoUrl": "https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/",
+   "attribution": "Heritage Watch AI (Iconem), © OpenStreetMap contributors",
+   "shortAttribution": "HW.ai, © OpenStreetMap, ODbL",
+   "licenseName": "ODbL 1.0",
+   "licenseUrl": "https://www.openstreetmap.org/copyright",
+   "popup": {
+    "title": [
+     "name_en",
+     "name"
+    ],
+    "subtitle": [
+     "name"
+    ],
+    "fields": [
+     {
+      "field": "historic",
+      "label": "Historic"
+     },
+     {
+      "field": "worship",
+      "label": "Religion"
+     },
+     {
+      "field": "heritage",
+      "label": "Heritage"
+     },
+     {
+      "field": "museum",
+      "label": "Museum"
+     },
+     {
+      "field": "building",
+      "label": "Building"
+     },
+     {
+      "field": "highway",
+      "label": "Highway"
+     },
+     {
+      "field": "amenity",
+      "label": "Amenity"
+     },
+     {
+      "field": "other",
+      "label": "Tag"
+     },
+     {
+      "field": "status",
+      "label": "State"
+     },
+     {
+      "field": "damage_event",
+      "label": "Event"
+     },
+     {
+      "field": "damage_type",
+      "label": "Damage"
+     },
+     {
+      "field": "damage_date",
+      "label": "When"
+     },
+     {
+      "field": "height",
+      "label": "Height",
+      "suffix": " m"
+     },
+     {
+      "field": "levels",
+      "label": "Levels"
+     }
+    ],
+    "hide": [
+     "id",
+     "wikidata",
+     "gone",
+     "parts"
+    ],
+    "links": [
+     {
+      "label": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/{id}",
+      "field": "id",
+      "pattern": "(node|way|relation)/[0-9]+"
+     },
+     {
+      "label": "Wikidata",
+      "url": "https://www.wikidata.org/wiki/{wikidata}",
+      "field": "wikidata",
+      "pattern": "Q[0-9]+"
+     }
+    ]
+   },
+   "sample": {
+    "lng": 37.16,
+    "lat": 36.2,
+    "zoom": 13
+   }
+  },
+  {
+   "id": "unesco-world-heritage",
+   "name": "UNESCO World Heritage List",
+   "shortName": "UNESCO World Heritage",
+   "kind": "vector",
+   "type": "geojson",
+   "url": "/vector/unesco-world-heritage.geojson",
+   "geometries": [
+    "point"
+   ],
+   "color": "#0ea5e9",
+   "categoryLabel": "Category",
+   "categories": [
+    {
+     "label": "in danger",
+     "color": "#dc2626",
+     "field": "danger",
+     "value": "true"
+    },
+    {
+     "label": "cultural",
+     "color": "#f59e0b",
+     "field": "category",
+     "value": "Cultural"
+    },
+    {
+     "label": "natural",
+     "color": "#16a34a",
+     "field": "category",
+     "value": "Natural"
+    },
+    {
+     "label": "mixed",
+     "color": "#7c3aed",
+     "field": "category",
+     "value": "Mixed"
+    }
+   ],
+   "libraryGroup": "heritage",
+   "keywords": "unesco world heritage list whc sites cultural natural mixed in danger",
+   "description": "The properties of UNESCO's World Heritage List (1,271 placed of 1,273), one point each, with category, year of inscription, States Parties, criteria, the List in Danger flag and a short description: a compact copy (0.65 MB) of the open data portal's dataset, which weighs 23 MB. A serial property stands on the component nearest to the middle of its parts; its parts are the companion source, World Heritage components.",
+   "infoUrl": "https://data.unesco.org/explore/dataset/whc001/",
+   "attribution": "UNESCO World Heritage Centre, World Heritage List (data.unesco.org, whc001), CC BY-SA 4.0",
+   "shortAttribution": "UNESCO WHC",
+   "licenseName": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "popup": {
+    "title": [
+     "name"
+    ],
+    "subtitle": [
+     "country"
+    ],
+    "fields": [
+     {
+      "field": "category",
+      "label": "Category"
+     },
+     {
+      "field": "year",
+      "label": "Inscribed"
+     },
+     {
+      "field": "danger",
+      "label": "In danger"
+     },
+     {
+      "field": "criteria",
+      "label": "Criteria"
+     },
+     {
+      "field": "region",
+      "label": "Region"
+     },
+     {
+      "field": "components",
+      "label": "Components"
+     },
+     {
+      "field": "area_ha",
+      "label": "Area",
+      "suffix": " ha"
+     },
+     {
+      "field": "transboundary",
+      "label": "Transboundary"
+     },
+     {
+      "field": "description",
+      "label": "About"
+     }
+    ],
+    "hide": [
+     "id_no",
+     "iso"
+    ],
+    "rest": false,
+    "links": [
+     {
+      "label": "UNESCO",
+      "url": "https://whc.unesco.org/en/list/{id_no}",
+      "field": "id_no",
+      "pattern": "[0-9]+"
+     }
+    ]
+   }
+  },
+  {
+   "id": "unesco-world-heritage-components",
+   "name": "UNESCO World Heritage components (serial properties)",
+   "shortName": "UNESCO components",
+   "kind": "vector",
+   "type": "geojson",
+   "url": "/vector/unesco-world-heritage-components-compact.geojson",
+   "format": "compact",
+   "geometries": [
+    "point"
+   ],
+   "color": "#0ea5e9",
+   "categoryLabel": "Category",
+   "categories": [
+    {
+     "label": "in danger",
+     "color": "#dc2626",
+     "field": "danger",
+     "value": "true"
+    },
+    {
+     "label": "cultural",
+     "color": "#f59e0b",
+     "field": "category",
+     "value": "Cultural"
+    },
+    {
+     "label": "natural",
+     "color": "#16a34a",
+     "field": "category",
+     "value": "Natural"
+    },
+    {
+     "label": "mixed",
+     "color": "#7c3aed",
+     "field": "category",
+     "value": "Mixed"
+    }
+   ],
+   "libraryGroup": "heritage",
+   "keywords": "unesco world heritage list whc components constituents parts serial properties sites cultural natural mixed in danger",
+   "description": "Every component of the 486 serial properties of the World Heritage List (those inscribed as several parts: the Aalto works, the Struve arc, the Frontiers of the Roman Empire), 5,612 points with the component's name and reference and the property it belongs to. From the components list of UNESCO's open data; 0.9 MB (155 KB once compressed by the server), a property's name and category said once for all its components.",
+   "infoUrl": "https://data.unesco.org/explore/dataset/whc001/",
+   "attribution": "UNESCO World Heritage Centre, World Heritage List (data.unesco.org, whc001), CC BY-SA 4.0",
+   "shortAttribution": "UNESCO WHC",
+   "licenseName": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "popup": {
+    "title": [
+     "name"
+    ],
+    "subtitle": [
+     "property"
+    ],
+    "fields": [
+     {
+      "field": "property",
+      "label": "Property"
+     },
+     {
+      "field": "ref",
+      "label": "Reference"
+     },
+     {
+      "field": "category",
+      "label": "Category"
+     },
+     {
+      "field": "danger",
+      "label": "In danger"
+     }
+    ],
+    "hide": [
+     "id_no"
+    ],
+    "rest": false,
+    "links": [
+     {
+      "label": "UNESCO",
+      "url": "https://whc.unesco.org/en/list/{id_no}",
+      "field": "id_no",
+      "pattern": "[0-9]+"
+     }
+    ]
+   }
+  },
+  {
+   "id": "he-nhle-scheduled-monuments",
+   "name": "Scheduled Monuments - England (Historic England, NHLE)",
+   "shortName": "England: scheduled monuments",
+   "kind": "vector",
+   "type": "geojson",
+   "format": "arcgis",
+   "url": "https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/6/query?where=1%3D1&outFields=ListEntry,Name,area_ha&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.00004&f=geojson",
+   "geometries": [
+    "polygon"
+   ],
+   "bounds": [
+    -6.45,
+    49.86,
+    1.77,
+    55.82
+   ],
+   "color": "#b45309",
+   "libraryGroup": "heritage",
+   "keywords": "heritage england historic england nhle national heritage list protected designation scheduled monuments ancient monuments archaeology barrow hillfort roman villa castle deserted village",
+   "description": "The 20,006 scheduled monuments of the National Heritage List for England: barrows, hillforts, Roman forts and villas, deserted villages, castles, crosses, the nationally important archaeological sites protected by the Ancient Monuments and Archaeological Areas Act 1979, as their scheduled areas. Read live from the agency's ArcGIS FeatureServer (CORS open, no key) page after page, 2,000 records a request (11 requests, about 2 MB compressed, simplified to about 4 m). England only.",
+   "infoUrl": "https://historicengland.org.uk/listing/the-list/data-downloads/",
+   "attribution": "Contains Historic England data © Historic England 2026. Contains Ordnance Survey data © Crown copyright and database right 2026. National Heritage List for England, Open Government Licence v3.0",
+   "shortAttribution": "Historic England, OGL v3",
+   "licenseName": "Open Government Licence v3.0",
+   "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+   "popup": {
+    "title": [
+     "Name"
+    ],
+    "fields": [
+     {
+      "field": "ListEntry",
+      "label": "List entry"
+     },
+     {
+      "field": "area_ha",
+      "label": "Area",
+      "suffix": " ha"
+     }
+    ],
+    "hide": [
+     "hyperlink"
+    ],
+    "links": [
+     {
+      "label": "Historic England",
+      "url": "https://historicengland.org.uk/listing/the-list/list-entry/{ListEntry}",
+      "field": "ListEntry",
+      "pattern": "[0-9]+"
+     }
+    ]
+   },
+   "sample": {
+    "lng": -1.826,
+    "lat": 51.179,
+    "zoom": 13
+   }
+  },
+  {
+   "id": "he-nhle-parks-gardens",
+   "name": "Registered Parks and Gardens - England (Historic England, NHLE)",
+   "shortName": "England: parks and gardens",
+   "kind": "vector",
+   "type": "geojson",
+   "format": "arcgis",
+   "url": "https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/7/query?where=1%3D1&outFields=ListEntry,Name,Grade,area_ha&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.0001&f=geojson",
+   "geometries": [
+    "polygon"
+   ],
+   "bounds": [
+    -6.45,
+    49.86,
+    1.77,
+    55.82
+   ],
+   "color": "#16a34a",
+   "categoryLabel": "Grade",
+   "categories": [
+    {
+     "label": "Grade I",
+     "color": "#b91c1c",
+     "field": "Grade",
+     "value": "I"
+    },
+    {
+     "label": "Grade II*",
+     "color": "#ea580c",
+     "field": "Grade",
+     "value": "II*"
+    },
+    {
+     "label": "Grade II",
+     "color": "#16a34a",
+     "field": "Grade",
+     "value": "II"
+    }
+   ],
+   "libraryGroup": "heritage",
+   "keywords": "heritage england historic england nhle national heritage list protected designation registered parks gardens designed landscape country house park cemetery grade",
+   "description": "The 1,721 parks and gardens of special historic interest on the Register of Historic England: designed landscapes, country house parks, public parks, cemeteries, by grade (I, II*, II). Read live from the agency's ArcGIS FeatureServer (CORS open, no key) page after page, 2,000 records a request (one request, simplified to about 10 m). England only.",
+   "infoUrl": "https://historicengland.org.uk/listing/the-list/data-downloads/",
+   "attribution": "Contains Historic England data © Historic England 2026. Contains Ordnance Survey data © Crown copyright and database right 2026. National Heritage List for England, Open Government Licence v3.0",
+   "shortAttribution": "Historic England, OGL v3",
+   "licenseName": "Open Government Licence v3.0",
+   "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+   "popup": {
+    "title": [
+     "Name"
+    ],
+    "fields": [
+     {
+      "field": "Grade",
+      "label": "Grade"
+     },
+     {
+      "field": "ListEntry",
+      "label": "List entry"
+     },
+     {
+      "field": "area_ha",
+      "label": "Area",
+      "suffix": " ha"
+     }
+    ],
+    "hide": [
+     "hyperlink"
+    ],
+    "links": [
+     {
+      "label": "Historic England",
+      "url": "https://historicengland.org.uk/listing/the-list/list-entry/{ListEntry}",
+      "field": "ListEntry",
+      "pattern": "[0-9]+"
+     }
+    ]
+   },
+   "sample": {
+    "lng": -1.361,
+    "lat": 51.841,
+    "zoom": 12
+   }
+  },
+  {
+   "id": "he-nhle-battlefields",
+   "name": "Registered Battlefields - England (Historic England, NHLE)",
+   "shortName": "England: battlefields",
+   "kind": "vector",
+   "type": "geojson",
+   "format": "arcgis",
+   "url": "https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/8/query?where=1%3D1&outFields=ListEntry,Name,area_ha&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.0001&f=geojson",
+   "geometries": [
+    "polygon"
+   ],
+   "bounds": [
+    -6.45,
+    49.86,
+    1.77,
+    55.82
+   ],
+   "color": "#dc2626",
+   "polygonFill": false,
+   "libraryGroup": "heritage",
+   "keywords": "heritage england historic england nhle national heritage list protected designation registered battlefields battle war civil war wars of the roses",
+   "description": "The 47 battlefields on Historic England's Register of Historic Battlefields, from Maldon (991) to Sedgemoor (1685), as their registered areas. Read live from the agency's ArcGIS FeatureServer (CORS open, no key) page after page, 2,000 records a request (one request).",
+   "infoUrl": "https://historicengland.org.uk/listing/the-list/data-downloads/",
+   "attribution": "Contains Historic England data © Historic England 2026. Contains Ordnance Survey data © Crown copyright and database right 2026. National Heritage List for England, Open Government Licence v3.0",
+   "shortAttribution": "Historic England, OGL v3",
+   "licenseName": "Open Government Licence v3.0",
+   "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+   "popup": {
+    "title": [
+     "Name"
+    ],
+    "fields": [
+     {
+      "field": "ListEntry",
+      "label": "List entry"
+     },
+     {
+      "field": "area_ha",
+      "label": "Area",
+      "suffix": " ha"
+     }
+    ],
+    "hide": [
+     "hyperlink"
+    ],
+    "links": [
+     {
+      "label": "Historic England",
+      "url": "https://historicengland.org.uk/listing/the-list/list-entry/{ListEntry}",
+      "field": "ListEntry",
+      "pattern": "[0-9]+"
+     }
+    ]
+   },
+   "sample": {
+    "lng": -1.405,
+    "lat": 52.592,
+    "zoom": 12
+   }
+  },
+  {
+   "id": "he-nhle-protected-wrecks",
+   "name": "Protected Wreck Sites - England (Historic England, NHLE)",
+   "shortName": "England: protected wrecks",
+   "kind": "vector",
+   "type": "geojson",
+   "format": "arcgis",
+   "url": "https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/9/query?where=1%3D1&outFields=ListEntry,Name,area_ha&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.00004&f=geojson",
+   "geometries": [
+    "polygon"
+   ],
+   "bounds": [
+    -7.6,
+    49.5,
+    2.1,
+    55.9
+   ],
+   "color": "#2563eb",
+   "polygonFill": false,
+   "libraryGroup": "heritage",
+   "keywords": "heritage england historic england nhle national heritage list protected designation protected wreck sites shipwreck maritime underwater archaeology mary rose",
+   "description": "The 57 wrecks designated under the Protection of Wrecks Act 1973 in English waters (the Mary Rose, HMS/m A1, the London), as their restricted areas at sea. Read live from the agency's ArcGIS FeatureServer (CORS open, no key) page after page, 2,000 records a request (one request).",
+   "infoUrl": "https://historicengland.org.uk/listing/the-list/data-downloads/",
+   "attribution": "Contains Historic England data © Historic England 2026. Contains Ordnance Survey data © Crown copyright and database right 2026. National Heritage List for England, Open Government Licence v3.0",
+   "shortAttribution": "Historic England, OGL v3",
+   "licenseName": "Open Government Licence v3.0",
+   "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+   "popup": {
+    "title": [
+     "Name"
+    ],
+    "fields": [
+     {
+      "field": "ListEntry",
+      "label": "List entry"
+     },
+     {
+      "field": "area_ha",
+      "label": "Area",
+      "suffix": " ha"
+     }
+    ],
+    "hide": [
+     "hyperlink"
+    ],
+    "links": [
+     {
+      "label": "Historic England",
+      "url": "https://historicengland.org.uk/listing/the-list/list-entry/{ListEntry}",
+      "field": "ListEntry",
+      "pattern": "[0-9]+"
+     }
+    ]
+   },
+   "sample": {
+    "lng": -1.105,
+    "lat": 50.758,
+    "zoom": 12
+   }
+  },
+  {
+   "id": "he-heritage-at-risk-2026",
+   "name": "Heritage at Risk Register 2026 - England (Historic England)",
+   "shortName": "England: heritage at risk 2026",
+   "kind": "vector",
+   "type": "geojson",
+   "format": "arcgis",
+   "url": "https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/Historic%20England%20Heritage%20at%20Risk%20Register%202026%20points/FeatureServer/0/query?where=1%3D1&outFields=List_Entry,EntryName,HeritageCa,Risk_Metho,URL&outSR=4326&geometryPrecision=6&f=geojson",
+   "geometries": [
+    "point"
+   ],
+   "bounds": [
+    -6.45,
+    49.86,
+    1.77,
+    55.82
+   ],
+   "color": "#dc2626",
+   "categoryLabel": "Designation",
+   "categories": [
+    {
+     "label": "listed building",
+     "color": "#b45309",
+     "field": "HeritageCa",
+     "value": "Listed Building"
+    },
+    {
+     "label": "scheduled monument",
+     "color": "#7c3aed",
+     "field": "HeritageCa",
+     "value": "Scheduled Monument"
+    },
+    {
+     "label": "conservation area",
+     "color": "#0891b2",
+     "field": "HeritageCa",
+     "value": "Conservation Area"
+    },
+    {
+     "label": "park, garden, battlefield, wreck",
+     "color": "#16a34a",
+     "field": "HeritageCa",
+     "value": [
+      "Registered Park and Garden",
+      "Registered Battlefield",
+      "Protected Wreck Site"
+     ]
+    }
+   ],
+   "libraryGroup": "heritage",
+   "keywords": "heritage at risk register england historic england condition decay vulnerable listed buildings scheduled monuments conservation areas places of worship",
+   "description": "The 4,991 entries of Historic England's Heritage at Risk Register 2026: listed buildings, scheduled monuments, conservation areas, parks, battlefields and wrecks judged at risk from neglect, decay or inappropriate change, one point each with its designation and assessment type. Read live from the agency's ArcGIS FeatureServer (CORS open, no key) page after page, 2,000 records a request (three requests). England only.",
+   "infoUrl": "https://historicengland.org.uk/advice/heritage-at-risk/",
+   "attribution": "Contains Historic England data © Historic England 2026, Heritage at Risk Register 2026, Open Government Licence v3.0",
+   "shortAttribution": "Historic England, OGL v3",
+   "licenseName": "Open Government Licence v3.0",
+   "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+   "popup": {
+    "title": [
+     "EntryName"
+    ],
+    "fields": [
+     {
+      "field": "HeritageCa",
+      "label": "Designation"
+     },
+     {
+      "field": "Risk_Metho",
+      "label": "Assessed as"
+     },
+     {
+      "field": "List_Entry",
+      "label": "List entry"
+     }
+    ],
+    "hide": [
+     "URL"
+    ],
+    "links": [
+     {
+      "label": "Heritage at Risk entry",
+      "url": "{URL}",
+      "field": "URL"
+     },
+     {
+      "label": "List entry",
+      "url": "https://historicengland.org.uk/listing/the-list/list-entry/{List_Entry}",
+      "field": "List_Entry",
+      "pattern": "[0-9]+"
+     }
+    ]
+   },
+   "sample": {
+    "lng": -0.12,
+    "lat": 51.51,
+    "zoom": 12
+   }
+  },
+  {
+   "id": "ie-nms-holy-wells",
+   "name": "Holy wells - Ireland (National Monuments Service, SMR)",
+   "shortName": "Ireland: holy wells",
+   "kind": "vector",
+   "type": "geojson",
+   "format": "arcgis",
+   "url": "https://services-eu1.arcgis.com/HyjXgkV6KGMSF3jt/arcgis/rest/services/National_Monuments_Service_Holy_Wells/FeatureServer/0/query?where=1%3D1&outFields=SMRS,MONUMENT_T,TOWNLAND,COUNTY,FIRST_EDIT,LATEST_EDI&outSR=4326&geometryPrecision=6&f=geojson",
+   "geometries": [
+    "point"
+   ],
+   "bounds": [
+    -10.7,
+    51.4,
+    -5.9,
+    55.45
+   ],
+   "color": "#0891b2",
+   "libraryGroup": "heritage",
+   "keywords": "heritage ireland éire archaeology national monuments service smr sites and monuments record archaeological survey holy wells ritual site tobar pilgrimage",
+   "description": "The 3,025 holy wells of the Sites and Monuments Record of the Republic of Ireland, with the names the first and latest Ordnance Survey editions gave them (1840s and 1910s). Read live from the agency's ArcGIS FeatureServer (CORS open, no key) page after page, 2,000 records a request (two requests).",
+   "infoUrl": "https://data.gov.ie/organization/national-monuments-service",
+   "attribution": "National Monuments Service, Department of Housing, Local Government and Heritage (Ireland), Sites and Monuments Record open data, CC BY 4.0",
+   "shortAttribution": "National Monuments Service (IE), CC BY 4.0",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "popup": {
+    "title": [
+     "MONUMENT_T"
+    ],
+    "subtitle": [
+     "TOWNLAND"
+    ],
+    "fields": [
+     {
+      "field": "SMRS",
+      "label": "SMR"
+     },
+     {
+      "field": "TOWNLAND",
+      "label": "Townland"
+     },
+     {
+      "field": "COUNTY",
+      "label": "County"
+     },
+     {
+      "field": "FIRST_EDIT",
+      "label": "First OS edition"
+     },
+     {
+      "field": "LATEST_EDI",
+      "label": "Latest OS edition"
+     }
+    ],
+    "hide": [
+     "WEBSITE_LI"
+    ],
+    "rest": false,
+    "links": [
+     {
+      "label": "Historic Environment Viewer",
+      "url": "https://maps.archaeology.ie/HistoricEnvironment/?SMRS={SMRS}",
+      "field": "SMRS",
+      "pattern": "[A-Z]{2}[0-9A-Z-]+"
+     }
+    ]
+   },
+   "sample": {
+    "lng": -9.13,
+    "lat": 53.02,
+    "zoom": 11
+   }
+  },
+  {
+   "id": "ie-nms-stone-circles",
+   "name": "Stone circles - Ireland (National Monuments Service, SMR)",
+   "shortName": "Ireland: stone circles",
+   "kind": "vector",
+   "type": "geojson",
+   "format": "arcgis",
+   "url": "https://services-eu1.arcgis.com/HyjXgkV6KGMSF3jt/arcgis/rest/services/National_Monuments_Service_Stone_Circles/FeatureServer/0/query?where=1%3D1&outFields=SMRS,MONUMENT_T,TOWNLAND,COUNTY&outSR=4326&geometryPrecision=6&f=geojson",
+   "geometries": [
+    "point"
+   ],
+   "bounds": [
+    -10.7,
+    51.4,
+    -5.9,
+    55.45
+   ],
+   "color": "#7c3aed",
+   "libraryGroup": "heritage",
+   "keywords": "heritage ireland éire archaeology national monuments service smr sites and monuments record archaeological survey stone circles megalith bronze age recumbent",
+   "description": "The 255 stone circles of the Sites and Monuments Record of the Republic of Ireland (Drombeg, Beltany, the Cork and Kerry recumbent circles). Read live from the agency's ArcGIS FeatureServer (CORS open, no key) page after page, 2,000 records a request (one request).",
+   "infoUrl": "https://data.gov.ie/organization/national-monuments-service",
+   "attribution": "National Monuments Service, Department of Housing, Local Government and Heritage (Ireland), Sites and Monuments Record open data, CC BY 4.0",
+   "shortAttribution": "National Monuments Service (IE), CC BY 4.0",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "popup": {
+    "title": [
+     "MONUMENT_T"
+    ],
+    "subtitle": [
+     "TOWNLAND"
+    ],
+    "fields": [
+     {
+      "field": "SMRS",
+      "label": "SMR"
+     },
+     {
+      "field": "TOWNLAND",
+      "label": "Townland"
+     },
+     {
+      "field": "COUNTY",
+      "label": "County"
+     }
+    ],
+    "hide": [
+     "WEBSITE_LI"
+    ],
+    "rest": false,
+    "links": [
+     {
+      "label": "Historic Environment Viewer",
+      "url": "https://maps.archaeology.ie/HistoricEnvironment/?SMRS={SMRS}",
+      "field": "SMRS",
+      "pattern": "[A-Z]{2}[0-9A-Z-]+"
+     }
+    ]
+   },
+   "sample": {
+    "lng": -9,
+    "lat": 51.65,
+    "zoom": 10
+   }
+  },
+  {
+   "id": "ie-nms-rock-art",
+   "name": "Prehistoric rock art - Ireland (National Monuments Service, SMR)",
+   "shortName": "Ireland: rock art",
+   "kind": "vector",
+   "type": "geojson",
+   "format": "arcgis",
+   "url": "https://services-eu1.arcgis.com/HyjXgkV6KGMSF3jt/arcgis/rest/services/National_Monuments_Services_Prehistoric_Rock_Art/FeatureServer/0/query?where=1%3D1&outFields=SMRS,MONUMENT_T,TOWNLAND,COUNTY&outSR=4326&geometryPrecision=6&f=geojson",
+   "geometries": [
+    "point"
+   ],
+   "bounds": [
+    -10.7,
+    51.4,
+    -5.9,
+    55.45
+   ],
+   "color": "#b45309",
+   "categoryLabel": "Type",
+   "categories": [
+    {
+     "label": "passage tomb art",
+     "color": "#dc2626",
+     "field": "MONUMENT_T",
+     "value": [
+      "Passage tomb art",
+      "Passage tomb art (present location)"
+     ]
+    },
+    {
+     "label": "cupmarked stone",
+     "color": "#2563eb",
+     "field": "MONUMENT_T",
+     "value": [
+      "Cupmarked stone",
+      "Cupmarked stone (present location)"
+     ]
+    },
+    {
+     "label": "rock art",
+     "color": "#b45309",
+     "field": "MONUMENT_T",
+     "value": [
+      "Rock art",
+      "Rock art (present location)"
+     ]
+    }
+   ],
+   "libraryGroup": "heritage",
+   "keywords": "heritage ireland éire archaeology national monuments service smr sites and monuments record archaeological survey rock art petroglyph cup and ring cupmarked passage tomb art prehistoric",
+   "description": "The 950 rock art records of the Sites and Monuments Record of the Republic of Ireland: cup-and-ring marked rocks, cupmarked stones and passage tomb art (the Iveragh peninsula, the Boyne). Read live from the agency's ArcGIS FeatureServer (CORS open, no key) page after page, 2,000 records a request (one request).",
+   "infoUrl": "https://data.gov.ie/organization/national-monuments-service",
+   "attribution": "National Monuments Service, Department of Housing, Local Government and Heritage (Ireland), Sites and Monuments Record open data, CC BY 4.0",
+   "shortAttribution": "National Monuments Service (IE), CC BY 4.0",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "popup": {
+    "title": [
+     "MONUMENT_T"
+    ],
+    "subtitle": [
+     "TOWNLAND"
+    ],
+    "fields": [
+     {
+      "field": "SMRS",
+      "label": "SMR"
+     },
+     {
+      "field": "TOWNLAND",
+      "label": "Townland"
+     },
+     {
+      "field": "COUNTY",
+      "label": "County"
+     }
+    ],
+    "hide": [
+     "WEBSITE_LI"
+    ],
+    "rest": false,
+    "links": [
+     {
+      "label": "Historic Environment Viewer",
+      "url": "https://maps.archaeology.ie/HistoricEnvironment/?SMRS={SMRS}",
+      "field": "SMRS",
+      "pattern": "[A-Z]{2}[0-9A-Z-]+"
+     }
+    ]
+   },
+   "sample": {
+    "lng": -9.93,
+    "lat": 52,
+    "zoom": 10
+   }
+  },
+  {
+   "id": "amazon-sites-walker2023",
+   "name": "Amazonian archaeological sites - Walker et al. 2023 (earthworks, dark earths)",
+   "shortName": "Amazon earthworks (Walker 2023)",
+   "kind": "vector",
+   "type": "geojson",
+   "url": "/vector/amazon-sites-walker2023.geojson",
+   "geometries": [
+    "point"
+   ],
+   "color": "#f97316",
+   "pointRadius": 7,
+   "categoryLabel": "Site type",
+   "categories": [
+    {
+     "label": "earthwork",
+     "color": "#f97316",
+     "field": "type",
+     "value": "Earthwork"
+    },
+    {
+     "label": "dark earth (ADE)",
+     "color": "#a855f7",
+     "field": "type",
+     "value": "Amazonian Dark Earth"
+    },
+    {
+     "label": "other site",
+     "color": "#94a3b8",
+     "field": "type",
+     "value": "Other site"
+    }
+   ],
+   "libraryGroup": "heritage",
+   "keywords": "amazon amazonia amazonian archaeology earthworks geoglyphs ring ditches mound villages dark earth terra preta ade acre rondonia bolivia brazil walker peerj known sites reference mound detector validation",
+   "description": "The 2,081 known archaeological sites of the Amazon basin that Walker et al. (PeerJ, 2023) compiled from published surveys to train their site-prediction model: 1,253 earthworks (geoglyphs, ring ditches, mound villages), 455 Amazonian Dark Earth (terra preta) sites and 373 other sites. One point per site, with its type and how many decimals its coordinates were written with (2 decimals is about 1 km, 4 about 10 m; written, not measured). A reference layer for the Amazon geoglyphs views and for checking terrain candidates. The list names no source paper per site. 0.46 MB, served by the app.",
+   "infoUrl": "https://doi.org/10.7717/peerj.15137",
+   "attribution": "Walker RS, Ferguson JR, Olmeda A, Hamilton MJ, Elghammer J, Buchanan B (2023), Predicting the geographic distribution of ancient Amazonian archaeological sites with machine learning, PeerJ 11:e15137 (CC BY 4.0); data: Zenodo 10.5281/zenodo.7651334",
+   "shortAttribution": "Walker et al. 2023 (PeerJ)",
+   "licenseName": "CC BY 4.0 (article and its data; Zenodo release marked open)",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+   "popup": {
+    "title": [
+     "type"
+    ],
+    "fields": [
+     {
+      "field": "source",
+      "label": "Source"
+     },
+     {
+      "field": "precision",
+      "label": "Coordinates"
+     }
+    ],
+    "hide": [
+     "decimals"
+    ],
+    "rest": false,
+    "links": [
+     {
+      "label": "Paper (PeerJ)",
+      "url": "https://doi.org/10.7717/peerj.15137"
+     },
+     {
+      "label": "Data (Zenodo)",
+      "url": "https://doi.org/10.5281/zenodo.7651334"
+     }
+    ]
+   },
+   "sample": {
+    "lng": -67.6,
+    "lat": -10,
+    "zoom": 9
+   }
+  }
+ ]
+}
