@@ -15,6 +15,7 @@ import { Tip } from "@/components/ui/tooltip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { byodLandmarksOpenAtom, customVectorSourcesAtom, landmarkModelsAtom, landmarksOtherBuildingsAtom, osmBuildings3dAtom, protomapsKeyAtom } from "@/lib/settings-atoms"
 import { findVectorSource } from "@/lib/vector-sources"
+import { withFlagOn } from "@/lib/parent-auto-on"
 import { VIEW_IDS } from "@/lib/grid-layouts"
 import { LANDMARKS_MIN_ZOOM } from "@/components/LayersAndSources/LandmarksLayers"
 import { GroupHeading, PasswordInput, SliderControl } from "./controls-components"
@@ -87,6 +88,9 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
   // One list for every view: the same model shown in two views is listed once.
   const models = [...new Map(Object.values(perView).flat().map((m) => [m.id, m])).values()]
   const others = useOtherBuildings(state, setState)
+  // The controls show while Landmarks is off too; changing one turns it on
+  // (the parent auto-on rule, lib/parent-auto-on.ts).
+  const setSub: SetAppState = (u) => setState(withFlagOn(state, u, "showLandmarks"))
 
   return (
     <div className="space-y-2 pt-2 mt-2 border-t">
@@ -100,11 +104,11 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
           <Switch aria-label="Show landmarks" checked={on} onCheckedChange={(v) => setState({ showLandmarks: v })} className="cursor-pointer" />
         </Tip>
       </div>
-      {open && on && (
+      {open && (
         <div className="space-y-2 pl-1">
-          <Row id="landmarks-models" label="Landmark models" checked={state.landmarksModels} onChange={(v) => setState({ landmarksModels: v })}
+          <Row id="landmarks-models" label="Landmark models" checked={state.landmarksModels} onChange={(v) => setSub({ landmarksModels: v })}
             tip="Open Landmarks: about 90 hand-made 3D models of landmarks, mostly in Paris, San Francisco and London, shown from zoom 15. Each hides the Overture walls under it." />
-          <Row id="landmarks-roofs" label="Buildings (Overture)" checked={state.landmarksRoofs} onChange={(v) => setState({ landmarksRoofs: v })}
+          <Row id="landmarks-roofs" label="Buildings (Overture)" checked={state.landmarksRoofs} onChange={(v) => setSub({ landmarksRoofs: v })}
             tip="Overture's buildings extruded by their height (else floors × 3 m, else the height when unknown below). From zoom 15; heavy tiles in dense cities." />
           {state.landmarksRoofs && (
             <div className="space-y-2 pl-3 border-l ml-1">
@@ -116,7 +120,7 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
               ))}
               <div className="flex items-center gap-2 min-w-0">
                 <Label className="text-sm shrink-0">Roofs</Label>
-                <Select value={state.landmarksRoofStyle} items={ROOF_STYLES} onValueChange={(v) => v && setState({ landmarksRoofStyle: v })}>
+                <Select value={state.landmarksRoofStyle} items={ROOF_STYLES} onValueChange={(v) => v && setSub({ landmarksRoofStyle: v })}>
                   <Tip content="Real: the roof shape (gabled, hipped, mansard, dome, onion …) and roof color Overture has from OpenStreetMap's roof:shape. Few buildings have one: in Paris, 4 % of OpenStreetMap's buildings and 40 % of its building parts; the others stay flat. Real + inferred: the same, and a guessed shape on the others (houses and churches gabled, blocks of 4 to 9 floors mansard, lower buildings hipped, towers, industry and large footprints flat): not data, a guess. Flat: every building flat-topped.">
                     <SelectTrigger id="landmarks-roof-style" className="h-7 flex-1 min-w-0 text-xs cursor-pointer"><SelectValue /></SelectTrigger>
                   </Tip>
@@ -128,12 +132,12 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
               {state.landmarksRoofStyle === "inferred" && (
                 <p className="text-[11px] text-muted-foreground break-words">Inferred roofs are guessed from each building's class, floors and footprint, not mapped: right for a Paris block or a house, wrong often enough elsewhere.</p>
               )}
-              <Row id="landmarks-facades" label="Facade colors" checked={state.landmarksFacades} onChange={(v) => setState({ landmarksFacades: v })}
+              <Row id="landmarks-facades" label="Facade colors" checked={state.landmarksFacades} onChange={(v) => setSub({ landmarksFacades: v })}
                 tip="Paint the walls in Overture's facade color or material, toned down." />
               <BuildingDefaultHeightSlider sliderId="landmarks-default-height" />
             </div>
           )}
-          <Row id="landmarks-trees" label="Trees" checked={state.landmarksTrees} onChange={(v) => setState({ landmarksTrees: v })}
+          <Row id="landmarks-trees" label="Trees" checked={state.landmarksTrees} onChange={(v) => setSub({ landmarksTrees: v })}
             tip="Trees mapped in OpenStreetMap, plus trees scattered in parks and woods. From Protomaps tiles with a Protomaps API key, else from Overture's base theme (keyless, the same mapped trees; heavier tiles in dense cities)." />
           {state.landmarksTrees && (
             <div className="space-y-2 pl-1">
@@ -149,7 +153,7 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
               )}
               <div className="flex items-center gap-2 min-w-0">
                 <Label className="text-sm shrink-0">Season</Label>
-                <Select value={state.landmarksSeason} items={SEASONS} onValueChange={(v) => v && setState({ landmarksSeason: v })}>
+                <Select value={state.landmarksSeason} items={SEASONS} onValueChange={(v) => v && setSub({ landmarksSeason: v })}>
                   <Tip content="Sun date: the day of year of the light (Light Direction, date and time), at the map's latitude. Today: today's date. Leaves turn in autumn and fall in winter.">
                     <SelectTrigger id="landmarks-season" className="h-7 flex-1 min-w-0 text-xs cursor-pointer"><SelectValue /></SelectTrigger>
                   </Tip>
@@ -158,12 +162,12 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
                   </SelectContent>
                 </Select>
               </div>
-              <SliderControl label="Tree density" sliderId="landmarks-tree-density" value={state.landmarksTreeDensity} onChange={(v) => setState({ landmarksTreeDensity: v })} min={0} max={1} step={0.05} decimals={2} />
+              <SliderControl label="Tree density" sliderId="landmarks-tree-density" value={state.landmarksTreeDensity} onChange={(v) => setSub({ landmarksTreeDensity: v })} min={0} max={1} step={0.05} decimals={2} />
             </div>
           )}
           <div className="flex items-center gap-2 min-w-0">
             <Label className="text-sm shrink-0">Lights</Label>
-            <Select value={state.landmarksTheme} items={THEMES} onValueChange={(v) => v && setState({ landmarksTheme: v })}>
+            <Select value={state.landmarksTheme} items={THEMES} onValueChange={(v) => v && setSub({ landmarksTheme: v })}>
               <Tip content="Lights and palettes of the models, roofs and trees">
                 <SelectTrigger id="landmarks-theme" className="h-7 flex-1 min-w-0 text-xs cursor-pointer"><SelectValue /></SelectTrigger>
               </Tip>

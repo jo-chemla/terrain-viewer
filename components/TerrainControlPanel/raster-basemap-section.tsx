@@ -243,7 +243,6 @@ export const RasterBasemapSection: React.FC<{
           {perViewEffective ? (
             isSplit ? (
               <div className="space-y-1.5">
-                <GroupHeading>Raster basemaps</GroupHeading>
                 {visibleBuiltinOptions.map(({ value, label }) => {
                   // Terrain mode's own split (Overlay or Side) is always
                   // forced to 2x1 (see TerrainViewer's effectiveGridLayout),
@@ -297,7 +296,6 @@ export const RasterBasemapSection: React.FC<{
               </div>
             ) : (
               <div className="space-y-1">
-                <GroupHeading>Raster basemaps</GroupHeading>
                 {/* min-h-8: every row is as tall as the ones carrying the
                     info button (h-8, the built-ins with a record: not
                     Historical, OSM or None), and as the user's own source
