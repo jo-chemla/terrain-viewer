@@ -1,6 +1,6 @@
 // The local tile service: the Terrain Viewer tile service (tile-server/)
 // shipped inside the app, started on this computer for the QGIS plugin and
-// other XYZ clients. Settings > Desktop: local tile service turns it on and
+// other XYZ clients. Settings > Tile service, Service (desktop app) turns it on and
 // off and sets its port (3400 by default); off by default. The setting is
 // kept here, in <state dir>/tile-service.json, so a service left on starts
 // again with the app.

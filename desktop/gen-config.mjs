@@ -66,7 +66,7 @@ const release = `
   },`
 const copy = Object.fromEntries(kept.map((f) => [`../dist/${f}`, `views/app/${f}`]))
 if (!docsBundled) copy["online-docs/index.html"] = "views/app/docs/index.html"
-// The local tile service (Settings > Desktop: local tile service,
+// The local tile service (Settings > Tile service, Service (desktop app),
 // src/bun/tile-service.ts): Node, the service and its node_modules for this
 // platform, staged in tile-service/ by ci-bundle.sh
 // (`python ../qgis-plugin/make_zip.py --server-dir <platform> tile-service`),

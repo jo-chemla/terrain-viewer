@@ -28,7 +28,7 @@ import {
   isSettingsApiKeysOpenAtom, isSettingsMapBoundsOpenAtom,
   isSettingsSaveProjectOpenAtom, isSettingsResourcesOpenAtom,
   isSettingsWhatsNewOpenAtom, lastSeenChangelogAtAtom, changelogViewAtom, changelogEntriesOpenAtom,
-  isTourOpenAtom, isSettingsDesktopTileServiceOpenAtom, isSettingsTileServiceOpenAtom, tileUrlsBetaEnabledAtom,
+  isTourOpenAtom, isSettingsTileServiceOpenAtom, tileUrlsBetaEnabledAtom,
 } from "@/lib/settings-atoms"
 import { CHANGELOG_ENTRIES, LATEST_CHANGELOG_RELEASED_AT, type ChangelogEntry } from "@/lib/changelog"
 import { MAX_BOUNDS_MODES, type MaxBoundsMode } from "@/lib/max-bounds"
@@ -351,22 +351,17 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [isMapBoundsOpen, setIsMapBoundsOpen] = useAtom(isSettingsMapBoundsOpenAtom)
   const [isSaveProjectOpen, setIsSaveProjectOpen] = useAtom(isSettingsSaveProjectOpenAtom)
   const [isResourcesOpen, setIsResourcesOpen] = useAtom(isSettingsResourcesOpenAtom)
-  // The desktop app's own section counts only where it renders, so on the
-  // web a hidden section's stored state never flips the button's label.
-  const [isDesktopTileServiceOpen, setIsDesktopTileServiceOpen] = useAtom(isSettingsDesktopTileServiceOpenAtom)
   const [isTileServiceOpen, setIsTileServiceOpen] = useAtom(isSettingsTileServiceOpenAtom)
   const [tileUrlsBeta, setTileUrlsBeta] = useAtom(tileUrlsBetaEnabledAtom)
   const settingsSectionOpenStates = [
     isWhatsNewOpen, isAppearanceOpen, isKeyboardShortcutsOpen, isVisualizationModesOpen, isStreamingOpen,
     isStoragePersistenceOpen, isBetaOpen, isTileServiceOpen,
     isApiKeysOpen, isMapBoundsOpen, isSaveProjectOpen, isResourcesOpen,
-    ...(isDesktopApp ? [isDesktopTileServiceOpen] : []),
   ]
   const settingsSectionSetters = [
     setIsWhatsNewOpen, setIsAppearanceOpen, setIsKeyboardShortcutsOpen, setIsVisualizationModesOpen, setIsStreamingOpen,
     setIsStoragePersistenceOpen, setIsBetaOpen, setIsTileServiceOpen,
     setIsApiKeysOpen, setIsMapBoundsOpen, setIsSaveProjectOpen, setIsResourcesOpen,
-    ...(isDesktopApp ? [setIsDesktopTileServiceOpen] : []),
   ]
   const allSettingsFolded = settingsSectionOpenStates.every((open) => !open)
   const handleFoldExpandAllSettings = () => {
@@ -1045,16 +1040,6 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
             </div>
           </CollapsibleSection>
 
-          {/* Desktop app only: never rendered on the website. */}
-          {isDesktopApp && (
-            <>
-              <Separator />
-              <CollapsibleSection title="Desktop: local tile service" openAtom={isSettingsDesktopTileServiceOpenAtom}>
-                <DesktopTileServiceSettings />
-              </CollapsibleSection>
-            </>
-          )}
-
           <Separator />
           <CollapsibleSection title="Beta" openAtom={isSettingsBetaOpenAtom} contentClassName="space-y-4 pt-2">
             {!historicalMode && (
@@ -1160,8 +1145,27 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
           </CollapsibleSection>
 
           <Separator />
-          <CollapsibleSection title="Tile service" openAtom={isSettingsTileServiceOpenAtom}>
-            <TileServiceSettings state={state} />
+          {/* One section, two parts: the service the desktop app runs on this
+              computer (its controls exist in the desktop app only; the website
+              shows a line saying so), and the client settings both share. */}
+          <CollapsibleSection title="Tile service" openAtom={isSettingsTileServiceOpenAtom} contentClassName="space-y-4 pt-2">
+            <div className="space-y-2 min-w-0">
+              <h4 className="text-sm font-semibold">Service (desktop app)</h4>
+              {isDesktopApp ? (
+                <DesktopTileServiceSettings />
+              ) : (
+                <p className="text-xs text-muted-foreground break-words">
+                  The Terrain Viewer desktop app can run the tile service on this computer
+                  (<span className="font-mono">http://localhost:3400</span>), for the QGIS plugin and any XYZ
+                  client; its controls are in this section of the desktop app.
+                </p>
+              )}
+            </div>
+            <Separator />
+            <div className="space-y-2 min-w-0">
+              <h4 className="text-sm font-semibold">Client</h4>
+              <TileServiceSettings state={state} />
+            </div>
           </CollapsibleSection>
 
           <Separator />

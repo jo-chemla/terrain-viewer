@@ -23,7 +23,7 @@ export { TIMELAPSE_FIRST_YEAR, TIMELAPSE_LAST_YEAR } from "../lib/google-timelap
 export { colorRampsFlat, remapColorRampStops } from "../lib/color-ramps"
 export { default as chroma } from "chroma-js"
 // The quick-start addresses (lib/tile-service-quickstart.ts), shared with the
-// desktop app's Settings > Desktop: local tile service.
+// desktop app's Settings > Tile service, Service (desktop app).
 export { tileServiceQuickstart } from "../lib/tile-service-quickstart"
 // The built-in basemaps with a fixed address: what /basemap-tiles/{source}/...
 // takes besides the dated imagery (server.mjs basemaps()).

@@ -624,7 +624,10 @@ interface SettingsSectionsOpenState {
   mapBounds: boolean
   saveProject: boolean
   resources: boolean
-  desktopTileService: boolean
+  // Settings > Tile service, its desktop-app service and its client parts
+  // (one section since 2026-12-13). A stored record may still carry
+  // desktopTileService, the desktop part's own fold until then: nothing reads
+  // it, so it stays as a harmless leftover and this field decides alone.
   tileService: boolean
 }
 const settingsSectionsOpenAtom = atomWithStorage<SettingsSectionsOpenState>("settingsSectionsOpen", {
@@ -639,7 +642,6 @@ const settingsSectionsOpenAtom = atomWithStorage<SettingsSectionsOpenState>("set
   mapBounds: false,
   saveProject: false,
   resources: false,
-  desktopTileService: true,
   tileService: true,
 }, undefined, { getOnInit: true })
 export const isSettingsAppearanceOpenAtom = booleanField(settingsSectionsOpenAtom, "appearance")
@@ -653,9 +655,8 @@ export const isSettingsMapBoundsOpenAtom = booleanField(settingsSectionsOpenAtom
 export const isSettingsSaveProjectOpenAtom = booleanField(settingsSectionsOpenAtom, "saveProject")
 export const isSettingsResourcesOpenAtom = booleanField(settingsSectionsOpenAtom, "resources")
 export const isSettingsWhatsNewOpenAtom = booleanField(settingsSectionsOpenAtom, "whatsNew")
-// Desktop app only (Settings > Desktop: local tile service).
-export const isSettingsDesktopTileServiceOpenAtom = booleanField(settingsSectionsOpenAtom, "desktopTileService")
-// Settings > Tile service (its address and the view's tile addresses).
+// Settings > Tile service: the desktop app's local service (desktop app only)
+// and the client's address and the view's tile addresses.
 export const isSettingsTileServiceOpenAtom = booleanField(settingsSectionsOpenAtom, "tileService")
 
 // The Share dialog's foldable blocks (ShareSection.tsx; the link and its copy

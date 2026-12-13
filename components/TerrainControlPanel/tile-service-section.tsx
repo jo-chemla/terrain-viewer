@@ -23,7 +23,7 @@ export { DEFAULT_TILE_SERVICE }
 
 type TestState = { status: "testing" } | { status: "ok"; detail: string } | { status: "error"; detail: string }
 
-/** Settings > Tile service: the service's address (also read by Share's
+/** Settings > Tile service > Client: the service's address (also read by Share's
  *  QGIS project) and, with the beta switched on, the tile addresses that
  *  draw the current view, read from the service's /view. */
 export const TileServiceSettings: React.FC<{ state: AppState }> = ({ state }) => {
@@ -176,7 +176,7 @@ const TileUrlList: React.FC<{ base: string; state: AppState }> = ({ base, state 
       {error && (
         <p className="text-xs text-destructive break-words">
           The tile service at <span className="font-mono">{base}</span> does not answer ({error}). Start it (desktop app:
-          Settings, Desktop: local tile service; or <span className="font-mono">docker run -p 3400:3400 ghcr.io/iconem/terrain-viewer-tiles</span>) or set its address above.
+          Settings, Tile service, Service; or <span className="font-mono">docker run -p 3400:3400 ghcr.io/iconem/terrain-viewer-tiles</span>) or set its address above.
         </p>
       )}
       {!error && !loading && view && rows.length === 0 && (

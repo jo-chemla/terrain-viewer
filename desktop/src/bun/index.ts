@@ -516,7 +516,7 @@ mainWindow.webview.on("host-message", (event: unknown) => {
   // page's "open-file-done" was lost in that reload.
   if (msg?.type === "open-file-request") { if (openFileServed) removeOpenFile(); sendOpenFile(); }
   if (msg?.type === "open-file-done") removeOpenFile();
-  // Settings > Desktop: local tile service (lib/desktop-bridge.ts).
+  // Settings > Tile service, Service (desktop app) (lib/desktop-bridge.ts).
   if (msg?.type === "tile-service-status") reportTileService(tileService.status());
   if (msg?.type === "tile-service-set") void tileService.update(msg as { enabled?: unknown; port?: unknown });
   // The page has loaded (or wants a refresh): replay the latest state.

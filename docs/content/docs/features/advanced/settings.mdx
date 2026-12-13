@@ -63,7 +63,11 @@ Defaults are `{ tells: false, georef: false }`. The historical imagery sources l
 
 ## Tile service
 
-The address of a [tile service](/dev/tile-service) (the one the desktop app or the QGIS plugin runs on this computer, `http://localhost:3400`, or a remote one). Share's **Export QGIS project** uses it. With the **Tile service URLs** beta on, the section also lists the tile addresses that draw the current view, each with a copy button and a **Test** that fetches one tile at the center of the view: each terrain mode, the modes blended, the terrain as quantized mesh (Cesium `layer.json`), the basemap with its overlays and the old maps. Details on the [tile service page](/dev/tile-service#copy-the-tile-addresses-of-a-view-settings--tile-service).
+One section in two parts.
+
+**Service (desktop app)**: in the [desktop app](/features/advanced/desktop#local-tile-service), the switch, port, status, endpoint and quick start of the tile service the app runs on this computer. On the website, a line saying that these controls are in the desktop app.
+
+**Client**, the same in the desktop app and on the website: the address of a [tile service](/dev/tile-service) (the one the desktop app or the QGIS plugin runs on this computer, `http://localhost:3400`, or a remote one). Share's **Export QGIS project** uses it. With the **Tile service URLs** beta on, this part also lists the tile addresses that draw the current view, each with a copy button and a **Test** that fetches one tile at the center of the view: each terrain mode, the modes blended, the terrain as quantized mesh (Cesium `layer.json`), the basemap with its overlays and the old maps. Details on the [tile service page](/dev/tile-service#copy-the-tile-addresses-of-a-view-settings--tile-service).
 
 ## API Keys
 

@@ -49,7 +49,7 @@ On Windows run the build from PowerShell or cmd, not Git Bash: the release step 
 
 ## Local tile service
 
-`src/bun/tile-service.ts` runs the tile service (Settings > Desktop: local tile service, port 3400 by default, off by default) as a child Node process on `Resources/app/tile-service/`. `ci-bundle.sh` stages that folder with `python ../qgis-plugin/make_zip.py --server-dir <platform> tile-service` (needs `cd tile-server && pnpm install && node build.mjs` first, which `desktop.yml` does) and `gen-config.mjs --tile-service=required` adds a copy entry per file. A local build without the folder still works; the setting then says the service is missing.
+`src/bun/tile-service.ts` runs the tile service (Settings > Tile service, Service (desktop app), port 3400 by default, off by default) as a child Node process on `Resources/app/tile-service/`. `ci-bundle.sh` stages that folder with `python ../qgis-plugin/make_zip.py --server-dir <platform> tile-service` (needs `cd tile-server && pnpm install && node build.mjs` first, which `desktop.yml` does) and `gen-config.mjs --tile-service=required` adds a copy entry per file. A local build without the folder still works; the setting then says the service is missing.
 
 ## Known unknowns
 

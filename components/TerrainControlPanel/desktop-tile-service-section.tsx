@@ -13,8 +13,8 @@ import { tileServiceBase, tileServiceQuickstart } from "@/lib/tile-service-quick
 import { cn } from "@/lib/utils"
 import { Tip } from "@/components/ui/tooltip"
 
-/** Settings > Desktop: local tile service. Rendered by the settings dialog in
- *  the desktop app only (isDesktopApp): the tile service shipped inside the
+/** Settings > Tile service > Service (desktop app). Rendered by the settings
+ *  dialog in the desktop app only (isDesktopApp): the tile service shipped inside the
  *  app, run on this computer for the QGIS plugin (Connect to
  *  http://localhost:3400) and any other XYZ client. Off by default; the main
  *  process keeps the setting and starts the service at launch when it was
