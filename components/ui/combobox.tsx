@@ -95,21 +95,24 @@ function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
   )
 }
 
-function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.Props) {
+/** `indicator={false}` drops the right-hand check, for a row drawing its own
+ *  box (the coverage list's source tree). */
+function ComboboxItem({ className, children, indicator = true, ...props }: ComboboxPrimitive.Item.Props & { indicator?: boolean }) {
   return (
     <ComboboxPrimitive.Item
       data-slot="combobox-item"
       className={cn(
-        "relative flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm whitespace-normal break-words outline-hidden select-none",
+        "relative flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm py-1.5 pl-2 text-sm whitespace-normal break-words outline-hidden select-none",
         "data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        indicator ? "pr-8" : "pr-2",
         className,
       )}
       {...props}
     >
       {children}
-      <ComboboxPrimitive.ItemIndicator render={<span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />}>
+      {indicator && <ComboboxPrimitive.ItemIndicator render={<span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />}>
         <CheckIcon className="size-4" />
-      </ComboboxPrimitive.ItemIndicator>
+      </ComboboxPrimitive.ItemIndicator>}
     </ComboboxPrimitive.Item>
   )
 }

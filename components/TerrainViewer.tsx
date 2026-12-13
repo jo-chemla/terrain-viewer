@@ -74,7 +74,7 @@ import { URL_KEYS, getUrlParam } from "@/lib/url-keys"
 import { findUnknownSourceIds, unknownSourceMessages } from "@/lib/unknown-source-ids"
 import { bookmarksAtom, mergeImportedBookmarks, type Bookmark } from "@/lib/bookmarks"
 import { COVERAGE_ID_ALIASES, coverageGroups, parseAsCoverageOverlays } from "@/lib/coverage-overlays"
-import { GRID_LAYOUTS, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, sourceFieldName, permuteViewsUpdates, bottomRightView, rightmostViewsPerRow, SPLIT_STYLES, splitBlendCss, compositeSteps, compositeUsesEdges, effectiveSideColor, tintedCompositeOn, edgeFilterPrimitives, EDGE_FILTER_ID, EDGE_FILTER_A_ID, BLEND_MODES, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
+import { GRID_LAYOUTS, visibleViews, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, sourceFieldName, permuteViewsUpdates, bottomRightView, rightmostViewsPerRow, SPLIT_STYLES, splitBlendCss, compositeSteps, compositeUsesEdges, effectiveSideColor, tintedCompositeOn, edgeFilterPrimitives, EDGE_FILTER_ID, EDGE_FILTER_A_ID, BLEND_MODES, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
 import { cn } from "@/lib/utils"
 
 import * as maplibregl from 'maplibre-gl'
@@ -1557,7 +1557,7 @@ export function TerrainViewer() {
   // Settings — it now gets the same Compare and Blend section as historical.)
   const effectiveGridLayout: GridLayoutId = isOverlaySplit ? "2x1" : state.gridLayout
   const gridConfig = GRID_LAYOUTS[effectiveGridLayout]
-  const activeViewIds: ViewId[] = useMemo(() => (isSplit ? gridConfig.grid.flat() : ["A"]), [isSplit, gridConfig])
+  const activeViewIds: ViewId[] = useMemo(() => visibleViews({ splitStyle: state.splitStyle, gridLayout: effectiveGridLayout }), [state.splitStyle, effectiveGridLayout])
   // The effects below key on this string, not the array: a layout change that
   // keeps the same views (2x1 / 1x2) must not re-run them.
   const activeViewsKey = activeViewIds.join(",")
