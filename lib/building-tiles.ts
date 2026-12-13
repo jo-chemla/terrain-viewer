@@ -51,9 +51,12 @@ const holdsPolygons = (e: VectorSourceEntry) => e.type !== "style" && e.type !==
  *  features) is not offered; a source of your own only needs polygons and a
  *  height field. An entry with a filter is left out: the shadow decoder
  *  reads every feature of a tile (the OSM-only view of Overture's archive
- *  would cast the Google and Microsoft footprints' shadows too). */
+ *  would cast the Google and Microsoft footprints' shadows too). So is one
+ *  whose buildings start past BUILDING_TILE_ZOOM, the zoom the shadows read
+ *  (IGN's BD TOPO has no buildings in its zoom 14 tiles). */
 export function isBuildingSource(entry: VectorSourceEntry | undefined): entry is VectorSourceEntry {
-  return !!entry && !!entry.heightField && holdsPolygons(entry) && !entry.filter && (sourceSection(entry) === "custom" || entry.libraryGroup === "buildings")
+  return !!entry && !!entry.heightField && holdsPolygons(entry) && !entry.filter && !((entry.minzoom ?? 0) > BUILDING_TILE_ZOOM)
+    && (sourceSection(entry) === "custom" || entry.libraryGroup === "buildings")
 }
 
 /** What the shadows read for a source id, else the default (an id that is

@@ -1,0 +1,55 @@
+---
+title: "Open 3D building datasets (LoD1, LoD2, LoD3)"
+sidebarTitle: 3D building datasets
+description: Open building models by level of detail, with their formats, licences and coverage, and which of them the app can draw today
+---
+
+Open datasets of buildings in 3D, by level of detail (LoD, from CityGML: **LoD1** a footprint raised to one height, **LoD2** with the roof shape, **LoD3** with openings and facade detail), and how each one reaches the app: through the [vector overlays](/features/vector-overlays) (vector tiles with a height field, extruded; CityJSON tiles, drawn as roof parts), or not yet.
+
+What the app reads, and what it does not:
+
+- **Vector tiles with a height** (`{z}/{x}/{y}` MVT, TileJSON, PMTiles): extruded as LoD1 blocks by the vector overlays, colored by height or roof, and used by the [building shadows](/features/sun-position#building-shadows) when they reach zoom 14.
+- **CityJSON**: tiles from a `{z}/{x}/{y}.cityjson` template, a FlatGeobuf tile index (3DBAG's), or one file up to 200 MB, each roof surface drawn as an extruded part ([LoD2 buildings with their roofs](/features/vector-overlays#lod2-buildings-with-their-roofs-cityjson)).
+- **Landmarks**: glTF models of the Open Landmarks catalog and Overture's roofs, through maplibre-landmarks ([Landmarks](/features/vector-overlays#landmarks-3d-models-roofs-and-trees)).
+- **Not read**: OGC 3D Tiles, I3S, CityGML, and MLT v2 meshes. MapLibre has no 3D Tiles renderer: it would take deck.gl's `Tile3DLayer` or three.js with 3d-tiles-renderer, loaded on demand ([Why not 3D Tiles](/features/vector-overlays#lod2-buildings-with-their-roofs-cityjson)). MLT meshes wait for MapLibre GL JS ([Upstream requests, Watch](/dev/upstream-requests#watch)).
+
+Links and endpoints were opened on 2026-12-13 unless the row says *unverified*. "CORS" means the server answered a request from `https://terrain-viewer.iconem.com`.
+
+## The datasets
+
+| Dataset | LoD | Formats | Licence | Coverage | In the app |
+|---|---|---|---|---|---|
+| [3DBAG](https://3dbag.nl/) (TU Delft 3D geoinformation, 3DGI) | 1.2, 1.3, 2.2 | CityJSON tiles with a FlatGeobuf index, GeoPackage, OBJ, [3D Tiles 1.1](https://data.3dbag.nl/v20250903/cesium3dtiles/lod22/tileset.json) (CORS `*`), WFS with GeoJSON (`b3_h_*` heights, CORS `*`) | CC BY 4.0 | Netherlands, every building | **Yes**: *3DBAG LoD2.2 buildings with roofs*, from the CityJSON tiles |
+| [3D Basisvoorziening](https://data.overheid.nl/dataset/83442-3d-basisvoorziening--3d-tiles-gebouwen) (Kadaster, PDOK) | 2.2, else 1.3 | [3D Tiles](https://api.pdok.nl/kadaster/3d-basisvoorziening/ogc/v1/collections/gebouwen/3dtiles?f=json) (CORS `*`, GET only), CityJSON, GeoPackage of heights per year | CC BY 4.0 | Netherlands | No: 3D Tiles; 3DBAG covers the same buildings |
+| [PLATEAU](https://www.mlit.go.jp/plateau/) (MLIT, Japan) | 1, 2 (some 3, 4) | CityGML; 3D Tiles per city (1,059 building tilesets in the [catalog](https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets), CORS `*`); MVT for other themes, none for buildings | [PLATEAU site policy](https://www.mlit.go.jp/plateau/site-policy/), compatible with CC BY 4.0 | About 300 Japanese cities | No: 3D Tiles. A community MVT of Tokyo's 23 wards ([indigo-lab](https://github.com/indigo-lab/plateau-tokyo23ku-building-mvt-2020), 2020 data, `measuredHeight`, CORS `*`) would extrude, but its repository states no licence, so it is not in the Library |
+| [basemap.de Web Vektor](https://basemap.de/produkte-und-dienste/web-vektor/) (BKG and the states) | 1 | Vector tiles to zoom 15, layer `Gebaeudeflaeche`, `hoehe` (CORS) | CC BY 4.0, © GeoBasis-DE / BKG | Germany, every cadastre building | **Yes**: *basemap.de buildings with heights* |
+| [basemap.de 3D](https://basemap.de/) (BKG) | 2 | 3D Tiles (beta), with a DGM5 terrain | [Beta licence](https://basemap.de/data/produkte/3d/lizenzen/lizenz_basemapde_3D-Beta.pdf): testing only, no storing | Germany | No: 3D Tiles, and not open data |
+| [North Rhine-Westphalia](https://www.opengeodata.nrw.de/produkte/geobasis/3dg/) (Geobasis NRW) | 1, 2 | CityGML tiles (1 km), I3S (SLPK), an [OGC API](https://ogc-api.nrw.de/3dg/v1) with 3D Tiles 1.1, CityJSON and GLB items by bbox (CORS) | dl-de/zero-2-0 | NRW | Not yet: the CityJSON comes by bbox query, an address the CityJSON reader does not take (template, index or file); the 3D Tiles need a renderer |
+| [Bavaria](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2) (LDBV) | 2 | CityGML (2 km tiles, Metalink per municipality) | CC BY 4.0 | Bavaria | No: CityGML only |
+| [Baden-Württemberg](https://opengeodata.lgl-bw.de/) (LGL) | 1, 2 | CityGML (2 km zips) | dl-de/by-2-0, "Datenquelle: LGL, www.lgl-bw.de" | Baden-Württemberg | No: CityGML only (tile names unverified) |
+| [Berlin](https://gdi.berlin.de/geonetwork/srv/api/records/3c7c49af-00a4-3bcd-bc00-20e7f0f1b7bf) | 2 | CityGML (1 km zips, Atom feed) | dl-de/zero-2-0 | Berlin | No: CityGML only |
+| [Saxony](https://www.geodaten.sachsen.de/downloadbereich-digitale-3d-stadtmodelle-4875.html) (GeoSN) | 1, 2 | CityGML, 3D-DXF, 3D-Shape (2 km) | dl-de/by-2-0 (*unverified*: from the OSM wiki) | Saxony | No: downloads only |
+| [Hesse](https://hvbg.hessen.de/open-data) (HVBG) | 2 (LoD1 on request) | CityGML | dl-zero-de/2.0 (*unverified*: catalogue snippet) | Hesse | No: CityGML only |
+| [Thuringia](https://geoportal.thueringen.de/) | 2 | *unverified* (download page behind a CAPTCHA) | dl-de/by-2-0 (*unverified*) | Thuringia | No |
+| [Hamburg](https://www.hamburg.de/) (LGV) | 1, 2, 3 (LoD3.0-HH) | CityGML; [LoD1](https://www.daten-hamburg.de/gdi3d/datasource-data/LoD1/tileset.json) and [LoD2](https://www.daten-hamburg.de/gdi3d/datasource-data/LoD2/tileset.json) 3D Tiles (CORS `*`) | dl-de/by-2-0 | Hamburg | No: 3D Tiles; the LoD3 model is the MLT mesh demo below |
+| [MLT v2 mesh demo](https://github.com/maplibre/maplibre-tile-spec/pull/2026) (Hamburg LoD3 in MLT) | 3 | PMTiles of MLT v2 tiles with meshes, z11-16, 338 MB, a personal demo copy (range requests, CORS `*`) | dl-de/by-2-0 (LGV data) | Hamburg | No: MapLibre GL JS reads MLT, not its meshes; the rendering is a fork ([Watch](/dev/upstream-requests#watch)) |
+| [swissBUILDINGS3D](https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta) (swisstopo) | 2 (3.0: with roof overhangs and details) | 2.0: [3D Tiles](https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json) (CORS `*`); 3.0 beta: DWG and GDB downloads | swisstopo open government data (attribution); the 3.0 beta's STAC record says "proprietary" | Switzerland | No: 3D Tiles and downloads |
+| [Zürich](https://data.stadt-zuerich.ch/dataset/geo_bauten___dachmodell) (Stadt Zürich) | 2 | CityGML (whole city, 303 MB), DXF, GDB, GPKG, WFS | CC0 | Zürich | No: CityGML and files |
+| [IGN BD TOPO](https://geoservices.ign.fr/bdtopo) | 1 | Vector tiles (Géoplateforme TMS, layer `batiment`, zoom 15-19, `hauteur`, `nombre_d_etages`, ground and roof altitudes, CORS `*`), GeoPackage, Shapefile | Licence Ouverte 2.0 | France with overseas departments | **Yes**: *IGN BD TOPO buildings with heights* |
+| [IGN Bâtiments 3D](https://batiment3d.ign.fr/) | 2 | 3D Tiles (demonstrator) | none stated | France (in progress) | No: 3D Tiles, no CORS for other sites |
+| [Vienna](https://www.wien.gv.at/stadtentwicklung/stadtvermessung/geodaten/dachmodell/) (MA 41) | 1.4, 2.1 (2.4 per project) | CityGML and DXF per map sheet | CC BY 4.0, "Datenquelle: Stadt Wien – data.wien.gv.at" | Vienna | No: CityGML and DXF |
+| [New York City 3-D Building Model](https://data.cityofnewyork.us/City-Government/3-D-Building-Model/tnru-abg2) (OTI) | 1.5, 2 (about 100 buildings) | CityGML (916 MB), Multipatch, DGN; [building footprints](https://data.cityofnewyork.us/resource/5zhs-2jue.geojson) with `height_roof` (Socrata GeoJSON, CORS `*`) | NYC Open Data terms (no named licence) | New York City, 2014 | No: files; the footprints are a query API, not tiles (Overture carries NYC's heights) |
+| [Helsinki 3D city model](https://www.hel.fi/en/decision-making/information-on-helsinki/maps-and-geospatial-data/helsinki-3d) | 2 | CityGML; a 3D City DB WFS (CORS `*`, overloaded when tried); 3D Tiles only for the Kalasatama mesh | CC BY 4.0 (*unverified*: search results) | Helsinki | No: CityGML |
+| [Estonia](https://geoportaal.maaruum.ee/) (Maa- ja Ruumiamet) | 1, 2 (856,360 buildings) | Whole-country GDB, OBJ and CityGML zips | Estonian open data licence (*unverified*: PDF not read) | Estonia | No: downloads only |
+| [Overture buildings](https://docs.overturemaps.org/guides/buildings/) | 1, with roof attributes | PMTiles (monthly), GeoParquet; `height`, `min_height`, `num_floors`, `roof_shape`, `roof_height`, `roof_direction`, colors, materials, building parts | ODbL 1.0 | Worldwide | **Yes**: *Overture Maps buildings*, and the Landmarks roofs |
+| [OpenStreetMap](https://wiki.openstreetmap.org/wiki/Simple_3D_buildings) | 1, with roofs (Simple 3D Buildings) | `height`, `building:levels`, `roof:shape`, `roof:height`, building parts; as tiles through OpenFreeMap (`render_height`), Overture (roofs) or Protomaps | ODbL 1.0 | Worldwide, where mapped | **Yes**: *OpenStreetMap buildings* and *with roof shapes* |
+
+Germany is covered twice: every state's LoD2 roofs are open CityGML downloads, and the federal basemap.de layer gives the same buildings as LoD1 tiles. A LoD2 Germany in the app would mean converting the state CityGML to CityJSON tiles (as 3DBAG publishes them) or drawing 3D Tiles.
+
+## What would bring the rest in
+
+- **A 3D Tiles renderer**, loaded on demand: 3DBAG's and Kadaster's LoD2.2 with sloped roofs, PLATEAU's cities, NRW, Hamburg and Swiss buildings, all CORS-open. Their heights are ellipsoidal (or need the geoid brought down to the terrain), like the Swiss quantized mesh.
+- **CityJSON by bbox query** (an OGC API `items?f=cityjson&bbox=`): NRW's LoD2 would then draw like 3DBAG's.
+- **Roof shapes on `fill-extrusion`** ([MapLibre GL JS PR 9213](https://github.com/maplibre/maplibre-gl-js/pull/9213)): Overture's and OSM's roof shapes without three.js.
+- **MLT meshes** in MapLibre GL JS: LoD3 landmarks from the same tiles as the map.
+- **Converted tiles**: the CityGML-only datasets (Bavaria, Baden-Württemberg, Berlin, Saxony, Hesse, Vienna, Zürich, Estonia, NYC) as CityJSON tiles or PMTiles hosted for the app, the route the open geodata work would take.

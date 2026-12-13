@@ -30,10 +30,12 @@ Six sources are listed until you choose otherwise: the three building sources, t
 | **VIDA Google + Microsoft + OSM** | 2.7 billion footprints, the widest coverage of Africa, South Asia and Latin America | None | ODbL 1.0 (Google's part also CC BY 4.0) |
 | **OpenStreetMap buildings** (OpenFreeMap) | Where mappers drew them | OpenMapTiles' rendering height, from OSM's height and levels tags | ODbL 1.0 |
 | **OpenStreetMap buildings with roof shapes** (Overture tiles) | Where mappers drew them: Overture's archive with only its OSM features kept | OSM's `height`, `building:levels` (as `num_floors`), `roof:shape` (as `roof_shape`), `roof:height`, and the building parts | ODbL 1.0 |
+| **basemap.de buildings with heights** (BKG, Germany) | Every building of Germany's official cadastre (ALKIS), from zoom 13; underground buildings left out | `hoehe` on about 9 in 10 footprints (often a multiple of 3 m: storeys) | CC BY 4.0, © GeoBasis-DE / BKG |
+| **IGN BD TOPO buildings with heights** (France) | Every building of mainland France, Corsica and the overseas departments, from zoom 15 | `hauteur` (to the eaves) on about 9 in 10 buildings, `nombre_d_etages`, ground and roof altitudes, materials | Licence Ouverte 2.0 |
 
 ![VIDA footprints over Lagos colored by origin: OpenStreetMap in green, Google in blue, Microsoft in orange-red, over satellite imagery](/screenshots/vector-overlays-vida-lagos.jpg)
 
-Colored by origin, a publisher has the same color on every source: OpenStreetMap green, Google blue, Microsoft orange-red, Esri purple. Microsoft's Global ML Building Footprints have no entry of their own: they are published as files per region, not as tiles, and both Overture and VIDA already carry them.
+Colored by origin, a publisher has the same color on every source: OpenStreetMap green, Google blue, Microsoft orange-red, Esri purple. The two national sources are official cadastres drawn as LoD1 blocks (a footprint raised to one height); their LoD2 roofs and the other open 3D building datasets are compared on [3D building datasets](/resources/building-datasets). Microsoft's Global ML Building Footprints have no entry of their own: they are published as files per region, not as tiles, and both Overture and VIDA already carry them.
 
 Overture publishes a new archive every month and removes the old ones after about 60 days. The app asks Overture's catalog for the current release when the overlay is switched on, so a link never names a release.
 
@@ -247,7 +249,7 @@ Each overlay that is switched on adds its short credit to the map's attribution 
 
 ## Building shadows
 
-The [building shadows](/features/sun-position#building-shadows) read one source for every view (Lighting Effects, Buildings (Vector shadows), **Buildings from**). Only sources with heights on polygons are offered: OpenFreeMap's OSM tiles, Overture's buildings, Heritage Watch AI's OSM export (through its footprints archive, where a few percent of the features state a height and about a quarter their floors) and its export of OSM's destroyed and disappeared features, plus a source of your own with a height field. A source of points is not offered, whatever its fields, nor a filtered one (OpenStreetMap buildings with roof shapes): the shadows read every feature of a tile.
+The [building shadows](/features/sun-position#building-shadows) read one source for every view (Lighting Effects, Buildings (Vector shadows), **Buildings from**). Only sources with heights on polygons are offered: OpenFreeMap's OSM tiles, Overture's buildings, Heritage Watch AI's OSM export (through its footprints archive, where a few percent of the features state a height and about a quarter their floors) and its export of OSM's destroyed and disappeared features, plus a source of your own with a height field. basemap.de's buildings are not offered (filtered: their underground buildings are left out), nor IGN's BD TOPO (its buildings start at zoom 15, past the zoom 14 tiles the shadows read). A source of points is not offered, whatever its fields, nor a filtered one (OpenStreetMap buildings with roof shapes): the shadows read every feature of a tile.
 
 ## Landmarks: 3D models, roofs and trees
 
