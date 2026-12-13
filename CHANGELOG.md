@@ -1,3 +1,18 @@
+# Changelog — PLATEAU Tokyo Buildings
+
+<!-- released: 2026-12-13T21:00 -->
+
+#### TL;DR
+
+- **[PLATEAU Tokyo buildings](/docs/features/vector-overlays)**: the 23 wards of Tokyo in 3D, LoD2 roofs in the centre, in the Vector library.
+
+#### Details
+
+##### App, docs
+
+- Building shadows can use the PLATEAU Tokyo buildings.
+- Upstream: the Allmaps padded-camera fix opened as a pull request; the blend-mode PRs, Mapterhorn and awesome-osint updated on the tracker; the Placemark reply in Post drafts.
+
 # Changelog — INFOMAR Bathymetry, 3D Building Datasets
 
 <!-- released: 2026-12-13T18:00 -->
