@@ -449,11 +449,12 @@ export const buildingDefaultHeightAtom = atomWithStorage("buildingDefaultHeight"
  *  building sources, the roads and labels, and Heritage Watch AI's
  *  OpenStreetMap, Wikidata and national and regional inventories exports.
  *  Listed, not switched on. */
-export const VECTOR_LIBRARY_DEFAULT_IDS = ["overture-buildings", "vida-open-buildings", "osm-buildings-openfreemap", "osm-liberty-lines-labels", "hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-inventories"]
+export const VECTOR_LIBRARY_DEFAULT_IDS = ["overture-buildings", "vida-open-buildings", "osm-buildings-openfreemap", "osm-liberty-lines-labels", "hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-inventories", "unesco-world-heritage", "unesco-world-heritage-components"]
 // A list saved before a default existed gets it once (lib/default-list.ts):
 // the OSM and Wikidata heritage sources joined the defaults after the first
 // lists were saved, the inventories on 2026-12-09 (until then they were only
-// in the Library, so "missing" from the sidebar beside the other two).
+// in the Library, so "missing" from the sidebar beside the other two), UNESCO
+// World Heritage (sites and components) on 2026-12-13.
 applyNewDefaults("vectorLibraryIds", VECTOR_LIBRARY_DEFAULT_IDS)
 export const vectorLibraryIdsAtom = atomWithStorage<string[]>("vectorLibraryIds", VECTOR_LIBRARY_DEFAULT_IDS, undefined, { getOnInit: true })
 /** The user's own vector sources (Bring Your Own Data > Vector overlays > Add):
