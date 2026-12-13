@@ -1,6 +1,6 @@
 import type React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { CalendarDays, Image as ImageIcon, ImageOff, LayoutGrid, List, Maximize2, Plus, X } from "lucide-react"
+import { CalendarDays, Check, ChevronRight, Minus, Image as ImageIcon, ImageOff, LayoutGrid, List, Maximize2, Plus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -11,6 +11,7 @@ import { useAtom } from "jotai"
 import { COVERAGE_SORTS, NO_COVERAGE_FILTER, NO_COVERAGE_SESSION, OVERLAP_STEPS, coverageSessionFilterAtom, effectiveCoverageFilter, coverageGroups, filterCoverage, selectedCoverageGroups, hasPicture, isCoverageFiltered, sortCoverage, type CoverageFilter, type CoverageHit, type CoverageSort } from "@/lib/coverage-results"
 import type { useCoverageResultsLayout } from "./use-coverage-results-layout"
 import { ImagePreviewDialog, ThumbPreview } from "./ThumbPreview"
+import { coverageSourceTree, toggleTreeGroup, treeCheckState, visibleTreeRows, type CoverageTreeNode } from "@/lib/coverage-source-tree"
 
 /** Rows drawn at first; "Show more" adds as many (a city point can sit under
  *  hundreds of Allmaps maps and dozens of QMS services). */
@@ -44,12 +45,14 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
   const hasStats = useMemo(() => hits.some((h) => h.stats), [hits])
   const filter = useMemo(() => effectiveCoverageFilter(localFilter, session, hasStats), [localFilter, session, hasStats])
   const [limit, setLimit] = useState(PAGE)
+  // The words typed in the sources combobox (it filters its own tree).
+  const [sourceQuery, setSourceQuery] = useState("")
   // The hit shown, not its index: the list may gain pictures under it.
   const [previewHit, setPreviewHit] = useState<CoverageHit | null>(null)
   // A new click is a new list: the words, source and paging start over, the
   // switches, overlap minimums, order and view kept.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { setLocalFilter(NO_COVERAGE_FILTER); setLimit(PAGE); setPreviewHit(null) }, [listKey ?? hits])
+  useEffect(() => { setLocalFilter(NO_COVERAGE_FILTER); setLimit(PAGE); setPreviewHit(null); setSourceQuery("") }, [listKey ?? hits])
   const groups = useMemo(() => coverageGroups(hits), [hits])
   const counts = useMemo(() => ({
     dated: hits.filter((h) => h.dateMs != null).length,
@@ -78,13 +81,48 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
     return Object.fromEntries(Object.entries(COVERAGE_SORTS).filter(([k]) =>
       (k.startsWith("date") ? counts.dated > 0 : k === "match" || k === "cover" || k === "inView" ? hasStats : true) || k === sort)) as Record<string, string>
   }, [hasStats, counts.dated, sort])
-  // The sources the list is narrowed to (several at once; none: all), as
-  // the combobox's items. A source picked earlier that this list no longer
-  // holds is dropped from the value shown, not from the filter.
-  type GroupItem = { value: string; label: string }
-  const groupItems = useMemo<GroupItem[]>(() => groups.map((g) => ({ value: g.key, label: `${g.label} (${g.count})` })), [groups])
+  // The sources the list is narrowed to (several at once; none: all), as a
+  // tree mirroring Sources Coverage (lib/coverage-source-tree.ts): Terrain,
+  // Basemaps · Static, Basemaps · Historical and its sub-groups. Every row is
+  // a combobox item; the value holds the leaves only. A group row's box is
+  // tri-state and a press on it takes all its leaves on or off; its chevron
+  // folds it. The search shows the matching leaves under their group rows.
+  // A source picked earlier that this list no longer holds is dropped from
+  // the value shown, not from the filter.
+  type TreeItem = { value: string; label: string; depth: number; node: CoverageTreeNode }
+  const tree = useMemo(() => coverageSourceTree(groups), [groups])
+  const treeItems = useMemo(() => {
+    const out = new Map<string, TreeItem>()
+    const walk = (n: CoverageTreeNode, depth: number) => {
+      const value = n.kind === "leaf" ? n.key : `group:${n.id}`
+      out.set(value, { value, label: `${n.label} (${n.count})`, depth, node: n })
+      if (n.kind === "group") n.children.forEach((c) => walk(c, depth + 1))
+    }
+    tree.forEach((g) => walk(g, 0))
+    return out
+  }, [tree])
+  const allTreeItems = useMemo(() => [...treeItems.values()], [treeItems])
+  const leafItems = useMemo(() => allTreeItems.filter((i) => i.node.kind === "leaf"), [allTreeItems])
+  // Folds: the three sections open, every group under them folded.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set())
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set())
+  const isOpen = (id: string) => (id.includes("/") ? unfolded.has(id) : !folded.has(id))
+  const toggleFold = (id: string) => {
+    const open = isOpen(id)
+    if (id.includes("/")) setUnfolded((s) => { const n = new Set(s); if (open) n.delete(id); else n.add(id); return n })
+    else setFolded((s) => { const n = new Set(s); if (open) n.add(id); else n.delete(id); return n })
+  }
+  const shownTreeItems = visibleTreeRows(tree, isOpen, sourceQuery).map((r) => treeItems.get(r.node.kind === "leaf" ? r.node.key : `group:${r.node.id}`)!)
+  const highlightedRef = useRef<TreeItem | undefined>(undefined)
   const pickedGroups = selectedCoverageGroups(filter)
-  const pickedItems = groupItems.filter((g) => pickedGroups.includes(g.value))
+  const pickedSet = new Set(pickedGroups)
+  const pickedItems = leafItems.filter((g) => pickedSet.has(g.value))
+  const onTreeValueChange = (next: TreeItem[]) => {
+    // A group row pressed (mouse or Enter) arrives as an added item.
+    const group = next.find((i) => i.node.kind === "group")
+    if (group) set({ groups: toggleTreeGroup(group.node, pickedGroups) })
+    else set({ groups: next.map((i) => i.value) })
+  }
   const groupsLabel = pickedItems.length === 0 ? `All sources (${hits.length})` : pickedItems.length === 1 ? pickedItems[0].label : `${pickedItems.length} sources`
   const groupsTitle = pickedItems.length > 1 ? pickedItems.map((g) => g.label).join(", ") : groupsLabel
   const toggle = (key: "dated" | "withPicture" | "usable", Icon: React.ElementType, label: string, tip: string, n: number) => (
@@ -129,13 +167,22 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
           <div className="flex min-w-0 flex-[1_1_9rem]">
             {/* Several sources at once, with a search: a pick keeps the
                 popup open and the typed words (Base UI cancels the clear). */}
-            <Combobox multiple items={groupItems} value={pickedItems}
-              onValueChange={(v) => set({ groups: (v as GroupItem[]).map((g) => g.value) })}
-              onInputValueChange={(_v, details) => { if (details.isItemPress) details.cancel() }}
-              itemToStringLabel={(g) => (g as GroupItem).label} isItemEqualToValue={(a, b) => (a as GroupItem).value === (b as GroupItem).value}>
+            <Combobox multiple items={allTreeItems} filteredItems={shownTreeItems} value={pickedItems}
+              onValueChange={(v) => onTreeValueChange(v as TreeItem[])}
+              inputValue={sourceQuery}
+              onInputValueChange={(v, details) => { if (details.isItemPress) details.cancel(); else setSourceQuery(v) }}
+              onItemHighlighted={(v) => { highlightedRef.current = v as TreeItem | undefined }}
+              itemToStringLabel={(g) => (g as TreeItem).label} isItemEqualToValue={(a, b) => (a as TreeItem).value === (b as TreeItem).value}>
               <ComboboxTrigger size="sm" aria-label="Sources" title={groupsTitle} className={cn("h-7 w-full px-2 text-xs", pickedItems.length > 0 && "border-foreground")}>{groupsLabel}</ComboboxTrigger>
               <ComboboxContent aria-label="Sources">
-                <ComboboxInput placeholder="Search the sources…" aria-label="Search the sources" className="h-7 text-xs" />
+                {/* Right and Left open and fold the highlighted group row. */}
+                <ComboboxInput placeholder="Search the sources…" aria-label="Search the sources" className="h-7 text-xs"
+                  onKeyDown={(e) => {
+                    const h = highlightedRef.current
+                    if (sourceQuery || !h || h.node.kind !== "group" || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return
+                    if ((e.key === "ArrowRight") !== isOpen(h.node.id)) toggleFold(h.node.id)
+                    e.preventDefault()
+                  }} />
                 {pickedItems.length > 0 && (
                   <button type="button" className="mx-1 mt-1 cursor-pointer rounded-sm px-2 py-1 text-left text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground" onClick={() => set({ groups: [] })}>
                     All sources ({hits.length})
@@ -143,7 +190,29 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
                 )}
                 <ComboboxEmpty className="text-xs">No source matches.</ComboboxEmpty>
                 <ComboboxList>
-                  {(g: GroupItem) => <ComboboxItem key={g.value} value={g} className="text-xs">{g.label}</ComboboxItem>}
+                  {(g: TreeItem) => {
+                    const n = g.node
+                    const check = n.kind === "group" ? treeCheckState(n, pickedSet) : pickedSet.has(n.key) ? "on" : "off"
+                    const open = n.kind === "group" && (!!sourceQuery || isOpen(n.id))
+                    return (
+                      <ComboboxItem key={g.value} value={g} indicator={false} title={g.label}
+                        aria-label={n.kind === "group" ? `${g.label}: ${check === "on" ? "all picked" : check === "some" ? "some picked" : "none picked"}` : undefined}
+                        className={cn("gap-1.5 py-1 text-xs", n.kind === "group" && "font-medium")} style={{ paddingLeft: `${0.25 + g.depth * 0.75}rem` }}>
+                        {n.kind === "group" ? (
+                          <button type="button" tabIndex={-1} aria-label={open ? `Fold ${n.label}` : `Open ${n.label}`} disabled={!!sourceQuery}
+                            className="-my-1 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-background/60 hover:text-foreground disabled:cursor-default disabled:opacity-40"
+                            onClick={(e) => { e.stopPropagation(); e.preventDefault(); if (!sourceQuery) toggleFold(n.id) }}>
+                            <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} />
+                          </button>
+                        ) : <span className="size-5 shrink-0" aria-hidden />}
+                        <span aria-hidden className={cn("flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border", check === "off" ? "border-input" : "border-primary bg-primary text-primary-foreground")}>
+                          {check === "on" && <Check className="size-3" />}
+                          {check === "some" && <Minus className="size-3" />}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{g.label}</span>
+                      </ComboboxItem>
+                    )
+                  }}
                 </ComboboxList>
               </ComboboxContent>
             </Combobox>

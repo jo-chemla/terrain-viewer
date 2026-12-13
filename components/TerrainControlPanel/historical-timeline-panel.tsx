@@ -30,7 +30,7 @@ import { discreteTracksAtom, type DiscreteTrack } from "@/lib/keyframe-steps"
 import { TIMELINE_SOURCE_IDS, resolveActiveHistoricalSource, timelineSourceListFor, timelineSourceOnIn } from "@/lib/historical-sources"
 import { planetKeyAtom, timelineWindowRequestAtom, timelineViewWindowAtom, activeViewAtom, historicalTimelineSyncAtom } from "@/lib/settings-atoms"
 import { historicalTimelinePanelHeightAtom, sideColorOverridesAtom, colorizeMapBordersAtom, timelineActiveSideAtom, timelineActiveOverlayAtom, profileDockHeightAtom, profileDockLiftPx, bottomSheetBarHeightAtom, BOTTOM_SHEET_STACK_GAP_PX } from "@/lib/layout-constants"
-import { GRID_LAYOUTS, viewFieldName, VIEW_IDS, effectiveSideColor, tintedCompositeOn, type GridLayoutId, type ViewId, permuteViewsUpdates } from "@/lib/grid-layouts"
+import { GRID_LAYOUTS, timelineViews, viewFieldName, VIEW_IDS, effectiveSideColor, tintedCompositeOn, type GridLayoutId, type ViewId, permuteViewsUpdates } from "@/lib/grid-layouts"
 import { isSidebarOpenAtom } from "@/components/TerrainControlPanel/TerrainControlPanel"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Tip } from "@/components/ui/tooltip"
@@ -403,13 +403,16 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // in every other mode every side's basemap is identical by construction
   // (see TerrainViewer.tsx), so extra handles would just shadow the first.
   const dualMode = !!state.basemapPerView && state.splitStyle !== "off"
-  const activeViews: ViewId[] = useMemo(() => (dualMode ? GRID_LAYOUTS[gridLayoutForTimeline].grid.flat() : ["A"]), [dualMode, gridLayoutForTimeline])
+  // Exactly the views the layout shows (lib/grid-layouts.ts timelineViews,
+  // the same rule as TerrainViewer's activeViewIds): a view the layout hides
+  // never gets a handle or a pill, basemap or overlay.
+  const activeViews: ViewId[] = useMemo(() => timelineViews(state), [state.basemapPerView, state.splitStyle, state.gridLayout])
   // Handle letters show whenever views are independent (dual mode) — even
   // with a single showing handle: with A on plain Google and B on Google
   // Historical, the lone handle MUST say "B" or there's no telling which
   // pane it scrubs. Split off = one anonymous view: no letter, and the
   // handle renders pure black instead of a per-view hue (handleBackground).
-  const showHandleLetters = dualMode
+  const showHandleLetters = activeViews.length > 1
 
   const activeBasemapSourceFor = useCallback((side: ViewId) => resolveActiveHistoricalSource(
     stateField<string>(state, viewFieldName(side, "basemapSource", state.basemapPerView)) ?? "",
@@ -1906,14 +1909,15 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const dragTarget = overlayDrag ? nearestTickForClientX(overlayDrag.x) : null
   const dragRefusal = dragTarget && dragTarget.ref !== overlayDrag?.ref ? overlayDropRefusal(dragTarget) : null
   // An overlay pill tells itself from a basemap handle by its look in either
-  // style (grey, or the view colours of Colorize Map Borders): a basemap
-  // handle is a FILLED disc (the view's colour, or black/primary), an
-  // overlay pill is OUTLINED (a 1.5 px ring in the view's colour or grey on
-  // the panel's background, a faint tint inside) and leads with a Layers2
-  // icon; its tooltip and accessible name say "Overlay". The view letter
-  // follows the icon only while two or more map views show (a split, a grid
-  // or the overlay compare): a single view has nothing to tell apart.
-  const multiView = state.splitStyle !== "off"
+  // style (grey, or the view colours of Colorize Map Borders) and by its
+  // shape: a basemap handle is a round FILLED disc (the view's colour, or
+  // black/primary), an overlay pill a square-cornered OUTLINED chip (a
+  // 1.5 px border in the view's colour or grey on the panel's background, a
+  // faint tint inside) leading with a Layers2 icon; its tooltip and
+  // accessible name say "Overlay". Both are 16 px tall on the track's middle.
+  // The view letter shows on both only while two or more views are active
+  // (activeViews, showHandleLetters): a single view has nothing to tell apart.
+  const multiView = showHandleLetters
   const renderOverlayPills = (t: TimelineTick, sides: ViewId[] | undefined) => {
     const isTarget = !!dragTarget && dragTarget.source === t.source && dragTarget.key === t.key && dragTarget.ref !== overlayDrag?.ref
     return (
@@ -1926,7 +1930,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
           return (
             <Tip key={side} content={`${multiView ? `Overlay on view ${side}` : "Overlay"}: drag onto another tick to swap it; selected, the arrow keys move it through the catalog items`}><div
               role="img" aria-label={multiView ? `Overlay on view ${side}` : "Overlay"}
-              className={cn("absolute top-1/2 z-20 h-4 min-w-4 -translate-y-1/2 rounded-full border-[1.5px] px-0.5 flex items-center justify-center gap-px text-[9px] font-semibold leading-none shadow-sm", overlayDrag && dragRefusal ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing", selected && "outline outline-2 outline-offset-1 outline-foreground/80")}
+              className={cn("absolute top-1/2 z-20 h-4 min-w-4 -translate-y-1/2 rounded-[2px] border-[1.5px] px-0.5 flex items-center justify-center gap-px text-[9px] font-semibold leading-none shadow-sm", overlayDrag && dragRefusal ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing", selected && "outline outline-2 outline-offset-1 outline-foreground/80")}
               style={{ left: `calc(50% - 8px + ${i * (multiView ? 22 : 15)}px)`, borderColor: c ?? "var(--muted-foreground)", background: c ? `color-mix(in srgb, ${c} 18%, var(--background))` : "var(--background)", color: "var(--foreground)", opacity: ghost ? 0.35 : 1 }}
               onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setActiveSide(side); setActiveOverlay(t.ref!); setActiveView(null); setOverlayDrag({ ref: t.ref!, side, x: e.clientX, y: e.clientY }) }}
               onPointerMove={(e) => { if (overlayDrag) setOverlayDrag((d) => (d ? { ...d, x: e.clientX, y: e.clientY } : d)) }}

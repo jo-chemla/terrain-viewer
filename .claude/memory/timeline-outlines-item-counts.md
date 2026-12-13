@@ -32,3 +32,23 @@ type: project
 
 Unverified in a real browser (agent preview has no rAF): the outlines and the
 hover, pills over a static basemap, the combobox keeping the popup open on a pick.
+
+## Follow-up (2026-12-13)
+
+- **Pill shapes**: basemap handle round filled disc; overlay pill square
+  corners (`rounded-[2px]`), outlined, Layers2 first; both 16 px tall. The
+  letter on both follows `showHandleLetters = activeViews.length > 1` (the
+  overlay pill used `splitStyle !== "off"`, so with per-view basemaps off it
+  showed a lone "A").
+- **Active views** now come from `timelineViews(state)` in lib/grid-layouts.ts
+  (`visibleViews` = TerrainViewer's activeViewIds, which now calls it too):
+  A alone split off, A+B overlay, the grid side by side; A alone when
+  basemapPerView is off (every view draws A's basemap and overlays).
+  Tested in lib/grid-layouts.test.ts.
+- **Sources combobox tree**: lib/coverage-source-tree.ts maps a hit group key
+  to its Sources Coverage path (Terrain / 3D and LiDAR, Static, Historical >
+  catalog root > continent > country via TIMELINE_CATALOG_BY_ID). The
+  combobox gets every row as an item and `filteredItems` from
+  `visibleTreeRows` (own filtering, controlled inputValue); a group row press
+  arrives as an added item and becomes `toggleTreeGroup`. Unverified in a
+  real browser: chevron fold without selecting, Right/Left fold keys.

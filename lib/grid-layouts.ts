@@ -230,6 +230,24 @@ export function activeViews(layout: GridLayoutId): ViewId[] {
   return GRID_LAYOUTS[layout].grid.flat()
 }
 
+/** The views the current layout shows (TerrainViewer's activeViewIds): A
+ *  alone with the split off, A and B in the overlay split (always "2x1"
+ *  whatever gridLayout holds), the cols x rows views of gridLayout side by
+ *  side. A view outside this list is unmounted and never counts. */
+export function visibleViews(state: { splitStyle?: string; gridLayout?: string }): ViewId[] {
+  if (!state.splitStyle || state.splitStyle === "off") return ["A"]
+  const layout = (state.splitStyle === "overlay" ? "2x1" : state.gridLayout) as GridLayoutId
+  return activeViews(GRID_LAYOUTS[layout] ? layout : "2x1")
+}
+
+/** The views the historical timeline gives a handle or a pill: the visible
+ *  views while each has its own basemap and overlays (basemapPerView), else
+ *  A alone, since every view then draws A's basemap and overlays (one
+ *  handle, one pill each, no letter). */
+export function timelineViews(state: { splitStyle?: string; gridLayout?: string; basemapPerView?: unknown }): ViewId[] {
+  return state.basemapPerView ? visibleViews(state) : ["A"]
+}
+
 /** The bottom-right-most view — where Scale/Attribution mount (the one
  *  corner of the whole grid that's always visually bottom-right, same spot
  *  today's 2-map "whichever pane is rightmost" resolved to). */

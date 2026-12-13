@@ -3,7 +3,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   BLEND_MODES, BLEND_MODE_GROUPS, SIDE_COLORS, canvasBlendOp, complementColor, compositeSteps, compositeTint,
-  compositeUsesEdges, edgeFilterPrimitives, effectiveSideColor, splitBlendCss, tintedCompositeOn,
+  compositeUsesEdges, edgeFilterPrimitives, effectiveSideColor, splitBlendCss, timelineViews, tintedCompositeOn, visibleViews,
 } from "./grid-layouts.ts"
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
@@ -73,4 +73,26 @@ test("the edge filter's radii follow the pixel ratio", () => {
   assert.match(edgeFilterPrimitives(2), /stdDeviation="2.4"/)
   assert.match(edgeFilterPrimitives(2), /stdDeviation="6"/)
   assert.match(edgeFilterPrimitives(), /result="edges"\/>$/)
+})
+
+test("visibleViews: exactly the views the layout shows", () => {
+  assert.deepEqual(visibleViews({ splitStyle: "off", gridLayout: "3x2" }), ["A"])
+  assert.deepEqual(visibleViews({ gridLayout: "2x2" }), ["A"])
+  // The overlay split compares A and B whatever gridLayout holds.
+  assert.deepEqual(visibleViews({ splitStyle: "overlay", gridLayout: "4x2" }), ["A", "B"])
+  assert.deepEqual(visibleViews({ splitStyle: "side-by-side", gridLayout: "2x1" }), ["A", "B"])
+  assert.deepEqual(visibleViews({ splitStyle: "side-by-side", gridLayout: "1x2" }), ["A", "B"])
+  assert.deepEqual(visibleViews({ splitStyle: "side-by-side", gridLayout: "3x1" }), ["A", "B", "C"])
+  assert.deepEqual(visibleViews({ splitStyle: "side-by-side", gridLayout: "2x2" }), ["A", "B", "C", "D"])
+  assert.deepEqual(visibleViews({ splitStyle: "side-by-side", gridLayout: "3x2" }), ["A", "B", "C", "D", "E", "F"])
+  assert.deepEqual(visibleViews({ splitStyle: "side-by-side", gridLayout: "4x2" }), ["A", "B", "C", "D", "E", "F", "G", "H"])
+  assert.deepEqual(visibleViews({ splitStyle: "side-by-side", gridLayout: "bogus" }), ["A", "B"])
+})
+
+test("timelineViews: the visible views with per-view basemaps, else A alone", () => {
+  assert.deepEqual(timelineViews({ splitStyle: "side-by-side", gridLayout: "3x2", basemapPerView: true }), ["A", "B", "C", "D", "E", "F"])
+  assert.deepEqual(timelineViews({ splitStyle: "overlay", gridLayout: "3x2", basemapPerView: true }), ["A", "B"])
+  assert.deepEqual(timelineViews({ splitStyle: "off", gridLayout: "3x2", basemapPerView: true }), ["A"])
+  // Shared basemap and overlays: every view draws A's, one handle and pill.
+  assert.deepEqual(timelineViews({ splitStyle: "side-by-side", gridLayout: "2x2", basemapPerView: false }), ["A"])
 })
