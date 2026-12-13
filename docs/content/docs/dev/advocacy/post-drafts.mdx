@@ -166,6 +166,49 @@ Two or three paragraphs and a GIF; happy to fit whatever shape the post takes, o
 ````
 
 </Accordion>
+<Accordion title="Not posted · Terra Draw: a bulk add without the per-call store copy">
+
+**Status: not posted** (drafted 2026-12-13; read 2026-12-13: no bulk-add or `addFeatures` performance issue on JamesLMilner/terra-draw; [issue 593](https://github.com/JamesLMilner/terra-draw/issues/593), lag while drawing as the store grows to thousands of polygons, is the closest and is linked). Our workaround, `addFeaturesQuietly` in `lib/terra-draw-bulk.ts`, replaces the private `_store.copyAll` for the length of one call and stays until a public API exists.
+
+Feature request for [JamesLMilner/terra-draw](https://github.com/JamesLMilner/terra-draw/issues), as a new issue.
+
+````md
+**[Feature Request] Bulk addFeatures without copying the whole store on every call**
+
+Loading a large existing layer into Terra Draw (tens of thousands of points, a few thousand polygons) blocks the main thread for seconds, and splitting the load into chunks does not help, because every store change runs the change callback that copies the whole store:
+
+```js
+// TerraDraw constructor (1.37.0)
+const getChanged = (ids) => {
+  const changed = []
+  const unchanged = this._store.copyAll().filter((f) => !ids.includes(f.id) || (changed.push(f), false))
+  return { changed, unchanged }
+}
+```
+
+`copyAll()` is a deep clone of every stored feature, and `ids.includes` runs once per stored feature against the ids just added. Adding n features to a store of N costs O(N) cloning and O(N × n) comparisons per call, so a load in k chunks is quadratic in the total.
+
+Measured with Terra Draw 1.37.0, headless, on a stub adapter (Node 22, a desktop CPU):
+
+| 50,000 points | longest task | total |
+|---|---|---|
+| one `addFeatures` call | 3.5 s | 3.5 s |
+| 50 calls of 1,000 (yielding between them) | 647 ms (the last call) | 7.6 s |
+| 50 calls of 1,000 with `copyAll` returning `[]` during each call, then one full render | 9 ms | 0.3 s, plus about 0.1 s for the final render's snapshot |
+
+The last row is what we ship today, by replacing the private `_store.copyAll` for the length of one synchronous `addFeatures`, muting our adapter's render meanwhile, and forcing one full render at the end (a no-op `updateModeOptions` restyle). It works, but it depends on a private field.
+
+What would remove the need for it, either of:
+
+1. A bulk option on `addFeatures` (or `addFeatures(features, { render: "deferred" })`) that validates and indexes as today, skips the per-call changed/unchanged split, and renders once at the end with the whole store.
+2. A changed/unchanged split that does not deep-clone the store: the stored features handed by reference (read-only) to the adapter, and a `Set` of the changed ids in place of `ids.includes`. That is O(N) per call with no cloning, so a chunked load is still quadratic in the number of chunks but each chunk costs milliseconds.
+
+Either keeps `addFeatures` semantics (validation results, ids, the change event); option 1 makes a bulk load linear. Happy to open a PR for option 2 if it sounds right; it is the smaller change.
+
+Context: https://terrain-viewer.iconem.com (drawing tools, GeoJSON/CSV/KML layers restored from the browser's storage). Related: #593 (drawing lag with thousands of features in the store).
+````
+
+</Accordion>
 <Accordion title="Posted · Mapterhorn issue 27: national sources finer than what is ingested">
 
 **Status: posted 2026-10-29** as [a comment on mapterhorn/mapterhorn#27](https://github.com/mapterhorn/mapterhorn/issues/27#issuecomment-6510656252); the issue is still open (2026-12-06). Kept as drafted; the posted comment may differ.
