@@ -80,7 +80,7 @@ def unresponsive_message(base, error, bundled_available=False, bundled_on=False,
         return text + f" {bundled_status or 'The packaged tile server is not running'}: press Connect to start it again."
     if is_local(base):
         port = urlsplit(base if "//" in base else "http://" + base).port
-        text += (" Start the Terrain Viewer desktop app with its tile service on (Settings > Desktop: local tile service"
+        text += (" Start the Terrain Viewer desktop app with its tile service on (Settings > Tile service > Service"
                  + (f", port {port}" if port else "") + "), or a tile service of your own (cd tile-server && pnpm start).")
         if bundled_available:
             text += " Or pick \"Packaged tile server\" at the top of the panel to run one from QGIS (installed on first use)."
