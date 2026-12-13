@@ -122,6 +122,14 @@ export function nameFromUrl(url: string): string {
 }
 
 export async function fetchVector(url: string): Promise<{ geojson: FeatureCollection; format: VectorFormat }> {
+  const got = await fetchVectorData(url)
+  return "geojson" in got ? got : { geojson: await parseVector(got.data, got.format), format: got.format }
+}
+
+/** The bytes at `url` and their format, unparsed (the Drawing tool parses
+ *  them in a worker, lib/drawing-import-client.ts); a Shapefile comes
+ *  parsed, its loader fetching the files beside it. */
+export async function fetchVectorData(url: string): Promise<{ data: ArrayBuffer; format: VectorFormat } | { geojson: FeatureCollection; format: VectorFormat }> {
   if (!/^https?:\/\//i.test(url)) throw new Error("expected an http(s) URL")
   if (vectorFormatFromName(url) === "shp") {
     const [{ load }, { ShapefileLoader }] = await Promise.all([import("@loaders.gl/core"), import("@loaders.gl/shapefile")])
@@ -134,5 +142,5 @@ export async function fetchVector(url: string): Promise<{ geojson: FeatureCollec
   const data = await res.arrayBuffer()
   const format = vectorFormatFromName(url) ?? sniffFormat(data, res.headers.get("content-type") ?? "")
   if (!format) throw new Error("is in a format that is not recognised (GeoJSON, KML, GPX, FlatGeobuf, Shapefile or a CSV of points expected)")
-  return { geojson: await parseVector(data, format), format }
+  return { data, format }
 }

@@ -71,6 +71,10 @@ export class TerraDrawMultiMapAdapter extends TerraDrawExtend.TerraDrawBaseAdapt
   private _kindById = new Map<string | number, GeometryKind>()
   private _visible = true
   private _opacity = 1
+  /** Set around lib/terra-draw-bulk.ts's addFeaturesQuietly: the render it
+   *  causes is handed empty lists (the store's copy is skipped) and must not
+   *  wipe the sources; the full render comes after the load. */
+  private _muted = false
 
   constructor(config: { maps: maplibregl.Map[]; prefixId?: string } & TerraDrawExtend.BaseAdapterConfig) {
     super(config)
@@ -311,7 +315,11 @@ export class TerraDrawMultiMapAdapter extends TerraDrawExtend.TerraDrawBaseAdapt
     }
   }
 
+  /** Ignores renders while `muted` (see `_muted`). */
+  mute(muted: boolean): void { this._muted = muted }
+
   render(changes: TerraDrawChanges, styling: TerraDrawStylingFunction): void {
+    if (this._muted) return
     const changed = this._changed
     for (const f of changes.created) { const k = kindOf(f); changed[k] = true; if (f.id != null) this._kindById.set(f.id, k) }
     for (const f of changes.updated) { const k = kindOf(f); changed[k] = true; if (f.id != null) this._kindById.set(f.id, k) }
@@ -339,6 +347,9 @@ export class TerraDrawMultiMapAdapter extends TerraDrawExtend.TerraDrawBaseAdapt
         for (let i = 0; i < list.length; i++) {
           const feature = list[i]
           const kind = kindOf(feature)
+          // A full render also learns the kinds of features added quietly
+          // (never seen as created), so deleting one stays a one-kind render.
+          if (all && feature.id != null) this._kindById.set(feature.id, kind)
           if (!dirty[kind]) continue
           const properties = feature.properties as Record<string, unknown>
           const style = styling[properties.mode as string](feature)

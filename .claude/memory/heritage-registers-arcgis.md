@@ -1,22 +1,32 @@
 ---
 name: heritage-registers-arcgis
-description: ArcGIS heritage registers added 2026-12-09 and discarded by the user 2026-12-10 (heritage kept to HW.ai OSM, Wikidata, inventories); endpoints kept in lib/fixtures; format "arcgis" reader kept; rejected inventories; GPU mojibake
+description: ArcGIS heritage registers added 2026-12-09 and discarded by the user 2026-12-10; UNESCO (sites, components) and the HW.ai condition layer restored 2026-12-13; endpoints kept in lib/fixtures; format "arcgis" reader kept; rejected inventories; GPU mojibake
 type: project
 ---
 
-# Heritage registers (2026-12-09, discarded 2026-12-10)
+# Heritage registers (2026-12-09, discarded 2026-12-10, three back 2026-12-13)
 
-**2026-12-10: the user discarded them.** Heritage in the Library is only
-`hwai-heritage-osm`, `hwai-heritage-wikidata`, `hwai-heritage-inventories`
-(plus the Known mounds filters built on them). Removed with the eight ArcGIS
+**2026-12-10: the user discarded them.** Removed with the eight ArcGIS
 registers: `hwai-heritage-osm-condition`, `unesco-world-heritage`,
-`unesco-world-heritage-components`, `amazon-sites-walker2023`. Their full
-entries (urls, bounds, categories, popups) are in
+`unesco-world-heritage-components`, `amazon-sites-walker2023`.
+
+**2026-12-13: the user restored three** (QGIS plugin 0.12.25):
+`unesco-world-heritage` (1,271 sites), `unesco-world-heritage-components`
+(5,612 components) and `hwai-heritage-osm-condition` (OSM destroyed features
+in red), back in `lib/custom-sources.json` at their old places (after
+Wikidata, after the inventories), Library only as before (not in
+`VECTOR_LIBRARY_DEFAULT_IDS`), docs rows and sections back. Heritage in the
+Library is now HW.ai OSM, Wikidata, condition, inventories, UNESCO list,
+UNESCO components (plus the Known mounds filters).
+
+Still removed: the eight ArcGIS registers and `amazon-sites-walker2023`.
+Their full entries (urls, bounds, categories, popups) are in
 `lib/fixtures/retired-heritage-sources.json`, used by the tests
 (`retiredHeritageSource(id)`) and the QGIS panel checks; re-adding one is
-moving its line back into `lib/custom-sources.json`. Their files stay on the
-dataset release and the build scripts stay. `lib/arcgis-features.ts` kept
-(43 lines, tested, no user). Do not re-add a heritage overlay unasked.
+moving its entry back into `lib/custom-sources.json` (and out of the
+fixture). Their files stay on the dataset release and the build scripts
+stay. `lib/arcgis-features.ts` kept (43 lines, tested, no user). Do not
+re-add a heritage overlay unasked.
 
 Endpoints (FeatureServer `query?...&f=geojson`, CORS open, no key):
 - NHLE `services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/{6 scheduled monuments, 7 parks and gardens, 8 battlefields, 9 protected wrecks}` (OGL v3)

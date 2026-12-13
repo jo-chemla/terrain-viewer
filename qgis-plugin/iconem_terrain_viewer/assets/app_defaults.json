@@ -1052,6 +1052,70 @@
    }
   },
   {
+   "id": "hwai-heritage-osm-condition",
+   "name": "OSM destroyed and disappeared features (HW.ai)",
+   "shortName": "OSM destroyed, disappeared",
+   "type": "pmtiles",
+   "url": "https://terria-catalog.prod.heritagewatch.ai/exports/osm-damage-planet.pmtiles",
+   "minzoom": 0,
+   "maxzoom": 14,
+   "sourceLayers": [
+    "shapes",
+    "damage"
+   ],
+   "geometries": [
+    "polygon",
+    "line",
+    "point"
+   ],
+   "color": "#0891b2",
+   "categories": [
+    {
+     "label": "destroyed",
+     "color": "#dc2626",
+     "field": "status",
+     "value": "destroyed"
+    },
+    {
+     "label": "damaged",
+     "color": "#f59e0b",
+     "field": "status",
+     "value": "damaged"
+    },
+    {
+     "label": "demolished or razed",
+     "color": "#6b7280",
+     "field": "status",
+     "value": [
+      "demolished",
+      "razed"
+     ]
+    },
+    {
+     "label": "removed or former",
+     "color": "#9ca3af",
+     "field": "status",
+     "value": [
+      "removed",
+      "was"
+     ]
+    }
+   ],
+   "categoryLabel": "Condition",
+   "libraryGroup": "heritage",
+   "description": "Every object OpenStreetMap marks with a lifecycle prefix (destroyed:, damaged:, demolished:, razed:, removed:, was:), of any kind and not only heritage: 663 thousand buildings, roads, amenities and historic features, with the date, event and type of damage where mappers gave one. Points and footprints in one archive, exported weekly by Heritage Watch AI for its Heritage map.",
+   "infoUrl": "https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/",
+   "attribution": "Heritage Watch AI (Iconem), \u00a9 OpenStreetMap contributors",
+   "shortAttribution": "HW.ai, \u00a9 OpenStreetMap, ODbL",
+   "licenseName": "ODbL 1.0",
+   "licenseUrl": "https://www.openstreetmap.org/copyright",
+   "sample": {
+    "lng": 37.16,
+    "lat": 36.2,
+    "zoom": 13
+   }
+  },
+  {
    "id": "hwai-heritage-inventories",
    "name": "HW.ai Heritage Map - National and regional inventories",
    "shortName": "Heritage: inventories",
@@ -1125,6 +1189,97 @@
     "lat": 48.86,
     "zoom": 13
    }
+  },
+  {
+   "id": "unesco-world-heritage",
+   "name": "UNESCO World Heritage List",
+   "shortName": "UNESCO World Heritage",
+   "type": "geojson",
+   "url": "/vector/unesco-world-heritage.geojson",
+   "geometries": [
+    "point"
+   ],
+   "color": "#0ea5e9",
+   "categories": [
+    {
+     "label": "in danger",
+     "color": "#dc2626",
+     "field": "danger",
+     "value": "true"
+    },
+    {
+     "label": "cultural",
+     "color": "#f59e0b",
+     "field": "category",
+     "value": "Cultural"
+    },
+    {
+     "label": "natural",
+     "color": "#16a34a",
+     "field": "category",
+     "value": "Natural"
+    },
+    {
+     "label": "mixed",
+     "color": "#7c3aed",
+     "field": "category",
+     "value": "Mixed"
+    }
+   ],
+   "categoryLabel": "Category",
+   "libraryGroup": "heritage",
+   "description": "The properties of UNESCO's World Heritage List (1,271 placed of 1,273), one point each, with category, year of inscription, States Parties, criteria, the List in Danger flag and a short description: a compact copy (0.65 MB) of the open data portal's dataset, which weighs 23 MB. A serial property stands on the component nearest to the middle of its parts; its parts are the companion source, World Heritage components.",
+   "infoUrl": "https://data.unesco.org/explore/dataset/whc001/",
+   "attribution": "UNESCO World Heritage Centre, World Heritage List (data.unesco.org, whc001), CC BY-SA 4.0",
+   "shortAttribution": "UNESCO WHC",
+   "licenseName": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "id": "unesco-world-heritage-components",
+   "name": "UNESCO World Heritage components (serial properties)",
+   "shortName": "UNESCO components",
+   "type": "geojson",
+   "url": "/vector/unesco-world-heritage-components-compact.geojson",
+   "format": "compact",
+   "geometries": [
+    "point"
+   ],
+   "color": "#0ea5e9",
+   "categories": [
+    {
+     "label": "in danger",
+     "color": "#dc2626",
+     "field": "danger",
+     "value": "true"
+    },
+    {
+     "label": "cultural",
+     "color": "#f59e0b",
+     "field": "category",
+     "value": "Cultural"
+    },
+    {
+     "label": "natural",
+     "color": "#16a34a",
+     "field": "category",
+     "value": "Natural"
+    },
+    {
+     "label": "mixed",
+     "color": "#7c3aed",
+     "field": "category",
+     "value": "Mixed"
+    }
+   ],
+   "categoryLabel": "Category",
+   "libraryGroup": "heritage",
+   "description": "Every component of the 486 serial properties of the World Heritage List (those inscribed as several parts: the Aalto works, the Struve arc, the Frontiers of the Roman Empire), 5,612 points with the component's name and reference and the property it belongs to. From the components list of UNESCO's open data; 0.9 MB (155 KB once compressed by the server), a property's name and category said once for all its components.",
+   "infoUrl": "https://data.unesco.org/explore/dataset/whc001/",
+   "attribution": "UNESCO World Heritage Centre, World Heritage List (data.unesco.org, whc001), CC BY-SA 4.0",
+   "shortAttribution": "UNESCO WHC",
+   "licenseName": "CC BY-SA 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   {
    "id": "timeatlas-poi",

@@ -136,7 +136,7 @@ test("one color per origin, the same on every source", () => {
 
 test("categories: a value, one of several values, or any non-empty value; the first match wins", () => {
   const heritage = findVectorSource("hwai-heritage-osm")!
-  const condition = retiredHeritageSource("hwai-heritage-osm-condition")
+  const condition = findVectorSource("hwai-heritage-osm-condition")!
   assert.ok(hasCategories(heritage) && !hasCategories(osm))
   const any = JSON.stringify(categoryExpression(heritage, "#000000"))
   assert.match(any, /"!=",\["to-string",\["get","historic"\]\],""/)
@@ -167,7 +167,7 @@ test("companions are sources of their own; a GeoJSON source has no source-layer;
   assert.deepEqual(points.map((l) => l.type), ["circle"])
   assert.equal(points[0].minzoom, 0)
   assert.deepEqual(vectorLayerSpecs(parts[1], vectorStyleOf(parts[1]), "p").map((l) => l.type), ["fill", "line", "line"])
-  const unesco = retiredHeritageSource("unesco-world-heritage")
+  const unesco = findVectorSource("unesco-world-heritage")!
   assert.equal(vectorSourceSpec(unesco, unesco.url).type, "geojson")
   assert.equal(vectorSourceSpec(unesco, unesco.url).data, unesco.url)
   const layer = vectorLayerSpecs(unesco, vectorStyleOf(unesco), "p")[0]
@@ -175,11 +175,11 @@ test("companions are sources of their own; a GeoJSON source has no source-layer;
   assert.equal(layer.id, "p-data-point")
 })
 
-test("the Library's order: heritage as the Heritage map lists it, only the HW.ai OSM, Wikidata and inventories exports", () => {
+test("the Library's order: heritage as the Heritage map lists it, then UNESCO's list and components", () => {
   const heritage = VECTOR_LIBRARY.filter((s) => s.libraryGroup === "heritage").map((s) => s.id)
-  assert.deepEqual(heritage, ["hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-inventories", "known-mounds-wikidata", "known-mounds-osm", "known-mounds-inventories"])
-  // The overlays removed on 2026-12-10 are gone from the Library (a saved
-  // list or a link naming one simply finds nothing).
+  assert.deepEqual(heritage, ["hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-osm-condition", "hwai-heritage-inventories", "unesco-world-heritage", "unesco-world-heritage-components", "known-mounds-wikidata", "known-mounds-osm", "known-mounds-inventories"])
+  // The overlays removed on 2026-12-10 and not restored on 2026-12-13 are
+  // gone from the Library (a saved list or a link naming one finds nothing).
   for (const r of RETIRED_HERITAGE_SOURCES) assert.equal(findVectorSource(r.id), undefined, r.id)
   assert.deepEqual(vectorLibraryGroups().map((g) => g.key), ["buildings", "heritage", "timeatlas", "landcover", "snow-weather", "reference"])
   assert.deepEqual(vectorLibraryGroups().find((g) => g.key === "landcover")!.rows.map((s) => s.id), ["overture-land-cover", "overture-land-use", "ign-ocsge-couverture", "ign-ocsge-usage", "ign-ocsge-couverture-2017-2020", "ign-ocsge-usage-2017-2020"])
@@ -193,7 +193,8 @@ test("the Library's search finds a source by its name, its keywords and its grou
   const find = (q: string) => searchLibrary(VECTOR_LIBRARY, vectorSearchText, q).map((s) => s.id)
   assert.deepEqual(find("land cover"), ["overture-land-cover", "overture-land-use", "ign-ocsge-couverture", "ign-ocsge-usage", "ign-ocsge-couverture-2017-2020", "ign-ocsge-usage-2017-2020"])
   assert.ok(find("inventories").includes("hwai-heritage-inventories"))
-  assert.ok(find("heritage").length >= 3)
+  assert.ok(find("unesco").includes("unesco-world-heritage") && find("unesco").includes("unesco-world-heritage-components"))
+  assert.ok(find("heritage").length >= 6)
   assert.deepEqual(find("vida"), ["vida-open-buildings"])
 })
 
@@ -306,7 +307,7 @@ test("a sample place is at or past the zoom its layers draw from (Zoom to's last
 })
 
 test("a file of the app's own origin sits under the base path; any other address is left alone", () => {
-  const unesco = retiredHeritageSource("unesco-world-heritage")
+  const unesco = findVectorSource("unesco-world-heritage")!
   assert.ok(isAppFile(unesco.url) && !isAppFile("//example.com/x") && !isAppFile(vida.url))
   assert.equal(appFileUrl(unesco.url, "/"), "/vector/unesco-world-heritage.geojson")
   assert.equal(appFileUrl(unesco.url, "/terrain-viewer/"), "/terrain-viewer/vector/unesco-world-heritage.geojson")
@@ -363,7 +364,7 @@ test("point size: a radius per source, scaled by zoom, kept in range, offered wh
   assert.equal(vectorStyleOf(wikidata, { pointRadius: 0 }).pointRadius, POINT_RADIUS_MIN)
   const circle = vectorLayerSpecs(wikidata, vectorStyleOf(wikidata, { pointRadius: 10 }), "p").find((l) => l.type === "circle")!
   assert.deepEqual(circle.paint["circle-radius"], pointRadiusExpression(10))
-  assert.ok(drawsPoints(wikidata) && drawsPoints(retiredHeritageSource("hwai-heritage-osm-condition")) && drawsPoints(retiredHeritageSource("unesco-world-heritage")))
+  assert.ok(drawsPoints(wikidata) && drawsPoints(findVectorSource("hwai-heritage-osm-condition")!) && drawsPoints(findVectorSource("unesco-world-heritage")!))
   assert.ok(!drawsPoints(overture) && !drawsPoints(liberty) && !drawsPoints(findVectorSource("ign-ocsge-couverture")!))
 })
 
@@ -418,7 +419,7 @@ test("OCS GE: IGN's own colors, one per code; both vintages; the entry renamed k
     assert.deepEqual(old.categories, e.categories)
     assert.deepEqual(old.bounds, e.bounds)
   }
-  const condition = retiredHeritageSource("hwai-heritage-osm-condition")
+  const condition = findVectorSource("hwai-heritage-osm-condition")!
   assert.equal(condition.name, "OSM destroyed and disappeared features (HW.ai)")
   assert.ok(!/heritage/i.test(condition.shortName!))
 })
@@ -443,7 +444,7 @@ test("compact GeoJSON: short keys named, shared values put back, a feature's own
   assert.equal(expandCompactGeoJSON(plain), plain)
   const proto = expandCompactGeoJSON({ type: "FeatureCollection", shared: { by: "k", values: {} }, features: [{ type: "Feature", properties: { k: "constructor" }, geometry: null }] }) as unknown as { features: { properties: Record<string, unknown> }[] }
   assert.deepEqual(proto.features[0].properties, { k: "constructor" })
-  assert.equal(retiredHeritageSource("unesco-world-heritage-components").format, "compact")
+  assert.equal(findVectorSource("unesco-world-heritage-components")!.format, "compact")
 })
 
 test("new defaults reach a saved list once: added when first seen, never put back after a removal", () => {
