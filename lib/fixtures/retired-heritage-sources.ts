@@ -1,6 +1,7 @@
-// The heritage overlays removed from the Library on 2026-12-10, as entries
-// for the tests that exercised generic features through them (compact
-// GeoJSON, app files, paged ArcGIS, feature cards). Not imported by the app.
+// The heritage overlays removed from the Library on 2026-12-10 and not
+// restored on 2026-12-13 (UNESCO's two and the HW.ai condition layer were),
+// as entries for the tests that exercised generic features through them
+// (paged ArcGIS, feature cards). Not imported by the app.
 import type { VectorSourceEntry } from "../source-schema"
 import retired from "./retired-heritage-sources.json"
 

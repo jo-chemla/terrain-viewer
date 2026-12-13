@@ -72,7 +72,7 @@ test("the Heritage map's cards: Wikidata, OpenStreetMap, the inventories", () =>
   assert.deepEqual(featureCard(findVectorSource("ign-ocsge-couverture")!, { code_cs: "CS9" }).rows.map((r) => r.value), ["CS9"], "a code without a label shows as it is")
   assert.deepEqual(wikidata.links, [{ label: "Wikidata", href: "https://www.wikidata.org/wiki/Q190063" }])
 
-  const osm = featureCard(retiredHeritageSource("hwai-heritage-osm-condition"), { id: "way/42", name: "جامع", name_en: "Great Mosque", historic: "", building: "mosque", status: "destroyed", damage_event: "war", damage_date: "2013", height: 14, levels: 2, wikidata: "Q1", gone: 1, parts: 1 })
+  const osm = featureCard(findVectorSource("hwai-heritage-osm-condition")!, { id: "way/42", name: "جامع", name_en: "Great Mosque", historic: "", building: "mosque", status: "destroyed", damage_event: "war", damage_date: "2013", height: 14, levels: 2, wikidata: "Q1", gone: 1, parts: 1 })
   assert.equal(osm.title, "Great Mosque")
   assert.equal(osm.subtitle, "جامع")
   assert.deepEqual(osm.rows.map((r) => [r.label, r.value]), [["Building", "mosque"], ["State", "destroyed"], ["Event", "war"], ["When", "2013"], ["Height", "14 m"], ["Levels", "2"]])
@@ -88,12 +88,12 @@ test("the Heritage map's cards: Wikidata, OpenStreetMap, the inventories", () =>
 })
 
 test("UNESCO's cards link to the property's page; only the listed fields show", () => {
-  const card = featureCard(retiredHeritageSource("unesco-world-heritage"), { name: "Ancient City of Damascus", id_no: 20, category: "Cultural", year: 1979, danger: true, country: "Syrian Arab Republic", iso: "SY", criteria: "(i)(ii)", description: "Founded in the 3rd millennium B.C." })
+  const card = featureCard(findVectorSource("unesco-world-heritage")!, { name: "Ancient City of Damascus", id_no: 20, category: "Cultural", year: 1979, danger: true, country: "Syrian Arab Republic", iso: "SY", criteria: "(i)(ii)", description: "Founded in the 3rd millennium B.C." })
   assert.equal(card.title, "Ancient City of Damascus")
   assert.equal(card.subtitle, "Syrian Arab Republic")
   assert.deepEqual(card.rows.map((r) => [r.label, r.value]), [["Category", "Cultural"], ["Inscribed", "1979"], ["In danger", "yes"], ["Criteria", "(i)(ii)"], ["About", "Founded in the 3rd millennium B.C."]])
   assert.deepEqual(card.links, [{ label: "UNESCO", href: "https://whc.unesco.org/en/list/20" }])
-  const part = featureCard(retiredHeritageSource("unesco-world-heritage-components"), { name: "Villa Mairea, Pori", ref: "1752-013", id_no: 1752, property: "Aalto Works", category: "Cultural" })
+  const part = featureCard(findVectorSource("unesco-world-heritage-components")!, { name: "Villa Mairea, Pori", ref: "1752-013", id_no: 1752, property: "Aalto Works", category: "Cultural" })
   assert.equal(part.subtitle, "Aalto Works")
   assert.equal(part.links[0].href, "https://whc.unesco.org/en/list/1752")
 })
