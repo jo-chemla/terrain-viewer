@@ -53,7 +53,7 @@ function DoiLink({ id, infoUrl, doi, citation }: { id: string; infoUrl?: string;
 // ISO 3166-1 alpha-3 -> English short name, for the codes actually in use.
 const COUNTRY: Record<string, string> = {
   AFR: "Africa (continental)", AUS: "Australia", CAN: "Canada", DEU: "Germany", SAM: "South America", AUT: "Austria", BEL: "Belgium", IDN: "Indonesia", CZE: "Czechia", ESP: "Spain", FIN: "Finland", FRA: "France",
-  EST: "Estonia", FRO: "Faroe Islands", GBR: "United Kingdom", GRC: "Greece", HTI: "Haiti", ITA: "Italy", JPN: "Japan", MEX: "Mexico",
+  EST: "Estonia", FRO: "Faroe Islands", GBR: "United Kingdom", GRC: "Greece", HTI: "Haiti", IRL: "Ireland", ITA: "Italy", JPN: "Japan", MEX: "Mexico",
   NLD: "Netherlands", NOR: "Norway", SYR: "Syria", URY: "Uruguay", USA: "United States",
 };
 
@@ -153,6 +153,8 @@ const FACTS: Record<string, { res: string; coverage: string }> = {
   "custom-pgc-arcticdem": { res: "2 m", coverage: "All land north of 60 N, ellipsoidal heights" },
   "custom-pgc-rema": { res: "2 m", coverage: "Antarctica to 85 S, ellipsoidal heights" },
   "custom-emodnet-bathymetry": { res: "~115 m", coverage: "All European seas (bathymetry)" },
+  "custom-ie-infomar-bathy10": { res: "10 m", coverage: "Irish bays and inshore waters (INFOMAR multibeam and LiDAR bathymetry, LAT datum; land is nodata)" },
+  "custom-ie-infomar-bathy25": { res: "25 m", coverage: "The whole Irish designated seabed area out to the Rockall Trough (INFOMAR / INSS bathymetry, LAT datum)" },
   "custom-openwaters-seascape": { res: "varies", coverage: "Global bathymetry compilation" },
   "custom-reearth-terrarium": { res: "~30 m", coverage: "Global, ellipsoidal heights" },
   "custom-sam-anadem": { res: "30 m", coverage: "All South America, bare-earth under canopy (via titiler)" },
@@ -176,6 +178,8 @@ const LICENCE: Record<string, Licence> = {
   "custom-be-vlaanderen-dsm1": { label: "Flemish model licence for free reuse v1.0", ok: true, url: "https://www.vlaanderen.be/digitaal-vlaanderen/onze-oplossingen/open-data/voorwaarden-voor-het-hergebruik-van-overheidsinformatie/modellicentie-gratis-hergebruik" },
   "custom-be-vlaanderen-ndsm": { label: "Flemish model licence for free reuse v1.0", ok: true, url: "https://www.vlaanderen.be/digitaal-vlaanderen/onze-oplossingen/open-data/voorwaarden-voor-het-hergebruik-van-overheidsinformatie/modellicentie-gratis-hergebruik" },
   "custom-ca-nrcan-mrdem30": { label: "Open Government Licence – Canada", ok: true, url: "https://open.canada.ca/en/open-government-licence-canada" },
+  "custom-ie-infomar-bathy10": { label: "CC BY 4.0", ok: true, url: "https://creativecommons.org/licenses/by/4.0/" },
+  "custom-ie-infomar-bathy25": { label: "CC BY 4.0", ok: true, url: "https://creativecommons.org/licenses/by/4.0/" },
   "custom-ch-swissaltiregio": { label: "swisstopo open government data (free use, attribution)", ok: true, url: "https://www.swisstopo.admin.ch/en/terms-and-conditions" },
   "custom-ch-swisstopo-terrain3d-qm": { label: "swisstopo open government data (free use, attribution)", ok: true, url: "https://www.swisstopo.admin.ch/en/terms-and-conditions" },
   "custom-cz-cuzk-dmr5g": { label: "CC BY 4.0", ok: true, note: "ČÚZK open data since 2020; a 1–2 m grid from the same TIN would be the gain", url: "https://geoportal.cuzk.gov.cz/Default.aspx?mode=TextMeta&text=podminkyPouziti&side=podminky" },
@@ -979,7 +983,7 @@ const UNUSABLE: {
   { iso: "BIH", country: "Bosnia & Herzegovina", product: "FGU Digitalni model reljefa 5 m", served: "GeoServer",
     reason: "Every OWS path returns HTTP 401 — login required across all 125 workspaces." },
   { iso: "IRL", country: "Ireland", product: "GSI Open Topographic LiDAR", served: "ArcGIS ImageServer",
-    reason: "All nine services are hillshade — bandCount 1, pixelType U8, '_HS_' in every name. The DEM 10 m is an INSPIRE view service derived from contours." },
+    reason: "Land: all nine LiDAR services are hillshade — bandCount 1, pixelType U8, '_HS_' in every name; the DEM 10 m is an INSPIRE view service derived from contours. The seabed is in the library: INFOMAR's bathymetry ImageServers are Float32 (10 m inshore, 25 m all waters)." },
   { iso: "ISL", country: "Iceland", product: "ÍslandsDEM 2 m / 10 m", served: "GeoServer WCS",
     reason: "The coverage named 'islandsdem_hillshade_10m' is Float32 — so it survives a dtype check — but its values run 0 to 254.6: a hillshade stored as float. The 14.9 GB full DEM is downloadable but sends no CORS." },
   { iso: "LIE", country: "Liechtenstein", product: "DHM25 / swissALTI3D", served: "MapServer WCS",
