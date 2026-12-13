@@ -1,3 +1,25 @@
+# Changelog — INFOMAR Bathymetry, 3D Building Datasets
+
+<!-- released: 2026-12-13T18:00 -->
+
+#### TL;DR
+
+- **[INFOMAR bathymetry](/docs/features/national-datasets)**: Ireland's seabed in the terrain library, 10 m inshore and 25 m for all Irish waters.
+- **[3D building datasets](/docs/resources/building-datasets)**: 25 open LoD1 to LoD3 datasets compared; basemap.de and IGN BD TOPO buildings in the Vector library.
+
+#### Details
+
+##### QGIS Plugins
+
+- **Terrain Viewer 0.12.26**: IGN BD TOPO buildings in the Library.
+
+##### App, docs
+
+- UNESCO World Heritage (sites and components) listed in the sidebar by default.
+- Overlay pills are rounded squares.
+- Building shadows no longer offer sources without zoom 14 tiles.
+- Upstream: a Terra Draw bulk-add draft, and a watch on MapLibre roof shapes and MLT meshes.
+
 # Changelog — Large Drawing Layers, Coverage Source Tree
 
 <!-- released: 2026-12-13T12:00 -->

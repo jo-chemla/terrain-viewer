@@ -475,6 +475,20 @@
    ],
    "heightField": "render_height",
    "minHeightField": "render_min_height"
+  },
+  {
+   "id": "ign-bdtopo-buildings",
+   "name": "France - IGN BD TOPO buildings with heights (vector)",
+   "shortName": "BD TOPO buildings",
+   "type": "mvt",
+   "url": "https://data.geopf.fr/tms/1.0.0/BDTOPO/{z}/{x}/{y}.pbf",
+   "minzoom": 15,
+   "maxzoom": 16,
+   "sourceLayers": [
+    "batiment"
+   ],
+   "heightField": "hauteur",
+   "floorsField": "nombre_d_etages"
   }
  ],
  "vectorSources": [
@@ -643,6 +657,40 @@
     "lng": 4.8275,
     "lat": 45.7625,
     "zoom": 16.5
+   }
+  },
+  {
+   "id": "ign-bdtopo-buildings",
+   "name": "France - IGN BD TOPO buildings with heights (vector)",
+   "shortName": "BD TOPO buildings",
+   "type": "mvt",
+   "url": "https://data.geopf.fr/tms/1.0.0/BDTOPO/{z}/{x}/{y}.pbf",
+   "minzoom": 15,
+   "maxzoom": 16,
+   "bounds": [
+    -63.161774,
+    -21.400016,
+    55.846939,
+    51.09921
+   ],
+   "sourceLayers": [
+    "batiment"
+   ],
+   "geometries": [
+    "polygon"
+   ],
+   "color": "#1d4ed8",
+   "libraryGroup": "buildings",
+   "description": "Every building of France (mainland, Corsica and the overseas departments) from IGN's BD TOPO, with its height (`hauteur`, from the eaves, about 9 in 10 buildings) and floors (`nombre_d_etages`): extruded in 3D, an LoD1 block model. The features also carry the ground and roof altitudes, the use, wall and roof materials and the RNB building id. IGN's G\u00e9oplateforme tiles, from zoom 15 (a tile of central Paris is about 230 kB), keyless, open to every site.",
+   "infoUrl": "https://geoservices.ign.fr/bdtopo",
+   "attribution": "IGN, BD TOPO, Licence Ouverte 2.0",
+   "shortAttribution": "IGN BD TOPO, LO 2.0",
+   "licenseName": "Licence Ouverte 2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "sample": {
+    "lng": 2.3364,
+    "lat": 48.8606,
+    "zoom": 16
    }
   },
   {
