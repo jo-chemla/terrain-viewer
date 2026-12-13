@@ -1,7 +1,7 @@
 import { setHoverCursor, releaseHoverCursor } from "@/lib/map-cursor"
 import { defaultExportName } from '@/lib/export-names'
 import { outsideFence } from '@/lib/max-bounds'
-import { pushToast } from '@/components/ui/toast'
+import { pushToast, dismissToastByKey } from '@/components/ui/toast'
 import type * as maplibregl from "maplibre-gl"
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai'
@@ -13,7 +13,10 @@ import {
 } from 'terra-draw'
 import { TerraDrawMultiMapAdapter, drawPerf } from '@/lib/terra-draw-multi-map-adapter'
 import { Download, Upload, Trash2, MousePointer, MapPin, Minus, Pentagon, Square, Circle, Plus, Edit, Layers as LayersIcon, Repeat2, ChevronLeft, ChevronRight, ChevronDown, Target, Link, Loader2, RefreshCw, ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react'
-import { fetchVector, parseVector, nameFromUrl, vectorFormatFromName, VECTOR_FILE_ACCEPT } from '@/lib/remote-vector'
+import { fetchVectorData, nameFromUrl, vectorFormatFromName, VECTOR_FILE_ACCEPT } from '@/lib/remote-vector'
+import { prepareDrawingFeatures, prepareStoredLayer, DRAW_CHUNK_SIZE, type DrawingInput, type PreparedDrawing } from '@/lib/drawing-import-client'
+import { addFeaturesInChunks } from '@/lib/terra-draw-bulk'
+import { chunked } from '@/lib/drawing-normalize'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -29,10 +32,9 @@ import { ColorAlphaSwatch } from './color-picker'
 import bbox from '@turf/bbox'
 import { v4 as uuidv4 } from 'uuid'
 import { Section, CheckboxWithSlider, GroupHeading, DraftBoundInput, MobileSlider } from './controls-components'
-import { truncate as turf_truncate } from '@turf/truncate'
 import { downloadGeoJSON, downloadGeoJSONByLayer } from "@/lib/download-geojson"
 import { track } from "@/lib/analytics"
-import { persistVectorLayerFeatures, readPersistedVectorLayerFeatures, deletePersistedVectorLayer } from "@/lib/opfs-vector-store"
+import { persistVectorLayerFeatures, readPersistedVectorLayerFile, deletePersistedVectorLayer } from "@/lib/opfs-vector-store"
 
 import { Tip } from "@/components/ui/tooltip"
 import { styleLoaded } from "@/lib/maplibre-internals"
@@ -192,62 +194,74 @@ let hasHydratedVectorLayers = false
 
 /** Reads every given layer's persisted geometry back from OPFS (skipping
  *  layers with none persisted), for the one-time hydration pass in
- *  useTerraDraw below. */
-async function hydratePersistedVectorLayers(layers: DrawLayer[]): Promise<GeoJSONFeature[]> {
+ *  useTerraDraw below: the files are read and parsed in the import worker
+ *  (lib/drawing-import-client.ts), side by side, and come back in chunks,
+ *  in the layers' order. */
+async function hydratePersistedVectorLayers(layers: DrawLayer[]): Promise<PreparedDrawing[]> {
     const perLayer = await Promise.all(
-        layers.filter((l) => !l.sourceUrl).map((l) => readPersistedVectorLayerFeatures<GeoJSONFeature>(l.id)),
+        layers.filter((l) => !l.sourceUrl).map(async (l) => {
+            const file = await readPersistedVectorLayerFile(l.id)
+            return file ? prepareStoredLayer(file) : null
+        }),
     )
-    return perLayer.flatMap((features) => features ?? [])
+    return perLayer.filter((p): p is PreparedDrawing => !!p && p.count > 0)
 }
 
-// --- HELPERS ---
+// --- LOADING MANY FEATURES ---
 
-/** A geometry's coordinates at any depth (a position, a ring, rings...). */
-type NestedCoords = number[] | NestedCoords[]
-function to2DCoords(coords: NestedCoords): NestedCoords {
-    if (typeof coords[0] === 'number') return (coords as number[]).slice(0, 2)
-    return (coords as NestedCoords[]).map(to2DCoords)
-}
+/** From this many features a load shows its progress in a toast. */
+const LOAD_TOAST_MIN = 5000
+/** From this many bytes a file shows a toast while it is read. */
+const READ_TOAST_MIN_BYTES = 4_000_000
 
-function geometryTypeToMode(geometryType: string): string | null {
-    switch (geometryType) {
-        case 'Point': return 'point'
-        case 'LineString': return 'linestring'
-        case 'Polygon':
-        case 'MultiPolygon': return 'polygon'
-        default:
-            console.warn('Unsupported geometry type:', geometryType)
-            return null
+// True for the length of one quiet addFeatures (lib/terra-draw-bulk.ts):
+// the 'change' listener of useTerraDraw reads no snapshot then (it would be
+// empty), it only notes that the atom needs a copy.
+let quietAdd = false
+let quietChangePending = false
+// The live instance's copy into drawingFeaturesAtom, at once (set by
+// useTerraDraw's createDraw): the end of a load calls it.
+let syncDrawAtomNow: (() => void) | null = null
+
+/**
+ * Adds `chunks` to Terra Draw a chunk at a time, giving the thread back
+ * between them, so the map's tiles (the protocols run on this thread), the
+ * panel and the pointer keep going during a large restore or import. Terra
+ * Draw's own per-change copy of the store is skipped for each chunk (what
+ * made a large addFeatures quadratic, lib/terra-draw-bulk.ts); at the end,
+ * one full render and one copy into the atom. Every count, the Feature
+ * Iterator and the export read the atom: they see the layer whole, once.
+ * Order and ids are those of the chunks. Terra Draw keeps no undo history
+ * here (no undoRedo option), so there is none to keep in step.
+ */
+async function loadIntoDraw(draw: TerraDraw, chunks: GeoJSONFeature[][], opts: { name: string; toastKey: string; isCurrent?: () => boolean }) {
+    const count = chunks.reduce((n, c) => n + c.length, 0)
+    const showProgress = count >= LOAD_TOAST_MIN
+    const t0 = performance.now()
+    try {
+        const r = await addFeaturesInChunks(draw, chunks as Parameters<TerraDraw['addFeatures']>[0][], {
+            isCurrent: opts.isCurrent,
+            wrap: (add) => {
+                quietAdd = true
+                drawAdapter?.mute(true)
+                try { return add() } finally { quietAdd = false; drawAdapter?.mute(false) }
+            },
+            onProgress: showProgress
+                ? (done) => pushToast({ key: opts.toastKey, title: `Loading "${opts.name}"`, body: `${done.toLocaleString()} of ${count.toLocaleString()} features`, duration: Infinity })
+                : undefined,
+        })
+        if (count >= LOAD_TOAST_MIN) console.info(`[TerraDraw] "${opts.name}": ${r.added} features in ${chunks.length} chunks, ${Math.round(performance.now() - t0)} ms (longest chunk ${Math.round(r.longestMs)} ms)`)
+        return r
+    } finally {
+        if (showProgress) dismissToastByKey(opts.toastKey)
+        // One full render (a restyle that changes nothing renders every
+        // feature) and one copy into the atom, for all that was added.
+        try { if (draw.enabled) draw.updateModeOptions<typeof TerraDrawPointMode>('point', { styles: {} }) } catch (e) { console.error('[TerraDraw] repaint after load:', e) }
+        if (quietChangePending) { quietChangePending = false; syncDrawAtomNow?.() }
     }
 }
 
-/**
- * `resolveLayerId` maps a feature's OWN `properties.layerId` - the one this
- * app wrote when the file was exported - to a layer that exists now.
- *
- * Keeping the file's id verbatim was the obvious thing and it was wrong: a
- * layer id is a uuid minted in the session that drew it, so re-importing an
- * export into any other session left every feature tagged with a layer that
- * no longer exists. They rendered (terra-draw does not care) while every
- * count and the feature iterator, which all filter
- * `f.properties.layerId === someLayer.id`, saw none of them. A 1 470-feature
- * file imported as "0 features".
- */
-function parseFeatures(rawFeatures: RawFeature[], resolveLayerId: (fileLayerId: unknown) => string): GeoJSONFeature[] {
-    return flattenFeatures(rawFeatures)
-        .filter((f) => f?.geometry)
-        .flatMap((f) => {
-            const mode = geometryTypeToMode(f.geometry.type)
-            if (!mode) { console.warn('[TerraDraw] unsupported geometry type on import:', f.geometry?.type); return [] }
-            const { layerId: _fileLayerId, ...rest } = (f.properties || {}) as Record<string, unknown>
-            return [{
-                type: 'Feature' as const,
-                id: uuidv4(),
-                geometry: { ...f.geometry, coordinates: to2DCoords(f.geometry.coordinates as NestedCoords) },
-                properties: { ...rest, layerId: resolveLayerId(_fileLayerId), mode },
-            }]
-        })
-}
+// --- HELPERS ---
 
 // --- THE ADAPTER ---
 
@@ -526,26 +540,39 @@ export function findIteratorFeature(features: GeoJSONFeature[], spec: string): n
  *  hasHydratedVectorLayers: a remount must not refetch). */
 const loadedDrawingUrls = new Set<string>()
 /** drawingUrl downloads started before Terra Draw is ready (it waits for the
- *  map's style): the fetch and the parse run while the map loads, the import
- *  waits for the instance. Dropped once imported or failed. */
-const prefetchedDrawingUrls = new Map<string, ReturnType<typeof fetchVector>>()
-function fetchDrawingUrl(url: string): ReturnType<typeof fetchVector> {
+ *  map's style): the fetch, and the parse in the import worker, run while
+ *  the map loads; the import waits for the instance. The layer id is
+ *  settled at the start (the stored layer fed by that URL, else a new id)
+ *  so the worker can tag the features. Dropped once imported or failed. */
+type PrefetchedDrawing = { layerId: string; format: string; prepared: Promise<PreparedDrawing> }
+const prefetchedDrawingUrls = new Map<string, PrefetchedDrawing>()
+function fetchDrawingUrl(url: string, layers: DrawLayer[]): PrefetchedDrawing {
     let p = prefetchedDrawingUrls.get(url)
     if (!p) {
-        p = fetchVector(url)
+        const layerId = layers.find((l) => l.sourceUrl === url)?.id ?? uuidv4()
+        let format = vectorFormatFromName(url) ?? 'geojson'
+        const prepared = fetchVectorData(url).then((got) => { format = got.format; return prepareDrawingFeatures(got as DrawingInput, layerId) })
         // Read later by the import; a failure is reported there.
-        p.catch(() => {})
+        prepared.catch(() => {})
+        p = { layerId, get format() { return format }, prepared }
         prefetchedDrawingUrls.set(url, p)
     }
     return p
 }
 
+/** What useDrawingImport takes: data to parse (a file's bytes, GeoJSON
+ *  already read), or the parse already under way for the layer `layerId`
+ *  (a prefetched drawingUrl). */
+type DrawingImportSource = DrawingInput | { prepared: Promise<PreparedDrawing>; layerId: string }
+
 /**
- * Adds a parsed GeoJSON to the drawing as its own layer - the one funnel for
- * a picked file, a pasted URL and the ?drawingUrl= parameter (see
- * lib/remote-vector.ts for the parsing). Returns the number of features
- * added, throws with a readable message otherwise. With `sourceUrl`, an
- * existing layer already fed by that URL is refilled instead of duplicated.
+ * Adds vector data to the drawing as its own layer - the one funnel for a
+ * picked file, a pasted URL and the ?drawingUrl= parameter. The data is
+ * parsed and normalized in a worker (lib/drawing-import-client.ts) and
+ * added to Terra Draw in chunks (loadIntoDraw), so a large file does not
+ * hold the main thread. Resolves to the number of features added, rejects
+ * with a readable message otherwise. With `sourceUrl`, an existing layer
+ * already fed by that URL is refilled instead of duplicated.
  */
 function useDrawingImport(draw: TerraDraw | null, mapRef: RefObject<MapRef | null>) {
     const setFeatures = useSetAtom(drawingFeaturesAtom)
@@ -556,54 +583,73 @@ function useDrawingImport(draw: TerraDraw | null, mapRef: RefObject<MapRef | nul
     const layersRef = useRef(layers)
     layersRef.current = layers
 
-    return useCallback((geojson: GeoFeature | GeoFeatureCollection | null | undefined, name: string, format: string, opts: { sourceUrl?: string; fit?: boolean } = {}): number => {
-        // A bare .json also matches unrelated exports (a bookmarks file...):
-        // check the obvious shape first, turf_truncate's own "Unknown Geometry
-        // Type" is accurate but opaque.
-        if (!geojson || (geojson.type !== 'FeatureCollection' && geojson.type !== 'Feature')) {
-            throw new Error(`"${name}" doesn't look like GeoJSON (expected a Feature or FeatureCollection) — wrong file selected?`)
-        }
-        const truncated = turf_truncate(geojson, { precision: 6, coordinates: 2 })
-        const raw = truncated.type === 'FeatureCollection' ? truncated.features : [truncated]
-        const existing = opts.sourceUrl ? layersRef.current.find((l) => l.sourceUrl === opts.sourceUrl) : undefined
+    return useCallback(async (source: DrawingImportSource, name: string, format: string, opts: { sourceUrl?: string; fit?: boolean } = {}): Promise<number> => {
+        const existingAtStart = opts.sourceUrl ? layersRef.current.find((l) => l.sourceUrl === opts.sourceUrl) : undefined
         // Each import lands in its own new layer named after the file, created
         // only once the data is known to hold real features (no phantom layer).
-        const layer: DrawLayer = existing ?? { ...makeLayer(layersRef.current.length, name), ...(opts.sourceUrl ? { sourceUrl: opts.sourceUrl } : {}) }
+        const fresh: DrawLayer = {
+            ...makeLayer(layersRef.current.length, name),
+            ...('prepared' in source ? { id: source.layerId } : {}),
+            ...(opts.sourceUrl ? { sourceUrl: opts.sourceUrl } : {}),
+        }
+        const targetId = existingAtStart?.id ?? fresh.id
+        const toastKey = `drawing-load-${targetId}`
+        if ('data' in source && source.data.byteLength >= READ_TOAST_MIN_BYTES) {
+            pushToast({ key: toastKey, title: `Reading "${name}"`, body: `${(source.data.byteLength / 1e6).toFixed(0)} MB, read off the main thread`, duration: Infinity })
+        }
+        let prepared: PreparedDrawing
+        try {
+            // Every feature of the file lands in this one layer, whatever
+            // `layerId` it carries: an export from one layer, re-imported in
+            // the session that drew it, used to be routed back to that
+            // still-live layer, so the new layer named after the file came up
+            // empty ("no feature") while the original silently doubled. One
+            // file, one layer; the per-layer export is how grouping survives
+            // a round trip. A remote layer (sourceUrl) owns its features.
+            prepared = 'prepared' in source ? await source.prepared : await prepareDrawingFeatures(source, targetId)
+        } catch (err) {
+            dismissToastByKey(toastKey)
+            // A bare .json also matches unrelated exports (a bookmarks file...).
+            const message = err instanceof Error ? err.message : String(err)
+            throw new Error(/doesn't look like GeoJSON|not GeoJSON/.test(message) ? `"${name}" doesn't look like GeoJSON (expected a Feature or FeatureCollection) — wrong file selected?` : message)
+        }
+        if (prepared.count === 0) { dismissToastByKey(toastKey); throw new Error(`"${name}" has no importable features.`) }
+        if (prepared.count >= LOAD_TOAST_MIN) console.info(`[TerraDraw] "${name}": ${prepared.count} features parsed in ${Math.round(prepared.ms)} ms (${prepared.where === 'worker' ? 'in the import worker' : 'on the main thread'})`)
 
-        // Every feature of the file lands in this one layer, whatever
-        // `layerId` it carries: an export from one layer, re-imported in the
-        // session that drew it, used to be routed back to that still-live
-        // layer, so the new layer named after the file came up empty ("no
-        // feature") while the original silently doubled. One file, one
-        // layer; the per-layer export is how grouping survives a round trip.
-        // A remote layer (sourceUrl) owns its features outright.
-        const newFeatures = parseFeatures(raw, () => layer.id)
-        if (newFeatures.length === 0) throw new Error(`"${name}" has no importable features.`)
+        // The layer list may have changed while the data was read.
+        const existing = opts.sourceUrl ? layersRef.current.find((l) => l.sourceUrl === opts.sourceUrl) : undefined
+        const layer: DrawLayer = existing ?? fresh
+        const chunks = prepared.chunks as unknown as GeoJSONFeature[][]
+        if (chunks[0]?.[0]?.properties?.layerId !== layer.id) {
+            for (const c of chunks) for (const f of c) f.properties.layerId = layer.id
+        }
         if (!existing) {
             layersRef.current = [...layersRef.current, layer]
             setLayers((prev) => [...prev, layer])
         }
         setActiveLayerId(layer.id)
-        track("tools-drawing", { action: "import", features: newFeatures.length, format, remote: !!opts.sourceUrl })
+        track("tools-drawing", { action: "import", features: prepared.count, format, remote: !!opts.sourceUrl })
 
-        // Accumulates on top of whatever is already drawn. draw.addFeatures()
-        // synchronously fires terra-draw's 'change', which useTerraDraw's
-        // listener turns into setFeatures(getSnapshot()) - so no second
-        // setFeatures on the success path, it would double-add.
+        // Accumulates on top of whatever is already drawn. The chunks fire
+        // terra-draw's 'change', which useTerraDraw's listener turns into one
+        // setFeatures(getSnapshot()) at the end - so no second setFeatures
+        // on the success path, it would double-add.
+        const allFeatures = () => chunks.flat()
         if (draw) {
             try {
                 if (existing) {
                     const stale = draw.getSnapshot().filter((f) => f.properties?.layerId === layer.id).map((f) => f.id as string)
                     if (stale.length) draw.removeFeatures(stale)
                 }
-                draw.addFeatures(newFeatures)
+                await loadIntoDraw(draw, chunks, { name, toastKey })
             } catch (err) {
                 console.error('Error adding features:', err)
-                setFeatures((prev) => [...prev.filter((f) => !existing || f.properties?.layerId !== layer.id), ...newFeatures])
+                setFeatures((prev) => [...prev.filter((f) => f.properties?.layerId !== layer.id), ...allFeatures()])
             }
         } else {
-            setFeatures((prev) => [...prev.filter((f) => !existing || f.properties?.layerId !== layer.id), ...newFeatures])
+            setFeatures((prev) => [...prev.filter((f) => f.properties?.layerId !== layer.id), ...allFeatures()])
         }
+        dismissToastByKey(toastKey)
 
         // An import shows the drawings again at full opacity on every view
         // (the atoms hold the panel's state, the adapter applies it to the layers).
@@ -612,17 +658,10 @@ function useDrawingImport(draw: TerraDraw | null, mapRef: RefObject<MapRef | nul
         drawAdapter?.setVisible(true)
         drawAdapter?.setOpacity(1)
         const map = mapRef.current?.getMap()
-        if (map) {
-            if (opts.fit !== false) {
-                try {
-                    const bounds = bbox(geojson)
-                    if (bounds.length === 4 && !bounds.some(isNaN)) {
-                        fitBoundsWithinFence(map, bounds, { padding: 40, duration: 800 }, "The imported layer")
-                    }
-                } catch (err) { console.error('Zoom error:', err) }
-            }
+        if (map && opts.fit !== false && prepared.bbox && !prepared.bbox.some(isNaN)) {
+            try { fitBoundsWithinFence(map, prepared.bbox, { padding: 40, duration: 800 }, "The imported layer") } catch (err) { console.error('Zoom error:', err) }
         }
-        return newFeatures.length
+        return prepared.count
     }, [draw, mapRef, setFeatures, setLayers, setActiveLayerId, setDrawingsOpacity, setDrawingsVisible])
 }
 
@@ -719,9 +758,18 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
             return
         }
         hasHydratedVectorLayers = true
-        hydratePersistedVectorLayers(layersRef.current).then((restored) => {
+        // The stored files are parsed in the import worker and added in
+        // chunks (loadIntoDraw): a large stored layer no longer holds the
+        // main thread, and the map's tiles load meanwhile. Persisting waits
+        // for the end (hasHydrated), so a half-restored layer is never
+        // written back over the stored one.
+        hydratePersistedVectorLayers(layersRef.current).then(async (restored) => {
             if (restored.length > 0) {
-                try { draw.addFeatures(restored) } catch (e) { console.error('[TerraDraw] failed to restore persisted vector layers:', e) }
+                const chunks = restored.flatMap((p) => p.chunks) as unknown as GeoJSONFeature[][]
+                const count = restored.reduce((n, p) => n + p.count, 0)
+                const name = restored.length === 1 ? 'the stored drawing' : `${restored.length} stored drawing layers`
+                try { await loadIntoDraw(draw, chunks, { name, toastKey: 'drawing-restore' }) } catch (e) { console.error('[TerraDraw] failed to restore persisted vector layers:', e) }
+                if (count >= LOAD_TOAST_MIN) console.info(`[TerraDraw] restored ${count} stored features, read in ${Math.round(Math.max(...restored.map((p) => p.ms)))} ms (${restored[0].where === 'worker' ? 'in the import worker' : 'on the main thread'})`)
             }
             setHasHydrated(true)
         })
@@ -944,9 +992,15 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
                     drawPerf.lastSyncMs = lastSyncMs
                     drawPerf.syncs++
                 }
+                // At once, for the end of a chunked load (loadIntoDraw).
+                syncDrawAtomNow = () => {
+                    if (syncTimer) { clearTimeout(syncTimer); syncTimer = null }
+                    syncAtom()
+                }
                 flushSync = () => {
-                    if (!syncTimer) return
-                    clearTimeout(syncTimer); syncTimer = null
+                    if (!syncTimer && !quietChangePending) return
+                    if (syncTimer) clearTimeout(syncTimer)
+                    syncTimer = null; quietChangePending = false
                     try {
                         const snapshot = userFeatures(newDraw.getSnapshot() as GeoJSONFeature[])
                         featuresRef.current = snapshot
@@ -955,6 +1009,11 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
                 }
                 newDraw.on('change', (ids, type) => {
                     if (!isCurrent) return
+                    // Inside a quiet addFeatures (a chunk of a large load) the
+                    // snapshot reads empty and the features are tagged
+                    // already: the copy into the atom waits for the end of
+                    // the load (loadIntoDraw), and there is nothing to tag.
+                    if (quietAdd) { quietChangePending = true; return }
                     // A costly copy (a large store) waits for a pause in the
                     // changes instead, so it never lands in the middle of a drag.
                     if (lastSyncMs > 30) { if (syncTimer) clearTimeout(syncTimer); syncTimer = setTimeout(syncAtom, 250) }
@@ -992,9 +1051,9 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
 
                 if (featuresRef.current.length > 0) {
                     setTimeout(() => {
-                        try { newDraw.addFeatures(featuresRef.current) } catch (e) {
-                            console.error('Error restoring features:', e)
-                        }
+                        if (!isCurrent) return
+                        loadIntoDraw(newDraw, chunked(featuresRef.current, DRAW_CHUNK_SIZE), { name: 'the drawing', toastKey: 'drawing-reload', isCurrent: () => isCurrent })
+                            .catch((e) => console.error('Error restoring features:', e))
                     }, 100)
                 }
 
@@ -1076,7 +1135,7 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
     // waits for the map's style) and side by side; the import below takes
     // them in the link's order, so the layers keep it.
     useEffect(() => {
-        for (const u of drawingUrls) if (u && !loadedDrawingUrls.has(u)) fetchDrawingUrl(u)
+        for (const u of drawingUrls) if (u && !loadedDrawingUrls.has(u)) fetchDrawingUrl(u, layersRef.current)
     }, [drawingUrls])
     useEffect(() => {
         if (!draw) return
@@ -1087,13 +1146,14 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
         // A link that starts the Feature Iterator frames its first feature
         // itself: fitting the whole layer first would leave the zoom there.
         const fit = !params.has("lat") && !params.has("lng") && params.get("scrollTo") !== "featureIterator"
-        const downloads = pending.map((url) => fetchDrawingUrl(url))
+        const downloads = pending.map((url) => fetchDrawingUrl(url, layersRef.current))
         ;(async () => {
             setDrawingUrlsLoading((prev) => [...new Set([...prev, ...pending])])
             for (const [i, url] of pending.entries()) {
                 try {
-                    const { geojson, format } = await downloads[i]
-                    importDrawing(geojson, nameFromUrl(url), format, { sourceUrl: url, fit })
+                    const d = downloads[i]
+                    await d.prepared
+                    await importDrawing({ prepared: d.prepared, layerId: d.layerId }, nameFromUrl(url), d.format, { sourceUrl: url, fit })
                 } catch (e) {
                     loadedDrawingUrls.delete(url)
                     console.error(`[TerraDraw] drawingUrl ${url}:`, e)
@@ -2014,42 +2074,6 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
 }
 
 // --- ACTIONS COMPONENT ---
-/** A feature as read from a file: any geometry, perhaps none. */
-type RawFeature = { geometry?: Geometry | null; properties?: Record<string, unknown> | null }
-/** A single-part geometry: what Terra Draw can hold. */
-type SingleGeometry = Point | LineString | Polygon
-function flattenGeometry(geometry: Geometry | null | undefined): SingleGeometry[] {
-    if (!geometry) return []
-    switch (geometry.type) {
-        case 'Point':
-        case 'LineString':
-        case 'Polygon':
-            return [geometry]
-        case 'MultiPoint':
-            return geometry.coordinates.map((c): Point => ({ type: 'Point', coordinates: c }))
-        case 'MultiLineString':
-            return geometry.coordinates.map((c): LineString => ({ type: 'LineString', coordinates: c }))
-        case 'MultiPolygon':
-            return geometry.coordinates.map((c): Polygon => ({ type: 'Polygon', coordinates: c }))
-        case 'GeometryCollection':
-            return geometry.geometries.flatMap(flattenGeometry)
-        default:
-            console.warn('Skipping unsupported geometry type:', (geometry as { type?: string }).type)
-            return []
-    }
-}
-
-function flattenFeatures(features: RawFeature[]): (RawFeature & { geometry: SingleGeometry; properties: Record<string, unknown> })[] {
-    return features.flatMap((f) => {
-        if (!f?.geometry) return []
-        return flattenGeometry(f.geometry).map((geom) => ({
-            ...f,
-            geometry: geom,
-            properties: f.properties ?? {},
-        }))
-    })
-}
-
 function TerraDrawActions({ draw, mapRef }: { draw: TerraDraw | null; mapRef: RefObject<MapRef | null> }) {
     const [features] = useAtom(drawingFeaturesAtom)
     const [layers] = useAtom(drawingLayersAtom)
@@ -2120,8 +2144,7 @@ function TerraDrawActions({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Re
         try {
             const format = vectorFormatFromName(file.name)
             if (!format) throw new Error(`"${file.name}": unsupported format (GeoJSON, KML, GPX, FlatGeobuf or a CSV of points expected).`)
-            const geojson = await parseVector(await file.arrayBuffer(), format)
-            importDrawing(geojson, file.name.replace(/\.[^./]+$/, '') || file.name, format)
+            await importDrawing({ data: await file.arrayBuffer(), format }, file.name.replace(/\.[^./]+$/, '') || file.name, format)
             afterImport()
         } catch (err) {
             console.error('Import error:', err)
@@ -2140,8 +2163,8 @@ function TerraDrawActions({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Re
         setImportError(null)
         setIsImportingUrl(true)
         try {
-            const { geojson, format } = await fetchVector(url)
-            importDrawing(geojson, nameFromUrl(url), format, keepInLink ? { sourceUrl: url } : {})
+            const got = await fetchVectorData(url)
+            await importDrawing(got, nameFromUrl(url), got.format, keepInLink ? { sourceUrl: url } : {})
             if (keepInLink) { loadedDrawingUrls.add(url); setDrawingUrls((prev) => (prev.includes(url) ? prev : [...prev, url])) }
             afterImport()
             setImportUrl("")

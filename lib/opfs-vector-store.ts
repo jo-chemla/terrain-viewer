@@ -45,6 +45,13 @@ export async function readPersistedVectorLayerFeatures<T = unknown>(layerId: str
   }
 }
 
+/** A layer's persisted file as it is (a JSON array of features), for a
+ *  reader that parses it elsewhere (lib/drawing-import-client.ts's worker).
+ *  Null if never persisted, or OPFS unsupported or evicted. */
+export async function readPersistedVectorLayerFile(layerId: string): Promise<Blob | null> {
+  return vectorStore.read(layerId)
+}
+
 export async function deletePersistedVectorLayer(layerId: string): Promise<void> {
   return vectorStore.delete(layerId)
 }
