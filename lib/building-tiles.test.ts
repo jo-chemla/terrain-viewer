@@ -105,7 +105,7 @@ test("the sources with a height can cast shadows, the default is OpenFreeMap", (
 
 test("only building polygons with heights are listed: Heritage Watch's OSM exports and points-only sources are left out", () => {
   const listed = VECTOR_LIBRARY.filter(isBuildingSource).map((s) => s.id)
-  assert.deepEqual(listed, ["overture-buildings", "osm-buildings-openfreemap"])
+  assert.deepEqual(listed, ["overture-buildings", "osm-buildings-openfreemap", "plateau-tokyo23-lod2-buildings"])
   assert.ok(!isBuildingSource(findVectorSource("osm-buildings-overture")), "a filtered view of a tile: the decoder would read every feature")
   assert.ok(!isBuildingSource(findVectorSource("basemapde-buildings")), "filtered (underground buildings left out)")
   assert.ok(!isBuildingSource(findVectorSource("ign-bdtopo-buildings")), "no buildings in its zoom 14 tiles")
