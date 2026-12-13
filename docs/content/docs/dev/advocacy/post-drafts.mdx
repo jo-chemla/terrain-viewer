@@ -44,6 +44,26 @@ Seen with maplibre-gl 6.11 and @allmaps/maplibre 1.0.0-beta.44, in https://terra
 ````
 
 </Accordion>
+<Accordion title="Not posted · Placemark: a reply to tmcw on issue 227 (AT Protocol sharing)">
+
+**Status: not posted.** For [placemark/placemark#227](https://github.com/placemark/placemark/issues/227), closed by tmcw on 2026-11-26 with [PR 281](https://github.com/placemark/placemark/pull/281). Drafted 2026-12-04.
+
+```md
+Thanks for bringing sharing back with #281, and for the `(did, rkey)` idea! We followed the same path in [terrain-viewer](https://terrain-viewer.iconem.com) (static site, so browser-only OAuth with `@atcute/oauth-browser-client`), plus Dropbox and Google Drive beside it, since your user-owned-storage point stuck with me. Our state was all in the URL (nuqs), so shared links had become very long; a record plus a short `(did, rkey)` link fixes that nicely. The views now sit in the Bookmarks panel as Local (localStorage) and Remote (your PDS, Dropbox or Drive), and a local bookmark can be pushed to a remote one.
+
+A few things we learned going browser-only, in case useful:
+- A public client gets two-week sessions (vs. about two years for a confidential one), so users re-authorize every fortnight.
+- Tokens and the DPoP key sit in localStorage, readable by any script on the origin; a granular scope (`repo:<collection> blob:image/*`) is what bounds that.
+- The declared scope is a ceiling and any subset is granted, so incremental consent works with no server.
+- Reads (`getRecord`, `listRecords`, `getBlob`) are CORS-open, so opening a shared view needs no client at all.
+- What we can't do without a server: a per-record link preview.
+
+One question: is the Worker mainly there for the longer confidential-client sessions and the link previews, or is there something else that made it necessary?
+
+Notes in [our docs](https://terrain-viewer.iconem.com/docs/features/saved-views).
+```
+
+</Accordion>
 <Accordion title="Not posted · Esri Community: Wayback releases on a timeline, built on wayback-core">
 
 **Status: not posted** (drafted 2026-12-01).

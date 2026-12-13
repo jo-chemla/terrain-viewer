@@ -80,7 +80,7 @@ Written, ready to paste (each block has a copy button), each fold titled with it
 | A lightbox and a gallery for prose images (loop, captions, video; a hero plus filmstrip gallery), ours in `lightbox.tsx` and `gallery.tsx` ([Fumadocs integration](/dev/fumadocs-customization#content-components)) | Fumadocs, [issue 3697](https://github.com/fuma-nama/fumadocs/issues/3697) | Shipped 2026-10-14 in [16.17.3](https://github.com/fuma-nama/fumadocs/releases/tag/fumadocs%4016.17.3): a `<Lightbox>` wrapper over `ImageZoom` images (arrow keys, swipe, side buttons, counter, caption from `title` or a `caption` prop), no loop, no video, no gallery component |
 | Bilinear upsampling past the finest overview level (two pictures, a [hosted reproduction](https://terrain-viewer.iconem.com/docs/upstream/cog-upsampling/?mode=protocol)); resolved by declaring the source by `url` with no explicit maxzoom, so the protocol's TileJSON ends the pyramid at the finest level and MapLibre overzooms the last tile ([Oscar Fonts' answer](https://github.com/geomatico/maplibre-cog-protocol/issues/56#issuecomment-6285706300)) | geomatico/maplibre-cog-protocol, [issue 56](https://github.com/geomatico/maplibre-cog-protocol/issues/56) | Posted 2026-10-14, answered 2026-10-20 Closed 2026-10-20. |
 | A configurable no-data height in the terrain encoder (a value or the tile minimum instead of 0 m); ours is a floor and fill in `lib/nodata.ts` through our own protocol | geomatico/maplibre-cog-protocol, [issue 57](https://github.com/geomatico/maplibre-cog-protocol/issues/57) | Posted 2026-10-14 Closed 2026-10-20 (completed). |
-| A screen-space mask (a per-layer clip in viewport units) and `difference` and `exclusion` blends, after layer blending shipped in 6.18 | MapLibre GL JS, [a reply on issue 48](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6894105178) | Posted 2026-11-15. CommanderStorm answered the same day: clipping is a separate style-spec proposal, more blend modes are welcome as a PR. [Our reply of 2026-11-18](#the-answer-and-our-reply) offers both PRs; waiting for the answer before opening them The issue was closed on 2026-11-11 when layer blending shipped in 6.18; our reply is on the closed thread. |
+| A screen-space mask (a per-layer clip in viewport units) and `difference` and `exclusion` blends, after layer blending shipped in 6.18 | MapLibre GL JS, [a reply on issue 48](https://github.com/maplibre/maplibre-gl-js/issues/48#issuecomment-6894105178) | Posted 2026-11-15. CommanderStorm answered the same day: clipping is a separate style-spec proposal, more blend modes are welcome as a PR. [Our reply of 2026-11-18](#the-answer-and-our-reply) offers both PRs; both PRs merged on 2026-11-26 ([style-spec 2017](https://github.com/maplibre/maplibre-style-spec/pull/2017), [GL JS 9143](https://github.com/maplibre/maplibre-gl-js/pull/9143)); the clipping proposal is still to write. The issue was closed on 2026-11-11 when layer blending shipped in 6.18; our reply is on the closed thread. |
 | Sparse tiles and the Esri placeholder tile; 3D Tiles | MapLibre, [PR 8335](https://github.com/maplibre/maplibre-gl-js/pull/8335), [PR 8567](https://github.com/maplibre/maplibre-gl-js/pull/8567) | Commented Both merged: 8567 on 2026-10-06, 8335 on 2026-11-07. |
 | renderToTerrainTile: the plan past experimental (our Phong, Matcap and building-shadow custom layers, the Allmaps draping on 666, three API questions) | MapLibre, a comment on [PR 8588](https://github.com/maplibre/maplibre-gl-js/pull/8588#issuecomment-6170538399) | Commented 2026-10-14 Merged 2026-10-04. |
 
@@ -143,10 +143,10 @@ The two pictures posted on [issue 56](https://github.com/geomatico/maplibre-cog-
 > 1. `difference`, `exclusion`, `soft-light`, `hard-light`, very useful
 > 2. `darken`, `lighten`, `color-dodge`, `color-burn`, `hue`, `saturation` nice to have
 
-Two things follow from it, neither done yet:
+Two things follow from it:
 
-- **The blend-mode pull requests.** Both are written and kept local until CommanderStorm answers: the style-spec one first (the ten values and their documentation), then GL JS (the composite shader and a render test per mode on fill and raster layers).
-- **A style-spec proposal for clipping**: a screen-space mask or clip region per layer, with the overlay split as the case.
+- **The blend-mode pull requests: merged 2026-11-26.** [style-spec PR 2017](https://github.com/maplibre/maplibre-style-spec/pull/2017) (the remaining W3C modes in `*-layer-blend`) and [GL JS PR 9143](https://github.com/maplibre/maplibre-gl-js/pull/9143) (the composite shader and render tests).
+- **A style-spec proposal for clipping**, not written yet: a screen-space mask or clip region per layer, with the overlay split as the case.
 
 </details>
 
@@ -215,6 +215,8 @@ Posted 2026-11-15 in two parts: the description of the registry and `useClientDe
 #### Follow-up for issue 434 (drafted 2026-11-18, not posted)
 
 HarelM's answer on style-spec 1374 (`importScriptInWorkers`) made the request above unnecessary. The substance went into [the reply on 1374](#maplibre-style-spec-the-reply-on-issue-1374) on 2026-11-19; this shorter reply on issue 434, to say so and leave the recipe for the next reader, is still unposted:
+
+Read again on 2026-12-13: still accurate. Issue 434 is open with no answer; maplibre-contour is at 0.2.0 and its `exports` map still has no subpath for `dist/index.min.js` (only a `browser` condition on the root), so the last ask stands.
 
 > A follow-up, since this turned out not to need anything from maplibre-contour. Following @HarelM's suggestion on maplibre-style-spec#1374, we now run maplibre-contour inside MapLibre's own workers:
 >
