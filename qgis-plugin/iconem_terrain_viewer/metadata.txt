@@ -16,6 +16,7 @@ icon=icon.svg
 tags=terrain,dem,elevation,hillshade,slope,sky view factor,openness,contours,lidar,archaeology,xyz,vector tiles,web,ogc api,historical imagery,wayback,satellite,temporal,time series
 changelog=0.12.25
     * Library: UNESCO World Heritage (sites and components) and the HW.ai condition layer back
+    * The desktop tile service hint names Settings > Tile service > Service
     0.12.24
     * Library: heritage kept to the HW.ai OSM, Wikidata and inventories exports (the English and Irish registers, UNESCO, OSM destroyed features and the Amazonian sites removed)
     0.12.23

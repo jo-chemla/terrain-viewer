@@ -1,3 +1,25 @@
+# Changelog — Large Drawing Layers, Coverage Source Tree
+
+<!-- released: 2026-12-13T12:00 -->
+
+#### TL;DR
+
+- **[Large drawing layers](/docs/features/tools)**: imports and restores of tens of thousands of features load in the background, with progress, while the map keeps going.
+- **[Coverage under the cursor](/docs/features/coverage-overlays)**: the source picker is a tree of the Sources Coverage groups, a box per group.
+
+#### Details
+
+##### QGIS Plugins
+
+- **Terrain Viewer 0.12.25**: UNESCO World Heritage (sites and components) and the HW.ai condition layer back in the Library.
+
+##### App, docs
+
+- Timeline pills: round for basemaps, square with a layers icon for overlays; the view letter only with 2+ views; only the views on screen.
+- UNESCO World Heritage (1,271 sites, 5,612 components) and the HW.ai condition layer back in the Vector library.
+- Settings: one Tile service section, with Service (desktop app) and Client.
+- Drawing files are parsed in a worker and added in chunks (50,000 points: longest block 3.8 s before, under 0.1 s now).
+
 # Changelog — Timeline Item Outlines, Coverage Under the Cursor
 
 <!-- released: 2026-12-10T12:00 -->
