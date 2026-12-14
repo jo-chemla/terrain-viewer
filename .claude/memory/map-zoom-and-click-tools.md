@@ -10,5 +10,7 @@ type: project
 
 **Exclusive click tools** (`lib/map-click-tools.ts`): Elevation Picker, Sun Shadow pick, Georef points, Drawing (Select + modes). The arbiter is an effect in `useTerraDraw` (always mounted; TerraDrawControls is not): the last tool switched on wins, and while one is on Terra Draw sits in its built-in `"static"` mode (draws, ignores the pointer). Each section turns itself off on the *transition* of `drawClaimsClicks(mode)` to true (not on mount). Code that tests `activeDrawMode !== "select"` must also exclude `"static"` (crosshair class, Escape, drawBlockedReason). Popups use `anyClickToolActive`.
 
+**Elevation Picker split (2026-12-14)**: one click tool, two modes on `elevationPickerModeAtom` ("point" | "profile", session-only) beside the shared `elevationPickerActiveAtom`, so the arbiter still sees one tool. "point" keeps one point (each click replaces it) and shows `PointMetricsTable` (lib/point-metrics.ts: the viz kernels run on a DEM window from `sampleClientElevationWindow`, read at the view's tile zoom); "profile" is the old two-point picker unchanged. Two points while in "point" (walkthrough seed) flip the mode to "profile".
+
 **Why:** users were blocked zooming by overlay/coarse sources; picker and editing drawings fought over clicks.
 **How to apply:** a new click-capturing tool joins `CLICK_TOOLS`, the arbiter effect and the popups' guards.

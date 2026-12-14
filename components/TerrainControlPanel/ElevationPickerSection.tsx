@@ -1,6 +1,6 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
-import { useState, useCallback, useRef, useEffect } from "react"
+import { useState, useCallback, useRef, useEffect, useMemo } from "react"
 import { useViewMaps } from "@/lib/use-view-maps"
 import { VIEW_IDS, SIDE_COLORS, sourceFieldName, type ViewId } from "@/lib/grid-layouts"
 import { sideColorOverridesAtom } from "@/lib/layout-constants"
@@ -17,12 +17,14 @@ import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
-import { customTerrainSourcesAtom, elevationPickerPointsAtom, elevationPickerActiveAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom, profileDockedAtom, profileChartAtom, profileHoverIndexAtom, profileColorBySlopeAtom, profileSlopeSchemeAtom } from "@/lib/settings-atoms"
+import { customTerrainSourcesAtom, elevationPickerPointsAtom, elevationPickerActiveAtom, elevationPickerModeAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom, profileDockedAtom, profileChartAtom, profileHoverIndexAtom, profileColorBySlopeAtom, profileSlopeSchemeAtom } from "@/lib/settings-atoms"
 import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
 import { activeDrawModeAtom } from "./TerraDrawSystem"
 import { drawClaimsClicks } from "@/lib/map-click-tools"
 import { getClientExportSource, type ClientExportSource } from "@/lib/client-export"
-import { queryTerrainElevationAtPoint, sampleClientElevationAtPoint, sampleClientElevationPath, viewTileZoom, type ProfilePoint } from "@/lib/elevation-query"
+import { queryTerrainElevationAtPoint, sampleClientElevationAtPoint, sampleClientElevationPath, sampleClientElevationWindow, viewTileZoom, type ProfilePoint } from "@/lib/elevation-query"
+import { computePointMetrics, type DemWindow } from "@/lib/point-metrics"
+import { PointMetricsTable } from "./point-metrics-table"
 import { buildLrmProtocolUrl, lrmFetchTileBlob } from "@/lib/lrm-protocol"
 import type { UpstreamEncoding } from "@/lib/normal-derived-protocol"
 import { ElevationProfileChart, SlopeLegend, computeLineOfSight } from "./elevation-profile-chart"
@@ -109,6 +111,15 @@ export const ElevationPickerSection: React.FC<{
 }> = ({ state, setState, mapRef, viewMapRefs, isOpen, onOpenChange }) => {
   const maps = useViewMaps(mapRef, viewMapRefs)
   const [isActive, setIsActive] = useAtom(elevationPickerActiveAtom)
+  // Two tools on the one switch atom (so the click-tool arbiter,
+  // lib/map-click-tools.ts, sees one Elevation Picker): "point" reads one
+  // point, each click replacing it, with the terrain's values there;
+  // "profile" is the two-point profile / route below.
+  const [pickerMode, setPickerMode] = useAtom(elevationPickerModeAtom)
+  const pickerModeRef = useRef(pickerMode)
+  pickerModeRef.current = pickerMode
+  const pointOn = isActive && pickerMode === "point"
+  const profileOn = isActive && pickerMode === "profile"
   // Lifted to an atom so the walkthrough can place a worked pair (see
   // product-tour.tsx's TOOLS_STEPS); the sampling effect below fills in
   // whatever elevation a seeded point is missing, so seeding and clicking take
@@ -127,7 +138,10 @@ export const ElevationPickerSection: React.FC<{
   // Profile / line-of-sight sub-tool: samples the DEM along the line between the
   // two picked points and charts it, flagging terrain that blocks the direct
   // sight line (with an optional equal mast/pole height at each end).
-  const [profileMode, setProfileMode] = useState(true)
+  // The Profile tool's "Line profile / sight" switch; the profile is only
+  // ever sampled in the Profile tool.
+  const [profileChartOn, setProfileChartOn] = useState(true)
+  const profileMode = profileChartOn && pickerMode === "profile"
   const [profilePoints, setProfilePoints] = useState<ProfilePoint[]>([])
   const [profileLoading, setProfileLoading] = useState(false)
   const [poleHeight, setPoleHeight] = useState(0)
@@ -486,9 +500,11 @@ export const ElevationPickerSection: React.FC<{
     const view = viewHelpersRef.current.viewOfMap(map)
     const { lng, lat } = e.lngLat
 
-    // A pair already exists (or this is the very first click) — start a fresh
-    // pair rather than accumulating a growing list of points.
-    setPoints((prev) => (prev.length >= 2 ? [{ lng, lat, elevation: null, view }] : [...prev, { lng, lat, elevation: null, view }]))
+    // Single point: each click replaces it. Profile: a pair already exists
+    // (or this is the very first click) — start a fresh pair rather than
+    // accumulating a growing list of points.
+    if (pickerModeRef.current === "point") setPoints([{ lng, lat, elevation: null, view }])
+    else setPoints((prev) => (prev.length >= 2 ? [{ lng, lat, elevation: null, view }] : [...prev, { lng, lat, elevation: null, view }]))
 
     sampleElevation(map, lng, lat, view).then(({ elevation, error }) => {
       setPoints((prev) => {
@@ -663,11 +679,64 @@ export const ElevationPickerSection: React.FC<{
     }
   }, [isActive, showLineOnMap, profilePoints, maps, colorBySlope, activeSlopeScheme])
 
-  const handleToggle = useCallback((checked: boolean) => {
-    setIsActive(checked)
-    if (checked) track("tools-elevation-picker", { mode: profileMode ? "profile" : "picker" })
-    if (!checked) { setPoints([]); setProfilePoints([]) }
-  }, [profileMode, setIsActive, setPoints])
+  // Each switch arms its own tool; switching from one to the other keeps the
+  // last point (a single point becomes the profile's first, a profile's last
+  // point the single one), turning either off clears.
+  const handleToolToggle = useCallback((mode: "point" | "profile", checked: boolean) => {
+    if (!checked) {
+      if (isActive && pickerMode === mode) { setIsActive(false); setPoints([]); setProfilePoints([]) }
+      return
+    }
+    if (mode === "point") setPoints((prev) => prev.slice(-1))
+    setPickerMode(mode)
+    setIsActive(true)
+    track("tools-elevation-picker", { mode: mode === "point" ? "picker" : "profile" })
+  }, [isActive, pickerMode, setIsActive, setPickerMode, setPoints])
+
+  // Two points while the single-point tool is selected can only have been
+  // placed by someone else (the walkthrough, or a session from before the
+  // split): that is a profile.
+  useEffect(() => {
+    if (pickerMode === "point" && points.length >= 2) setPickerMode("profile")
+  }, [pickerMode, points.length, setPickerMode])
+
+  // ─── The single point's terrain values (lib/point-metrics.ts) ───
+  // A DEM window around the point, read from the clicked view's source at
+  // that view's tile zoom (the viz modes' radii are in tile pixels, so the
+  // numbers match the shading on screen), wide enough for the largest
+  // search radius in play. Re-read when the point, the source or a radius
+  // changes; the light only recomputes.
+  const single = pointOn ? points[0] : undefined
+  const singleView = ((single?.view as ViewId | undefined) ?? "A")
+  const svfR = Math.max(1, Math.round(state.svfRadius))
+  const opennessR = Math.max(1, Math.round(state.opennessRadius))
+  const shadowR = Math.max(1, Math.min(256, Math.round(state.shadowRadiusPx)))
+  const windowRadius = Math.min(256, Math.max(svfR, opennessR, shadowR, 2))
+  const windowKey = single ? `${single.lng},${single.lat}|${singleView}|${readKey(singleView)}|${windowRadius}` : ""
+  const [pointWindow, setPointWindow] = useState<{ key: string; window: DemWindow | null; zoom: number | null; error?: string } | null>(null)
+  useEffect(() => {
+    if (!single) { setPointWindow(null); return }
+    let cancelled = false
+    const key = windowKey
+    setPointWindow((prev) => (prev?.key === key ? prev : null))
+    const clientSource = getClientExportSource(sourceOfView(stateRef.current, singleView), customTerrainSourcesRef.current, exportKeysRef.current, clientUpstreamsRef.current[singleView])
+    if (!clientSource) {
+      setPointWindow({ key, window: null, zoom: null, error: "This source has no tiles to read around the point." })
+      return
+    }
+    const map = viewHelpersRef.current.mapOfView(singleView)
+    sampleClientElevationWindow(clientSource, single.lng, single.lat, windowRadius, map ? viewTileZoom(map, clientSource.tileSize) : undefined)
+      .then((r) => { if (!cancelled) setPointWindow({ key, window: r?.window ?? null, zoom: r?.zoom ?? null, error: r ? undefined : "No data around this point" }) })
+      .catch((err) => { if (!cancelled) setPointWindow({ key, window: null, zoom: null, error: err instanceof Error ? err.message : "Terrain read failed" }) })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [windowKey])
+  const pointMetrics = useMemo(() => (pointWindow?.window && pointWindow.key === windowKey
+    ? computePointMetrics(pointWindow.window, {
+      svfRadiusPx: svfR, opennessRadiusPx: opennessR, shadowRadiusPx: shadowR,
+      sun: { azimuthDeg: state.illuminationDir, altitudeDeg: state.illuminationAlt },
+    })
+    : null), [pointWindow, windowKey, svfR, opennessR, shadowR, state.illuminationDir, state.illuminationAlt])
 
   const lineOfSight = profileMode && showLineOfSight ? computeLineOfSight(profilePoints, poleHeight) : null
 
@@ -699,14 +768,14 @@ export const ElevationPickerSection: React.FC<{
   return (
     <Section title="Elevation Picker" isOpen={isOpen} onOpenChange={onOpenChange}>
       {/* Switch FIRST, then the label - same order as the Plane Slicer master
-          row (plane-slicer-fields.tsx), so the two "turn this map tool on"
+          row (plane-slicer-fields.tsx), so the "turn this map tool on"
           controls line up down the sidebar instead of one reading left-to-right
           and the other right-to-left. */}
       <div className="flex items-center gap-2">
         <Switch
           id="elevation-picker-toggle"
-          checked={isActive}
-          onCheckedChange={handleToggle}
+          checked={pointOn}
+          onCheckedChange={(v) => handleToolToggle("point", v)}
           className="cursor-pointer"
         />
         <Label htmlFor="elevation-picker-toggle" className="text-sm font-medium">
@@ -714,16 +783,62 @@ export const ElevationPickerSection: React.FC<{
         </Label>
       </div>
 
-      {isActive && (
+      {pointOn && (
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            Click the map to sample elevation. A second click measures the difference; a third starts a new pair.
+            Click the map to read the terrain at a point. Each click replaces it.
           </p>
           {/* Absolute (real altitude) vs LRM (height above/below the local
               neighborhood mean) — same reference Plane Slicer below uses for
               its own threshold, applied here to what a click/profile actually
               samples. LRM has no 3D-mesh equivalent, so it always samples
               client-side regardless of View Mode (see sampleElevation). */}
+          <ElevationReferenceToggle
+            label="Sample Reference"
+            value={state.elevationPickerReferenceMode}
+            onChange={(v) => setState({ elevationPickerReferenceMode: v })}
+          />
+          {single ? (
+            <PointMetricsTable
+              point={single}
+              view={maps.length > 1 ? singleView : undefined}
+              lrm={state.elevationPickerReferenceMode === "lrm"}
+              metrics={pointMetrics}
+              loading={!pointWindow}
+              error={pointWindow?.error}
+              zoom={pointWindow?.zoom ?? null}
+              resolutionM={pointWindow?.window ? (pointWindow.window.resXM + pointWindow.window.resYM) / 2 : null}
+              radii={{ svf: svfR, openness: opennessR, shadow: shadowR }}
+              sun={{ azimuthDeg: state.illuminationDir, altitudeDeg: state.illuminationAlt }}
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">No point yet.</p>
+          )}
+          {points.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => setPoints([])} className="w-full cursor-pointer">
+              Clear point
+            </Button>
+          )}
+        </div>
+      )}
+
+      <div className="flex items-center gap-2">
+        <Switch
+          id="elevation-profile-tool-toggle"
+          checked={profileOn}
+          onCheckedChange={(v) => handleToolToggle("profile", v)}
+          className="cursor-pointer"
+        />
+        <Label htmlFor="elevation-profile-tool-toggle" className="text-sm font-medium">
+          Profile / route
+        </Label>
+      </div>
+
+      {profileOn && (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            Click the map to place two points: the second measures the difference and samples the profile between them; a third starts a new pair.
+          </p>
           <ElevationReferenceToggle
             label="Sample Reference"
             value={state.elevationPickerReferenceMode}
@@ -776,8 +891,8 @@ export const ElevationPickerSection: React.FC<{
             </Label>
             <Switch
               id="elevation-profile-toggle"
-              checked={profileMode}
-              onCheckedChange={(v) => { setProfileMode(v); if (isActive && v) track("tools-elevation-picker", { mode: "profile" }) }}
+              checked={profileChartOn}
+              onCheckedChange={(v) => { setProfileChartOn(v); if (isActive && v) track("tools-elevation-picker", { mode: "profile" }) }}
               className="cursor-pointer"
             />
           </div>

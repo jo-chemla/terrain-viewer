@@ -116,7 +116,7 @@ function lonLatToWebMercator(lon: number, lat: number): [number, number] {
  *  raster is geographic, Web Mercator meters otherwise) — shared by both the
  *  bulk export window read below and the single-point sample in
  *  lib/elevation-query.ts. */
-function reprojectBboxToRasterCrs(
+export function reprojectBboxToRasterCrs(
   image: { getBoundingBox: () => number[] },
   bbox: [number, number, number, number],
 ): [number, number, number, number] {

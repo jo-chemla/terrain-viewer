@@ -9,7 +9,7 @@ import { Layers } from "lucide-react"
 import { track } from "@/lib/analytics"
 import {
   hasSeenTourAtom, isTourOpenAtom, tourProgressAtom, terrainAnalysisAdvancedAtom, reliefVisualizationAdvancedAtom,
-  elevationPickerActiveAtom, elevationPickerPointsAtom, sunShadowActiveAtom, sunShadowModeAtom, sunShadowPicksAtom, sunShadowHeightAtom, orbitRequestAtom, type PickedLngLat,
+  elevationPickerActiveAtom, elevationPickerModeAtom, elevationPickerPointsAtom, sunShadowActiveAtom, sunShadowModeAtom, sunShadowPicksAtom, sunShadowHeightAtom, orbitRequestAtom, type PickedLngLat,
   isHillshadeXYPadOpenAtom, type AppMode, terrainLibraryOpenAtom, dataLayersModalOpenAtom, hypsoAutoRangeRequestAtom, customTerrainSourcesAtom, type CustomTerrainSource, isHistoricalHostname } from "@/lib/settings-atoms"
 import type { MapRef } from "react-map-gl/maplibre"
 import { coverageOverlaysAtom } from "@/lib/coverage-overlays"
@@ -73,6 +73,8 @@ type TourActions = {
   // The two point-picking tools, so a demo step can arm one and place a real
   // pair rather than describing what a click would do.
   setElevationPickerActive: (v: boolean) => void
+  /** Single point ("point") or the two-point profile ("profile"). */
+  setElevationPickerMode: (m: "point" | "profile") => void
   setElevationPickerPoints: (p: PickedLngLat[]) => void
   setSunShadowActive: (v: boolean) => void
   setSunShadowMode: (m: "forward" | "reverse") => void
@@ -945,6 +947,8 @@ const TOOLS_STEPS: TourStepDef[] = [
       a.setState({ showRasterBasemap: true, rasterBasemapOpacity: 1,
         showPlaneSlicer: true, planeSlicerReferenceMode: "absolute",
         planeSlicerSide: "below", planeSlicerValue: 2100, planeSlicerOpacity: 0.45 })
+      // The pair is a profile: the Profile / route tool, not the single point.
+      a.setElevationPickerMode("profile")
       a.setElevationPickerActive(true)
       // Deferred for the same reason as the sun/shadow picks, but with a worse
       // failure mode: the two seeded points are sampled against the ACTIVE DEM,
@@ -968,7 +972,7 @@ const TOOLS_STEPS: TourStepDef[] = [
     description: (
       <>
         <p className="pb-2">Two points are already placed, from <b>Zermatt</b> up to the <b>Matterhorn summit</b> — the panel is reading their heights off whichever DEM is loaded. On Mapterhorn that is 1 606.5 m and 4 383.8 m: <b>8.56 km</b> apart, <b>&Delta; +2 777.3 m</b>, with a full profile along the line.</p>
-        <p className="pb-2">Normally you place them by clicking; a second click measures against the first. The profile can follow a straight line or a real routed path.</p>
+        <p className="pb-2">This is the <b>Profile / route</b> tool: you place the two points by clicking, and the profile can follow a straight line or a real routed path. <b>Pick elevation on click</b>, above it, reads one point instead: its height, slope, aspect, sky view and sunlight.</p>
         <p>The blue wash is the <b>Plane Slicer</b>, flooding everything below 2 100 m — the same tool, independent of the two points.</p>
       </>
     ),
@@ -1389,6 +1393,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
   const setDataLayersOpen = useSetAtom(dataLayersModalOpenAtom)
   const [coverageOverlays, setCoverageOverlays] = useAtom(coverageOverlaysAtom)
   const setElevationPickerActive = useSetAtom(elevationPickerActiveAtom)
+  const setElevationPickerMode = useSetAtom(elevationPickerModeAtom)
   const setElevationPickerPoints = useSetAtom(elevationPickerPointsAtom)
   const setSunShadowActive = useSetAtom(sunShadowActiveAtom)
   const setSunShadowMode = useSetAtom(sunShadowModeAtom)
@@ -1539,7 +1544,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
     colorizeMapBorders, setColorizeMapBorders,
     comparisonMixAdvancedOpen, setComparisonMixAdvancedOpen,
     setTerrainLibraryOpen, setDataLayersOpen, coverageOverlays, setCoverageOverlays,
-    setElevationPickerActive, setElevationPickerPoints,
+    setElevationPickerActive, setElevationPickerMode, setElevationPickerPoints,
     setSunShadowActive, setSunShadowMode, setSunShadowPicks, setSunShadowHeight, setOrbit,
     setCamera, fitCameraTo, requestHypsoAutoRange: () => setHypsoAutoRangeRequest((n) => n + 1),
     deferForStep,

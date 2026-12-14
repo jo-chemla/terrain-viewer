@@ -155,6 +155,13 @@ export const sunShadowPicksAtom = atom<{ base: Pick<PickedLngLat, "lng" | "lat">
 // Whether each tool is armed for picking. Lifted for the same reason as the
 // picks themselves: a walkthrough step has to be able to switch the tool on.
 export const elevationPickerActiveAtom = atom(false)
+// Which Elevation Picker tool the switch arms: "point" (Pick elevation on
+// click: one point, each click replaces it, with the terrain's values there)
+// or "profile" (Profile / route: two points and the profile between them).
+// Session-only like the switch; two points seeded by someone else (the
+// walkthrough) switch it to "profile" (ElevationPickerSection.tsx).
+export type ElevationPickerMode = "point" | "profile"
+export const elevationPickerModeAtom = atom<ElevationPickerMode>("point")
 // The timeline's Catalogs picker switches: item footprints drawn on the
 // map, and only items dated within the timeline's window.
 export const timelineFootprintsAtom = atomWithStorage("timelineFootprints", false)

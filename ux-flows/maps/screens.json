@@ -182,11 +182,11 @@
       "group": "picker",
       "label": "Two points, profile in the side panel",
       "kind": "state",
-      "how": "Pick elevation on click, then two clicks on the map: Zermatt and the ridge to the north-east. Both points, the distance, the elevation difference and the straight-line profile show in the side panel.",
+      "how": "Profile / route, then two clicks on the map: Zermatt and the ridge to the north-east. Both points, the distance, the elevation difference and the straight-line profile show in the side panel.",
       "params": "zoom=12.8&lat=46.0038&lng=7.6892&place=Zermatt&terrainSourceA=mapterhorn&showRasterBasemap=true&basemapSourceA=esri&openSections=elevationPicker&scrollTo=elevationPicker",
       "actions": [
         {
-          "find": "switch \"Pick elevation on click\"",
+          "find": "switch \"Profile / route\"",
           "do": "click"
         },
         {

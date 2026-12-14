@@ -14,7 +14,8 @@
 import type { Map as MapLibreMap } from "maplibre-gl"
 import { terrainrgbToElevation, terrariumToElevation } from "./elevation-encoding"
 import { fetchTileMosaic, pickZoomForResolution, isRetryableTileError } from "./tile-mosaic"
-import { sampleCogElevations, sampleCogPointElevation, type ClientExportSource } from "./client-export"
+import { reprojectBboxToRasterCrs, sampleCogElevations, sampleCogPointElevation, type ClientExportSource } from "./client-export"
+import type { DemWindow } from "./point-metrics"
 
 export interface ProfilePoint {
   lng: number
@@ -171,4 +172,100 @@ export async function sampleClientElevationPath(
     const v = data[py * width + px]
     return Number.isFinite(v) ? v : null
   })
+}
+
+const MERCATOR_CIRCUMFERENCE_M = 2 * Math.PI * 6378137
+
+/** A square elevation window centred on a point, for the Elevation Picker's
+ *  single-point table (lib/point-metrics.ts): (2 radiusPx + 1) cells a side,
+ *  row 0 north, NaN where there is no data (outside the source, a nodata
+ *  pixel, a pixel that is not fully opaque). Tiled sources are read at
+ *  `zoom` (the view's tile zoom: the viz modes' radii are in pixels of the
+ *  tiles drawn, so the numbers match the shading), walking down on 404 like
+ *  the point sampler; a COG at its full resolution. Also returns the zoom it
+ *  was read at (null for a COG). */
+export async function sampleClientElevationWindow(
+  source: ClientExportSource,
+  lng: number,
+  lat: number,
+  radiusPx: number,
+  zoom?: number,
+): Promise<{ window: DemWindow; zoom: number | null } | null> {
+  const r = Math.max(1, Math.floor(radiusPx))
+  const side = 2 * r + 1
+  const out = new Float32Array(side * side).fill(NaN)
+
+  if (source.type === "cog") {
+    const { fromUrl } = await import("geotiff")
+    const tiff = await fromUrl(source.url)
+    const image = await tiff.getImage(0)
+    const [minX, minY, maxX, maxY] = image.getBoundingBox() as [number, number, number, number]
+    const W = image.getWidth(), H = image.getHeight()
+    const sx = (maxX - minX) / W, sy = (maxY - minY) / H
+    if (!(sx > 0) || !(sy > 0)) return null
+    const [reqX, reqY] = reprojectBboxToRasterCrs(image, [lng, lat, lng, lat])
+    const px = Math.floor((reqX - minX) / sx)
+    const py = Math.floor((maxY - reqY) / sy)
+    if (px < 0 || px >= W || py < 0 || py >= H) return null
+    const x0 = Math.max(0, px - r), y0 = Math.max(0, py - r)
+    const x1 = Math.min(W, px + r + 1), y1 = Math.min(H, py + r + 1)
+    const rasters = await image.readRasters({ window: [x0, y0, x1, y1], resampleMethod: "nearest" })
+    const band = rasters[0] as ArrayLike<number>
+    const nodataRaw = image.getGDALNoData()
+    const nodata = nodataRaw === null || nodataRaw === undefined ? null : Number(nodataRaw)
+    const ww = x1 - x0
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const v = band[(y - y0) * ww + (x - x0)]
+      if (Number.isFinite(v) && v !== nodata) out[(y - py + r) * side + (x - px + r)] = v
+    }
+    // Ground size of a cell: degrees on a geographic raster, Web Mercator
+    // metres otherwise (the same assumption as reprojectBboxToRasterCrs).
+    const geographic = [minX, minY, maxX, maxY].every((v, i) => Math.abs(v) <= (i % 2 === 0 ? 180 : 90))
+    const cos = Math.cos((lat * Math.PI) / 180)
+    const resXM = geographic ? sx * (MERCATOR_CIRCUMFERENCE_M / 360) * cos : sx * cos
+    const resYM = geographic ? sy * (MERCATOR_CIRCUMFERENCE_M / 360) : sy * cos
+    return { window: { data: out, radius: r, resXM, resYM }, zoom: null }
+  }
+
+  const decodeRgb = source.type === "terrainrgb" ? terrainrgbToElevation : terrariumToElevation
+  const decodePixel = (rr: number, g: number, b: number, a: number) => (a < 255 ? NaN : decodeRgb(rr, g, b))
+  const topZoom = zoom === undefined ? source.maxzoom : Math.max(0, Math.min(source.maxzoom, Math.floor(zoom)))
+  for (let z = topZoom; z >= Math.max(0, topZoom - 6); z--) {
+    const world = source.tileSize * 2 ** z
+    // The point and the window's half-size in world pixels at z.
+    const mx = ((lng + 180) / 360) * world
+    const latR = (Math.max(-85.05, Math.min(85.05, lat)) * Math.PI) / 180
+    const my = ((1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2) * world
+    const toLng = (x: number) => (x / world) * 360 - 180
+    const toLat = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / world))) * 180) / Math.PI
+    const pad = r + 1
+    const bbox: [number, number, number, number] = [
+      toLng(Math.max(0, mx - pad)), toLat(Math.min(world, my + pad)),
+      toLng(Math.min(world, mx + pad)), toLat(Math.max(0, my - pad)),
+    ]
+    let mosaic: Awaited<ReturnType<typeof fetchTileMosaic>>
+    try {
+      mosaic = await fetchTileMosaic({ tileUrlTemplate: source.url, tileSize: source.tileSize, bbox, zoom: z, decodePixel })
+    } catch (err) {
+      if (isRetryableTileError(err)) continue
+      throw err
+    }
+    // The mosaic is whole tiles: its top-left corner in world pixels.
+    const ox = Math.round(((mosaic.bbox[0] + 180) / 360) * world)
+    const nR = (mosaic.bbox[3] * Math.PI) / 180
+    const oy = Math.round(((1 - Math.log(Math.tan(nR) + 1 / Math.cos(nR)) / Math.PI) / 2) * world)
+    const cx = Math.floor(mx) - ox, cy = Math.floor(my) - oy
+    for (let row = 0; row < side; row++) {
+      const yy = cy - r + row
+      if (yy < 0 || yy >= mosaic.height) continue
+      for (let col = 0; col < side; col++) {
+        const xx = cx - r + col
+        if (xx < 0 || xx >= mosaic.width) continue
+        out[row * side + col] = mosaic.data[yy * mosaic.width + xx]
+      }
+    }
+    const res = (MERCATOR_CIRCUMFERENCE_M * Math.cos(latR)) / world
+    return { window: { data: out, radius: r, resXM: res, resYM: res }, zoom: z }
+  }
+  return null
 }

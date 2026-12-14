@@ -47,7 +47,9 @@ export function buildCurvatureProtocolUrl(
   return `${buildProtocolUrl("curvature", upstreamTileTemplate, encoding, tileSize)}?mode=${mode}`
 }
 
-function computeCombined(w: ElevationWindow): number {
+/** The discrete Laplacian x 100 (the "combined" mode): also read by
+ *  lib/point-metrics.ts. */
+export function computeCombined(w: ElevationWindow): number {
   const laplacian = (w.a1 + w.a3 + w.a5 + w.a7 - 4 * w.a4) / (w.groundResolutionM * w.groundResolutionM)
   return laplacian * 100
 }
