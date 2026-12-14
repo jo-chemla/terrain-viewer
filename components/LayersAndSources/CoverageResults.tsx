@@ -183,11 +183,15 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
                     if ((e.key === "ArrowRight") !== isOpen(h.node.id)) toggleFold(h.node.id)
                     e.preventDefault()
                   }} />
-                {pickedItems.length > 0 && (
-                  <button type="button" className="mx-1 mt-1 cursor-pointer rounded-sm px-2 py-1 text-left text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground" onClick={() => set({ groups: [] })}>
-                    All sources ({hits.length})
-                  </button>
-                )}
+                {/* Always there, so a tick never shifts the rows under the
+                    pointer: with nothing picked it is the current state
+                    (checked, inert), else the way back to every source. */}
+                <button type="button" disabled={pickedItems.length === 0} aria-pressed={pickedItems.length === 0}
+                  className="mx-1 mt-1 flex cursor-pointer items-center gap-1.5 rounded-sm px-2 py-1 text-left text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+                  onClick={() => set({ groups: [] })}>
+                  <span className="min-w-0 flex-1 truncate">All sources ({hits.length})</span>
+                  <Check aria-hidden className={cn("size-3.5 shrink-0", pickedItems.length > 0 && "invisible")} />
+                </button>
                 <ComboboxEmpty className="text-xs">No source matches.</ComboboxEmpty>
                 <ComboboxList>
                   {(g: TreeItem) => {
@@ -200,7 +204,7 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
                         className={cn("gap-1.5 py-1 text-xs", n.kind === "group" && "font-medium")} style={{ paddingLeft: `${0.25 + g.depth * 0.75}rem` }}>
                         {n.kind === "group" ? (
                           <button type="button" tabIndex={-1} aria-label={open ? `Fold ${n.label}` : `Open ${n.label}`} disabled={!!sourceQuery}
-                            className="-my-1 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-background/60 hover:text-foreground disabled:cursor-default disabled:opacity-40"
+                            className="-my-1 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm bg-transparent text-muted-foreground hover:bg-transparent hover:text-foreground disabled:cursor-default disabled:opacity-40"
                             onClick={(e) => { e.stopPropagation(); e.preventDefault(); if (!sourceQuery) toggleFold(n.id) }}>
                             <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} />
                           </button>

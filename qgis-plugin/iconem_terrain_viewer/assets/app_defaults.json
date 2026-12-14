@@ -386,7 +386,7 @@
   "minimapMinimized": true,
   "place": "",
   "invertColorRamp": false,
-  "maxBoundsMode": "terrain",
+  "maxBoundsMode": "union",
   "maxBoundsBuffer": 0,
   "maxBoundsWest": -180,
   "maxBoundsSouth": -85,
@@ -489,6 +489,19 @@
    ],
    "heightField": "hauteur",
    "floorsField": "nombre_d_etages"
+  },
+  {
+   "id": "plateau-tokyo23-lod2-buildings",
+   "name": "Japan - PLATEAU buildings with heights, Tokyo 23 wards (MLIT, vector)",
+   "shortName": "PLATEAU Tokyo buildings",
+   "type": "mvt",
+   "url": "https://indigo-lab.github.io/plateau-lod2-mvt/{z}/{x}/{y}.pbf",
+   "minzoom": 10,
+   "maxzoom": 16,
+   "sourceLayers": [
+    "bldg"
+   ],
+   "heightField": "z"
   }
  ],
  "vectorSources": [
@@ -690,6 +703,40 @@
    "sample": {
     "lng": 2.3364,
     "lat": 48.8606,
+    "zoom": 16
+   }
+  },
+  {
+   "id": "plateau-tokyo23-lod2-buildings",
+   "name": "Japan - PLATEAU buildings with heights, Tokyo 23 wards (MLIT, vector)",
+   "shortName": "PLATEAU Tokyo buildings",
+   "type": "mvt",
+   "url": "https://indigo-lab.github.io/plateau-lod2-mvt/{z}/{x}/{y}.pbf",
+   "minzoom": 10,
+   "maxzoom": 16,
+   "bounds": [
+    139.563034,
+    35.532655,
+    139.917543,
+    35.817424
+   ],
+   "sourceLayers": [
+    "bldg"
+   ],
+   "geometries": [
+    "polygon"
+   ],
+   "color": "#be123c",
+   "libraryGroup": "buildings",
+   "description": "Every building of Tokyo's 23 wards from Project PLATEAU, the 3D city models of Japan's Ministry of Land, Infrastructure, Transport and Tourism (MLIT), as indigo-lab's vector tiles of the 2020 CityGML. Where PLATEAU has LoD2 (about 32 km\u00b2 around Marunouchi, Shinjuku, Shibuya, Ikebukuro, Shinagawa, Toyosu, the waterfront and Haneda), each roof surface is its own polygon with its height above the ground (`z`, the roof's mean altitude less the ground's), so a building rises in steps; elsewhere the footprint carries the measured height (LoD1). A building with no height gets the default. Tiles to zoom 16; up to zoom 15 the smaller buildings are thinned to keep a tile under 500 kB. Keyless, open to every site (GitHub Pages). PLATEAU's own buildings are 3D Tiles only, which the app does not read.",
+   "infoUrl": "https://github.com/indigo-lab/plateau-lod2-mvt",
+   "attribution": "3D city model (Project PLATEAU), Tokyo 23 wards, CityGML 2020, MLIT (https://www.geospatial.jp/ckan/dataset/plateau-tokyo23ku-citygml-2020), processed into vector tiles by indigo-lab (https://github.com/indigo-lab/plateau-lod2-mvt), CC BY 4.0",
+   "shortAttribution": "PLATEAU (MLIT), tiles indigo-lab, CC BY 4.0",
+   "licenseName": "CC BY 4.0 (PLATEAU site policy)",
+   "licenseUrl": "https://www.mlit.go.jp/plateau/site-policy/",
+   "sample": {
+    "lng": 139.7671,
+    "lat": 35.6812,
     "zoom": 16
    }
   },
@@ -1243,7 +1290,7 @@
    "name": "UNESCO World Heritage List",
    "shortName": "UNESCO World Heritage",
    "type": "geojson",
-   "url": "/vector/unesco-world-heritage.geojson",
+   "url": "https://terria-catalog.prod.heritagewatch.ai/exports/unesco-open-sites.geojson",
    "geometries": [
     "point"
    ],
@@ -1276,10 +1323,10 @@
    ],
    "categoryLabel": "Category",
    "libraryGroup": "heritage",
-   "description": "The properties of UNESCO's World Heritage List (1,271 placed of 1,273), one point each, with category, year of inscription, States Parties, criteria, the List in Danger flag and a short description: a compact copy (0.65 MB) of the open data portal's dataset, which weighs 23 MB. A serial property stands on the component nearest to the middle of its parts; its parts are the companion source, World Heritage components.",
+   "description": "The properties of UNESCO's World Heritage List (1,271 placed of 1,273), one point each, with the English and French names, category, year of inscription, States Parties, criteria, the List in Danger flag, area, number of components, a short description and a picture. The open-geodata catalog's export (1.5 MB), built only from UNESCO's open data portal dataset whc001; its parts are the companion source, World Heritage components.",
    "infoUrl": "https://data.unesco.org/explore/dataset/whc001/",
-   "attribution": "UNESCO World Heritage Centre, World Heritage List (data.unesco.org, whc001), CC BY-SA 4.0",
-   "shortAttribution": "UNESCO WHC",
+   "attribution": "UNESCO World Heritage Centre, data.unesco.org whc001, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
+   "shortAttribution": "UNESCO WHC, CC BY-SA 4.0",
    "licenseName": "CC BY-SA 4.0",
    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
@@ -1287,9 +1334,13 @@
    "id": "unesco-world-heritage-components",
    "name": "UNESCO World Heritage components (serial properties)",
    "shortName": "UNESCO components",
-   "type": "geojson",
-   "url": "/vector/unesco-world-heritage-components-compact.geojson",
-   "format": "compact",
+   "type": "pmtiles",
+   "url": "https://terria-catalog.prod.heritagewatch.ai/exports/unesco-open-components.pmtiles",
+   "minzoom": 0,
+   "maxzoom": 9,
+   "sourceLayers": [
+    "components"
+   ],
    "geometries": [
     "point"
    ],
@@ -1322,10 +1373,10 @@
    ],
    "categoryLabel": "Category",
    "libraryGroup": "heritage",
-   "description": "Every component of the 486 serial properties of the World Heritage List (those inscribed as several parts: the Aalto works, the Struve arc, the Frontiers of the Roman Empire), 5,612 points with the component's name and reference and the property it belongs to. From the components list of UNESCO's open data; 0.9 MB (155 KB once compressed by the server), a property's name and category said once for all its components.",
+   "description": "Every component of the World Heritage properties, 6,397 points with the component's name and reference and the property it belongs to (the parts of a serial property such as the Aalto works, the Struve arc or the Frontiers of the Roman Empire each have their own point). The open-geodata catalog's PMTiles archive (tiles to zoom 9, drawn larger beyond), built only from UNESCO's open data portal dataset whc001; up to zoom 5, points close together are merged into one that counts them (point_count). A GeoJSON twin is at unesco-open-components.geojson.",
    "infoUrl": "https://data.unesco.org/explore/dataset/whc001/",
-   "attribution": "UNESCO World Heritage Centre, World Heritage List (data.unesco.org, whc001), CC BY-SA 4.0",
-   "shortAttribution": "UNESCO WHC",
+   "attribution": "UNESCO World Heritage Centre, data.unesco.org whc001, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
+   "shortAttribution": "UNESCO WHC, CC BY-SA 4.0",
    "licenseName": "CC BY-SA 4.0",
    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },

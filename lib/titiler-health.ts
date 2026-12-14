@@ -25,17 +25,7 @@ export async function ensureTitilerReachable(endpoint: string): Promise<boolean>
   // Optimistic placeholder so several sources activating in the same tick
   // fire one probe between them rather than one each.
   checked.set(base, true)
-  let ok = false
-  try {
-    const res = await fetch(`${base}/healthz`, {
-      // A hung endpoint is as broken as a refused one, and the default has no
-      // timeout at all.
-      signal: AbortSignal.timeout(8000),
-    })
-    ok = res.ok
-  } catch {
-    ok = false
-  }
+  const ok = await probeTitiler(base)
   checked.set(base, ok)
 
   if (!ok) {
@@ -47,6 +37,35 @@ export async function ensureTitilerReachable(endpoint: string): Promise<boolean>
     })
   }
   return ok
+}
+
+/** Is the titiler at `base` answering? Exported for the tests.
+ *
+ *  The CORS probe carries TITILER_CACHE_KEY: titiler.xyz's CloudFront caches
+ *  /healthz like any tile, with the Access-Control-Allow-Origin of whoever
+ *  asked first (or none, for a request without Origin), and a cached copy
+ *  without the header is a CORS error in the browser, read as "unreachable"
+ *  while the tiles draw (the false toast of 2026-12-14). Should the CORS
+ *  request still fail, a no-cors request tells a host that answers (an opaque
+ *  response) from one that does not (a network error): only the second is
+ *  unreachable. */
+export async function probeTitiler(base: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  // A hung endpoint is as broken as a refused one, and the default has no
+  // timeout at all.
+  try {
+    const res = await fetchImpl(`${base}/healthz?${TITILER_CACHE_KEY}`, { signal: AbortSignal.timeout(8000) })
+    // An answer that is not a healthy titiler (a 5xx, a 404 from a mistyped
+    // endpoint) is as unusable as no answer.
+    return res.ok
+  } catch {
+    // CORS refusal or network error: the no-cors request tells them apart.
+  }
+  try {
+    await fetchImpl(`${base}/healthz`, { mode: "no-cors", signal: AbortSignal.timeout(8000) })
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Does this source get its tiles reprojected by titiler?

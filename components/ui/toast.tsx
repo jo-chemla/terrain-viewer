@@ -125,7 +125,11 @@ export const ToastHost: React.FC = () => {
   if (list.length === 0) return null
   return (
     <div className="pointer-events-none fixed bottom-6 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2">
-      {list.map((t) => <ToastItem key={t.id} toast={t} />)}
+      {/* Keyed by the toast's key when it has one: a progress toast pushed
+          again at every step (a large drawing load, per 1,000 features)
+          updates in place. Keyed by id it remounted each time, its 200 ms
+          fade-in restarting every few milliseconds, so it never showed. */}
+      {list.map((t) => <ToastItem key={t.key ?? t.id} toast={t} />)}
     </div>
   )
 }

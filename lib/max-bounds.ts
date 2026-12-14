@@ -62,6 +62,23 @@ export function sharedBounds(list: (LngLatBoundsTuple | null)[]): LngLatBoundsTu
   return boxes.reduce<LngLatBoundsTuple | null>((acc, b) => unionBounds(acc, b), null)
 }
 
+/** The automatic fence: the views' source footprints (sharedBounds), widened
+ *  to take in every active vector overlay's extent. A vector overlay never
+ *  creates a fence on its own (worldwide sources leave the map free, and an
+ *  overlay is drawn over them, not instead of them); it only keeps itself
+ *  reachable inside one, so its Zoom to is never stopped by a fence drawn
+ *  around a terrain on the other side of the world (INFOMAR off Ireland with
+ *  PLATEAU in Tokyo, 2026-12-14). */
+export function fenceWithOverlays(
+  viewBounds: (LngLatBoundsTuple | null)[],
+  overlayBounds: (LngLatBoundsTuple | null)[],
+): LngLatBoundsTuple | null {
+  let fence = sharedBounds(viewBounds)
+  if (!fence) return null
+  for (const b of overlayBounds) fence = unionBounds(fence, b)
+  return fence
+}
+
 export function bufferBounds(bounds: LngLatBoundsTuple, bufferDegrees: number): LngLatBoundsTuple {
   const [west, south, east, north] = bounds
   return [

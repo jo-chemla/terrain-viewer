@@ -1,4 +1,15 @@
 #!/usr/bin/env node
+// FALLBACK ONLY (since 2026-12-14). The app's two UNESCO overlays now read the
+// open-geodata catalog's files, built only from the same whc001 dataset
+// (CC BY-SA 4.0, CORS open, stable names):
+//   https://terria-catalog.prod.heritagewatch.ai/exports/unesco-open-sites.geojson
+//   https://terria-catalog.prod.heritagewatch.ai/exports/unesco-open-components.pmtiles
+// This script is kept should those files go away: run it, push the two files
+// (pnpm datasets:push public/vector/<file>, which puts them back in
+// datasets.lock.json), and point the entries of lib/custom-sources.json at
+// /vector/<file> again (format "compact" for the components; their popup
+// fields were name, country, year, id_no, property).
+//
 // UNESCO's World Heritage List as two compact GeoJSON files the app serves
 // from its own origin (public/vector/, not tracked: they live on the
 // dataset-indexes release, see scripts/dataset-assets.mjs):

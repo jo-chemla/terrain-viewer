@@ -1348,7 +1348,9 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
             <p className="text-xs text-muted-foreground">
               Constrains panning/zooming to a bounding box. "Terrain"/"Raster"/"Union" are
               resolved automatically from the active source(s) (COG/tilejson metadata) and
-              update if you switch sources.
+              update if you switch sources. Union, the default, takes in both. Worldwide
+              sources set no fence, and the fence always widens to take in the active vector
+              overlays, so their Zoom to is never stopped by it.
             </p>
             <p className="text-xs text-muted-foreground">
               <span className="font-medium text-foreground">Smart bounds zoom:</span> clicking a

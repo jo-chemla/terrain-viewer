@@ -29,6 +29,8 @@ import { CrossLibraryHint, LibraryTabBar, libraryMatchCount } from "./sample-sou
 import { Tip } from "@/components/ui/tooltip"
 import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 import { vectorZoomTarget } from "@/lib/dataset-extent"
+import { unionBounds, type LngLatBoundsTuple } from "@/lib/max-bounds"
+import { applyBoundedViewAll } from "@/lib/underzoom"
 
 /** What a row says its tiles are. */
 const TRANSPORT: Record<VectorSourceEntry["type"], string> = { pmtiles: "pmtiles", mvt: "mvt", tilejson: "tilejson", style: "style", geojson: "geojson", cityjson: "cityjson" }
@@ -41,6 +43,14 @@ export async function zoomToVectorSource(map: MapRef | null | undefined, entry: 
   const target = await vectorZoomTarget(entry, { url: resolved ? appFileUrl(resolved, import.meta.env.BASE_URL) : null })
   const m = map?.getMap()
   if (!m) return
+  // A map bounds fence that leaves the dataset out (a terrain fenced on
+  // another continent, or the fence not yet widened to an overlay just
+  // switched on) would clamp the flight: widen it first, on every view.
+  const fence = m.getMaxBounds()
+  if (fence) {
+    const box: LngLatBoundsTuple = "bounds" in target ? target.bounds : [target.center[0], target.center[1], target.center[0], target.center[1]]
+    applyBoundedViewAll(m, unionBounds([fence.getWest(), fence.getSouth(), fence.getEast(), fence.getNorth()], box))
+  }
   if ("bounds" in target) m.fitBounds([[target.bounds[0], target.bounds[1]], [target.bounds[2], target.bounds[3]]], { padding: 40, duration: 800 })
   else m.flyTo({ center: target.center, zoom: target.zoom, duration: 1200 })
 }

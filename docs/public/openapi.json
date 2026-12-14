@@ -4839,7 +4839,7 @@
                 "union",
                 "custom"
               ],
-              "default": "terrain"
+              "default": "union"
             }
           },
           {

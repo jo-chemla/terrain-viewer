@@ -79,10 +79,28 @@ check([i["layers"] for i in _hw] == [["osm"], ["shapes"]] and "osm-heritage-plan
       and "osm-heritage-planet-shapes.pmtiles|" in _hw[1]["uri"] and _hw[0]["geometries"] == ["point"]
       and _hw[1]["geometries"] == ["polygon", "line"] and _hw[0]["name"] != _hw[1]["name"],
       "an entry with a companion archive: a layer each, the points first (drawn on top)")
-_gj = vl.plan(_entries["unesco-world-heritage"], _no_fetch)
+# The app's own GeoJSON files (UNESCO's until 2026-12-14, when the entries
+# moved to the open-geodata catalog's files; scripts/build-unesco-vectors.mjs
+# is kept as the fallback): the entries as they were, as fixtures of the two
+# kinds of entry (a plain app file, a compact one).
+_unesco_cats = [{"label": "in danger", "color": "#dc2626", "field": "danger", "value": "true"},
+                {"label": "cultural", "color": "#f59e0b", "field": "category", "value": "Cultural"},
+                {"label": "natural", "color": "#16a34a", "field": "category", "value": "Natural"},
+                {"label": "mixed", "color": "#7c3aed", "field": "category", "value": "Mixed"}]
+_app_file_entry = {"id": "unesco-world-heritage-app-file", "name": "UNESCO World Heritage List (app file)", "kind": "vector", "type": "geojson",
+                   "url": "/vector/unesco-world-heritage.geojson", "geometries": ["point"], "color": "#0ea5e9", "categories": _unesco_cats}
+_compact_entry = {"id": "unesco-world-heritage-components-app-file", "name": "UNESCO World Heritage components (app file)", "kind": "vector",
+                  "type": "geojson", "url": "/vector/unesco-world-heritage-components-compact.geojson", "format": "compact",
+                  "geometries": ["point"], "color": "#0ea5e9", "categories": _unesco_cats}
+_gj = vl.plan(_app_file_entry, _no_fetch)
 check(_gj[0]["provider"] == "ogr" and _gj[0]["uri"] == "https://terrain-viewer.iconem.com/vector/unesco-world-heritage.geojson"
       and _gj[0]["fallback"] == "https://github.com/Iconem/terrain-viewer/releases/download/dataset-indexes/unesco-world-heritage.geojson",
       "a GeoJSON the app serves itself: read from the app's site, else from the release its build takes it from")
+_ug = vl.plan(_entries["unesco-world-heritage"], _no_fetch)
+_uc = vl.plan(_entries["unesco-world-heritage-components"], _no_fetch, gdal_pmtiles=True)
+check(_ug[0]["provider"] == "ogr" and _ug[0]["uri"] == "https://terria-catalog.prod.heritagewatch.ai/exports/unesco-open-sites.geojson"
+      and [i["layers"] for i in _uc] == [["components"]] and "unesco-open-components.pmtiles" in _uc[0]["uri"],
+      "UNESCO's list and components: the open-geodata catalog's GeoJSON and PMTiles (layer components)")
 # A compact GeoJSON (UNESCO's components): the app's own test vectors
 # (lib/vector-sources.test.ts "compact GeoJSON: short keys named, shared
 # values put back, a feature's own value wins"), the same answers.
@@ -111,10 +129,10 @@ _proto = vl.expand_compact({"type": "FeatureCollection", "shared": {"by": "k", "
 check(vl.expand_compact(_plain) is _plain and _proto["features"][0]["properties"] == {"k": "constructor"}
       and vl._js_text(9.0) == "9" and vl._js_text(True) == "true" and vl._js_text(None) == "null",
       "a plain file comes back as it is; a group is found by the text JavaScript makes of the value")
-_cp = vl.plan(_entries["unesco-world-heritage-components"], _no_fetch)
-check(_entries["unesco-world-heritage-components"].get("format") == "compact" and _cp[0].get("compact") is True
+_cp = vl.plan(_compact_entry, _no_fetch)
+check(_cp[0].get("compact") is True
       and _cp[0]["uri"].endswith("/vector/unesco-world-heritage-components-compact.geojson") and not _gj[0].get("compact"),
-      "UNESCO's components: the entry carries the app's format \"compact\", its file expanded before GDAL opens it")
+      "a compact entry: the entry carries the app's format \"compact\", its file expanded before GDAL opens it")
 _ctmp = _tempfile.mkdtemp(prefix="tv-vl-compact-")
 _cfile = dict(_compact, features=[dict(f, geometry=f["geometry"] or {"type": "Point", "coordinates": [5, 6]}) for f in _compact["features"]])
 _casked = []
@@ -127,7 +145,7 @@ def _compact_fetch(url):
     return _json.dumps(_cfile).encode("utf-8")
 
 
-_centry = dict(_entries["unesco-world-heritage-components"], id="test compact/1")
+_centry = dict(_compact_entry, id="test compact/1")
 _cpath = vl.compact_file(_centry, _cp[0]["uri"], _cp[0]["fallback"], _compact_fetch, _ctmp)
 _clyr = _VLayer(_cpath, "compact", "ogr")
 _cn = vl.style_vector_layer(_clyr, _centry, _centry)

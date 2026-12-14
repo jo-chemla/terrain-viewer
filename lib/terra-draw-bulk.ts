@@ -21,6 +21,19 @@
 import type { TerraDraw } from "terra-draw"
 import { yieldToMain } from "./drawing-import-client"
 
+/** From this many features a drawing load shows its progress in a toast
+ *  (TerraDrawSystem.tsx's loadIntoDraw). 25,000 since 2026-12-14: below it a
+ *  load takes a fraction of a second. */
+export const LOAD_PROGRESS_MIN = 25_000
+export const showsLoadProgress = (count: number): boolean => count >= LOAD_PROGRESS_MIN
+
+/** Resolves once the page has painted: a toast pushed just before is on
+ *  screen before the synchronous work that follows. */
+export function nextPaint(): Promise<void> {
+  if (typeof requestAnimationFrame !== "function") return yieldToMain()
+  return new Promise((resolve) => requestAnimationFrame(() => { void yieldToMain().then(resolve) }))
+}
+
 type AddResult = ReturnType<TerraDraw["addFeatures"]>
 type Store = { copyAll?: () => unknown[] }
 

@@ -87,15 +87,26 @@ test("the Heritage map's cards: Wikidata, OpenStreetMap, the inventories", () =>
   assert.deepEqual(inv.links, [{ label: "Record", href: "http://www.culture.gouv.fr/x" }])
 })
 
-test("UNESCO's cards link to the property's page; only the listed fields show", () => {
-  const card = featureCard(findVectorSource("unesco-world-heritage")!, { name: "Ancient City of Damascus", id_no: 20, category: "Cultural", year: 1979, danger: true, country: "Syrian Arab Republic", iso: "SY", criteria: "(i)(ii)", description: "Founded in the 3rd millennium B.C." })
+test("UNESCO's cards (the open-geodata files): name_en as title, the page from url, the picture, only the listed fields", () => {
+  const card = featureCard(findVectorSource("unesco-world-heritage")!, {
+    property_id: 20, name_en: "Ancient City of Damascus", name_fr: "Ancienne ville de Damas", category: "Cultural", inscribed: 1979, danger: true,
+    states: "Syrian Arab Republic", iso_codes: "SY", criteria: "(i)(ii)", short_description_en: "Founded in the 3rd millennium B.C.",
+    main_image_url: "https://whc.unesco.org/document/1", url: "https://whc.unesco.org/en/list/20",
+  })
   assert.equal(card.title, "Ancient City of Damascus")
   assert.equal(card.subtitle, "Syrian Arab Republic")
-  assert.deepEqual(card.rows.map((r) => [r.label, r.value]), [["Category", "Cultural"], ["Inscribed", "1979"], ["In danger", "yes"], ["Criteria", "(i)(ii)"], ["About", "Founded in the 3rd millennium B.C."]])
+  assert.equal(card.image, "https://whc.unesco.org/document/1")
+  assert.deepEqual(card.rows.map((r) => [r.label, r.value]), [["Name (French)", "Ancienne ville de Damas"], ["Category", "Cultural"], ["Inscribed", "1979"], ["In danger", "yes"], ["Criteria", "(i)(ii)"], ["About", "Founded in the 3rd millennium B.C."]])
   assert.deepEqual(card.links, [{ label: "UNESCO", href: "https://whc.unesco.org/en/list/20" }])
-  const part = featureCard(findVectorSource("unesco-world-heritage-components")!, { name: "Villa Mairea, Pori", ref: "1752-013", id_no: 1752, property: "Aalto Works", category: "Cultural" })
+  // A url off UNESCO's site gives no link.
+  assert.deepEqual(featureCard(findVectorSource("unesco-world-heritage")!, { name_en: "X", url: "https://example.com/x" }).links, [])
+  const part = featureCard(findVectorSource("unesco-world-heritage-components")!, { ref: "1752-013", name: "Villa Mairea, Pori", property_id: 1752, site_name: "Aalto Works", site_name_fr: "Œuvres d'Aalto", category: "Cultural", danger: false })
+  assert.equal(part.title, "Villa Mairea, Pori")
   assert.equal(part.subtitle, "Aalto Works")
   assert.equal(part.links[0].href, "https://whc.unesco.org/en/list/1752")
+  // A merged point (up to zoom 5) says how many components it stands for.
+  const merged = featureCard(findVectorSource("unesco-world-heritage-components")!, { name: "Struve Geodetic Arc", site_name: "Struve Geodetic Arc", property_id: 1187, clustered: true, point_count: 12, sqrt_point_count: 3.46 })
+  assert.deepEqual(merged.rows.map((r) => r.label), ["Components merged here"])
 })
 
 test("every popup of the Library is well formed: http(s) templates, patterns that compile", () => {
@@ -182,4 +193,18 @@ test("double-encoded UTF-8 is repaired, real text is not touched", () => {
   assert.equal(repairMojibake("Ã la carte"), "Ã la carte")
   assert.equal(repairMojibake("Государственный"), "Государственный")
   assert.equal(propertyText("PlanÃ¨te"), "Planète")
+})
+
+test("heritage cards always have a title of their own: a name, else an identifier, never the overlay's name alone", () => {
+  // Real features of the archives (decoded 2026-12-14): a Wikidata item with no label, an inventory record with no name.
+  const wd = findVectorSource("hwai-heritage-wikidata")!
+  assert.equal(featureCard(wd, { qid: "Q8047315", label: "Yalbugha Mosque", label_local: "", cls: "Q32815" }).title, "Yalbugha Mosque")
+  assert.equal(featureCard(wd, { qid: "Q2031428", label: "", label_local: "صيدنايا", cls: "Q44613" }).title, "صيدنايا")
+  assert.equal(featureCard(wd, { qid: "Q138646961", label: "", label_local: "", cls: "Q32815" }).title, "Q138646961")
+  const inv = findVectorSource("hwai-heritage-inventories")!
+  assert.equal(featureCard(inv, { name: "Royal Albert Hall", id: "1217742", kind: "monuments" }).title, "Royal Albert Hall")
+  assert.equal(featureCard(inv, { id: "SITAR_OI_667", kind: "archaeology", source: "ita-mic" }).title, "SITAR_OI_667")
+  const osm = findVectorSource("hwai-heritage-osm")!
+  assert.equal(featureCard(osm, { name: "Umayyad Mosque", name_en: "Umayyad Mosque of Damascus" }).title, "Umayyad Mosque of Damascus")
+  assert.notEqual(featureCard(osm, { historic: "ruins", id: "way/1" }).title, osm.shortName)
 })

@@ -66,10 +66,12 @@ With the floor applied, the same box zooms out to **z8.95**.
 | Mode | Fence |
 |---|---|
 | `none` | released |
-| `terrain` (default) | the terrain source's footprint |
+| `terrain` | the terrain source's footprint |
 | `raster` | the basemap's footprint |
-| `union` | both, unioned (`unionBounds`) |
+| `union` (default since 2026-12-14) | both, unioned (`unionBounds`) |
 | `custom` | the numbers typed in Settings, unpadded |
+
+Across views, `sharedBounds` keeps the overlap of the views' footprints, else their union. `fenceWithOverlays` then widens that fence to every active vector overlay's extent (`vectorDatasetExtent`: the entry's `bounds`, the PMTiles header, the TileJSON or the GeoJSON). An overlay never creates a fence where the sources set none. `zoomToVectorSource` also widens the live fence (`applyBoundedViewAll`) before it flies, since the effect resolves a tick later.
 
 `staticBoundsFor` deserves a note. Library entries are **copied into localStorage on first use**, so a copy saved before a shipped entry gained its `bounds` would stay boundless forever. It therefore falls back to the shipped definition by id. Both this and the picker's fit must agree — which is why it is one shared helper and not two lookups. The symptom when they disagreed was memorable: "fit to bounds" did nothing while `maxBounds` still correctly fenced the right country.
 
