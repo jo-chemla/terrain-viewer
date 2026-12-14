@@ -162,6 +162,10 @@ export const timelineFootprintsAtom = atomWithStorage("timelineFootprints", fals
 // one under the pointer on the timeline bolder): on unless switched off.
 export const timelineItemOutlinesOnAtom = atomWithStorage("timelineItemOutlines", true)
 export const timelineWindowFilterAtom = atomWithStorage("timelineWindowFilter", false)
+// With the window filter on, also the items with no known date (a Map
+// Warper map with no year: a footprint and a list row, no tick); off by
+// default, since they cannot be in any window (lib/timeline-pills.ts).
+export const timelineShowUndatedAtom = atomWithStorage("timelineShowUndated", false)
 // Off: the catalogs are not asked again as the map moves (the ticks stay).
 export const timelineFollowViewportAtom = atomWithStorage("timelineFollowViewport", true)
 // Every coverage overlay hidden at once, the selection kept.

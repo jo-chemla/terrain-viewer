@@ -35,9 +35,16 @@ export function overlapStats(geometry: Geometry | null | undefined, view: ViewBb
   }
 }
 
+/** The same for a rectangular extent (a catalog item's bounds). */
+export const bboxOverlapStats = ([w, s, e, n]: ViewBbox, view: ViewBbox, centre: [number, number]): OverlapStats | null =>
+  overlapStats({ type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }, view, centre)
+
+/** A share as the lists print it: "100%", "<1%", "37%". */
+export const overlapPct = (v: number): string => (v >= 0.995 ? "100%" : v <= 0 ? "0%" : v < 0.01 ? "<1%" : `${Math.round(v * 100)}%`)
+
 /** "covers 80% of the view" / "12% of it in view": the more telling half. */
 export function overlapLabel(s: OverlapStats): string {
-  const pct = (v: number) => (v >= 0.995 ? "100%" : v < 0.01 ? "<1%" : `${Math.round(v * 100)}%`)
+  const pct = overlapPct
   // The ranking key first (intersection over union with the view).
   return `IoU ${pct(s.iou)} · ${s.cover >= s.inView ? `covers ${pct(s.cover)} of the view` : `${pct(s.inView)} of it in view, ${pct(s.cover)} of the view`}`
 }
@@ -87,7 +94,8 @@ export function coverageSourcePrefix(overlay: string | undefined, label: string)
     : overlay.startsWith("eli:") ? "ELI" : overlay.startsWith("qms:") ? "QMS" : overlay.startsWith("allmaps:") ? "Allmaps"
     : overlay === "flai" ? "FLAI" : overlay === "gliht" || overlay.startsWith("gliht:") ? "G-LiHT" : overlay === "brazilLidar" ? "NASA Brazil LiDAR" : overlay === "bing3d" ? "Bing 3D" : overlay === "google3d" ? "Google 3D" : overlay === "esri3d" ? "Esri mesh" : overlay.startsWith("3dtiled") ? "3DTiled"
     : overlay === "otRaster" || overlay === "otPointCloud" ? "OpenTopography"
-    : overlay.startsWith("natl-") ? (NATIONAL_LIDAR_LEAVES.find((l) => l.id === overlay)?.label.split(":")[0] ?? "National LiDAR") : ""
+    : overlay.startsWith("natl-") ? (NATIONAL_LIDAR_LEAVES.find((l) => l.id === overlay)?.label.split(":")[0] ?? "National LiDAR")
+ : ""
   if (!p || label.toLowerCase().startsWith(p.toLowerCase())) return ""
   return `${p} · `
 }

@@ -13,7 +13,8 @@ type: project
   `TimelineItemOutlinesLayer` draws one GeoJSON source with three line layers;
   the hover is a `filter` on the ref, never a data rebuild. Switch:
   `timelineItemOutlinesOnAtom` (storage "timelineItemOutlines", default on),
-  NOT gated on the coverage master switch.
+  and since 2026-12-14 also off with the coverage master switch
+  (`coverageVisibleAtom`), like every other coverage layer.
 - **Overlay pills on any basemap**: `overlaySidesByRef` was built from
   `showingViews` (views whose basemap is a timeline source), so a catalog item
   used as overlay over Google Hybrid / any static basemap had no pill; Bing and
@@ -52,3 +53,34 @@ hover, pills over a static basemap, the combobox keeping the popup open on a pic
   `visibleTreeRows` (own filtering, controlled inputValue); a group row press
   arrives as an added item and becomes `toggleTreeGroup`. Unverified in a
   real browser: chevron fold without selecting, Right/Left fold keys.
+
+## Follow-up (2026-12-14): pills by alias, stacked, no auto-fit
+
+- **Overlay id forms**: "Use" on an Allmaps/Rumsey footprint in Sources
+  Coverage adds `custom-basemap-allmaps-<map>` (lib/use-coverage-use-request.ts);
+  the same map's tick is `custom-basemap-cat-cat-allmaps--<map>` or
+  `...cat-rumsey--<map>`. The pills matched on the exact id, so such an
+  overlay had no pill. lib/timeline-pills.ts `overlayRefAliases` /
+  `sameOverlayItem` / `overlayPillsByTick` match across the forms; swap,
+  step, the tick card's isOn and the second-press removal use them too. A
+  pill carries the overlay's own id (what is in overlayBasemapIds), not the
+  tick's ref.
+- **Pills render in the handle layer** (outside the ticks' overflow clip),
+  stacked by `stackPills`/`stackOffsetPx` (same tick within 0.05 %, or the
+  same edge): basemaps first, then overlays, as `marginTop`. Coincident
+  basemap handles no longer overlap with a split gradient. Basemap and
+  overlay pills share `pillFill(side)`; shape alone tells them apart.
+  Overlay pills outside the window get an edge chip (chevron, Layers2) that
+  calls `expandViewWindowToward`. Hovering an overlay pill opens the tick card.
+- **No auto-fit**: applyTick framed small catalog items (also on handle drags
+  and arrow steps); removed. Only the tick card's Fit moves the camera.
+- **Unknown dates**: `timelineShowUndatedAtom` ("timelineShowUndated", off);
+  with the window filter on, the panel publishes no undated items
+  (`undatedItemsShown`), so their footprints and Sources Coverage rows go.
+  The Allmaps/Rumsey coverage footprints (no dates of their own) are not
+  filtered by it.
+- **Tick card Coverage line**: `bboxOverlapStats` + `overlapPct` in
+  lib/coverage-in-view.ts (shared with the Sources Coverage catalog rows).
+
+Unverified in a real browser: stacked pills, edge chips for overlays, the
+repro link's pill, the Coverage line.
