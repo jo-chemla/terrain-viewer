@@ -764,19 +764,21 @@ export function SampleSourcesModal<T extends SampleLike>({
             which has no Dialog, and Base UI's Title needs one. The host
             points aria-labelledby / -describedby at these ids. */}
         <div data-slot="dialog-header" className="flex min-w-0 flex-col gap-2 break-words text-center sm:text-left">
-          <h2 id="library-dialog-title" data-slot="dialog-title" className="min-w-0 text-lg leading-none font-semibold break-words flex items-center gap-2">{title} <CopyModalLinkButton param="openLibrary" value={stacTarget === "basemap" ? "basemap" : "terrain"} label={`the ${stacTarget === "basemap" ? "Basemap" : "Terrain"} library`} /></h2>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
-            <p id="library-dialog-description" data-slot="dialog-description" className="text-muted-foreground min-w-0 text-sm break-words">
-              {loadedCount} of {samples.length} in your list. Add or remove one at a time.
-            </p>
+          {/* The title row: the title on the left, Batch edit on the right,
+              short of the dialog's close cross (absolute, top-4 right-4). */}
+          <div className="flex items-center gap-2 min-w-0 pr-7">
+            <h2 id="library-dialog-title" data-slot="dialog-title" className="min-w-0 text-lg leading-none font-semibold break-words flex items-center gap-2">{title} <CopyModalLinkButton param="openLibrary" value={stacTarget === "basemap" ? "basemap" : "terrain"} label={`the ${stacTarget === "basemap" ? "Basemap" : "Terrain"} library`} /></h2>
             {onBatchEdit && (
               <Tip content="Every source of your own list as JSON, to edit at once; Ctrl+Enter saves">
-                <Button variant="outline" size="sm" className="h-7 px-2 text-xs cursor-pointer bg-transparent shrink-0" onClick={onBatchEdit}>
+                <Button variant="outline" size="sm" className="ml-auto h-7 px-2 text-xs cursor-pointer bg-transparent shrink-0" onClick={onBatchEdit}>
                   <Braces className="h-3.5 w-3.5" /> Batch edit
                 </Button>
               </Tip>
             )}
           </div>
+          <p id="library-dialog-description" data-slot="dialog-description" className="text-muted-foreground min-w-0 text-sm break-words">
+            {loadedCount} of {samples.length} in your list. Add or remove one at a time.
+          </p>
         </div>
         {/* The tabs and the search share a row: the search on the right,
             wrapping under the tabs (full width) when the dialog is narrow.

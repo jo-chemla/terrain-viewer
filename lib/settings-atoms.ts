@@ -162,6 +162,10 @@ export const elevationPickerActiveAtom = atom(false)
 // walkthrough) switch it to "profile" (ElevationPickerSection.tsx).
 export type ElevationPickerMode = "point" | "profile"
 export const elevationPickerModeAtom = atom<ElevationPickerMode>("point")
+// Pick elevation on click: whether the fold of the less-read values (sunlight,
+// SVF, openness, curvature, TPI, roughness, TRI) under elevation, lat/lng,
+// slope and aspect is open. Closed by default, remembered.
+export const pointMetricsMoreOpenAtom = atomWithStorage("pointMetricsMoreOpen", false)
 // The timeline's Catalogs picker switches. The items' footprints on the map
 // follow coverageFootprintsDrawnAtom ("Footprints on the map", the one
 // footprints switch); timelineFootprintsAtom ("timelineFootprints", off by
@@ -311,6 +315,11 @@ export const MAX_PITCH_MIN = 60
 export const MAX_PITCH_MAX = 180
 export const clampMaxPitch = (v: number) => Number.isFinite(v) ? Math.min(MAX_PITCH_MAX, Math.max(MAX_PITCH_MIN, v)) : DEFAULT_MAX_PITCH
 export const maxPitchAtom = atomWithStorage<number>("maxPitch", DEFAULT_MAX_PITCH, undefined, { getOnInit: true })
+/** Settings → Camera: let the camera go into and under the terrain surface
+ *  (caves, the underside of an overhang, looking up past 90° pitch). Off by
+ *  default: MapLibre keeps the camera above the terrain, and this replaces
+ *  that check on each view's camera (lib/camera-under-terrain.ts). Local. */
+export const cameraUnderTerrainAtom = atomWithStorage<boolean>("cameraUnderTerrain", false, undefined, { getOnInit: true })
 /** A Terrain Viewer tile service (tile-server/, e.g. http://localhost:3400),
  *  empty for none. When it answers, the Share dialog offers the view as a
  *  QGIS project (its /qgis.qgz with the view's parameters). */

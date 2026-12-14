@@ -378,6 +378,19 @@ export const TerrainSourceSection: React.FC<{
     prevTerrainCountRef.current = n
   }, [customTerrainSources, handleFitToBounds])
 
+  // Opened from the Library's Batch edit, the editor goes back to the
+  // Library when it closes (Cancel, Save, Escape): the Library is closed
+  // while it shows rather than stacked under it (two sibling modals would
+  // fight over focus and outside clicks), and reopens with its tab and
+  // filter kept (SampleSourcesModal stays mounted).
+  const batchFromLibraryRef = useRef(false)
+  const setBatchEditOpen = useCallback((open: boolean) => {
+    setIsBatchEditModalOpen(open)
+    if (!open && batchFromLibraryRef.current) {
+      batchFromLibraryRef.current = false
+      setIsSampleModalOpen(true)
+    }
+  }, [setIsSampleModalOpen])
   const handleOpenBatchEdit = useCallback(() => {
     setBatchEditJson(JSON.stringify(customTerrainSources, null, 2))
     setBatchEditError("")
@@ -392,11 +405,11 @@ export const TerrainSourceSection: React.FC<{
         return
       }
       setCustomTerrainSources(parsed)
-      setIsBatchEditModalOpen(false)
+      setBatchEditOpen(false)
     } catch (error) {
       setBatchEditError("Invalid JSON: " + (error as Error).message)
     }
-  }, [batchEditJson, setCustomTerrainSources])
+  }, [batchEditJson, setCustomTerrainSources, setBatchEditOpen])
 
   // The sample library is picked from a modal (see SampleSourcesModal) rather
   // than bulk-loaded: with ~50 national datasets, one click dumping all of
@@ -539,7 +552,7 @@ export const TerrainSourceSection: React.FC<{
         open={isSampleModalOpen}
         onOpenChange={setIsSampleModalOpen}
         title="Terrain dataset library"
-        onBatchEdit={() => { setIsSampleModalOpen(false); handleOpenBatchEdit() }}
+        onBatchEdit={() => { batchFromLibraryRef.current = true; setIsSampleModalOpen(false); handleOpenBatchEdit() }}
         stacTarget="terrain"
         onZoomTo={(s) => { void handleFitToBounds(s, true) }}
         // One entry added by its own row (the terrain, or its nDSM) becomes
@@ -593,7 +606,7 @@ export const TerrainSourceSection: React.FC<{
         onFit={(t) => handleFitToBounds(t, true)}
         extra={infoSource ? <SourceGdalAccess entry={infoSource} getMapBounds={getMapBounds} state={state} /> : null}
       />
-      <Dialog open={isBatchEditModalOpen} onOpenChange={setIsBatchEditModalOpen}>
+      <Dialog open={isBatchEditModalOpen} onOpenChange={setBatchEditOpen}>
         <DialogContent className="sm:max-w-3xl max-h-[80vh] overflow-hidden" showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>Batch Edit Terrain Sources</DialogTitle>
@@ -602,7 +615,7 @@ export const TerrainSourceSection: React.FC<{
             <JsonEditor value={batchEditJson} onChange={setBatchEditJson} />
             {batchEditError && <p className="text-sm text-red-500">{batchEditError}</p>}
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setIsBatchEditModalOpen(false)} className="cursor-pointer">Cancel</Button>
+              <Button variant="outline" onClick={() => setBatchEditOpen(false)} className="cursor-pointer">Cancel</Button>
               <Button onClick={handleSaveBatchEdit} className="cursor-pointer">Save</Button>
             </div>
           </div>

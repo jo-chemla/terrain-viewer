@@ -31,7 +31,7 @@ import {
   isTourOpenAtom, isSettingsTileServiceOpenAtom, tileUrlsBetaEnabledAtom,
   mapBoundsAtom, MAP_BOUNDS_DEFAULTS, type MapBoundsSettings,
   verticalFovAtom, DEFAULT_VERTICAL_FOV, VERTICAL_FOV_MIN, VERTICAL_FOV_MAX, clampVerticalFov,
-  maxPitchAtom, DEFAULT_MAX_PITCH, MAX_PITCH_MIN, MAX_PITCH_MAX, clampMaxPitch,
+  maxPitchAtom, DEFAULT_MAX_PITCH, MAX_PITCH_MIN, MAX_PITCH_MAX, clampMaxPitch, cameraUnderTerrainAtom,
 } from "@/lib/settings-atoms"
 import { CHANGELOG_ENTRIES, LATEST_CHANGELOG_RELEASED_AT, type ChangelogEntry } from "@/lib/changelog"
 import { MAX_BOUNDS_MODES, type MaxBoundsMode } from "@/lib/max-bounds"
@@ -359,6 +359,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [isCameraOpen, setIsCameraOpen] = useAtom(isSettingsCameraOpenAtom)
   const [verticalFov, setVerticalFov] = useAtom(verticalFovAtom)
   const [maxPitch, setMaxPitch] = useAtom(maxPitchAtom)
+  const [cameraUnderTerrain, setCameraUnderTerrain] = useAtom(cameraUnderTerrainAtom)
   const [isSaveProjectOpen, setIsSaveProjectOpen] = useAtom(isSettingsSaveProjectOpenAtom)
   const [isResourcesOpen, setIsResourcesOpen] = useAtom(isSettingsResourcesOpenAtom)
   const [isTileServiceOpen, setIsTileServiceOpen] = useAtom(isSettingsTileServiceOpenAtom)
@@ -1478,6 +1479,22 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
               <p className="text-xs text-muted-foreground">
                 3D and globe only (2D stays top-down). Past 90 the camera can look up from below
                 the point it orbits: experimental, see the docs for what does not follow.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <Label htmlFor="camera-under-terrain" className="cursor-pointer min-w-0">Allow the camera under the terrain</Label>
+                <Switch
+                  id="camera-under-terrain"
+                  checked={cameraUnderTerrain}
+                  className="cursor-pointer shrink-0"
+                  onCheckedChange={setCameraUnderTerrain}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Experimental. The camera can go into and below the ground (caves, overhangs, looking up past
+                90° pitch); the terrain is then drawn from both sides. Off, MapLibre keeps the camera above it
+                and the next move lifts it back out.
               </p>
             </div>
           </CollapsibleSection>
