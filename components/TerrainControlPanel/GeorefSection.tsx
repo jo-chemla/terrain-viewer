@@ -35,7 +35,7 @@ import { activeDrawModeAtom } from "./TerraDrawSystem"
 import { drawClaimsClicks } from "@/lib/map-click-tools"
 import { GEOREF_TYPES, fitGeoref, fitBounds, gcpsFromParam, gcpsToParam, minPointsFor, worldFile, type GeorefGcp, type GeorefType } from "@/lib/georef"
 import { track } from "@/lib/analytics"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 import { withFlagOn } from "@/lib/parent-auto-on"
 
@@ -354,7 +354,7 @@ export const GeorefSection: React.FC<{
       ) : (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs text-muted-foreground" title={image.name}>{image.name} · {image.width}×{image.height}</span>
+            <TruncTip content={image.name}><span className="truncate text-xs text-muted-foreground">{image.name} · {image.width}×{image.height}</span></TruncTip>
             <Button variant="ghost" size="sm" className="cursor-pointer" onClick={clearAll}>Remove</Button>
           </div>
 

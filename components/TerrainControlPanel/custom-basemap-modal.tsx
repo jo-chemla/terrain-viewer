@@ -13,7 +13,7 @@ import { Slider } from "@/components/ui/slider"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogClose } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipTrigger, TruncTip } from "@/components/ui/tooltip"
 import { SegmentedToggle } from "./controls-components"
 import { type CustomBasemapSource, customTerrainSourcesAtom, customBasemapLastTypeAtom } from "@/lib/settings-atoms"
 import { registerLocalFileAtom, makeLocalFileUrl, localFileId, getLocalFileName, validateLocalCogFile, resolveLocalFileUrl } from "@/lib/local-file-store"
@@ -628,7 +628,7 @@ export const CustomBasemapModal: React.FC<{
                       <Label htmlFor="basemap-alpha-mode" className="text-sm">Transparency</Label>
                       <Select value={alphaMode} items={Object.fromEntries(TILE_ALPHA_MODES.map((m) => [m, label(m)]))}
                         onValueChange={(v) => { const m = parseAlphaMode(v); if (m) { setAlphaMode(m); setAlphaTouched(true) } }}>
-                        <SelectTrigger id="basemap-alpha-mode" className="w-full min-w-0 cursor-pointer" title={label(alphaMode)}><SelectValue /></SelectTrigger>
+                        <TruncTip content={label(alphaMode)}><SelectTrigger id="basemap-alpha-mode" className="w-full min-w-0 cursor-pointer"><SelectValue /></SelectTrigger></TruncTip>
                         <SelectContent>
                           {TILE_ALPHA_MODES.map((m) => (
                             <SelectItem key={m} value={m} className="cursor-pointer">{label(m)}</SelectItem>

@@ -24,7 +24,7 @@ import {
   saveView, session as readSession, signIn, signInUnavailableReason, signOut,
   type PostDraft, type SavedViewList, type ViewSession,
 } from "@/lib/view-sharing"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 import { notifyRemoteChanged } from "@/lib/cloud-storage/remote-views-store"
 
 const HANDLE_STORAGE_KEY = "tv-atproto-last-handle"
@@ -99,7 +99,7 @@ const ViewList: React.FC<{
                 ? <img src={v.thumbnailUrl} alt="" loading="lazy" className="h-8 w-12 rounded-sm object-cover bg-muted shrink-0" />
                 : <span className="h-8 w-12 rounded-sm bg-muted shrink-0" aria-hidden />}
               <span className="flex-1 min-w-0">
-                <span className="block text-[11px] font-medium truncate" title={v.record.title}>{v.record.title}</span>
+                <TruncTip content={v.record.title}><span className="block text-[11px] font-medium truncate">{v.record.title}</span></TruncTip>
                 <span className="block text-[10px] text-muted-foreground truncate">{[formatDate(v.record.createdAt), mode].filter(Boolean).join(" · ")}</span>
               </span>
               {confirming === rkey ? (
@@ -439,7 +439,7 @@ const SavedViewPanel: React.FC<{
       {account && (
         <>
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-[11px] text-muted-foreground truncate" title={account.did}>Signed in as <span className="text-foreground font-medium">{account.handle ? `@${account.handle}` : account.did}</span></span>
+            <TruncTip content={account.did}><span className="text-[11px] text-muted-foreground truncate">Signed in as <span className="text-foreground font-medium">{account.handle ? `@${account.handle}` : account.did}</span></span></TruncTip>
             <button onClick={handleSignOut} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer shrink-0">
               <LogOut className="h-3 w-3" />Sign out
             </button>
@@ -468,7 +468,7 @@ const SavedViewPanel: React.FC<{
         <>
           <div className="flex items-center gap-2 min-w-0">
             <button onClick={handleCopy} className="flex flex-1 items-center justify-between gap-2 min-w-0 rounded-md px-3 py-2 border border-green-500/40 bg-green-500/10 hover:bg-green-500/20 text-xs font-medium transition-colors duration-150 cursor-pointer">
-              <span className="truncate text-green-600 dark:text-green-400 font-mono" title={saved.link}>{saved.link}</span>
+              <TruncTip content={saved.link}><span className="truncate text-green-600 dark:text-green-400 font-mono">{saved.link}</span></TruncTip>
               {copied ? <Check className="h-3.5 w-3.5 text-green-600 dark:text-green-400 shrink-0" /> : <Link className="h-3.5 w-3.5 text-green-600 dark:text-green-400 shrink-0" />}
             </button>
           </div>

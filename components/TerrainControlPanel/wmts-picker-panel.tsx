@@ -10,7 +10,7 @@ import { useAtomValue } from "jotai"
 import { sentinelHubInstanceIdAtom } from "@/lib/settings-atoms"
 import { maskKeys, fillKeyPlaceholders, SH_INSTANCE_PLACEHOLDER } from "@/lib/key-placeholders"
 import { fetchWmtsCapabilities, buildWmtsTileSource, usableMatrixSets, unusableReason, type WmtsCapabilities, type WmtsLayer, type WmtsChoice } from "@/lib/wmts-client"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 
 export interface WmtsPickerSaveParams {
   name: string
@@ -221,7 +221,7 @@ const WmtsLayerForm: React.FC<{
           <p className="text-xs text-muted-foreground break-all">{layer.identifier}</p>
         </div>
       </div>
-      {layer.abstract && <p className="text-xs text-muted-foreground line-clamp-3 break-words" title={layer.abstract}>{layer.abstract}</p>}
+      {layer.abstract && <TruncTip content={layer.abstract}><p className="text-xs text-muted-foreground line-clamp-3 break-words">{layer.abstract}</p></TruncTip>}
 
       {layer.styles.length > 1 && (
         <Row label="Style">
@@ -291,7 +291,7 @@ const WmtsLayerForm: React.FC<{
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="grid grid-cols-[80px_minmax(0,1fr)] items-center gap-2 min-w-0">
-    <Label className="text-xs truncate" title={label}>{label}</Label>
+    <TruncTip content={label}><Label className="text-xs truncate">{label}</Label></TruncTip>
     <div className="min-w-0">{children}</div>
   </div>
 )

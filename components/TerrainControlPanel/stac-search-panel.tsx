@@ -23,7 +23,7 @@ import { DateField } from "@/components/ui/date-field"
 import { SegmentedToggle } from "./controls-components"
 import { stacWmtsRefs, resolveStacWmts, type StacWmtsRef } from "@/lib/wmts-client"
 import { publicMirrorHref, blockedReason, allDataCredentialed, isCredentialed, publicThumbnail, cdseBrowserUrl } from "@/lib/cdse"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 
 // STAC search. Three kinds of catalog are handled:
 //  - "api": a STAC API - POST {root}/search with bbox / datetime /
@@ -788,7 +788,7 @@ export const StacSearchPanel: React.FC<{
                 )}
                 <FootprintGlyph it={it} view={searchBbox} />
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="text-sm truncate" title={it.id}>{title}</div>
+                  <TruncTip content={it.id}><div className="text-sm truncate">{title}</div></TruncTip>
                   <div className="text-[11px] text-muted-foreground truncate">{[it.collection, whenMs === undefined ? "" : formatUtcDate(whenMs), gsd, cloud, producer].filter(Boolean).join(" · ")}</div>
                   <div className="text-[11px] text-amber-700 dark:text-amber-400 break-words">Not loadable: {blocked}</div>
                   {viewer && (
@@ -830,7 +830,7 @@ export const StacSearchPanel: React.FC<{
           }
           return (
             <div key={it.id} className="p-2 rounded-md hover:bg-muted/60 space-y-1">
-              <div className="text-sm truncate" title={it.id}>{title}</div>
+              <TruncTip content={it.id}><div className="text-sm truncate">{title}</div></TruncTip>
               <div className="text-[11px] text-muted-foreground truncate">{[it.collection, whenMs === undefined ? "" : formatUtcDate(whenMs), gsd, cloud, producer].filter(Boolean).join(" · ")} · {planetTiles && !assets.length ? "tiles from tiles.planet.com" : `${assets.length} COG asset${assets.length === 1 ? "" : "s"}`}</div>
               <div className="flex flex-wrap gap-1">
                 {planetTiles && !assets.length && (() => {

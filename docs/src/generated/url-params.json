@@ -4889,6 +4889,18 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "defaultBasemapsOpen",
+      "default": "true",
+      "note": "The Default Basemaps fold group of the Basemap section, folded or not."
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "defaultTerrainSourcesOpen",
+      "default": "true",
+      "note": "The Default Terrains fold group of the Terrain section, folded or not."
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "vectorOverlayShared",
       "default": "{ mode: \"flat\", colorBy: \"auto\" }",
       "note": ""

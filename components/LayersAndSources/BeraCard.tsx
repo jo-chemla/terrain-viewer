@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { beraApiUrl, parseBera, type BeraSummary } from "@/lib/meteofrance"
 import { mfFetch } from "@/lib/meteofrance-protocol"
 import { DANGER_SCALE } from "@/lib/vector-join"
+import { Tip } from "@/components/ui/tooltip"
 
 // The day's BERA of a French massif, read from Météo-France's keyed API
 // (DonneesPubliquesBRA) when a key is set: shown in the massif's card of the
@@ -49,11 +50,10 @@ const LEVEL_WORD = new Map(DANGER_SCALE.map((d) => [Number(d.level), d.word]))
 /** The European danger level as a colored square with its number. */
 function LevelBadge({ level }: { level: number }) {
   return (
-    <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-sm border border-black/30 px-0.5 text-[10px] font-bold leading-none"
-      style={{ background: LEVEL_COLOR.get(level) ?? "transparent", color: level >= 5 ? "#fff" : "#000" }}
-      title={`Level ${level}${LEVEL_WORD.has(level) ? `, ${LEVEL_WORD.get(level)}` : ""}`}>
+    <Tip content={`Level ${level}${LEVEL_WORD.has(level) ? `, ${LEVEL_WORD.get(level)}` : ""}`}><span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-sm border border-black/30 px-0.5 text-[10px] font-bold leading-none"
+      style={{ background: LEVEL_COLOR.get(level) ?? "transparent", color: level >= 5 ? "#fff" : "#000" }}>
       {level}
-    </span>
+    </span></Tip>
   )
 }
 

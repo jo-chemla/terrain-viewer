@@ -24,6 +24,7 @@ import { track } from "@/lib/analytics"
 import { SegmentedToggle } from "./controls-components"
 import { defaultExportName, sanitizeExportName } from "@/lib/export-names"
 import { derivedModeTemplate, lightingTemplate, type ClientDemUpstream, type DerivedModeParams, type LightingParams } from "@/components/LayersAndSources/MapSources"
+import { TruncTip } from "@/components/ui/tooltip"
 
 // Four kinds of export, one tree:
 // - vector:    GeoJSON of what is on screen (contour lines, mound candidates);
@@ -384,7 +385,7 @@ export const ExportLayersDialog: React.FC<{
     const s = status[id]
     if (s === "running") return <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
     if (s === "done") return <Check className="h-3.5 w-3.5 text-green-600" />
-    if (s && typeof s === "object") return <span className="text-xs text-red-500 truncate max-w-[160px]" title={s.error}>{s.error}</span>
+    if (s && typeof s === "object") return <TruncTip content={s.error}><span className="text-xs text-red-500 truncate max-w-[160px]">{s.error}</span></TruncTip>
     return null
   }
   const count = groups.flatMap((g) => g.items).filter((i) => selected.has(i.id) && !blocked(i)).length

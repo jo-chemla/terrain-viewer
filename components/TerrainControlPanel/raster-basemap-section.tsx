@@ -16,7 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { customBasemapSourcesAtom, hereKeyAtom, mapboxKeyAtom, maptilerKeyAtom, historicalTimelineSyncAtom } from "@/lib/settings-atoms"
+import { customBasemapSourcesAtom, defaultBasemapsOpenAtom, hereKeyAtom, mapboxKeyAtom, maptilerKeyAtom, historicalTimelineSyncAtom } from "@/lib/settings-atoms"
 import { timelineSourceOn } from "@/lib/historical-sources"
 import type { MapRef } from "react-map-gl/maplibre"
 import { Section, CycleButtonGroup, SliderControl, SourceGridToggle, GroupHeading } from "./controls-components"
@@ -130,7 +130,7 @@ export const RasterBasemapSection: React.FC<{
   const [hereKey] = useAtom(hereKeyAtom)
   const [mapboxKey] = useAtom(mapboxKeyAtom)
   const [maptilerKey] = useAtom(maptilerKeyAtom)
-  const [isWorldwideOpen, setIsWorldwideOpen] = useState(true)
+  const [isWorldwideOpen, setIsWorldwideOpen] = useAtom(defaultBasemapsOpenAtom)
   // Real "as-of" capture date for Bing's single live mosaic (see lib/bing.ts)
   // — read from the current view center's tile, not per-row/per-selection.
   const { label: bingCaptureLabel } = useBingCaptureDate(state.lat, state.lng, state.zoom, isOpen)

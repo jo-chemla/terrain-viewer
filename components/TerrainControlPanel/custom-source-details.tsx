@@ -1,7 +1,7 @@
 import type React from "react"
 import { useRef } from "react"
 import { useSetAtom, useAtomValue, useAtom } from "jotai"
-import { MapPin, Edit, Trash2, Upload, HardDrive, Link, ExternalLink, LibraryBig, Info, Lock, LockOpen } from "lucide-react"
+import { Maximize2, Edit, Trash2, Upload, HardDrive, Link, ExternalLink, LibraryBig, Info, Lock, LockOpen } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -9,6 +9,7 @@ import { registerLocalFileAtom, resolveLocalFileUrl, localFileId, localFileVersi
 import { sourcesEditModeAtom, viewportCenterAtom, customBasemapSourcesAtom, type CustomBasemapSource, type CustomTerrainSource } from "@/lib/settings-atoms"
 import { sourceGsd, gsdLabel } from "@/lib/gsd"
 import { Tip } from "@/components/ui/tooltip"
+import { ZOOM_TO_EXTENT_TIP } from "./controls-components"
 
 const providerName = (p?: string) => (p === "qms" ? "NextGIS QMS" : p === "eli" ? "OSM Editor Layer Index" : p === "allmaps" ? "Allmaps" : p || null)
 
@@ -237,12 +238,12 @@ export const CustomSourceDetails: React.FC<{
             only fits when smart-zoom decides the camera should actually move. */}
         <TooltipTrigger
           render={
-            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 cursor-pointer" onClick={() => handleFitToBounds(source, true)}>
-              <MapPin className="h-4 w-4" />
+            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 cursor-pointer" aria-label={`Zoom to ${source.name}`} onClick={() => handleFitToBounds(source, true)}>
+              <Maximize2 className="h-4 w-4" />
             </Button>
           }
         />
-        <TooltipContent><p>Fit to bounds</p></TooltipContent>
+        <TooltipContent><p>{ZOOM_TO_EXTENT_TIP}</p></TooltipContent>
       </Tooltip>
     )}
     {editMode ? (<>
