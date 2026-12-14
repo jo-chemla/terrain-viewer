@@ -154,7 +154,7 @@ What it computes, beyond the app's sliders:
 
 - The sun's azimuth and elevation from latitude, **longitude** and UTC time, with the equation of time (Spencer's approximation), so times are UTC rather than local solar time.
 - Sunrise and sunset in UTC for every day of the year, with the −0.833° refraction and solar-disk correction.
-- The analemma at a chosen UTC time (an "Isoline time" slider, noon by default), as azimuth/elevation and on a compass sun-path diagram.
+- The analemma at a chosen time (an "Isoline time" slider, noon by default), as azimuth/elevation and on a compass sun-path diagram. A **UTC / Local** toggle beside the slider sets its time base, and the label beside the value says which one is in use: UTC draws every location at the same instant, Local draws each location at that hour of its own local mean solar time (UTC + longitude/15, no time zones or daylight saving), which centres every figure-eight on its own meridian at noon. The choice is remembered in the browser.
 - The full-year envelope of sky positions the sun can reach at each latitude.
 - A shadow-length solver: an object's height, its shadow's length and the bearing it points to (typed or clicked on a dial) give the sun's direction, back-solved into a day of year and a UTC time, the nearer of the two candidate days to a reference day.
 

@@ -56,7 +56,10 @@
     border-radius: 14px; padding: 22px 22px 18px; margin-top: 20px;
   }
   .card p.desc { color: var(--muted); font-size: 13px; margin: 0 0 14px; line-height: 1.55; }
-  label.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+  .tb-toggle { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; flex: none; }
+  .tb-toggle button { border: none; border-radius: 0; padding: 5px 10px; font-weight: 400; color: var(--muted); background: transparent; }
+  .tb-toggle button[aria-pressed="true"] { color: var(--bg); background: var(--accent); font-weight: 600; }
+  label.row, div.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
   input[type="text"], input[type="number"] {
     background: #0a0e1a; border: 1px solid var(--border-strong); border-radius: 6px;
     padding: 6px 10px; color: var(--text); font-size: 13px; font-family: monospace;
@@ -152,7 +155,7 @@
     The charts give the sun's <b>azimuth</b> (compass bearing, from north, clockwise) and <b>altitude</b>, also called
     elevation or sun height (the solar zenith angle is 90° minus it), at a chosen clock time on every day of
     the year as an analemma and a sun-path diagram, sunrise and sunset through the year, and every sun position
-    a latitude can see. Times are solar or UTC; the formulas are in <a href="#formulas">The maths</a>, at the bottom of the page.
+    a latitude can see. Times are solar or UTC (the analemma's isoline time can be either); the formulas are in <a href="#formulas">The maths</a>, at the bottom of the page.
   </p>
 
   <!-- Locations -->
@@ -179,11 +182,15 @@
 
   <!-- Isoline control -->
   <div class="card" style="padding:16px 22px">
-    <label class="row">
-      <span>Isoline time: <strong id="isoline-label" style="font-family:monospace; color:var(--accent)">12:00</strong> UTC <span style="color:var(--muted)">(drives the two analemma charts below)</span></span>
-      <input type="range" id="isoline-slider" min="0" max="24" step="0.25" value="12" style="flex:1; margin: 0 14px">
+    <div class="row" style="flex-wrap:wrap">
+      <label for="isoline-slider">Isoline time: <strong id="isoline-label" style="font-family:monospace; color:var(--accent)">12:00</strong> <span id="isoline-base">UTC</span> <span style="color:var(--muted)">(drives the two analemma charts below)</span></label>
+      <span class="tb-toggle" role="group" aria-label="Time base of the isoline time">
+        <button type="button" data-base="utc" aria-pressed="true" title="The same instant everywhere: every location is drawn at this UTC time">UTC</button>
+        <button type="button" data-base="local" aria-pressed="false" title="Each location at this time of its own local mean solar time (UTC + longitude / 15)">Local</button>
+      </span>
+      <input type="range" id="isoline-slider" min="0" max="24" step="0.25" value="12" style="flex:1; min-width:160px; margin: 0 14px">
       <button class="ghost" id="isoline-reset">reset to noon</button>
-    </label>
+    </div>
   </div>
 
   <div style="display:flex; gap:20px; flex-wrap:wrap; margin-top:20px">
@@ -414,6 +421,15 @@ let locations = [
   { key: "sydney", name: "Sydney", lat: -33.8688, lon: 151.2093, color: COLORS[2], visible: true },
 ];
 let isolineHour = 12;
+// Time base of the isoline time: "utc" (one instant for every location) or
+// "local" (each location at that hour of its own local mean solar time,
+// UTC + lon/15, the solar time the rest of this page speaks of). Remembered
+// in this browser only.
+const ISOLINE_BASE_KEY = "sun-estimator:isoline-base";
+let isolineBase = "utc";
+try { if (localStorage.getItem(ISOLINE_BASE_KEY) === "local") isolineBase = "local"; } catch {}
+// The UTC hour at which to sample a location for the isoline time.
+function isolineUTC(loc) { return isolineBase === "local" ? isolineHour - loc.lon / 15 : isolineHour; }
 let shadowBearing = 315;
 
 function nextColor() {
@@ -469,7 +485,7 @@ function renderAnalemmaChart() {
   const series = locations.filter(l => l.visible).map(loc => {
     const pts = [];
     for (let N = 1; N <= 365; N++) {
-      const { az, el } = sunPosition(loc.lat, loc.lon, N, isolineHour);
+      const { az, el } = sunPosition(loc.lat, loc.lon, N, isolineUTC(loc));
       pts.push({ az, el });
     }
     // unwrap azimuth across the 0/360 seam
@@ -557,7 +573,7 @@ function renderPolarChart() {
   let s = polarChrome(size, center, R);
   locations.filter(l => l.visible).forEach(loc => {
     const pts = [];
-    for (let N = 1; N <= 365; N++) pts.push(sunPosition(loc.lat, loc.lon, N, isolineHour));
+    for (let N = 1; N <= 365; N++) pts.push(sunPosition(loc.lat, loc.lon, N, isolineUTC(loc)));
     const d = pts.map((p,i) => {
       const {x,y} = azElToXY(p.az, p.el);
       return `${i===0?"M":"L"} ${(center+R*x).toFixed(2)} ${(center+R*y).toFixed(2)}`;
@@ -649,19 +665,32 @@ document.getElementById("add-loc-btn").addEventListener("click", () => {
 // Isoline slider
 // ============================================================
 const isolineSlider = document.getElementById("isoline-slider");
-isolineSlider.addEventListener("input", () => {
-  isolineHour = parseFloat(isolineSlider.value);
+function renderIsolineLabel() {
   const h = Math.floor(isolineHour), m = Math.round((isolineHour % 1) * 60);
   document.getElementById("isoline-label").textContent = `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
+  document.getElementById("isoline-base").textContent = isolineBase === "local" ? "local solar time" : "UTC";
+  document.querySelectorAll(".tb-toggle button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.base === isolineBase)));
+}
+isolineSlider.addEventListener("input", () => {
+  isolineHour = parseFloat(isolineSlider.value);
+  renderIsolineLabel();
   renderAnalemmaChart();
   renderPolarChart();
 });
 document.getElementById("isoline-reset").addEventListener("click", () => {
   isolineHour = 12; isolineSlider.value = 12;
-  document.getElementById("isoline-label").textContent = "12:00";
+  renderIsolineLabel();
   renderAnalemmaChart();
   renderPolarChart();
 });
+document.querySelectorAll(".tb-toggle button").forEach(b => b.addEventListener("click", () => {
+  isolineBase = b.dataset.base;
+  try { localStorage.setItem(ISOLINE_BASE_KEY, isolineBase); } catch {}
+  renderIsolineLabel();
+  renderAnalemmaChart();
+  renderPolarChart();
+}));
+renderIsolineLabel();
 
 // ============================================================
 // Shadow solver
