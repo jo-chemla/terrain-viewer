@@ -193,8 +193,29 @@ export const coverageVisibleAtom = atomWithStorage("coverageVisible", true)
 // Controls and the timeline's Catalogs picker): every coverage footprint and
 // every catalog item's footprint drawn on the map. Off: not drawn and not
 // clickable on the map, the lists, counts and timeline ticks kept. Under the
-// master switch (coverageVisibleAtom).
-export const coverageFootprintsDrawnAtom = atomWithStorage("coverageFootprints", true)
+// master switch (coverageVisibleAtom). The remembered choice is
+// coverageFootprintsStoredAtom; a link's `footprints=true|false` overrides it
+// for the session (coverageFootprintsUrlAtom, seeded from the address bar and
+// kept in step with the URL field by TerrainViewer.tsx) until the switch is
+// flipped, which stores the new value and drops the override (and the field).
+const coverageFootprintsStoredAtom = atomWithStorage("coverageFootprints", true)
+const initialFootprintsOverride = (() => {
+  try {
+    const v = new URLSearchParams(window.location.search).get("footprints")
+    return v === "true" ? true : v === "false" ? false : null
+  } catch {
+    return null
+  }
+})()
+export const coverageFootprintsUrlAtom = atom<boolean | null>(initialFootprintsOverride)
+export const coverageFootprintsDrawnAtom = atom(
+  (get) => get(coverageFootprintsUrlAtom) ?? get(coverageFootprintsStoredAtom),
+  (get, set, value: boolean | ((prev: boolean) => boolean)) => {
+    const prev = get(coverageFootprintsUrlAtom) ?? get(coverageFootprintsStoredAtom)
+    set(coverageFootprintsStoredAtom, typeof value === "function" ? value(prev) : value)
+    set(coverageFootprintsUrlAtom, null)
+  },
+)
 // Coverage footprints as outlines only, twice as bold, no fill.
 export const coverageOutlineOnlyAtom = atomWithStorage("coverageOutlineOnly", false)
 /** Width of the coverage footprints' outlines, px (filled and hollow alike;

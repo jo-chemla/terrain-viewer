@@ -1462,6 +1462,15 @@
             "explode": false
           },
           {
+            "name": "footprints",
+            "in": "query",
+            "required": false,
+            "description": "State. Footprints on the map (coverage overlays and catalog items) for this visit, over the visitor's remembered switch: false opens a catalog link on the imagery alone.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "drawingUrl",
             "in": "query",
             "required": false,
