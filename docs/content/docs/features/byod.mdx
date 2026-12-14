@@ -81,6 +81,19 @@ https://storage.googleapis.com/storage/v1/b/<bucket>/o/<url-encoded object path>
 
 The object path is URL-encoded as one segment, slashes included: `gem-15/p40_p0/w0s40/dtm/zall/mosaic.tif` becomes `gem-15%2Fp40_p0%2Fw0s40%2Fdtm%2Fzall%2Fmosaic.tif`. Paste that URL as a **COG** source and the browser reads it directly; a VRT can name its sources that way too, and titiler's GDAL opens them as well. The library's [Google Open Buildings 2.5D](https://sites.research.google/gr/open-buildings/temporal/) years and the [GEM-15](https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1) DTM and DSM use it, as `openbuildings://2023` and `gem15://dtm`, VRT-type sources whose cells the reader assembles per tile: see [Cell-routed sources](/dev/cell-routed-sources). Found through [Bert Temme's GEM-15 viewer](https://bertt.github.io/gem15/).
 
+## Capture dates of your imagery
+
+A raster basemap or overlay of yours can carry the date its imagery was captured, the **Capture date** field of its dialog (under **Use as**, clearable). Dated, it gets its own tick on the [historical timeline](/features/historical-imagery#your-own-dated-sources), and its pill reads "name · date".
+
+For a COG, added by its address or as a local file, the dialog reads the date from the file itself as it opens it (the header only, never the pixels), in this order:
+
+1. the GDAL metadata (TIFF tag 42112), the items GDAL and the imagery providers write: `ACQUISITIONDATETIME` (Pléiades, SPOT, GDAL's IMAGERY domain), `ACQUISITION_DATE`, `DATE_ACQUIRED` (Landsat), `SENSING_TIME`, `CAPTURE_DATE`, `DATETIME`, then `TIFFTAG_DATETIME`;
+2. the image description (tag 270) when it is JSON with a STAC `datetime`;
+3. a STAC item beside the file (`scene.json` next to `scene.tif`), its `datetime`, else `start_datetime`;
+4. the TIFF `DateTime` tag (306), which by the TIFF specification is when the file was written: the capture for a camera or drone export, a processing date for a reprojected file, hence last.
+
+The line under the field says where the date was read, or that none was found. A date you type or clear is yours: the file is not read again over it. A COG added from the [catalog search](/features/catalog-search) takes its STAC item's date. Sources added before 2026-12-14 have none until you set one.
+
 ## Editing the lists
 
 **Credits on the map.** A source you added, a Library entry, an overlay and the terrain source each put their credit in the map's own attribution (the ⓘ corner, compact as before): its short credit when it has one (`shortAttribution`, publisher and licence code: "MARI-GISLAB (Tulane), CC BY-NC-SA", linked to the licence), else its `attribution`, else its name, linked to its page (`infoUrl`). Only what is drawn counts: a hidden overlay, an overlay at opacity 0 or a basemap switched off drops out, and a line shared by several sources shows once, so the renders of one publisher read as one credit. The box stays folded until you click the ⓘ, whatever the sources do; opened, it wraps within 32 rem and scrolls when long. The full credit of every view stays in **Sources → Source Info**.

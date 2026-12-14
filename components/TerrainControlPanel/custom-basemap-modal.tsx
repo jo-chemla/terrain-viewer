@@ -19,6 +19,8 @@ import { type CustomBasemapSource, customTerrainSourcesAtom, customBasemapLastTy
 import { registerLocalFileAtom, makeLocalFileUrl, localFileId, getLocalFileName, validateLocalCogFile, resolveLocalFileUrl } from "@/lib/local-file-store"
 import { copyToClipboard } from "@/lib/controls-utils"
 import { useCogMetadata, useCogResolution, zoomRangeFromMetadata, formatGsd } from "@/lib/cog-metadata"
+import { readCogCaptureDate } from "@/lib/cog-capture-date"
+import { DateField } from "@/components/ui/date-field"
 import { NextGisQmsSearchPanel } from "./nextgis-qms-search-modal"
 // Lazy: the Editor Layer Index ships an ~800 KB always-loaded locator, which
 // should only ever be fetched once someone picks this option.
@@ -87,6 +89,12 @@ export const CustomBasemapModal: React.FC<{
     setTimeout(() => setTemplateCopied(false), 1000)
   }, [])
   const [description, setDescription] = useState("")
+  // The capture date ("YYYY-MM-DD", "" for none): read from the COG's header
+  // or its STAC item (lib/cog-capture-date.ts) until the user sets or clears
+  // it; a dated source gets its own tick on the historical timeline.
+  const [captureDate, setCaptureDate] = useState("")
+  const [captureDateNote, setCaptureDateNote] = useState<string | null>(null)
+  const captureDateTouchedRef = useRef(false)
   const [role, setRole] = useState<CustomBasemapSource["role"]>("basemap")
   // The catalogue tabs (WMS layers, QuickMapServices, Editor Layer Index) add
   // a source in one click, with no form: the same Basemap / Overlay choice sits
@@ -177,6 +185,10 @@ export const CustomBasemapModal: React.FC<{
       setUrl(editingSource.url)
       setType(editingSource.type as BasemapFormType)
       setDescription(editingSource.description || "")
+      setCaptureDate(editingSource.captureDate ?? "")
+      setCaptureDateNote(null)
+      // A stored date (read before, or the user's) is never replaced by a read.
+      captureDateTouchedRef.current = !!editingSource.captureDate
       setRole(editingSource.role ?? "basemap")
       setStack(editingSource.stack ?? "under")
       setCogViaTitiler(!!editingSource.cogViaTitiler)
@@ -207,6 +219,9 @@ export const CustomBasemapModal: React.FC<{
       setTypeState((!initialUrl && OPENING_TYPES.includes(lastType) ? lastType : "auto") as BasemapFormType)
       setDetected(null)
       setDescription("")
+      setCaptureDate("")
+      setCaptureDateNote(null)
+      captureDateTouchedRef.current = false
       setRole("basemap")
       setStack("under")
       setCogViaTitiler(false)
@@ -301,10 +316,12 @@ export const CustomBasemapModal: React.FC<{
       // No field of its own in this form: a library entry's flag is kept.
       categorical: type === "cog" && editingSource?.categorical ? true : undefined,
       ...(resolutionM ? { resolutionM } : {}),
+      // Cleared: undefined, so an edit drops a stored date.
+      captureDate: captureDate || undefined,
       ...(alphaTouched && supportsTileTransform({ type, url }) ? { alphaMode } : {}),
     })
     onOpenChange(false)
-  }, [alphaMode, alphaTouched, allmapsTiles, name, url, type, description, role, opacity, stack, minzoom, maxzoom, linkedTerrainId, boundsWest, boundsSouth, boundsEast, boundsNorth, cogViaTitiler, editingSource, onSave, onOpenChange])
+  }, [alphaMode, alphaTouched, allmapsTiles, name, url, type, description, role, opacity, stack, minzoom, maxzoom, linkedTerrainId, boundsWest, boundsSouth, boundsEast, boundsNorth, cogViaTitiler, captureDate, editingSource, onSave, onOpenChange])
 
   // Unlike terrain, no basemap source type gets an auto-detected zoom range applied
   // at render time (RasterBasemapSource just reads customBasemap.maxzoom with a 0/22
@@ -315,6 +332,23 @@ export const CustomBasemapModal: React.FC<{
   const { data: cogMetadata, status: cogMetadataStatus } = useCogMetadata(cogUrlForMetadata)
   const inferredCogZoomRange = useMemo(() => zoomRangeFromMetadata(cogMetadata), [cogMetadata])
   const { data: cogResolution } = useCogResolution(cogUrlForMetadata)
+  // The capture date from the file, while the field is the reader's to fill.
+  useEffect(() => {
+    if (!isOpen || !cogUrlForMetadata || captureDateTouchedRef.current) return
+    const ctrl = new AbortController()
+    setCaptureDateNote("Reading the file's header…")
+    readCogCaptureDate(cogUrlForMetadata, ctrl.signal).then((found) => {
+      if (ctrl.signal.aborted || captureDateTouchedRef.current) return
+      setCaptureDate(found?.date ?? "")
+      setCaptureDateNote(found ? `Read from ${found.from}.` : "None found in the file's header or a STAC item beside it.")
+    })
+    return () => ctrl.abort()
+  }, [isOpen, cogUrlForMetadata])
+  const setCaptureDateByHand = useCallback((iso: string) => {
+    captureDateTouchedRef.current = true
+    setCaptureDate(iso)
+    setCaptureDateNote(null)
+  }, [])
 
   const url_placeholder = type === "cog" ?
     "https://example.com/basemap.cog.tiff" :
@@ -599,6 +633,18 @@ export const CustomBasemapModal: React.FC<{
                 />
                 <p className="text-xs text-muted-foreground">
                   Overlays stack on top of the active basemap instead of replacing it — only available in Split/Radio basemap mode.
+                </p>
+              </div>
+              <div className="space-y-2 min-w-0">
+                <Label>Capture date (optional)</Label>
+                <div className="flex items-center gap-2 min-w-0">
+                  <DateField value={captureDate} onChange={setCaptureDateByHand} startMonth={new Date(1850, 0)} className="flex-1 min-w-0" aria-label="Capture date" />
+                  {captureDate && (
+                    <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 cursor-pointer" onClick={() => setCaptureDateByHand("")}>Clear</Button>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground break-words">
+                  {captureDateNote ? `${captureDateNote} ` : ""}A dated source gets its own tick on the historical timeline.
                 </p>
               </div>
               {/* Named "Style" (rather than folded into the fields above) so it

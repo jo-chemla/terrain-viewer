@@ -210,6 +210,11 @@ export interface RasterSourceEntry extends SourceEntryBase {
   /** Registered by a timeline catalog pick, not by the user: listed on the
    *  map and the timeline, not among the user's own sources until kept. */
   transient?: boolean
+  /** When the imagery was captured, "YYYY-MM-DD": read from the file's
+   *  header or its STAC item when the source is added (lib/capture-date.ts),
+   *  or set by hand in its dialog. A dated source of the user's gets its
+   *  own tick on the historical timeline. */
+  captureDate?: string
   /** Set by the user: never removed by an automatic step. */
   locked?: boolean
   /** The catalog picker that produced the entry. */

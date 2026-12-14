@@ -34,8 +34,8 @@ import { footprintLeafItems } from "@/lib/catalog-progress"
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
-import { TimelineOverlapFilters } from "./timeline-overlap-filters"
-import { coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom } from "@/lib/settings-atoms"
+import { CatalogFilterControls, SwitchCell, SwitchGrid } from "./catalog-filter-controls"
+import { coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom } from "@/lib/settings-atoms"
 import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -380,10 +380,6 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const [lineWidth, setLineWidth] = useAtom(coverageLineWidthAtom)
   const [hideEsriIn3dtiled, setHideEsriIn3dtiled] = useAtom(coverageHideEsriIn3dtiledAtom)
   const [footprints, setFootprints] = useAtom(coverageFootprintsDrawnAtom)
-  const [itemOutlines, setItemOutlines] = useAtom(timelineItemOutlinesOnAtom)
-  const [follow, setFollow] = useAtom(timelineFollowViewportAtom)
-  const [windowFilter, setWindowFilter] = useAtom(timelineWindowFilterAtom)
-  const [showUndated, setShowUndated] = useAtom(timelineShowUndatedAtom)
   const [folds, setFolds] = useAtom(coverageFoldsAtom)
   const [picksKeep, setPicksKeep] = useAtom(tickPicksKeepAtom)
   const [activeExtents, setActiveExtents] = useAtom(activeExtentsAtom)
@@ -677,46 +673,15 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
       ))}
       {isOpenKey("sec:controls", true) && <>
       {/* The switches that apply to every footprint and every catalog, above the tree. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-        <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={follow} onCheckedChange={setFollow} className="cursor-pointer scale-75 origin-left" />Follow the view</label>} />
-          <TooltipContent><p>Off: the catalogs are not asked again as the map moves, so the historical items stay as they are; on again asks them for the current view</p></TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={windowFilter} onCheckedChange={setWindowFilter} className="cursor-pointer scale-75 origin-left" />Within the timeline window</label>} />
-          <TooltipContent><p>Only items dated within the timeline's current window (STAC searches pass it to the server); the catalogs are asked again when this changes</p></TooltipContent>
-        </Tooltip>
-        {windowFilter && (
-          <Tooltip>
-            <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={showUndated} onCheckedChange={setShowUndated} className="cursor-pointer scale-75 origin-left" />Unknown dates too</label>} />
-            <TooltipContent><p>With the window filter on, also the items with no known date (a map with no year): their footprints and list rows. Off: only items dated within the window</p></TooltipContent>
-          </Tooltip>
-        )}
-        <TimelineOverlapFilters className="w-full" />
-        <Tooltip>
-          <TooltipTrigger render={<label className={`flex items-center gap-1.5 cursor-pointer ${dimWhenHidden}`}><Switch checked={outlineOnly} onCheckedChange={setOutlineOnly} className="cursor-pointer scale-75 origin-left" />Outlines only</label>} />
-          <TooltipContent><p>No fill, borders twice as bold</p></TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={picksKeep} onCheckedChange={setPicksKeep} className="cursor-pointer scale-75 origin-left" />Picks join my sources</label>} />
-          <TooltipContent><p>On: a timeline pick is added to your basemaps as well as set on the view. Off: it only becomes the view's basemap, listed nowhere else</p></TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={footprints} onCheckedChange={switchLayerOn(setFootprints)} className="cursor-pointer scale-75 origin-left" />Footprints on the map</label>} />
-          <TooltipContent><p>Every footprint drawn on the map: the coverage sources' and each item the historical catalogs found, in its catalog's colour. Off: nothing drawn or clickable on the map, the lists, counts and timeline ticks kept</p></TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={itemOutlines} onCheckedChange={setItemOutlines} className="cursor-pointer scale-75 origin-left" />Outline the timeline's items</label>} />
-          <TooltipContent><p>The catalog items in the timeline's window outlined on the map, in their catalog's colour; the one under the pointer on the timeline is drawn bolder. Independent of the coverage switch</p></TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={activeExtents} onCheckedChange={switchLayerOn(setActiveExtents)} className="cursor-pointer scale-75 origin-left" />Active sources' extents</label>} />
-          <TooltipContent><p>The declared extents of the sources on the views (terrain, basemap, overlays), dashed; a source row shows z≥N while the view is below the zoom it serves</p></TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<label className={`flex items-center gap-1.5 cursor-pointer ${dimWhenHidden}`}><Switch checked={hideEsriIn3dtiled} onCheckedChange={setHideEsriIn3dtiled} className="cursor-pointer scale-75 origin-left" />Esri meshes not in 3DTiled</label>} />
-          <TooltipContent><p>Leave out the Esri Integrated Mesh footprints whose service the 3DTiled aggregates already hold (about 1 220 of 1 730), so the two overlays together draw each mesh once</p></TooltipContent>
-        </Tooltip>
+      <div className="space-y-1.5 min-w-0">
+        <CatalogFilterControls onFootprintsChange={switchLayerOn(setFootprints)} />
+        {/* Sources Coverage's own switches, on the same two columns. */}
+        <SwitchGrid className="border-t pt-1.5">
+          <SwitchCell className={dimWhenHidden} checked={outlineOnly} onChange={setOutlineOnly} label="Outlines only" tip="No fill, borders twice as bold" />
+          <SwitchCell checked={picksKeep} onChange={setPicksKeep} label="Picks join my sources" tip="On: a timeline pick is added to your basemaps as well as set on the view. Off: it only becomes the view's basemap, listed nowhere else" />
+          <SwitchCell checked={activeExtents} onChange={switchLayerOn(setActiveExtents)} label="Active sources' extents" tip="The declared extents of the sources on the views (terrain, basemap, overlays), dashed; a source row shows z≥N while the view is below the zoom it serves" />
+          <SwitchCell className={dimWhenHidden} checked={hideEsriIn3dtiled} onChange={setHideEsriIn3dtiled} label="Esri meshes not in 3DTiled" tip="Leave out the Esri Integrated Mesh footprints whose service the 3DTiled aggregates already hold (about 1 220 of 1 730), so the two overlays together draw each mesh once" />
+        </SwitchGrid>
       </div>
       <Tip content="Width of every footprint's outline, filled or hollow (doubled under Outlines only). Wide outlines let small footprints show from far away.">
         <div className={`min-w-0 ${dimWhenHidden}`}>

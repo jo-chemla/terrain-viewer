@@ -73,6 +73,8 @@ const MIN_YEAR_LABEL_GAP_PX = 32
 // pill's own hover tooltip — a few of these (Google Earth, EOX, HLS) got
 // shortened to keep the pill row from wrapping, so the full descriptive
 // name needs to live somewhere still discoverable.
+/** The timeline source of the user's own dated sources (their ticks' `ref` is the source's id). */
+const OWN_SOURCE = "own"
 type SourceConfig = { label: string; fullLabel: string; shortLabel: string; color: string; resClass: "vhr" | "medium" }
 const BUILTIN_SOURCE_CONFIG: Record<string, SourceConfig> = {
   // shortLabel is just the provider name, no product qualifier — used by
@@ -84,6 +86,10 @@ const BUILTIN_SOURCE_CONFIG: Record<string, SourceConfig> = {
   planet: { label: "Planet Monthly", fullLabel: "Planet Global Monthly Basemap", shortLabel: "Planet", color: "#fdba74", resClass: "medium" }, // pastel orange
   "eox-s2": { label: "EOX Sentinel 2", fullLabel: "EOX Sentinel-2 Cloudless (Yearly)", shortLabel: "EOX", color: "#fca5a5", resClass: "medium" }, // pastel red
   hls: { label: "NASA HLS", fullLabel: "NASA Harmonized Landsat Sentinel-2", shortLabel: "NASA", color: "#f9a8d4", resClass: "medium" }, // pastel pink
+  // The user's own sources with a capture date (RasterSourceEntry.captureDate,
+  // read from a COG's header or set in its dialog): one tick each, always
+  // shown (no pill in the Sources select), slate grey.
+  [OWN_SOURCE]: { label: "My sources", fullLabel: "Your own sources with a capture date", shortLabel: "Mine", color: "#cbd5e1", resClass: "vhr" },
   // Dated layers of the OSM Editor Layer Index covering the view (orthophotos
   // and historical maps): off by default, since it loads the index.
   // Catalog sources (lib/timeline-catalogs.ts): picked from the Catalogs
@@ -106,7 +112,7 @@ export const SOURCE_CONFIG: Record<string, SourceConfig> = new Proxy(BUILTIN_SOU
     return cfg
   },
 })
-const SOURCE_IDS = Object.keys(BUILTIN_SOURCE_CONFIG)
+const SOURCE_IDS = Object.keys(BUILTIN_SOURCE_CONFIG).filter((id) => id !== OWN_SOURCE)
 /** The resolution class the VHR / Medium res pills filter on: a STAC tick
  *  is judged by its item's gsd (1 m/px and finer is VHR: a 50 cm SkySat
  *  scene, a drone upload; a 3 m PlanetScope scene is medium), everything
@@ -422,8 +428,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // Handle letters show whenever views are independent (dual mode) — even
   // with a single showing handle: with A on plain Google and B on Google
   // Historical, the lone handle MUST say "B" or there's no telling which
-  // pane it scrubs. Split off = one anonymous view: no letter, and the
-  // handle renders pure black instead of a per-view hue (handleBackground).
+  // pane it scrubs. Split off = one anonymous view: no letter; its colour
+  // follows the same rule as in a split (handleBackground).
   const showHandleLetters = activeViews.length > 1
 
   // Every catalog's ticks as loaded (declared here: the source lookup below
@@ -440,12 +446,22 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // before anything below matches ids to ticks.
   const userBasemaps = useAtomValue(customBasemapSourcesAtom)
   useMemo(() => noteSourceUrls(userBasemaps), [userBasemaps])
+  // The user's own sources with a capture date: a tick each (OWN_SOURCE),
+  // whatever the place (the overlap filters judge them by their extent). A
+  // source that is a catalog item's file is that item's tick instead.
+  const ownTicks = useMemo<TimelineTick[]>(() => userBasemaps.flatMap((b, i) => {
+    const dateMs = b.captureDate ? Date.parse(`${b.captureDate}T00:00:00Z`) : NaN
+    if (!Number.isFinite(dateMs) || b.transient || itemRefOf(b.id) !== b.id) return []
+    return [{ source: OWN_SOURCE, key: dateMs + i, dateMs, label: b.name, ref: b.id, meta: { date: b.captureDate, bounds: b.bounds as [number, number, number, number] | undefined, url: b.infoUrl, dateSource: "capture date of your source" } }]
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [userBasemaps, catalogTicks])
+  const ownTickIds = useMemo(() => new Set(ownTicks.map((t) => t.ref!)), [ownTicks])
   const activeBasemapSourceFor = useCallback((side: ViewId) => itemRefOf(resolveActiveHistoricalSource(
     stateField<string>(state, viewFieldName(side, "basemapSource", state.basemapPerView)) ?? "",
     stateField<string>(state, viewFieldName(side, "historicalActiveSource", state.basemapPerView)) ?? "",
   // eslint-disable-next-line react-hooks/exhaustive-deps
   )), [state, catalogTicks, userBasemaps])
-  const isHistoricalFor = useCallback((side: ViewId) => { const a = activeBasemapSourceFor(side); return TIMELINE_SOURCE_IDS.has(a) || isEliBasemapId(a) || isCatalogBasemapId(a) }, [activeBasemapSourceFor])
+  const isHistoricalFor = useCallback((side: ViewId) => { const a = activeBasemapSourceFor(side); return TIMELINE_SOURCE_IDS.has(a) || isEliBasemapId(a) || isCatalogBasemapId(a) || ownTickIds.has(a) }, [activeBasemapSourceFor, ownTickIds])
   // A view only ever gets a handle/pill once it's ACTUALLY on a historical
   // source — a dual-mode view sitting on a plain basemap (e.g. B on Google
   // Hybrid while A is historical) has no real date to show, so it's dropped
@@ -472,8 +488,9 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     const active = activeBasemapSourceFor(side)
     if (isEliBasemapId(active)) return "eli"
     if (isCatalogBasemapId(active)) return catalogOfBasemapId(active)
+    if (ownTickIds.has(active)) return OWN_SOURCE
     return TIMELINE_SOURCE_IDS.has(active) ? active : stateField<string>(state, viewFieldName(side, "historicalActiveSource", state.basemapPerView)) ?? ""
-  }, [activeBasemapSourceFor, state])
+  }, [activeBasemapSourceFor, ownTickIds, state])
   // Sync only ever governs which SOURCE/RESOLUTION PILLS are toggled on
   // (shared vs. per-side, see pillsField below) — it has never applied to
   // the actual scrubber selection (which tick/date is active). Every active
@@ -856,8 +873,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   }, [activeViews.join(","), activeBasemapSourceFor, customBasemaps.length, catalogTicks])
   const catalogTickList = useMemo(() => catalogsToLoad.flatMap((id) => catalogTicks[id] ?? []), [catalogsToLoad, catalogTicks])
   const allTicks = useMemo(
-    () => [...waybackTicks, ...hlsTicks, ...geTicks, ...planetTicks, ...bingTicks, ...eoxS2Ticks, ...catalogTickList].sort((a, b) => a.dateMs - b.dateMs),
-    [waybackTicks, hlsTicks, geTicks, planetTicks, bingTicks, eoxS2Ticks, catalogTickList],
+    () => [...waybackTicks, ...hlsTicks, ...geTicks, ...planetTicks, ...bingTicks, ...eoxS2Ticks, ...catalogTickList, ...ownTicks].sort((a, b) => a.dateMs - b.dateMs),
+    [waybackTicks, hlsTicks, geTicks, planetTicks, bingTicks, eoxS2Ticks, catalogTickList, ownTicks],
   )
   // NEAREST match, not exact equality — a stored date (state.dateA-F) and a
   // wayback tick's own real.dateMs both ultimately come from Esri's
@@ -983,6 +1000,11 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       const own = allTicks.find((t) => t.ref === ref) ?? tickByRef.current.get(ref) ?? catalogTick(ref)
       if (own) return own
     }
+    if (source === OWN_SOURCE) {
+      const ref = activeBasemapSourceFor(side)
+      const own = allTicks.find((t) => t.source === OWN_SOURCE && t.ref === ref)
+      if (own) return own
+    }
     // A Google Earth view keeps a sharp capture's date at zooms whose node
     // lists only the yearly mosaics (the snap above); its tiles then show
     // the newest mosaic on or before that date, so the handle sits on that
@@ -1028,7 +1050,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       const bounds = catalogBasemap(t.ref)?.bounds ?? t.meta?.bounds
       return passesOverlap(bounds ? bboxOverlapStats(bounds, overlapView.bbox, overlapView.centre) : undefined, minCover, minInView)
     }
-    const filtered = allTicks.filter((t) => (t.source in TIMELINE_CATALOG_BY_ID ? selectedCatalogs.includes(t.source) : timelineSourcesForPills.includes(t.source)) && resolutionClasses.includes(tickResClass(t) as "vhr" | "medium") && overlapOk(t))
+    const filtered = allTicks.filter((t) => (t.source === OWN_SOURCE || (t.source in TIMELINE_CATALOG_BY_ID ? selectedCatalogs.includes(t.source) : timelineSourcesForPills.includes(t.source))) && resolutionClasses.includes(tickResClass(t) as "vhr" | "medium") && overlapOk(t))
     const activeTicks = activeViews.filter(showFor).map(resolveDisplayTick).filter((t): t is TimelineTick => !!t)
     const seen = new Set(filtered.map((t) => `${t.source}-${t.key}`))
     const extra = activeTicks.filter((t) => !t.placeholder && !seen.has(`${t.source}-${t.key}`))
@@ -1053,7 +1075,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     // Imagery, and moving the handle only changes which source is shown.
     const active = tick.source === "bing" ? "bing"
       : tick.source === "eli" && tick.ref ? `${ELI_BASEMAP_PREFIX}${tick.ref}`
-      : tick.source in TIMELINE_CATALOG_BY_ID && tick.ref ? tick.ref
+      : (tick.source in TIMELINE_CATALOG_BY_ID || tick.source === OWN_SOURCE) && tick.ref ? tick.ref
       : tick.source
     return {
       [dateField]: tick.dateMs,
@@ -1495,7 +1517,14 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       pendingWaybackPicks.current.set(which, { releaseNum: tick.releaseNum, releaseDate: tick.dateMs })
     }
     const asOverlay = picksKeep && !browse && !!tick.ref && !!catalogBasemap(tick.ref)
-    if (!asOverlay) setTickForSide(which, tick)
+    // An own source added as an overlay goes on the view's overlays (on
+    // top), as it does from its row; an own basemap becomes the view's basemap.
+    const ownOverlay = tick.source === OWN_SOURCE && !browse && !!tick.ref && userBasemaps.find((b) => b.id === tick.ref)?.role === "overlay"
+    if (ownOverlay && tick.ref) {
+      const field = which === "A" ? "overlayBasemapIds" : `overlayBasemapIds${which}`
+      const current: string[] = stateField(state, field) || []
+      setState(withRasterBasemapOn(state, { [field]: [...current.filter((id) => id !== tick.ref), tick.ref] }))
+    } else if (!asOverlay) setTickForSide(which, tick)
     maybeRecenterWindow(tick.dateMs)
     if (asOverlay && tick.ref) {
       const src = catalogBasemap(tick.ref)
@@ -1516,7 +1545,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     // No camera move: a pick, a handle drag or an arrow step framed small
     // catalog items until 2026-12-14, which only ever zoomed in as a pill
     // walked the items. The tick card's Fit button frames an item.
-  }, [resolveSide, setTickForSide, maybeRecenterWindow, picksKeep, setCustomBasemaps, state, setState, setActiveOverlay, setActiveSide])
+  }, [resolveSide, setTickForSide, maybeRecenterWindow, picksKeep, setCustomBasemaps, state, setState, setActiveOverlay, setActiveSide, userBasemaps])
 
   // Each historical view's ticks as a discrete keyframe track for the
   // Animation panel (lib/keyframe-steps.ts): a pose records the view's tick,
@@ -2014,9 +2043,10 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // CSS classes instead" — every caller applies those as a className
   // fallback rather than trying to render an undefined inline background.
   const handleBackground = (side: ViewId): string | undefined => {
-    // Split off → one anonymous handle: pure black, regardless of the
-    // colorize-borders setting (see showHandleLetters' comment).
-    if (!dualMode) return "#000000"
+    // The same rule in every layout, a single view included: the view's
+    // colour with view colours on, the theme's primary otherwise. (Until
+    // 2026-12-14 a single view's handle and pills were pure black, which
+    // read as a hole in the light theme and ignored custom themes.)
     if (!colorizeMapBorders) return undefined
     return colorFor(side)
   }
