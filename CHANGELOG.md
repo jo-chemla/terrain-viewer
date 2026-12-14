@@ -1,3 +1,27 @@
+# Changelog — Timeline Pills for Every Overlay, Open UNESCO Data
+
+<!-- released: 2026-12-14T18:00 -->
+
+#### TL;DR
+
+- **[Timeline pills](/docs/features/historical-imagery)**: every active overlay gets its pill, whatever added it; pills on one tick stack; overlays off-screen get an edge chip; the tick card shows how much of the view the item covers.
+- **[UNESCO World Heritage](/docs/features/vector-overlays)**: sites and components read from the open catalog files (whc001, CC BY-SA 4.0), with pictures and links in the cards.
+
+#### Details
+
+##### QGIS Plugins
+
+- **Terrain Viewer 0.12.27**: open UNESCO files, PLATEAU Tokyo buildings, map bounds as the union of sources.
+
+##### App, docs
+
+- Map bounds default to the union of terrain and raster sources and widen to the active vector overlays.
+- Eyes on Heritage opens Historic Cairo in 2018 and 2026 side by side.
+- Timeline: an "Unknown dates too" switch; outlines follow the Sources Coverage switch; moving a pill no longer moves the camera.
+- In Historical mode the tilt toast offers Terrain in 3D.
+- Large imports keep their progress toast visible (from 25,000 features).
+- Feature cards fall back to an identifier when a heritage record has no name.
+
 # Changelog — PLATEAU Tokyo Buildings
 
 <!-- released: 2026-12-13T21:00 -->
