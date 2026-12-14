@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The historical host: its root only. The docs live on terrain-viewer.iconem.com
-     (their canonical), so they are not repeated here. -->
+<!-- Written by scripts/build-seo.mjs. The historical host: its root and the docs
+     pages whose canonical is on this host. Every other docs page is canonical on
+     terrain-viewer.iconem.com and listed in that host's sitemap.xml. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://historical-satellite.iconem.com/</loc><lastmod>2026-10-10</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://historical-satellite.iconem.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://historical-satellite.iconem.com/docs/dev/google-timelapse/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://historical-satellite.iconem.com/docs/features/google-earth-timelapse/</loc><lastmod>2026-12-01</lastmod></url>
 </urlset>

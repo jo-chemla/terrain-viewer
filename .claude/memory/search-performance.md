@@ -19,7 +19,17 @@ https://historical-satellite.iconem.com/] [--days 90 --json out.json]`,
   terrain-viewer.iconem.com except those in `HISTORICAL_HOST_PAGES`
   (`docs/src/app/[...slug]/page.tsx`), which name the historical host on
   both copies. Add a page there only when Search Console shows the
-  historical host ranking for it.
+  historical host ranking for it. The list is
+  `docs/src/lib/historical-host-pages.json` since 2026-12-14: the page
+  metadata and `scripts/build-seo.mjs` read it, so those pages are in
+  `sitemap-historical.xml` and not in `sitemap.xml` (a sitemap lists only
+  canonical addresses). The historical property in Search Console had
+  `/sitemap.xml` submitted (terrain-viewer's URLs): submit
+  `sitemap-historical.xml` there instead.
+- Sitemap `lastmod` is the page's last commit date (git log), not the file
+  mtime; the deploy checks out full history (`fetch-depth: 0`) for it.
+- Redirect stubs (`scripts/build-redirects.mjs`) carry refresh + canonical,
+  no `noindex` (removed 2026-12-14: conflicting signals).
 - `<OpenInApp href="/?...">label</OpenInApp>` (docs/src/components/open-in-app.tsx)
   is the button from a docs page into the app; root-relative so it works on
   both hosts. Markdown links starting with `/?` are plain anchors, new tab,

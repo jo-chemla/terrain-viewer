@@ -30,6 +30,11 @@ jobs:
       # Checkout and setup
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # The whole history (15 MB since the 2026-11-13 rewrite): the
+          # sitemap dates each docs page by its last commit
+          # (scripts/build-seo.mjs), which a shallow clone cannot tell.
+          fetch-depth: 0
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
       # Install, build, publish artifact

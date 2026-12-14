@@ -20,24 +20,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ORIGIN = 'https://terrain-viewer.iconem.com'
 
 // Docs pages, old slug → current slug (both relative to /docs/), from the
-// renames in `git log --diff-filter=DR -- docs/content/docs`.
-const DOCS = {
-  'features/basemaps-and-historical': 'features/historical-imagery',
-  'features/projects': 'features/advanced/projects',
-  'features/settings': 'features/advanced/settings',
-  'features/open-in': 'features/advanced/open-in',
-  'features/frescoes-and-artifacts': 'features/advanced/frescoes-and-artifacts',
-  'features/streaming-settings': 'features/advanced/streaming-settings',
-  'features/derived-terrain': 'features/ndsm-and-comparison',
-  'features/equations': 'dev/equations',
-  'features/non-geo-relief-visualization': 'dev/non-geo-relief-visualization',
-  'dev/desktop': 'features/advanced/desktop',
-  'dev/shadow-benchmark': 'dev/shadow-renderers',
-  'resources/slides': 'features/slide-decks',
-  'resources/post-crisis-response': 'dev/post-crisis-response',
-  'keyboard-shortcuts': 'features/keyboard-shortcuts',
-  'tech-stack': 'dev/tech-stack',
-}
+// renames in `git log --diff-filter=DR -- docs/content/docs`. The map is
+// docs/src/lib/moved-pages.json: the docs changelog reads it too, to point
+// CHANGELOG.md's links to moved pages at the page itself.
+const DOCS = JSON.parse(readFileSync(join(root, 'docs/src/lib/moved-pages.json'), 'utf8'))
 
 // Addresses at the site root that Google crawled without the /docs prefix
 // (the markdown copies of the pages carried root-relative links until
@@ -55,12 +41,17 @@ const pageExists = (slug) =>
   existsSync(join(root, 'docs/content/docs', slug + '.mdx')) ||
   existsSync(join(root, 'docs/content/docs', slug, 'index.mdx'))
 
+// No robots noindex: a zero-delay meta refresh is read by Google as a
+// permanent redirect, and the canonical says the same; a noindex beside them
+// is a conflicting signal (Google advises against noindex with a canonical)
+// and can file the stub under "Excluded by 'noindex' tag" instead of "Page
+// with redirect". Stubs are never in the sitemap (scripts/build-seo.mjs lists
+// docs/content pages only).
 const stub = (target) => {
   const href = `/docs/${target}/`
   return `<!doctype html>
 <meta charset="utf-8">
 <title>Moved</title>
-<meta name="robots" content="noindex">
 <meta http-equiv="refresh" content="0; url=${href}">
 <link rel="canonical" href="${ORIGIN}${href}">
 <p>This page moved: <a href="${href}">${ORIGIN}${href}</a></p>
