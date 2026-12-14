@@ -17,8 +17,10 @@ const SAMPLE_SOURCES_BY_ID: Record<string, { bounds?: LngLatBoundsTuple }> = Obj
     .map((s) => [(s as { id: string }).id, s as { bounds?: LngLatBoundsTuple }]),
 )
 
-export type MaxBoundsMode = "none" | "terrain" | "raster" | "union" | "custom"
-export const MAX_BOUNDS_MODES = ["none", "terrain", "raster", "union", "custom"] as const
+export type MaxBoundsMode = "none" | "terrain" | "raster" | "union" | "intersection" | "custom"
+export const MAX_BOUNDS_MODES = ["none", "terrain", "raster", "union", "intersection", "custom"] as const
+/** The modes computed from what is shown (lib/max-bounds.ts autoFence). */
+export type AutoFenceMode = "terrain" | "raster" | "union" | "intersection"
 
 export type LngLatBoundsTuple = [west: number, south: number, east: number, north: number]
 
@@ -36,6 +38,16 @@ export function staticBoundsFor(
   return sample?.bounds ?? null
 }
 
+/** The fence footprint of a source whose extent is read from its entry only
+ *  (a built-in terrain or basemap): the bounds its metadata states, else the
+ *  world. The rule, for every source, built in or not: no stated bounds =
+ *  worldwide (since 2026-12-14; built-ins were always worldwide before). */
+export function statedFootprint(
+  source: { id?: string; bounds?: LngLatBoundsTuple } | undefined,
+): LngLatBoundsTuple | "world" {
+  return staticBoundsFor(source) ?? "world"
+}
+
 export function unionBounds(a: LngLatBoundsTuple | null, b: LngLatBoundsTuple | null): LngLatBoundsTuple | null {
   if (!a) return b
   if (!b) return a
@@ -47,8 +59,15 @@ export function unionBounds(a: LngLatBoundsTuple | null, b: LngLatBoundsTuple | 
  *  be found (permissive: an unknown extent never fences anything). */
 export type FenceFootprint = LngLatBoundsTuple | "world"
 
-/** One visible layer of any view, by the role it plays for the bounds modes. */
-export type FenceLayer = { role: "terrain" | "basemap" | "overlay"; footprint: FenceFootprint }
+/** One visible layer, by the role it plays for the bounds modes, and the
+ *  view drawing it (absent: every view; only the intersection mode reads it). */
+export type FenceLayer = { role: "terrain" | "basemap" | "overlay"; footprint: FenceFootprint; view?: string }
+
+/** The overlap of two boxes, or null when they do not overlap. */
+export function intersectBounds(a: LngLatBoundsTuple, b: LngLatBoundsTuple): LngLatBoundsTuple | null {
+  const out: LngLatBoundsTuple = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]
+  return out[0] <= out[2] && out[1] <= out[3] ? out : null
+}
 
 /** The union of footprints: null (no fence) when there are none or when any
  *  of them is worldwide. */
@@ -68,12 +87,44 @@ export function unionFence(footprints: FenceFootprint[]): LngLatBoundsTuple | nu
  *  views are never intersected: the overlap of two footprints was the fence
  *  that trapped the Historic Cairo side by side (two SkySat COGs, Mapterhorn
  *  under them taken for "no footprint" instead of "worldwide"). */
-export function autoFence(mode: "terrain" | "raster" | "union", layers: FenceLayer[]): LngLatBoundsTuple | null {
+export function autoFence(mode: AutoFenceMode, layers: FenceLayer[]): LngLatBoundsTuple | null {
   if (mode === "union") return unionFence(layers.map((l) => l.footprint))
+  if (mode === "intersection") return intersectionFence(layers)
   const role = mode === "terrain" ? "terrain" : "basemap"
   const base = unionFence(layers.filter((l) => l.role === role).map((l) => l.footprint))
   if (!base) return null
   return unionFence([base, ...layers.filter((l) => l.role === "overlay").map((l) => l.footprint)])
+}
+
+/** The "intersection" mode (opt-in, 2026-12-14): per view, the overlap of
+ *  that view's visible layers (a worldwide layer overlaps everything, so it
+ *  drops out: Mapterhorn under a COG fences to the COG); then the views are
+ *  unioned, never intersected, so every view keeps its own subject
+ *  reachable (intersecting the views is what trapped the Historic Cairo
+ *  side by side). Safe by construction:
+ *  - a view whose layers do not overlap falls back to its union (null, no
+ *    fence, when one of them is worldwide), never to an empty fence;
+ *  - a view whose layers are all worldwide is worldwide: no fence;
+ *  - a layer without `view` belongs to every view.
+ *  The camera is never trapped either way: keepViewInside widens the
+ *  result to take in where the camera already is. */
+export function intersectionFence(layers: FenceLayer[]): LngLatBoundsTuple | null {
+  const views = Array.from(new Set(layers.map((l) => l.view).filter((v): v is string => !!v)))
+  const groups = views.length
+    ? views.map((v) => layers.filter((l) => !l.view || l.view === v))
+    : [layers]
+  let fence: LngLatBoundsTuple | null = null
+  for (const group of groups) {
+    if (!group.length) continue
+    const boxes = group.map((l) => l.footprint).filter((f): f is LngLatBoundsTuple => f !== "world")
+    if (!boxes.length) return null
+    let inter: LngLatBoundsTuple | null = boxes[0]
+    for (const b of boxes.slice(1)) inter = inter ? intersectBounds(inter, b) : null
+    const viewFence = inter ?? unionFence(group.map((l) => l.footprint))
+    if (!viewFence) return null
+    fence = unionBounds(fence, viewFence)
+  }
+  return fence
 }
 
 /** How far out a fence lets the camera zoom: the fence may shrink to this

@@ -4691,6 +4691,18 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "verticalFov",
+      "default": "DEFAULT_VERTICAL_FOV",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "maxPitch",
+      "default": "DEFAULT_MAX_PITCH",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "tileServerUrl",
       "default": "\"\"",
       "note": ""

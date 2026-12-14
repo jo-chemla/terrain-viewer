@@ -281,6 +281,24 @@ export type MapBoundsSettings = {
 }
 export const MAP_BOUNDS_DEFAULTS: MapBoundsSettings = { mode: "union", buffer: 0, west: -180, south: -85, east: 180, north: 85 }
 export const mapBoundsAtom = atomWithStorage<MapBoundsSettings>("mapBounds", MAP_BOUNDS_DEFAULTS, undefined, { getOnInit: true })
+/** Settings → Camera (local, 2026-12-14): the vertical field of view, in
+ *  degrees, of every view (Map#setVerticalFieldOfView). MapLibre's own
+ *  default, 2·atan(0.75)·180/π. A keyframe animation plays its poses' own
+ *  field of view and eases back to this one when it stops
+ *  (CameraUtilities.tsx); camera sync copies it to every split view. */
+export const DEFAULT_VERTICAL_FOV = 36.869898
+export const VERTICAL_FOV_MIN = 1
+export const VERTICAL_FOV_MAX = 150
+export const clampVerticalFov = (v: number) => Number.isFinite(v) ? Math.min(VERTICAL_FOV_MAX, Math.max(VERTICAL_FOV_MIN, v)) : DEFAULT_VERTICAL_FOV
+export const verticalFovAtom = atomWithStorage<number>("verticalFov", DEFAULT_VERTICAL_FOV, undefined, { getOnInit: true })
+/** Settings → Camera: the steepest pitch of the 3D and globe views (2D stays
+ *  locked at 0). 85 by default; up to 180 (MapLibre's ceiling: past 90 the
+ *  camera looks up from below the point it orbits). */
+export const DEFAULT_MAX_PITCH = 85
+export const MAX_PITCH_MIN = 60
+export const MAX_PITCH_MAX = 180
+export const clampMaxPitch = (v: number) => Number.isFinite(v) ? Math.min(MAX_PITCH_MAX, Math.max(MAX_PITCH_MIN, v)) : DEFAULT_MAX_PITCH
+export const maxPitchAtom = atomWithStorage<number>("maxPitch", DEFAULT_MAX_PITCH, undefined, { getOnInit: true })
 /** A Terrain Viewer tile service (tile-server/, e.g. http://localhost:3400),
  *  empty for none. When it answers, the Share dialog offers the view as a
  *  QGIS project (its /qgis.qgz with the view's parameters). */
@@ -655,6 +673,7 @@ interface SettingsSectionsOpenState {
   beta: boolean
   apiKeys: boolean
   mapBounds: boolean
+  camera: boolean
   saveProject: boolean
   resources: boolean
   // Settings > Tile service, its desktop-app service and its client parts
@@ -673,6 +692,7 @@ const settingsSectionsOpenAtom = atomWithStorage<SettingsSectionsOpenState>("set
   beta: true,
   apiKeys: false,
   mapBounds: false,
+  camera: false,
   saveProject: false,
   resources: false,
   tileService: true,
@@ -685,6 +705,7 @@ export const isSettingsStoragePersistenceOpenAtom = booleanField(settingsSection
 export const isSettingsBetaOpenAtom = booleanField(settingsSectionsOpenAtom, "beta")
 export const isSettingsApiKeysOpenAtom = booleanField(settingsSectionsOpenAtom, "apiKeys")
 export const isSettingsMapBoundsOpenAtom = booleanField(settingsSectionsOpenAtom, "mapBounds")
+export const isSettingsCameraOpenAtom = booleanField(settingsSectionsOpenAtom, "camera")
 export const isSettingsSaveProjectOpenAtom = booleanField(settingsSectionsOpenAtom, "saveProject")
 export const isSettingsResourcesOpenAtom = booleanField(settingsSectionsOpenAtom, "resources")
 export const isSettingsWhatsNewOpenAtom = booleanField(settingsSectionsOpenAtom, "whatsNew")

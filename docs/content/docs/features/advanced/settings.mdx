@@ -1,9 +1,9 @@
 ---
 title: Settings
-description: The Settings dialog — appearance, caching, storage, beta features, API keys, map bounds and project presets
+description: The Settings dialog — appearance, caching, storage, beta features, API keys, map bounds, camera and project presets
 ---
 
-Settings opens from the cog in the sidebar header. Everything in it is a **collapsible section**, and the header's fold/unfold control collapses or expands all of them at once. Unlike most of the app, nothing here is in the URL: these are preferences for *you*, kept in `localStorage`, not settings you share in a link. (The one exception is Map bounds, which is shareable — see below.)
+Settings opens from the cog in the sidebar header. Everything in it is a **collapsible section**, and the header's fold/unfold control collapses or expands all of them at once. Unlike most of the app, nothing here is in the URL: these are preferences for *you*, kept in `localStorage`, not settings you share in a link.
 
 ![The Settings dialog with Streaming Settings and Browser Local Storage Persistence unfolded: the COG engine, export and quantization switches, the tile cache, the Titiler endpoint, then the local COG files and vector layers the browser keeps](/screenshots/ui/settings-streaming.jpg)
 
@@ -89,15 +89,25 @@ How far you can pan and zoom out — a fence around whatever is loaded, so you c
 | **Terrain** | the terrain source's footprint, widened to the overlays |
 | **Raster** | the basemap's footprint, widened to the overlays |
 | **Union** *(default)* | everything shown, together |
+| **Intersection** | per view, the overlap of what it shows; the views together |
 | **Custom** | numbers you type, used exactly |
 
-Only what is shown counts. In **Union** that is the terrain where a view draws a terrain mode (3D, hillshade, hypso, contours, any analysis or relief mode), the raster basemap when it is switched on (a hidden basemap counts for nothing), the raster and vector overlays switched on, and the drawings when they are shown, across every view of a split. As soon as one of them is worldwide (Mapterhorn, Google imagery, any built-in source) there is **no fence at all**. So an Irish bathymetry with the PLATEAU Tokyo buildings fences to both, and two SkySat images over Cairo on Mapterhorn hillshade fence nothing. In **Terrain** and **Raster** an overlay never fences the map on its own, but the fence widens to take it in, so its **Zoom to** always arrives.
+Only what is shown counts. In **Union** that is the terrain where a view draws a terrain mode (3D, hillshade, hypso, contours, any analysis or relief mode), the raster basemap when it is switched on (a hidden basemap counts for nothing), the raster and vector overlays switched on, and the drawings when they are shown, across every view of a split. A source is worldwide when its metadata states no bounds: Mapterhorn, the built-in basemaps (Google, Esri, Bing...), the dated imagery, and any source whose extent cannot be read; a source that states bounds, built in or not, is fenced to them. As soon as one shown layer is worldwide there is **no fence at all**. So an Irish bathymetry with the PLATEAU Tokyo buildings fences to both, and two SkySat images over Cairo on Mapterhorn hillshade fence nothing. In **Terrain** and **Raster** an overlay never fences the map on its own, but the fence widens to take it in, so its **Zoom to** always arrives.
+
+**Intersection** is the tighter, opt-in choice: each view is fenced to the overlap of what it shows, where a worldwide layer overlaps everything and so drops out. A SkySat COG on Mapterhorn hillshade fences to the COG (Union leaves that free). The views of a split are then put together, never overlapped, so each view's subject stays reachable. Layers that do not overlap at all (an Irish bathymetry with the PLATEAU Tokyo buildings) fall back to their union, and a view showing only worldwide layers leaves the map free.
 
 The fence never traps you: when the sources change while the view is outside the new fence (or zoomed out past it), the fence widens to take in the view instead of snapping the camera back. The lowest zoom works the same way: it is the lowest of the shown layers' own minimum zooms (overlays and drawings count as zoom 0), and it follows the camera down rather than pulling it in.
 
 An automatic fence is never tighter than about **1° (~110 km)** even when the dataset is much smaller. A single survey's own footprint makes an unusable cage: measured on an 8 km site, zoom-out stopped at z10.9 and panning was pinned to the site, so the valley around it could never be seen. Custom bounds are your own numbers and are never widened.
 
 The setting is kept in this browser (local storage) since 2026-12-14, not in links: `maxBoundsMode` and the custom tuple are no longer URL parameters. The mechanics are in [Map Bounds and Underzoom](/dev/map-bounds-and-underzoom).
+
+## Camera
+
+Two camera settings, kept in this browser and applied to every view of a split.
+
+- **Vertical field of view**, in degrees (MapLibre's default 36.87, from 1 to 150). A narrow one flattens the relief like a telephoto; a wide one exaggerates the depth. The Camera Utilities' **VFOV 40°** and **VFOV 10°** buttons set it too. A keyframe animation plays the field of view its keyframes were captured with, and when it stops (paused or finished) the view eases back to this setting; scrubbing the animation shows the keyframe's field of view until the next stop or change.
+- **Max pitch**, in degrees (85 by default, from 60 to 180), for 3D and globe; 2D stays straight down. Past 90 the camera can look up from below the point it orbits. This is experimental: the Open in links send the horizon (90) instead, the camera height is not re-anchored on the ground past 90, and the compass draws upside down. See [Map Bounds and Underzoom](/dev/map-bounds-and-underzoom#camera-past-90-degrees) for what was checked.
 
 ## Save Project Preset
 

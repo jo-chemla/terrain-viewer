@@ -96,7 +96,11 @@ const esriCamera = (lng: number, lat: number, zoom: number, bearing: number, pit
   return { x: camLng.toFixed(6), y: camLat.toFixed(6), z: String(Math.round(h + cam.groundM)) }
 }
 
-const fillViewport = (tpl: string, lng: number, lat: number, zoom: number, bearing: number, pitch: number, cam?: CamCtx) =>
+// Past 90 degrees (Settings → Camera → Max pitch) the camera looks up from
+// below the point it orbits; none of these viewers takes that (Google Earth
+// and Bing tilt stop at the horizon) and the Esri camera above would land
+// underground (cos(tilt) < 0). They get the horizon view instead.
+const fillViewport = (tpl: string, lng: number, lat: number, zoom: number, bearing: number, rawPitch: number, cam?: CamCtx, pitch = Math.min(90, rawPitch)) =>
   tpl.replace(/\{esri(X|Y|Z)\}/g, (_, k: string) => {
       const c = esriCamera(lng, lat, zoom, bearing, pitch, cam ?? { viewportW: 1280, viewportH: 800, groundM: 0 })
       return k === "X" ? c.x : k === "Y" ? c.y : c.z

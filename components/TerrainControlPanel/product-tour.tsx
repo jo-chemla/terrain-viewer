@@ -1,7 +1,7 @@
 import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useAtom, useSetAtom, type ExtractAtomValue } from "jotai"
+import { useAtom, useSetAtom, getDefaultStore, type ExtractAtomValue } from "jotai"
 import { Coachmark, useCoachmark } from "coachmark"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -10,7 +10,7 @@ import { track } from "@/lib/analytics"
 import {
   hasSeenTourAtom, isTourOpenAtom, tourProgressAtom, terrainAnalysisAdvancedAtom, reliefVisualizationAdvancedAtom,
   elevationPickerActiveAtom, elevationPickerPointsAtom, sunShadowActiveAtom, sunShadowModeAtom, sunShadowPicksAtom, sunShadowHeightAtom, orbitRequestAtom, type PickedLngLat,
-  isHillshadeXYPadOpenAtom, type AppMode, terrainLibraryOpenAtom, dataLayersModalOpenAtom, hypsoAutoRangeRequestAtom, customTerrainSourcesAtom, type CustomTerrainSource, isHistoricalHostname } from "@/lib/settings-atoms"
+  isHillshadeXYPadOpenAtom, type AppMode, terrainLibraryOpenAtom, dataLayersModalOpenAtom, hypsoAutoRangeRequestAtom, customTerrainSourcesAtom, type CustomTerrainSource, isHistoricalHostname, maxPitchAtom, clampMaxPitch } from "@/lib/settings-atoms"
 import type { MapRef } from "react-map-gl/maplibre"
 import { coverageOverlaysAtom } from "@/lib/coverage-overlays"
 import customSources from "@/lib/custom-sources.json"
@@ -1457,7 +1457,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
     // stick rather than being clamped one last time on the way in.
     if (pitch > 0) {
       setState({ viewMode: "3d" })
-      map?.setMaxPitch(85)
+      map?.setMaxPitch(clampMaxPitch(getDefaultStore().get(maxPitchAtom)))
     }
     setState({ lat: c.lat, lng: c.lng, zoom: c.zoom, pitch, bearing: c.bearing ?? 0 })
     map?.jumpTo({ center: [c.lng, c.lat], zoom: c.zoom, pitch, bearing: c.bearing ?? 0 })
@@ -1476,7 +1476,7 @@ export function ProductTour({ state, setState, switchAppMode, mapRef }: ProductT
     const lats = points.map((p) => p.lat)
     const map = mapRef.current?.getMap()
     if (!map) return
-    if ((opts?.pitch ?? 0) > 0) { setState({ viewMode: "3d" }); map.setMaxPitch(85) }
+    if ((opts?.pitch ?? 0) > 0) { setState({ viewMode: "3d" }); map.setMaxPitch(clampMaxPitch(getDefaultStore().get(maxPitchAtom))) }
     map.fitBounds(
       [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
       { padding: opts?.padding ?? 140, pitch: opts?.pitch ?? 0, bearing: opts?.bearing ?? 0, duration: 0 },
