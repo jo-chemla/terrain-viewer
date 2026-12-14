@@ -34,7 +34,8 @@ import {
   mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, customVectorSourcesAtom, highResTerrainAtom,
   viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom,
   appModeAtom, type AppMode, isHistoricalHostname, isRemHostname, isProdHostname,
-  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch } from "@/lib/settings-atoms"
+  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch, cameraUnderTerrainAtom } from "@/lib/settings-atoms"
+import { setCameraUnderTerrain } from "@/lib/camera-under-terrain"
 import { hydrateAllPersistedCogs, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { withTileResultCache, setTileResultCacheEnabled } from "@/lib/tile-result-cache"
 import { withSlowTileStats, resetSlowTileProgress } from "@/lib/tile-timing-stats"
@@ -1247,6 +1248,7 @@ export function TerrainViewer() {
   // steepest pitch of 3D/globe (2D stays at 0).
   const verticalFov = clampVerticalFov(useAtomValue(verticalFovAtom))
   const maxPitchSetting = clampMaxPitch(useAtomValue(maxPitchAtom))
+  const cameraUnderTerrain = useAtomValue(cameraUnderTerrainAtom)
   const [colorizeMapBorders] = useAtom(colorizeMapBordersAtom)
   const [colorizeMapBordersInset] = useAtom(colorizeMapBordersInsetAtom)
   const [sideColorOverrides] = useAtom(sideColorOverridesAtom)
@@ -3140,6 +3142,19 @@ export function TerrainViewer() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verticalFov, activeViewsKey, mapLoaded])
+
+  // Settings → Camera → Allow the camera under the terrain, on every view
+  // (lib/camera-under-terrain.ts: replaces MapLibre's keep-above-terrain check
+  // on each map's own camera). No camera command: switching it off leaves the
+  // camera where it is until the next move lifts it out, so this is safe
+  // while a pointer is held.
+  useEffect(() => {
+    for (const side of activeViewIds) {
+      const m = mapLoaded[side] ? mapRefs[side].current?.getMap() : undefined
+      if (m) setCameraUnderTerrain(m, cameraUnderTerrain)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraUnderTerrain, activeViewsKey, mapLoaded])
 
   const { theme, setTheme } = useTheme()
   // Embedded in the meta-app wrapper: its theme toggle posts the new theme

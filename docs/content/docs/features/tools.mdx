@@ -59,7 +59,7 @@ Two tools share this section, and only one is on at a time (switching on one swi
 
 ### Pick elevation on click
 
-One point: each click replaces it. Under the switch, a table gives the terrain's values at that point, each row with its unit and a tooltip:
+One point: each click replaces it. Under the switch, the elevation is shown large, then the latitude and longitude, the slope and the aspect. The other values (sunlight, sky view, openness, curvature, TPI, roughness, ruggedness) are under **More readings**, a fold closed by default that stays as it was left. Each row has its unit and a tooltip:
 
 | Row | Unit | How it is computed |
 |---|---|---|
@@ -74,7 +74,7 @@ One point: each click replaces it. Under the switch, a table gives the terrain's
 | Curvature profile / plan | per 100 m | The Curvature mode's profile and plan values (x100 of 1/m): negative convex, positive concave |
 | TPI, Roughness, Ruggedness (TRI) | m | The 3×3 neighbourhood measures of their modes |
 
-The values are computed in the browser on a small window of the DEM around the point, read from the clicked view's source at the zoom of the tiles on screen, with the same code that draws the modes, so they match the shading under the click (the radii of sky view, openness and shadows are in pixels of those tiles). They are the terrain's true heights, not exaggerated. A COG is read at its full resolution. A footnote gives the grid's cell size and zoom.
+The values are computed in the browser on a small window of the DEM around the point, read from the clicked view's source at the zoom of the tiles on screen, with the same code that draws the modes, so they match the shading under the click (the radii of sky view, openness and shadows are in pixels of those tiles). They are the terrain's true heights, not exaggerated. A COG is read at its full resolution. The elevation's tooltip gives the grid's cell size and zoom.
 
 ### Profile / route
 

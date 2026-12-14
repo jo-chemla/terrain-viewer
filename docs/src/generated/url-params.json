@@ -4571,6 +4571,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "pointMetricsMoreOpen",
+      "default": "false",
+      "note": "Pick elevation on click: whether the fold of the less-read values (sunlight, SVF, openness, curvature, TPI, roughness, TRI) under elevation, lat/lng, slope and aspect is open."
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "timelineItemOutlines",
       "default": "true",
       "note": "The outlines of the catalog items in the timeline's window on the map (the one under the pointer on the timeline bolder): on unless switched off."
@@ -4693,6 +4699,12 @@
       "file": "lib/settings-atoms.ts",
       "key": "maxPitch",
       "default": "DEFAULT_MAX_PITCH",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "cameraUnderTerrain",
+      "default": "false",
       "note": ""
     },
     {

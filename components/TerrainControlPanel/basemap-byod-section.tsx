@@ -1,6 +1,6 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
-import { useState, useCallback, useEffect, useSyncExternalStore } from "react"
+import { useState, useCallback, useEffect, useRef, useSyncExternalStore } from "react"
 import { useAtom, useSetAtom } from "jotai"
 import { ChevronDown, Plus, Edit, Library, Crosshair, GripVertical } from "lucide-react"
 import { SourceMetadataDialog, useSourceInfoDialog } from "./source-metadata"
@@ -128,6 +128,16 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
   const [editMode, setEditMode] = useAtom(sourcesEditModeAtom)
   const { infoId, open: openInfo, close: closeInfo } = useSourceInfoDialog()
   const [isSampleModalOpen, setIsSampleModalOpen] = useAtom(basemapLibraryOpenAtom)
+  // Opened from the Library's Batch edit, the editor goes back to the
+  // Library when it closes (Cancel, Save, Escape); see terrain-source-section.tsx.
+  const batchFromLibraryRef = useRef(false)
+  const setBatchEditOpen = useCallback((open: boolean) => {
+    setIsBatchEditModalOpen(open)
+    if (!open && batchFromLibraryRef.current) {
+      batchFromLibraryRef.current = false
+      setIsSampleModalOpen(true)
+    }
+  }, [setIsSampleModalOpen])
   // Handing off from the Library to the Add dialog's catalog tab is done
   // SEQUENTIALLY rather than by opening the second while the first is still
   // up: overlapping dialog transitions are the shape of problem that left
@@ -648,7 +658,7 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
         open={isSampleModalOpen}
         onOpenChange={setIsSampleModalOpen}
         title="Basemap library"
-        onBatchEdit={() => { setIsSampleModalOpen(false); setIsBatchEditModalOpen(true) }}
+        onBatchEdit={() => { batchFromLibraryRef.current = true; setIsSampleModalOpen(false); setIsBatchEditModalOpen(true) }}
         onZoomTo={(s) => { void handleFitToBounds(s, true) }}
         terrainTabAvailable={state.appMode !== "historical"}
         stacTarget="basemap"
@@ -696,9 +706,9 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
       <CustomBasemapModal isOpen={isAddBasemapModalOpen} onOpenChange={(o) => { setIsAddBasemapModalOpen(o); if (!o) setHandedUrl(undefined) }} initialUrl={handedUrl} editingSource={editingBasemap} onSave={handleSaveCustomBasemap} onLiveOpacityChange={handleLiveOpacityChange} mapRef={mapRef} />
       <BasemapBatchEditModal
         isOpen={isBatchEditModalOpen}
-        onOpenChange={setIsBatchEditModalOpen}
+        onOpenChange={setBatchEditOpen}
         sources={customBasemapSources}
-        onSave={(sources) => { setCustomBasemapSources(sources); setIsBatchEditModalOpen(false) }}
+        onSave={(sources) => setCustomBasemapSources(sources)}
       />
     </>
   )
