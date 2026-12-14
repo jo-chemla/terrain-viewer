@@ -121,3 +121,28 @@ repro link's pill, the Coverage line.
   list kept with the answer and put back on a hit.
 
 Unverified in a real browser: all of the above (no rAF in the agent preview).
+
+## Round 3 (2026-12-14): one footprints switch, labels, first landing
+
+- **One footprints switch**: `timelineFootprintsAtom` ("timelineFootprints",
+  off by default) is gone; "Footprints on the map" = `coverageFootprintsDrawnAtom`
+  in Sources Coverage's Controls and the Catalogs picker, and it also gates
+  the catalog items' footprint data (`footprintsOn` in the panel). Catalog
+  footprints are therefore drawn by default now. No switch in the section
+  header besides the master.
+- **First landing** (`firstLandingTick`, lib/timeline-pills.ts): a dateless
+  view on a catalog item (ref, raw address, or a user source reading that
+  file) never jumps to the newest tick. Root cause of the Cairo link bug: the
+  raw COG addresses became catalog refs once the catalog loaded, the views
+  were dateless, and the effect wrote the newest scene into both.
+- **User sources by address**: `noteSourceUrls` / `itemRefOf` in
+  lib/catalog-item-ref.ts (kept apart from `catalogItemRef`, which the
+  catalogs use to rebuild sources). `sameCatalogItem` uses `itemRefOf`.
+  Templates (`{z}`) are still never noted: several items can share one.
+- **Labels**: lib/view-source-label.ts (title · date once or a range, ids
+  only when two shown views collide or no date; full name as hover title),
+  used by the view chips (TerrainViewer `basemapLabelBySide`), the timeline's
+  A/B line and the tick card's item line (`tickCardItemName`, no date).
+- Overlap steps are one list in both filters: any, 5, 25, 50, 90 %.
+- The image lightbox (ThumbPreview's PreviewWindow) is z-[80], above the
+  tick card (z-[60]).

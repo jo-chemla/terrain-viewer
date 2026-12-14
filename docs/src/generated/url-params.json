@@ -4571,12 +4571,6 @@
     },
     {
       "file": "lib/settings-atoms.ts",
-      "key": "timelineFootprints",
-      "default": "false",
-      "note": "The timeline's Catalogs picker switches: item footprints drawn on the map, and only items dated within the timeline's window."
-    },
-    {
-      "file": "lib/settings-atoms.ts",
       "key": "timelineItemOutlines",
       "default": "true",
       "note": "The outlines of the catalog items in the timeline's window on the map (the one under the pointer on the timeline bolder): on unless switched off."
@@ -4621,7 +4615,7 @@
       "file": "lib/settings-atoms.ts",
       "key": "coverageFootprints",
       "default": "true",
-      "note": "The footprints drawn on the map (off: not drawn and not clickable on the map), the lists, counts and timeline ticks kept."
+      "note": "\"Footprints on the map\", the one footprints switch (Sources Coverage's Controls and the timeline's Catalogs picker): every coverage footprint and every catalog item's footprint drawn on the map."
     },
     {
       "file": "lib/settings-atoms.ts",

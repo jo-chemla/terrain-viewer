@@ -134,7 +134,7 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
       </button>
     </Tip>
   )
-  // The two overlap minimums: a small select each, "off" then 1 to 50 %.
+  // The two overlap minimums: a small select each, "any" then 5 to 90 %.
   const overlapSelect = (key: "minCover" | "minInView", short: string, tip: string) => {
     const items = Object.fromEntries(OVERLAP_STEPS.map((v) => [String(v), v ? `${short} ≥ ${Math.round(v * 100)}%` : `${short}: any`]))
     return (

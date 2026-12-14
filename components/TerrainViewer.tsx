@@ -57,7 +57,8 @@ import { terrainShortLabel } from "@/lib/terrain-sources"
 import { HistoricalTimelinePanel, SOURCE_CONFIG } from "./TerrainControlPanel/historical-timeline-panel"
 import { isHistoricalSourceActive, resolveActiveHistoricalSource, TIMELINE_SOURCE_IDS, timelineSourceOn } from "@/lib/historical-sources"
 import { isEliBasemapId } from "@/lib/eli-timeline"
-import { isCatalogBasemapId, historicalTimelineGroupOn, resolveCatalogSourceId } from "@/lib/timeline-catalogs"
+import { isCatalogBasemapId, catalogBasemap, historicalTimelineGroupOn, resolveCatalogSourceId } from "@/lib/timeline-catalogs"
+import { sourceLabelParts, viewSourceLabels, type SourceLabelParts } from "@/lib/view-source-label"
 import { useEsriLiveCaptureDate } from "@/lib/wayback"
 import { LIGHT_TILE_THROTTLE_MS, useDebouncedValue, useThrottledValue } from "./TerrainControlPanel/use-debounced-state"
 import customSourcesData from "@/lib/custom-sources.json"
@@ -5201,35 +5202,10 @@ export function TerrainViewer() {
   const terrainDiffers = !isHistoricalMode && isSplit && (state.pillTerrain === "always" || (state.pillTerrain === "auto" && new Set(activeViewIds.map(terrainIdOf)).size > 1))
   const basemapKeyOf = (side: ViewId): string => { const r = perViewResolved[side]; return r ? `${r.basemapSource}|${r.date ?? ""}` : "" }
   const basemapDiffers = isSplit && (state.pillBasemap === "always" || (state.pillBasemap === "auto" && new Set(activeViewIds.map(basemapKeyOf)).size > 1))
-  const datePillFor = (pane: PaneLayout): React.ReactNode => {
-    if (effectiveCaptureDatePill === "off") return null
-    // The pill describes the BASEMAP source/date — in terrain mode that layer
-    // only renders while the Raster Basemap viz mode is on, so labelling it
-    // there would name imagery that isn't on screen.
-    //
-    // But the case that puts you there is a terrain split comparing two DEMs,
-    // and that is exactly when you most want to know which pane is which. So
-    // rather than nothing, fall back to naming the TERRAIN source: basemap
-    // label whenever the basemap is actually drawn, terrain label otherwise.
-    // Never a date — a DEM has no capture date to show.
-    let baseLabel: string | null = null
-    const basemapDrawn = isHistoricalMode || state.showRasterBasemap
-    // Terrain is always per-view (sourceA..H, unconditionally), unlike a
-    // basemap, which is only per-view behind basemapPerView — so this is a
-    // plain lookup rather than a viewFieldName() call.
-    const terrainId = terrainIdOf(pane.side)
-    const terrainLabel = terrainId && terrainId !== "none" ? terrainShortLabel(terrainId, withWorldwideDefaults(customTerrainSources)) : null
-    const resolved = perViewResolved[pane.side]
-    if (!isSplit) {
-      // Single view: the basemap when drawn, the terrain otherwise.
-      if (!basemapDrawn) { if (!terrainLabel) return null; baseLabel = terrainLabel }
-      else if (!resolved || !resolved.basemapSource) return null
-    } else if (!basemapDrawn || !basemapDiffers || !resolved?.basemapSource) {
-      // Only what differs; the basemap part below is skipped.
-      baseLabel = terrainDiffers ? terrainLabel : null
-      if (!baseLabel && !distinctModesSuffix(pane.side) && state.vizSync !== false) return null
-    }
-    if (baseLabel === null && (!isSplit || basemapDiffers) && resolved?.basemapSource) {
+  // The basemap part of a view's pill: its name and its date.
+  const basemapPillPartsFor = (side: ViewId): { name: string; dateLabel: string | null; hasKnownDate: boolean } | null => {
+    const resolved = perViewResolved[side]
+    if (!resolved?.basemapSource) return null
     // A non-historical basemap (Mapbox/HERE/Google Sat/OSM/plain Bing) has no
     // real per-tile capture date to show — rather than hiding the pill
     // entirely (which used to make it look like the feature just stopped
@@ -5253,11 +5229,58 @@ export function TerrainViewer() {
       // A custom/BYOD basemap has no entry in either table — show its
       // human-facing name, not its raw id slug.
       ?? customBasemapSources.find((s) => s.id === resolved.basemapSource)?.name
+      // A catalog item not kept among the user's sources: its catalog's name.
+      ?? (isCatalogBasemapId(resolved.basemapSource) ? catalogBasemap(resolved.basemapSource)?.name : undefined)
       ?? resolved.basemapSource
-    baseLabel = !hasKnownDate ? sourceShortLabel
-      : effectiveCaptureDatePill === "source-date" ? `${sourceShortLabel} · ${dateLabel}`
-      : dateLabel
-    if (isSplit && terrainDiffers && terrainLabel) baseLabel = `${terrainLabel} · ${baseLabel}`
+    return { name: sourceShortLabel, dateLabel, hasKnownDate }
+  }
+  // Every shown view's basemap label together: an item id stays only where
+  // two views would read the same (lib/view-source-label.ts).
+  const basemapLabelBySide = viewSourceLabels(Object.fromEntries(activeViewIds.map((side) => {
+    const b = basemapPillPartsFor(side)
+    return [side, b ? sourceLabelParts(b.name, b.hasKnownDate ? b.dateLabel : null) : null]
+  })) as Partial<Record<ViewId, SourceLabelParts | null>>)
+  const datePillFor = (pane: PaneLayout): React.ReactNode => {
+    if (effectiveCaptureDatePill === "off") return null
+    // The pill describes the BASEMAP source/date — in terrain mode that layer
+    // only renders while the Raster Basemap viz mode is on, so labelling it
+    // there would name imagery that isn't on screen.
+    //
+    // But the case that puts you there is a terrain split comparing two DEMs,
+    // and that is exactly when you most want to know which pane is which. So
+    // rather than nothing, fall back to naming the TERRAIN source: basemap
+    // label whenever the basemap is actually drawn, terrain label otherwise.
+    // Never a date — a DEM has no capture date to show.
+    let baseLabel: string | null = null
+    // The hover title: the full name (with the item id) when shortened.
+    let fullLabel: string | null = null
+    const basemapDrawn = isHistoricalMode || state.showRasterBasemap
+    // Terrain is always per-view (sourceA..H, unconditionally), unlike a
+    // basemap, which is only per-view behind basemapPerView — so this is a
+    // plain lookup rather than a viewFieldName() call.
+    const terrainId = terrainIdOf(pane.side)
+    const terrainLabel = terrainId && terrainId !== "none" ? terrainShortLabel(terrainId, withWorldwideDefaults(customTerrainSources)) : null
+    const resolved = perViewResolved[pane.side]
+    if (!isSplit) {
+      // Single view: the basemap when drawn, the terrain otherwise.
+      if (!basemapDrawn) { if (!terrainLabel) return null; baseLabel = terrainLabel }
+      else if (!resolved || !resolved.basemapSource) return null
+    } else if (!basemapDrawn || !basemapDiffers || !resolved?.basemapSource) {
+      // Only what differs; the basemap part below is skipped.
+      baseLabel = terrainDiffers ? terrainLabel : null
+      if (!baseLabel && !distinctModesSuffix(pane.side) && state.vizSync !== false) return null
+    }
+    if (baseLabel === null && (!isSplit || basemapDiffers) && resolved?.basemapSource) {
+      // The rule of lib/view-source-label.ts: title · date, the date once,
+      // an item id only when two views need it; the full name on hover.
+      const own = basemapLabelBySide[pane.side]
+      const pillDate = basemapPillPartsFor(pane.side)
+      baseLabel = !pillDate?.hasKnownDate || effectiveCaptureDatePill === "source-date" ? own?.label ?? null : pillDate.dateLabel
+      fullLabel = own && own.full !== own.label ? own.full : null
+      if (isSplit && terrainDiffers && terrainLabel) {
+        baseLabel = `${terrainLabel} · ${baseLabel}`
+        if (fullLabel) fullLabel = `${terrainLabel} · ${fullLabel}`
+      }
     }
     if (!baseLabel && !isSplit) return null
     baseLabel = baseLabel ?? ""
@@ -5342,7 +5365,7 @@ export function TerrainViewer() {
           <Tooltip>
             <TooltipTrigger
               render={
-                <span data-snapshot-plain data-timeline-side-select="" onClick={onPillClick} title={label ?? undefined} className={cn("cursor-pointer block min-w-0 truncate", activeView === pane.side ? "font-bold text-[1.08em]" : selected && "font-bold")}>
+                <span data-snapshot-plain data-timeline-side-select="" onClick={onPillClick} title={fullLabel ?? label ?? undefined} className={cn("cursor-pointer block min-w-0 truncate", activeView === pane.side ? "font-bold text-[1.08em]" : selected && "font-bold")}>
                   {isSplit && <span data-snapshot-ignore>{label || modesSuffix ? `${pane.side}: ` : pane.side}</span>}
                   {label}{modesSuffix}
                 </span>
@@ -5351,7 +5374,7 @@ export function TerrainViewer() {
             <TooltipContent><p>{activeView === pane.side ? "Selected: per-view mode toggles act on this view. Click again to deselect." : timelineSelectable ? "Click to select this view: per-view mode toggles and the timeline's arrow keys act on it" : "Click to select this view: per-view mode toggles act on it alone"}</p></TooltipContent>
           </Tooltip>
         ) : (
-          <span data-snapshot-plain title={label ?? undefined} className={cn("block min-w-0 truncate", selected && "font-bold")}>
+          <span data-snapshot-plain title={fullLabel ?? label ?? undefined} className={cn("block min-w-0 truncate", selected && "font-bold")}>
             {isSplit && <span data-snapshot-ignore>{label || modesSuffix ? `${pane.side}: ` : pane.side}</span>}
             {label}{modesSuffix}
           </span>
