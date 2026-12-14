@@ -17,9 +17,9 @@ test("2D tilt hint: Historical mode (held in 2D) offers the Terrain mode and 3D 
   assert.match(h.title, /Historical/)
 })
 
-test("a drawing load shows its progress from 25,000 features (a 32k crater layer does)", () => {
-  assert.equal(LOAD_PROGRESS_MIN, 25_000)
-  assert.equal(showsLoadProgress(24_999), false)
-  assert.equal(showsLoadProgress(25_000), true)
+test("a drawing load shows its progress from 5,000 features (a 32k crater layer does)", () => {
+  assert.equal(LOAD_PROGRESS_MIN, 5_000)
+  assert.equal(showsLoadProgress(4_999), false)
+  assert.equal(showsLoadProgress(5_000), true)
   assert.equal(showsLoadProgress(32_000), true)
 })

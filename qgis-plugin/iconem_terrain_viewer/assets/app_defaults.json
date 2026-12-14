@@ -385,13 +385,7 @@
   "graticuleDensity": 0,
   "minimapMinimized": true,
   "place": "",
-  "invertColorRamp": false,
-  "maxBoundsMode": "union",
-  "maxBoundsBuffer": 0,
-  "maxBoundsWest": -180,
-  "maxBoundsSouth": -85,
-  "maxBoundsEast": 180,
-  "maxBoundsNorth": 85
+  "invertColorRamp": false
  },
  "basemaps": [
   {

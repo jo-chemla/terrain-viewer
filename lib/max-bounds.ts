@@ -42,41 +42,81 @@ export function unionBounds(a: LngLatBoundsTuple | null, b: LngLatBoundsTuple | 
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]
 }
 
-/** The overlap of two boxes, or null when they do not overlap. */
-export function intersectBounds(a: LngLatBoundsTuple | null, b: LngLatBoundsTuple | null): LngLatBoundsTuple | null {
-  if (!a || !b) return null
-  const out: LngLatBoundsTuple = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]
-  return out[0] < out[2] && out[1] < out[3] ? out : null
+/** A visible layer's footprint for the automatic fence: its box, or "world"
+ *  when it is worldwide (Mapterhorn, a built-in basemap) or its extent cannot
+ *  be found (permissive: an unknown extent never fences anything). */
+export type FenceFootprint = LngLatBoundsTuple | "world"
+
+/** One visible layer of any view, by the role it plays for the bounds modes. */
+export type FenceLayer = { role: "terrain" | "basemap" | "overlay"; footprint: FenceFootprint }
+
+/** The union of footprints: null (no fence) when there are none or when any
+ *  of them is worldwide. */
+export function unionFence(footprints: FenceFootprint[]): LngLatBoundsTuple | null {
+  if (!footprints.length || footprints.some((f) => f === "world")) return null
+  return (footprints as LngLatBoundsTuple[]).reduce<LngLatBoundsTuple | null>((acc, b) => unionBounds(acc, b), null)
 }
 
-/** One fence for several views, each with its own source footprint: the
- *  overlap when the footprints overlap (every view can be fenced to it), the
- *  union when they do not (a Dutch and a Mexican survey side by side must both
- *  stay reachable), null when no view has a footprint. */
-export function sharedBounds(list: (LngLatBoundsTuple | null)[]): LngLatBoundsTuple | null {
-  const boxes = list.filter((b): b is LngLatBoundsTuple => !!b)
-  if (!boxes.length) return null
-  let inter: LngLatBoundsTuple | null = boxes[0]
-  for (const b of boxes.slice(1)) inter = intersectBounds(inter, b)
-  if (inter) return inter
-  return boxes.reduce<LngLatBoundsTuple | null>((acc, b) => unionBounds(acc, b), null)
+/** The automatic fence, one for every view (since 2026-12-14):
+ *  - "union": the union of every visible layer of every active view
+ *    (terrain where some terrain visualization is drawn, the raster basemap
+ *    where it is shown, raster and vector overlays, drawings);
+ *  - "terrain" / "raster": the union of the visible layers in that role,
+ *    then widened to take in the overlays, so an overlay never creates a
+ *    fence in these modes but stays reachable inside one.
+ *  Any worldwide layer among those counted leaves the map free (null). The
+ *  views are never intersected: the overlap of two footprints was the fence
+ *  that trapped the Historic Cairo side by side (two SkySat COGs, Mapterhorn
+ *  under them taken for "no footprint" instead of "worldwide"). */
+export function autoFence(mode: "terrain" | "raster" | "union", layers: FenceLayer[]): LngLatBoundsTuple | null {
+  if (mode === "union") return unionFence(layers.map((l) => l.footprint))
+  const role = mode === "terrain" ? "terrain" : "basemap"
+  const base = unionFence(layers.filter((l) => l.role === role).map((l) => l.footprint))
+  if (!base) return null
+  return unionFence([base, ...layers.filter((l) => l.role === "overlay").map((l) => l.footprint)])
 }
 
-/** The automatic fence: the views' source footprints (sharedBounds), widened
- *  to take in every active vector overlay's extent. A vector overlay never
- *  creates a fence on its own (worldwide sources leave the map free, and an
- *  overlay is drawn over them, not instead of them); it only keeps itself
- *  reachable inside one, so its Zoom to is never stopped by a fence drawn
- *  around a terrain on the other side of the world (INFOMAR off Ireland with
- *  PLATEAU in Tokyo, 2026-12-14). */
-export function fenceWithOverlays(
-  viewBounds: (LngLatBoundsTuple | null)[],
-  overlayBounds: (LngLatBoundsTuple | null)[],
-): LngLatBoundsTuple | null {
-  let fence = sharedBounds(viewBounds)
-  if (!fence) return null
-  for (const b of overlayBounds) fence = unionBounds(fence, b)
-  return fence
+/** How far out a fence lets the camera zoom: the fence may shrink to this
+ *  share of the viewport (lib/underzoom.ts's Underzoom extendScale). */
+export const FENCE_EXTEND_SCALE = 0.6
+
+const MERC_MAX_LAT = 85.051129
+const mercY = (lat: number) => {
+  const l = Math.max(-MERC_MAX_LAT, Math.min(MERC_MAX_LAT, lat)) * Math.PI / 180
+  return (1 - Math.log(Math.tan(l) + 1 / Math.cos(l)) / Math.PI) / 2
+}
+const latOfMercY = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI
+
+/** The box a top-down camera at `center`/`zoom` sees in a `width`x`height` px
+ *  view (pitch and bearing ignored: a tilted view's horizon would otherwise
+ *  read as half the world). */
+export function viewBox(center: [number, number], zoom: number, width: number, height: number): LngLatBoundsTuple {
+  const world = 512 * Math.pow(2, zoom)
+  const halfX = width / 2 / world, halfY = height / 2 / world
+  const x = (center[0] + 180) / 360, y = mercY(center[1])
+  return [
+    Math.max(-180, (x - halfX) * 360 - 180), latOfMercY(Math.min(1, y + halfY)),
+    Math.min(180, (x + halfX) * 360 - 180), latOfMercY(Math.max(0, y - halfY)),
+  ]
+}
+
+/** Never trap the camera: a new fence the current view does not fit in
+ *  (its center outside, or zoomed out past what the fence allows) is widened
+ *  to take in that view instead of snapping the camera back inside. The
+ *  next fence computed while the camera is inside is applied as is. */
+export function keepViewInside(fence: LngLatBoundsTuple | null, view: LngLatBoundsTuple | null, extendScale = FENCE_EXTEND_SCALE): LngLatBoundsTuple | null {
+  if (!fence || !view) return fence
+  const cx = (view[0] + view[2]) / 2, cy = (mercY(view[1]) + mercY(view[3])) / 2
+  const inside = cx >= fence[0] && cx <= fence[2] && cy <= mercY(fence[1]) && cy >= mercY(fence[3])
+  const fits = (view[2] - view[0]) * extendScale <= fence[2] - fence[0] + 1e-9
+    && (mercY(view[1]) - mercY(view[3])) * extendScale <= mercY(fence[1]) - mercY(fence[3]) + 1e-9
+  return inside && fits ? fence : unionBounds(fence, view)
+}
+
+/** The camera's lowest zoom never pulls the camera in: when it is already
+ *  below the computed minimum, the minimum follows it down. */
+export function keepZoomAllowed(minZoom: number, currentZoom: number | null | undefined): number {
+  return typeof currentZoom === "number" && Number.isFinite(currentZoom) ? Math.min(minZoom, Math.max(0, Math.floor(currentZoom * 100) / 100)) : minZoom
 }
 
 export function bufferBounds(bounds: LngLatBoundsTuple, bufferDegrees: number): LngLatBoundsTuple {

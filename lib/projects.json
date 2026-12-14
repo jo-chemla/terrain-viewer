@@ -64,9 +64,7 @@
       "lat": -0.1438,
       "lng": 0.2525,
       "zoom": 11.6,
-      "pitch": 0,
-      "maxBoundsMode": "union",
-      "maxBoundsBuffer": 0.02
+      "pitch": 0
     },
     "initialSidebarOpen": false,
     "initialSections": {
@@ -117,9 +115,7 @@
       "lat": -0.1236,
       "lng": 0.195,
       "zoom": 10.8,
-      "pitch": 0,
-      "maxBoundsMode": "union",
-      "maxBoundsBuffer": 0.02
+      "pitch": 0
     },
     "initialSidebarOpen": false,
     "initialSections": {

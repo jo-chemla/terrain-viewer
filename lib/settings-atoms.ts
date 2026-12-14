@@ -267,6 +267,20 @@ export const orbitRequestAtom = atom(false)
  *  decoded DEM tiles yet) rather than answer immediately. */
 export const hypsoAutoRangeRequestAtom = atom(0)
 export const titilerEndpointAtom = atomWithStorage("titilerEndpoint", "https://titiler.xyz")
+/** Settings → Map Bounds (local since 2026-12-14, the URL's maxBoundsMode,
+ *  maxBoundsBuffer and maxBounds{West,South,East,North} before): how the
+ *  camera is fenced. "union" fences to everything visible (no fence as soon
+ *  as one visible layer is worldwide), "terrain"/"raster" to that role's
+ *  visible sources widened to the overlays, "custom" to the four numbers,
+ *  "none" never. See TerrainViewer.tsx's fence effect and lib/max-bounds.ts. */
+export type MapBoundsSettings = {
+  mode: import("./max-bounds").MaxBoundsMode
+  /** Degrees added on every side of an automatic fence. */
+  buffer: number
+  west: number; south: number; east: number; north: number
+}
+export const MAP_BOUNDS_DEFAULTS: MapBoundsSettings = { mode: "union", buffer: 0, west: -180, south: -85, east: 180, north: 85 }
+export const mapBoundsAtom = atomWithStorage<MapBoundsSettings>("mapBounds", MAP_BOUNDS_DEFAULTS, undefined, { getOnInit: true })
 /** A Terrain Viewer tile service (tile-server/, e.g. http://localhost:3400),
  *  empty for none. When it answers, the Share dialog offers the view as a
  *  QGIS project (its /qgis.qgz with the view's parameters). */
