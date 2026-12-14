@@ -24,6 +24,18 @@
 // front faces by the depth test. Globe and raster's front-face culling are
 // left as they are.
 //
+// Seen from below, the terrain tiles' skirts (the walls MapLibre hangs from
+// every DEM tile's edges to hide the cracks between tiles of different zooms,
+// Terrain#_buildSkirts in src/render/terrain.ts) stand as curtains. MapLibre's
+// own terrainSkirtLength map option ("auto" or "none") drops them, but it is
+// read once, in the constructor: the map keeps it as map._terrainSkirtLength
+// and hands it to every Terrain it builds (setTerrain), which keeps its own
+// _terrainSkirtLength and builds its meshes, cached in Terrain#_meshCache,
+// from it. So while the switch is on, both are set to "none" and the cached
+// meshes are destroyed, to be rebuilt without skirts on the next frame; off,
+// the map's own value comes back the same way. Without skirts a hairline
+// crack can show where tiles of two zooms meet.
+//
 // Internals, checked on maplibre-gl 6.13.0: the names survive in the bundle.
 // When one is missing (a later release renamed it) the switch does nothing.
 import type { Map as MapLibreMap } from "maplibre-gl"
@@ -33,6 +45,16 @@ const GL_BACK = 0x0405
 interface CameraLike {
   _keepCameraAboveTerrain?: (tr: unknown) => unknown
   _raiseCameraByPitchAndZoom?: (tr: unknown) => unknown
+}
+type SkirtLength = "none" | "auto"
+interface MeshLike { destroy?: () => void }
+interface TerrainLike {
+  _terrainSkirtLength?: SkirtLength
+  _meshCache?: Record<string, MeshLike>
+}
+interface MapInternals {
+  _terrainSkirtLength?: SkirtLength
+  terrain?: TerrainLike | null
 }
 interface ContextLike {
   setCullFace?: (mode: { enable: boolean; mode: number; frontFace: number }) => void
@@ -44,6 +66,23 @@ const contextOf = (map: MapLibreMap): ContextLike | undefined =>
   (map as unknown as { painter?: { context?: ContextLike } }).painter?.context
 
 const passThrough = (tr: unknown) => tr
+
+// The skirt length each map had before the switch took it over.
+const ownSkirtLength = new WeakMap<MapLibreMap, SkirtLength>()
+
+// Sets the skirt length on the map (for the Terrain the next setTerrain
+// builds) and on its current Terrain, and drops that Terrain's cached meshes
+// so the next frame rebuilds them. Nothing happens when a name is missing.
+function setSkirtLength(map: MapLibreMap, length: SkirtLength): void {
+  const m = map as unknown as MapInternals
+  if (m._terrainSkirtLength !== "none" && m._terrainSkirtLength !== "auto") return
+  m._terrainSkirtLength = length
+  const terrain = m.terrain
+  if (!terrain || terrain._terrainSkirtLength === length || !terrain._meshCache) return
+  terrain._terrainSkirtLength = length
+  for (const key in terrain._meshCache) terrain._meshCache[key].destroy?.()
+  terrain._meshCache = {}
+}
 
 /** Whether this MapLibre has the methods the switch replaces. */
 export function canAllowCameraUnderTerrain(map: MapLibreMap): boolean {
@@ -72,15 +111,19 @@ export function setCameraUnderTerrain(map: MapLibreMap, allow: boolean): boolean
   if (allow) {
     cam._keepCameraAboveTerrain = passThrough
     cam._raiseCameraByPitchAndZoom = passThrough
+    const own = (map as unknown as MapInternals)._terrainSkirtLength
+    if (own === "none" || own === "auto") ownSkirtLength.set(map, own)
+    setSkirtLength(map, "none")
     if (ctx && typeof ctx.setCullFace === "function") {
-      const own = ctx.setCullFace
+      const ownCull = ctx.setCullFace
       ctx.setCullFace = function (mode) {
-        return own.call(this, mode.enable && mode.mode === GL_BACK ? { ...mode, enable: false } : mode)
+        return ownCull.call(this, mode.enable && mode.mode === GL_BACK ? { ...mode, enable: false } : mode)
       }
     }
   } else {
     delete cam._keepCameraAboveTerrain
     delete cam._raiseCameraByPitchAndZoom
+    setSkirtLength(map, ownSkirtLength.get(map) ?? "auto")
     if (ctx && Object.prototype.hasOwnProperty.call(ctx, "setCullFace")) delete ctx.setCullFace
   }
   map.triggerRepaint()
