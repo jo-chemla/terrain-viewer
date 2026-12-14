@@ -76,18 +76,6 @@
       "sha256": "38b9c23295688bec032eb20514fcf52d12f1c878654622986cbc425e724f1688"
     },
     {
-      "name": "unesco-world-heritage-components-compact.geojson",
-      "dir": "public/vector",
-      "size": 911302,
-      "sha256": "e78c23fbaf0c9ef91a609fa20aedaa0408a08cdc44f07c1bfbaf2b516a207e48"
-    },
-    {
-      "name": "unesco-world-heritage.geojson",
-      "dir": "public/vector",
-      "size": 653860,
-      "sha256": "e16cb902d533a46a8dbddbe2921da78b3edf4cdd6c5e092045118dfdcf32321e"
-    },
-    {
       "name": "scotland-dsm-overviews.vrt",
       "dir": "public/vrt",
       "size": 3792276,

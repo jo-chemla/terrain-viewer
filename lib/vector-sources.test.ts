@@ -173,6 +173,25 @@ test("companions are sources of their own; a GeoJSON source has no source-layer;
   const layer = vectorLayerSpecs(unesco, vectorStyleOf(unesco), "p")[0]
   assert.equal(layer["source-layer"], undefined)
   assert.equal(layer.id, "p-data-point")
+  // The components: the open-geodata PMTiles, layer "components" (its metadata), overzoomed past 9.
+  const unescoParts = findVectorSource("unesco-world-heritage-components")!
+  const spec = vectorSourceSpec(unescoParts, unescoParts.url)
+  assert.equal(spec.type, "vector")
+  assert.deepEqual(spec.tiles, ["pmtiles://https://terria-catalog.prod.heritagewatch.ai/exports/unesco-open-components.pmtiles/{z}/{x}/{y}"])
+  assert.equal(spec.maxzoom, 9)
+  assert.equal(vectorLayerSpecs(unescoParts, vectorStyleOf(unescoParts), "p")[0]["source-layer"], "components")
+})
+
+test("UNESCO: the open files of the open-geodata catalog only (built from whc001), never UNESCO's restricted server", () => {
+  for (const id of ["unesco-world-heritage", "unesco-world-heritage-components"]) {
+    const e = findVectorSource(id)!
+    assert.match(e.url, /^https:\/\/terria-catalog\.prod\.heritagewatch\.ai\/exports\/unesco-open-(sites|components)\.(geojson|pmtiles)$/)
+    assert.ok(!/unesco-sites\.geojson|unesco-whs\.pmtiles/.test(e.url))
+    assert.match(e.attribution ?? "", /UNESCO World Heritage Centre, data\.unesco\.org whc001, CC BY-SA 4\.0/)
+    assert.equal(e.licenseUrl, "https://creativecommons.org/licenses/by-sa/4.0/")
+    // Colored by category, the List in Danger first (danger is a boolean: "true" once made text).
+    assert.deepEqual(e.categories?.map((c) => [c.field, c.value]), [["danger", "true"], ["category", "Cultural"], ["category", "Natural"], ["category", "Mixed"]])
+  }
 })
 
 test("the Library's order: heritage as the Heritage map lists it, then UNESCO's list and components", () => {
@@ -307,7 +326,8 @@ test("a sample place is at or past the zoom its layers draw from (Zoom to's last
 })
 
 test("a file of the app's own origin sits under the base path; any other address is left alone", () => {
-  const unesco = findVectorSource("unesco-world-heritage")!
+  // UNESCO's list as the app served it until 2026-12-14 (scripts/build-unesco-vectors.mjs, the fallback).
+  const unesco = { ...findVectorSource("unesco-world-heritage")!, url: "/vector/unesco-world-heritage.geojson" }
   assert.ok(isAppFile(unesco.url) && !isAppFile("//example.com/x") && !isAppFile(vida.url))
   assert.equal(appFileUrl(unesco.url, "/"), "/vector/unesco-world-heritage.geojson")
   assert.equal(appFileUrl(unesco.url, "/terrain-viewer/"), "/terrain-viewer/vector/unesco-world-heritage.geojson")
@@ -444,7 +464,6 @@ test("compact GeoJSON: short keys named, shared values put back, a feature's own
   assert.equal(expandCompactGeoJSON(plain), plain)
   const proto = expandCompactGeoJSON({ type: "FeatureCollection", shared: { by: "k", values: {} }, features: [{ type: "Feature", properties: { k: "constructor" }, geometry: null }] }) as unknown as { features: { properties: Record<string, unknown> }[] }
   assert.deepEqual(proto.features[0].properties, { k: "constructor" })
-  assert.equal(findVectorSource("unesco-world-heritage-components")!.format, "compact")
 })
 
 test("new defaults reach a saved list once: added when first seen, never put back after a removal", () => {

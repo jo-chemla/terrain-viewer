@@ -38,7 +38,10 @@ import {
 import { hydrateAllPersistedCogs, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { withTileResultCache, setTileResultCacheEnabled } from "@/lib/tile-result-cache"
 import { withSlowTileStats, resetSlowTileProgress } from "@/lib/tile-timing-stats"
-import { MAX_BOUNDS_MODES, unionBounds, sharedBounds, bufferBounds, resolveCustomSourceBounds, outsideFence, type LngLatBoundsTuple } from "@/lib/max-bounds"
+import { MAX_BOUNDS_MODES, unionBounds, fenceWithOverlays, bufferBounds, resolveCustomSourceBounds, outsideFence, type LngLatBoundsTuple } from "@/lib/max-bounds"
+import { findVectorSource, resolveVectorUrl, appFileUrl } from "@/lib/vector-sources"
+import { tiltHint } from "@/lib/tilt-hint"
+import { vectorDatasetExtent } from "@/lib/dataset-extent"
 import { sectionOpenAtom } from "./TerrainControlPanel/TerrainControlPanel"
 import { getProjectConfig } from "@/lib/project-config"
 import { useTheme } from "@/lib/controls-utils"
@@ -1158,11 +1161,14 @@ export const QUERY_STATE_PARSERS = {
     // "terrain"/"raster"/"union" are resolved asynchronously from the active
     // source(s) (see the maxBounds effect below and lib/max-bounds.ts);
     // "custom" uses the four WSNE fields directly.
-    // Defaults to "terrain" so selecting a national dataset pins the camera to
-    // that country: resolveCustomSourceBounds returns the source's own extent
+    // Defaults to "union" (since 2026-12-14, "terrain" before): the fence is
+    // the union of the terrain and raster sources in use, widened to every
+    // active vector overlay (fenceWithOverlays), so a national terrain pins the
+    // camera to that country while a regional basemap or overlay elsewhere
+    // stays reachable: resolveCustomSourceBounds returns the source's own extent
     // (static `bounds` for WMS/WCS/TMS, COG metadata bbox otherwise) and null for
     // anything worldwide, so global sources stay completely unconstrained.
-    maxBoundsMode: parseAsStringLiteral(MAX_BOUNDS_MODES).withDefault("terrain"),
+    maxBoundsMode: parseAsStringLiteral(MAX_BOUNDS_MODES).withDefault("union"),
     maxBoundsBuffer: parseAsFloat.withDefault(0),
     maxBoundsWest: parseAsFloat.withDefault(-180),
     maxBoundsSouth: parseAsFloat.withDefault(-85),
@@ -1458,6 +1464,8 @@ export function TerrainViewer() {
   // from a previous historical-mode session. Every other split style in
   // historical mode honors the user's chosen gridLayout.
   const isHistoricalMode = state.appMode === "historical"
+  const isHistoricalModeRef = useRef(isHistoricalMode)
+  isHistoricalModeRef.current = isHistoricalMode
   // nuqs ⇄ atom bridge for the split gutter (see the splitRatio parser's
   // comment): a URL that explicitly carries ?splitRatio seeds the live atom
   // once at load (an explicit link wins over the localStorage-remembered
@@ -3072,8 +3080,10 @@ export function TerrainViewer() {
         const onDown = (e: maplibregl.MapMouseEvent) => {
           if (!(e.originalEvent.button === 2 || e.originalEvent.ctrlKey) || Date.now() - tiltHintShownRef.current < 8000) return
           tiltHintShownRef.current = Date.now()
-          pushToast({ key: "2d-tilt", title: "2D mode: the view is locked top-down", body: "Tilt and rotation need 3D (or globe) mode.", duration: 8000,
-            action: { label: "Switch to 3D", onClick: () => setState({ viewMode: "3d" }) } })
+          // Historical is held in 2D: the way out is the Terrain mode in 3D (lib/tilt-hint.ts).
+          const hint = tiltHint(isHistoricalModeRef.current)
+          pushToast({ key: "2d-tilt", title: hint.title, body: hint.body, duration: 8000,
+            action: { label: hint.label, onClick: () => setState(hint.updates) } })
         }
         map.on("mousedown", onDown)
         tiltHintOff.push(() => map.off("mousedown", onDown))
@@ -3795,6 +3805,10 @@ export function TerrainViewer() {
 
 
 
+  // The vector overlays switched on in the active views (view A's list for
+  // every view without per-view basemaps), for the fence below.
+  const fenceOverlayKey = Array.from(new Set(activeViewIds.flatMap((side) =>
+    (state.basemapPerView && side !== "A" ? ((stateAny[`vectorOverlayIds${side}`] as string[] | undefined) ?? []) : (state.vectorOverlayIds ?? []))))).join(",")
   useEffect(() => {
     if (state.maxBoundsMode === "none") {
       setResolvedMaxBounds(null)
@@ -3807,6 +3821,7 @@ export function TerrainViewer() {
 
     let cancelled = false
     const resolveOpts = { useCogProtocolVsTitiler, titilerEndpoint }
+    const fenceOverlayIds = fenceOverlayKey ? fenceOverlayKey.split(",") : []
     // One fence for all the synced views, from every active view's own
     // sources (sharedBounds: their overlap, else their union), not from view
     // A alone: a fence B could not honour left it clamped and out of sync.
@@ -3834,7 +3849,18 @@ export function TerrainViewer() {
         }
         return null
       }))
-      const bounds: LngLatBoundsTuple | null = sharedBounds(viewBounds)
+      // Every active vector overlay stays reachable inside the fence (its
+      // extent from the entry, the PMTiles header, the TileJSON or the
+      // GeoJSON, cached per address by lib/dataset-extent.ts).
+      const overlayBounds = await Promise.all(fenceOverlayIds.map(async (id) => {
+        const entry = findVectorSource(id, customVectorSourcesForLinks)
+        if (!entry) return null
+        try {
+          const resolved = await resolveVectorUrl(entry)
+          return await vectorDatasetExtent(entry, { url: resolved ? appFileUrl(resolved, import.meta.env.BASE_URL) : null })
+        } catch { return null }
+      }))
+      const bounds: LngLatBoundsTuple | null = fenceWithOverlays(viewBounds, overlayBounds)
       // An automatic fence is never tighter than MIN_FENCE_SPAN_DEG across.
       // The size of a single survey (the Bhotekoshi reaches are 8 km) is
       // unusable: measured on a 0.24 deg box, zooming out stopped at z10.9
@@ -3861,6 +3887,7 @@ export function TerrainViewer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource), activeViewsKey,
     customTerrainSources, customBasemapSources, useCogProtocolVsTitiler, titilerEndpoint, isHistoricalMode,
+    fenceOverlayKey, customVectorSourcesForLinks,
   ])
 
   // A source that is not already Web Mercator has its tiles reprojected by

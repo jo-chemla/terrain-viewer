@@ -15,7 +15,7 @@ import { TerraDrawMultiMapAdapter, drawPerf } from '@/lib/terra-draw-multi-map-a
 import { Download, Upload, Trash2, MousePointer, MapPin, Minus, Pentagon, Square, Circle, Plus, Edit, Layers as LayersIcon, Repeat2, ChevronLeft, ChevronRight, ChevronDown, Target, Link, Loader2, RefreshCw, ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react'
 import { fetchVectorData, nameFromUrl, vectorFormatFromName, VECTOR_FILE_ACCEPT } from '@/lib/remote-vector'
 import { prepareDrawingFeatures, prepareStoredLayer, DRAW_CHUNK_SIZE, type DrawingInput, type PreparedDrawing } from '@/lib/drawing-import-client'
-import { addFeaturesInChunks } from '@/lib/terra-draw-bulk'
+import { addFeaturesInChunks, LOAD_PROGRESS_MIN, nextPaint, showsLoadProgress } from '@/lib/terra-draw-bulk'
 import { chunked } from '@/lib/drawing-normalize'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -209,8 +209,8 @@ async function hydratePersistedVectorLayers(layers: DrawLayer[]): Promise<Prepar
 
 // --- LOADING MANY FEATURES ---
 
-/** From this many features a load shows its progress in a toast. */
-const LOAD_TOAST_MIN = 5000
+/** From this many features a load shows its progress in a toast (lib/terra-draw-bulk.ts). */
+const LOAD_TOAST_MIN = LOAD_PROGRESS_MIN
 /** From this many bytes a file shows a toast while it is read. */
 const READ_TOAST_MIN_BYTES = 4_000_000
 
@@ -236,9 +236,12 @@ let syncDrawAtomNow: (() => void) | null = null
  */
 async function loadIntoDraw(draw: TerraDraw, chunks: GeoJSONFeature[][], opts: { name: string; toastKey: string; isCurrent?: () => boolean }) {
     const count = chunks.reduce((n, c) => n + c.length, 0)
-    const showProgress = count >= LOAD_TOAST_MIN
+    const showProgress = showsLoadProgress(count)
     const t0 = performance.now()
+    const progress = (body: string) => pushToast({ key: opts.toastKey, title: `Loading "${opts.name}"`, body, duration: Infinity })
     try {
+        // On screen before the first chunk, not only after it.
+        if (showProgress) { progress(`0 of ${count.toLocaleString()} features`); await nextPaint() }
         const r = await addFeaturesInChunks(draw, chunks as Parameters<TerraDraw['addFeatures']>[0][], {
             isCurrent: opts.isCurrent,
             wrap: (add) => {
@@ -246,10 +249,11 @@ async function loadIntoDraw(draw: TerraDraw, chunks: GeoJSONFeature[][], opts: {
                 drawAdapter?.mute(true)
                 try { return add() } finally { quietAdd = false; drawAdapter?.mute(false) }
             },
-            onProgress: showProgress
-                ? (done) => pushToast({ key: opts.toastKey, title: `Loading "${opts.name}"`, body: `${done.toLocaleString()} of ${count.toLocaleString()} features`, duration: Infinity })
-                : undefined,
+            onProgress: showProgress ? (done) => progress(`${done.toLocaleString()} of ${count.toLocaleString()} features`) : undefined,
         })
+        // The redraw and the copy into the atom below hold the thread once
+        // more: say so, painted, before they start.
+        if (showProgress) { progress(`Drawing ${count.toLocaleString()} features…`); await nextPaint() }
         if (count >= LOAD_TOAST_MIN) console.info(`[TerraDraw] "${opts.name}": ${r.added} features in ${chunks.length} chunks, ${Math.round(performance.now() - t0)} ms (longest chunk ${Math.round(r.longestMs)} ms)`)
         return r
     } finally {

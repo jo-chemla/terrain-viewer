@@ -4359,8 +4359,8 @@
         "union",
         "custom"
       ],
-      "default": "terrain",
-      "defaultSource": "\"terrain\"",
+      "default": "union",
+      "defaultSource": "\"union\"",
       "note": "Max map bounds (Settings > Map Bounds) — constrains pan/zoom rather than a one-shot camera fly like the smart-zoom/fit-to-bounds features above."
     },
     {
