@@ -28,19 +28,27 @@ export type ViewZoomInput = {
   terrain?: SourceZoomRange
   /** Whether the view's terrain counts at all (false in historical mode, which draws none). */
   terrainCounts: boolean
+  /** Whether some terrain visualization is drawn in this view (the 3D mesh,
+   *  hillshade, any relief mode). Only then does the terrain's minzoom count
+   *  for the lowest zoom; defaults to terrainCounts. */
+  terrainVisible?: boolean
   /** The view's raster basemap range, when it is a library or user source. */
   basemap?: SourceZoomRange
   /** Whether this view draws its raster basemap (Raster Basemap on for it, or historical mode). */
   basemapVisible: boolean
 }
 
-export function mapZoomLimits(views: ViewZoomInput[]): { minZoom: number; maxZoom: number } {
+/** `overlayMinZooms`: the minzoom of every visible overlay of any view
+ *  (raster and vector overlays, drawings; 0 when unknown). They never cap
+ *  the highest zoom, but they lower the lowest one: the lowest zoom is the
+ *  minimum over everything visible, never the maximum (2026-12-14). */
+export function mapZoomLimits(views: ViewZoomInput[], overlayMinZooms: number[] = []): { minZoom: number; maxZoom: number } {
   const maxs: number[] = []
-  const mins: number[] = []
+  const mins: number[] = [...overlayMinZooms]
   for (const v of views) {
     if (v.terrainCounts) {
       maxs.push(v.terrain ? v.terrain.maxzoom : MAX_MAP_ZOOM)
-      mins.push(v.terrain ? v.terrain.minzoom : 0)
+      if (v.terrainVisible ?? true) mins.push(v.terrain ? v.terrain.minzoom : 0)
     }
     if (v.basemapVisible) {
       maxs.push(v.basemap ? v.basemap.maxzoom : MAX_MAP_ZOOM)

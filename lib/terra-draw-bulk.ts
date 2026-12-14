@@ -22,9 +22,9 @@ import type { TerraDraw } from "terra-draw"
 import { yieldToMain } from "./drawing-import-client"
 
 /** From this many features a drawing load shows its progress in a toast
- *  (TerraDrawSystem.tsx's loadIntoDraw). 25,000 since 2026-12-14: below it a
- *  load takes a fraction of a second. */
-export const LOAD_PROGRESS_MIN = 25_000
+ *  (TerraDrawSystem.tsx's loadIntoDraw). Back to 5,000 on 2026-12-14 (25,000
+ *  for a day): the toast now updates in place, so it costs nothing to show. */
+export const LOAD_PROGRESS_MIN = 5_000
 export const showsLoadProgress = (count: number): boolean => count >= LOAD_PROGRESS_MIN
 
 /** Resolves once the page has painted: a toast pushed just before is on

@@ -29,6 +29,7 @@ import {
   isSettingsSaveProjectOpenAtom, isSettingsResourcesOpenAtom,
   isSettingsWhatsNewOpenAtom, lastSeenChangelogAtAtom, changelogViewAtom, changelogEntriesOpenAtom,
   isTourOpenAtom, isSettingsTileServiceOpenAtom, tileUrlsBetaEnabledAtom,
+  mapBoundsAtom, MAP_BOUNDS_DEFAULTS, type MapBoundsSettings,
 } from "@/lib/settings-atoms"
 import { CHANGELOG_ENTRIES, LATEST_CHANGELOG_RELEASED_AT, type ChangelogEntry } from "@/lib/changelog"
 import { MAX_BOUNDS_MODES, type MaxBoundsMode } from "@/lib/max-bounds"
@@ -329,6 +330,10 @@ const ChangelogEntryList: React.FC<{ entries: ChangelogEntry[]; onImageClick: (s
 const EXCLUDED_STATE_KEYS = ["project", "terrainUrl", "basemapUrl"]
 
 export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: boolean) => void; state: AppState, setState: SetAppState; historicalMode?: boolean }> = ({ isOpen, onOpenChange, state, setState, historicalMode = false }) => {
+  // Settings → Map bounds: local (lib/settings-atoms.ts mapBoundsAtom), not in the URL.
+  const [mapBoundsStored, setMapBoundsStored] = useAtom(mapBoundsAtom)
+  const mapBounds = { ...MAP_BOUNDS_DEFAULTS, ...mapBoundsStored }
+  const setMapBounds = (patch: Partial<MapBoundsSettings>) => setMapBoundsStored((prev) => ({ ...MAP_BOUNDS_DEFAULTS, ...prev, ...patch }))
   const { theme, toggleTheme, setTheme: setAppTheme } = useTheme()
   const { setTheme: setColorTheme } = useColorTheme()
   const [showThemeEditor, setShowThemeEditor] = useState(false)
@@ -1346,11 +1351,13 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
           <Separator />
           <CollapsibleSection title="Map bounds constraints" openAtom={isSettingsMapBoundsOpenAtom}>
             <p className="text-xs text-muted-foreground">
-              Constrains panning/zooming to a bounding box. "Terrain"/"Raster"/"Union" are
-              resolved automatically from the active source(s) (COG/tilejson metadata) and
-              update if you switch sources. Union, the default, takes in both. Worldwide
-              sources set no fence, and the fence always widens to take in the active vector
-              overlays, so their Zoom to is never stopped by it.
+              Constrains panning/zooming to a bounding box, kept in this browser (not in links).
+              Union, the default, fences to everything shown: the terrain where a terrain mode
+              is drawn, the raster basemap when it is on, raster and vector overlays and
+              drawings. As soon as one of them is worldwide (Mapterhorn, a built-in basemap)
+              there is no fence. "Terrain"/"Raster" fence to that source, widened to the
+              overlays. A view already outside a new fence widens it instead of being
+              snapped back.
             </p>
             <p className="text-xs text-muted-foreground">
               <span className="font-medium text-foreground">Smart bounds zoom:</span> clicking a
@@ -1362,13 +1369,13 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
             <div className="space-y-1">
               <Label>Mode</Label>
               <Select
-                value={state.maxBoundsMode}
-                onValueChange={(value) => setState({ maxBoundsMode: value as MaxBoundsMode })}
+                value={mapBounds.mode}
+                onValueChange={(value) => setMapBounds({ mode: value as MaxBoundsMode })}
                 items={{
                   none: "None",
                   terrain: "Terrain Source Bounds",
                   raster: "Raster Basemap Bounds",
-                  union: "Union (Terrain + Raster)",
+                  union: "Union (everything shown)",
                   custom: "Custom (WSNE)",
                 }}
               >
@@ -1382,7 +1389,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                         none: "None",
                         terrain: "Terrain Source Bounds",
                         raster: "Raster Basemap Bounds",
-                        union: "Union (Terrain + Raster)",
+                        union: "Union (everything shown)",
                         custom: "Custom (WSNE)",
                       }[mode]}
                     </SelectItem>
@@ -1390,7 +1397,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                 </SelectContent>
               </Select>
             </div>
-            {state.maxBoundsMode !== "none" && (
+            {mapBounds.mode !== "none" && (
               <div className="space-y-1">
                 <Label htmlFor="max-bounds-buffer">Buffer (degrees)</Label>
                 <Input
@@ -1398,29 +1405,29 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   type="number"
                   step="0.01"
                   min="0"
-                  value={state.maxBoundsBuffer}
-                  onChange={(e) => setState({ maxBoundsBuffer: Number.parseFloat(e.target.value) || 0 })}
+                  value={mapBounds.buffer}
+                  onChange={(e) => setMapBounds({ buffer: Number.parseFloat(e.target.value) || 0 })}
                   className="cursor-text"
                 />
               </div>
             )}
-            {state.maxBoundsMode === "custom" && (
+            {mapBounds.mode === "custom" && (
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <Label htmlFor="max-bounds-west">West</Label>
-                  <Input id="max-bounds-west" type="number" value={state.maxBoundsWest} onChange={(e) => setState({ maxBoundsWest: Number.parseFloat(e.target.value) || 0 })} className="cursor-text" />
+                  <Input id="max-bounds-west" type="number" value={mapBounds.west} onChange={(e) => setMapBounds({ west: Number.parseFloat(e.target.value) || 0 })} className="cursor-text" />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="max-bounds-south">South</Label>
-                  <Input id="max-bounds-south" type="number" value={state.maxBoundsSouth} onChange={(e) => setState({ maxBoundsSouth: Number.parseFloat(e.target.value) || 0 })} className="cursor-text" />
+                  <Input id="max-bounds-south" type="number" value={mapBounds.south} onChange={(e) => setMapBounds({ south: Number.parseFloat(e.target.value) || 0 })} className="cursor-text" />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="max-bounds-east">East</Label>
-                  <Input id="max-bounds-east" type="number" value={state.maxBoundsEast} onChange={(e) => setState({ maxBoundsEast: Number.parseFloat(e.target.value) || 0 })} className="cursor-text" />
+                  <Input id="max-bounds-east" type="number" value={mapBounds.east} onChange={(e) => setMapBounds({ east: Number.parseFloat(e.target.value) || 0 })} className="cursor-text" />
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="max-bounds-north">North</Label>
-                  <Input id="max-bounds-north" type="number" value={state.maxBoundsNorth} onChange={(e) => setState({ maxBoundsNorth: Number.parseFloat(e.target.value) || 0 })} className="cursor-text" />
+                  <Input id="max-bounds-north" type="number" value={mapBounds.north} onChange={(e) => setMapBounds({ north: Number.parseFloat(e.target.value) || 0 })} className="cursor-text" />
                 </div>
               </div>
             )}

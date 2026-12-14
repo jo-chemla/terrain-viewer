@@ -26,7 +26,7 @@ import OpenInNewTabControl, { isInIframe } from "./MapControls/OpenInNewTabContr
 import GeolocateControlThemed from "./MapControls/GeolocateControlThemed"
 import { GEOREF_TYPE_IDS } from "@/lib/georef"
 import { mapZoomLimits } from "@/lib/map-zoom-limits"
-import { parseVizViews, viewDrawsMode, distinctModeLabels, allModeLabels } from "@/lib/viz-views"
+import { parseVizViews, viewDrawsMode, viewDrawsTerrain, distinctModeLabels, allModeLabels } from "@/lib/viz-views"
 import { COLOR_RAMP_IDS, computePropertyRampExpression, parseAsCustomRampStops, DEFAULT_SLOPE_CUSTOM_STOPS, DEFAULT_SHAPE_INDEX_CUSTOM_STOPS, rampSessionOverridesAtom } from "@/lib/color-ramps"
 import {HILLSHADE_METHODS, type TerrainSource } from "@/lib/terrain-types"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
@@ -34,14 +34,15 @@ import {
   mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, customVectorSourcesAtom, highResTerrainAtom,
   viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom,
   appModeAtom, type AppMode, isHistoricalHostname, isRemHostname, isProdHostname,
-  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom } from "@/lib/settings-atoms"
+  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS } from "@/lib/settings-atoms"
 import { hydrateAllPersistedCogs, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { withTileResultCache, setTileResultCacheEnabled } from "@/lib/tile-result-cache"
 import { withSlowTileStats, resetSlowTileProgress } from "@/lib/tile-timing-stats"
-import { MAX_BOUNDS_MODES, unionBounds, fenceWithOverlays, bufferBounds, resolveCustomSourceBounds, outsideFence, type LngLatBoundsTuple } from "@/lib/max-bounds"
+import { autoFence, bufferBounds, keepViewInside, keepZoomAllowed, resolveCustomSourceBounds, outsideFence, viewBox, type FenceFootprint, type FenceLayer, type LngLatBoundsTuple } from "@/lib/max-bounds"
 import { findVectorSource, resolveVectorUrl, appFileUrl } from "@/lib/vector-sources"
 import { tiltHint } from "@/lib/tilt-hint"
-import { vectorDatasetExtent } from "@/lib/dataset-extent"
+import { vectorDatasetExtent, geometriesBounds } from "@/lib/dataset-extent"
+import { drawingFeaturesAtom, drawingsVisibleAtom } from "./TerrainControlPanel/TerraDrawSystem"
 import { sectionOpenAtom } from "./TerrainControlPanel/TerrainControlPanel"
 import { getProjectConfig } from "@/lib/project-config"
 import { useTheme } from "@/lib/controls-utils"
@@ -1156,24 +1157,8 @@ export const QUERY_STATE_PARSERS = {
     // animPlaying, animPlaying360, animPose1, animPose2Delta) lives in its own nuqs
     // hook inside CameraUtilities.tsx, not in this shared bag.
     invertColorRamp: parseAsBoolean.withDefault(false),
-    // Max map bounds (Settings > Map Bounds) — constrains pan/zoom rather than a
-    // one-shot camera fly like the smart-zoom/fit-to-bounds features above.
-    // "terrain"/"raster"/"union" are resolved asynchronously from the active
-    // source(s) (see the maxBounds effect below and lib/max-bounds.ts);
-    // "custom" uses the four WSNE fields directly.
-    // Defaults to "union" (since 2026-12-14, "terrain" before): the fence is
-    // the union of the terrain and raster sources in use, widened to every
-    // active vector overlay (fenceWithOverlays), so a national terrain pins the
-    // camera to that country while a regional basemap or overlay elsewhere
-    // stays reachable: resolveCustomSourceBounds returns the source's own extent
-    // (static `bounds` for WMS/WCS/TMS, COG metadata bbox otherwise) and null for
-    // anything worldwide, so global sources stay completely unconstrained.
-    maxBoundsMode: parseAsStringLiteral(MAX_BOUNDS_MODES).withDefault("union"),
-    maxBoundsBuffer: parseAsFloat.withDefault(0),
-    maxBoundsWest: parseAsFloat.withDefault(-180),
-    maxBoundsSouth: parseAsFloat.withDefault(-85),
-    maxBoundsEast: parseAsFloat.withDefault(180),
-    maxBoundsNorth: parseAsFloat.withDefault(85),
+    // Max map bounds (Settings > Map Bounds) are local since 2026-12-14
+    // (mapBoundsAtom in lib/settings-atoms.ts), no longer URL fields.
 }
 
 // A view's zoom range as its terrain or basemap reports it (zoomRanges in
@@ -1252,6 +1237,10 @@ export function TerrainViewer() {
   // row split was a plain equal percentage. Measured the same way as width.
   const [splitContainerHeight, setSplitContainerHeight] = useState(0)
   const [splitRatio, setSplitRatio] = useAtom(splitRatioAtom)
+  // Settings → Map Bounds (local, lib/settings-atoms.ts); a stored record
+  // from before a field existed takes the default for it.
+  const mapBoundsStored = useAtomValue(mapBoundsAtom)
+  const mapBounds = { ...MAP_BOUNDS_DEFAULTS, ...mapBoundsStored }
   const [colorizeMapBorders] = useAtom(colorizeMapBordersAtom)
   const [colorizeMapBordersInset] = useAtom(colorizeMapBordersInsetAtom)
   const [sideColorOverrides] = useAtom(sideColorOverridesAtom)
@@ -3638,26 +3627,62 @@ export function TerrainViewer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapPaddingFor, mapLoaded, activeViewsKey, resettleTerrainElevation, reconcileSyncedViews])
 
+  // What each active view draws, for the lowest zoom and the fence below:
+  // its terrain only where some terrain visualization is drawn (the 3D
+  // mesh, hillshade, any relief mode: lib/viz-views.ts viewDrawsTerrain),
+  // its raster basemap only where it is shown, and the overlays switched on
+  // in it (raster and vector overlays: view A's lists for every view
+  // without per-view basemaps), plus the drawings when they are shown.
+  const effectiveVizViews = isSplit && !state.vizSync ? (state.vizViews ?? "") : ""
+  const viewDrawsTerrainSide = (side: ViewId) => viewDrawsTerrain(stateAny, side, effectiveVizViews)
+  const viewDrawsBasemapSide = (side: ViewId) => isHistoricalMode || (!!state.showRasterBasemap && viewDrawsMode(parseVizViews(effectiveVizViews), "showRasterBasemap", side))
+  const drawnKey = activeViewIds.map((side) => `${side}${viewDrawsTerrainSide(side) ? "t" : ""}${viewDrawsBasemapSide(side) ? "b" : ""}`).join(",")
+  const rasterOverlayKey = Array.from(new Set(activeViewIds.flatMap((side) =>
+    (state.basemapPerView && side !== "A" ? ((stateAny[`overlayBasemapIds${side}`] as string[] | undefined) ?? []) : (state.overlayBasemapIds ?? []))))).join(",")
+  const fenceOverlayKey = Array.from(new Set(activeViewIds.flatMap((side) =>
+    (state.basemapPerView && side !== "A" ? ((stateAny[`vectorOverlayIds${side}`] as string[] | undefined) ?? []) : (state.vectorOverlayIds ?? []))))).join(",")
+  const drawingFeatures = useAtomValue(drawingFeaturesAtom)
+  const drawingsVisible = useAtomValue(drawingsVisibleAtom)
+  // The drawings' box, rounded so a feature edited inside it re-resolves nothing.
+  const drawingsBoxKey = useMemo(() => {
+    if (!drawingsVisible || !drawingFeatures.length) return ""
+    const b = geometriesBounds(drawingFeatures.map((f) => f.geometry))
+    return b ? b.map((v) => v.toFixed(3)).join(",") : ""
+  }, [drawingFeatures, drawingsVisible])
+
   // The camera's zoom limits (lib/map-zoom-limits.ts): the highest maxzoom
   // among every active view's terrain and every raster basemap a view
-  // actually draws, plus one level of overzoom. Overlays (raster, vector,
-  // coverage) never limit it, a hidden basemap neither, and a coarse source
+  // actually draws, plus one level of overzoom; the lowest zoom is the
+  // minimum over everything visible (overlays and drawings included, a
+  // terrain no view draws excluded), never the maximum. Overlays never
+  // limit the highest zoom, a hidden basemap neither, and a coarse source
   // in one view (GEM-15, z13) no longer caps the views that can still refine.
   const { minZoom: effectiveMinZoom, maxZoom: effectiveMaxZoom } = useMemo(() => {
-      const vizMask = parseVizViews(state.vizSync ? "" : state.vizViews)
+      const customVector = customVectorSourcesForLinks
+      const overlayMinZooms = [
+          ...(rasterOverlayKey ? rasterOverlayKey.split(",") : []).flatMap((id) => {
+              const entry = customBasemapSources.find((s) => s.id === id)
+              return entry ? [entry.minzoom ?? 0] : []
+          }),
+          ...(fenceOverlayKey ? fenceOverlayKey.split(",") : []).flatMap((id) => {
+              const entry = findVectorSource(id, customVector)
+              return entry ? [entry.minzoom ?? 0] : []
+          }),
+          ...(drawingsBoxKey ? [0] : []),
+      ]
       return mapZoomLimits(activeViewIds.map((side) => {
           const terrainCustom = followsSourceRange(stateAny[sourceFieldName(side)])
           const basemapCustom = customBasemapSources.some((s) => s.id === perViewResolved[side].basemapSource)
-          const drawsBasemap = isHistoricalMode || (state.showRasterBasemap && (!isSplit || state.vizSync || viewDrawsMode(vizMask, "showRasterBasemap", side)))
           return {
               terrain: terrainCustom ? zoomRanges[side] : undefined,
               terrainCounts: !isHistoricalMode,
+              terrainVisible: viewDrawsTerrainSide(side),
               basemap: basemapCustom ? basemapZoomRanges[side] : undefined,
-              basemapVisible: drawsBasemap,
+              basemapVisible: viewDrawsBasemapSide(side),
           }
-      }))
+      }), overlayMinZooms)
       // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeViewsKey, zoomRanges, basemapZoomRanges, customTerrainSources, customBasemapSources, isHistoricalMode, isSplit, state.showRasterBasemap, state.vizSync, state.vizViews, ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource)])
+  }, [activeViewsKey, zoomRanges, basemapZoomRanges, customTerrainSources, customBasemapSources, customVectorSourcesForLinks, isHistoricalMode, drawnKey, rasterOverlayKey, fenceOverlayKey, drawingsBoxKey, ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource)])
 
   // <Map minZoom/maxZoom> are left as fixed constants (see the JSX below) rather
   // than driven declaratively from effectiveMinZoom/effectiveMaxZoom: react-map-
@@ -3702,7 +3727,11 @@ export function TerrainViewer() {
       // gridLayout/view-count change still remounts the views that enter
       // or leave the active set, so this stays defensive either way.
       const map = mapRefs[side].current?.getMap()
-      if (mapLoaded[side] && map) applySafeZoomBounds(map, effectiveMinZoom, effectiveMaxZoom)
+      // Never pull the camera in (lib/max-bounds.ts keepZoomAllowed): a view
+      // already zoomed out past the new lowest zoom keeps its zoom, and the
+      // limit follows it down; setMinZoom would otherwise call setZoom, a
+      // camera command, possibly under a held pointer.
+      if (mapLoaded[side] && map) applySafeZoomBounds(map, keepZoomAllowed(effectiveMinZoom, map.getZoom()), effectiveMaxZoom)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effectiveMinZoom, effectiveMaxZoom, mapLoaded, activeViewsKey, applySafeZoomBounds])
@@ -3721,6 +3750,9 @@ export function TerrainViewer() {
   // on the served bundle: 360 throws, 359.9 does not, and the raw footprint
   // silently corrupts the zoom instead.
   const setResolvedMaxBounds = useCallback((b: LngLatBoundsTuple | null) => setResolvedMaxBoundsRaw(sanitizeBounds(b)), [])
+  // Dev only: the computed fence and lowest zoom, for an automated browser
+  // that cannot render the map (window.__tv, see above).
+  if (import.meta.env.DEV && window.__tv) Object.assign(window.__tv as object, { fence: resolvedMaxBounds, minZoom: effectiveMinZoom })
 
   // maxBounds on its own is unusably strict for a country-shaped extent: maplibre
   // refuses to zoom out past the point where the bounds fill the viewport, so a
@@ -3768,7 +3800,7 @@ export function TerrainViewer() {
   // a custom source in the fencing role.
   useEffect(() => {
     registerFenceEscape((target, run) => {
-      const mode = state.maxBoundsMode
+      const mode = mapBounds.mode
       const terrainRole = !isHistoricalMode && (mode === "terrain" || mode === "union")
       const basemapRole = mode === "raster" || mode === "union"
       const terrainSides = terrainRole ? activeViewIds.filter((side) => followsSourceRange(stateAny[sourceFieldName(side)])) : []
@@ -3788,7 +3820,7 @@ export function TerrainViewer() {
     })
     return () => registerFenceEscape(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.maxBoundsMode, state.basemapPerView, isHistoricalMode, activeViewsKey, customTerrainSources, customBasemapSources, perViewResolved])
+  }, [mapBounds.mode, state.basemapPerView, isHistoricalMode, activeViewsKey, customTerrainSources, customBasemapSources, perViewResolved])
 
   // The terrain picker's pre-flight fence reaches every active map through
   // this (lib/underzoom.ts's applyBoundedViewAll).
@@ -3805,62 +3837,94 @@ export function TerrainViewer() {
 
 
 
-  // The vector overlays switched on in the active views (view A's list for
-  // every view without per-view basemaps), for the fence below.
-  const fenceOverlayKey = Array.from(new Set(activeViewIds.flatMap((side) =>
-    (state.basemapPerView && side !== "A" ? ((stateAny[`vectorOverlayIds${side}`] as string[] | undefined) ?? []) : (state.vectorOverlayIds ?? []))))).join(",")
+  // The box the views show now (top-down, lib/max-bounds.ts viewBox), for
+  // keepViewInside: from each loaded map, else from the URL camera.
+  const currentViewsBox = useCallback((): LngLatBoundsTuple | null => {
+    let box: LngLatBoundsTuple | null = null
+    for (const side of activeViewIds) {
+      const map = mapRefs[side].current?.getMap()
+      if (!map) continue
+      const c = map.getCenter(), el = map.getContainer()
+      const b = viewBox([c.lng, c.lat], map.getZoom(), el.clientWidth || 1, el.clientHeight || 1)
+      box = box ? [Math.min(box[0], b[0]), Math.min(box[1], b[1]), Math.max(box[2], b[2]), Math.max(box[3], b[3])] : b
+    }
+    if (box) return box
+    if (typeof window === "undefined") return null
+    return viewBox([state.lng, state.lat], state.zoom, window.innerWidth, window.innerHeight)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeViewsKey, state.lng, state.lat, state.zoom])
+  const currentViewsBoxRef = useRef(currentViewsBox)
+  currentViewsBoxRef.current = currentViewsBox
+
   useEffect(() => {
-    if (state.maxBoundsMode === "none") {
+    if (mapBounds.mode === "none") {
       setResolvedMaxBounds(null)
       return
     }
-    if (state.maxBoundsMode === "custom") {
-      setResolvedMaxBounds([state.maxBoundsWest, state.maxBoundsSouth, state.maxBoundsEast, state.maxBoundsNorth])
+    if (mapBounds.mode === "custom") {
+      setResolvedMaxBounds([mapBounds.west, mapBounds.south, mapBounds.east, mapBounds.north])
       return
     }
+    const mode = mapBounds.mode
 
     let cancelled = false
     const resolveOpts = { useCogProtocolVsTitiler, titilerEndpoint }
-    const fenceOverlayIds = fenceOverlayKey ? fenceOverlayKey.split(",") : []
-    // One fence for all the synced views, from every active view's own
-    // sources (sharedBounds: their overlap, else their union), not from view
-    // A alone: a fence B could not honour left it clamped and out of sync.
-    const perView = activeViewIds.map((side) => ({
-      terrain: followsSourceRange(stateAny[sourceFieldName(side)]) ? findTerrainSource(stateAny[sourceFieldName(side)], customTerrainSources) : undefined,
-      basemap: customBasemapSources.find((s) => s.id === perViewResolved[side].basemapSource),
-    }))
-
-    // Historical mode draws no terrain, so a fence around the terrain source
-    // picked in terrain mode has nothing to protect and only pins the imagery
-    // to that footprint (a regional LiDAR picked in terrain mode, then a
-    // switch to historical: stuck inside it). The terrain half is ignored
-    // there; "terrain" fences nothing, "union" fences the basemap alone.
-    const terrainFenced = !isHistoricalMode
-    ;(async () => {
-      const viewBounds = await Promise.all(perView.map(async ({ terrain, basemap }) => {
-        if (state.maxBoundsMode === "terrain") return terrainFenced ? resolveCustomSourceBounds(terrain, resolveOpts) : null
-        if (state.maxBoundsMode === "raster") return resolveCustomSourceBounds(basemap, resolveOpts)
-        if (state.maxBoundsMode === "union") {
-          const [terrainBounds, rasterBounds] = await Promise.all([
-            terrainFenced ? resolveCustomSourceBounds(terrain, resolveOpts) : Promise.resolve(null),
-            resolveCustomSourceBounds(basemap, resolveOpts),
-          ])
-          return unionBounds(terrainBounds, rasterBounds)
-        }
-        return null
-      }))
-      // Every active vector overlay stays reachable inside the fence (its
-      // extent from the entry, the PMTiles header, the TileJSON or the
-      // GeoJSON, cached per address by lib/dataset-extent.ts).
-      const overlayBounds = await Promise.all(fenceOverlayIds.map(async (id) => {
-        const entry = findVectorSource(id, customVectorSourcesForLinks)
-        if (!entry) return null
+    const footprintOf = async (source: Parameters<typeof resolveCustomSourceBounds>[0]): Promise<FenceFootprint> =>
+      (await resolveCustomSourceBounds(source, resolveOpts).catch(() => null)) ?? "world"
+    // One fence for every view: the union over everything any active view
+    // draws (lib/max-bounds.ts autoFence), never the overlap of the views
+    // (that tighter box trapped the Historic Cairo side by side). A layer
+    // that is worldwide, built in (Mapterhorn, Google imagery) or whose
+    // extent cannot be read counts as the world: no fence.
+    const layerJobs: Promise<FenceLayer | null>[] = []
+    for (const side of activeViewIds) {
+      // Historical mode draws no terrain; a 2D view with no terrain
+      // visualization neither: its terrain fences nothing.
+      if (viewDrawsTerrainSide(side)) {
+        // A built-in terrain is worldwide; a library entry not (yet) in this
+        // browser's list still has its shipped bounds (staticBoundsFor by id).
+        const id = stateAny[sourceFieldName(side)] as string | undefined
+        const entry = id && !BUILTIN_TERRAIN_IDS.has(id)
+          ? (findTerrainSource(id, customTerrainSources) ?? ({ id } as Parameters<typeof resolveCustomSourceBounds>[0]))
+          : undefined
+        layerJobs.push(entry
+          ? footprintOf(entry).then((footprint) => ({ role: "terrain" as const, footprint }))
+          : Promise.resolve({ role: "terrain" as const, footprint: "world" as const }))
+      }
+      // A raster basemap that is not shown contributes nothing.
+      if (viewDrawsBasemapSide(side)) {
+        const basemap = customBasemapSources.find((s) => s.id === perViewResolved[side].basemapSource)
+        layerJobs.push(basemap
+          ? footprintOf(basemap).then((footprint) => ({ role: "basemap" as const, footprint }))
+          : Promise.resolve({ role: "basemap" as const, footprint: "world" as const }))
+      }
+    }
+    // Raster overlays, vector overlays (their extent from the entry, the
+    // PMTiles header, the TileJSON or the GeoJSON, cached per address by
+    // lib/dataset-extent.ts) and the drawings: an overlay not found is not
+    // drawn and counts for nothing.
+    for (const id of rasterOverlayKey ? rasterOverlayKey.split(",") : []) {
+      const entry = customBasemapSources.find((s) => s.id === id)
+      if (entry) layerJobs.push(footprintOf(entry).then((footprint) => ({ role: "overlay" as const, footprint })))
+    }
+    for (const id of fenceOverlayKey ? fenceOverlayKey.split(",") : []) {
+      const entry = findVectorSource(id, customVectorSourcesForLinks)
+      if (!entry) continue
+      layerJobs.push((async () => {
         try {
           const resolved = await resolveVectorUrl(entry)
-          return await vectorDatasetExtent(entry, { url: resolved ? appFileUrl(resolved, import.meta.env.BASE_URL) : null })
-        } catch { return null }
-      }))
-      const bounds: LngLatBoundsTuple | null = fenceWithOverlays(viewBounds, overlayBounds)
+          const b = await vectorDatasetExtent(entry, { url: resolved ? appFileUrl(resolved, import.meta.env.BASE_URL) : null })
+          return { role: "overlay" as const, footprint: b ? [b[0], b[1], b[2], b[3]] as LngLatBoundsTuple : "world" as const }
+        } catch { return { role: "overlay" as const, footprint: "world" as const } }
+      })())
+    }
+    if (drawingsBoxKey) {
+      const [w, so, e, n] = drawingsBoxKey.split(",").map(Number)
+      layerJobs.push(Promise.resolve({ role: "overlay" as const, footprint: [w, so, e, n] as LngLatBoundsTuple }))
+    }
+    ;(async () => {
+      const layers = (await Promise.all(layerJobs)).filter((l): l is FenceLayer => !!l)
+      const bounds = autoFence(mode, layers)
       // An automatic fence is never tighter than MIN_FENCE_SPAN_DEG across.
       // The size of a single survey (the Bhotekoshi reaches are 8 km) is
       // unusable: measured on a 0.24 deg box, zooming out stopped at z10.9
@@ -3873,21 +3937,27 @@ export function TerrainViewer() {
         const span = Math.max(b[2] - b[0], b[3] - b[1])
         return span < MIN_FENCE_SPAN_DEG ? bufferBounds(b, (MIN_FENCE_SPAN_DEG - span) / 2) : b
       }
-      if (!cancelled) setResolvedMaxBounds(bounds ? bufferBounds(padded(bounds), state.maxBoundsBuffer) : null)
+      if (cancelled) return
+      // Never trap the camera: a view outside the new fence (or zoomed out
+      // past it) widens the fence to take it in rather than being snapped
+      // back; the next fence computed with the camera inside is exact, and
+      // a source's own Fit (the terrain picker) applies its exact box.
+      const fence = bounds ? bufferBounds(padded(bounds), mapBounds.buffer) : null
+      setResolvedMaxBounds(keepViewInside(fence, currentViewsBoxRef.current()))
     })()
 
     return () => { cancelled = true }
     // VIEW_IDS is fixed, so the spread keeps the array's length constant;
     // activeViewIds is keyed by activeViewsKey, the setter is stable, and
     // followsSourceRange / perViewResolved / stateAny are read through the
-    // per-view fields listed.
+    // per-view fields listed; what each view draws is drawnKey.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    state.maxBoundsMode, state.maxBoundsBuffer, state.maxBoundsWest, state.maxBoundsSouth, state.maxBoundsEast, state.maxBoundsNorth,
+    mapBounds.mode, mapBounds.buffer, mapBounds.west, mapBounds.south, mapBounds.east, mapBounds.north,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource), activeViewsKey,
     customTerrainSources, customBasemapSources, useCogProtocolVsTitiler, titilerEndpoint, isHistoricalMode,
-    fenceOverlayKey, customVectorSourcesForLinks,
+    drawnKey, rasterOverlayKey, fenceOverlayKey, drawingsBoxKey, customVectorSourcesForLinks,
   ])
 
   // A source that is not already Web Mercator has its tiles reprojected by

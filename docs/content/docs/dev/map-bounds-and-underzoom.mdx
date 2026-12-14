@@ -63,15 +63,32 @@ With the floor applied, the same box zooms out to **z8.95**.
 
 `lib/max-bounds.ts` resolves the tuple for each mode using the same per-source-type detection as "fit to bounds" in the source picker: a static `bounds` field, a TileJSON manifest fetch, or COG metadata via geomatico's protocol or titiler.
 
+The mode and the custom box are a local setting (`mapBoundsAtom` in `lib/settings-atoms.ts`, local storage key `mapBounds`) since 2026-12-14; they were the URL fields `maxBoundsMode`, `maxBoundsBuffer` and `maxBounds{West,South,East,North}` before, and old links carrying them are simply ignored.
+
 | Mode | Fence |
 |---|---|
 | `none` | released |
-| `terrain` | the terrain source's footprint |
-| `raster` | the basemap's footprint |
-| `union` (default since 2026-12-14) | both, unioned (`unionBounds`) |
+| `terrain` | the shown terrains' footprints, widened to the overlays |
+| `raster` | the shown basemaps' footprints, widened to the overlays |
+| `union` (default) | everything shown, unioned |
 | `custom` | the numbers typed in Settings, unpadded |
 
-Across views, `sharedBounds` keeps the overlap of the views' footprints, else their union. `fenceWithOverlays` then widens that fence to every active vector overlay's extent (`vectorDatasetExtent`: the entry's `bounds`, the PMTiles header, the TileJSON or the GeoJSON). An overlay never creates a fence where the sources set none. `zoomToVectorSource` also widens the live fence (`applyBoundedViewAll`) before it flies, since the effect resolves a tick later.
+`TerrainViewer`'s fence effect lists every **visible** layer of every active view as a `FenceLayer` (`role`: terrain, basemap or overlay; `footprint`: a box or `"world"`), and `autoFence` (`lib/max-bounds.ts`) unions them:
+
+- a view's terrain counts only where it is drawn (`viewDrawsTerrain` in `lib/viz-views.ts`: 3D or globe, or in 2D any mode computed from the terrain; never in historical mode);
+- a view's raster basemap counts only where it is shown (Raster Basemap on for that view, or historical mode);
+- raster overlays, vector overlays (`vectorDatasetExtent`: the entry's `bounds`, the PMTiles header, the TileJSON or the GeoJSON) and the shown drawings (their box) count as overlays;
+- a built-in source (Mapterhorn, Google imagery, dated imagery), or a source whose extent cannot be read, is `"world"`, and **any** `"world"` among the counted layers means no fence (`unionFence`).
+
+In `terrain`/`raster` mode the base is that role's layers alone (no base, no fence) and the overlays widen it. The views are always unioned, never intersected: one fence for every view, so no view of a split is fenced tighter than the union and camera sync never fights it. `zoomToVectorSource` also widens the live fence (`applyBoundedViewAll`) before it flies, since the effect resolves a tick later.
+
+### Never trap the camera
+
+The stuck case of 2026-12-14 (Historic Cairo side by side: two SkySat COGs of a few kilometres, Mapterhorn hillshade under them, `zoom=8.61`) had two causes. A built-in or worldwide terrain resolved to `null`, which `unionBounds` read as "nothing to add" rather than "the world", so the fence came from the two COGs alone; and the views' footprints were intersected (`sharedBounds`), so the fence was their overlap. Padded to 1°, that box filled the viewport at z8.6: no zoom-out past it, no panning. Both are gone: worldwide is `"world"`, and views are unioned.
+
+When a new fence is computed, `keepViewInside` compares it with the box the views show now (`viewBox`, top-down from the center and zoom, pitch ignored so a horizon does not read as half the world): when the center is outside or the view is zoomed out past what the fence allows (`FENCE_EXTEND_SCALE`, the Underzoom 0.6), the fence is widened to take in the view instead of snapping the camera. The next fence computed with the camera inside is exact, and an explicit fit (the terrain picker's pre-flight `applyBoundedViewAll`) applies its exact box. The lowest zoom does the same (`keepZoomAllowed`): a camera below the new minimum keeps its zoom and the minimum follows it down, which also keeps `setMinZoom` from issuing a `setZoom` under a held pointer.
+
+The lowest zoom itself (`mapZoomLimits` in `lib/map-zoom-limits.ts`) is the minimum over what is shown: each shown terrain's and basemap's `minzoom` (built-ins count as 0) and each overlay's (`minzoom` or 0, drawings 0), never the maximum.
 
 `staticBoundsFor` deserves a note. Library entries are **copied into localStorage on first use**, so a copy saved before a shipped entry gained its `bounds` would stay boundless forever. It therefore falls back to the shipped definition by id. Both this and the picker's fit must agree — which is why it is one shared helper and not two lookups. The symptom when they disagreed was memorable: "fit to bounds" did nothing while `maxBounds` still correctly fenced the right country.
 

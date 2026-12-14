@@ -86,16 +86,18 @@ How far you can pan and zoom out — a fence around whatever is loaded, so you c
 | Mode | Fence |
 |---|---|
 | **None** | released entirely |
-| **Terrain** | the terrain source's footprint |
-| **Raster** | the basemap's footprint |
-| **Union** *(default)* | both together |
+| **Terrain** | the terrain source's footprint, widened to the overlays |
+| **Raster** | the basemap's footprint, widened to the overlays |
+| **Union** *(default)* | everything shown, together |
 | **Custom** | numbers you type, used exactly |
 
-A worldwide source sets no fence. In the three automatic modes the fence also widens to take in every active vector overlay, so an overlay's **Zoom to** always arrives: an Irish bathymetry with the PLATEAU Tokyo buildings switched on fences nothing out. An overlay never fences the map on its own, and Zoom to widens a fence that has not caught up yet before it flies.
+Only what is shown counts. In **Union** that is the terrain where a view draws a terrain mode (3D, hillshade, hypso, contours, any analysis or relief mode), the raster basemap when it is switched on (a hidden basemap counts for nothing), the raster and vector overlays switched on, and the drawings when they are shown, across every view of a split. As soon as one of them is worldwide (Mapterhorn, Google imagery, any built-in source) there is **no fence at all**. So an Irish bathymetry with the PLATEAU Tokyo buildings fences to both, and two SkySat images over Cairo on Mapterhorn hillshade fence nothing. In **Terrain** and **Raster** an overlay never fences the map on its own, but the fence widens to take it in, so its **Zoom to** always arrives.
+
+The fence never traps you: when the sources change while the view is outside the new fence (or zoomed out past it), the fence widens to take in the view instead of snapping the camera back. The lowest zoom works the same way: it is the lowest of the shown layers' own minimum zooms (overlays and drawings count as zoom 0), and it follows the camera down rather than pulling it in.
 
 An automatic fence is never tighter than about **1° (~110 km)** even when the dataset is much smaller. A single survey's own footprint makes an unusable cage: measured on an 8 km site, zoom-out stopped at z10.9 and panning was pinned to the site, so the valley around it could never be seen. Custom bounds are your own numbers and are never widened.
 
-This one *is* shareable, as `maxBoundsMode` (and the custom tuple) — see [Embedding & URL parameters](/features/embedding). The mechanics are in [Map Bounds and Underzoom](/dev/map-bounds-and-underzoom).
+The setting is kept in this browser (local storage) since 2026-12-14, not in links: `maxBoundsMode` and the custom tuple are no longer URL parameters. The mechanics are in [Map Bounds and Underzoom](/dev/map-bounds-and-underzoom).
 
 ## Save Project Preset
 

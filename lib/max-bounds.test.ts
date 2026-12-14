@@ -1,32 +1,118 @@
 // Run with: node scripts/test-lib.mjs lib/max-bounds.test.ts
 import test from "node:test"
 import assert from "node:assert/strict"
-import { fenceWithOverlays, sharedBounds, unionBounds, type LngLatBoundsTuple } from "./max-bounds.ts"
+import { autoFence, keepViewInside, keepZoomAllowed, unionFence, viewBox, type FenceLayer, type LngLatBoundsTuple } from "./max-bounds.ts"
+import { mapZoomLimits } from "./map-zoom-limits.ts"
+import { viewDrawsTerrain } from "./viz-views.ts"
 import { probeTitiler } from "./titiler-health.ts"
 
 const IRELAND_INFOMAR: LngLatBoundsTuple = [-16, 50.5, -5.4, 56]
 const PLATEAU_TOKYO: LngLatBoundsTuple = [139.563034, 35.532655, 139.917543, 35.817424]
+// The two SkySat captures of the Historic Cairo side by side (about 5 km).
+const CAIRO_2018: LngLatBoundsTuple = [31.23, 30.02, 31.28, 30.07]
+const CAIRO_2026: LngLatBoundsTuple = [31.235, 30.025, 31.29, 30.06]
+const t = (footprint: FenceLayer["footprint"]): FenceLayer => ({ role: "terrain", footprint })
+const r = (footprint: FenceLayer["footprint"]): FenceLayer => ({ role: "basemap", footprint })
+const o = (footprint: FenceLayer["footprint"]): FenceLayer => ({ role: "overlay", footprint })
 
-test("the fence takes in every active vector overlay (INFOMAR off Ireland, PLATEAU in Tokyo)", () => {
-  const fence = fenceWithOverlays([IRELAND_INFOMAR], [PLATEAU_TOKYO])!
+test("union: nothing shown, or anything worldwide shown, is no fence", () => {
+  assert.equal(unionFence([]), null)
+  assert.equal(autoFence("union", []), null)
+  assert.equal(unionFence([IRELAND_INFOMAR, "world"]), null)
+})
+
+test("the stuck case: two Cairo COGs on Mapterhorn hillshade fence nothing", () => {
+  // Mapterhorn is drawn (hillshade) in both views: worldwide.
+  assert.equal(autoFence("union", [t("world"), r(CAIRO_2018), t("world"), r(CAIRO_2026)]), null)
+  // Terrain not drawn: the two images alone, unioned (never their overlap).
+  assert.deepEqual(autoFence("union", [r(CAIRO_2018), r(CAIRO_2026)]), [31.23, 30.02, 31.29, 30.07])
+  // A worldwide drawing layer (Natural Earth lakes) lifts it.
+  assert.equal(autoFence("union", [r(CAIRO_2018), r(CAIRO_2026), o([-180, -85, 180, 85]), o("world")]), null)
+})
+
+test("INFOMAR terrain plus the PLATEAU overlay: the fence takes in both", () => {
+  const fence = autoFence("union", [t(IRELAND_INFOMAR), o(PLATEAU_TOKYO)])!
   assert.deepEqual(fence, [-16, 35.532655, 139.917543, 56])
-  // Both are inside it.
-  for (const b of [IRELAND_INFOMAR, PLATEAU_TOKYO]) assert.ok(b[0] >= fence[0] && b[1] >= fence[1] && b[2] <= fence[2] && b[3] <= fence[3])
+  // Terrain mode: same, the overlay widens the terrain's fence.
+  assert.deepEqual(autoFence("terrain", [t(IRELAND_INFOMAR), o(PLATEAU_TOKYO)]), fence)
+  // A shown built-in basemap is worldwide: no fence in union mode...
+  assert.equal(autoFence("union", [t(IRELAND_INFOMAR), r("world"), o(PLATEAU_TOKYO)]), null)
+  // ...but terrain mode looks at the terrain (and overlays) only.
+  assert.deepEqual(autoFence("terrain", [t(IRELAND_INFOMAR), r("world"), o(PLATEAU_TOKYO)]), fence)
 })
 
-test("an overlay never creates a fence; a worldwide or unknown overlay adds nothing", () => {
-  assert.equal(fenceWithOverlays([null, null], [PLATEAU_TOKYO]), null)
-  assert.equal(fenceWithOverlays([], [PLATEAU_TOKYO]), null)
-  assert.deepEqual(fenceWithOverlays([IRELAND_INFOMAR], [null]), IRELAND_INFOMAR)
-  assert.deepEqual(fenceWithOverlays([IRELAND_INFOMAR], []), IRELAND_INFOMAR)
+test("terrain / raster modes: an overlay never creates a fence on its own", () => {
+  assert.equal(autoFence("terrain", [o(PLATEAU_TOKYO)]), null)
+  assert.equal(autoFence("raster", [t(IRELAND_INFOMAR), o(PLATEAU_TOKYO)]), null)
+  assert.deepEqual(autoFence("raster", [r(CAIRO_2018)]), CAIRO_2018)
+  assert.equal(autoFence("terrain", [t("world"), o(PLATEAU_TOKYO)]), null)
+  assert.equal(autoFence("terrain", [t(IRELAND_INFOMAR), o("world")]), null)
 })
 
-test("the views' footprints keep their rule (overlap, else union) before the overlays widen it", () => {
-  const a: LngLatBoundsTuple = [0, 0, 10, 10], b: LngLatBoundsTuple = [5, 5, 15, 15], far: LngLatBoundsTuple = [100, 0, 110, 10]
-  assert.deepEqual(fenceWithOverlays([a, b], []), sharedBounds([a, b]))
-  assert.deepEqual(fenceWithOverlays([a, b], []), [5, 5, 10, 10])
-  assert.deepEqual(fenceWithOverlays([a, far], []), [0, 0, 110, 10])
-  assert.deepEqual(fenceWithOverlays([a, b], [far]), unionBounds([5, 5, 10, 10], far))
+test("split views are unioned, never intersected", () => {
+  const a: LngLatBoundsTuple = [0, 0, 10, 10], b: LngLatBoundsTuple = [5, 5, 15, 15]
+  assert.deepEqual(autoFence("union", [t(a), t(b)]), [0, 0, 15, 15])
+})
+
+test("viewBox: a top-down view's box around its center", () => {
+  const b = viewBox([0, 0], 0, 512, 512)
+  assert.ok(Math.abs(b[0] + 180) < 1e-9 && Math.abs(b[2] - 180) < 1e-9)
+  assert.ok(Math.abs(b[3] - 85.0511) < 1e-3 && Math.abs(b[1] + 85.0511) < 1e-3)
+  const cairo = viewBox([31.261, 30.0428], 8.61, 1000, 800)
+  assert.ok(cairo[0] < 31.261 && cairo[2] > 31.261 && cairo[1] < 30.0428 && cairo[3] > 30.0428)
+  assert.ok(cairo[2] - cairo[0] > 1.6 && cairo[2] - cairo[0] < 2)
+})
+
+test("keepViewInside: a camera inside keeps the exact fence; outside, the fence widens instead of snapping", () => {
+  const inside = viewBox([-8, 53], 8, 800, 600)
+  assert.deepEqual(keepViewInside(IRELAND_INFOMAR, inside), IRELAND_INFOMAR)
+  // Looking at Tokyo when an Irish-only fence arrives: widened to take Tokyo in.
+  const tokyo = viewBox([139.7, 35.68], 10, 800, 600)
+  const w = keepViewInside(IRELAND_INFOMAR, tokyo)!
+  assert.ok(w[0] <= IRELAND_INFOMAR[0] && w[2] >= tokyo[2] && w[1] <= tokyo[1] && w[3] >= IRELAND_INFOMAR[3])
+  // Zoomed out over Europe, past what the Irish fence allows: widened too.
+  const europe = viewBox([-8, 53], 3, 1200, 800)
+  const z = keepViewInside(IRELAND_INFOMAR, europe)!
+  assert.ok(z[2] - z[0] >= europe[2] - europe[0] - 1e-9)
+  assert.equal(keepViewInside(null, tokyo), null)
+  assert.deepEqual(keepViewInside(IRELAND_INFOMAR, null), IRELAND_INFOMAR)
+})
+
+test("keepZoomAllowed: the lowest zoom follows a camera already below it", () => {
+  assert.equal(keepZoomAllowed(8, 12), 8)
+  assert.equal(keepZoomAllowed(8, 5.5), 5.5)
+  assert.equal(keepZoomAllowed(0, 3), 0)
+  assert.equal(keepZoomAllowed(8, undefined), 8)
+})
+
+test("min zoom: the minimum over what is shown, overlays included, never the maximum", () => {
+  const infomar = { minzoom: 8, maxzoom: 16 }
+  const cog = { minzoom: 12, maxzoom: 19 }
+  // INFOMAR alone: its own minzoom.
+  assert.equal(mapZoomLimits([{ terrain: infomar, terrainCounts: true, basemapVisible: false }]).minZoom, 8)
+  // ...plus the PLATEAU overlay (minzoom 0): zoom 0.
+  assert.equal(mapZoomLimits([{ terrain: infomar, terrainCounts: true, basemapVisible: false }], [0]).minZoom, 0)
+  // Two COGs at z12 over Mapterhorn hillshade: Mapterhorn (built-in) is 0.
+  assert.equal(mapZoomLimits([
+    { terrainCounts: true, terrainVisible: true, basemap: cog, basemapVisible: true },
+    { terrainCounts: true, terrainVisible: true, basemap: cog, basemapVisible: true },
+  ]).minZoom, 0)
+  // Terrain not drawn: the COGs decide, and the terrain still counts for the highest zoom.
+  const hidden = mapZoomLimits([{ terrain: infomar, terrainCounts: true, terrainVisible: false, basemap: cog, basemapVisible: true }])
+  assert.equal(hidden.minZoom, 12)
+  assert.equal(hidden.maxZoom, 20)
+  // A hidden basemap never raises it.
+  assert.equal(mapZoomLimits([{ terrainCounts: true, terrainVisible: true, basemap: cog, basemapVisible: false }]).minZoom, 0)
+})
+
+test("viewDrawsTerrain: 3D always, 2D only with a terrain mode, historical never", () => {
+  assert.equal(viewDrawsTerrain({ viewMode: "3d" }, "A", ""), true)
+  assert.equal(viewDrawsTerrain({ viewMode: "2d", showHillshade: true }, "A", ""), true)
+  assert.equal(viewDrawsTerrain({ viewMode: "2d", showHillshade: false, showRasterBasemap: true }, "A", ""), false)
+  assert.equal(viewDrawsTerrain({ viewMode: "2d", showTerrainAnalysis: false, showSlope: true }, "A", ""), false)
+  assert.equal(viewDrawsTerrain({ viewMode: "2d", showTerrainAnalysis: true, showSlope: true }, "A", ""), true)
+  assert.equal(viewDrawsTerrain({ viewMode: "2d", showHillshade: true }, "B", "showHillshade:A"), false)
+  assert.equal(viewDrawsTerrain({ viewMode: "3d", appMode: "historical" }, "A", ""), false)
 })
 
 // ── The reprojection probe (lib/titiler-health.ts) ──────────────────────────

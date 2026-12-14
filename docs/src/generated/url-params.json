@@ -4346,72 +4346,6 @@
       "default": false,
       "defaultSource": "false",
       "note": "Keyframe/360 animation state (animDuration, animLoopMode, animSmoothCamera, animPlaying, animPlaying360, animPose1, animPose2Delta) lives in its own nuqs hook inside CameraUtilities.tsx, not in this …"
-    },
-    {
-      "key": "maxBoundsMode",
-      "stateKey": "maxBoundsMode",
-      "type": "enum",
-      "items": null,
-      "enum": [
-        "none",
-        "terrain",
-        "raster",
-        "union",
-        "custom"
-      ],
-      "default": "union",
-      "defaultSource": "\"union\"",
-      "note": "Max map bounds (Settings > Map Bounds) — constrains pan/zoom rather than a one-shot camera fly like the smart-zoom/fit-to-bounds features above."
-    },
-    {
-      "key": "maxBoundsBuffer",
-      "stateKey": "maxBoundsBuffer",
-      "type": "number",
-      "items": null,
-      "enum": null,
-      "default": 0,
-      "defaultSource": "0",
-      "note": ""
-    },
-    {
-      "key": "maxBoundsWest",
-      "stateKey": "maxBoundsWest",
-      "type": "number",
-      "items": null,
-      "enum": null,
-      "default": -180,
-      "defaultSource": "-180",
-      "note": ""
-    },
-    {
-      "key": "maxBoundsSouth",
-      "stateKey": "maxBoundsSouth",
-      "type": "number",
-      "items": null,
-      "enum": null,
-      "default": -85,
-      "defaultSource": "-85",
-      "note": ""
-    },
-    {
-      "key": "maxBoundsEast",
-      "stateKey": "maxBoundsEast",
-      "type": "number",
-      "items": null,
-      "enum": null,
-      "default": 180,
-      "defaultSource": "180",
-      "note": ""
-    },
-    {
-      "key": "maxBoundsNorth",
-      "stateKey": "maxBoundsNorth",
-      "type": "number",
-      "items": null,
-      "enum": null,
-      "default": 85,
-      "defaultSource": "85",
-      "note": ""
     }
   ],
   "instructions": [
@@ -4729,6 +4663,12 @@
       "file": "lib/settings-atoms.ts",
       "key": "titilerEndpoint",
       "default": "\"https://titiler.xyz\"",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "mapBounds",
+      "default": "MAP_BOUNDS_DEFAULTS",
       "note": ""
     },
     {

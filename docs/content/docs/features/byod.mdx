@@ -30,7 +30,7 @@ A WMS answers any bounding box, so a zoom outside a layer's scales does not fail
 
 ## How far the camera zooms in
 
-The camera's maximum zoom follows the sources the views are built on, permissively: the highest maximum zoom among every view's terrain and every raster basemap a view draws, plus one level. Built-in sources do not limit it (zoom 22), so the camera is capped only when every view's terrain and every shown basemap is a Library or custom source; one coarse source (GEM-15 tops out at zoom 13) no longer caps the views beside it that can still refine, it is stretched past its own maximum. Overlays (raster overlays, vector overlays, coverage) and a hidden basemap never limit it. The **Map Bounds** setting, which fences panning, is unchanged.
+The camera's maximum zoom follows the sources the views are built on, permissively: the highest maximum zoom among every view's terrain and every raster basemap a view draws, plus one level. Built-in sources do not limit it (zoom 22), so the camera is capped only when every view's terrain and every shown basemap is a Library or custom source; one coarse source (GEM-15 tops out at zoom 13) no longer caps the views beside it that can still refine, it is stretched past its own maximum. Overlays (raster overlays, vector overlays, coverage) and a hidden basemap never limit it. The minimum zoom is the lowest of the shown layers' own minimum zooms (a terrain no view draws does not count, overlays and drawings count as zoom 0), and it never pulls the camera in. The **Map Bounds** setting fences panning to everything shown.
 
 ## WMTS services
 

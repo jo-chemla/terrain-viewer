@@ -145,3 +145,19 @@ export function perViewProps(state: Record<string, unknown>, setState: (u: Recor
     onAll: () => setState(modeOnAllViews(state, key)),
   })
 }
+
+/** The modes of VIZ_MODE_LABELS that are not drawn from the terrain. */
+const NOT_FROM_TERRAIN = new Set(["showRasterBasemap", "backgroundLayerActive", "showBuildingShadows"])
+
+/** Whether `side` draws its terrain at all: the 3D (or globe) mesh, or in 2D
+ *  some mode computed from it (hillshade, hypso, contours, any analysis or
+ *  relief mode). Historical mode draws none. `vizViews` is the effective
+ *  per-view string ("" when the modes are synced or there is one view).
+ *  Read by the map bounds and the lowest zoom (TerrainViewer.tsx). */
+export function viewDrawsTerrain(state: Record<string, unknown>, side: ViewId, vizViews: string): boolean {
+  if (state.appMode === "historical") return false
+  if (state.viewMode !== "2d") return true
+  const v = parseVizViews(vizViews)
+  return Object.keys(VIZ_MODE_LABELS).some((key) => !NOT_FROM_TERRAIN.has(key) && !!state[key] && viewDrawsMode(v, key, side)
+    && (!VIZ_GROUP_OF[key] || (!!state[VIZ_GROUP_OF[key]] && viewDrawsMode(v, VIZ_GROUP_OF[key], side))))
+}
