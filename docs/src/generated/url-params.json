@@ -4655,6 +4655,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "timelineShowUndated",
+      "default": "false",
+      "note": "With the window filter on, also the items with no known date (a Map Warper map with no year: a footprint and a list row, no tick); off by default, since they cannot be in any window (lib/timeline-pil…"
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "timelineFollowViewport",
       "default": "true",
       "note": "Off: the catalogs are not asked again as the map moves (the ticks stay)."

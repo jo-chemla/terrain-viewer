@@ -2,7 +2,9 @@
 // name, catalog, resolution, licence, thumbnail when the catalog has one),
 // which views show it, one view grid to put it on a view (as the view's
 // basemap, or in its overlay stack when the item is an overlay such as a
-// warped IIIF map), a button to frame its extent, and one to keep it among
+// warped IIIF map), how much of the view it covers and how much of it is in
+// view (the Sources Coverage lists' two shares, lib/coverage-in-view.ts), a
+// button to frame its extent, and one to keep it among
 // the user's own sources. Stays while the pointer is on it (the panel's
 // hide timer is cancelled on enter).
 import type React from "react"
@@ -17,6 +19,7 @@ import { gsdLabel } from "@/lib/gsd"
 import { formatAtOffset, hasUtcTime } from "@/lib/date-input"
 import { utcOffsetHoursAt } from "@/lib/timezone"
 import { Tip } from "@/components/ui/tooltip"
+import { bboxOverlapStats, overlapPct, type ViewBbox } from "@/lib/coverage-in-view"
 
 export const TickCard: React.FC<{
   tick: { source: string; dateMs: number; label: string; ref?: string; meta?: TickMeta }
@@ -37,16 +40,20 @@ export const TickCard: React.FC<{
   bounds?: [number, number, number, number]
   /** [lng, lat]: where an item without an extent reads its local time. */
   viewCenter: [number, number]
+  /** The view's extent, for the item's overlap with it (none: not shown). */
+  viewBounds?: ViewBbox
   onSend: (side: ViewId) => void
   onFit?: () => void
   onKeep: () => void
   onEnter: () => void
   onLeave: () => void
-}> = ({ tick, left, top, sourceLabel, headline, itemName, activeSides, views, gridLayout, asOverlay, isOn, kept, bounds, viewCenter, onSend, onFit, onKeep, onEnter, onLeave }) => {
+}> = ({ tick, left, top, sourceLabel, headline, itemName, activeSides, views, gridLayout, asOverlay, isOn, kept, bounds, viewCenter, viewBounds, onSend, onFit, onKeep, onEnter, onLeave }) => {
   const m = tick.meta
   const catalogItem = !!tick.ref
   // The capture's clock at the item's centre: what the shadows on it follow.
   const [localLng, localLat] = bounds ? [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] : viewCenter
+  // The same two shares the Sources Coverage lists filter and sort on.
+  const overlap = bounds && viewBounds ? bboxOverlapStats(bounds, viewBounds, viewCenter) : null
   const localTime = hasUtcTime(tick.dateMs) ? formatAtOffset(tick.dateMs, utcOffsetHoursAt(localLat, localLng, new Date(tick.dateMs))) : null
   return createPortal(
     <div
@@ -68,6 +75,11 @@ export const TickCard: React.FC<{
       )}
       {m?.thumb && <img src={m.thumb} alt="" className="mt-1 max-h-24 w-auto rounded border object-contain" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = "none" }} />}
       {m?.url && <a href={m.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] underline text-muted-foreground hover:text-foreground">item page <ExternalLink className="h-2.5 w-2.5" /></a>}
+      {overlap && (
+        <Tip content="Its share of the view, and its own share inside the view (the Sources Coverage lists' Covers view and In view)">
+          <div className="text-[10px] text-muted-foreground"><span className="font-medium text-foreground/80">Coverage:</span> covers {overlapPct(overlap.cover)} of the view · {overlapPct(overlap.inView)} of it in view</div>
+        </Tip>
+      )}
       {activeSides.length > 0 && <div className="text-[10px] text-muted-foreground">On map {activeSides.join(", ")}</div>}
       {catalogItem && (
         <div className="mt-1.5 space-y-1">

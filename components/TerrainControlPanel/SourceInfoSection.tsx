@@ -20,7 +20,7 @@ import { SOURCE_CONFIG } from "./historical-timeline-panel"
 import { BUILTIN_BASEMAP_OPTIONS } from "./raster-basemap-section"
 import { GRID_LAYOUTS, viewFieldName, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
 import { useAtomValue, useAtom, useSetAtom } from "jotai"
-import { coverageInViewAtom, coverageGroupOfLeaf, overlapLabel, overlapStats, byOverlap, type OverlapStats } from "@/lib/coverage-in-view"
+import { coverageInViewAtom, coverageGroupOfLeaf, overlapLabel, bboxOverlapStats, byOverlap, type OverlapStats } from "@/lib/coverage-in-view"
 import { coverageUseRequestAtom } from "@/lib/use-coverage-use-request"
 import { ExternalLink, ChevronDown, Maximize2, Info, ChevronsDownUp, ChevronsUpDown, Copy, Check } from "lucide-react"
 import { allmapsTileUrl } from "@/lib/tile-service-urls"
@@ -34,7 +34,7 @@ import { footprintLeafItems } from "@/lib/catalog-progress"
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
-import { coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom, timelineItemOutlinesOnAtom } from "@/lib/settings-atoms"
+import { coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom } from "@/lib/settings-atoms"
 import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -382,6 +382,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const [itemOutlines, setItemOutlines] = useAtom(timelineItemOutlinesOnAtom)
   const [follow, setFollow] = useAtom(timelineFollowViewportAtom)
   const [windowFilter, setWindowFilter] = useAtom(timelineWindowFilterAtom)
+  const [showUndated, setShowUndated] = useAtom(timelineShowUndatedAtom)
   const [folds, setFolds] = useAtom(coverageFoldsAtom)
   const [picksKeep, setPicksKeep] = useAtom(tickPicksKeepAtom)
   const [activeExtents, setActiveExtents] = useAtom(activeExtentsAtom)
@@ -684,6 +685,12 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
           <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={windowFilter} onCheckedChange={setWindowFilter} className="cursor-pointer scale-75 origin-left" />Within the timeline window</label>} />
           <TooltipContent><p>Only items dated within the timeline's current window (STAC searches pass it to the server); the catalogs are asked again when this changes</p></TooltipContent>
         </Tooltip>
+        {windowFilter && (
+          <Tooltip>
+            <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={showUndated} onCheckedChange={setShowUndated} className="cursor-pointer scale-75 origin-left" />Unknown dates too</label>} />
+            <TooltipContent><p>With the window filter on, also the items with no known date (a map with no year): their footprints and list rows. Off: only items dated within the window</p></TooltipContent>
+          </Tooltip>
+        )}
         <Tooltip>
           <TooltipTrigger render={<label className={`flex items-center gap-1.5 cursor-pointer ${dimWhenHidden}`}><Switch checked={outlineOnly} onCheckedChange={setOutlineOnly} className="cursor-pointer scale-75 origin-left" />Outlines only</label>} />
           <TooltipContent><p>No fill, borders twice as bold</p></TooltipContent>
@@ -812,8 +819,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     const rowsOf = (items: (CatalogItem | UndatedCatalogItem)[]) => {
       const rows: { item: CatalogItem | UndatedCatalogItem; stats: OverlapStats; gsdM: number }[] = []
       for (const item of items) {
-        const [w, s, e, n] = item.bounds
-        const stats = overlapStats({ type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }, view, [c.lng, c.lat])
+        const stats = bboxOverlapStats(item.bounds, view, [c.lng, c.lat])
         if (!stats || stats.cover <= 0) continue
         rows.push({ item, stats, gsdM: item.meta?.gsd ?? Infinity })
       }
