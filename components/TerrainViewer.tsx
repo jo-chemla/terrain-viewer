@@ -58,7 +58,8 @@ import { terrainShortLabel } from "@/lib/terrain-sources"
 import { HistoricalTimelinePanel, SOURCE_CONFIG } from "./TerrainControlPanel/historical-timeline-panel"
 import { isHistoricalSourceActive, resolveActiveHistoricalSource, TIMELINE_SOURCE_IDS, timelineSourceOn } from "@/lib/historical-sources"
 import { isEliBasemapId } from "@/lib/eli-timeline"
-import { isCatalogBasemapId, catalogBasemap, historicalTimelineGroupOn, resolveCatalogSourceId } from "@/lib/timeline-catalogs"
+import { isCatalogBasemapId, catalogBasemap, catalogTick, catalogStatusAtom, historicalTimelineGroupOn, resolveCatalogSourceId } from "@/lib/timeline-catalogs"
+import { itemRefOf } from "@/lib/catalog-item-ref"
 import { sourceLabelParts, viewSourceLabels, type SourceLabelParts } from "@/lib/view-source-label"
 import { useEsriLiveCaptureDate } from "@/lib/wayback"
 import { LIGHT_TILE_THROTTLE_MS, useDebouncedValue, useThrottledValue } from "./TerrainControlPanel/use-debounced-state"
@@ -1278,6 +1279,9 @@ export function TerrainViewer() {
   const [customTerrainSources, setCustomTerrainSources] = useAtom(customTerrainSourcesAtom)
   const [customBasemapSources, setCustomBasemapSources] = useAtom(customBasemapSourcesAtom)
   const customVectorSourcesForLinks = useAtomValue(customVectorSourcesAtom)
+  // Read so the pills re-render when a catalog loads: a view on a catalog
+  // item's raw address takes the item's label then (basemapPillPartsFor).
+  useAtomValue(catalogStatusAtom)
   const bumpLocalFileVersion = useSetAtom(localFileVersionAtom)
   // One-shot, on mount: repopulate this session's in-memory local-file-store
   // (see its header comment) from OPFS for every "cog-local" source already
@@ -5221,6 +5225,23 @@ export function TerrainViewer() {
   const basemapPillPartsFor = (side: ViewId): { name: string; dateLabel: string | null; hasKnownDate: boolean } | null => {
     const resolved = perViewResolved[side]
     if (!resolved?.basemapSource) return null
+    // A view set by the raw address of a catalog item's file (basemapSourceB=
+    // https://…/scene.tif, or a source of the user's reading it) is that item
+    // once its catalog has loaded (lib/catalog-item-ref.ts itemRefOf): it
+    // reads as the item does, "Planet Eyes on Heritage 2026 · 2026-01-03",
+    // with the item's own date, not as the file name. Before that, the file
+    // name. (Until 2026-12-14 only a view on the item's id got its label.)
+    const itemRef = itemRefOf(resolved.basemapSource)
+    const itemTick = itemRef !== resolved.basemapSource && isCatalogBasemapId(itemRef) ? catalogTick(itemRef) : undefined
+    const itemBasemap = itemTick ? catalogBasemap(itemRef) : undefined
+    if (itemTick && itemBasemap) {
+      const dateLabel = new Date(itemTick.dateMs).toISOString().slice(0, 10)
+      return { name: itemBasemap.name, dateLabel, hasKnownDate: true }
+    }
+    // A source of the user's with a capture date (read from its COG's header
+    // or set in its dialog): its name and that date.
+    const ownDated = customBasemapSources.find((s) => s.id === resolved.basemapSource && s.captureDate)
+    if (ownDated?.captureDate) return { name: ownDated.name, dateLabel: ownDated.captureDate, hasKnownDate: true }
     // A non-historical basemap (Mapbox/HERE/Google Sat/OSM/plain Bing) has no
     // real per-tile capture date to show — rather than hiding the pill
     // entirely (which used to make it look like the feature just stopped

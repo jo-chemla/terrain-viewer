@@ -31,23 +31,15 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { searchLibrary } from "@/lib/library-search"
 import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENTRIES, OLD_MAP_DATED_COUNTERPART, ISO3_NAMES, MY_CATALOGS_ROOT, catalogStatusAtom, timelineCatalogsAtom, isStacCatalogId, stacCatalogDef, stacSpecOfId, type TimelineCatalog } from "@/lib/timeline-catalogs"
 import { coverageCountsAtom, coverageLoadingAtom, coverageOverlaysAtom, tickCoverageOverlaysAtom } from "@/lib/coverage-overlays"
-import { TimelineOverlapFilters } from "./timeline-overlap-filters"
-import { coverageFootprintsDrawnAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom } from "@/lib/settings-atoms"
+import { CatalogFilterControls } from "./catalog-filter-controls"
+import { coverageFoldsAtom, customTimelineCatalogsAtom } from "@/lib/settings-atoms"
 import { AddTimelineCatalogDialog } from "./add-timeline-catalog-dialog"
 import { aggregateItems, footprintLeafItems, formatItemCount, type LeafProgress } from "@/lib/catalog-progress"
 import { Tip } from "@/components/ui/tooltip"
-
-const SwitchRow: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label: string; tip: string }> = ({ checked, onChange, label, tip }) => (
-  <Tooltip>
-    <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={checked} onCheckedChange={onChange} className="cursor-pointer scale-75 origin-left" />{label}</label>} />
-    <TooltipContent><p>{tip}</p></TooltipContent>
-  </Tooltip>
-)
 
 const covers = (c: { bbox?: [number, number, number, number] }, center?: [number, number]) =>
   !c.bbox || !center || (center[0] >= c.bbox[0] && center[0] <= c.bbox[2] && center[1] >= c.bbox[1] && center[1] <= c.bbox[3])
@@ -181,11 +173,6 @@ export const HistoricalCatalogTree: React.FC<{
   const coverage = useAtomValue(coverageOverlaysAtom)
   // A footprint-only catalog ticked on also turns the coverage master on.
   const setCoverage = useSetAtom(tickCoverageOverlaysAtom)
-  const [footprints, setFootprints] = useAtom(coverageFootprintsDrawnAtom)
-  const [itemOutlines, setItemOutlines] = useAtom(timelineItemOutlinesOnAtom)
-  const [windowFilter, setWindowFilter] = useAtom(timelineWindowFilterAtom)
-  const [showUndated, setShowUndated] = useAtom(timelineShowUndatedAtom)
-  const [follow, setFollow] = useAtom(timelineFollowViewportAtom)
   const [folds, setFolds] = useAtom(coverageFoldsAtom)
   const isOn = (c: Entry) => (c.coverageOnly ? coverage.includes(c.id) : selected.includes(c.id))
   const setMany = (cats: Entry[], on: boolean) => {
@@ -319,14 +306,7 @@ export const HistoricalCatalogTree: React.FC<{
               <TooltipContent><p>{allOpen ? "Fold every group" : "Expand every group"}</p></TooltipContent>
             </Tooltip>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] min-w-0">
-            <SwitchRow checked={follow} onChange={setFollow} label="Follow the view" tip="Off: the catalogs are not asked again as the map moves, so the ticks stay as they are; on again asks them for the current view" />
-            <SwitchRow checked={windowFilter} onChange={setWindowFilter} label="Within the timeline window" tip="Only items dated within the timeline's current window (STAC searches pass it to the server); the catalogs are asked again when this changes" />
-            {windowFilter && <SwitchRow checked={showUndated} onChange={setShowUndated} label="Unknown dates too" tip="With the window filter on, also the items with no known date (a map with no year): their footprints and list rows. Off: only items dated within the window" />}
-            <TimelineOverlapFilters className="w-full" />
-            <SwitchRow checked={footprints} onChange={setFootprints} label="Footprints on the map" tip="Every footprint drawn on the map: each item the catalogs found, in its catalog's colour, and the coverage sources'. Off: nothing drawn or clickable on the map, the lists and ticks kept" />
-            <SwitchRow checked={itemOutlines} onChange={setItemOutlines} label="Outline the timeline's items" tip="The items in the timeline's window outlined on the map; the one under the pointer on the timeline is drawn bolder" />
-          </div>
+          <CatalogFilterControls />
         </div>
       )}
       {!bare && !compact && !filter && (

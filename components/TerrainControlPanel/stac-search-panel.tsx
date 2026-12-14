@@ -186,6 +186,8 @@ export interface StacSaveSource {
    *  link resolved through lib/wmts-client.ts (basemap target). */
   type: "cog" | "tms" | "wmts"
   attribution?: string
+  /** The item's date ("YYYY-MM-DD"), a basemap's capture date: its tick on the historical timeline. */
+  captureDate?: string
   minzoom?: number
   description?: string
   bounds?: [number, number, number, number]
@@ -848,6 +850,7 @@ export const StacSearchPanel: React.FC<{
                         // overzoomed rather than asked for.
                         maxzoom: /skysat/i.test(it.collection ?? "") ? 17 : 15,
                         role,
+                        captureDate: when || undefined,
                       }) }}>
                       {isAdded ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
                       <span className="truncate min-w-0">Scene tiles</span>
@@ -872,6 +875,7 @@ export const StacSearchPanel: React.FC<{
                         bounds: it.bbox && it.bbox.length >= 4 ? [it.bbox[0], it.bbox[1], it.bbox[2], it.bbox[3]] : undefined,
                         cogViaTitiler: viaTitiler || undefined,
                         role: target === "basemap" ? role : undefined,
+                        captureDate: target === "basemap" && when ? when : undefined,
                       }) }}>
                       {isAdded ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
                       <span className="truncate min-w-0">{a.title || key}</span>

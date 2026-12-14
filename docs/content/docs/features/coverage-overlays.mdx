@@ -103,7 +103,7 @@ A checkbox draws a group or a single entry; the chevron on the left opens it. A 
 
 The **filter box** at the top of the section searches the whole tree at once: terrain datasets, static basemaps and historical catalogs, by name, detail, group and (for a catalog) description, provider host and country. It uses the Library's matcher: case, accents and separators do not count ("landcover", "land cover" and "land-cover" are the same), and when nothing matches exactly a word of four letters or more may be one letter off ("lidr" finds the LiDAR coverage, "swistopo" swisstopo). While it holds text, every group with a match is open and the others are hidden, the folds you set left as they were; "Nothing matches" says when the list is empty.
 
-The switches above the tree:
+The switches above the tree, in two columns: on the left what the catalogs are asked (**Follow the view**, **Within the timeline window** and, under it, **Unknown dates too**), on the right what the map draws (**Footprints on the map**, **Outline the timeline's items**), then the **Covers view** and **In view** selects side by side. That block is the same one as in the timeline's [Catalogs picker](/features/historical-imagery#the-catalogs-picker). Sources Coverage's own switches follow on the same two columns.
 
 | Switch | What it does |
 |---|---|
@@ -112,7 +112,7 @@ The switches above the tree:
 | **Esri meshes not in 3DTiled** | Leaves out the Esri Integrated Mesh footprints whose service the 3DTiled aggregates already hold (1 220 of 1 730 on 2026-12-08), matched by service URL. |
 | **Footprints on the map** | On by default, kept in this browser; the one footprints switch, also in the timeline's Catalogs picker. On, every footprint is drawn: the coverage sources' and every item the checked historical catalogs found (only the checked ones: a catalog you switch off draws nothing and lists nothing, even while a view still shows one of its maps, which keeps its handle on the timeline). Off, no footprint is drawn on the map (and nothing there opens the click box), while everything else stays: the lists, the counts, the timeline's ticks. |
 | **Outline the timeline's items** | On by default, and hidden with every other coverage layer when **Show on the map** or **Footprints on the map** is off: the catalog items the timeline shows in its current window (the ticks of a STAC catalog such as Planet Eyes on Heritage, HOT's OpenAerialMap and Maxar, your own STAC catalogs, a dated old map, a national archive's layer) are outlined on every view in their catalog's colour; the item under the pointer on the timeline is drawn bolder, over a dark casing. Zooming or panning the timeline changes which items are outlined. |
-| **Follow the view** | On (the default), the catalogs are asked again as the map moves. Off, the results stay as they are; switching it on again asks for the current view. Answers are kept for 10 minutes per catalog and view, so panning back to a place, or switching a catalog off and on, shows its items at once without asking the server again. |
+| **Follow the view** | On (the default), the catalogs are asked again as the map moves. Off, the results stay as they are; switching it on again asks for the current view. Answers are kept for a while (see [The query cache](#the-query-cache)), so panning back to a place, or switching a catalog off and on, shows its items at once without asking the server again. |
 | **Covers view**, **In view** | Two selects that filter the timeline's ticks (see [the Catalogs picker](/features/historical-imagery#the-catalogs-picker)): only the catalog items covering at least that share of the view, and with at least that share of themselves inside it (any, 5, 25, 50 or 90 %; both any by default). |
 | **Within the timeline window** | Asks the catalogs only for items dated inside the timeline's current window. Changing it asks them again. The items with no known date (a Map Warper or Wikimaps map with no year) are left out, footprints and list rows, unless **Unknown dates too** is on. |
 | **Unknown dates too** | Shown while **Within the timeline window** is on; off by default. On: the undated items stay, as without the window filter. |
@@ -122,6 +122,17 @@ The switches above the tree:
 | **Expand all / Fold all** | Opens or folds the whole tree. |
 
 Leaves with a known extent (your sources, the libraries, the Allmaps maps, every catalog item picked on the timeline) have a zoom-to-fit button.
+
+### The query cache
+
+The answers to the view queries, those of the historical catalogs (the timeline's ticks, the lists) and those of the coverage leaves that ask a server for each view (Allmaps, David Rumsey and NextGIS QMS), are kept in memory, so panning back to a place, folding and opening the section, or switching a catalog off and on again shows its items at once, with no new request:
+
+- **For 10 minutes.** An answer older than that is asked again. At most 300 answers are kept, the least recently used dropped first.
+- **One answer per key**: the catalog (or the coverage leaf), the view's extent rounded to a grid of about 1/64 of its larger side (a power of two of degrees, so the same view nudged by a pixel or two reuses the answer and a zoom step asks again), and, for the catalogs with **Within the timeline window** on, the timeline window.
+- **A search still running is shared**: a second panel, or a view coming back, waits on the same request rather than sending it twice. It is cancelled only when no one waits on it any more. A failed search is not kept, so the next move asks again.
+- **A reload clears it.** Nothing is written to the browser's storage.
+
+The code is `lib/query-cache.ts` (tested by `lib/query-cache.test.ts`).
 
 ## Search results
 
