@@ -54,7 +54,7 @@ _g = rl.plan(_rentries["gliht-kiuic1-kmz-grey"])
 _gs = rl.plan(_rentries["gliht-kiuic1-kmz-grey"], "http://localhost:3400")
 check("why" in _g and _gs["how"] == "tile service" and "/raster-tiles/gliht-kiuic1-kmz-grey/" in _unq(_gs["uri"]),
       "G-LiHT (an app scheme): refused alone, the tile service's /raster-tiles when one is connected")
-_ii = rl.plan(_rentries["custom-basemap-allmaps-ac79c53138d6b057"])
+_ii = rl.plan(_rentries["custom-basemap-cat-cat-allmaps--ac79c53138d6b057"])
 check(_ii["how"] == "Allmaps tile server" and "allmaps.xyz" in _ii["uri"], "a IIIF map: Allmaps' tile server as XYZ")
 _wm = rl.plan({"id": "g", "name": "G", "type": "wmts", "url": "https://m.test/wmts?SERVICE=WMTS&REQUEST=GetTile&LAYER=L&TILEMATRIXSET=LAMB93&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}"})
 check(_wm["provider"] == "gdal" and _wm["uri"].startswith("WMTS:https://m.test/wmts?SERVICE=WMTS&REQUEST=GetCapabilities,layer=L,tilematrixset=LAMB93"),

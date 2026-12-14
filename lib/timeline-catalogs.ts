@@ -41,6 +41,8 @@ import { loadAllmapsCoverage, allmapsMeta } from "./coverage-overlays"
 import { commonsDate, formatItemDate, iiifManifestDate, iiifManifestTitle, iiifThumbUrl, parseYearText, titleYear, type IiifManifestLike, type ItemDate } from "./iiif-date"
 import { createRecordReader, type RecordReader } from "./record-reader"
 import { rumseyBatch, rumseyIdOf, type RumseyBatch } from "./rumsey-batch"
+import { allmapsItemId, catalogItemRef, noteCatalogItemUrl } from "./catalog-item-ref"
+import { bboxKey, createQueryCache } from "./query-cache"
 
 const ALLMAPS_ANNOTATIONS = "https://annotations.allmaps.org"
 import { gsdFromZoom } from "./gsd"
@@ -330,6 +332,7 @@ const SCANNED_MAP_CATALOGS = new Set(["cat-mapwarper", "cat-wikimaps", "cat-slub
  *  tick; "Use" adds it to the view through the coverage use request. */
 function registerUndated(catalog: string, itemKey: string, source: Omit<CustomBasemapSource, "id">): string {
   const id = `${CATALOG_BASEMAP_PREFIX}${catalog}--${itemKey.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 90)}`
+  noteCatalogItemUrl(id, source.url)
   basemaps.set(id, { ...source, id, transient: true, ...(SCANNED_MAP_CATALOGS.has(catalog) || source.type === "iiif" ? { oldMap: true } : {}) } as CustomBasemapSource)
   return id
 }
@@ -338,7 +341,7 @@ function registerUndated(catalog: string, itemKey: string, source: Omit<CustomBa
 const NAT_ID_RE = /^custom-basemap-cat-(cat-[a-z0-9-]+?)--(.+)$/
 export const isRebuildableCatalogId = (id: string) =>
   ((NAT_ID_RE.exec(id)?.[1] ?? "") in NATIONAL_SOURCE_BY_ID) ||
-  /^custom-basemap-allmaps-[0-9a-f]{16}$/.test(id) || /^custom-basemap-cat-cat-allmaps--(rumsey-RUMSEY_[0-9_]+|[0-9a-f]{16})$/.test(id) || /^custom-basemap-cat-cat-rumsey--[0-9a-f]{16}$/.test(id) || /^custom-basemap-cat-(cat-mapwarper|cat-wikimaps)--\d+$/.test(id)
+  /^custom-basemap-cat-cat-allmaps--(rumsey-RUMSEY_[0-9_]+|[0-9a-f]{16})$/.test(catalogItemRef(id)) || /^custom-basemap-cat-(cat-mapwarper|cat-wikimaps)--\d+$/.test(id)
 
 /** A catalog source named in a link but not in this browser's list: its
  *  id says enough to rebuild it for the catalogs whose items are addressed
@@ -351,17 +354,18 @@ export async function resolveCatalogSourceId(id: string): Promise<CustomBasemapS
     id, name, url: `${ALLMAPS_ANNOTATIONS}/maps/${mapId}`, type: "iiif", role: "overlay", stack: "top", provider: "allmaps", oldMap: true,
     description: `Georeferenced IIIF map, Allmaps annotation ${mapId}`, infoUrl: `https://viewer.allmaps.org/?url=${encodeURIComponent(`${ALLMAPS_ANNOTATIONS}/maps/${mapId}`)}`, ...extra,
   } as CustomBasemapSource)
-  let m = /^custom-basemap-allmaps-([0-9a-f]{16})$/.exec(id)
-  if (m) return allmapsMap(m[1], `Allmaps map ${m[1]}`)
-  m = /^custom-basemap-cat-cat-allmaps--rumsey-(RUMSEY_[0-9_]+)$/.exec(id)
+  let m = /^custom-basemap-cat-cat-allmaps--rumsey-(RUMSEY_[0-9_]+)$/.exec(id)
   if (m) {
     const luna = m[1].replace(/_/g, "~")
     const image = `https://www.davidrumsey.com/luna/servlet/iiif/${luna}`
     const url = `${ALLMAPS_ANNOTATIONS}/images/${await sha1Id(image)}`
     return { id, name: `David Rumsey ${luna}`, url, type: "iiif", role: "overlay", stack: "top", provider: "allmaps", oldMap: true, description: `David Rumsey Map Collection sheet ${luna}, georeferenced in Allmaps`, infoUrl: `https://www.davidrumsey.com/luna/servlet/detail/${luna}` } as CustomBasemapSource
   }
-  m = /^custom-basemap-cat-cat-(allmaps|rumsey)--([0-9a-f]{16})$/.exec(id)
-  if (m) return allmapsMap(m[2], m[1] === "rumsey" ? `David Rumsey map ${m[2]}` : `Allmaps map ${m[2]}`)
+  // An Allmaps map, also under an id form from before 2026-12-14
+  // (custom-basemap-allmaps-<map>, custom-basemap-cat-cat-rumsey--<map>),
+  // which keeps its own id so the link's view finds it.
+  m = /^custom-basemap-cat-cat-allmaps--([0-9a-f]{16})$/.exec(catalogItemRef(id))
+  if (m) return allmapsMap(m[1], `Allmaps map ${m[1]}`)
   m = /^custom-basemap-cat-(cat-mapwarper|cat-wikimaps)--(\d+)$/.exec(id)
   if (m) {
     const { host, short } = WARPERS[m[1] as keyof typeof WARPERS]
@@ -390,8 +394,11 @@ export async function resolveCatalogSourceId(id: string): Promise<CustomBasemapS
 const ticksByRef = new Map<string, CatalogTick>()
 export const catalogTick = (ref: string): CatalogTick | undefined => ticksByRef.get(ref)
 
-function register(catalog: string, itemKey: string, dateMs: number, label: string, source: Omit<CustomBasemapSource, "id">, meta?: TickMeta): CatalogTick {
-  const id = `${CATALOG_BASEMAP_PREFIX}${catalog}--${itemKey.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 90)}`
+/** `ref`: the item's id when it is not `<prefix><catalog>--<key>` (an
+ *  Allmaps map has one id whichever catalog lists it, lib/catalog-item-ref.ts). */
+function register(catalog: string, itemKey: string, dateMs: number, label: string, source: Omit<CustomBasemapSource, "id">, meta?: TickMeta, ref?: string): CatalogTick {
+  const id = ref ?? `${CATALOG_BASEMAP_PREFIX}${catalog}--${itemKey.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 90)}`
+  noteCatalogItemUrl(id, source.url)
   basemaps.set(id, { ...source, id, transient: true, ...(SCANNED_MAP_CATALOGS.has(catalog) || source.type === "iiif" ? { oldMap: true } : {}) } as CustomBasemapSource)
   // No declared resolution: one pixel at the source's max zoom, at its extent's latitude.
   const lat = source.bounds ? (source.bounds[1] + source.bounds[3]) / 2 : 0
@@ -404,6 +411,13 @@ function register(catalog: string, itemKey: string, dateMs: number, label: strin
 const cogSource = (name: string, href: string, bbox: Bbox | undefined, description: string, infoUrl?: string): Omit<CustomBasemapSource, "id"> =>
   // Catalog COGs are mostly in UTM: titiler reprojects them.
   ({ name, url: href, type: "cog", cogViaTitiler: true, role: "basemap", bounds: bbox, description, infoUrl, maxzoom: 21 } as Omit<CustomBasemapSource, "id">)
+
+/** Every asset address of a tick's STAC items names that tick: a view set by
+ *  any of them (the visual COG, the analytic one, as a link from a STAC
+ *  browser gives it) finds its tick (lib/catalog-item-ref.ts). */
+function noteAssetUrls(ref: string, items: { assets?: Record<string, { href?: string } | undefined> }[]): void {
+  for (const it of items) for (const a of Object.values(it.assets ?? {})) if (a?.href && /\.tiff?(\?|$)/i.test(a.href)) noteCatalogItemUrl(ref, a.href)
+}
 
 /** An asset of a STAC item read as raw JSON (a static catalog's file). */
 type RawAsset = { href?: string; type?: string }
@@ -480,11 +494,15 @@ function stacItemsToTicks(catalog: string, spec: StacSpec, bbox: Bbox, features:
       const cogs = items.flatMap((it) => { const c = stacAssetHref(it.assets, spec.assetKeys); return c && Array.isArray(it.bbox) ? [{ href: c, bbox: it.bbox as Bbox }] : [] })
       if (cogs.length) {
         const bounds = updateCapture(captureId, cogs, bbox)
-        ticks.push(register(catalog, group, dateMs, label, { name, url: captureTileUrl(captureId), type: "tms", role: "basemap", bounds, description, infoUrl: info, maxzoom: 21 } as Omit<CustomBasemapSource, "id">, meta))
+        const t = register(catalog, group, dateMs, label, { name, url: captureTileUrl(captureId), type: "tms", role: "basemap", bounds, description, infoUrl: info, maxzoom: 21 } as Omit<CustomBasemapSource, "id">, meta)
+        noteAssetUrls(t.ref, items)
+        ticks.push(t)
         continue
       }
     }
-    ticks.push(register(catalog, f.id, dateMs, label, cogSource(name, href, f.bbox as Bbox | undefined, description, info), meta))
+    const t = register(catalog, f.id, dateMs, label, cogSource(name, href, f.bbox as Bbox | undefined, description, info), meta)
+    noteAssetUrls(t.ref, [f])
+    ticks.push(t)
   }
   return ticks
 }
@@ -1207,7 +1225,7 @@ export async function allmapsTicksOf(catalog: "cat-allmaps" | "cat-rumsey", feat
     ticks.push(register(catalog, id, Date.UTC(date.year, 0, 1), `${catalog === "cat-rumsey" ? "Rumsey" : "Allmaps"} · ${title} · ${when}`, {
       name: title, url: meta.annotationUrl, type: "iiif", role: "overlay", stack: "top", resolutionM: meta.gsd,
       description: `Georeferenced IIIF map, Allmaps annotation ${id} · ${meta.detail}`, infoUrl: meta.pageUrl, provider: "allmaps", bounds: meta.bounds,
-    } as Omit<CustomBasemapSource, "id">, { provider: meta.providerLabel ?? "Allmaps", url: meta.pageUrl, gsd: meta.gsd, thumb: meta.thumb, date: when, approximate: date.approximate, dateSource: date.source }))
+    } as Omit<CustomBasemapSource, "id">, { provider: meta.providerLabel ?? "Allmaps", url: meta.pageUrl, gsd: meta.gsd, thumb: meta.thumb, date: when, approximate: date.approximate, dateSource: date.source }, allmapsItemId(id)))
   }
   const queue: { id: string; meta: AllmapsMeta }[] = []
   const seen = new Set<string>()
@@ -1408,7 +1426,24 @@ export async function searchCatalogs(ids: string[], text: string, signal?: Abort
  *  `onPartial` receives the ticks found so far while a catalog that reads
  *  one record per item (Allmaps and David Rumsey manifests, ArcGIS Online
  *  service descriptions) is still at it; the promise holds the full list. */
+/** The catalogs' answers for a view, kept 10 minutes (lib/query-cache.ts):
+ *  panning back, or the panel coming back, asks no server again; a query
+ *  running for the same view is shared. Kept with a catalog's undated maps
+ *  of that view (Map Warper), put back on a hit. */
+const catalogQueryCache = createQueryCache<{ ticks: CatalogTick[]; undated?: UndatedCatalogItem[] }>({ ttlMs: 10 * 60_000 })
 export async function loadCatalogTicks(catalog: string, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks): Promise<CatalogTick[]> {
+  const key = `${catalog}|${bboxKey(bbox)}|${range ? range.join("-") : ""}`
+  const partial: PartialTicks | undefined = onPartial ? (list, progress) => { if (!signal?.aborted) onPartial(list, progress) } : undefined
+  const hit = await catalogQueryCache.get(key, async (sig) => {
+    const ticks = await loadCatalogTicksUncached(catalog, bbox, sig, range, partial)
+    return { ticks, undated: undatedInView.get(catalog) }
+  }, signal)
+  if (hit.undated) undatedInView.set(catalog, hit.undated)
+  else undatedInView.delete(catalog)
+  for (const t of hit.ticks) if (t.ref) ticksByRef.set(t.ref, t)
+  return hit.ticks.slice()
+}
+async function loadCatalogTicksUncached(catalog: string, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks): Promise<CatalogTick[]> {
   const finish = (list: CatalogTick[]): CatalogTick[] => {
     // The timeline's window, when the picker asks for it (STAC searches
     // already asked the server; the rest is filtered here).

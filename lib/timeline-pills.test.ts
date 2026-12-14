@@ -1,40 +1,53 @@
 // Run with: node scripts/test-lib.mjs lib/timeline-pills.test.ts
 import test from "node:test"
 import assert from "node:assert/strict"
-import { overlayRefAliases, sameOverlayItem, overlayPillsByTick, stackPills, stackOffsetPx, undatedItemsShown } from "./timeline-pills.ts"
+import { sameOverlayItem, overlayPillsByTick, stackPills, undatedItemsShown, passesOverlap } from "./timeline-pills.ts"
+import { allmapsItemId, catalogItemRef, noteCatalogItemUrl, clearCatalogItemUrls } from "./catalog-item-ref.ts"
 
 const MAP = "5d6507aaa5f9eb54"
-const COVERAGE_ID = `custom-basemap-allmaps-${MAP}`
-const ALLMAPS_TICK = `custom-basemap-cat-cat-allmaps--${MAP}`
-const RUMSEY_TICK = `custom-basemap-cat-cat-rumsey--${MAP}`
+const ONE_ID = `custom-basemap-cat-cat-allmaps--${MAP}`
 
-test("an Allmaps map from Sources Coverage names the same item as its catalog ticks", () => {
-  assert.deepEqual(new Set(overlayRefAliases(COVERAGE_ID)), new Set([COVERAGE_ID, ALLMAPS_TICK, RUMSEY_TICK]))
-  assert.equal(overlayRefAliases(COVERAGE_ID)[0], COVERAGE_ID)
-  assert.ok(sameOverlayItem(COVERAGE_ID, ALLMAPS_TICK))
-  assert.ok(sameOverlayItem(RUMSEY_TICK, COVERAGE_ID))
-  assert.ok(sameOverlayItem(ALLMAPS_TICK, RUMSEY_TICK))
-  assert.ok(!sameOverlayItem(COVERAGE_ID, "custom-basemap-allmaps-3e42d986367c3a13"))
-  // Other ids name themselves only.
-  assert.deepEqual(overlayRefAliases("custom-basemap-cat-cat-oam--abc"), ["custom-basemap-cat-cat-oam--abc"])
-  assert.deepEqual(overlayRefAliases("custom-basemap-cat-cat-allmaps--rumsey-RUMSEY_1_2"), ["custom-basemap-cat-cat-allmaps--rumsey-RUMSEY_1_2"])
-  assert.ok(!sameOverlayItem(undefined, COVERAGE_ID))
+test("an Allmaps map has one id; the old forms rewrite to it", () => {
+  assert.equal(allmapsItemId(MAP), ONE_ID)
+  assert.equal(catalogItemRef(`custom-basemap-allmaps-${MAP}`), ONE_ID)
+  assert.equal(catalogItemRef(`custom-basemap-cat-cat-rumsey--${MAP}`), ONE_ID)
+  assert.equal(catalogItemRef(ONE_ID), ONE_ID)
+  assert.equal(catalogItemRef("custom-basemap-cat-cat-allmaps--rumsey-RUMSEY_1_2"), "custom-basemap-cat-cat-allmaps--rumsey-RUMSEY_1_2")
+  assert.ok(sameOverlayItem(`custom-basemap-allmaps-${MAP}`, ONE_ID))
+  assert.ok(!sameOverlayItem(ONE_ID, allmapsItemId("3e42d986367c3a13")))
+  assert.ok(!sameOverlayItem(undefined, ONE_ID))
 })
 
-test("an overlay added from Sources Coverage gets its pill on the catalog tick", () => {
-  const ticks = [{ ref: "custom-basemap-cat-cat-oam--x", dateMs: 1 }, { ref: ALLMAPS_TICK, dateMs: 2 }, { dateMs: 3 }]
-  const { byRef, extra } = overlayPillsByTick([["A", [COVERAGE_ID]], ["B", [ALLMAPS_TICK, "custom-basemap-cat-cat-oam--x"]]], ticks, () => undefined)
-  assert.deepEqual(byRef.get(ALLMAPS_TICK), [{ id: COVERAGE_ID, side: "A" }, { id: ALLMAPS_TICK, side: "B" }])
-  assert.deepEqual(byRef.get("custom-basemap-cat-cat-oam--x"), [{ id: "custom-basemap-cat-cat-oam--x", side: "B" }])
+test("a raw address names the catalog item that reads it", () => {
+  clearCatalogItemUrls()
+  const url = "https://data.source.coop/planet/heritage-hackathon-2026/historic-cairo-egypt/skysat-pelican/2018/x_visual_clip.tif"
+  const ref = "custom-basemap-cat-cat-planet-heritage--x"
+  assert.equal(catalogItemRef(url), url)
+  noteCatalogItemUrl(ref, url)
+  assert.equal(catalogItemRef(url), ref)
+  assert.equal(catalogItemRef(url.replace("https:", "http:")), ref)
+  assert.ok(sameOverlayItem(url, ref))
+  // Templates are not one item's address.
+  noteCatalogItemUrl("t", "https://tiles.example/{z}/{x}/{y}.png")
+  assert.equal(catalogItemRef("https://tiles.example/{z}/{x}/{y}.png"), "https://tiles.example/{z}/{x}/{y}.png")
+})
+
+test("an overlay gets its pill on the catalog tick, by id or by address", () => {
+  clearCatalogItemUrls()
+  noteCatalogItemUrl("custom-basemap-cat-cat-oam--x", "https://oam.example/x.tif")
+  const ticks = [{ ref: "custom-basemap-cat-cat-oam--x", dateMs: 1 }, { ref: ONE_ID, dateMs: 2 }, { dateMs: 3 }]
+  const { byRef, extra } = overlayPillsByTick([["A", [`custom-basemap-allmaps-${MAP}`]], ["B", [ONE_ID, "https://oam.example/x.tif"]]], ticks, () => undefined)
+  assert.deepEqual(byRef.get(ONE_ID), [{ id: `custom-basemap-allmaps-${MAP}`, side: "A" }, { id: ONE_ID, side: "B" }])
+  assert.deepEqual(byRef.get("custom-basemap-cat-cat-oam--x"), [{ id: "https://oam.example/x.tif", side: "B" }])
   assert.deepEqual(extra, [])
 })
 
 test("an overlay whose item is not among the ticks takes a tick of its own, once; no date, no pill", () => {
-  const known = { ref: RUMSEY_TICK, dateMs: 5 }
+  const known = { ref: ONE_ID, dateMs: 5 }
   const lookups: string[] = []
-  const { byRef, extra } = overlayPillsByTick([["A", [COVERAGE_ID, "custom-basemap-wms-undated"]], ["B", [COVERAGE_ID]]], [], (r) => { lookups.push(r); return r === RUMSEY_TICK ? known : undefined })
+  const { byRef, extra } = overlayPillsByTick([["A", [ONE_ID, "custom-basemap-wms-undated"]], ["B", [ONE_ID]]], [], (r) => { lookups.push(r); return r === ONE_ID ? known : undefined })
   assert.deepEqual(extra, [known])
-  assert.deepEqual(byRef.get(RUMSEY_TICK), [{ id: COVERAGE_ID, side: "A" }, { id: COVERAGE_ID, side: "B" }])
+  assert.deepEqual(byRef.get(ONE_ID), [{ id: ONE_ID, side: "A" }, { id: ONE_ID, side: "B" }])
   assert.equal(byRef.size, 1)
   assert.ok(lookups.includes("custom-basemap-wms-undated"))
 })
@@ -43,30 +56,36 @@ test("pills on the same tick or edge stack in the order given", () => {
   const s = stackPills([
     { key: "base:A", pos: 40 },
     { key: "base:B", pos: 40.01 },
-    { key: "ov:A:x", pos: 40.02 },
-    { key: "ov:B:y", pos: 70 },
+    { key: "ov:A:x", pos: 40.02, size: 18 },
+    { key: "ov:B:y", pos: 70, size: 18 },
     { key: "edge:base:C", pos: "left" },
-    { key: "edge:ov:A:z", pos: "left" },
-    { key: "edge:ov:B:w", pos: "right" },
+    { key: "edge:ov:A:z", pos: "left", size: 18 },
+    { key: "edge:ov:B:w", pos: "right", size: 18 },
   ])
-  assert.deepEqual(s.get("base:A"), { index: 0, count: 3 })
-  assert.deepEqual(s.get("base:B"), { index: 1, count: 3 })
-  assert.deepEqual(s.get("ov:A:x"), { index: 2, count: 3 })
-  assert.deepEqual(s.get("ov:B:y"), { index: 0, count: 1 })
-  assert.deepEqual(s.get("edge:base:C"), { index: 0, count: 2 })
-  assert.deepEqual(s.get("edge:ov:A:z"), { index: 1, count: 2 })
-  assert.deepEqual(s.get("edge:ov:B:w"), { index: 0, count: 1 })
+  const pick = (k: string) => { const v = s.get(k)!; return { index: v.index, count: v.count } }
+  assert.deepEqual(pick("base:A"), { index: 0, count: 3 })
+  assert.deepEqual(pick("base:B"), { index: 1, count: 3 })
+  assert.deepEqual(pick("ov:A:x"), { index: 2, count: 3 })
+  assert.deepEqual(pick("ov:B:y"), { index: 0, count: 1 })
+  assert.deepEqual(pick("edge:base:C"), { index: 0, count: 2 })
+  assert.deepEqual(pick("edge:ov:A:z"), { index: 1, count: 2 })
+  assert.deepEqual(pick("edge:ov:B:w"), { index: 0, count: 1 })
 })
 
-test("a stack is centred on the track and tightens past two pills", () => {
-  assert.equal(stackOffsetPx(0, 1), 0)
-  assert.deepEqual([0, 1].map((i) => stackOffsetPx(i, 2)), [-9, 9])
-  assert.deepEqual([0, 1, 2].map((i) => stackOffsetPx(i, 3)), [-17, 0, 17])
-  const four = [0, 1, 2, 3].map((i) => stackOffsetPx(i, 4))
-  assert.ok(four[1] - four[0] >= 10 && four[1] - four[0] < 16)
-  assert.equal(four[0], -four[3])
-  // Never closer than 10 px.
-  assert.ok(stackOffsetPx(1, 9) - stackOffsetPx(0, 9) >= 10)
+test("stacked pills are 1 px apart, centred on the track, tightening past 56 px", () => {
+  const two = stackPills([{ key: "a", pos: 10, size: 18 }, { key: "b", pos: 10, size: 18 }])
+  assert.equal(two.get("a")!.offset, -9.5)
+  assert.equal(two.get("b")!.offset, 9.5)
+  // A disc above a square: 1 px between their edges.
+  const mixed = stackPills([{ key: "d", pos: 10 }, { key: "o", pos: 10, size: 18 }])
+  const d = mixed.get("d")!.offset, o = mixed.get("o")!.offset
+  assert.equal((o - 9) - (d + 8), 1)
+  assert.equal(stackPills([{ key: "x", pos: 3, size: 18 }]).get("x")!.offset, 0)
+  // Four 18 px pills (75 px) squeeze into 56 px, centred.
+  const four = stackPills([0, 1, 2, 3].map((i) => ({ key: String(i), pos: 1, size: 18 })))
+  const offs = [0, 1, 2, 3].map((i) => four.get(String(i))!.offset)
+  assert.ok(Math.abs(offs[0] + offs[3]) < 1e-9)
+  assert.ok(Math.abs(offs[3] - offs[0] + 18 - 56) < 1e-9)
 })
 
 test("undated items hide in the timeline-window mode unless asked for", () => {
@@ -74,4 +93,13 @@ test("undated items hide in the timeline-window mode unless asked for", () => {
   assert.equal(undatedItemsShown(false, true), true)
   assert.equal(undatedItemsShown(true, false), false)
   assert.equal(undatedItemsShown(true, true), true)
+})
+
+test("the timeline's overlap minimums: items without an extent always pass", () => {
+  assert.equal(passesOverlap(undefined, 0.9, 0.9), true)
+  assert.equal(passesOverlap(null, 0, 0), true)
+  assert.equal(passesOverlap(null, 0.25, 0), false)
+  assert.equal(passesOverlap({ cover: 0.3, inView: 0.1 }, 0.25, 0), true)
+  assert.equal(passesOverlap({ cover: 0.3, inView: 0.1 }, 0.25, 0.5), false)
+  assert.equal(passesOverlap({ cover: 0.5, inView: 1 }, 0.5, 0.9), true)
 })

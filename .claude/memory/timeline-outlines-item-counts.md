@@ -1,6 +1,6 @@
 ---
 name: timeline-outlines-item-counts
-description: Timeline item outlines on the map, Sources Coverage item counts, overlay pills on any basemap, the multi-source combobox (2026-12-10); what is unverified in a real browser
+description: Timeline item outlines, Sources Coverage item counts, overlay pills, one id per catalog item (raw URL match), tick card picture/opacity, overlap filters, Footprints switch, query cache (2026-12-10..14); what is unverified
 type: project
 ---
 
@@ -84,3 +84,40 @@ hover, pills over a static basemap, the combobox keeping the popup open on a pic
 
 Unverified in a real browser: stacked pills, edge chips for overlays, the
 repro link's pill, the Coverage line.
+
+## Round 2 (2026-12-14): one id, raw addresses, shared picture, cache
+
+- **One id per item** (lib/catalog-item-ref.ts): an Allmaps map is
+  `custom-basemap-cat-cat-allmaps--<map>` from the Allmaps catalog, the
+  Rumsey catalog (register's `ref` argument; tick.source stays cat-rumsey)
+  and Sources Coverage's Use (use-coverage-use-request.ts). The alias table
+  is gone; `catalogItemRef` rewrites the two old forms (one regex) and
+  `resolveCatalogSourceId` still rebuilds them. Library entries and the
+  preset were renamed.
+- **Raw addresses**: register/registerUndated note each item's URL
+  (`noteCatalogItemUrl`), STAC ticks every .tif asset of their items;
+  `catalogItemRef(url)` gives the tick's ref. The panel's
+  `activeBasemapSourceFor` passes through it (deps include catalogTicks,
+  declared above it), so `basemapSourceA=https://…/scene.tif` gets its
+  handle once the catalog loads (Eyes on Heritage had no pills: the view was
+  not "historical", isCatalogBasemapId(url) false). Overlays match the same way.
+- **Pictures**: lib/item-picture.ts, used by the tick card (ThumbPreview)
+  and the coverage click card: own thumb, ELI tile stand-in, tile-template
+  item's tile at the point. The tick card used to show only meta.thumb.
+- **Pills**: overlay pill 18 px square, 1 px border/padding, 6 px corners;
+  `stackPills` returns offsets from sizes with a 1 px gap (squeezed past 56 px).
+- **Footprints of deselected catalogs**: catalogsToLoad keeps a view's
+  catalog loaded for its handle; footprints/items/undated now use
+  `footprintCatalogs` (loaded AND selected).
+- **Footprints switch** (`coverageFootprintsDrawnAtom`, "coverageFootprints"):
+  opacity 0 on every coverage/catalog layer, hover/click off, outlines off;
+  sources stay so lists and counts keep reading them.
+- **Overlap filters** (`timelineMinCoverAtom`, `timelineMinInViewAtom`;
+  timeline-overlap-filters.tsx) in the timeline's Catalogs picker and Sources
+  Coverage controls; `passesOverlap` in timeline-pills.ts.
+- **Cache** (lib/query-cache.ts): loadCatalogTicks and VIEW_COVERAGE_LEAVES,
+  10 min, key = id + `bboxKey` (power-of-two grid ~1/64 of the view) + window;
+  in-flight shared, aborted only when every caller left; Map Warper's undated
+  list kept with the answer and put back on a hit.
+
+Unverified in a real browser: all of the above (no rAF in the agent preview).

@@ -7,7 +7,7 @@ import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection, Geometry, GeoJsonProperties, Position } from "geojson"
 import { useAtomValue, useSetAtom } from "jotai"
 import { coverageOverlaysAtom, coverageLoadingAtom, coverageCountsAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
-import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, coverageHideEsriIn3dtiledAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
+import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, coverageHideEsriIn3dtiledAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import { anyClickToolActive } from "@/lib/map-click-tools"
 import { coverageUseRequestAtom, coverageUseKind } from "@/lib/use-coverage-use-request"
@@ -22,7 +22,7 @@ import { useCoverageResultsLayout } from "./use-coverage-results-layout"
 import { cn } from "@/lib/utils"
 import { catalogFootprintsAtom } from "@/lib/timeline-catalogs"
 import { CATALOG_FOOTPRINTS_FILL_ID } from "./CatalogFootprintsLayer"
-import { eliThumbsAt } from "@/lib/eli-thumb"
+import { itemPictures, itemPictureNow } from "@/lib/item-picture"
 import { COVERAGE_MAX_ZOOM, COVERAGE_TOLERANCE_PX, footprintDots } from "@/lib/coverage-dots"
 
 const SOURCE_ID = "coverage-overlays"
@@ -122,6 +122,12 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   const allIds = useAtomValue(coverageOverlaysAtom)
   const coverageVisible = useAtomValue(coverageVisibleAtom)
   const outlineOnly = useAtomValue(coverageOutlineOnlyAtom)
+  // The Footprints switch off: every footprint at zero opacity (the sources
+  // stay, so the lists, counts and in-view shares keep reading them) and no
+  // hover box or click list on the map.
+  const drawn = useAtomValue(coverageFootprintsDrawnAtom)
+  const drawnRef = useRef(drawn)
+  useEffect(() => { drawnRef.current = drawn }, [drawn])
   // The user's outline width as a factor on every footprint's own width.
   const lineWidth = useAtomValue(coverageLineWidthAtom)
   const hideEsriIn3dtiled = useAtomValue(coverageHideEsriIn3dtiledAtom)
@@ -329,6 +335,11 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
         // of the timeline's OSM ELI catalog, whose tick's ref is the layer id.
         const eliId = p.eliId ?? (f.layer.id === CATALOG_FOOTPRINTS_FILL_ID && p.source === "eli" ? p.ref : undefined)
         if (eliId && !hit.thumb) eliIdOf.set(hit, String(eliId))
+        if (f.layer.id === CATALOG_FOOTPRINTS_FILL_ID && p.ref && !hit.thumb) {
+          // A tile-template item's picture is known at once (the same rule as the timeline's tick card).
+          const pic = itemPictureNow({ ref: String(p.ref) }, { lng: e.lngLat.lng, lat: e.lngLat.lat, zoom: m.getZoom() })
+          if (pic) { hit.thumb = pic.thumb; hit.preview = pic.preview }
+        }
         if (withStats) {
           const { bbox, centre } = viewOf(m)
           if (f.layer.id === MH_FILL_ID) {
@@ -353,7 +364,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     }
     let wasHit = false
     const onMove = (e: MapLayerMouseEvent) => {
-      const hits = hitsAt(e)
+      const hits = drawnRef.current ? hitsAt(e) : []
       const hit = hits.length > 0
       // The pointer cursor, through the canvas's one owner (lib/map-cursor.ts):
       // a drawing tool's own cursor stands over it.
@@ -364,22 +375,21 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     // A map click belongs to the elevation picker, the sun calculator or a
     // drawing tool while one is active: no coverage modal then.
     const onClick = (e: MapLayerMouseEvent) => {
-      if (toolActiveRef.current) return
+      if (toolActiveRef.current || !drawnRef.current) return
       const hits = hitsAt(e, true)
       if (!hits.length) return
       const key = ++clickSeq.current
       setClicked(hits)
       setClickKey(key)
       setMostlyPictured(coverageMostlyPictured(hits, (h) => eliIdOf.has(h) && !h.needsKey))
-      // ELI has no pictures: the layer's own tile under the click stands in
-      // (lib/eli-thumb.ts), its template read from the index's detail shard.
-      const eli = hits.filter((h) => eliIdOf.has(h))
+      // ELI has no pictures: the layer's own tile under the click stands in,
+      // through the one picture rule the tick card uses too (lib/item-picture.ts).
+      const eli = hits.filter((h) => eliIdOf.has(h) && !h.thumb)
       if (eli.length) {
-        eliThumbsAt([...new Set(eli.map((h) => eliIdOf.get(h)!))], e.lngLat.lng, e.lngLat.lat, m.getZoom()).then((thumbs) => {
-          let n = 0
-          for (const h of eli) { const t = thumbs.get(eliIdOf.get(h)!); if (t) { h.thumb = t; n++ } }
+        itemPictures(eli, (h) => ({ eliId: eliIdOf.get(h) }), { lng: e.lngLat.lng, lat: e.lngLat.lat, zoom: m.getZoom() }).then((pics) => {
+          for (const [h, pic] of pics) { h.thumb = pic.thumb; h.preview = pic.preview }
           if (clickSeq.current !== key) return
-          if (n) setClicked((prev) => (prev ? [...prev] : prev))
+          if (pics.size) setClicked((prev) => (prev ? [...prev] : prev))
           setMostlyPictured(coverageMostlyPictured(hits))
         }).catch(() => { if (clickSeq.current === key) setMostlyPictured(coverageMostlyPictured(hits)) })
       }
@@ -446,12 +456,12 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
         <Source id={MH_SOURCE_ID} type="vector" tiles={[MAPTERHORN_COVERAGE_TILES]} minzoom={0} maxzoom={14}>
           <Layer id={MH_FILL_ID} type="fill" source-layer={MAPTERHORN_COVERAGE_LAYER} paint={{
             "fill-color": OVERLAY_COLORS.mapterhorn,
-            "fill-opacity": outlineOnly ? 0 : ["case", isGlo30, 0.03, 0.22],
+            "fill-opacity": outlineOnly || !drawn ? 0 : ["case", isGlo30, 0.03, 0.22],
           }} />
           <Layer id={MH_LINE_ID} type="line" source-layer={MAPTERHORN_COVERAGE_LAYER} paint={{
             "line-color": OVERLAY_COLORS.mapterhorn,
             "line-width": ["*", widthScale, outlineOnly ? ["case", isGlo30, 0.8, 2.4] : ["case", isGlo30, 0.4, 1.2]],
-            "line-opacity": ["case", isGlo30, 0.4, 0.9],
+            "line-opacity": drawn ? ["case", isGlo30, 0.4, 0.9] : 0,
           }} />
         </Source>
       )}
@@ -461,17 +471,17 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
             "fill-color": ["get", "color"],
             // noFill: outline-only sets (Allmaps: hundreds of overlapping maps
             // per city). The fill stays for hit-testing, at zero opacity.
-            "fill-opacity": outlineOnly ? 0 : ["case", ["boolean", ["get", "noFill"], false], 0, ["boolean", ["get", "hollow"], false], 0.04, ["coalesce", ["get", "opacity"], 0.2]],
+            "fill-opacity": outlineOnly || !drawn ? 0 : ["case", ["boolean", ["get", "noFill"], false], 0, ["boolean", ["get", "hollow"], false], 0.04, ["coalesce", ["get", "opacity"], 0.2]],
           }} />
           <Layer id={LINE_ID} type="line" paint={{
             "line-color": ["get", "color"],
             "line-width": ["*", outlineOnly ? 2 * widthScale : widthScale, ["coalesce", ["get", "lineWidth"], 1.5]],
-            "line-opacity": ["coalesce", ["get", "lineOpacity"], 0.9],
+            "line-opacity": drawn ? ["coalesce", ["get", "lineOpacity"], 0.9] : 0,
           }} />
           {/* The active views' sources' extents, dashed and bolder, over the rest. */}
           {activeExtentIds.length > 0 && (
             <Layer id={`${LINE_ID}-active`} type="line" filter={["in", ["get", "overlay"], ["literal", activeExtentIds]]} paint={{
-              "line-color": ["get", "color"], "line-width": Math.max(2.5, 1.5 * widthScale + 1), "line-dasharray": [2, 1.5], "line-opacity": 0.95,
+              "line-color": ["get", "color"], "line-width": Math.max(2.5, 1.5 * widthScale + 1), "line-dasharray": [2, 1.5], "line-opacity": drawn ? 0.95 : 0,
             }} />
           )}
         </Source>
@@ -486,7 +496,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
             // The radius is the footprint's outline width (as the line layer
             // draws it), at least 1 px.
             "circle-radius": ["max", 1, ["*", strokeFactor, ["coalesce", ["get", "lineWidth"], 1.5]]],
-            "circle-opacity": ["coalesce", ["get", "lineOpacity"], 0.9],
+            "circle-opacity": drawn ? ["coalesce", ["get", "lineOpacity"], 0.9] : 0,
           }} />
         </Source>
       )}

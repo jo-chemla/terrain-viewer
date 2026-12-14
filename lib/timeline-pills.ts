@@ -1,23 +1,12 @@
 // The historical timeline's pills, as pure logic: which tick an overlay's
-// pill sits on (an overlay id may name the same map as a catalog tick under
-// another form), how pills landing on the same place stack, and whether the
-// undated items show. Rendered by historical-timeline-panel.tsx.
+// pill sits on (its id, or the raw address of a catalog item, matched by
+// lib/catalog-item-ref.ts), how pills landing on the same place stack, and
+// whether the undated items show. Rendered by historical-timeline-panel.tsx.
+import { catalogItemRef, sameCatalogItem } from "./catalog-item-ref.ts"
 
-/** The ids that name the same old map as `id`. An Allmaps map put on a view
- *  from Sources Coverage ("Use" on an Allmaps or Rumsey footprint) is
- *  `custom-basemap-allmaps-<map>`; the same map as a dated tick of the
- *  timeline is `custom-basemap-cat-cat-allmaps--<map>` or
- *  `custom-basemap-cat-cat-rumsey--<map>`. Any other id names itself only. */
-export function overlayRefAliases(id: string): string[] {
-  const m = /^custom-basemap-allmaps-([0-9a-f]{16})$/.exec(id) ?? /^custom-basemap-cat-cat-(?:allmaps|rumsey)--([0-9a-f]{16})$/.exec(id)
-  if (!m) return [id]
-  const key = m[1]
-  return [id, ...[`custom-basemap-allmaps-${key}`, `custom-basemap-cat-cat-allmaps--${key}`, `custom-basemap-cat-cat-rumsey--${key}`].filter((x) => x !== id)]
-}
-
-/** Whether two ids (an overlay's, a tick's ref) name the same item. */
-export const sameOverlayItem = (a: string | undefined | null, b: string | undefined | null): boolean =>
-  !!a && !!b && (a === b || overlayRefAliases(a).includes(b))
+/** Whether two ids (an overlay's, a tick's ref) name the same item: one id
+ *  per item (lib/catalog-item-ref.ts), a raw address matching its item. */
+export const sameOverlayItem = sameCatalogItem
 
 export interface OverlayPill { /** The id in the view's overlayBasemapIds. */ id: string; side: string }
 
@@ -38,13 +27,11 @@ export function overlayPillsByTick<T extends { ref?: string }>(
   const extraRefs = new Set<string>()
   for (const [side, ids] of overlays) {
     for (const id of ids) {
-      const aliases = overlayRefAliases(id)
-      let ref = aliases.find((a) => tickRefs.has(a) || extraRefs.has(a))
+      const own = catalogItemRef(id)
+      let ref = tickRefs.has(own) || extraRefs.has(own) ? own : undefined
       if (!ref) {
-        for (const a of aliases) {
-          const t = lookup(a)
-          if (t?.ref) { extra.push(t); extraRefs.add(t.ref); ref = t.ref; break }
-        }
+        const t = lookup(own)
+        if (t?.ref) { extra.push(t); extraRefs.add(t.ref); ref = t.ref }
       }
       if (!ref) continue
       const list = byRef.get(ref) ?? []
@@ -59,31 +46,60 @@ export function overlayPillsByTick<T extends { ref?: string }>(
  *  an edge (its date is outside the window: a chevron chip). */
 export type PillPos = number | "left" | "right"
 
-/** Pills on the same tick (within `tol` percent) or at the same edge form a
- *  stack: each pill's place in its stack and the stack's size, by key, in
- *  the order given (the first one is the top). */
-export function stackPills(pills: readonly { key: string; pos: PillPos }[], tol = 0.05): Map<string, { index: number; count: number }> {
-  const stacks: { pos: PillPos; keys: string[] }[] = []
-  for (const p of pills) {
-    const s = stacks.find((g) => (typeof g.pos === "number" && typeof p.pos === "number" ? Math.abs(g.pos - p.pos) < tol : g.pos === p.pos))
-    if (s) s.keys.push(p.key)
-    else stacks.push({ pos: p.pos, keys: [p.key] })
-  }
-  const out = new Map<string, { index: number; count: number }>()
-  for (const s of stacks) s.keys.forEach((key, index) => out.set(key, { index, count: s.keys.length }))
-  return out
-}
+/** An overlay pill's side, px (a square); a basemap handle is a 16 px disc. */
+export const OVERLAY_PILL_PX = 18
+export const HANDLE_PX = 16
+/** The gap between two stacked pills, px. */
+export const STACK_GAP_PX = 1
+/** How tall a stack may grow before its pills overlap, px (the track and a
+ *  little above and below it). */
+const STACK_MAX_PX = 56
 
-/** A stacked pill's vertical offset from the track's middle, px: 16 px
- *  pills 18 px apart, centred on the track; a taller stack than the track
- *  holds (more than two) tightens down to 10 px apart, overlapping a little. */
-export function stackOffsetPx(index: number, count: number): number {
-  if (count <= 1) return 0
-  const step = Math.max(10, Math.min(18, 34 / (count - 1)))
-  return Math.round((index - (count - 1) / 2) * step)
+/** Pills on the same tick (within `tol` percent) or at the same edge form a
+ *  stack: each pill's place in its stack, the stack's size, and its vertical
+ *  offset from the track's middle in px, by key, in the order given (the
+ *  first one is the top). Pills are `size` px tall (default 16) and 1 px
+ *  apart, the stack centred on the track; a stack taller than 56 px
+ *  tightens, its pills overlapping a little. */
+export function stackPills(pills: readonly { key: string; pos: PillPos; size?: number }[], tol = 0.05): Map<string, { index: number; count: number; offset: number }> {
+  const stacks: { pos: PillPos; items: { key: string; size: number }[] }[] = []
+  for (const p of pills) {
+    const item = { key: p.key, size: p.size ?? HANDLE_PX }
+    const s = stacks.find((g) => (typeof g.pos === "number" && typeof p.pos === "number" ? Math.abs(g.pos - p.pos) < tol : g.pos === p.pos))
+    if (s) s.items.push(item)
+    else stacks.push({ pos: p.pos, items: [item] })
+  }
+  const out = new Map<string, { index: number; count: number; offset: number }>()
+  for (const s of stacks) {
+    const n = s.items.length
+    const natural = s.items.reduce((h, it) => h + it.size, 0) + STACK_GAP_PX * (n - 1)
+    // Squeeze the gaps (negative: overlap) when the stack would be too tall.
+    const gap = n > 1 && natural > STACK_MAX_PX ? STACK_GAP_PX - (natural - STACK_MAX_PX) / (n - 1) : STACK_GAP_PX
+    const total = natural + (gap - STACK_GAP_PX) * (n - 1)
+    let top = -total / 2
+    s.items.forEach((it, index) => {
+      out.set(it.key, { index, count: n, offset: n === 1 ? 0 : top + it.size / 2 })
+      top += it.size + gap
+    })
+  }
+  return out
 }
 
 /** Whether the catalog items with no known date (a Map Warper map with no
  *  year) are listed and drawn: always, unless only the items dated within
  *  the timeline's window are asked for and the "unknown dates" switch is off. */
 export const undatedItemsShown = (windowFilter: boolean, showUndated: boolean): boolean => !windowFilter || showUndated
+
+/** The steps of the timeline's overlap filters (any, at least 25, 50, 90 %). */
+export const TIMELINE_OVERLAP_STEPS = [0, 0.25, 0.5, 0.9] as const
+
+/** Whether an item passes the timeline's overlap minimums: `stats` are its
+ *  two shares (lib/coverage-in-view.ts bboxOverlapStats; undefined: the item
+ *  has no extent, a provider's date or a worldwide mosaic, and always
+ *  passes; null: it is out of the view). */
+export function passesOverlap(stats: { cover: number; inView: number } | null | undefined, minCover: number, minInView: number): boolean {
+  if (stats === undefined || (minCover <= 0 && minInView <= 0)) return true
+  if (!stats) return false
+  // A hair under the step still passes (63.9999 % reads as 64 %).
+  return stats.cover >= minCover - 1e-6 && stats.inView >= minInView - 1e-6
+}

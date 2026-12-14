@@ -10,6 +10,7 @@ import { catalogPickRequestAtom, catalogBasemap } from "./timeline-catalogs"
 import { glihtTemplate } from "./gliht-kmz"
 import { customTerrainSourcesAtom, customBasemapSourcesAtom, type CustomTerrainSource, type CustomBasemapSource } from "./settings-atoms"
 import { withRasterBasemapOn } from "./raster-auto-on"
+import { allmapsItemId } from "./catalog-item-ref"
 
 /**
  * "Use this source for view A" from the coverage click modal (see
@@ -130,7 +131,9 @@ export function useCoverageUseRequest(setState: AppStateUpdater) {
       // A georeferenced IIIF map: the annotation URL is the source, drawn by
       // Allmaps' warped layer (AllmapsOverlayLayer.tsx); always an overlay.
       const meta = allmapsMeta(key)
-      const id = `custom-basemap-allmaps-${key}`
+      // The map's one id, the same as its tick on the timeline (Allmaps or
+      // David Rumsey catalog): its pill lands there (lib/catalog-item-ref.ts).
+      const id = allmapsItemId(key)
       const source: CustomBasemapSource = {
         id, name: meta?.label ?? `Allmaps map ${key}`, url: `${ALLMAPS_API}/maps/${key}`, type: "iiif", role: "overlay", stack: "top",
         description: `Georeferenced IIIF map, Allmaps annotation ${key}${meta ? ` · ${meta.detail}` : ""}`,

@@ -5663,7 +5663,7 @@
             "infoUrl": "https://timeatlas.eu/"
         },
         {
-            "id": "custom-basemap-allmaps-ac79c53138d6b057",
+            "id": "custom-basemap-cat-cat-allmaps--ac79c53138d6b057",
             "name": "USA - Mississippi meander belt, Fisk 1944: Greenville to Lake Providence (old map, Allmaps)",
             "url": "https://annotations.allmaps.org/maps/ac79c53138d6b057",
             "type": "iiif",
@@ -5682,7 +5682,7 @@
             "infoUrl": "https://viewer.allmaps.org/?url=https%3A%2F%2Fannotations.allmaps.org%2Fmaps%2Fac79c53138d6b057"
         },
         {
-            "id": "custom-basemap-allmaps-974a52da721c5461",
+            "id": "custom-basemap-cat-cat-allmaps--974a52da721c5461",
             "name": "USA - Mississippi meander belt, Fisk 1944: Rosedale to Greenville (old map, Allmaps)",
             "url": "https://annotations.allmaps.org/maps/974a52da721c5461",
             "type": "iiif",

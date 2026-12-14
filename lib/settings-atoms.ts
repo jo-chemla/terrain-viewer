@@ -166,10 +166,19 @@ export const timelineWindowFilterAtom = atomWithStorage("timelineWindowFilter", 
 // Warper map with no year: a footprint and a list row, no tick); off by
 // default, since they cannot be in any window (lib/timeline-pills.ts).
 export const timelineShowUndatedAtom = atomWithStorage("timelineShowUndated", false)
+// The timeline's two overlap minimums, as the Sources Coverage list has them:
+// the least share of the view a catalog item must cover, and the least share
+// of the item that must be in view (0-1; 0: any). Ticks without an extent (a
+// provider's date, a worldwide mosaic) always pass (lib/timeline-pills.ts).
+export const timelineMinCoverAtom = atomWithStorage("timelineMinCover", 0)
+export const timelineMinInViewAtom = atomWithStorage("timelineMinInView", 0)
 // Off: the catalogs are not asked again as the map moves (the ticks stay).
 export const timelineFollowViewportAtom = atomWithStorage("timelineFollowViewport", true)
 // Every coverage overlay hidden at once, the selection kept.
 export const coverageVisibleAtom = atomWithStorage("coverageVisible", true)
+// The footprints drawn on the map (off: not drawn and not clickable on the
+// map), the lists, counts and timeline ticks kept. Under the master switch.
+export const coverageFootprintsDrawnAtom = atomWithStorage("coverageFootprints", true)
 // Coverage footprints as outlines only, twice as bold, no fill.
 export const coverageOutlineOnlyAtom = atomWithStorage("coverageOutlineOnly", false)
 /** Width of the coverage footprints' outlines, px (filled and hollow alike;

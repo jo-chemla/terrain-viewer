@@ -68,7 +68,7 @@ export const PRESET_BOOKMARKS: PresetBookmark[] = [
       appMode: "rem", viewMode: "2d", zoom: 10.5, lat: 33.1467, lng: -91.1258, pitch: 0,
       remRiver: "named", remRiverName: "Mississippi River",
       splitStyle: "side-by-side", showRasterBasemap: true, basemapPerView: true,
-      overlayBasemapIdsB: "custom-basemap-allmaps-ac79c53138d6b057", overlaysStack: "top", showHillshade: false,
+      overlayBasemapIdsB: "custom-basemap-cat-cat-allmaps--ac79c53138d6b057", overlaysStack: "top", showHillshade: false,
     }),
   },
   {

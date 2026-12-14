@@ -282,7 +282,7 @@ No row for a file picked in the browser (`local://`), an address under one of th
 
 Each row has the template in a monospace field (the full address on hover) and a copy button. **Test** fetches one 256 px tile of each row at the center of the view (the `layer.json` as is; the QGIS rows are not fetched) and shows OK with the time and engine, or the error. When the service does not answer, the section says so.
 
-Old maps through the service itself: an Allmaps map, a David Rumsey sheet or a Map Warper map named by its catalog id (`custom-basemap-allmaps-…`, `custom-basemap-cat-…`) is rebuilt from the id by the app the browser engine opens, so the basemap row draws it among the overlays. A map the user added by hand lives in that browser's storage only: the link carries it by URL when its type allows (an XYZ map), otherwise the service cannot draw it.
+Old maps through the service itself: an Allmaps map, a David Rumsey sheet or a Map Warper map named by its catalog id (`custom-basemap-cat-…`; an Allmaps map is `custom-basemap-cat-cat-allmaps--<map>`) is rebuilt from the id by the app the browser engine opens, so the basemap row draws it among the overlays. A map the user added by hand lives in that browser's storage only: the link carries it by URL when its type allows (an XYZ map), otherwise the service cannot draw it.
 
 ## Vector tiles
 

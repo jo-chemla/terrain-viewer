@@ -1,5 +1,6 @@
 import { gsdFromGcps } from "./allmaps-gsd"
 import { derivedManifestUrl, iiifThumbUrl } from "./iiif-date"
+import { bboxKey, createQueryCache, type Bbox4 } from "./query-cache"
 import { atom } from "jotai"
 import { createParser } from "nuqs"
 import type { FeatureCollection, Feature, Polygon, Position } from "geojson"
@@ -168,10 +169,21 @@ export async function loadQmsCoverage(bounds: { getWest(): number; getSouth(): n
 
 /** Coverage leaves drawn from a per-view query, refetched on moveend
  *  (CoverageOverlayLayer). */
-export const VIEW_COVERAGE_LEAVES: Record<string, (bounds: { getWest(): number; getSouth(): number; getEast(): number; getNorth(): number }, signal?: AbortSignal) => Promise<FeatureCollection>> = {
-  allmapsAll: (b, sig) => loadAllmapsCoverage("allmapsAll", b, sig),
-  allmapsRumsey: (b, sig) => loadAllmapsCoverage("allmapsRumsey", b, sig),
-  qmsAll: (b, sig) => loadQmsCoverage(b, sig),
+type ViewBounds = { getWest(): number; getSouth(): number; getEast(): number; getNorth(): number }
+/** The per-view answers, kept 10 minutes per leaf and rounded view
+ *  (lib/query-cache.ts): panning back or switching a leaf off and on again
+ *  asks no server again, and a query running for the same view is shared. */
+const viewLeafCache = createQueryCache<FeatureCollection>({ ttlMs: 10 * 60_000 })
+const cachedViewLeaf = (id: string, load: (b: ViewBounds, sig: AbortSignal) => Promise<FeatureCollection>) => (b: ViewBounds, signal?: AbortSignal): Promise<FeatureCollection> => {
+  const bbox: Bbox4 = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]
+  // A snapshot of the bounds: the map's own object moves on.
+  const frozen: ViewBounds = { getWest: () => bbox[0], getSouth: () => bbox[1], getEast: () => bbox[2], getNorth: () => bbox[3] }
+  return viewLeafCache.get(`${id}|${bboxKey(bbox)}`, (sig) => load(frozen, sig), signal)
+}
+export const VIEW_COVERAGE_LEAVES: Record<string, (bounds: ViewBounds, signal?: AbortSignal) => Promise<FeatureCollection>> = {
+  allmapsAll: cachedViewLeaf("allmapsAll", (b, sig) => loadAllmapsCoverage("allmapsAll", b, sig)),
+  allmapsRumsey: cachedViewLeaf("allmapsRumsey", (b, sig) => loadAllmapsCoverage("allmapsRumsey", b, sig)),
+  qmsAll: cachedViewLeaf("qmsAll", (b, sig) => loadQmsCoverage(b, sig)),
 }
 
 const ELI_ID_RE = /OSM Editor Layer Index id (\S+)/

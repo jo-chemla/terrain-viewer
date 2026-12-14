@@ -32,7 +32,7 @@ ab eval "$SETUP"
 # ── Take A: the atlas over today's imagery, its paper removed automatically ──
 # All of Paris at 13.25: the whole sheet in view and few IIIF tiles (Rumsey's
 # server takes ~2 s a tile; at 14.3 the sheet was still loading after 2 min).
-ab open "http://localhost:5204/?lat=48.856&lng=2.352&zoom=13.25&viewMode=2d&showRasterBasemap=true&basemapSource=esri&overlayBasemapIds=custom-basemap-allmaps-$MAP&showHillshade=false"
+ab open "http://localhost:5204/?lat=48.856&lng=2.352&zoom=13.25&viewMode=2d&showRasterBasemap=true&basemapSource=esri&overlayBasemapIds=custom-basemap-cat-cat-allmaps--$MAP&showHillshade=false"
 ab wait 45000
 ab scrollintoview "$CHECK"
 ab mouse move 300 400

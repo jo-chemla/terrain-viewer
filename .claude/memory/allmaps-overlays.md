@@ -17,7 +17,10 @@ type: project
   drafted in docs/content/docs/dev/upstream-requests.mdx).
 - Shared links name catalog overlays by id; `resolveCatalogSourceId` in
   `lib/timeline-catalogs.ts` rebuilds the source from the id alone for Allmaps
-  maps (`custom-basemap-allmaps-<id>`, `custom-basemap-cat-cat-allmaps--<id>`),
+  maps (one id since 2026-12-14: `custom-basemap-cat-cat-allmaps--<id>`, from
+  the Allmaps and Rumsey catalogs and from Sources Coverage's Use alike; the
+  old `custom-basemap-allmaps-<id>` and `…cat-rumsey--<id>` still rebuild, via
+  `catalogItemRef` in lib/catalog-item-ref.ts),
   David Rumsey sheets (`…--rumsey-RUMSEY_8_1_…`: the Luna id with `~` as `_`,
   the annotation keyed by the SHA-1 of the IIIF image URL) and Map Warper /
   Wikimaps maps (`…cat-mapwarper--<n>`). Other catalogs' items are not

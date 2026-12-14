@@ -36,6 +36,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils"
 import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENTRIES, OLD_MAP_DATED_COUNTERPART, ISO3_NAMES, MY_CATALOGS_ROOT, catalogStatusAtom, timelineCatalogsAtom, isStacCatalogId, stacCatalogDef, stacSpecOfId, type TimelineCatalog } from "@/lib/timeline-catalogs"
 import { coverageCountsAtom, coverageLoadingAtom, coverageOverlaysAtom, tickCoverageOverlaysAtom } from "@/lib/coverage-overlays"
+import { TimelineOverlapFilters } from "./timeline-overlap-filters"
 import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom } from "@/lib/settings-atoms"
 import { AddTimelineCatalogDialog } from "./add-timeline-catalog-dialog"
 import { aggregateItems, footprintLeafItems, formatItemCount, type LeafProgress } from "@/lib/catalog-progress"
@@ -309,6 +310,7 @@ export const HistoricalCatalogTree: React.FC<{
             <SwitchRow checked={follow} onChange={setFollow} label="Follow the view" tip="Off: the catalogs are not asked again as the map moves, so the ticks stay as they are; on again asks them for the current view" />
             <SwitchRow checked={windowFilter} onChange={setWindowFilter} label="Within the timeline window" tip="Only items dated within the timeline's current window (STAC searches pass it to the server); the catalogs are asked again when this changes" />
             {windowFilter && <SwitchRow checked={showUndated} onChange={setShowUndated} label="Unknown dates too" tip="With the window filter on, also the items with no known date (a map with no year): their footprints and list rows. Off: only items dated within the window" />}
+            <TimelineOverlapFilters className="w-full" />
             <SwitchRow checked={footprints} onChange={setFootprints} label="Footprints on the map" tip="Every item found drawn as an outline in its catalog's colour" />
             <SwitchRow checked={itemOutlines} onChange={setItemOutlines} label="Outline the items in the window" tip="The items in the timeline's window outlined on the map; the one under the pointer on the timeline is drawn bolder" />
           </div>

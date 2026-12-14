@@ -4661,6 +4661,18 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "timelineMinCover",
+      "default": "0",
+      "note": "The timeline's two overlap minimums, as the Sources Coverage list has them: the least share of the view a catalog item must cover, and the least share of the item that must be in view (0-1; 0: any)."
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "timelineMinInView",
+      "default": "0",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "timelineFollowViewport",
       "default": "true",
       "note": "Off: the catalogs are not asked again as the map moves (the ticks stay)."
@@ -4670,6 +4682,12 @@
       "key": "coverageVisible",
       "default": "true",
       "note": "Every coverage overlay hidden at once, the selection kept."
+    },
+    {
+      "file": "lib/settings-atoms.ts",
+      "key": "coverageFootprints",
+      "default": "true",
+      "note": "The footprints drawn on the map (off: not drawn and not clickable on the map), the lists, counts and timeline ticks kept."
     },
     {
       "file": "lib/settings-atoms.ts",

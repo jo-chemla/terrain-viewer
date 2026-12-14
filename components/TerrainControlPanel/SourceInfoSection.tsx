@@ -34,7 +34,8 @@ import { footprintLeafItems } from "@/lib/catalog-progress"
 import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
-import { coverageVisibleAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom } from "@/lib/settings-atoms"
+import { TimelineOverlapFilters } from "./timeline-overlap-filters"
+import { coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom } from "@/lib/settings-atoms"
 import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -691,6 +692,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
             <TooltipContent><p>With the window filter on, also the items with no known date (a map with no year): their footprints and list rows. Off: only items dated within the window</p></TooltipContent>
           </Tooltip>
         )}
+        <TimelineOverlapFilters className="w-full" />
         <Tooltip>
           <TooltipTrigger render={<label className={`flex items-center gap-1.5 cursor-pointer ${dimWhenHidden}`}><Switch checked={outlineOnly} onCheckedChange={setOutlineOnly} className="cursor-pointer scale-75 origin-left" />Outlines only</label>} />
           <TooltipContent><p>No fill, borders twice as bold</p></TooltipContent>
@@ -991,6 +993,7 @@ export const SourceInfoSection: React.FC<{
   // The master switch of every coverage footprint, in the section's title
   // row (left of its chevron), so it is reachable with the section folded.
   const [coverageVisible, setCoverageVisible] = useAtom(coverageVisibleAtom)
+  const [footprintsDrawn, setFootprintsDrawn] = useAtom(coverageFootprintsDrawnAtom)
   const part = (key: string, fallback = true) => folds[`sec:${key}`] ?? fallback
   const setPart = (key: string, open: boolean) => setFolds((prev) => ({ ...prev, [`sec:${key}`]: open }))
   const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
@@ -1074,10 +1077,18 @@ export const SourceInfoSection: React.FC<{
 
   return (
     <Section title="Sources Coverage" isOpen={isOpen} onOpenChange={onOpenChange} withSeparator={withSeparator} headerExtra={
-      <Tooltip>
-        <TooltipTrigger render={<Switch id="coverage-visible" aria-label="Show the coverage footprints" checked={coverageVisible} onCheckedChange={setCoverageVisible} className="cursor-pointer" />} />
-        <TooltipContent><p>Show or hide every coverage footprint at once, the selection kept</p></TooltipContent>
-      </Tooltip>
+      <div className="flex items-center gap-2">
+        {/* Footprints: the outlines on the map only; the lists, counts and
+            timeline ticks stay. Dimmed while the master switch is off. */}
+        <Tooltip>
+          <TooltipTrigger render={<label className={`flex items-center gap-1 text-[11px] font-normal text-muted-foreground cursor-pointer ${coverageVisible ? "" : "opacity-50"}`} onClick={(e) => e.stopPropagation()}><Switch aria-label="Draw the footprints on the map" checked={footprintsDrawn} onCheckedChange={setFootprintsDrawn} className="cursor-pointer scale-75" />Footprints</label>} />
+          <TooltipContent><p>Draw the footprints on the map. Off: no outlines on the map (and nothing to click there), the lists, counts and timeline ticks kept</p></TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger render={<Switch id="coverage-visible" aria-label="Show the coverage footprints" checked={coverageVisible} onCheckedChange={setCoverageVisible} className="cursor-pointer" />} />
+          <TooltipContent><p>Coverage on or off: every footprint, its list and its counts at once, the selection kept</p></TooltipContent>
+        </Tooltip>
+      </div>
     }>
       {/* Two parts: the coverage footprints (terrain and basemaps) with the
           search results, then the provenance of what is on screen, the
