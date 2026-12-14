@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils"
 import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENTRIES, OLD_MAP_DATED_COUNTERPART, ISO3_NAMES, MY_CATALOGS_ROOT, catalogStatusAtom, timelineCatalogsAtom, isStacCatalogId, stacCatalogDef, stacSpecOfId, type TimelineCatalog } from "@/lib/timeline-catalogs"
 import { coverageCountsAtom, coverageLoadingAtom, coverageOverlaysAtom, tickCoverageOverlaysAtom } from "@/lib/coverage-overlays"
 import { TimelineOverlapFilters } from "./timeline-overlap-filters"
-import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom } from "@/lib/settings-atoms"
+import { coverageFootprintsDrawnAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, coverageFoldsAtom, customTimelineCatalogsAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom } from "@/lib/settings-atoms"
 import { AddTimelineCatalogDialog } from "./add-timeline-catalog-dialog"
 import { aggregateItems, footprintLeafItems, formatItemCount, type LeafProgress } from "@/lib/catalog-progress"
 import { Tip } from "@/components/ui/tooltip"
@@ -181,7 +181,7 @@ export const HistoricalCatalogTree: React.FC<{
   const coverage = useAtomValue(coverageOverlaysAtom)
   // A footprint-only catalog ticked on also turns the coverage master on.
   const setCoverage = useSetAtom(tickCoverageOverlaysAtom)
-  const [footprints, setFootprints] = useAtom(timelineFootprintsAtom)
+  const [footprints, setFootprints] = useAtom(coverageFootprintsDrawnAtom)
   const [itemOutlines, setItemOutlines] = useAtom(timelineItemOutlinesOnAtom)
   const [windowFilter, setWindowFilter] = useAtom(timelineWindowFilterAtom)
   const [showUndated, setShowUndated] = useAtom(timelineShowUndatedAtom)
@@ -304,24 +304,29 @@ export const HistoricalCatalogTree: React.FC<{
   return (
     <div className={cn("space-y-1 min-w-0", className)}>
       {!compact && (
-        <div className="flex items-start gap-2 px-0.5 pb-1">
-          <p className="text-[11px] text-muted-foreground flex-1">Items covering the view become ticks; picking one makes it the view's basemap. Refreshed as you move. Dimmed sources have nothing here.</p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] flex-1">
+        // The description on its own full-width line with the fold button,
+        // the switches and filters wrapping below it: side by side, the
+        // description was squeezed into a column one word wide (2026-12-14).
+        <div className="space-y-1.5 px-0.5 pb-1 min-w-0">
+          <div className="flex items-start gap-2 min-w-0">
+            <p className="text-[11px] text-muted-foreground flex-1 min-w-0 break-words">Items covering the view become ticks; picking one makes it the view's basemap. Refreshed as you move. Dimmed sources have nothing here.</p>
+            <Tooltip>
+              <TooltipTrigger render={
+                <button type="button" className="cursor-pointer shrink-0 rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-accent-foreground inline-flex items-center gap-1 disabled:opacity-50 disabled:cursor-default" disabled={!!q} onClick={() => foldAll(allOpen)}>
+                  {allOpen ? <ChevronsDownUp className="h-3 w-3" /> : <ChevronsUpDown className="h-3 w-3" />}{allOpen ? "Fold all" : "Expand all"}
+                </button>
+              } />
+              <TooltipContent><p>{allOpen ? "Fold every group" : "Expand every group"}</p></TooltipContent>
+            </Tooltip>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] min-w-0">
             <SwitchRow checked={follow} onChange={setFollow} label="Follow the view" tip="Off: the catalogs are not asked again as the map moves, so the ticks stay as they are; on again asks them for the current view" />
             <SwitchRow checked={windowFilter} onChange={setWindowFilter} label="Within the timeline window" tip="Only items dated within the timeline's current window (STAC searches pass it to the server); the catalogs are asked again when this changes" />
             {windowFilter && <SwitchRow checked={showUndated} onChange={setShowUndated} label="Unknown dates too" tip="With the window filter on, also the items with no known date (a map with no year): their footprints and list rows. Off: only items dated within the window" />}
             <TimelineOverlapFilters className="w-full" />
-            <SwitchRow checked={footprints} onChange={setFootprints} label="Footprints on the map" tip="Every item found drawn as an outline in its catalog's colour" />
-            <SwitchRow checked={itemOutlines} onChange={setItemOutlines} label="Outline the items in the window" tip="The items in the timeline's window outlined on the map; the one under the pointer on the timeline is drawn bolder" />
+            <SwitchRow checked={footprints} onChange={setFootprints} label="Footprints on the map" tip="Every footprint drawn on the map: each item the catalogs found, in its catalog's colour, and the coverage sources'. Off: nothing drawn or clickable on the map, the lists and ticks kept" />
+            <SwitchRow checked={itemOutlines} onChange={setItemOutlines} label="Outline the timeline's items" tip="The items in the timeline's window outlined on the map; the one under the pointer on the timeline is drawn bolder" />
           </div>
-          <Tooltip>
-            <TooltipTrigger render={
-              <button type="button" className="cursor-pointer shrink-0 rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-accent-foreground inline-flex items-center gap-1 disabled:opacity-50 disabled:cursor-default" disabled={!!q} onClick={() => foldAll(allOpen)}>
-                {allOpen ? <ChevronsDownUp className="h-3 w-3" /> : <ChevronsUpDown className="h-3 w-3" />}{allOpen ? "Fold all" : "Expand all"}
-              </button>
-            } />
-            <TooltipContent><p>{allOpen ? "Fold every group" : "Expand every group"}</p></TooltipContent>
-          </Tooltip>
         </div>
       )}
       {!bare && !compact && !filter && (

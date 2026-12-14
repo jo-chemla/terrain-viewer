@@ -35,7 +35,7 @@ import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
 import { TimelineOverlapFilters } from "./timeline-overlap-filters"
-import { coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, timelineFootprintsAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom } from "@/lib/settings-atoms"
+import { coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, timelineFollowViewportAtom, timelineWindowFilterAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom } from "@/lib/settings-atoms"
 import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -379,7 +379,7 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const [outlineOnly, setOutlineOnly] = useAtom(coverageOutlineOnlyAtom)
   const [lineWidth, setLineWidth] = useAtom(coverageLineWidthAtom)
   const [hideEsriIn3dtiled, setHideEsriIn3dtiled] = useAtom(coverageHideEsriIn3dtiledAtom)
-  const [footprints, setFootprints] = useAtom(timelineFootprintsAtom)
+  const [footprints, setFootprints] = useAtom(coverageFootprintsDrawnAtom)
   const [itemOutlines, setItemOutlines] = useAtom(timelineItemOutlinesOnAtom)
   const [follow, setFollow] = useAtom(timelineFollowViewportAtom)
   const [windowFilter, setWindowFilter] = useAtom(timelineWindowFilterAtom)
@@ -478,8 +478,8 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   })
   const timelineCatalogs: string[] = state.timelineCatalogs ?? []
   // The historical catalogs ticked here: their items' footprints are drawn
-  // under the same master switch, so a catalog switched on turns it on.
-  // The items are drawn by "Items' footprints", which goes on too.
+  // under the same master switch, so a catalog switched on turns it on, and
+  // "Footprints on the map" too.
   const setTimelineCatalogs = (ids: string[]) => {
     setState?.({ timelineCatalogs: ids })
     if (!coverageGainsIds(timelineCatalogs, ids)) return
@@ -702,11 +702,11 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
           <TooltipContent><p>On: a timeline pick is added to your basemaps as well as set on the view. Off: it only becomes the view's basemap, listed nowhere else</p></TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={footprints} onCheckedChange={switchLayerOn(setFootprints)} className="cursor-pointer scale-75 origin-left" />Items' footprints</label>} />
-          <TooltipContent><p>Every item the historical catalogs found for the view, drawn as an outline in its catalog's colour</p></TooltipContent>
+          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={footprints} onCheckedChange={switchLayerOn(setFootprints)} className="cursor-pointer scale-75 origin-left" />Footprints on the map</label>} />
+          <TooltipContent><p>Every footprint drawn on the map: the coverage sources' and each item the historical catalogs found, in its catalog's colour. Off: nothing drawn or clickable on the map, the lists, counts and timeline ticks kept</p></TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={itemOutlines} onCheckedChange={setItemOutlines} className="cursor-pointer scale-75 origin-left" />Timeline items' outlines</label>} />
+          <TooltipTrigger render={<label className="flex items-center gap-1.5 cursor-pointer"><Switch checked={itemOutlines} onCheckedChange={setItemOutlines} className="cursor-pointer scale-75 origin-left" />Outline the timeline's items</label>} />
           <TooltipContent><p>The catalog items in the timeline's window outlined on the map, in their catalog's colour; the one under the pointer on the timeline is drawn bolder. Independent of the coverage switch</p></TooltipContent>
         </Tooltip>
         <Tooltip>
@@ -993,7 +993,6 @@ export const SourceInfoSection: React.FC<{
   // The master switch of every coverage footprint, in the section's title
   // row (left of its chevron), so it is reachable with the section folded.
   const [coverageVisible, setCoverageVisible] = useAtom(coverageVisibleAtom)
-  const [footprintsDrawn, setFootprintsDrawn] = useAtom(coverageFootprintsDrawnAtom)
   const part = (key: string, fallback = true) => folds[`sec:${key}`] ?? fallback
   const setPart = (key: string, open: boolean) => setFolds((prev) => ({ ...prev, [`sec:${key}`]: open }))
   const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
@@ -1077,18 +1076,12 @@ export const SourceInfoSection: React.FC<{
 
   return (
     <Section title="Sources Coverage" isOpen={isOpen} onOpenChange={onOpenChange} withSeparator={withSeparator} headerExtra={
-      <div className="flex items-center gap-2">
-        {/* Footprints: the outlines on the map only; the lists, counts and
-            timeline ticks stay. Dimmed while the master switch is off. */}
-        <Tooltip>
-          <TooltipTrigger render={<label className={`flex items-center gap-1 text-[11px] font-normal text-muted-foreground cursor-pointer ${coverageVisible ? "" : "opacity-50"}`} onClick={(e) => e.stopPropagation()}><Switch aria-label="Draw the footprints on the map" checked={footprintsDrawn} onCheckedChange={setFootprintsDrawn} className="cursor-pointer scale-75" />Footprints</label>} />
-          <TooltipContent><p>Draw the footprints on the map. Off: no outlines on the map (and nothing to click there), the lists, counts and timeline ticks kept</p></TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger render={<Switch id="coverage-visible" aria-label="Show the coverage footprints" checked={coverageVisible} onCheckedChange={setCoverageVisible} className="cursor-pointer" />} />
-          <TooltipContent><p>Coverage on or off: every footprint, its list and its counts at once, the selection kept</p></TooltipContent>
-        </Tooltip>
-      </div>
+      // One switch here, the master; "Footprints on the map" (drawn or not,
+      // the lists kept) is in Controls.
+      <Tooltip>
+        <TooltipTrigger render={<Switch id="coverage-visible" aria-label="Show the coverage footprints" checked={coverageVisible} onCheckedChange={setCoverageVisible} className="cursor-pointer" />} />
+        <TooltipContent><p>Coverage on or off: every footprint, its list and its counts at once, the selection kept</p></TooltipContent>
+      </Tooltip>
     }>
       {/* Two parts: the coverage footprints (terrain and basemaps) with the
           search results, then the provenance of what is on screen, the

@@ -138,8 +138,11 @@ export const coverageSessionFilterAtom = atom<CoverageSessionFilter>(COVERAGE_SE
 export const effectiveCoverageFilter = (local: CoverageFilter, session: CoverageSessionFilter, hasStats: boolean): CoverageFilter =>
   ({ ...local, ...session, ...(!hasStats && NO_COVERAGE_OVERLAP) })
 
-/** The steps the two overlap filters offer, as shares (0 is off). */
-export const OVERLAP_STEPS = [0, 0.01, 0.05, 0.1, 0.25, 0.5] as const
+/** The steps the two overlap filters offer, as shares (0 is off): the same
+ *  as the timeline's (TIMELINE_OVERLAP_STEPS, lib/timeline-pills.ts), so
+ *  "In view ≥ 5 %" reads the same in the list, the Catalogs picker and
+ *  Sources Coverage's controls. 1 % and 10 % were dropped on 2026-12-14. */
+export const OVERLAP_STEPS = [0, 0.05, 0.25, 0.5, 0.9] as const
 
 /** The source groups a filter keeps: its `groups`, else the former single
  *  `group` unless "all"; empty means every source. */

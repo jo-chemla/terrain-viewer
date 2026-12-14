@@ -126,7 +126,9 @@ function PreviewWindow({ items, index, onIndexChange, onClose, returnFocus }: { 
       showCloseButton={false}
       // The popup covers the viewport, dimmed: a dialog opened over another
       // one (the coverage list) gets no backdrop of its own from Base UI.
-      className="left-0 top-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none border-0 bg-black/40 p-0 shadow-none sm:max-w-none"
+      // z-[80]: above every floating card it opens from (the timeline's tick
+      // card is z-[60], portaled to the body, and stayed in front of it).
+      className="z-[80] left-0 top-0 block h-dvh w-screen max-w-none translate-x-0 translate-y-0 rounded-none border-0 bg-black/40 p-0 shadow-none sm:max-w-none"
       finalFocus={returnFocus?.isConnected ? () => returnFocus : true}
       onPointerDown={(e) => { downOutside.current = e.target === e.currentTarget }}
       onClick={(e) => { e.stopPropagation(); if (downOutside.current && e.target === e.currentTarget) onClose(); downOutside.current = false }}

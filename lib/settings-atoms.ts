@@ -155,9 +155,11 @@ export const sunShadowPicksAtom = atom<{ base: Pick<PickedLngLat, "lng" | "lat">
 // Whether each tool is armed for picking. Lifted for the same reason as the
 // picks themselves: a walkthrough step has to be able to switch the tool on.
 export const elevationPickerActiveAtom = atom(false)
-// The timeline's Catalogs picker switches: item footprints drawn on the
-// map, and only items dated within the timeline's window.
-export const timelineFootprintsAtom = atomWithStorage("timelineFootprints", false)
+// The timeline's Catalogs picker switches. The items' footprints on the map
+// follow coverageFootprintsDrawnAtom ("Footprints on the map", the one
+// footprints switch); timelineFootprintsAtom ("timelineFootprints", off by
+// default) was merged into it on 2026-12-14.
+
 // The outlines of the catalog items in the timeline's window on the map (the
 // one under the pointer on the timeline bolder): on unless switched off.
 export const timelineItemOutlinesOnAtom = atomWithStorage("timelineItemOutlines", true)
@@ -176,8 +178,11 @@ export const timelineMinInViewAtom = atomWithStorage("timelineMinInView", 0)
 export const timelineFollowViewportAtom = atomWithStorage("timelineFollowViewport", true)
 // Every coverage overlay hidden at once, the selection kept.
 export const coverageVisibleAtom = atomWithStorage("coverageVisible", true)
-// The footprints drawn on the map (off: not drawn and not clickable on the
-// map), the lists, counts and timeline ticks kept. Under the master switch.
+// "Footprints on the map", the one footprints switch (Sources Coverage's
+// Controls and the timeline's Catalogs picker): every coverage footprint and
+// every catalog item's footprint drawn on the map. Off: not drawn and not
+// clickable on the map, the lists, counts and timeline ticks kept. Under the
+// master switch (coverageVisibleAtom).
 export const coverageFootprintsDrawnAtom = atomWithStorage("coverageFootprints", true)
 // Coverage footprints as outlines only, twice as bold, no fill.
 export const coverageOutlineOnlyAtom = atomWithStorage("coverageOutlineOnly", false)

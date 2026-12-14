@@ -41,9 +41,31 @@ export function catalogItemRef(id: string): string {
   return id
 }
 
+/** The user's own sources' addresses, by id (the Basemaps list, noted by
+ *  the timeline as it changes): a source added by the address of a catalog
+ *  item's file (a COG from Eyes on Heritage, a Library entry, a BYOD COG)
+ *  has its own `custom-basemap-<n>` id, which until 2026-12-14 matched no
+ *  tick, so it had no pill. */
+const urlBySourceId = new Map<string, string>()
+export function noteSourceUrls(sources: readonly { id: string; url?: string }[]): void {
+  urlBySourceId.clear()
+  for (const s of sources) if (s.url && looksLikeUrl(s.url)) urlBySourceId.set(s.id, s.url)
+}
+
+/** The ref of the catalog item a view's source is, whatever names it: an
+ *  item id (catalogItemRef), a raw address, or a source of the user's whose
+ *  address a registered item reads. Any other id itself. Kept apart from
+ *  catalogItemRef, which the catalogs use to rebuild their own sources. */
+export function itemRefOf(id: string): string {
+  const own = catalogItemRef(id)
+  if (own !== id) return own
+  const url = urlBySourceId.get(id)
+  return (url && refByUrl.get(urlKey(url))) || own
+}
+
 /** Whether two ids (an overlay's or a basemap's, a tick's ref) name the same item. */
 export const sameCatalogItem = (a: string | undefined | null, b: string | undefined | null): boolean =>
-  !!a && !!b && (a === b || catalogItemRef(a) === catalogItemRef(b))
+  !!a && !!b && (a === b || itemRefOf(a) === itemRefOf(b))
 
 /** For tests: forget the registered addresses. */
-export const clearCatalogItemUrls = (): void => refByUrl.clear()
+export const clearCatalogItemUrls = (): void => { refByUrl.clear(); urlBySourceId.clear() }

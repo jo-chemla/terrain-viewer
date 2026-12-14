@@ -1,8 +1,8 @@
 // Run with: node scripts/test-lib.mjs lib/timeline-pills.test.ts
 import test from "node:test"
 import assert from "node:assert/strict"
-import { sameOverlayItem, overlayPillsByTick, stackPills, undatedItemsShown, passesOverlap } from "./timeline-pills.ts"
-import { allmapsItemId, catalogItemRef, noteCatalogItemUrl, clearCatalogItemUrls } from "./catalog-item-ref.ts"
+import { sameOverlayItem, overlayPillsByTick, stackPills, undatedItemsShown, passesOverlap, firstLandingTick } from "./timeline-pills.ts"
+import { allmapsItemId, catalogItemRef, noteCatalogItemUrl, clearCatalogItemUrls, noteSourceUrls } from "./catalog-item-ref.ts"
 
 const MAP = "5d6507aaa5f9eb54"
 const ONE_ID = `custom-basemap-cat-cat-allmaps--${MAP}`
@@ -72,16 +72,16 @@ test("pills on the same tick or edge stack in the order given", () => {
   assert.deepEqual(pick("edge:ov:B:w"), { index: 0, count: 1 })
 })
 
-test("stacked pills are 1 px apart, centred on the track, tightening past 56 px", () => {
+test("stacked pills touch, centred on the track, tightening past 56 px", () => {
   const two = stackPills([{ key: "a", pos: 10, size: 18 }, { key: "b", pos: 10, size: 18 }])
-  assert.equal(two.get("a")!.offset, -9.5)
-  assert.equal(two.get("b")!.offset, 9.5)
-  // A disc above a square: 1 px between their edges.
+  assert.equal(two.get("a")!.offset, -9)
+  assert.equal(two.get("b")!.offset, 9)
+  // A disc above a square: their edges meet (the borders part them).
   const mixed = stackPills([{ key: "d", pos: 10 }, { key: "o", pos: 10, size: 18 }])
   const d = mixed.get("d")!.offset, o = mixed.get("o")!.offset
-  assert.equal((o - 9) - (d + 8), 1)
+  assert.equal((o - 9) - (d + 8), 0)
   assert.equal(stackPills([{ key: "x", pos: 3, size: 18 }]).get("x")!.offset, 0)
-  // Four 18 px pills (75 px) squeeze into 56 px, centred.
+  // Four 18 px pills (72 px) squeeze into 56 px, centred.
   const four = stackPills([0, 1, 2, 3].map((i) => ({ key: String(i), pos: 1, size: 18 })))
   const offs = [0, 1, 2, 3].map((i) => four.get(String(i))!.offset)
   assert.ok(Math.abs(offs[0] + offs[3]) < 1e-9)
@@ -102,4 +102,39 @@ test("the timeline's overlap minimums: items without an extent always pass", () 
   assert.equal(passesOverlap({ cover: 0.3, inView: 0.1 }, 0.25, 0), true)
   assert.equal(passesOverlap({ cover: 0.3, inView: 0.1 }, 0.25, 0.5), false)
   assert.equal(passesOverlap({ cover: 0.5, inView: 1 }, 0.5, 0.9), true)
+})
+
+test("a dateless view on a catalog item keeps its item; a provider lands on its newest tick", () => {
+  clearCatalogItemUrls()
+  const pool = [{ ref: "old" }, { ref: "newest" }]
+  const isCat = (ref: string) => ref.startsWith("custom-basemap-cat-")
+  // The Eyes on Heritage Cairo link: view A on a 2018 scene by its COG address.
+  const url = "https://data.source.coop/planet/heritage-hackathon-2026/historic-cairo-egypt/skysat-pelican/2018/20180320_111146_ssc10_u0001/20180320_111146_ssc10_u0001_visual_clip.tif"
+  const ref = "custom-basemap-cat-cat-planet-heritage--20180320_111146_ssc10_u0001"
+  // Before the catalog loads the address is no item: the view is not on the
+  // timeline yet, and nothing would move it anyway.
+  assert.equal(firstLandingTick(url, isCat, []), null)
+  noteCatalogItemUrl(ref, url)
+  // Once the catalog has matched it: never the newest scene.
+  assert.equal(firstLandingTick(url, isCat, pool), null)
+  assert.equal(firstLandingTick(ref, isCat, pool), null)
+  // A provider (Wayback, Google Earth) with no date: its newest tick.
+  assert.deepEqual(firstLandingTick("wayback", isCat, pool), { ref: "newest" })
+  assert.equal(firstLandingTick("wayback", isCat, []), null)
+  clearCatalogItemUrls()
+})
+
+test("a source of the user's reading a catalog item's file gets that item's pill", () => {
+  clearCatalogItemUrls()
+  const url = "https://data.source.coop/planet/heritage/x/scene_visual.tif"
+  const ref = "custom-basemap-cat-cat-planet-heritage--scene"
+  noteCatalogItemUrl(ref, url)
+  noteSourceUrls([{ id: "custom-basemap-1712", url }, { id: "custom-basemap-xyz", url: "https://tiles.example.com/{z}/{x}/{y}.png" }])
+  const { byRef } = overlayPillsByTick([["A", ["custom-basemap-1712", "custom-basemap-xyz"]]], [{ ref }], () => undefined)
+  assert.deepEqual(byRef.get(ref), [{ id: "custom-basemap-1712", side: "A" }])
+  assert.equal(byRef.size, 1)
+  assert.equal(sameOverlayItem("custom-basemap-1712", ref), true)
+  // Its view keeps the item: no jump to the newest.
+  assert.equal(firstLandingTick("custom-basemap-1712", (r) => r.startsWith("custom-basemap-cat-"), [{ ref: "newest" }]), null)
+  clearCatalogItemUrls()
 })

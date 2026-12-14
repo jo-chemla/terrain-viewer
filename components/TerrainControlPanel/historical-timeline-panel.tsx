@@ -1,12 +1,13 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
 import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, historicalTimelineGroupOn, type CatalogItem, type CatalogProgress } from "@/lib/timeline-catalogs"
-import { timelineFootprintsAtom, timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, timelineMinCoverAtom, timelineMinInViewAtom } from "@/lib/settings-atoms"
-import { catalogItemRef } from "@/lib/catalog-item-ref"
+import { timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, timelineMinCoverAtom, timelineMinInViewAtom } from "@/lib/settings-atoms"
+import { itemRefOf, noteSourceUrls } from "@/lib/catalog-item-ref"
 import { bboxOverlapStats } from "@/lib/coverage-in-view"
-import { overlayPillsByTick, sameOverlayItem, stackPills, OVERLAY_PILL_PX, undatedItemsShown, passesOverlap, type OverlayPill, type PillPos } from "@/lib/timeline-pills"
+import { overlayPillsByTick, sameOverlayItem, stackPills, OVERLAY_PILL_PX, undatedItemsShown, passesOverlap, firstLandingTick, type OverlayPill, type PillPos } from "@/lib/timeline-pills"
 import { timelineItemOutlines, timelineItemOutlinesAtom, timelineHoveredItemAtom, outlinesKey } from "@/lib/timeline-item-outlines"
 import { TickCard } from "./tick-card"
+import { sourceLabelParts, viewSourceLabels, type SourceLabelParts } from "@/lib/view-source-label"
 import { VideoTimelineBracket } from "./video-timeline-bracket"
 import { PlanetTileCounter } from "./planet-tile-counter"
 import { NATIONAL_SOURCE_BY_ID } from "@/lib/national-historical"
@@ -175,6 +176,14 @@ function tickItemName(t: TimelineTick): string | null {
   if (!(t.source in TIMELINE_CATALOG_BY_ID)) return null
   const short = SOURCE_CONFIG[t.source]?.shortLabel
   return short && t.label.startsWith(`${short} · `) ? t.label.slice(short.length + 3) : t.label
+}
+/** The tick card's item line: the item's name without its date, which the
+ *  card's headline already gives ("PEH 2023-12-19" over
+ *  "20231219_071604_ssc12_u0002", not "… · 2023-12-19" again). */
+function tickCardItemName(t: TimelineTick): string | null {
+  const name = tickItemName(t)
+  if (!name) return null
+  return sourceLabelParts(`_ · ${name}`).items.join(" · ") || null
 }
 /** "ELI 2020-12", "OAM 2023-04-18": the source and its date, the tick's headline. */
 function tickHeadline(t: TimelineTick): string {
@@ -426,11 +435,16 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // catalog has loaded (lib/catalog-item-ref.ts), so the view gets its pill
   // on the tick. Until 2026-12-14 only a catalog id matched, so a Planet
   // Eyes on Heritage scene set by its COG address had no pill.
-  const activeBasemapSourceFor = useCallback((side: ViewId) => catalogItemRef(resolveActiveHistoricalSource(
+  // A source of the user's (a BYOD COG, a Library entry) reading a catalog
+  // item's file is that item too (itemRefOf): its addresses noted here,
+  // before anything below matches ids to ticks.
+  const userBasemaps = useAtomValue(customBasemapSourcesAtom)
+  useMemo(() => noteSourceUrls(userBasemaps), [userBasemaps])
+  const activeBasemapSourceFor = useCallback((side: ViewId) => itemRefOf(resolveActiveHistoricalSource(
     stateField<string>(state, viewFieldName(side, "basemapSource", state.basemapPerView)) ?? "",
     stateField<string>(state, viewFieldName(side, "historicalActiveSource", state.basemapPerView)) ?? "",
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  )), [state, catalogTicks])
+  )), [state, catalogTicks, userBasemaps])
   const isHistoricalFor = useCallback((side: ViewId) => { const a = activeBasemapSourceFor(side); return TIMELINE_SOURCE_IDS.has(a) || isEliBasemapId(a) || isCatalogBasemapId(a) }, [activeBasemapSourceFor])
   // A view only ever gets a handle/pill once it's ACTUALLY on a historical
   // source — a dual-mode view sitting on a plain basemap (e.g. B on Google
@@ -722,7 +736,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const [catalogErrors, setCatalogErrors] = useState<Record<string, string>>({})
   const [catalogProgress, setCatalogProgress] = useState<Record<string, CatalogProgress>>({})
   const catalogKey = catalogsToLoad.join(",")
-  const footprintsOn = useAtomValue(timelineFootprintsAtom)
+  // "Footprints on the map" (the one footprints switch, merged 2026-12-14).
+  const footprintsOn = useAtomValue(coverageFootprintsDrawnAtom)
   const windowFilterOn = useAtomValue(timelineWindowFilterAtom)
   // Undated items cannot be in any window: with the window filter on they
   // are left out unless the "Unknown dates too" switch asks for them.
@@ -1125,16 +1140,18 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // First time a view actually lands on a historical source with no date
   // picked yet (dateForSide still 0), jump straight to the newest available
   // tick for that view's active source rather than rendering nothing until
-  // the user manually picks one.
+  // the user manually picks one. Never for a view on a catalog item (by ref
+  // or raw address): its item is its tick (firstLandingTick).
   useEffect(() => {
     for (const side of activeViews) {
       if (isHistoricalFor(side) && !dateForSide(side)) {
         const pool = allTicks.filter((t) => t.source === displaySourceFor(side))
-        if (pool.length) setTickForSide(side, pool[pool.length - 1])
+        const tick = firstLandingTick(activeBasemapSourceFor(side), isCatalogBasemapId, pool)
+        if (tick) setTickForSide(side, tick)
       }
     }
   }, [
-    activeViews, isHistoricalFor, displaySourceFor, allTicks, dateForSide, setTickForSide,
+    activeViews, isHistoricalFor, displaySourceFor, allTicks, dateForSide, setTickForSide, activeBasemapSourceFor,
     state.basemapPerView,
     state.basemapSourceA, state.basemapSourceB, state.basemapSourceC, state.basemapSourceD, state.basemapSourceE, state.basemapSourceF, state.basemapSourceG, state.basemapSourceH, state.basemapSource,
     state.historicalActiveSourceA, state.historicalActiveSourceB, state.historicalActiveSourceC, state.historicalActiveSourceD, state.historicalActiveSourceE, state.historicalActiveSourceF, state.historicalActiveSourceG, state.historicalActiveSourceH, state.historicalActiveSource,
@@ -1979,6 +1996,13 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     captionBySide[side] = tick.source === "wayback" ? new Date(tick.dateMs).toISOString().slice(0, 10) : (tickItemName(tick) ?? tick.label)
     handleLeftPctBySide[side] = tickLeftPct(tick)
   }
+  // The "A: … / B: …" line under the axis, by the rule of the views' chips
+  // (lib/view-source-label.ts): source · date, an item id only where two
+  // views would read the same; the full name on hover.
+  const sideLabels = viewSourceLabels(Object.fromEntries(showingViews.map((side) => {
+    const tick = tickBySide[side]
+    return [side, tick ? sourceLabelParts(`${SOURCE_CONFIG[tick.source]?.label ?? tick.source} · ${captionBySide[side]}`, new Date(tick.dateMs).toISOString().slice(0, 10)) : null]
+  })) as Partial<Record<ViewId, SourceLabelParts | null>>)
 
   // Pills landing on the same tick (two views on the same date, a view's
   // basemap and an overlay on the same item, several views' overlays) or on
@@ -2180,7 +2204,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     )
   }
 
-  // An overlay pill: an 18 px square (1 px border and padding, 6 px corners)
+  // An overlay pill: 18 px tall, at least 20 px wide (1 px border, 2 px side padding, 6 px corners)
   // holding the Layers2 icon and, with two views or more, the
   // view's letter with two views or more, the same fill as that view's
   // basemap handle. On the axis it sits on its tick (stacked with the other
@@ -2202,7 +2226,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
           <button type="button" aria-label={`${name}: off-screen, zoom out toward it`}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => expandViewWindowToward(pos, t.dateMs)}
-            className={cn("absolute top-1/2 -translate-y-1/2 z-20 cursor-pointer flex items-center gap-px rounded-[6px] border border-background shadow px-px h-[18px] text-[8px] font-bold leading-none", fill.className, pos === "left" ? "left-0" : "right-0")}
+            className={cn("absolute top-1/2 -translate-y-1/2 z-20 cursor-pointer flex items-center gap-px rounded-[6px] border border-background shadow px-[2px] h-[18px] text-[8px] font-bold leading-none", fill.className, pos === "left" ? "left-0" : "right-0")}
             style={{ marginTop, ...fill.style }}
           >
             {pos === "left" && <ChevronLeft className="h-3 w-3" />}
@@ -2218,7 +2242,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     return (
       <Tip key={`o:${pill.side}:${pill.id}`} content={`${name}: drag onto another tick to swap it; selected, the arrow keys move it through the catalog items`}><div
         role="img" aria-label={`${name}: ${caption}`}
-        className={cn("absolute top-1/2 z-20 size-[18px] -translate-x-1/2 -translate-y-1/2 rounded-[6px] border border-background p-px flex items-center justify-center gap-px text-[8px] font-bold leading-none shadow", fill.className, overlayDrag && dragRefusal ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing", selected && "outline outline-2 outline-offset-1 outline-foreground/80")}
+        className={cn("absolute top-1/2 z-20 h-[18px] min-w-5 -translate-x-1/2 -translate-y-1/2 rounded-[6px] border border-background px-[2px] py-px flex items-center justify-center gap-px text-[8px] font-bold leading-none shadow", fill.className, overlayDrag && dragRefusal ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing", selected && "outline outline-2 outline-offset-1 outline-foreground/80")}
         style={{ left: `${pos}%`, marginTop, ...fill.style, opacity: ghost ? 0.35 : 1 }}
         onPointerEnter={(e) => { setHoveredItem(t.ref ?? null); if (e.pointerType !== "touch" && !overlayDrag) showTickCard(t, e.currentTarget as HTMLElement) }}
         onPointerLeave={(e) => { setHoveredItem(null); if (e.pointerType !== "touch") hideTickCardSoon() }}
@@ -2811,7 +2835,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
           <TickCard
             tick={tickCard.tick} left={tickCard.left} top={tickCard.top}
             sourceLabel={SOURCE_CONFIG[tickCard.tick.source]?.label ?? tickCard.tick.source}
-            headline={tickHeadline(tickCard.tick)} itemName={tickItemName(tickCard.tick)}
+            headline={tickHeadline(tickCard.tick)} itemName={tickCardItemName(tickCard.tick)}
             activeSides={showingViews.filter((s) => tickBySide[s]?.source === tickCard.tick.source && tickBySide[s]?.key === tickCard.tick.key)}
             // Every view of the split, not only the ones already on historical
             // imagery: the grid is how an item reaches a view still on Esri or
@@ -2850,8 +2874,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                   <OpenInLinksButton state={state} mapRef={mapRef} className="shrink-0 h-6 px-2 text-[10px]" />
                 )}
                 {isHistoricalFor(side) ? (
-                  <span style={{ color: colorFor(side) }}>
-                    {`${side}: ${tickBySide[side] ? `${SOURCE_CONFIG[tickBySide[side]!.source]?.label} ${captionBySide[side]}` : "—"}`}
+                  <span style={{ color: colorFor(side) }} className="min-w-0 truncate" title={sideLabels[side] ? `${side}: ${sideLabels[side]!.full}` : undefined}>
+                    {`${side}: ${sideLabels[side]?.label ?? "—"}`}
                   </span>
                 ) : (
                   <span />
