@@ -3,6 +3,13 @@
 //   public/sitemap.xml  the app and every docs page
 //   public/llms.txt     what the app is, how to build a link that opens a
 //                       place in a given mode, and every docs page
+//   public/sitemap-historical.xml  historical-satellite.iconem.com: its root
+//                       and the docs pages whose canonical is on that host
+//                       (docs/src/lib/historical-host-pages.json, read by the
+//                       docs page metadata too). A sitemap lists only
+//                       canonical addresses: a page listed on one host and
+//                       canonical on the other is reported by Search Console
+//                       as "Alternate page with proper canonical tag".
 // public/robots.txt is static and points at the sitemap.
 //
 // Run by `pnpm build` (and `pnpm run seo`); the outputs are committed so the
@@ -11,8 +18,11 @@
 
 import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs"
 import { join, relative, sep } from "node:path"
+import { execFileSync } from "node:child_process"
 
 const SITE = "https://terrain-viewer.iconem.com"
+const HISTORICAL_SITE = "https://historical-satellite.iconem.com"
+const HISTORICAL_HOST_PAGES = new Set(JSON.parse(readFileSync("docs/src/lib/historical-host-pages.json", "utf8")))
 const DOCS_DIR = "docs/content/docs"
 
 function walk(dir) {
@@ -33,16 +43,37 @@ function frontmatter(text) {
   return out
 }
 
+// lastmod: the date of the last commit that touched the page, not the file's
+// mtime (a checkout sets every mtime to the time of the checkout, so the
+// sitemap said every page changed on every deploy, and Google ignores a
+// lastmod that is always new). In a shallow clone every file has the same
+// one commit, so lastmod is left out there (the deploy checks out the full
+// history for it); an uncommitted page has none.
+const git = (...args) => { try { return execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 << 20 }) } catch { return "" } }
+const lastCommitDate = new Map()
+if (git("rev-parse", "--is-shallow-repository").trim() === "false") {
+  let date = ""
+  for (const line of git("log", "--format=%x00%cs", "--name-only", "--", DOCS_DIR).split("\n")) {
+    if (line.startsWith("\0")) date = line.slice(1)
+    else if (line && !lastCommitDate.has(line)) lastCommitDate.set(line, date)
+  }
+  // The changelog page is drawn from CHANGELOG.md at build time.
+  const changelog = git("log", "-1", "--format=%cs", "--", "CHANGELOG.md").trim()
+  const page = `${DOCS_DIR}/changelog.mdx`
+  if (changelog && !(lastCommitDate.get(page) > changelog)) lastCommitDate.set(page, changelog)
+} else console.warn("seo: shallow clone, the sitemap has no lastmod")
+
 const pages = walk(DOCS_DIR).map((file) => {
   const slug = relative(DOCS_DIR, file).split(sep).join("/").replace(/\.mdx$/, "").replace(/(^|\/)index$/, "")
   const fm = frontmatter(readFileSync(file, "utf8"))
   return {
     slug,
     section: slug.includes("/") ? slug.split("/")[0] : "",
-    url: `${SITE}/docs/${slug ? slug + "/" : ""}`,
+    url: `${HISTORICAL_HOST_PAGES.has(slug) ? HISTORICAL_SITE : SITE}/docs/${slug ? slug + "/" : ""}`,
+    historical: HISTORICAL_HOST_PAGES.has(slug),
     title: fm.title || slug,
     description: fm.description || "",
-    lastmod: statSync(file).mtime.toISOString().slice(0, 10),
+    lastmod: lastCommitDate.get(file.split(sep).join("/")) ?? "",
   }
 }).sort((a, b) => a.slug.localeCompare(b.slug))
 
@@ -53,10 +84,23 @@ const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
   <url><loc>${SITE}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>${SITE}/rem/</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
   <url><loc>${SITE}/sun-position-estimator.html</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-${pages.map((p) => `  <url><loc>${esc(p.url)}</loc><lastmod>${p.lastmod}</lastmod></url>`).join("\n")}
+${pages.filter((p) => !p.historical).map((p) => `  <url><loc>${esc(p.url)}</loc>${p.lastmod ? `<lastmod>${p.lastmod}</lastmod>` : ""}</url>`).join("\n")}
 </urlset>
 `
 writeFileSync("public/sitemap.xml", sitemap)
+
+const missing = [...HISTORICAL_HOST_PAGES].filter((slug) => !pages.some((p) => p.slug === slug))
+if (missing.length) throw new Error(`historical-host-pages.json names pages that do not exist: ${missing.join(", ")}`)
+const sitemapHistorical = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by scripts/build-seo.mjs. The historical host: its root and the docs
+     pages whose canonical is on this host. Every other docs page is canonical on
+     terrain-viewer.iconem.com and listed in that host's sitemap.xml. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${HISTORICAL_SITE}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+${pages.filter((p) => p.historical).map((p) => `  <url><loc>${esc(p.url)}</loc>${p.lastmod ? `<lastmod>${p.lastmod}</lastmod>` : ""}</url>`).join("\n")}
+</urlset>
+`
+writeFileSync("public/sitemap-historical.xml", sitemapHistorical)
 
 // ─── llms.txt ───────────────────────────────────────────────────────────────
 const SECTION_TITLES = { "": "Overview", features: "Features", dev: "Developer documentation", resources: "Resources" }
@@ -98,4 +142,4 @@ ${docsList}
 - [Source code](https://github.com/Iconem/terrain-viewer)
 `
 writeFileSync("public/llms.txt", llms)
-console.log(`seo: sitemap.xml and llms.txt with ${pages.length} docs pages`)
+console.log(`seo: sitemap.xml, sitemap-historical.xml and llms.txt with ${pages.length} docs pages (${HISTORICAL_HOST_PAGES.size} on the historical host)`)

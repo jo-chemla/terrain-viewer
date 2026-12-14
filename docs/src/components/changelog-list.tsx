@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import movedPages from "@/lib/moved-pages.json";
 
 // CHANGELOG.md lives at the repo root (one level up from docs/), and is the
 // single source of truth the app's own Settings dialog parses too — see
@@ -50,11 +51,26 @@ function parseChangelog(text: string): ChangelogEntry[] {
   return out;
 }
 
+// CHANGELOG.md links docs pages as /docs/features/tools, and older entries
+// name pages that moved since; the static export serves /docs/features/tools/
+// (trailingSlash), so both forms answered a redirect (Search Console's "Page
+// with redirect" and, before the redirect pages, "Not found", the changelog
+// as referring page). A docs page address is rewritten to the current page
+// with its slash; files keep theirs.
+const MOVED: Record<string, string> = movedPages;
+const withDocsSlash = (href?: string) => {
+  if (!href) return href;
+  const m = href.match(/^((?:https:\/\/terrain-viewer\.iconem\.com)?\/docs\/)([^?#]*?)\/?([?#].*)?$/);
+  if (!m || /\.[a-z0-9]+$/i.test(m[2])) return href;
+  const slug = MOVED[m[2]] ?? m[2];
+  return `${m[1]}${slug ? slug + '/' : ''}${m[3] ?? ''}`;
+};
+
 const markdownComponents = {
   ul: ({ children }: any) => <ul className="list-disc pl-4 space-y-1.5 text-sm text-fd-muted-foreground">{children}</ul>,
   strong: ({ children }: any) => <strong className="font-semibold text-fd-foreground">{children}</strong>,
   code: ({ children }: any) => <code className="bg-fd-muted px-1 rounded text-xs">{children}</code>,
-  a: ({ href, children }: any) => <a href={href} target="_blank" rel="noopener noreferrer" className="underline">{children}</a>,
+  a: ({ href, children }: any) => <a href={withDocsSlash(href)} target="_blank" rel="noopener noreferrer" className="underline">{children}</a>,
   // eslint-disable-next-line @next/next/no-img-element
   img: ({ src, alt }: any) => <img src={src} alt={alt} className="rounded border max-w-full my-2" />,
 };

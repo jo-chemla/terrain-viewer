@@ -1,6 +1,14 @@
 import Link from 'next/link';
 import { FeatureGrid } from '@/components/feature-lightbox';
 import { DemoCut } from '@/components/demo-videos';
+import type { Metadata } from 'next';
+
+// The docs home names its own address, like every other docs page does in
+// [...slug]/page.tsx: without it, /docs/ on the historical host and on the
+// github.io mirrors had no canonical at all.
+export const metadata: Metadata = {
+  alternates: { canonical: 'https://terrain-viewer.iconem.com/docs/' },
+};
 
 // Plain public/-relative string paths, explicitly prefixed with the app's
 // own basePath ("/docs", see next.config.mjs) — unlike next/link's href,

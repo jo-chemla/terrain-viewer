@@ -1,0 +1,17 @@
+{
+  "features/basemaps-and-historical": "features/historical-imagery",
+  "features/projects": "features/advanced/projects",
+  "features/settings": "features/advanced/settings",
+  "features/open-in": "features/advanced/open-in",
+  "features/frescoes-and-artifacts": "features/advanced/frescoes-and-artifacts",
+  "features/streaming-settings": "features/advanced/streaming-settings",
+  "features/derived-terrain": "features/ndsm-and-comparison",
+  "features/equations": "dev/equations",
+  "features/non-geo-relief-visualization": "dev/non-geo-relief-visualization",
+  "dev/desktop": "features/advanced/desktop",
+  "dev/shadow-benchmark": "dev/shadow-renderers",
+  "resources/slides": "features/slide-decks",
+  "resources/post-crisis-response": "dev/post-crisis-response",
+  "keyboard-shortcuts": "features/keyboard-shortcuts",
+  "tech-stack": "dev/tech-stack"
+}

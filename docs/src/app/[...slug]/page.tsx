@@ -15,6 +15,7 @@ import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { gitConfig } from '@/lib/shared';
 import { StudioLink } from '@/components/studio-link';
 import { changelogToc } from '@/components/changelog-list';
+import historicalHostPages from '@/lib/historical-host-pages.json';
 
 export default async function Page(props: PageProps<'/[...slug]'>) {
   const params = await props.params;
@@ -72,9 +73,11 @@ export async function generateStaticParams() {
 // canonical on terrain-viewer.iconem.com (metadataBase). The build is the
 // same for both hosts, so this is a property of the page, not of the deploy:
 // both copies name the same address, and no per-repository setting exists.
-// Listed here: pages Google ranks on the historical host for what people
-// search there (Search Console, 2026-11: "google earth timelapse").
-const HISTORICAL_HOST_PAGES = new Set(['dev/google-timelapse', 'features/google-earth-timelapse']);
+// Listed in historical-host-pages.json: pages Google ranks on the historical
+// host for what people search there (Search Console, 2026-11: "google earth
+// timelapse"). scripts/build-seo.mjs reads the same file, so these pages are
+// in that host's sitemap and not in terrain-viewer's.
+const HISTORICAL_HOST_PAGES = new Set<string>(historicalHostPages);
 
 export async function generateMetadata(props: PageProps<'/[...slug]'>): Promise<Metadata> {
   const params = await props.params;

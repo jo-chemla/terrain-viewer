@@ -4,17 +4,17 @@
 <title>Sun Position Calculator: Solar Azimuth, Altitude, Analemma</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Free sun position calculator: solar azimuth and altitude (elevation) for any latitude, date and time, sunrise and sunset, the analemma, a sun-path chart and a shadow-length solver.">
+<meta name="description" content="Free sun position calculator: solar azimuth and altitude for any place, date and time, sunrise and sunset, the analemma, and a solver that dates a photo from a shadow.">
 <link rel="canonical" href="https://terrain-viewer.iconem.com/sun-position-estimator.html">
 <meta property="og:title" content="Sun Position Calculator: Solar Azimuth, Altitude, Analemma">
-<meta property="og:description" content="Free sun position calculator: solar azimuth and altitude (elevation) for any latitude, date and time, sunrise and sunset, the analemma, a sun-path chart and a shadow-length solver.">
+<meta property="og:description" content="Free sun position calculator: solar azimuth and altitude for any place, date and time, sunrise and sunset, the analemma, and a solver that dates a photo from a shadow.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://terrain-viewer.iconem.com/sun-position-estimator.html">
 <meta property="og:site_name" content="Terrain Viewer">
 <meta property="og:image" content="https://terrain-viewer.iconem.com/docs/screenshots/sun-shadow-calculator-reverse.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Sun Position Calculator: Solar Azimuth, Altitude, Analemma">
-<meta name="twitter:description" content="Free sun position calculator: solar azimuth and altitude (elevation) for any latitude, date and time, sunrise and sunset, the analemma, a sun-path chart and a shadow-length solver.">
+<meta name="twitter:description" content="Free sun position calculator: solar azimuth and altitude for any place, date and time, sunrise and sunset, the analemma, and a solver that dates a photo from a shadow.">
 <meta name="twitter:image" content="https://terrain-viewer.iconem.com/docs/screenshots/sun-shadow-calculator-reverse.png">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Sun Position Calculator","url":"https://terrain-viewer.iconem.com/sun-position-estimator.html","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Solar azimuth and altitude angle for any place, date and time, sunrise and sunset, the analemma, sun-path charts, and a shadow-length solver.","featureList":["Solar azimuth and altitude","Sunrise and sunset","Analemma","Sun-path chart","Shadow length from object height","Date and time from a measured shadow"],"isPartOf":{"@type":"WebSite","name":"Terrain Viewer","url":"https://terrain-viewer.iconem.com/"},"publisher":{"@type":"Organization","name":"Iconem","url":"https://iconem.com"}}
@@ -94,6 +94,24 @@
   code { font-family: monospace; }
   .formula-section h3 { font-size: 13px; margin: 18px 0 6px; color: #c8d0e0; }
   .formula-section p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .intro { margin-top: 20px; }
+  .intro h2 { font-size: 15px; margin: 0 0 8px; }
+  .intro .who { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 0 0 18px; padding: 0; list-style: none; }
+  .intro .who li { font-size: 13px; line-height: 1.5; color: var(--muted); background: rgba(140,160,210,0.06); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .intro .who b { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+  .intro ol.steps { margin: 0 0 16px; padding-left: 22px; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
+  .intro ol.steps li { margin-bottom: 4px; }
+  .intro ol.steps b { color: var(--text); font-weight: 600; }
+  .intro a { color: var(--accent); }
+  a.cta {
+    display: inline-block; font-size: 13px; color: var(--bg); background: var(--accent); font-weight: 600;
+    border-radius: 6px; padding: 8px 16px; text-decoration: none; margin-right: 10px;
+  }
+  a.cta.ghost { color: var(--text); background: transparent; border: 1px solid var(--border-strong); font-weight: 400; }
+  .section-title {
+    font-family: monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); margin: 34px 0 0;
+  }
 </style>
 </head>
 <body>
@@ -101,18 +119,40 @@
   <p class="kicker">Solar geometry · closed-form</p>
   <h1>Sun position calculator: solar azimuth, altitude and the analemma</h1>
   <p class="lede">
-    Where is the sun at a given place and time? Add a location by latitude and longitude: the charts below
-    give the sun's <b>azimuth</b> (compass bearing, from north, clockwise) and <b>altitude</b>, also called
+    <b>Where is the sun, seen from any place on Earth, at any date and time?</b> This page answers it with
+    charts for a whole year at once, and works backwards too: from a shadow's length and direction, it finds
+    the day and hour the shadow was cast.
+  </p>
+
+  <div class="card intro" id="intro">
+    <h2>Who it is for</h2>
+    <ul class="who">
+      <li><b>Dating a photo</b>Measure a shadow in an old photograph or a satellite image, and get the date and time it was taken.</li>
+      <li><b>Planning a shoot</b>Know where the sun rises and sets, and how high it stands, before you go: photography, film, drone or solar panels.</li>
+      <li><b>Archaeology and heritage</b>Check a monument's solar alignment, or pick the low-sun hours that bring out earthworks and faint relief.</li>
+    </ul>
+
+    <h2>How to use it, in three steps</h2>
+    <ol class="steps">
+      <li><b>Add your place.</b> Type a name, a latitude and a longitude under <a href="#locations-card">Locations</a> (Paris, Bogotá and Sydney are there to start); tick the places to compare.</li>
+      <li><b>Read the charts.</b> Sunrise and sunset through the year, then move the <b>time slider</b> to see where the sun stands at that hour on every day: its azimuth (compass bearing) and altitude (height above the horizon).</li>
+      <li><b>Date a shadow.</b> In the <a href="#shadow-card">shadow-length solver</a>, enter an object's height and its shadow's length and direction: it gives the matching day and time.</li>
+    </ol>
+
+    <p style="margin:0 0 14px; font-size:13px; line-height:1.55; color:var(--muted)">
+      This page has no map. To see the sun over real terrain and buildings, with cast shadows in 3D, or to click a
+      shadow's base and tip on satellite imagery and solve its date, use the Sun Shadow Calculator in Terrain Viewer.
+    </p>
+    <a class="cta" href="/?viewMode=3d&amp;lat=48.8431&amp;lng=2.3223&amp;zoom=16.5&amp;pitch=45&amp;showHillshade=false&amp;showRasterBasemap=true&amp;showLightingEffects=true&amp;lightUseDatetime=true&amp;scrollTo=sunShadowCalculator&amp;sidebarCollapsed=false">Open the Sun Shadow Calculator in Terrain Viewer</a>
+    <a class="cta ghost" href="/docs/features/sun-position/">How it works</a>
+  </div>
+
+  <p class="section-title">The calculator</p>
+  <p class="lede" style="margin-top:8px">
+    The charts give the sun's <b>azimuth</b> (compass bearing, from north, clockwise) and <b>altitude</b>, also called
     elevation or sun height (the solar zenith angle is 90° minus it), at a chosen clock time on every day of
     the year as an analemma and a sun-path diagram, sunrise and sunset through the year, and every sun position
-    a latitude can see. The shadow-length solver works backwards: an object's height and its shadow's length and
-    direction give the date and time the shadow was cast.
-  </p>
-  <p class="lede" style="margin-top:8px">
-    For the sun at one date and time over real terrain, with hillshade and cast shadows on a 3D map, use the
-    <a href="/docs/features/sun-position/">Sun Position and shadow calculator</a> in
-    <a href="/?showLightingEffects=true&amp;lightUseDatetime=true">Terrain Viewer</a>.
-    Times here are solar or UTC; the formulas are at the bottom of the page.
+    a latitude can see. Times are solar or UTC; the formulas are in <a href="#formulas">The maths</a>, at the bottom of the page.
   </p>
 
   <!-- Locations -->
@@ -215,8 +255,10 @@
   </div>
 
   <!-- Formulas -->
+  <p class="section-title" id="formulas">The maths</p>
   <div class="card formula-section">
-    <h2>Formulas</h2>
+    <h2>Formulas behind the charts</h2>
+    <p>Closed-form solar geometry with textbook approximations (Cooper, Spencer), no ephemeris: good enough for shadows and photographs; for astronomy-grade positions use an ephemeris such as NOAA's solar calculator.</p>
 
     <h3>Forward problem (lat/lon + time → azimuth/elevation) — closed form, single-valued</h3>
     <p>Declination (Cooper's approximation, day-of-year N):</p>

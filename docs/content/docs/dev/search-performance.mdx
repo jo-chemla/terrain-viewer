@@ -7,6 +7,20 @@ description: Google Search Console and Bing Webmaster readings for terrain-viewe
 
 How the two sites are found, read from Google Search Console and Bing Webmaster Tools with the two scripts described on [Indexing and SEO](/dev/indexing-and-seo) (`node scripts/search-console.mjs`, `node scripts/bing-webmaster.mjs`, each with `--site` for the historical host). A dated reading goes on top; the older ones stay below for the trend.
 
+## The impressions rise from 2026-11-26, read on 2026-12-14
+
+terrain-viewer.iconem.com went from about 530 impressions a day (2026-11-13 to 11-25, position about 7.5) to about 1,850 (11-26 to 12-12), clicks from about 18 to 30 a day. The historical host did not move (about 900 a day before and after). By page, daily average before and after:
+
+| Page | Before | After | Clicks before / after | What it is |
+|---|---|---|---|---|
+| [Research References](/resources/research-references) | 9 | 492 | 2 / 3 | Nearly all on seven single days (11-27: 320, 11-28: 1,898, 12-01: 1,775, 12-03: 1,063, 12-04: 352, 12-06: 873, 12-07: 1,732), at positions 9 to 26, from anonymized queries; about 20 a day otherwise. The page did not change in that week (a spelling pass on 11-26). |
+| [Google Earth Timelapse](/features/google-earth-timelapse) | 0 | 302 | 0 / 112 | New page, 2026-12-01 (dfa77ad7, deployed 2026-11-30 23:38 UTC); first impression 12-02. Queries: "google earth timelapse", "google earth timeline", "google maps timelapse". Shown on terrain-viewer although its canonical names the historical host. |
+| Sun position calculator | 126 | 203 | 33 / 43 | Already rising; from 11-26 shown for more queries at lower positions (weighted average 12.4 instead of 8.6). |
+| [Esri Wayback](/features/esri-wayback) | 0 | 67 | 0 / 25 | New page, same commit as Timelapse. |
+| National Datasets, Terrain Sources, Visualization Modes | 101 | 230 | 23 / 36 | Unchanged pages; positions about 7 to 16 on 11-26. |
+
+So the start, on 2026-11-26, is not a commit: pages unchanged that week (National Datasets, Terrain Sources, the sun calculator) doubled their impressions overnight at about twice their average position, which is Google showing them for more, less exact queries. The size of the rise is mostly Research References' seven spike days (about 8,100 of the extra impressions, three clicks), then the two feature pages of 2026-12-01, which are the part with clicks. The Open Graph and preview pages of b48b4805 (`/rem/`, `/historical/`, deployed 2026-11-27 14:18 UTC) came after the start, and `/rem/` and `/historical/` have no impressions of their own; the references added to eight pages in 61f866cb (deployed 2026-11-25 13:52 UTC) are the one content change just before, but the pages that rose most on 11-26 were not among them.
+
 ## Titles for five pages, and the 404s, 2026-12-01
 
 Three months of Search Console (2026-08-31 to 2026-11-29), pages found but rarely clicked:
