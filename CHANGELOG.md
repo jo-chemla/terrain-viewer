@@ -1,3 +1,19 @@
+# Changelog — Analemma in Local Solar Time
+
+<!-- released: 2026-12-15T18:00 -->
+
+#### TL;DR
+
+- **[Analemma in local solar time](/docs/features/sun-position)**: the sun position estimator's isoline hour can be read in UTC or in each place's local solar time.
+
+#### Details
+
+##### App, docs
+
+- Camera under the terrain: the terrain tiles lose their skirts while the setting is on, so no curtains hang below the ground.
+- Links: a `footprints` parameter opens the map with or without the catalog footprints; the Eyes on Heritage link opens without them.
+- Docs: the Elevation Picker's point and profile modes have new screenshots on Tools, also used by the Data Layers dialog and the tools slides.
+
 # Changelog — Capture Dates for Your Imagery, Camera Under the Terrain
 
 <!-- released: 2026-12-15T12:00 -->

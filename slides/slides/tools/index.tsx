@@ -2,7 +2,7 @@ import { type DesignSystem, type Page, type SlideMeta, useSlidePageNumber } from
 import type { CSSProperties, ReactNode } from 'react';
 
 import { shot } from '@assets/shots';
-const pickerFull = shot('tools/elevation-picker-full.jpg');
+const pickerFull = shot('tools/elevation-picker-profile.jpg');
 const draw = shot('tools/draw.jpg');
 const animation = shot('tools/animation.jpg');
 const sunReverse = shot('sun-shadow-calculator-reverse.jpg');
@@ -468,7 +468,7 @@ const P2Picker: Page = () => (
           <Li k="Plane slicer">paints the terrain above or below one altitude.</Li>
         </Bullets>
       }
-      right={<Shot src={pickerFull} caption="Line profile + plane slicer at 3,023 m, Matterhorn" width={940} height={600} />}
+      right={<Shot src={pickerFull} caption="Line profile across two ridges and a valley, west of Zermatt" width={940} height={600} />}
     />
   </Frame>
 );
