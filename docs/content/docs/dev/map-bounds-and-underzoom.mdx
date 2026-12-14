@@ -71,6 +71,7 @@ The mode and the custom box are a local setting (`mapBoundsAtom` in `lib/setting
 | `terrain` | the shown terrains' footprints, widened to the overlays |
 | `raster` | the shown basemaps' footprints, widened to the overlays |
 | `union` (default) | everything shown, unioned |
+| `intersection` | per view, the overlap of what it shows (worldwide layers drop out); the views unioned |
 | `custom` | the numbers typed in Settings, unpadded |
 
 `TerrainViewer`'s fence effect lists every **visible** layer of every active view as a `FenceLayer` (`role`: terrain, basemap or overlay; `footprint`: a box or `"world"`), and `autoFence` (`lib/max-bounds.ts`) unions them:
@@ -78,7 +79,15 @@ The mode and the custom box are a local setting (`mapBoundsAtom` in `lib/setting
 - a view's terrain counts only where it is drawn (`viewDrawsTerrain` in `lib/viz-views.ts`: 3D or globe, or in 2D any mode computed from the terrain; never in historical mode);
 - a view's raster basemap counts only where it is shown (Raster Basemap on for that view, or historical mode);
 - raster overlays, vector overlays (`vectorDatasetExtent`: the entry's `bounds`, the PMTiles header, the TileJSON or the GeoJSON) and the shown drawings (their box) count as overlays;
-- a built-in source (Mapterhorn, Google imagery, dated imagery), or a source whose extent cannot be read, is `"world"`, and **any** `"world"` among the counted layers means no fence (`unionFence`).
+- **no stated bounds = worldwide**, for every source, built in or not (since 2026-12-14): a built-in terrain or basemap (`lib/terrain-sources.ts`, `lib/basemap-sources.ts`) is read from its entry only (`statedFootprint`: its `bounds`, else `"world"`; none states bounds today, so they are all worldwide until one does); a library or user source from its entry, then its metadata (COG header, VRT, TileJSON); the dated imagery, the vector style and a source whose extent cannot be read are `"world"`. **Any** `"world"` among the counted layers means no fence (`unionFence`).
+
+### Intersection mode
+
+`intersectionFence` groups the layers by the view that draws them (`FenceLayer.view`; a layer without one, the drawings, belongs to every view). Per view: the overlap of its boxes, `"world"` dropping out (it overlaps everything). Then the views are **unioned**, not intersected: intersecting views is what trapped the Cairo side by side, and one view's subject must never be fenced out because another view shows something else. Safe by construction:
+
+- a view whose boxes do not overlap falls back to its union (`unionFence`, so a `"world"` among them still frees the map), never to an empty fence;
+- a view showing only worldwide layers is worldwide: no fence;
+- `keepViewInside` still widens the result to take in where the camera is, and the 1° floor still applies.
 
 In `terrain`/`raster` mode the base is that role's layers alone (no base, no fence) and the overlays widen it. The views are always unioned, never intersected: one fence for every view, so no view of a split is fenced tighter than the union and camera sync never fights it. `zoomToVectorSource` also widens the live fence (`applyBoundedViewAll`) before it flies, since the effect resolves a tick later.
 
@@ -91,6 +100,29 @@ When a new fence is computed, `keepViewInside` compares it with the box the view
 The lowest zoom itself (`mapZoomLimits` in `lib/map-zoom-limits.ts`) is the minimum over what is shown: each shown terrain's and basemap's `minzoom` (built-ins count as 0) and each overlay's (`minzoom` or 0, drawings 0), never the maximum.
 
 `staticBoundsFor` deserves a note. Library entries are **copied into localStorage on first use**, so a copy saved before a shipped entry gained its `bounds` would stay boundless forever. It therefore falls back to the shipped definition by id. Both this and the picker's fit must agree — which is why it is one shared helper and not two lookups. The symptom when they disagreed was memorable: "fit to bounds" did nothing while `maxBounds` still correctly fenced the right country.
+
+### Why Mapterhorn was "ignored" before 2026-12-14
+
+Not because it states no bounds, and not because of its `minzoom` of 0: the old effect never looked a built-in terrain up at all. `followsSourceRange(id)` is false for a built-in id, so the view's terrain was `undefined`, `resolveCustomSourceBounds(undefined)` returned `null`, and `unionBounds(null, box)` returns `box`: `null` meant "nothing to add" instead of "the world". Built-in basemaps went the same way (only `customBasemapSources` were looked up).
+
+## Camera past 90 degrees
+
+Settings → Camera → Max pitch (`maxPitchAtom`, default 85, 60 to 180; MapLibre's ceiling is 180) goes to the `<Map maxPitch>` prop of every view (0 in 2D) and to the product tour's pre-flight `setMaxPitch`. Above 90 the camera orbits from below its target, looking up. Audited on 2026-12-14 (not yet tried in a real browser):
+
+| Path | Above 90 |
+|---|---|
+| Camera sync (`handleViewMove`, `reconcileSyncedViews`) | copies pitch as a number, works; MapLibre's own gesture re-solve skips pitch ≥ 90 |
+| Idle elevation settle (`resettleTerrainElevation`) | **fixed**: skipped at pitch ≥ 90 (the ray through the centre never comes down to the ground; `recalculateZoomAndCenter` would walk the centre) |
+| Keyframes, pose codec | pitch is a plain float, lerped; works. A keyframe above the current Max pitch is clamped by MapLibre on play |
+| Open in links (Google Earth, Bing, Esri Scene Viewer, ShadeMap...) | **fixed**: pitch capped at 90 (the Esri camera would land underground, `cos(tilt) < 0`) |
+| Coverage footprint links (`CoverageOverlayLayer.tsx` `fillViewport`, uses the fov) | **fixed**: same cap |
+| Sun shadow calculator | independent of the camera |
+| Fence (`viewBox`, `keepViewInside`) | ignores pitch, works |
+| Live Phong / Matcap "Camera" | analytic frame from bearing and pitch: continuous, the light comes from below; unverified |
+| NavigationControl compass (`visualizePitch`) | MapLibre's `rotateX(pitch)`: draws upside down past 90 (upstream, cosmetic) |
+| Roll | not synced between split views at any pitch (pre-existing) |
+
+Settings → Camera → Vertical field of view (`verticalFovAtom`, MapLibre's 36.87° by default) is applied to every view by an effect in `TerrainViewer` (at once on load, eased on change; it lives on the transform, so style and terrain changes keep it), and `handleViewMove` / `reconcileSyncedViews` copy the lead view's FOV to the others. A keyframe playback wins: `applyProgress` writes the poses' `vfov` each frame and the setting effect stands back while `isPosePlaybackActive()`; when playback stops, `CameraUtilities` eases back to the setting.
 
 ## Zooming to a source when you pick it
 

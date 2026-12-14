@@ -391,7 +391,9 @@ export const OpenInLinksButton: React.FC<{
       lng: state.lng,
       zoom: state.zoom,
       bearing: ((state.bearing % 360) + 360) % 360,
-      pitch: state.pitch ?? 0,
+      // Past 90 (Settings → Camera → Max pitch) the camera looks up from
+      // below its target: no destination takes that, the horizon is sent.
+      pitch: Math.min(90, state.pitch ?? 0),
       bounds: bounds ? { west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth() } : null,
     }
   }, [mapRef, state.lat, state.lng, state.zoom, state.bearing, state.pitch])

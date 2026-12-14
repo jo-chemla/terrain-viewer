@@ -34,11 +34,12 @@ import {
   mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, customVectorSourcesAtom, highResTerrainAtom,
   viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom,
   appModeAtom, type AppMode, isHistoricalHostname, isRemHostname, isProdHostname,
-  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS } from "@/lib/settings-atoms"
+  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch } from "@/lib/settings-atoms"
 import { hydrateAllPersistedCogs, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { withTileResultCache, setTileResultCacheEnabled } from "@/lib/tile-result-cache"
 import { withSlowTileStats, resetSlowTileProgress } from "@/lib/tile-timing-stats"
-import { autoFence, bufferBounds, keepViewInside, keepZoomAllowed, resolveCustomSourceBounds, outsideFence, viewBox, type FenceFootprint, type FenceLayer, type LngLatBoundsTuple } from "@/lib/max-bounds"
+import { builtinBasemap } from "@/lib/basemap-sources"
+import { autoFence, bufferBounds, keepViewInside, keepZoomAllowed, resolveCustomSourceBounds, outsideFence, statedFootprint, viewBox, type FenceFootprint, type FenceLayer, type LngLatBoundsTuple } from "@/lib/max-bounds"
 import { findVectorSource, resolveVectorUrl, appFileUrl } from "@/lib/vector-sources"
 import { tiltHint } from "@/lib/tilt-hint"
 import { vectorDatasetExtent, geometriesBounds } from "@/lib/dataset-extent"
@@ -1241,6 +1242,10 @@ export function TerrainViewer() {
   // from before a field existed takes the default for it.
   const mapBoundsStored = useAtomValue(mapBoundsAtom)
   const mapBounds = { ...MAP_BOUNDS_DEFAULTS, ...mapBoundsStored }
+  // Settings → Camera (local): every view's vertical field of view and the
+  // steepest pitch of 3D/globe (2D stays at 0).
+  const verticalFov = clampVerticalFov(useAtomValue(verticalFovAtom))
+  const maxPitchSetting = clampMaxPitch(useAtomValue(maxPitchAtom))
   const [colorizeMapBorders] = useAtom(colorizeMapBordersAtom)
   const [colorizeMapBordersInset] = useAtom(colorizeMapBordersInsetAtom)
   const [sideColorOverrides] = useAtom(sideColorOverridesAtom)
@@ -2764,6 +2769,11 @@ export function TerrainViewer() {
     // settle only owns the elevation once the clamp has been handed off.
     const camera = (reference as unknown as { _camera?: { elevationFreeze?: boolean } })._camera
     if (reference.getCenterClampedToGround?.() || camera?.elevationFreeze) return
+    // At 90 degrees of pitch or more (Settings → Camera → Max pitch) the
+    // ray through the centre never comes down to the ground in front of the
+    // camera: there is nothing to re-anchor onto, and MapLibre skips its own
+    // gesture re-solve there too (Camera, tr.pitch >= 90).
+    if (tr.pitch >= 90) return
 
     // Sample the ground the way MapLibre writes tr.elevation (6: the rendered
     // surface via getElevationForLngLat; 5: the tile at tileZoom), or the two
@@ -2853,6 +2863,8 @@ export function TerrainViewer() {
         if (!map) continue
         const bothTerrain = !!(map.getTerrain() && reference.getTerrain())
         const compareElevation = bothTerrain && !map.getCenterClampedToGround?.() && !reference.getCenterClampedToGround?.()
+        const fov = reference.getVerticalFieldOfView()
+        if (Math.abs(map.getVerticalFieldOfView() - fov) > 1e-6) map.setVerticalFieldOfView(fov)
         if (!differs(getTransform(map), tr, compareElevation)) continue
         map.jumpTo({
           center: tr.center,
@@ -2940,10 +2952,15 @@ export function TerrainViewer() {
       const source = mapRefs[side].current?.getMap()
       const sourceElevation = source?.getTerrain() ? source.getCameraTargetElevation() : undefined
       const syncElevation = Number.isFinite(sourceElevation) ? sourceElevation : undefined
+      // The field of view rides along: a keyframe animation or the Camera
+      // Utilities' VFOV buttons change it on the lead map only
+      // (setVerticalFieldOfView fires move, which lands here).
+      const sourceFov = source?.getVerticalFieldOfView()
       for (const other of activeViewIds) {
         if (other === side) continue
         const otherMap = mapRefs[other].current?.getMap()
         if (!otherMap) continue
+        if (sourceFov != null && Math.abs(otherMap.getVerticalFieldOfView() - sourceFov) > 1e-6) otherMap.setVerticalFieldOfView(sourceFov)
         otherMap.jumpTo({
           center: [evt.viewState.longitude, evt.viewState.latitude],
           zoom: evt.viewState.zoom,
@@ -3087,6 +3104,41 @@ export function TerrainViewer() {
     return () => { for (const off of tiltHintOff) off() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.viewMode, activeViewsKey, mapLoaded])
+
+  // Settings → Camera → Vertical field of view, on every view. A map that
+  // loads (or a view that appears) takes it at once; a change of the
+  // setting eases there (as the Camera Utilities' VFOV buttons do). The
+  // field of view lives on the transform, so a style or terrain change keeps
+  // it. Not during a keyframe animation: the poses' own field of view plays
+  // then, and CameraUtilities eases back to this one when it stops.
+  const appliedFovRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (isPosePlaybackActive()) return
+    const animate = appliedFovRef.current !== null && appliedFovRef.current !== verticalFov
+    appliedFovRef.current = verticalFov
+    const maps = activeViewIds.map((side) => (mapLoaded[side] ? mapRefs[side].current?.getMap() : undefined))
+      .filter((m): m is NonNullable<typeof m> => !!m && Math.abs(m.getVerticalFieldOfView() - verticalFov) > 1e-6)
+    if (!maps.length) return
+    if (!animate) {
+      for (const m of maps) m.setVerticalFieldOfView(verticalFov)
+      return
+    }
+    const starts = maps.map((m) => m.getVerticalFieldOfView())
+    const t0 = performance.now(), DURATION_MS = 400
+    let raf = 0
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / DURATION_MS), k = t * t * (3 - 2 * t)
+      maps.forEach((m, i) => m.setVerticalFieldOfView(starts[i] + (verticalFov - starts[i]) * k))
+      if (t < 1) raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => {
+      cancelAnimationFrame(raf)
+      // A map removed meanwhile (split off) has no transform left to set.
+      for (const m of maps) { try { m.setVerticalFieldOfView(verticalFov) } catch { /* removed */ } }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verticalFov, activeViewsKey, mapLoaded])
 
   const { theme, setTheme } = useTheme()
   // Embedded in the meta-app wrapper: its theme toggle posts the new theme
@@ -3641,6 +3693,10 @@ export function TerrainViewer() {
     (state.basemapPerView && side !== "A" ? ((stateAny[`overlayBasemapIds${side}`] as string[] | undefined) ?? []) : (state.overlayBasemapIds ?? []))))).join(",")
   const fenceOverlayKey = Array.from(new Set(activeViewIds.flatMap((side) =>
     (state.basemapPerView && side !== "A" ? ((stateAny[`vectorOverlayIds${side}`] as string[] | undefined) ?? []) : (state.vectorOverlayIds ?? []))))).join(",")
+  // Which view draws which overlay (the intersection fence groups by view).
+  const overlayViewsKey = activeViewIds.map((side) => state.basemapPerView && side !== "A"
+    ? `${side}:${((stateAny[`overlayBasemapIds${side}`] as string[] | undefined) ?? []).join("+")}/${((stateAny[`vectorOverlayIds${side}`] as string[] | undefined) ?? []).join("+")}`
+    : `${side}:${(state.overlayBasemapIds ?? []).join("+")}/${(state.vectorOverlayIds ?? []).join("+")}`).join(",")
   const drawingFeatures = useAtomValue(drawingFeaturesAtom)
   const drawingsVisible = useAtomValue(drawingsVisibleAtom)
   // The drawings' box, rounded so a feature edited inside it re-resolves nothing.
@@ -3801,8 +3857,8 @@ export function TerrainViewer() {
   useEffect(() => {
     registerFenceEscape((target, run) => {
       const mode = mapBounds.mode
-      const terrainRole = !isHistoricalMode && (mode === "terrain" || mode === "union")
-      const basemapRole = mode === "raster" || mode === "union"
+      const terrainRole = !isHistoricalMode && (mode === "terrain" || mode === "union" || mode === "intersection")
+      const basemapRole = mode === "raster" || mode === "union" || mode === "intersection"
       const terrainSides = terrainRole ? activeViewIds.filter((side) => followsSourceRange(stateAny[sourceFieldName(side)])) : []
       const basemapSides = basemapRole ? activeViewIds.filter((side) => customBasemapSources.some((s) => s.id === perViewResolved[side].basemapSource)) : []
       if (!terrainSides.length && !basemapSides.length) return null
@@ -3869,55 +3925,79 @@ export function TerrainViewer() {
 
     let cancelled = false
     const resolveOpts = { useCogProtocolVsTitiler, titilerEndpoint }
-    const footprintOf = async (source: Parameters<typeof resolveCustomSourceBounds>[0]): Promise<FenceFootprint> =>
-      (await resolveCustomSourceBounds(source, resolveOpts).catch(() => null)) ?? "world"
+    // One lookup per source per run: a source shown in several views (the
+    // intersection mode tags each layer with its view) is read once.
+    const footprintCache = new globalThis.Map<string, Promise<FenceFootprint>>()
+    const footprintOf = (source: NonNullable<Parameters<typeof resolveCustomSourceBounds>[0]>): Promise<FenceFootprint> => {
+      let p = footprintCache.get(source.id)
+      if (!p) {
+        p = resolveCustomSourceBounds(source, resolveOpts).catch(() => null).then((b) => b ?? "world")
+        footprintCache.set(source.id, p)
+      }
+      return p
+    }
     // One fence for every view: the union over everything any active view
     // draws (lib/max-bounds.ts autoFence), never the overlap of the views
     // (that tighter box trapped the Historic Cairo side by side). A layer
     // that is worldwide, built in (Mapterhorn, Google imagery) or whose
     // extent cannot be read counts as the world: no fence.
     const layerJobs: Promise<FenceLayer | null>[] = []
+    const overlaySides = (field: "overlayBasemapIds" | "vectorOverlayIds", side: ViewId): string[] =>
+      (state.basemapPerView && side !== "A" ? (stateAny[`${field}${side}`] as string[] | undefined) : (stateAny[field] as string[] | undefined)) ?? []
     for (const side of activeViewIds) {
       // Historical mode draws no terrain; a 2D view with no terrain
       // visualization neither: its terrain fences nothing.
       if (viewDrawsTerrainSide(side)) {
-        // A built-in terrain is worldwide; a library entry not (yet) in this
-        // browser's list still has its shipped bounds (staticBoundsFor by id).
+        // No stated bounds = worldwide, built in or not: a built-in terrain
+        // (Mapterhorn) is read from its entry only (statedFootprint, none
+        // states bounds today); a library or user entry also from its
+        // metadata (COG header, TileJSON); one not (yet) in this browser's
+        // list still has its shipped bounds (staticBoundsFor by id).
         const id = stateAny[sourceFieldName(side)] as string | undefined
-        const entry = id && !BUILTIN_TERRAIN_IDS.has(id)
-          ? (findTerrainSource(id, customTerrainSources) ?? ({ id } as Parameters<typeof resolveCustomSourceBounds>[0]))
-          : undefined
-        layerJobs.push(entry
-          ? footprintOf(entry).then((footprint) => ({ role: "terrain" as const, footprint }))
-          : Promise.resolve({ role: "terrain" as const, footprint: "world" as const }))
+        const entry = id ? findTerrainSource(id, customTerrainSources) : undefined
+        layerJobs.push(id && BUILTIN_TERRAIN_IDS.has(id)
+          ? Promise.resolve({ role: "terrain" as const, footprint: statedFootprint(entry), view: side })
+          : id
+            ? footprintOf(entry ?? ({ id } as NonNullable<Parameters<typeof resolveCustomSourceBounds>[0]>)).then((footprint) => ({ role: "terrain" as const, footprint, view: side }))
+            : Promise.resolve({ role: "terrain" as const, footprint: "world" as const, view: side }))
       }
-      // A raster basemap that is not shown contributes nothing.
+      // A raster basemap that is not shown contributes nothing. A built-in
+      // one (lib/basemap-sources.ts) is worldwide unless its entry states
+      // bounds; a dated, vector or "none" basemap is worldwide.
       if (viewDrawsBasemapSide(side)) {
-        const basemap = customBasemapSources.find((s) => s.id === perViewResolved[side].basemapSource)
+        const id = perViewResolved[side].basemapSource
+        const basemap = customBasemapSources.find((s) => s.id === id)
         layerJobs.push(basemap
-          ? footprintOf(basemap).then((footprint) => ({ role: "basemap" as const, footprint }))
-          : Promise.resolve({ role: "basemap" as const, footprint: "world" as const }))
+          ? footprintOf(basemap).then((footprint) => ({ role: "basemap" as const, footprint, view: side }))
+          : Promise.resolve({ role: "basemap" as const, footprint: statedFootprint(builtinBasemap(id)), view: side }))
+      }
+      // Raster overlays, vector overlays (their extent from the entry, the
+      // PMTiles header, the TileJSON or the GeoJSON, cached per address by
+      // lib/dataset-extent.ts): an overlay not found is not drawn and counts
+      // for nothing. Tagged with the view that draws it.
+      for (const oid of overlaySides("overlayBasemapIds", side)) {
+        const entry = customBasemapSources.find((s) => s.id === oid)
+        if (entry) layerJobs.push(footprintOf(entry).then((footprint) => ({ role: "overlay" as const, footprint, view: side })))
+      }
+      for (const vid of overlaySides("vectorOverlayIds", side)) {
+        const entry = findVectorSource(vid, customVectorSourcesForLinks)
+        if (!entry) continue
+        const key = `vector:${vid}`
+        let p = footprintCache.get(key)
+        if (!p) {
+          p = (async (): Promise<FenceFootprint> => {
+            try {
+              const resolved = await resolveVectorUrl(entry)
+              const b = await vectorDatasetExtent(entry, { url: resolved ? appFileUrl(resolved, import.meta.env.BASE_URL) : null })
+              return b ? [b[0], b[1], b[2], b[3]] as LngLatBoundsTuple : "world"
+            } catch { return "world" }
+          })()
+          footprintCache.set(key, p)
+        }
+        layerJobs.push(p.then((footprint) => ({ role: "overlay" as const, footprint, view: side })))
       }
     }
-    // Raster overlays, vector overlays (their extent from the entry, the
-    // PMTiles header, the TileJSON or the GeoJSON, cached per address by
-    // lib/dataset-extent.ts) and the drawings: an overlay not found is not
-    // drawn and counts for nothing.
-    for (const id of rasterOverlayKey ? rasterOverlayKey.split(",") : []) {
-      const entry = customBasemapSources.find((s) => s.id === id)
-      if (entry) layerJobs.push(footprintOf(entry).then((footprint) => ({ role: "overlay" as const, footprint })))
-    }
-    for (const id of fenceOverlayKey ? fenceOverlayKey.split(",") : []) {
-      const entry = findVectorSource(id, customVectorSourcesForLinks)
-      if (!entry) continue
-      layerJobs.push((async () => {
-        try {
-          const resolved = await resolveVectorUrl(entry)
-          const b = await vectorDatasetExtent(entry, { url: resolved ? appFileUrl(resolved, import.meta.env.BASE_URL) : null })
-          return { role: "overlay" as const, footprint: b ? [b[0], b[1], b[2], b[3]] as LngLatBoundsTuple : "world" as const }
-        } catch { return { role: "overlay" as const, footprint: "world" as const } }
-      })())
-    }
+    // The drawings are drawn in every view.
     if (drawingsBoxKey) {
       const [w, so, e, n] = drawingsBoxKey.split(",").map(Number)
       layerJobs.push(Promise.resolve({ role: "overlay" as const, footprint: [w, so, e, n] as LngLatBoundsTuple }))
@@ -3957,7 +4037,7 @@ export function TerrainViewer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     ...VIEW_IDS.map((side) => stateAny[sourceFieldName(side)]), ...VIEW_IDS.map((side) => perViewResolved[side].basemapSource), activeViewsKey,
     customTerrainSources, customBasemapSources, useCogProtocolVsTitiler, titilerEndpoint, isHistoricalMode,
-    drawnKey, rasterOverlayKey, fenceOverlayKey, drawingsBoxKey, customVectorSourcesForLinks,
+    drawnKey, rasterOverlayKey, fenceOverlayKey, overlayViewsKey, drawingsBoxKey, customVectorSourcesForLinks,
   ])
 
   // A source that is not already Web Mercator has its tiles reprojected by
@@ -4267,7 +4347,7 @@ export function TerrainViewer() {
           minPitch={0}
           // 2D is a locked nadir top-down view: no pitch (maxPitch 0) and no
           // rotation (dragRotate off, roll off). 3D/globe stay free.
-          maxPitch={state.viewMode === "2d" ? 0 : 85}
+          maxPitch={state.viewMode === "2d" ? 0 : maxPitchSetting}
           rollEnabled={state.viewMode !== "2d"}
           // pitchWithRotate is a maplibre-gl-js *construction-time-only* option — there's no
           // imperative setter, so gating it on viewMode meant a map first created in "2d" mode

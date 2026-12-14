@@ -25,11 +25,13 @@ import {
   customThemesAtom, atprotoBetaEnabledAtom,
   isSettingsAppearanceOpenAtom, isSettingsKeyboardShortcutsOpenAtom, isSettingsVisualizationModesOpenAtom,
   isSettingsStreamingOpenAtom, isSettingsStoragePersistenceOpenAtom, isSettingsBetaOpenAtom,
-  isSettingsApiKeysOpenAtom, isSettingsMapBoundsOpenAtom,
+  isSettingsApiKeysOpenAtom, isSettingsMapBoundsOpenAtom, isSettingsCameraOpenAtom,
   isSettingsSaveProjectOpenAtom, isSettingsResourcesOpenAtom,
   isSettingsWhatsNewOpenAtom, lastSeenChangelogAtAtom, changelogViewAtom, changelogEntriesOpenAtom,
   isTourOpenAtom, isSettingsTileServiceOpenAtom, tileUrlsBetaEnabledAtom,
   mapBoundsAtom, MAP_BOUNDS_DEFAULTS, type MapBoundsSettings,
+  verticalFovAtom, DEFAULT_VERTICAL_FOV, VERTICAL_FOV_MIN, VERTICAL_FOV_MAX, clampVerticalFov,
+  maxPitchAtom, DEFAULT_MAX_PITCH, MAX_PITCH_MIN, MAX_PITCH_MAX, clampMaxPitch,
 } from "@/lib/settings-atoms"
 import { CHANGELOG_ENTRIES, LATEST_CHANGELOG_RELEASED_AT, type ChangelogEntry } from "@/lib/changelog"
 import { MAX_BOUNDS_MODES, type MaxBoundsMode } from "@/lib/max-bounds"
@@ -354,6 +356,9 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [isBetaOpen, setIsBetaOpen] = useAtom(isSettingsBetaOpenAtom)
   const [isApiKeysOpen, setIsApiKeysOpen] = useAtom(isSettingsApiKeysOpenAtom)
   const [isMapBoundsOpen, setIsMapBoundsOpen] = useAtom(isSettingsMapBoundsOpenAtom)
+  const [isCameraOpen, setIsCameraOpen] = useAtom(isSettingsCameraOpenAtom)
+  const [verticalFov, setVerticalFov] = useAtom(verticalFovAtom)
+  const [maxPitch, setMaxPitch] = useAtom(maxPitchAtom)
   const [isSaveProjectOpen, setIsSaveProjectOpen] = useAtom(isSettingsSaveProjectOpenAtom)
   const [isResourcesOpen, setIsResourcesOpen] = useAtom(isSettingsResourcesOpenAtom)
   const [isTileServiceOpen, setIsTileServiceOpen] = useAtom(isSettingsTileServiceOpenAtom)
@@ -361,12 +366,12 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const settingsSectionOpenStates = [
     isWhatsNewOpen, isAppearanceOpen, isKeyboardShortcutsOpen, isVisualizationModesOpen, isStreamingOpen,
     isStoragePersistenceOpen, isBetaOpen, isTileServiceOpen,
-    isApiKeysOpen, isMapBoundsOpen, isSaveProjectOpen, isResourcesOpen,
+    isApiKeysOpen, isMapBoundsOpen, isCameraOpen, isSaveProjectOpen, isResourcesOpen,
   ]
   const settingsSectionSetters = [
     setIsWhatsNewOpen, setIsAppearanceOpen, setIsKeyboardShortcutsOpen, setIsVisualizationModesOpen, setIsStreamingOpen,
     setIsStoragePersistenceOpen, setIsBetaOpen, setIsTileServiceOpen,
-    setIsApiKeysOpen, setIsMapBoundsOpen, setIsSaveProjectOpen, setIsResourcesOpen,
+    setIsApiKeysOpen, setIsMapBoundsOpen, setIsCameraOpen, setIsSaveProjectOpen, setIsResourcesOpen,
   ]
   const allSettingsFolded = settingsSectionOpenStates.every((open) => !open)
   const handleFoldExpandAllSettings = () => {
@@ -1350,10 +1355,13 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
               Constrains panning/zooming to a bounding box, kept in this browser (not in links).
               Union, the default, fences to everything shown: the terrain where a terrain mode
               is drawn, the raster basemap when it is on, raster and vector overlays and
-              drawings. As soon as one of them is worldwide (Mapterhorn, a built-in basemap)
-              there is no fence. "Terrain"/"Raster" fence to that source, widened to the
-              overlays. A view already outside a new fence widens it instead of being
-              snapped back.
+              drawings. A source with no bounds in its metadata (Mapterhorn, the built-in
+              basemaps) is worldwide: as soon as one is shown there is no fence.
+              Intersection fences each view to the overlap of what it shows (a worldwide layer
+              drops out, so a COG over Mapterhorn fences to the COG), then takes in every view;
+              layers that do not overlap fall back to their union. "Terrain"/"Raster" fence to
+              that source, widened to the overlays. A view already outside a new fence widens
+              it instead of being snapped back.
             </p>
             <p className="text-xs text-muted-foreground">
               <span className="font-medium text-foreground">Smart bounds zoom:</span> clicking a
@@ -1372,6 +1380,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   terrain: "Terrain Source Bounds",
                   raster: "Raster Basemap Bounds",
                   union: "Union (everything shown)",
+                  intersection: "Intersection (overlap of what is shown)",
                   custom: "Custom (WSNE)",
                 }}
               >
@@ -1386,6 +1395,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                         terrain: "Terrain Source Bounds",
                         raster: "Raster Basemap Bounds",
                         union: "Union (everything shown)",
+                        intersection: "Intersection (overlap of what is shown)",
                         custom: "Custom (WSNE)",
                       }[mode]}
                     </SelectItem>
@@ -1427,6 +1437,49 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                 </div>
               </div>
             )}
+          </CollapsibleSection>
+          <Separator />
+          <CollapsibleSection title="Camera" openAtom={isSettingsCameraOpenAtom}>
+            <p className="text-xs text-muted-foreground">
+              Kept in this browser (not in links), applied to every view. A keyframe animation
+              plays its own field of view and comes back to this one when it stops.
+            </p>
+            <div className="space-y-1">
+              <Label htmlFor="camera-vfov">Vertical field of view (degrees)</Label>
+              <div className="flex gap-2 min-w-0">
+                <CommitNumberInput
+                  id="camera-vfov"
+                  step="0.1"
+                  min={VERTICAL_FOV_MIN}
+                  max={VERTICAL_FOV_MAX}
+                  value={Number(verticalFov.toFixed(2))}
+                  onCommit={(n) => setVerticalFov(clampVerticalFov(n))}
+                />
+                <Button variant="outline" size="sm" className="cursor-pointer shrink-0" disabled={Math.abs(verticalFov - DEFAULT_VERTICAL_FOV) < 1e-3} onClick={() => setVerticalFov(DEFAULT_VERTICAL_FOV)}>
+                  Reset ({DEFAULT_VERTICAL_FOV.toFixed(2)})
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="camera-max-pitch">Max pitch (degrees)</Label>
+              <div className="flex gap-2 min-w-0">
+                <CommitNumberInput
+                  id="camera-max-pitch"
+                  step="1"
+                  min={MAX_PITCH_MIN}
+                  max={MAX_PITCH_MAX}
+                  value={maxPitch}
+                  onCommit={(n) => setMaxPitch(clampMaxPitch(n))}
+                />
+                <Button variant="outline" size="sm" className="cursor-pointer shrink-0" disabled={maxPitch === DEFAULT_MAX_PITCH} onClick={() => setMaxPitch(DEFAULT_MAX_PITCH)}>
+                  Reset ({DEFAULT_MAX_PITCH})
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                3D and globe only (2D stays top-down). Past 90 the camera can look up from below
+                the point it orbits: experimental, see the docs for what does not follow.
+              </p>
+            </div>
           </CollapsibleSection>
           <Separator />
           <CollapsibleSection title="Save Project Preset" openAtom={isSettingsSaveProjectOpenAtom}>
@@ -1498,5 +1551,32 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
         />
       )}
     </Dialog >
+  )
+}
+
+/** A number field that commits on blur or Enter, not on every keystroke: a
+ *  clamped setting (max pitch 60 to 180) would otherwise snap "1" of "120"
+ *  up to 60 before the rest is typed. */
+function CommitNumberInput({ id, value, onCommit, step, min, max }: { id: string; value: number; onCommit: (n: number) => void; step: string; min: number; max: number }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft == null) return
+    const n = Number.parseFloat(draft)
+    if (Number.isFinite(n)) onCommit(n)
+    setDraft(null)
+  }
+  return (
+    <Input
+      id={id}
+      type="number"
+      step={step}
+      min={min}
+      max={max}
+      value={draft ?? String(value)}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") commit() }}
+      className="cursor-text flex-1 min-w-0"
+    />
   )
 }

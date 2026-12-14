@@ -44,7 +44,7 @@ import { addSnapshots, decodeSnapshot, encodeSnapshot, POSE_KEYS, subtractSnapsh
 export type { AppSnapshot } from "@/lib/pose-codec"
 import { isVideoPlaced, pausePlacedVideo, placedVideoPlayback, placeVideoOnMaps, playPlacedVideo, removeVideoFromMaps, seekPlacedVideo, subscribePlacedVideos, subscribePlacedVideoTime } from "@/lib/video-overlay"
 import type { Map as MaplibreMap } from "maplibre-gl"
-import { orbitRequestAtom } from "@/lib/settings-atoms"
+import { orbitRequestAtom, verticalFovAtom, clampVerticalFov } from "@/lib/settings-atoms"
 import { Tip } from "@/components/ui/tooltip"
 
 // import { animEngine, spinEngine, fovEngine } from "@/lib/animation-engine"
@@ -865,6 +865,25 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     })
   }, [mapRef])
 
+  // The field of view: Settings → Camera → Vertical field of view is the
+  // view's own (TerrainViewer applies it to every view); a keyframe
+  // animation plays its poses' field of view instead (applyProgress), and
+  // once it stops, paused or finished, the view eases back to the setting.
+  // A scrub shows the pose's field of view too and leaves it until the next
+  // play stops or the setting is applied again (setting changed, a view
+  // loaded). The VFOV buttons below write the setting.
+  const [settingFov, setSettingFov] = useAtom(verticalFovAtom)
+  const wasPlayingRef = useRef(playing)
+  useEffect(() => {
+    const was = wasPlayingRef.current
+    wasPlayingRef.current = playing
+    if (!was || playing) return
+    const map = getMap(mapRef)
+    const target = clampVerticalFov(settingFov)
+    if (map && Math.abs(map.getVerticalFieldOfView() - target) > 1e-3) setVFov(target)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing])
+
   // ═══ Snapshot capture ═════════════════════════════════════════════════════
   const captureSnapshot = useCallback((): AppSnapshot | null => {
     const map = getMap(mapRef)
@@ -1228,13 +1247,13 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
       {/* ── FOV / Spin ── */}
       <GroupHeading>Animation & FOV</GroupHeading>
       <div className="flex gap-2">
-        <Button variant="outline" className="flex-[2] bg-transparent cursor-pointer" onClick={() => setVFov(40)}>
+        <Button variant="outline" className="flex-[2] bg-transparent cursor-pointer" onClick={() => setSettingFov(40)}>
           VFOV 40°
         </Button>
         <Button variant={spinning ? "default" : "outline"} className="flex-[2] cursor-pointer" onClick={toggleSpin}>
           {spinning ? "Stop" : "360°"}
         </Button>
-        <Button variant="outline" className="flex-[2] bg-transparent cursor-pointer" onClick={() => setVFov(10)}>
+        <Button variant="outline" className="flex-[2] bg-transparent cursor-pointer" onClick={() => setSettingFov(10)}>
           VFOV 10°
         </Button>
       </div>

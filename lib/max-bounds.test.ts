@@ -147,3 +147,48 @@ test("titiler probe: a host that does not answer, or answers an error, is unreac
   const wrong = fakeFetch(() => new Response("not found", { status: 404 }))
   assert.equal(await probeTitiler("https://example.com/not-titiler", wrong.f), false)
 })
+
+test("stated bounds: a source without bounds in its entry is worldwide", async () => {
+  const { statedFootprint } = await import("./max-bounds.ts")
+  assert.equal(statedFootprint(undefined), "world")
+  assert.equal(statedFootprint({ id: "google" }), "world")
+  assert.deepEqual(statedFootprint({ id: "x", bounds: CAIRO_2018 }), CAIRO_2018)
+})
+
+test("intersection: the overlap of each view's layers, worldwide layers drop out", () => {
+  const A = (l: FenceLayer): FenceLayer => ({ ...l, view: "A" })
+  const B = (l: FenceLayer): FenceLayer => ({ ...l, view: "B" })
+  // A COG over Mapterhorn: fenced to the COG (union mode leaves it free).
+  assert.equal(autoFence("union", [A(t("world")), A(r(CAIRO_2018))]), null)
+  assert.deepEqual(autoFence("intersection", [A(t("world")), A(r(CAIRO_2018))]), CAIRO_2018)
+  // Two overlapping layers in one view: their overlap.
+  assert.deepEqual(autoFence("intersection", [A(t([0, 0, 10, 10])), A(r([5, 5, 15, 15]))]), [5, 5, 10, 10])
+  // Everything worldwide: no fence.
+  assert.equal(autoFence("intersection", [A(t("world")), A(r("world"))]), null)
+  assert.equal(autoFence("intersection", []), null)
+})
+
+test("intersection: views are unioned, never intersected (the Cairo side by side)", () => {
+  const fence = autoFence("intersection", [
+    { ...t("world"), view: "A" }, { ...r(CAIRO_2018), view: "A" },
+    { ...t("world"), view: "B" }, { ...r(CAIRO_2026), view: "B" },
+  ])
+  assert.deepEqual(fence, [31.23, 30.02, 31.29, 30.07])
+  // A view showing only worldwide layers frees the map.
+  assert.equal(autoFence("intersection", [{ ...r(CAIRO_2018), view: "A" }, { ...r("world"), view: "B" }]), null)
+})
+
+test("intersection: disjoint layers fall back to their union, never an empty fence", () => {
+  assert.deepEqual(autoFence("intersection", [{ ...t(IRELAND_INFOMAR), view: "A" }, { ...o(PLATEAU_TOKYO), view: "A" }]),
+    [-16, 35.532655, 139.917543, 56])
+  // ...and a worldwide layer among disjoint ones: the union is the world.
+  assert.equal(autoFence("intersection", [
+    { ...t("world"), view: "A" }, { ...r(IRELAND_INFOMAR), view: "A" }, { ...o(PLATEAU_TOKYO), view: "A" },
+  ]), null)
+  // A layer without a view (the drawings) belongs to every view.
+  assert.deepEqual(autoFence("intersection", [{ ...r([0, 0, 10, 10]), view: "A" }, { ...r([2, 2, 12, 12]), view: "B" }, o([4, 4, 20, 20])]),
+    [4, 4, 12, 12])
+  // Never traps: a camera outside the intersection widens it.
+  const fence = autoFence("intersection", [{ ...r(CAIRO_2018), view: "A" }])!
+  assert.deepEqual(keepViewInside(fence, [0, 0, 1, 1]), [0, 0, 31.28, 30.07])
+})
