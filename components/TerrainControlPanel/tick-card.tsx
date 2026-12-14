@@ -132,7 +132,7 @@ export const TickCard: React.FC<{
             {views.length > 1 ? (
               <SourceGridToggle gridLayout={gridLayout} isActive={isOn} onSelect={onSend} allowUnpress={asOverlay} />
             ) : (
-              <button type="button" className={cn("cursor-pointer rounded border px-2 text-[10px] leading-5", isOn(views[0]) ? "bg-primary text-primary-foreground" : "hover:bg-accent")} onClick={() => onSend(views[0])}>{isOn(views[0]) ? "on" : "put"}</button>
+              <button type="button" className={cn("cursor-pointer rounded border px-2 text-[10px] leading-5", isOn(views[0]) ? "bg-primary text-primary-foreground" : "hover:bg-accent hover:text-accent-foreground")} onClick={() => onSend(views[0])}>{isOn(views[0]) ? "on" : "put"}</button>
             )}
             {/* The overlay's opacity, as on its sidebar row: one value for
                 every view it is on. */}

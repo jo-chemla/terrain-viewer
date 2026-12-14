@@ -43,7 +43,7 @@ const PaperControl: React.FC<{ maps: { id: string; name: string; key: string }[]
         </div>
         <Tooltip>
           <TooltipTrigger render={
-            <button type="button" className={cn("cursor-pointer shrink-0 rounded border px-1.5 text-[10px] leading-5", auto ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")} onClick={() => setRc({ ...rc, auto: !auto })}>Auto</button>
+            <button type="button" className={cn("cursor-pointer shrink-0 rounded border px-1.5 text-[10px] leading-5", auto ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground")} onClick={() => setRc({ ...rc, auto: !auto })}>Auto</button>
           } />
           <TooltipContent><p>{auto ? "Auto: per map, from its histogram. Click to pick one colour for all" : "One colour for every map. Click to detect each map's own"}</p></TooltipContent>
         </Tooltip>

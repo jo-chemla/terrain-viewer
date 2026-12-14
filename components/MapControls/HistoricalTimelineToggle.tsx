@@ -30,7 +30,7 @@ export const HistoricalTimelineToggle: React.FC<{ onExpand: () => void; widthPx?
             // fixed — same single-bottom-edge reasoning as the timeline
             // panel/minimap: every bottom overlay anchors to the app
             // surface, so they can never drift apart on mobile.
-            className="absolute z-10 left-4 bottom-4 h-10 w-10 cursor-pointer rounded-md border bg-background shadow-lg hover:bg-accent"
+            className="absolute z-10 left-4 bottom-4 h-10 w-10 cursor-pointer rounded-md border bg-background shadow-lg hover:bg-accent hover:text-accent-foreground"
             style={{ ...(widthPx ? { width: widthPx } : {}), ...(bottomPx !== undefined ? { bottom: bottomPx } : {}), ...(leftPx !== undefined ? { left: leftPx } : {}) }}
             onClick={onExpand}
           >

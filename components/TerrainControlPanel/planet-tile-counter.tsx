@@ -30,7 +30,7 @@ export const PlanetTileCounter: React.FC = () => {
       />
       <TooltipContent>
         <div>{fetched} tiles fetched from Planet this session, {cached} from this browser's cache at no cost.</div>
-        <div className="text-[10px] text-gray-400 mt-0.5">
+        <div className="text-[10px] text-muted-foreground mt-0.5">
           {stopped ? "No more tiles are fetched until you allow it." : `Fetching stops at ${limit}. Each new month is a full screen of tiles.`}
         </div>
       </TooltipContent>

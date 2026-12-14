@@ -108,7 +108,7 @@ const ToastItem: React.FC<{ toast: Entry }> = ({ toast }) => {
       {toast.action && (
         <button
           type="button"
-          className={cn("mt-2.5 mx-auto block rounded-md border bg-background px-6 py-1.5 text-sm font-semibold text-popover-foreground shadow-sm hover:bg-accent cursor-pointer", toast.tone === "alert" && "border-red-500/70", toast.tone === "warn" && "border-amber-500/70")}
+          className={cn("mt-2.5 mx-auto block rounded-md border bg-background px-6 py-1.5 text-sm font-semibold text-foreground shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer", toast.tone === "alert" && "border-red-500/70", toast.tone === "warn" && "border-amber-500/70")}
           onClick={(e) => { e.stopPropagation(); dismissToast(toast.id); toast.action!.onClick() }}
         >
           {toast.action.label}

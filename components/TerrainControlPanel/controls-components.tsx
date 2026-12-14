@@ -946,7 +946,7 @@ export function ByodFilter({ value, onChange, shown, total }: { value: string; o
       {value ? (
         <span className="absolute right-1.5 flex items-center gap-1">
           <span className="text-[11px] tabular-nums text-muted-foreground">{shown}/{total}</span>
-          <button type="button" onClick={() => onChange("")} aria-label="Clear the filter" className="cursor-pointer rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button type="button" onClick={() => onChange("")} aria-label="Clear the filter" className="cursor-pointer rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground">
             <X className="h-3 w-3" />
           </button>
         </span>

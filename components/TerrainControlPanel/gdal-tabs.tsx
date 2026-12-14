@@ -30,7 +30,7 @@ export const GdalTabs: React.FC<{
       onValueChange={(tab) => { setActiveTab(tab); onTabChange?.(tab) }}
       className="w-full"
     >
-      <div className="bg-muted/60 dark:bg-zinc-900 rounded-lg overflow-hidden border border-border">
+      <div className="bg-muted/60 rounded-lg overflow-hidden border border-border">
         <div className="flex items-center justify-between border-b border-border px-3 py-1.5">
           <TabsList className="bg-transparent p-0 space-x-1">
             <TabsTrigger

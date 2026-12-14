@@ -53,6 +53,75 @@ export function allVectorSources(customs: readonly VectorSourceEntry[] = []): Ve
   return [...VECTOR_LIBRARY, ...customs.filter((s) => !BY_ID.has(s.id))]
 }
 
+// ── Order ───────────────────────────────────────────────────────────────────
+
+/** The sidebar's default order of the vector overlays, top of the list first,
+ *  which is also the drawing order (the first draws on top, as the raster
+ *  overlays): what reads over the rest comes first. Roads and labels, then
+ *  your own (what you added is what you came to see), then the heritage
+ *  points, the avalanche regions, the historical layers, land cover, and the
+ *  building footprints, which cover the most ground, last. */
+export const VECTOR_ORDER_GROUPS: readonly string[] = ["reference", "custom", "heritage", "snow-weather", "timeatlas", "landcover", "buildings"]
+/** Within the heritage group: UNESCO's inscribed sites and their components
+ *  (few, curated) over Heritage Watch AI's dense exports, the mound subsets
+ *  after their bases. The other groups keep the Library's order. */
+const HERITAGE_ORDER = ["unesco-world-heritage", "unesco-world-heritage-components", "hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-inventories", "hwai-heritage-osm-condition"]
+
+function defaultRank(entry: VectorSourceEntry, index: number): [number, number, number] {
+  const groupKey = entry.section === "custom" ? "custom" : (entry.libraryGroup ?? "other")
+  const group = VECTOR_ORDER_GROUPS.indexOf(groupKey)
+  const within = groupKey === "heritage" ? HERITAGE_ORDER.indexOf(entry.id) : -1
+  return [group === -1 ? VECTOR_ORDER_GROUPS.length : group, within === -1 ? HERITAGE_ORDER.length : within, index]
+}
+
+/** The vector overlays in the sidebar's order: the user's own order
+ *  (vectorOverlayOrderAtom, set by dragging in edit mode) for the ids it
+ *  names, then the others in the default order (VECTOR_ORDER_GROUPS). The
+ *  first draws on top. */
+export function orderVectorSources<T extends VectorSourceEntry>(sources: readonly T[], saved: readonly string[] = []): T[] {
+  const at = new Map(saved.map((id, i) => [id, i]))
+  const keyed = sources.map((s, i) => ({ s, saved: at.get(s.id), rank: defaultRank(s, i) }))
+  keyed.sort((a, b) => {
+    if (a.saved !== undefined && b.saved !== undefined) return a.saved - b.saved
+    if (a.saved !== undefined) return -1
+    if (b.saved !== undefined) return 1
+    for (let k = 0; k < 3; k++) if (a.rank[k] !== b.rank[k]) return a.rank[k] - b.rank[k]
+    return 0
+  })
+  return keyed.map((k) => k.s)
+}
+
+/** The list after a drag: `fromId` moved before (or after) `targetId`. */
+export function moveInOrder(ids: readonly string[], fromId: string, targetId: string, after: boolean): string[] {
+  if (fromId === targetId || !ids.includes(fromId) || !ids.includes(targetId)) return [...ids]
+  const rest = ids.filter((id) => id !== fromId)
+  const at = rest.indexOf(targetId) + (after ? 1 : 0)
+  return [...rest.slice(0, at), fromId, ...rest.slice(at)]
+}
+
+/** The overlay a map layer belongs to: its id is `vector-overlay-<id>` and a
+ *  suffix (-fill, --1-line, -roofs, a style's own layer id). Ids can prefix
+ *  one another (unesco-world-heritage, unesco-world-heritage-components): the
+ *  longest that matches wins. */
+export function vectorOverlayOfLayer(layerId: string, ids: readonly string[]): string | undefined {
+  let best: string | undefined
+  for (const id of ids) {
+    if (layerId.startsWith(`vector-overlay-${id}-`) && (!best || id.length > best.length)) best = id
+  }
+  return best
+}
+
+/** The vector overlays' map layers in the order they should stack, bottom
+ *  first, from `ids` top first: each overlay's layers keep their own order.
+ *  Null when they already are in that order. */
+export function vectorStackMoves(layerOrder: readonly string[], ids: readonly string[]): string[] | null {
+  const owned = layerOrder.map((l) => ({ l, owner: vectorOverlayOfLayer(l, ids) })).filter((x): x is { l: string; owner: string } => !!x.owner)
+  const wanted: string[] = []
+  for (const id of [...ids].reverse()) for (const x of owned) if (x.owner === id) wanted.push(x.l)
+  const now = owned.map((x) => x.l)
+  return wanted.every((l, i) => l === now[i]) ? null : wanted
+}
+
 // ── Style ───────────────────────────────────────────────────────────────────
 
 /** How one vector overlay is drawn; kept per source id in the browser

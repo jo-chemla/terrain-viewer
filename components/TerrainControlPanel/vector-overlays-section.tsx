@@ -5,13 +5,16 @@
 // read by lib/vector-source-detect.ts), each with its switch (one per view
 // in a split), its opacity, a Zoom to button and a settings popover (color
 // with transparency, point size, line width, outlines, legend with counts
-// in color by roof shape, credit, and Remove for your own).
+// in color by roof shape, credit, and Remove for your own). In edit mode
+// (the pencil of the basemap list, sourcesEditModeAtom) each row gets a drag
+// handle, the list's order being the drawing order (vectorOverlayOrderAtom,
+// the first on top), and a delete button.
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useEffect, useState } from "react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import type { MapRef } from "react-map-gl/maplibre"
-import { ChevronDown, ExternalLink, Library, Maximize2, Plus, Settings2, Shapes, Trash2 } from "lucide-react"
+import { ChevronDown, ExternalLink, GripVertical, Library, Maximize2, Plus, Settings2, Shapes, Trash2 } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -21,11 +24,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { VIEW_IDS, type ViewId } from "@/lib/grid-layouts"
-import { byodVectorOverlaysOpenAtom, customVectorSourcesAtom, vectorLibraryIdsAtom, vectorLibraryOpenAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
+import { byodVectorOverlaysOpenAtom, customVectorSourcesAtom, sourcesEditModeAtom, vectorLibraryIdsAtom, vectorLibraryOpenAtom, vectorOverlayOrderAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { SourceCite, hasCitation } from "./source-cite"
 import { TileUrlRows } from "./source-metadata"
-import { allVectorSources, drawsLines, drawsPoints, hasCategories, LINE_WIDTH_MAX, LINE_WIDTH_MIN, POINT_RADIUS_MAX, POINT_RADIUS_MIN, ROOF_CLASSES, roofClass, vectorLayerSpecs, type RoofClass, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
+import { allVectorSources, moveInOrder, orderVectorSources, drawsLines, drawsPoints, hasCategories, LINE_WIDTH_MAX, LINE_WIDTH_MIN, POINT_RADIUS_MAX, POINT_RADIUS_MIN, ROOF_CLASSES, roofClass, vectorLayerSpecs, type RoofClass, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
 import { detectVectorSource, heightFieldsOf, type DetectedVectorSource } from "@/lib/vector-source-detect"
 import { GroupHeading, SourceGridToggle, TooltipButton } from "./controls-components"
 import { ColorAlphaSwatch } from "./color-picker"
@@ -43,7 +46,14 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
   const [adding, setAdding] = useState(false)
   const openLibrary = useSetAtom(vectorLibraryOpenAtom)
   const [shared, setShared] = useAtom(vectorOverlaySharedAtom)
-  const libraryIds = useAtomValue(vectorLibraryIdsAtom)
+  const [libraryIds, setLibraryIds] = useAtom(vectorLibraryIdsAtom)
+  const [order, setOrder] = useAtom(vectorOverlayOrderAtom)
+  // Edit mode, shared with the basemap and terrain lists: drag handles to
+  // order the overlays and a delete button on each row.
+  const editMode = useAtomValue(sourcesEditModeAtom)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dragOverId, setDragOverId] = useState<string | null>(null)
+  const [dragOverAfter, setDragOverAfter] = useState(false)
   const everySource = allVectorSources(customs)
   const perView = !!state.basemapPerView && state.splitStyle !== "off"
   const idsOf = (side: ViewId): string[] => stateField<string[]>(state, fieldOf(side)) || []
@@ -55,7 +65,15 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
   // Listed: the Library entries ticked in the Vector library, your own, and
   // whatever a view shows (a link can switch on one that is not ticked).
   const onAnyView = (id: string) => VIEW_IDS.some((side) => idsOf(side).includes(id))
-  const sources = everySource.filter((s) => s.section === "custom" || libraryIds.includes(s.id) || onAnyView(s.id))
+  // In the list's order (lib/vector-sources.ts's orderVectorSources), which
+  // is also the drawing order: the first draws on top.
+  const sources = orderVectorSources(everySource.filter((s) => s.section === "custom" || libraryIds.includes(s.id) || onAnyView(s.id)), order)
+  // A drop: the order of the rows shown, then the ids saved before that are
+  // not shown now (kept, for when they come back).
+  const move = (fromId: string, targetId: string, after: boolean) => {
+    const shownIds = moveInOrder(sources.map((s) => s.id), fromId, targetId, after)
+    setOrder([...shownIds, ...order.filter((id) => !shownIds.includes(id))])
+  }
   const active = sources.filter((s) => idsOf("A").includes(s.id)).length
   const shown = sources.filter((s) => onAnyView(s.id) && s.type !== "style")
   const anyHeight = sources.some((s) => !!s.heightField)
@@ -69,6 +87,15 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
     setCustoms((prev) => prev.filter((s) => s.id !== id))
     const updates: Record<string, string[]> = {}
     for (const side of VIEW_IDS) if (idsOf(side).includes(id)) updates[fieldOf(side)] = idsOf(side).filter((x) => x !== id)
+    if (Object.keys(updates).length) setState(updates)
+  }
+  // Edit mode's delete: your own leave for good; a Library entry leaves the
+  // list (and every view), still in the Library to tick again.
+  const removeFromList = (source: VectorSourceEntry) => {
+    if (source.section === "custom") { remove(source.id); return }
+    setLibraryIds((prev) => prev.filter((x) => x !== source.id))
+    const updates: Record<string, string[]> = {}
+    for (const side of VIEW_IDS) if (idsOf(side).includes(source.id)) updates[fieldOf(side)] = idsOf(side).filter((x) => x !== source.id)
     if (Object.keys(updates).length) setState(updates)
   }
 
@@ -111,10 +138,27 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
           {(state.zoom ?? 0) < VECTOR_FOOTPRINT_MINZOOM && shown.some((s) => s.section !== "custom" && s.libraryGroup === "buildings") && (
             <p className="text-[11px] text-muted-foreground">Building footprints draw from zoom {VECTOR_FOOTPRINT_MINZOOM}: zoom in to see them.</p>
           )}
+          {editMode && sources.length > 1 && <p className="text-[11px] text-muted-foreground">Drag the handles to order the overlays: the first draws on top.</p>}
           {sources.map((source) => {
             const style = vectorStyleOf(source, styles[source.id], shared)
+            const label = source.shortName ?? source.name
             return (
-              <div key={source.id} className="flex items-center gap-2 min-w-0">
+              <div key={source.id} className="relative flex items-center gap-2 min-w-0"
+                onDragOver={editMode ? (e) => { e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); const after = e.clientY > r.top + r.height / 2; if (dragOverId !== source.id) setDragOverId(source.id); if (after !== dragOverAfter) setDragOverAfter(after) } : undefined}
+                onDragLeave={editMode ? (e) => { if (e.currentTarget.contains(e.relatedTarget as Node | null)) return; setDragOverId((d) => (d === source.id ? null : d)) } : undefined}
+                onDrop={editMode ? (e) => { e.preventDefault(); const from = e.dataTransfer.getData("text/vector-overlay-id") || dragId; const after = dragOverAfter; setDragOverId(null); setDragId(null); if (from && from !== source.id) move(from, source.id, after) } : undefined}>
+                {/* Where the dragged overlay lands: before or after this one,
+                    by which half of the row the pointer is in. */}
+                {editMode && dragOverId === source.id && dragId !== source.id && (
+                  <div className={cn("pointer-events-none absolute left-0 right-0 h-0.5 rounded bg-primary", dragOverAfter ? "-bottom-1" : "-top-1")} />
+                )}
+                {editMode && (
+                  <Tip content="Drag to reorder: the first overlay draws on top"><span draggable className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground shrink-0"
+                    onDragStart={(e) => { e.dataTransfer.setData("text/vector-overlay-id", source.id); e.dataTransfer.effectAllowed = "move"; setDragId(source.id) }}
+                    onDragEnd={() => { setDragId(null); setDragOverId(null) }}>
+                    <GripVertical className="h-4 w-4" />
+                  </span></Tip>
+                )}
                 {perView ? (
                   <SourceGridToggle
                     gridLayout={state.splitStyle === "overlay" ? "2x1" : state.gridLayout}
@@ -127,7 +171,7 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
                 )}
                 <OpacityPill value={style.opacity} onChange={(v) => patch(source.id, { opacity: v })} title="This overlay's opacity" />
                 <span className="flex-1 min-w-0 truncate text-sm cursor-pointer" title={source.name} onClick={() => (perView ? undefined : toggle("A", source.id))}>
-                  {source.shortName ?? source.name}
+                  {label}
                 </span>
                 {mapRef && (
                   <Tip content={VECTOR_ZOOM_TIP}><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={`Zoom to ${source.shortName ?? source.name}`}
@@ -136,6 +180,13 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
                   </Button></Tip>
                 )}
                 <VectorOverlaySettings source={source} style={style} mapRef={mapRef} onChange={(change) => patch(source.id, change)} onRemove={source.section === "custom" ? () => remove(source.id) : undefined} />
+                {editMode && (
+                  <Tip content={source.section === "custom" ? "Delete" : "Remove from the list (still in the Vector library)"}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 cursor-pointer" aria-label={source.section === "custom" ? `Delete ${label}` : `Remove ${label} from the list`} onClick={() => removeFromList(source)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </Tip>
+                )}
               </div>
             )
           })}

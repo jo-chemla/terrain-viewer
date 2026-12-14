@@ -20,7 +20,7 @@ export function IteratorChevrons({ leftPx, rightPx, bottomPx }: {
   const nav = useAtomValue(iteratorNavAtom)
   if (!nav || nav.total < 2) return null
   const top = `calc((100% - ${bottomPx}px) / 2)`
-  const cls = "absolute z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-md backdrop-blur-sm cursor-pointer transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  const cls = "absolute z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-md backdrop-blur-sm cursor-pointer transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
   const label = (dir: string) => `${dir} feature (${nav.index + 1} of ${nav.total})`
   return (
     <>

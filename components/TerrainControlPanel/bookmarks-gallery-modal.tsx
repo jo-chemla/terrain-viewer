@@ -371,7 +371,7 @@ export const BookmarksGalleryModal: React.FC<{
                             onClick={() => setSource(v)}
                             className={cn(
                               "flex items-center gap-1 px-2 text-xs cursor-pointer transition-colors",
-                              source === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent",
+                              source === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                             )}
                           >
                             {v === "local" && <HardDrive className="h-3 w-3" />}
@@ -432,7 +432,7 @@ export const BookmarksGalleryModal: React.FC<{
                           aria-label={tip}
                           className={cn(
                             "px-2 cursor-pointer transition-colors",
-                            galleryView === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent",
+                            galleryView === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                           )}
                         >
                           <Icon className="h-3.5 w-3.5" />

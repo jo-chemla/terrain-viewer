@@ -662,16 +662,6 @@
   }
 }
 
-/* Fix button-group highlighted color in dark theme — scoped to actual
-   ToggleGroupItem buttons (data-slot="toggle-group-item"), not the broader
-   [data-state="on"] which also matches a standalone Toggle (e.g.
-   AdvancedModeToggle in controls-components.tsx) and stomped its own
-   dark-mode on-state color with this rule's !important. */
-.dark [data-slot="toggle-group-item"][data-state="on"] {
-  background-color: oklch(0.145 0 0) !important;
-  color: oklch(0.985 0 0) !important;
-}
-
 /* Remove duplicate input clear icon */
 .maplibregl-ctrl-geocoder input::-webkit-search-cancel-button {
   -webkit-appearance: none;

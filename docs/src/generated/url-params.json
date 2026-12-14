@@ -4973,6 +4973,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "vectorOverlayOrder",
+      "default": "[]",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "isHillshadeXYPadOpen",
       "default": "true",
       "note": ""

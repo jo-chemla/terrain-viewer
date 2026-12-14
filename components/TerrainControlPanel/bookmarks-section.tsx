@@ -746,7 +746,7 @@ export const BookmarksSection: React.FC<{
                       aria-label={tip}
                       className={cn(
                         "px-2 cursor-pointer transition-colors",
-                        viewMode === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent",
+                        viewMode === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                       )}
                     >
                       <Icon className="h-3.5 w-3.5" />

@@ -1146,22 +1146,18 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
 
           <Separator />
           {/* One section, two parts: the service the desktop app runs on this
-              computer (its controls exist in the desktop app only; the website
-              shows a line saying so), and the client settings both share. */}
+              computer (desktop app only: the website shows nothing about it),
+              and the client settings both share. */}
           <CollapsibleSection title="Tile service" openAtom={isSettingsTileServiceOpenAtom} contentClassName="space-y-4 pt-2">
-            <div className="space-y-2 min-w-0">
-              <h4 className="text-sm font-semibold">Service (desktop app)</h4>
-              {isDesktopApp ? (
-                <DesktopTileServiceSettings />
-              ) : (
-                <p className="text-xs text-muted-foreground break-words">
-                  The Terrain Viewer desktop app can run the tile service on this computer
-                  (<span className="font-mono">http://localhost:3400</span>), for the QGIS plugin and any XYZ
-                  client; its controls are in this section of the desktop app.
-                </p>
-              )}
-            </div>
-            <Separator />
+            {isDesktopApp && (
+              <>
+                <div className="space-y-2 min-w-0">
+                  <h4 className="text-sm font-semibold">Service (desktop app)</h4>
+                  <DesktopTileServiceSettings />
+                </div>
+                <Separator />
+              </>
+            )}
             <div className="space-y-2 min-w-0">
               <h4 className="text-sm font-semibold">Client</h4>
               <TileServiceSettings state={state} />
