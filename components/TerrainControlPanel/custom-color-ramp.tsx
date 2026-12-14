@@ -20,7 +20,7 @@ import {
 import { getGradientColors } from "@/lib/controls-utils"
 import { Tip } from "@/components/ui/tooltip"
 
-const TOGGLE_ITEM_CLASS = "flex-1 cursor-pointer text-xs text-muted-foreground font-normal data-pressed:bg-white data-pressed:font-bold data-pressed:text-foreground"
+const TOGGLE_ITEM_CLASS = "flex-1 cursor-pointer text-xs text-muted-foreground font-normal data-pressed:bg-background data-pressed:shadow-sm data-pressed:font-bold data-pressed:text-foreground"
 
 /** The Select for a mode's color ramp registry, with a synthetic "-- Custom
  *  Colorramp Stops --" entry injected right after `anchorKey` — same registry-

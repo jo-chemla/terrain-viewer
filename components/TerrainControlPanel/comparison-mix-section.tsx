@@ -87,7 +87,7 @@ const GridLayoutPicker: React.FC<{ value: GridLayoutId; onChange: (id: GridLayou
                 aria-label={id ? `Grid layout ${c + 1} by ${r + 1}` : "Not available yet"}
                 className={cn(
                   "h-6 w-6 cursor-pointer disabled:cursor-not-allowed transition-colors",
-                  isActive ? (previewId ? "bg-primary/50" : "bg-primary") : (id ? "bg-background hover:bg-accent" : "bg-muted/40"),
+                  isActive ? (previewId ? "bg-primary/50" : "bg-primary") : (id ? "bg-background hover:bg-accent hover:text-accent-foreground" : "bg-muted/40"),
                 )}
               /></Tip>
             )

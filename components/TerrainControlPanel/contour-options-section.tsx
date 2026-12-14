@@ -18,7 +18,7 @@ import { useAtomValue } from "jotai"
 import { customTerrainSourcesAtom } from "@/lib/settings-atoms"
 import { findTerrainSource } from "@/lib/terrain-catalog"
 
-const WEIGHT_TOGGLE_ITEM_CLASS = "cursor-pointer px-2 text-xs text-muted-foreground font-normal data-pressed:bg-white data-pressed:font-bold data-pressed:text-foreground"
+const WEIGHT_TOGGLE_ITEM_CLASS = "cursor-pointer px-2 text-xs text-muted-foreground font-normal data-pressed:bg-background data-pressed:shadow-sm data-pressed:font-bold data-pressed:text-foreground"
 
 // ── Contour snap tables ────────────────────────────────────────────────────
 // 0 is "Off": no minor lines, the major interval is then picked on its own.

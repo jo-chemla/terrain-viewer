@@ -29,7 +29,7 @@ export const PROVIDER_ICONS: Record<CloudProviderName, React.FC<{ className?: st
 export const PROVIDER_SHORT: Record<CloudProviderName, string> = { atproto: "Bluesky", dropbox: "Dropbox", gdrive: "Drive" }
 const MODE_LABELS: Record<string, string> = { terrain: "Terrain", historical: "Historical imagery", rem: "River REM", georef: "Georeferencer" }
 
-const iconButton = "flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+const iconButton = "flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
 const smallIconButton = "flex items-center justify-center h-6 w-6 rounded text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
 const chip = "flex items-center justify-center gap-1.5 min-w-0 rounded-md px-2 py-1.5 border border-border bg-background hover:bg-muted/40 text-xs font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 

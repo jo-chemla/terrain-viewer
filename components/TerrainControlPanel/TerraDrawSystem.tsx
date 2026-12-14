@@ -17,6 +17,7 @@ import { fetchVectorData, nameFromUrl, vectorFormatFromName, VECTOR_FILE_ACCEPT 
 import { prepareDrawingFeatures, prepareStoredLayer, DRAW_CHUNK_SIZE, type DrawingInput, type PreparedDrawing } from '@/lib/drawing-import-client'
 import { addFeaturesInChunks, LOAD_PROGRESS_MIN, nextPaint, showsLoadProgress } from '@/lib/terra-draw-bulk'
 import { chunked } from '@/lib/drawing-normalize'
+import { applyDrawingLinkRule, openedFromLink } from '@/lib/drawing-link-rule'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -500,8 +501,14 @@ function userFeatures(snapshot: GeoJSONFeature[]): GeoJSONFeature[] {
 export const drawingUrlsAtom = atom<string[]>([])
 /** The drawingUrl entries being fetched: listed with a spinner until drawn. */
 export const drawingUrlsLoadingAtom = atom<string[]>([])
-/** Stored linked layers are put back in the drawingUrl list once per page load. */
+/** The remembered layers are sorted once per page load (lib/drawing-link-rule.ts). */
 let restoredLinkedLayers = false
+/** The page's own opening, read once at load (the app writes the address
+ *  bar later): a link that carries its own state, and the drawingUrl
+ *  addresses it names. */
+const OPENED_FROM_LINK = typeof window !== 'undefined'
+    && openedFromLink(window.location.search, (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type)
+const OPENING_DRAWING_URLS = typeof window !== 'undefined' ? linkDrawingUrls(new URLSearchParams(window.location.search)) : []
 
 /** The feature the Feature Iterator is on, or null: every view rings it in
  *  the selection accent (IteratorHighlightLayer). */
@@ -686,7 +693,7 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
     const initNonce = useAtomValue(drawInitNonceAtom)
     const [draw, setDraw] = useState<TerraDraw | null>(null)
     const [features, setFeatures] = useAtom(drawingFeaturesAtom)
-    const [layers] = useAtom(drawingLayersAtom)
+    const [layers, setLayers] = useAtom(drawingLayersAtom)
     const [activeLayerId] = useAtom(activeLayerIdAtom)
     const setActiveDrawMode = useSetAtom(activeDrawModeAtom)
     const featuresRef = useRef(features)
@@ -1125,14 +1132,24 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
     const setDrawingUrlsLoading = useSetAtom(drawingUrlsLoadingAtom)
     // A linked layer is remembered like a drawn one: its row is stored in
     // this browser (drawingLayers), its features are not. Once per page
-    // load, the URLs of the stored linked layers that the link does not
-    // name go back into the drawingUrl list, so they are fetched again and
-    // the address bar carries them. Deleting the layer forgets the URL.
+    // load (lib/drawing-link-rule.ts): opened from a link carrying its own
+    // state, the layers its drawingUrl names are on and every other
+    // remembered layer is switched off, kept in the list (a linked one is
+    // fetched when switched on again); a reload, a back/forward step or the
+    // bare address keeps the layers as they were, and the URLs of the linked
+    // layers that are on go back into the drawingUrl list, so they are
+    // fetched again and the address bar carries them. Deleting the layer
+    // forgets the URL.
     useEffect(() => {
         if (!draw || restoredLinkedLayers) return
         restoredLinkedLayers = true
-        const stored = layers.map((l) => l.sourceUrl).filter((u): u is string => !!u)
-        if (stored.length) setDrawingUrlsList((prev) => [...prev, ...stored.filter((u) => !prev.includes(u))])
+        const rule = applyDrawingLinkRule(layers, {
+            fromLink: OPENED_FROM_LINK,
+            linkUrls: OPENING_DRAWING_URLS,
+            isUntouchedDefault: (l) => l.id === DEFAULT_LAYER.id && l.name === DEFAULT_LAYER.name && !l.sourceUrl,
+        })
+        if (rule.changed) setLayers(rule.layers)
+        if (rule.restoreUrls.length) setDrawingUrlsList((prev) => [...prev, ...rule.restoreUrls.filter((u) => !prev.includes(u))])
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [draw])
     // The downloads start at once, without waiting for Terra Draw (which
@@ -1362,12 +1379,18 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
         showDrawings()
     }
 
+    const setDrawingUrls = useSetAtom(drawingUrlsAtom)
+
+    // A linked layer switched off leaves the drawingUrl list (a link copied
+    // then does not bring it back on for someone else; its features stay),
+    // and comes back in it when switched on: fetched then if it never was
+    // this session (lib/drawing-link-rule.ts switched it off at load).
     const setLayerHidden = (layerId: string, hidden: boolean) => {
         setLayers(layers.map((l) => (l.id === layerId ? { ...l, hidden: hidden || undefined } : l)))
+        const url = layers.find((l) => l.id === layerId)?.sourceUrl
+        if (url) setDrawingUrls((prev) => (hidden ? prev.filter((u) => u !== url) : prev.includes(url) ? prev : [...prev, url]))
         if (!hidden) showDrawings()
     }
-
-    const setDrawingUrls = useSetAtom(drawingUrlsAtom)
 
     // Any layer can go, the last one too (issue 31: an imported route could
     // not be removed): its features and its link go with it. With no layer

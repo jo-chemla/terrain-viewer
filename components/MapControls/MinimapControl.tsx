@@ -521,7 +521,7 @@ export function MinimapInternal({
             // the live map underneath (otherwise it bled through visually), and an explicit
             // z-index since it sits after the map in paint order but pointer targeting was
             // still landing on the map's own canvas without it.
-            className="absolute inset-0 z-10 h-full w-full rounded-none bg-background hover:bg-accent hover:cursor-pointer"
+            className="absolute inset-0 z-10 h-full w-full rounded-none bg-background hover:bg-accent hover:text-accent-foreground hover:cursor-pointer"
             onClick={() => setMinimized(false)}
             // A button, not part of the picture the MCP server takes (mcp/tools.mjs).
             data-picture-hide="minimap"

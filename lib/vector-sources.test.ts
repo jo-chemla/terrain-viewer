@@ -10,6 +10,7 @@ import {
   vectorStyleOf, vectorLegend, darken, VECTOR_FOOTPRINT_MINZOOM, vectorParts, categoryExpression, hasCategories,
   appFileUrl, isAppFile, splitAlpha, withAlpha, vectorLibraryGroups, vectorSearchText, VECTOR_LIBRARY_GROUPS,
   drawsPoints, expandCompactGeoJSON, pointRadiusExpression, POINT_RADIUS_MAX, POINT_RADIUS_MIN,
+  orderVectorSources, moveInOrder, vectorOverlayOfLayer, vectorStackMoves,
 } from "./vector-sources"
 import { mergeNewDefaults } from "./default-list"
 import { searchLibrary } from "./library-search"
@@ -520,4 +521,29 @@ test("ArcGIS FeatureServer queries (format arcgis): read page after page, bounde
   const capped = await fetchArcgisGeoJSON(registers[0].url, { maxPages: 2, fetchFn: async () => ({ ok: true, status: 200, json: async () => page(2000, true) }) })
   assert.equal(capped.features.length, 4000)
   await assert.rejects(fetchArcgisGeoJSON(registers[0].url, { fetchFn: async () => ({ ok: true, status: 200, json: async () => ({ error: { message: "Invalid query" } }) }) }), /Invalid query/)
+})
+
+test("vector overlays: default order, saved order, drag moves, map stacking", () => {
+  const ids = ["overture-buildings", "vida-open-buildings", "osm-buildings-openfreemap", "osm-liberty-lines-labels", "hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-inventories", "unesco-world-heritage", "unesco-world-heritage-components"]
+  const listed = ids.map((id) => findVectorSource(id)!)
+  const mine = { ...overture, id: "custom-vector-1", section: "custom" as const, libraryGroup: undefined }
+  // Labels on top, your own next, heritage (UNESCO first), buildings last.
+  assert.deepEqual(orderVectorSources([...listed, mine]).map((s) => s.id), [
+    "osm-liberty-lines-labels", "custom-vector-1", "unesco-world-heritage", "unesco-world-heritage-components", "hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-inventories",
+    "overture-buildings", "vida-open-buildings", "osm-buildings-openfreemap",
+  ])
+  // A saved order first, the rest after in the default order.
+  assert.deepEqual(orderVectorSources(listed, ["vida-open-buildings", "unesco-world-heritage"]).map((s) => s.id).slice(0, 3), ["vida-open-buildings", "unesco-world-heritage", "osm-liberty-lines-labels"])
+  assert.deepEqual(moveInOrder(["a", "b", "c"], "c", "a", false), ["c", "a", "b"])
+  assert.deepEqual(moveInOrder(["a", "b", "c"], "a", "c", true), ["b", "c", "a"])
+  assert.deepEqual(moveInOrder(["a", "b"], "x", "a", false), ["a", "b"])
+  // Ids that prefix one another: the longest wins.
+  const two = ["unesco-world-heritage", "unesco-world-heritage-components"]
+  assert.equal(vectorOverlayOfLayer("vector-overlay-unesco-world-heritage-components-circle", two), "unesco-world-heritage-components")
+  assert.equal(vectorOverlayOfLayer("vector-overlay-unesco-world-heritage-circle", two), "unesco-world-heritage")
+  assert.equal(vectorOverlayOfLayer("hillshade", two), undefined)
+  // Bottom first: the list's last overlay, then the first; null once in place.
+  const order = ["background", "vector-overlay-unesco-world-heritage-circle", "vector-overlay-unesco-world-heritage-components-fill", "vector-overlay-unesco-world-heritage-components-line", "slot-vector-overlays"]
+  assert.deepEqual(vectorStackMoves(order, two), ["vector-overlay-unesco-world-heritage-components-fill", "vector-overlay-unesco-world-heritage-components-line", "vector-overlay-unesco-world-heritage-circle"])
+  assert.equal(vectorStackMoves(order, [...two].reverse()), null)
 })

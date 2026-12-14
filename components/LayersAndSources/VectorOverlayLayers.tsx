@@ -4,9 +4,9 @@ import { Layer, Source, useMap } from "react-map-gl/maplibre"
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from "maplibre-gl"
 import { useAtomValue } from "jotai"
 import { LAYER_SLOTS } from "./MapLayers"
-import { buildingDefaultHeightAtom, customVectorSourcesAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
+import { buildingDefaultHeightAtom, customVectorSourcesAtom, vectorOverlayOrderAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
 import type { VectorSourceEntry } from "@/lib/source-schema"
-import { appFileUrl, expandCompactGeoJSON, findVectorSource, needsResolving, resolveVectorUrl, vectorLayerSpecs, vectorParts, vectorSourceSpec, vectorStyleOf, type VectorOverlayStyle } from "@/lib/vector-sources"
+import { appFileUrl, expandCompactGeoJSON, findVectorSource, needsResolving, orderVectorSources, vectorStackMoves, resolveVectorUrl, vectorLayerSpecs, vectorParts, vectorSourceSpec, vectorStyleOf, type VectorOverlayStyle } from "@/lib/vector-sources"
 import { acquireSprite, releaseSprite, routeGlyphs, spriteIdOf, spriteUrl, withSprite } from "@/lib/style-overlay"
 import { sourceCredit } from "@/lib/source-credit"
 import { joinedEntry, loadedVectorJoin, loadVectorJoin, type VectorJoinData } from "@/lib/vector-join"
@@ -30,11 +30,14 @@ export const VectorOverlayLayers = memo(({ ids, opacity = 1 }: { ids: string[]; 
   const styles = useAtomValue(vectorOverlayStylesAtom)
   const customs = useAtomValue(customVectorSourcesAtom)
   const shared = useAtomValue(vectorOverlaySharedAtom)
+  const order = useAtomValue(vectorOverlayOrderAtom)
+  // The sidebar's order (its first on top), whatever order the link named them in.
+  const entries = useMemo(() => orderVectorSources(ids.map((id) => findVectorSource(id, customs)).filter((e): e is VectorSourceEntry => !!e), order), [ids, customs, order])
+  useVectorStackOrder(JSON.stringify(entries.map((e) => e.id)))
   return (
     <>
-      {ids.map((id) => {
-        const entry = findVectorSource(id, customs)
-        if (!entry) return null
+      {entries.map((entry) => {
+        const id = entry.id
         const style = vectorStyleOf(entry, styles[id], shared)
         const scaled = opacity === 1 ? style : { ...style, opacity: style.opacity * opacity }
         if (entry.type === "style") return <StyleOverlay key={`${id}|${entry.url}`} entry={entry} opacity={scaled.opacity} />
@@ -50,6 +53,34 @@ export const VectorOverlayLayers = memo(({ ids, opacity = 1 }: { ids: string[]; 
   )
 })
 VectorOverlayLayers.displayName = "VectorOverlayLayers"
+
+/** Keeps the overlays' map layers stacked in the list's order (its first on
+ *  top). Each overlay adds its layers when its address, file or style has
+ *  come in, below the vector slot, so the last to arrive would draw on top
+ *  whatever the list says: after each style change the layers are moved
+ *  back in place when they are out of it (vectorStackMoves), which ends the
+ *  loop its own moves start. `key`: the ids, top first, as JSON (a string, so the effect
+ *  runs again only when the order changes). */
+function useVectorStackOrder(key: string) {
+  const { current: mapRef } = useMap()
+  useEffect(() => {
+    const map = mapRef?.getMap()
+    const ids = JSON.parse(key) as string[]
+    if (!map || ids.length < 2) return
+    let frame = 0
+    const restack = () => {
+      frame = 0
+      if (!map.style || !map.getLayer(LAYER_SLOTS.VECTOR_OVERLAYS)) return
+      const moves = vectorStackMoves(map.getLayersOrder(), ids)
+      if (!moves) return
+      try { for (const id of moves) map.moveLayer(id, LAYER_SLOTS.VECTOR_OVERLAYS) } catch { /* removed meanwhile */ }
+    }
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(restack) }
+    restack()
+    map.on("styledata", schedule)
+    return () => { map.off("styledata", schedule); if (frame) cancelAnimationFrame(frame) }
+  }, [mapRef, key])
+}
 
 /** The entry's address: at once when it is fixed, after the resolver's
  *  answer when it rotates (Overture's release). */

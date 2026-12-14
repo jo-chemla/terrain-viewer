@@ -10,7 +10,7 @@ import { MobileSlider, DraftBoundInput, SectionIdContext } from "./controls-comp
 import { ElevationReferenceToggle } from "./elevation-reference-toggle"
 import { ColorAlphaSwatch } from "./color-picker"
 
-const TOGGLE_ITEM_CLASS = "flex-1 cursor-pointer text-muted-foreground font-normal data-pressed:bg-white data-pressed:font-bold data-pressed:text-foreground"
+const TOGGLE_ITEM_CLASS = "flex-1 cursor-pointer text-muted-foreground font-normal data-pressed:bg-background data-pressed:shadow-sm data-pressed:font-bold data-pressed:text-foreground"
 
 // Paints everything above OR below a user-chosen elevation/height plane a
 // solid custom color — e.g. a quick flood-level preview (Absolute) or

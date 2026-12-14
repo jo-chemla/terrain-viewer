@@ -468,6 +468,11 @@ export const customVectorSourcesAtom = atomWithStorage<import("./source-schema")
 /** How each vector overlay is drawn, by source id (lib/vector-sources.ts's
  *  VectorOverlayStyle: flat or 3D, color by, color, opacity, outlines). Only
  *  what the user changed; the rest comes from vectorStyleOf. */
+/** The vector overlays' order, top first, as the user dragged them in edit
+ *  mode (Bring Your Own Data > Vector overlays); ids it does not name follow
+ *  in the default order (lib/vector-sources.ts's orderVectorSources). The
+ *  first draws on top. Local, like the raster overlays' order. */
+export const vectorOverlayOrderAtom = atomWithStorage<string[]>("vectorOverlayOrder", [])
 export const vectorOverlayStylesAtom = atomWithStorage<Record<string, Partial<import("./vector-sources").VectorOverlayStyle>>>("vectorOverlayStyles", {})
 export const isHillshadeXYPadOpenAtom = atomWithStorage("isHillshadeXYPadOpen", true)
 // User-dragged height (px) of the Bookmarks list's scroll area (bookmarks-section.tsx's

@@ -129,7 +129,7 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
     <Tip content={`${tip} (${n} of ${hits.length})`}>
       <button type="button" aria-pressed={filter[key]} disabled={!n && !filter[key]} onClick={() => set({ [key]: !filter[key] })}
         className={cn("inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs transition-colors disabled:cursor-default disabled:opacity-40",
-          filter[key] ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:bg-accent")}>
+          filter[key] ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground")}>
         <Icon className="h-3 w-3" />{label}
       </button>
     </Tip>
@@ -244,7 +244,7 @@ export function CoverageResults({ hits, listKey, layout, onZoom, onUse, onCountC
           {([["list", List, "List: rows, a small thumbnail beside each name"], ["grid", LayoutGrid, "Grid: thumbnail cards"]] as const).map(([v, Icon, tip]) => (
             <Tip key={v} content={tip} delay={0}>
               <button type="button" role="radio" aria-checked={view === v} aria-label={tip} onClick={() => setView(v)}
-                className={cn("cursor-pointer px-2 transition-colors", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent")}>
+                className={cn("cursor-pointer px-2 transition-colors", view === v ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground")}>
                 <Icon className="h-3.5 w-3.5" />
               </button>
             </Tip>
