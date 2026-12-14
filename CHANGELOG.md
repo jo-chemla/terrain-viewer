@@ -1,3 +1,30 @@
+# Changelog — Timeline Filters, Re-orderable Vector Overlays, Permissive Map Bounds
+
+<!-- released: 2026-12-14T23:00 -->
+
+#### TL;DR
+
+- **[Timeline filters](/docs/features/historical-imagery)**: show only items that cover enough of the view, or are enough in view; the tick card gets an opacity control and a coverage table.
+- **[Vector overlay order](/docs/features/vector-overlays)**: drag overlays in edit mode to change what draws on top.
+- **[Sources Coverage](/docs/features/coverage-overlays)**: a switch to hide footprints; answers are cached while you pan.
+
+#### Details
+
+##### QGIS Plugins
+
+- **Terrain Viewer 0.12.28**: INFOMAR bathymetry in the packaged source list, one id per Allmaps map, map bounds no longer in links.
+
+##### App, docs
+
+- Map bounds take the union of every visible layer (terrain, basemap, overlays, drawings) and never trap the camera; the setting is stored in the browser.
+- Each Allmaps map has a single id, whether it comes from a catalog or from "Use"; items set by their file address (Eyes on Heritage) get their timeline pill.
+- Timeline and Sources Coverage cards share one picture lookup; overlay pills are square and stack 1 px apart.
+- Opening a link switches off drawings it doesn't name; they stay in the list.
+- Every vector overlay row can be removed in edit mode; vector overlays have a sensible default order.
+- "Service (desktop app)" settings show only in the desktop app; button hovers follow the theme.
+- Large imports show their progress toast from 5,000 features.
+- Make with MapLibre links in References and Tech stack.
+
 # Changelog — Timeline Pills for Every Overlay, Open UNESCO Data
 
 <!-- released: 2026-12-14T18:00 -->
