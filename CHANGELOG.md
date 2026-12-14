@@ -1,3 +1,24 @@
+# Changelog — Capture Dates for Your Imagery, Camera Under the Terrain
+
+<!-- released: 2026-12-15T12:00 -->
+
+#### TL;DR
+
+- **[Capture dates for your imagery](/docs/features/byod)**: a COG you add gets its capture date from its metadata (or yours), and its own tick on the timeline.
+- **[Camera under the terrain](/docs/features/advanced/settings)**: an advanced Camera setting lets the camera go below the ground.
+
+#### Details
+
+##### App, docs
+
+- Pick elevation on click: the elevation shown large, with position, slope and aspect; the other readings in a fold.
+- Timeline: views set by a catalog file get the catalog's label; pills follow the theme in a single view; the catalog filters aligned in two columns, shared by the Catalogs picker and Sources Coverage.
+- Library: Batch edit on the right of the title; closing the editor returns to the Library.
+- Sun position estimator: an introduction for newcomers before the maths.
+- Search indexing: sitemaps list canonical addresses only, a sitemap for the historical host, dates from each page's last commit, redirect pages without noindex.
+- Docs: the Eyes on Heritage link opens a 2019 STAC item beside 2026; the Sources Coverage cache explained; SharpMap and LANDFORM in References, with ideas to port; first-person controls noted for later.
+- Post drafts: the Make with MapLibre request asks for one entry per app mode.
+
 # Changelog — Point Readings, Profile Tool, Field of View
 
 <!-- released: 2026-12-15T02:00 -->
