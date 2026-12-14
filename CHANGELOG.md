@@ -1,3 +1,23 @@
+# Changelog — Point Readings, Profile Tool, Field of View
+
+<!-- released: 2026-12-15T02:00 -->
+
+#### TL;DR
+
+- **[Pick elevation on click](/docs/features/tools)**: one point with its slope, aspect, sunlight, sky view factor, openness, curvature and roughness in a table.
+- **[Profile / route](/docs/features/tools)**: the two-point profile is now its own tool.
+- **[Camera settings](/docs/features/advanced/settings)**: field of view and max pitch (up to 180°) in Settings.
+
+#### Details
+
+##### App, docs
+
+- Map bounds: an Intersection mode; a source with no stated bounds counts as worldwide.
+- Timeline: shorter view labels (source and date, item id only when needed); views opened on catalog files keep their item; one Footprints switch; a 5% step in the coverage filters; the Catalogs picker laid out on full width.
+- Vector overlays: new default order, filtered by the sidebar search; Remove all in edit mode; batch edit moved to the Library.
+- One Zoom to icon on every source row; styled tooltips on cut-off names; the default folds remember their state.
+- Post drafts: a WebTiles reply on the Atmosphere forum and an update request for Make with MapLibre.
+
 # Changelog — Timeline Filters, Re-orderable Vector Overlays, Permissive Map Bounds
 
 <!-- released: 2026-12-14T23:00 -->

@@ -180,6 +180,33 @@ Context: https://terrain-viewer.iconem.com (drawing tools, GeoJSON/CSV/KML layer
 ````
 
 </Accordion>
+<Accordion title="Not posted · Atmosphere forum: a WebTile that receives the record embedding it">
+
+**Status: not posted** (drafted 2026-12-14). A reply to bmann on [Lexicon Embeds Overview](https://discourse.atmosphere.community/t/lexicon-embeds-overview/133/16), after his pointer to [WebTiles](https://webtil.es). A tile only loads its own files (`connect-src 'self'`), so one generic tile cannot fetch a view record's picture, even though the record is public. The host has to hand it over.
+
+````md
+Thanks for the pointer to WebTiles, I read the spec. Our case is a map viewer whose saved views are records with a picture, a title and a link to the live map. The live viewer can't be a tile, since it streams terrain and imagery from many servers. A small card per view would be enough, but minting one tile per record seems heavy when every card is the same page with different data.
+
+Would it make sense for a tile to receive the record that embeds it, or a declared subset of it such as a preview image and a URL, passed in by the host when it loads the tile? Then a single published tile could render any number of records: it would show the record's picture and open the live app on click, and connect-src could stay as strict as it is. The host could resolve the blobs itself and pass them as object URLs.
+
+If that sounds reasonable I'm happy to try it on our records and report back before anything goes near the spec or a lexicon.
+````
+
+</Accordion>
+<Accordion title="Not posted · Make with MapLibre: open source flag, a second category, and how weights work">
+
+**Status: not posted** (drafted 2026-12-14). Through [the edit form](https://makewithmaplibre.com/suggest/edit/?entry=Terrain+Viewer), or to Birk Skyum directly. Read on 2026-12-14: the Featured order is `weight` (highest first, 61 of 188 products have one), then entries with a screenshot, then the slug; Terrain Viewer has no weight and sits 23rd of 27 in GIS & Analytics.
+
+````md
+Hi Birk, thanks again for listing Terrain Viewer. Two small updates to its entry, if you don't mind:
+
+- It is open source (https://github.com/Iconem/terrain-viewer), so it could carry the foss flag and show up under the open source filter.
+- Could it also go in the Outdoors category? It is used for hiking and ski touring terrain (slope, avalanche angles, sun and shadows) as much as for GIS work.
+
+And a question: how do you set the weights that order the Featured list? Is there anything we could do or add to the entry to be considered for one?
+````
+
+</Accordion>
 <Accordion title="Posted · Placemark: a reply to tmcw on issue 227 (AT Protocol sharing)">
 
 **Status: [posted 2026-12-14](https://github.com/placemark/placemark/issues/227#issuecomment-7692084001).** For [placemark/placemark#227](https://github.com/placemark/placemark/issues/227), closed by tmcw on 2026-11-26 with [PR 281](https://github.com/placemark/placemark/pull/281). Drafted 2026-12-04.
