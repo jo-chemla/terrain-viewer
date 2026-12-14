@@ -2,11 +2,11 @@ import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useCallback, useEffect, useSyncExternalStore } from "react"
 import { useAtom, useSetAtom } from "jotai"
-import { ChevronDown, Plus, Edit, Library, Crosshair, Braces, GripVertical } from "lucide-react"
+import { ChevronDown, Plus, Edit, Library, Crosshair, GripVertical } from "lucide-react"
 import { SourceMetadataDialog, useSourceInfoDialog } from "./source-metadata"
 import { sourcesEditModeAtom } from "@/lib/settings-atoms"
 import { OpacityPill } from "@/components/ui/opacity-pill"
-import { VectorOverlaysSection } from "./vector-overlays-section"
+import { VectorOverlaysSection, useListedVectorSources, matchesVectorQuery } from "./vector-overlays-section"
 import { LandmarksSection } from "./landmarks-section"
 import { cn } from "@/lib/utils"
 import { georefImageAtom, georefEditingIdAtom, georefActiveAtom } from "@/lib/settings-atoms"
@@ -16,8 +16,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
-import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
-import { TooltipButton, SourceGridToggle, GroupHeading, ByodFilter, matchesByodQuery, BYOD_FILTER_MIN, SliderControl, CheckboxWithSlider } from "./controls-components"
+import { TooltipProvider, Tooltip, TooltipTrigger, TooltipContent, TruncTip } from "@/components/ui/tooltip"
+import { TooltipButton, SourceGridToggle, GroupHeading, ByodFilter, RemoveAllButton, matchesByodQuery, BYOD_FILTER_MIN, SliderControl, CheckboxWithSlider } from "./controls-components"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ColorAlphaSwatch } from "./color-picker"
 import { allmapsRemoveColorAtom } from "@/lib/settings-atoms"
@@ -55,7 +55,7 @@ const PaperControl: React.FC<{ maps: { id: string; name: string; key: string }[]
         return (
           <div key={m.id} className="flex items-center gap-1.5 pl-6 text-[10px] text-muted-foreground">
             <span className="h-3 w-3 rounded-sm border shrink-0" style={{ background: p?.color ?? "transparent" }} />
-            <span className="truncate flex-1" title={m.name}>{m.name}</span>
+            <TruncTip content={m.name}><span className="truncate flex-1">{m.name}</span></TruncTip>
             <Tip content={p ? `Luminance modes ${p.modes.map((x: number) => x.toFixed(2)).join(", ")}; ${Math.round(p.paperShare * 100)}% of the map within the threshold of the paper colour${p.confident ? "" : ". Left as it is: the drawing fills the sheet (no light paper making up at least 40% of it)"}` : undefined}><span className="tabular-nums shrink-0">
               {p === undefined ? "…" : p === null ? "no image" : p.confident ? `${p.color} · ${(p.threshold * (0.5 + gain)).toFixed(2)} · ${Math.round(p.paperShare * 100)}%` : "no paper, kept"}
             </span></Tip>
@@ -93,12 +93,16 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
   const [basemapsOpen, setBasemapsOpen] = useAtom(byodBasemapsOpenAtom)
   const [overlaysOpen, setOverlaysOpen] = useAtom(byodOverlaysOpenAtom)
   // A group heading with a chevron: the Basemap and Overlays lists fold.
-  const foldHeading = (label: string, open: boolean, toggle: () => void, count: number) => (
-    <button type="button" className="flex items-center gap-1 w-full cursor-pointer text-left" onClick={toggle} aria-expanded={open}>
-      <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-      <GroupHeading>{label}</GroupHeading>
-      {!open && <span className="text-[10px] text-muted-foreground tabular-nums ml-1">{count}</span>}
-    </button>
+  // A group's heading: the fold, and in edit mode its Remove all.
+  const foldHeading = (label: string, open: boolean, toggle: () => void, count: number, trailing?: React.ReactNode) => (
+    <div className="flex items-center gap-1 min-w-0">
+      <button type="button" className="flex items-center gap-1 flex-1 min-w-0 cursor-pointer text-left" onClick={toggle} aria-expanded={open}>
+        <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+        <GroupHeading>{label}</GroupHeading>
+        {!open && <span className="text-[10px] text-muted-foreground tabular-nums ml-1">{count}</span>}
+      </button>
+      {trailing}
+    </div>
   )
   const [customBasemapSources, setCustomBasemapSources] = useAtom(customBasemapSourcesAtom)
   const [customTerrainSources] = useAtom(customTerrainSourcesAtom)
@@ -342,6 +346,9 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
   // Timeline picks (transient) stay off these lists until kept.
   const basemapRoleSources = customBasemapSources.filter((s) => !s.transient && (s.role ?? "basemap") === "basemap" && matchesByodQuery(s, byodQ))
   const overlaySources = customBasemapSources.filter((s) => !s.transient && s.role === "overlay" && matchesByodQuery(s, byodQ))
+  // The vector overlay rows answer the same filter (title, source, Library group).
+  const vectorListed = useListedVectorSources(state)
+  const vectorShown = byodQ ? vectorListed.filter((s) => matchesVectorQuery(s, byodQ)).length : vectorListed.length
   // The scanned maps on the views, for the paper removal: warped (Allmaps,
   // keyed by annotation URL) and tiled old maps (keyed by their template),
   // as overlays or as a view's basemap (a catalog pick).
@@ -415,6 +422,26 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
   const overlayField = (side: ViewId) => (side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`)
   const activeViewsOf = (st: AppState): ViewId[] => st.splitStyle === "off" ? ["A"] : GRID_LAYOUTS[(st.splitStyle === "overlay" ? "2x1" : (st.gridLayout ?? "2x1")) as GridLayoutId].grid.flat()
   const overlayIdsOf = (side: ViewId): string[] => stateField(state, overlayField(side)) || []
+  // Edit mode's Remove all of a group: the rows shown (the filter applies).
+  const removeAllBasemaps = (ids: string[]) => {
+    const gone = new Set(ids)
+    setCustomBasemapSources((prev) => prev.filter((s) => !gone.has(s.id)))
+    const fallback: Record<ViewId, string> = { A: "esri", B: "google", C: "esri", D: "google", E: "esri", F: "google", G: "esri", H: "google" }
+    const updates: Record<string, string> = {}
+    if (gone.has(state.basemapSource)) updates.basemapSource = "osm"
+    for (const side of VIEW_IDS) {
+      const field = viewFieldName(side, "basemapSource", true)
+      if (gone.has(stateField<string>(state, field) ?? "")) updates[field] = fallback[side]
+    }
+    if (Object.keys(updates).length > 0) setState(updates)
+  }
+  const removeAllOverlays = (ids: string[]) => {
+    const gone = new Set(ids)
+    setCustomBasemapSources((prev) => prev.filter((s) => !gone.has(s.id)))
+    const updates: Record<string, string[]> = {}
+    for (const side of VIEW_IDS) if (overlayIdsOf(side).some((id) => gone.has(id))) updates[overlayField(side)] = overlayIdsOf(side).filter((id) => !gone.has(id))
+    if (Object.keys(updates).length > 0) setState(updates)
+  }
   const toggleOverlaySide = useCallback((side: ViewId, id: string) => {
     const field = side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`
     const current: string[] = stateField(state, field) || []
@@ -430,8 +457,8 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
         </CollapsibleTrigger>
 
         <CollapsibleContent className="space-y-2 pt-1 pl-2.5">
-          {customBasemapSources.length >= BYOD_FILTER_MIN && (
-            <ByodFilter value={byodQuery} onChange={setByodQuery} shown={basemapRoleSources.length + overlaySources.length} total={customBasemapSources.length} />
+          {customBasemapSources.length + vectorListed.length >= BYOD_FILTER_MIN && (
+            <ByodFilter value={byodQuery} onChange={setByodQuery} shown={basemapRoleSources.length + overlaySources.length + vectorShown} total={customBasemapSources.length + vectorListed.length} />
           )}
           <TooltipProvider>
             <div className="flex gap-2">
@@ -449,21 +476,10 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
                 tooltip="Add a new custom basemap source"
                 onClick={() => { setEditingBasemap(null); setIsAddBasemapModalOpen(true) }}
               />
-              {/* Edit mode: on, each row shows edit and delete and the
-                  batch JSON editor is offered; off, rows show info, fit and
-                  the overlay's opacity only. Shared with the terrain list. */}
-              {editMode && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button variant="outline" size="sm" className="cursor-pointer bg-transparent shrink-0 px-2" aria-label="Batch edit" onClick={() => setIsBatchEditModalOpen(true)}>
-                        <Braces className="h-3 w-3 sm:h-4 sm:w-4" />
-                      </Button>
-                    }
-                  />
-                  <TooltipContent><p>Batch edit: every source as JSON, Ctrl+Enter saves</p></TooltipContent>
-                </Tooltip>
-              )}
+              {/* Edit mode: on, each row shows edit and delete, each group
+                  heading a Remove all; off, rows show info, fit and the
+                  overlay's opacity only. Shared with the terrain list. The
+                  batch JSON editor is in the Library dialog. */}
               <Tooltip>
                 <TooltipTrigger
                   render={
@@ -478,7 +494,8 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
           </TooltipProvider>
           {basemapRoleSources.length > 0 && (
             <>
-            {foldHeading("Raster basemaps", basemapsOpen, () => setBasemapsOpen(!basemapsOpen), basemapRoleSources.length)}
+            {foldHeading("Raster basemaps", basemapsOpen, () => setBasemapsOpen(!basemapsOpen), basemapRoleSources.length,
+              editMode && <RemoveAllButton count={basemapRoleSources.length} what={basemapRoleSources.length === 1 ? "raster basemap" : "raster basemaps"} note="Your own basemaps listed here leave your list; a view showing one goes back to a default basemap." onConfirm={() => removeAllBasemaps(basemapRoleSources.map((s) => s.id))} />)}
             {basemapsOpen && (state.basemapPerView || state.splitStyle !== "off" ? (
               state.splitStyle !== "off" ? (
                 <div className="space-y-1.5">
@@ -551,7 +568,8 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
               whichever basemap is shown. */}
           {overlaySources.length > 0 && (
             <div className="space-y-2 pt-2 mt-2 border-t">
-              {foldHeading("Raster overlays", overlaysOpen, () => setOverlaysOpen(!overlaysOpen), overlaySources.length)}
+              {foldHeading("Raster overlays", overlaysOpen, () => setOverlaysOpen(!overlaysOpen), overlaySources.length,
+                editMode && <RemoveAllButton count={overlaySources.length} what={overlaySources.length === 1 ? "raster overlay" : "raster overlays"} note="The overlays listed here leave your list and every view." onConfirm={() => removeAllOverlays(overlaySources.map((s) => s.id))} />)}
               {overlaysOpen && (<>
               <SliderControl label="Overlays opacity" value={(state.overlaysOpacity ?? 1) * 100} onChange={(v) => setState({ overlaysOpacity: v / 100 })} min={0} max={100} step={1} suffix="%" sliderId="overlays-opacity" />
               {/* One stack position for every overlay (overlaysStack), so it
@@ -621,7 +639,7 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
               </>)}
             </div>
           )}
-          <VectorOverlaysSection state={state} setState={setState} mapRef={mapRef} />
+          <VectorOverlaysSection state={state} setState={setState} mapRef={mapRef} query={byodQ} />
           <LandmarksSection state={state} setState={setState} />
         </CollapsibleContent>
 
@@ -630,6 +648,7 @@ export const BasemapByodSection: React.FC<{ state: AppState; setState: SetAppSta
         open={isSampleModalOpen}
         onOpenChange={setIsSampleModalOpen}
         title="Basemap library"
+        onBatchEdit={() => { setIsSampleModalOpen(false); setIsBatchEditModalOpen(true) }}
         onZoomTo={(s) => { void handleFitToBounds(s, true) }}
         terrainTabAvailable={state.appMode !== "historical"}
         stacTarget="basemap"

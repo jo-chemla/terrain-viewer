@@ -3,7 +3,7 @@ import { useState, useCallback, useRef, useEffect } from "react"
 import { Search, Plus, Loader2, ExternalLink } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipTrigger, TruncTip } from "@/components/ui/tooltip"
 import { type CustomBasemapSource } from "@/lib/settings-atoms"
 
 import { QMS_API, QMS_SUPPORTED_TYPES as SUPPORTED_TYPES, qmsDetailToBasemap, type QmsSearchResult, type QmsDetail } from "@/lib/qms"
@@ -94,10 +94,10 @@ export const NextGisQmsSearchPanel: React.FC<{
         {results.map((r) => (
           <div key={r.id} className="flex items-center gap-2 p-2 rounded-md hover:bg-muted/60 max-w-full">
             <div className="flex-1 min-w-0 overflow-hidden">
-              <p className="text-sm font-medium truncate" title={r.name}>{r.name}</p>
-              <p className="text-xs text-muted-foreground truncate" title={r.desc}>
+              <TruncTip content={r.name}><p className="text-sm font-medium truncate">{r.name}</p></TruncTip>
+              <TruncTip content={r.desc}><p className="text-xs text-muted-foreground truncate">
                 {r.type.toUpperCase()} {r.desc && `— ${r.desc}`}
-              </p>
+              </p></TruncTip>
             </div>
             <Tooltip>
               <TooltipTrigger

@@ -527,13 +527,20 @@ test("vector overlays: default order, saved order, drag moves, map stacking", ()
   const ids = ["overture-buildings", "vida-open-buildings", "osm-buildings-openfreemap", "osm-liberty-lines-labels", "hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-inventories", "unesco-world-heritage", "unesco-world-heritage-components"]
   const listed = ids.map((id) => findVectorSource(id)!)
   const mine = { ...overture, id: "custom-vector-1", section: "custom" as const, libraryGroup: undefined }
-  // Labels on top, your own next, heritage (UNESCO first), buildings last.
-  assert.deepEqual(orderVectorSources([...listed, mine]).map((s) => s.id), [
-    "osm-liberty-lines-labels", "custom-vector-1", "unesco-world-heritage", "unesco-world-heritage-components", "hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-inventories",
-    "overture-buildings", "vida-open-buildings", "osm-buildings-openfreemap",
+  // Buildings on top, then labels, UNESCO, Heritage Watch AI (Wikidata,
+  // OSM, inventories), land cover, the other Library overlays by theme,
+  // your own last.
+  const others = ["eaws-avalanche-danger", "hwai-heritage-osm-condition", "urbs-onb-lod22", "overture-land-cover"].map((id) => findVectorSource(id)!)
+  assert.deepEqual(orderVectorSources([mine, ...others, ...listed]).map((s) => s.id), [
+    "overture-buildings", "vida-open-buildings", "osm-buildings-openfreemap", "osm-liberty-lines-labels",
+    "unesco-world-heritage", "unesco-world-heritage-components", "hwai-heritage-wikidata", "hwai-heritage-osm", "hwai-heritage-inventories",
+    "overture-land-cover", "urbs-onb-lod22", "hwai-heritage-osm-condition", "eaws-avalanche-danger", "custom-vector-1",
   ])
+  // Avalanche danger, Urbs and OSM destroyed are not in the default list.
+  const defaults = /VECTOR_LIBRARY_DEFAULT_IDS = \[([^\]]*)\]/.exec(readFileSync(join(process.cwd(), "lib", "settings-atoms.ts"), "utf8"))![1]
+  for (const id of ["eaws-avalanche-danger", "urbs-onb-lod22", "hwai-heritage-osm-condition"]) assert.ok(!defaults.includes(`"${id}"`), `${id}: not a default`)
   // A saved order first, the rest after in the default order.
-  assert.deepEqual(orderVectorSources(listed, ["vida-open-buildings", "unesco-world-heritage"]).map((s) => s.id).slice(0, 3), ["vida-open-buildings", "unesco-world-heritage", "osm-liberty-lines-labels"])
+  assert.deepEqual(orderVectorSources(listed, ["vida-open-buildings", "unesco-world-heritage"]).map((s) => s.id).slice(0, 3), ["vida-open-buildings", "unesco-world-heritage", "overture-buildings"])
   assert.deepEqual(moveInOrder(["a", "b", "c"], "c", "a", false), ["c", "a", "b"])
   assert.deepEqual(moveInOrder(["a", "b", "c"], "a", "c", true), ["b", "c", "a"])
   assert.deepEqual(moveInOrder(["a", "b"], "x", "a", false), ["a", "b"])

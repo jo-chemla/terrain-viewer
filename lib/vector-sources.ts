@@ -57,26 +57,32 @@ export function allVectorSources(customs: readonly VectorSourceEntry[] = []): Ve
 
 /** The sidebar's default order of the vector overlays, top of the list first,
  *  which is also the drawing order (the first draws on top, as the raster
- *  overlays): what reads over the rest comes first. Roads and labels, then
- *  your own (what you added is what you came to see), then the heritage
- *  points, the avalanche regions, the historical layers, land cover, and the
- *  building footprints, which cover the most ground, last. */
-export const VECTOR_ORDER_GROUPS: readonly string[] = ["reference", "custom", "heritage", "snow-weather", "timeatlas", "landcover", "buildings"]
-/** Within the heritage group: UNESCO's inscribed sites and their components
- *  (few, curated) over Heritage Watch AI's dense exports, the mound subsets
- *  after their bases. The other groups keep the Library's order. */
-const HERITAGE_ORDER = ["unesco-world-heritage", "unesco-world-heritage-components", "hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-inventories", "hwai-heritage-osm-condition"]
+ *  overlays): the default list (VECTOR_LIBRARY_DEFAULT_IDS), the three
+ *  building sources first, then the roads and labels, UNESCO's sites and
+ *  components, Heritage Watch AI's Wikidata, OpenStreetMap and inventories
+ *  exports, then Overture's land cover. */
+export const VECTOR_DEFAULT_ORDER: readonly string[] = [
+  "overture-buildings", "vida-open-buildings", "osm-buildings-openfreemap",
+  "osm-liberty-lines-labels",
+  "unesco-world-heritage", "unesco-world-heritage-components",
+  "hwai-heritage-wikidata", "hwai-heritage-osm", "hwai-heritage-inventories",
+  "overture-land-cover",
+]
+/** The Library's other overlays follow, by theme in this order (the
+ *  Library's order within a theme); the user's own sources come last. */
+export const VECTOR_ORDER_GROUPS: readonly string[] = ["buildings", "reference", "heritage", "landcover", "timeatlas", "snow-weather"]
 
 function defaultRank(entry: VectorSourceEntry, index: number): [number, number, number] {
-  const groupKey = entry.section === "custom" ? "custom" : (entry.libraryGroup ?? "other")
-  const group = VECTOR_ORDER_GROUPS.indexOf(groupKey)
-  const within = groupKey === "heritage" ? HERITAGE_ORDER.indexOf(entry.id) : -1
-  return [group === -1 ? VECTOR_ORDER_GROUPS.length : group, within === -1 ? HERITAGE_ORDER.length : within, index]
+  if (entry.section === "custom") return [2, 0, index]
+  const at = VECTOR_DEFAULT_ORDER.indexOf(entry.id)
+  if (at !== -1) return [0, at, index]
+  const group = VECTOR_ORDER_GROUPS.indexOf(entry.libraryGroup ?? "other")
+  return [1, group === -1 ? VECTOR_ORDER_GROUPS.length : group, index]
 }
 
 /** The vector overlays in the sidebar's order: the user's own order
  *  (vectorOverlayOrderAtom, set by dragging in edit mode) for the ids it
- *  names, then the others in the default order (VECTOR_ORDER_GROUPS). The
+ *  names, then the others in the default order (VECTOR_DEFAULT_ORDER). The
  *  first draws on top. */
 export function orderVectorSources<T extends VectorSourceEntry>(sources: readonly T[], saved: readonly string[] = []): T[] {
   const at = new Map(saved.map((id, i) => [id, i]))

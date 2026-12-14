@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { fetchWmsService, buildWmsTileUrl, type WmsServiceInfo, type FlatWmsLayer } from "@/lib/wms-client"
 import { probeWmsZoomRange } from "@/lib/wms-zoom-range"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 
 export interface WmsPickerSaveParams {
   name: string
@@ -134,8 +134,8 @@ export const WmsPickerPanel: React.FC<{
                 className="grid grid-cols-[1fr_auto] items-center gap-2 p-2 rounded-md hover:bg-muted/60 w-full"
               >
                 <div className="min-w-0 overflow-hidden">
-                  <p className="text-sm font-medium truncate" title={layer.title}>{layer.title}</p>
-                  <p className="text-xs text-muted-foreground truncate" title={layer.name}>{layer.name}</p>
+                  <TruncTip content={layer.title}><p className="text-sm font-medium truncate">{layer.title}</p></TruncTip>
+                  <TruncTip content={layer.name}><p className="text-xs text-muted-foreground truncate">{layer.name}</p></TruncTip>
                 </div>
                 <Tip content={probing === layer.name ? "Finding the zooms this layer draws at…" : "Add this layer"}><Button aria-label={probing === layer.name ? "Finding the zooms this layer draws at…" : "Add this layer"}
                   size="sm"

@@ -21,7 +21,7 @@ import { CONFIGURED_CLOUD_PROVIDERS, preloadGoogleIdentity, viewOpenUrl, type Cl
 import { toViewThumbnail } from "@/lib/view-thumbnail"
 import { isShareSavedViewsOpenAtom } from "@/lib/settings-atoms"
 import { CollapsibleSection } from "./collapsible-section"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 import { notifyRemoteChanged } from "@/lib/cloud-storage/remote-views-store"
 
 const SavedViewPanel = lazy(() => import("./SavedViewPanel"))
@@ -213,7 +213,7 @@ const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSna
       ) : (
         <>
           <div className="flex items-center justify-between gap-2 min-w-0">
-            <span className="text-[11px] text-muted-foreground truncate" title={user.email ?? user.name}>Signed in as <span className="text-foreground font-medium">{user.name}</span></span>
+            <TruncTip content={user.email ?? user.name}><span className="text-[11px] text-muted-foreground truncate">Signed in as <span className="text-foreground font-medium">{user.name}</span></span></TruncTip>
             <button onClick={signOut} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer shrink-0">
               <LogOut className="h-3 w-3" />Sign out
             </button>
@@ -256,7 +256,7 @@ const ProviderPanel: React.FC<{ provider: CloudProvider; pageUrl: string; getSna
                     <li key={item.id} className="flex items-center gap-2 min-w-0 rounded-md border border-border/60 bg-background/60 px-1.5 py-1">
                       <Thumb provider={provider} item={item} />
                       <span className="flex-1 min-w-0">
-                        <span className="block text-[11px] font-medium truncate" title={item.title}>{item.title}</span>
+                        <TruncTip content={item.title}><span className="block text-[11px] font-medium truncate">{item.title}</span></TruncTip>
                         <span className="block text-[10px] text-muted-foreground truncate">{[formatDate(item.createdAt), mode, item.link ? "shared" : undefined].filter(Boolean).join(" · ")}</span>
                       </span>
                       {confirming?.id === item.id ? (

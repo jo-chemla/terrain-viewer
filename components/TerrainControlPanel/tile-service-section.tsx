@@ -16,7 +16,7 @@ import { findTerrainSource } from "@/lib/terrain-catalog"
 import { findVectorSource } from "@/lib/vector-sources"
 import { GRID_LAYOUTS, sourceFieldName, viewFieldName, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
 import { cn } from "@/lib/utils"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 
 import { DEFAULT_TILE_SERVICE } from "@/lib/source-tile-urls"
 export { DEFAULT_TILE_SERVICE }
@@ -219,19 +219,18 @@ const UrlRow: React.FC<{ row: TileServiceRow; test?: TestState }> = ({ row, test
   return (
     <div className="min-w-0 space-y-0.5">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-xs font-medium flex-1 min-w-0 truncate" title={row.label}>{row.label}</span>
+        <TruncTip content={row.label}><span className="text-xs font-medium flex-1 min-w-0 truncate">{row.label}</span></TruncTip>
         {row.qgis && (
-          <span className="text-[10px] shrink-0 max-w-[50%] truncate rounded bg-muted px-1.5 py-0.5 text-muted-foreground" title={`Open in QGIS as: ${row.qgis}`}>
+          <TruncTip content={`Open in QGIS as: ${row.qgis}`}><span className="text-[10px] shrink-0 max-w-[50%] truncate rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
             QGIS: {row.qgis}
-          </span>
+          </span></TruncTip>
         )}
         {test && (
-          <span
+          <TruncTip content={test.status === "testing" ? "Fetching one tile" : test.detail}><span
             className={cn("text-[10px] shrink-0 max-w-[45%] truncate", test.status === "ok" ? "text-green-600 dark:text-green-400" : test.status === "error" ? "text-destructive" : "text-muted-foreground")}
-            title={test.status === "testing" ? "Fetching one tile" : test.detail}
           >
             {test.status === "testing" ? <Loader2 className="h-3 w-3 animate-spin inline" /> : test.status === "ok" ? `OK, ${test.detail}` : `Error: ${test.detail}`}
-          </span>
+          </span></TruncTip>
         )}
       </div>
       {row.template ? (

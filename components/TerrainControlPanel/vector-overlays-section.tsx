@@ -28,25 +28,42 @@ import { byodVectorOverlaysOpenAtom, customVectorSourcesAtom, sourcesEditModeAto
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { SourceCite, hasCitation } from "./source-cite"
 import { TileUrlRows } from "./source-metadata"
-import { allVectorSources, moveInOrder, orderVectorSources, drawsLines, drawsPoints, hasCategories, LINE_WIDTH_MAX, LINE_WIDTH_MIN, POINT_RADIUS_MAX, POINT_RADIUS_MIN, ROOF_CLASSES, roofClass, vectorLayerSpecs, type RoofClass, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
+import { matchesLibraryQuery } from "@/lib/library-search"
+import { allVectorSources, vectorSearchText, moveInOrder, orderVectorSources, drawsLines, drawsPoints, hasCategories, LINE_WIDTH_MAX, LINE_WIDTH_MIN, POINT_RADIUS_MAX, POINT_RADIUS_MIN, ROOF_CLASSES, roofClass, vectorLayerSpecs, type RoofClass, splitAlpha, VECTOR_FOOTPRINT_MINZOOM, vectorLegend, vectorStyleOf, withAlpha, type VectorOverlayStyle, type VectorSharedStyle } from "@/lib/vector-sources"
 import { detectVectorSource, heightFieldsOf, type DetectedVectorSource } from "@/lib/vector-source-detect"
-import { GroupHeading, SourceGridToggle, TooltipButton } from "./controls-components"
+import { GroupHeading, RemoveAllButton, SourceGridToggle, TooltipButton } from "./controls-components"
 import { ColorAlphaSwatch } from "./color-picker"
 import { BuildingDefaultHeightSlider } from "./building-default-height"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { TooltipProvider, TruncTip } from "@/components/ui/tooltip"
 import { Slider } from "@/components/ui/slider"
 import { vectorOverlayField as fieldOf, zoomToVectorSource, VECTOR_ZOOM_TIP } from "./vector-library-panel"
 import { overlayDrawsRoofs } from "@/lib/vector-roofs-3d"
 import { Tip } from "@/components/ui/tooltip"
 
-export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetAppState; mapRef?: React.RefObject<MapRef | null> }> = ({ state, setState, mapRef }) => {
+/** Whether a vector overlay row matches the Bring Your Own Data filter: its
+ *  name, short name, id, keywords, licence, Library group and credit. */
+export const matchesVectorQuery = (s: VectorSourceEntry, q: string) =>
+  matchesLibraryQuery(`${s.shortName ?? ""} ${vectorSearchText(s)} ${s.attribution ?? ""}`, q)
+
+/** The vector overlays the sidebar lists, in its order: the Library entries
+ *  ticked in the Vector library, your own, and whatever a view shows (a link
+ *  can switch on one that is not ticked). */
+export function useListedVectorSources(state: AppState): VectorSourceEntry[] {
+  const customs = useAtomValue(customVectorSourcesAtom)
+  const libraryIds = useAtomValue(vectorLibraryIdsAtom)
+  const order = useAtomValue(vectorOverlayOrderAtom)
+  const onAnyView = (id: string) => VIEW_IDS.some((side) => (stateField<string[]>(state, fieldOf(side)) || []).includes(id))
+  return orderVectorSources(allVectorSources(customs).filter((s) => s.section === "custom" || libraryIds.includes(s.id) || onAnyView(s.id)), order)
+}
+
+export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetAppState; mapRef?: React.RefObject<MapRef | null>; query?: string }> = ({ state, setState, mapRef, query = "" }) => {
   const [open, setOpen] = useAtom(byodVectorOverlaysOpenAtom)
   const [styles, setStyles] = useAtom(vectorOverlayStylesAtom)
   const [customs, setCustoms] = useAtom(customVectorSourcesAtom)
   const [adding, setAdding] = useState(false)
   const openLibrary = useSetAtom(vectorLibraryOpenAtom)
   const [shared, setShared] = useAtom(vectorOverlaySharedAtom)
-  const [libraryIds, setLibraryIds] = useAtom(vectorLibraryIdsAtom)
+  const setLibraryIds = useSetAtom(vectorLibraryIdsAtom)
   const [order, setOrder] = useAtom(vectorOverlayOrderAtom)
   // Edit mode, shared with the basemap and terrain lists: drag handles to
   // order the overlays and a delete button on each row.
@@ -62,22 +79,22 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
     setState({ [fieldOf(side)]: current.includes(id) ? current.filter((x) => x !== id) : [...current, id] })
   }
   const patch = (id: string, change: Partial<VectorOverlayStyle>) => setStyles((prev) => ({ ...prev, [id]: { ...prev[id], ...change } }))
-  // Listed: the Library entries ticked in the Vector library, your own, and
-  // whatever a view shows (a link can switch on one that is not ticked).
   const onAnyView = (id: string) => VIEW_IDS.some((side) => idsOf(side).includes(id))
   // In the list's order (lib/vector-sources.ts's orderVectorSources), which
   // is also the drawing order: the first draws on top.
-  const sources = orderVectorSources(everySource.filter((s) => s.section === "custom" || libraryIds.includes(s.id) || onAnyView(s.id)), order)
-  // A drop: the order of the rows shown, then the ids saved before that are
-  // not shown now (kept, for when they come back).
+  const listed = useListedVectorSources(state)
+  // The rows the Bring Your Own Data filter keeps.
+  const sources = query ? listed.filter((s) => matchesVectorQuery(s, query)) : listed
+  // A drop: the order of every listed row (filtered out or not), then the
+  // ids saved before that are not listed now (kept, for when they come back).
   const move = (fromId: string, targetId: string, after: boolean) => {
-    const shownIds = moveInOrder(sources.map((s) => s.id), fromId, targetId, after)
-    setOrder([...shownIds, ...order.filter((id) => !shownIds.includes(id))])
+    const listedIds = moveInOrder(listed.map((s) => s.id), fromId, targetId, after)
+    setOrder([...listedIds, ...order.filter((id) => !listedIds.includes(id))])
   }
-  const active = sources.filter((s) => idsOf("A").includes(s.id)).length
-  const shown = sources.filter((s) => onAnyView(s.id) && s.type !== "style")
-  const anyHeight = sources.some((s) => !!s.heightField)
-  const anyRoof = sources.some((s) => !!s.roofShapeField)
+  const active = listed.filter((s) => idsOf("A").includes(s.id)).length
+  const shown = listed.filter((s) => onAnyView(s.id) && s.type !== "style")
+  const anyHeight = listed.some((s) => !!s.heightField)
+  const anyRoof = listed.some((s) => !!s.roofShapeField)
   const add = (entry: VectorSourceEntry) => {
     setCustoms((prev) => [...prev.filter((s) => s.id !== entry.id), entry])
     if (!idsOf("A").includes(entry.id)) toggle("A", entry.id)
@@ -90,23 +107,34 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
     if (Object.keys(updates).length) setState(updates)
   }
   // Edit mode's delete: your own leave for good; a Library entry leaves the
-  // list (and every view), still in the Library to tick again.
-  const removeFromList = (source: VectorSourceEntry) => {
-    if (source.section === "custom") { remove(source.id); return }
-    setLibraryIds((prev) => prev.filter((x) => x !== source.id))
+  // list (and every view), still in the Library to tick again. Remove all
+  // does the same for every row shown (the filter applies), in one update.
+  const removeAllFromList = (rows: readonly VectorSourceEntry[]) => {
+    const gone = new Set(rows.map((s) => s.id))
+    const mine = new Set(rows.filter((s) => s.section === "custom").map((s) => s.id))
+    if (mine.size) setCustoms((prev) => prev.filter((s) => !mine.has(s.id)))
+    if (mine.size < gone.size) setLibraryIds((prev) => prev.filter((x) => !gone.has(x)))
     const updates: Record<string, string[]> = {}
-    for (const side of VIEW_IDS) if (idsOf(side).includes(source.id)) updates[fieldOf(side)] = idsOf(side).filter((x) => x !== source.id)
+    for (const side of VIEW_IDS) if (idsOf(side).some((x) => gone.has(x))) updates[fieldOf(side)] = idsOf(side).filter((x) => !gone.has(x))
     if (Object.keys(updates).length) setState(updates)
   }
+  const removeFromList = (source: VectorSourceEntry) => removeAllFromList([source])
 
   return (
     <div className="space-y-2 pt-2 mt-2 border-t">
-      <button type="button" className="flex items-center gap-1 w-full cursor-pointer text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
-        <Shapes className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-        <GroupHeading>Vector overlays</GroupHeading>
-        {!open && <span className="text-[10px] text-muted-foreground tabular-nums ml-1">{active}/{sources.length}</span>}
-      </button>
+      <div className="flex items-center gap-1 min-w-0">
+        <button type="button" className="flex items-center gap-1 flex-1 min-w-0 cursor-pointer text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+          <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+          <Shapes className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <GroupHeading>Vector overlays</GroupHeading>
+          {!open && <span className="text-[10px] text-muted-foreground tabular-nums ml-1">{active}/{listed.length}</span>}
+        </button>
+        {editMode && (
+          <RemoveAllButton count={sources.length} what={sources.length === 1 ? "vector overlay" : "vector overlays"}
+            note="Your own sources are deleted; the Library's leave the list (and every view), still in the Vector library to add again."
+            onConfirm={() => removeAllFromList(sources)} />
+        )}
+      </div>
       {open && (
         <>
           {/* Shared by every vector overlay: footprints or 3D, and what
@@ -138,6 +166,7 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
           {(state.zoom ?? 0) < VECTOR_FOOTPRINT_MINZOOM && shown.some((s) => s.section !== "custom" && s.libraryGroup === "buildings") && (
             <p className="text-[11px] text-muted-foreground">Building footprints draw from zoom {VECTOR_FOOTPRINT_MINZOOM}: zoom in to see them.</p>
           )}
+          {query && listed.length > 0 && sources.length === 0 && <p className="text-[11px] text-muted-foreground">No vector overlay matches the filter.</p>}
           {editMode && sources.length > 1 && <p className="text-[11px] text-muted-foreground">Drag the handles to order the overlays: the first draws on top.</p>}
           {sources.map((source) => {
             const style = vectorStyleOf(source, styles[source.id], shared)
@@ -170,9 +199,9 @@ export const VectorOverlaysSection: React.FC<{ state: AppState; setState: SetApp
                   <Checkbox checked={idsOf("A").includes(source.id)} onCheckedChange={() => toggle("A", source.id)} className="cursor-pointer shrink-0" />
                 )}
                 <OpacityPill value={style.opacity} onChange={(v) => patch(source.id, { opacity: v })} title="This overlay's opacity" />
-                <span className="flex-1 min-w-0 truncate text-sm cursor-pointer" title={source.name} onClick={() => (perView ? undefined : toggle("A", source.id))}>
+                <TruncTip content={source.name}><span className="flex-1 min-w-0 truncate text-sm cursor-pointer" onClick={() => (perView ? undefined : toggle("A", source.id))}>
                   {label}
-                </span>
+                </span></TruncTip>
                 {mapRef && (
                   <Tip content={VECTOR_ZOOM_TIP}><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label={`Zoom to ${source.shortName ?? source.name}`}
                     onClick={() => { void zoomToVectorSource(mapRef.current, source) }}>
@@ -265,7 +294,7 @@ const AddVectorSourceDialog: React.FC<{ open: boolean; onOpenChange: (open: bool
                   {found.layers.map((l) => (
                     <label key={l.id} className="flex items-center gap-2 text-xs cursor-pointer min-w-0">
                       <Checkbox checked={picked.includes(l.id)} onCheckedChange={(c) => setPicked((p) => (c === true ? [...p, l.id] : p.filter((x) => x !== l.id)))} className="cursor-pointer shrink-0" />
-                      <span className="truncate" title={l.fields.length ? `${l.id}: ${l.fields.join(", ")}` : l.id}>{l.id}</span>
+                      <TruncTip content={l.fields.length ? `${l.id}: ${l.fields.join(", ")}` : l.id}><span className="truncate">{l.id}</span></TruncTip>
                     </label>
                   ))}
                 </div>

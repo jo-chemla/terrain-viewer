@@ -1,6 +1,7 @@
 import type React from "react"
 import { useState, useEffect, useRef, forwardRef, createContext, useContext, useId, Fragment } from "react"
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, Eye, EyeOff, Pin, ArrowRightToLine, Link2, Search, X } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsDownUp, Eye, EyeOff, Pin, ArrowRightToLine, Link2, Search, Trash2, X } from "lucide-react"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Slider } from "@/components/ui/slider"
@@ -13,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Toggle } from "@/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Marker, MarkerContent } from "@/components/ui/marker"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useToast } from "@/components/ui/toast"
 import type { LucideIcon } from "lucide-react"
 import { useAtom, useSetAtom } from "jotai"
@@ -27,6 +28,10 @@ import { matchesLibraryQuery } from "@/lib/library-search"
 // ─── Active-slider atom (global, no prop drilling) ────────────────────────────
 
 // ─── Section context (module-level, not inside component) ────────────────────
+
+/** The tooltip of every Zoom to button of a source row (terrain, basemap,
+ *  raster and vector overlays, the Library): one icon (Maximize2), one wording. */
+export const ZOOM_TO_EXTENT_TIP = "Zoom to the whole dataset's extent"
 
 export const SectionIdContext = createContext<string>("")
 
@@ -927,6 +932,36 @@ export const matchesByodQuery = (s: { name: string; description?: string; keywor
   matchesLibraryQuery(`${s.name} ${s.description ?? ""} ${s.keywords ?? ""}`, q)
 
 export const BYOD_FILTER_MIN = 6
+
+/** Edit mode's "remove all" of a Bring Your Own Data list (your terrain
+ *  sources, raster basemaps, raster overlays, vector overlays): a trash
+ *  button that asks first, in a small popover. `what` names the rows in the
+ *  plural ("raster overlays"); `note` says what happens to them. */
+export function RemoveAllButton({ count, what, note, onConfirm, className }: { count: number; what: string; note?: string; onConfirm: () => void; className?: string }) {
+  const [open, setOpen] = useState(false)
+  if (count === 0) return null
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Tip content={`Remove all ${count} ${what}`}>
+            <Button variant="ghost" size="icon" className={cn("h-6 w-6 shrink-0 cursor-pointer text-muted-foreground hover:text-destructive", className)} aria-label={`Remove all ${what}`}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </Tip>
+        }
+      />
+      <PopoverContent align="end" className="w-64 max-w-[calc(100vw-2rem)] p-3 space-y-2 text-xs">
+        <p className="font-medium text-sm break-words">Remove all {count} {what}?</p>
+        {note && <p className="text-muted-foreground break-words">{note}</p>}
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" size="sm" className="cursor-pointer bg-transparent" onClick={() => setOpen(false)}>Cancel</Button>
+          <Button variant="destructive" size="sm" className="cursor-pointer" onClick={() => { setOpen(false); onConfirm() }}>Remove all</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 export function ByodFilter({ value, onChange, shown, total }: { value: string; onChange: (v: string) => void; shown: number; total: number }) {
   // The app's own Input (not a bare type="search", whose native clear button

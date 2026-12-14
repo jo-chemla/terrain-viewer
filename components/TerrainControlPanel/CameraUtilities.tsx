@@ -1457,7 +1457,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
                 {exporting ? (
                   // Icon, bar, then the text: the text truncates first (the
                   // percentage leads it), the icon and the bar never move.
-                  <span className="flex w-full min-w-0 items-center gap-2" title={exportCodec ? `${Math.round(exportProgress * 100)}% · ${exportCodec}` : "Exporting…"}>
+                  <Tip content={exportCodec ? `${Math.round(exportProgress * 100)}% · ${exportCodec}` : "Exporting…"}><span className="flex w-full min-w-0 items-center gap-2">
                     <Download className="h-4 w-4 shrink-0 animate-pulse" />
                     <span
                       className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted"
@@ -1468,7 +1468,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
                     <span className="min-w-0 flex-1 truncate text-left tabular-nums">
                       {exportCodec ? `${Math.round(exportProgress * 100)}% · ${exportCodec}` : "Exporting…"}
                     </span>
-                  </span>
+                  </span></Tip>
                 ) : (
                   <><Video className="h-4 w-4 mr-2" />Export Video</>
                 )}

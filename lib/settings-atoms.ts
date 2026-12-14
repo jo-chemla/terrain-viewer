@@ -481,6 +481,10 @@ export const byodBasemapsOpenAtom = atomWithStorage("byodBasemapsOpen", true)
 export const byodOverlaysOpenAtom = atomWithStorage("byodOverlaysOpen", true)
 export const byodVectorOverlaysOpenAtom = atomWithStorage("byodVectorOverlaysOpen", true)
 export const byodLandmarksOpenAtom = atomWithStorage("byodLandmarksOpen", true)
+// The Default Basemaps fold group of the Basemap section, folded or not.
+export const defaultBasemapsOpenAtom = atomWithStorage("defaultBasemapsOpen", true)
+// The Default Terrains fold group of the Terrain section, folded or not.
+export const defaultTerrainSourcesOpenAtom = atomWithStorage("defaultTerrainSourcesOpen", true)
 /** The Open Landmarks models each view shows (LandmarksLayers.tsx), by view
  *  key, for the panel's list. Not stored. */
 export const landmarkModelsAtom = atom<Record<string, { id: string; name: string; lod: string }[]>>({})

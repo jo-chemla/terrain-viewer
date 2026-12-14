@@ -24,5 +24,5 @@ Measured headless (`.cache/pw/ui-overflow-check.mjs`, dev server port as argumen
 1. Use the primitives; do not rebuild a select, dialog, sheet or popover from Base UI parts.
 2. No fixed width on a `SelectTrigger` whose labels may exceed it: `flex-1 min-w-0` in a row, `w-full` in a column. A fixed width is fine for two-digit values (hour, minute).
 3. Every flex or grid parent of a select, or of a dialog title, gets `min-w-0`; a grid `1fr` column is written `minmax(0,1fr)` (`grid-cols-[80px_minmax(0,1fr)]`), never bare `1fr`.
-4. A long URL or file name gets `break-all` (or `truncate` with a `title`) inside a `min-w-0` cell; a `truncate` element needs a shrinkable chain of `min-w-0` up to the box.
+4. A long URL or file name gets `break-all` (or `truncate` wrapped in `TruncTip` from components/ui/tooltip.tsx, which opens only when the text is cut off or the tip says more; native `title` stays only on inputs, select items and the SelectValue) inside a `min-w-0` cell; a `truncate` element needs a shrinkable chain of `min-w-0` up to the box.
 5. The caller-side band-aids still around (`[&>span]:truncate`, `overflow-hidden` on triggers, `min-w-0` on dialog headers) are redundant now and harmless; do not add new ones.

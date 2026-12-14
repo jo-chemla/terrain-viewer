@@ -12,7 +12,7 @@ import {
     TerraDrawPolygonMode, TerraDrawRectangleMode, TerraDrawCircleMode, TerraDrawSelectMode
 } from 'terra-draw'
 import { TerraDrawMultiMapAdapter, drawPerf } from '@/lib/terra-draw-multi-map-adapter'
-import { Download, Upload, Trash2, MousePointer, MapPin, Minus, Pentagon, Square, Circle, Plus, Edit, Layers as LayersIcon, Repeat2, ChevronLeft, ChevronRight, ChevronDown, Target, Link, Loader2, RefreshCw, ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react'
+import { Download, Upload, Trash2, MousePointer, MapPin, Maximize2, Minus, Pentagon, Square, Circle, Plus, Edit, Layers as LayersIcon, Repeat2, ChevronLeft, ChevronRight, ChevronDown, Target, Link, Loader2, RefreshCw, ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react'
 import { fetchVectorData, nameFromUrl, vectorFormatFromName, VECTOR_FILE_ACCEPT } from '@/lib/remote-vector'
 import { prepareDrawingFeatures, prepareStoredLayer, DRAW_CHUNK_SIZE, type DrawingInput, type PreparedDrawing } from '@/lib/drawing-import-client'
 import { addFeaturesInChunks, LOAD_PROGRESS_MIN, nextPaint, showsLoadProgress } from '@/lib/terra-draw-bulk'
@@ -1864,11 +1864,11 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
                                                     disabled={featureCount(layer.id) === 0}
                                                     onClick={() => zoomToLayer(layer.id)}
                                                 >
-                                                    <MapPin className="h-4 w-4" />
+                                                    <Maximize2 className="h-4 w-4" />
                                                 </Button>
                                             }
                                         />
-                                        <TooltipContent><p>Zoom to layer bounds</p></TooltipContent>
+                                        <TooltipContent><p>Zoom to the layer's extent</p></TooltipContent>
                                     </Tooltip>
                                 )}
 
@@ -1966,7 +1966,7 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
                                                     if (feature) flyToIteratorFeature(feature)
                                                 }}
                                             >
-                                                <MapPin className="h-3.5 w-3.5" />
+                                                <Maximize2 className="h-3.5 w-3.5" />
                                             </Button>
                                         }
                                     />

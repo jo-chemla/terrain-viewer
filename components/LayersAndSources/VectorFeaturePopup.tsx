@@ -16,7 +16,7 @@ import type { VectorSourceEntry } from "@/lib/source-schema"
 import { joinedProperties, loadedVectorJoin } from "@/lib/vector-join"
 import { findVectorSource, vectorLayerSpecs, vectorParts, vectorStyleOf } from "@/lib/vector-sources"
 import { featureCard, geometryBounds, type FeatureProperties } from "@/lib/vector-popup"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 
 /** Pixels around the pointer a feature may be: a 3 px point is hard to hit. */
 const HIT_PX = 5
@@ -167,13 +167,13 @@ export const VectorFeaturePopup = memo(({ ids }: { ids: string[] }) => {
           <div className="min-w-0 pr-5">
             <p className="text-sm font-semibold leading-snug break-words">{card.title}</p>
             {card.subtitle && <p className="text-muted-foreground break-words">{card.subtitle}</p>}
-            <p className="text-[10px] text-muted-foreground truncate" title={selected.entry.name}>{selected.entry.shortName ?? selected.entry.name}</p>
+            <TruncTip content={selected.entry.name}><p className="text-[10px] text-muted-foreground truncate">{selected.entry.shortName ?? selected.entry.name}</p></TruncTip>
           </div>
           {card.rows.length > 0 && (
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 max-h-48 overflow-y-auto pr-1">
               {card.rows.map((r) => (
                 <div key={r.key} className="contents">
-                  <dt className="text-muted-foreground max-w-28 truncate" title={r.key}>{r.label}</dt>
+                  <TruncTip content={r.key}><dt className="text-muted-foreground max-w-28 truncate">{r.label}</dt></TruncTip>
                   <dd className="min-w-0 break-words">
                     {r.href ? <a href={r.href} target="_blank" rel="noopener noreferrer" className="underline break-all">{r.value}</a> : r.value}
                   </dd>

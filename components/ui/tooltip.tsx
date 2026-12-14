@@ -60,7 +60,7 @@ TooltipContent.displayName = 'TooltipContent'
  * same tree but disables the tooltip, so a conditional hint never remounts its
  * element. Line breaks in `content` are kept. A disabled shadcn Button has
  * pointer-events: none and shows no tip, as it showed no native title either.
- * Keep native `title` only for truncation hovers (full text of a truncated label).
+ * For the full text of a truncated label, use TruncTip (below).
  * `hoverOnly`: no tip when the element gets focus, only on hover. For an
  * element that gets focus back when a dialog it opened closes (a thumbnail
  * opening a preview): the tip popped up over the page then, and swallowed
@@ -100,4 +100,61 @@ function Tip({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, Tip }
+/** Whether `el` or an element inside it is cut off (truncate, line-clamp). */
+function isClipped(el: HTMLElement): boolean {
+  for (const e of [el, ...Array.from(el.querySelectorAll<HTMLElement>('*'))]) {
+    if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) return true
+  }
+  return false
+}
+
+/**
+ * TruncTip: the styled replacement for a native `title=` on a truncated
+ * label. It opens only when it has something to add: the label is cut off
+ * (truncate, line-clamp), or `content` is not in the label's own text (a
+ * full name behind a short one, an email behind a name). Same API as Tip.
+ */
+function TruncTip({
+  content,
+  children,
+  side,
+  delay,
+  ref: outerRef,
+  ...triggerProps
+}: {
+  content: React.ReactNode
+  children: React.ReactElement
+  side?: React.ComponentProps<typeof TooltipContent>['side']
+  delay?: number
+  ref?: React.Ref<HTMLElement>
+} & Omit<React.HTMLAttributes<HTMLElement>, 'content' | 'children'>) {
+  const ref = React.useRef<HTMLElement | null>(null)
+  // The element, for the clip test, and an outer trigger's ref (a Tip or a
+  // popover trigger rendering this one), both.
+  const setRef = React.useCallback((el: HTMLElement | null) => {
+    ref.current = el
+    if (typeof outerRef === 'function') outerRef(el)
+    else if (outerRef) (outerRef as React.MutableRefObject<HTMLElement | null>).current = el
+  }, [outerRef])
+  const empty = content == null || content === false || content === ''
+  return (
+    <Tooltip
+      disabled={empty}
+      onOpenChange={(open, details) => {
+        const el = ref.current
+        if (!open || !el) return
+        const adds = typeof content !== 'string' || !(el.textContent ?? '').includes(content.trim())
+        if (!adds && !isClipped(el)) details.cancel()
+      }}
+    >
+      <TooltipTrigger delay={delay} ref={setRef as React.Ref<HTMLButtonElement>} {...(triggerProps as React.ComponentProps<typeof TooltipTrigger>)} render={children} />
+      {!empty && (
+        <TooltipContent side={side}>
+          <p className="whitespace-pre-line">{content}</p>
+        </TooltipContent>
+      )}
+    </Tooltip>
+  )
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, Tip, TruncTip }

@@ -2,14 +2,14 @@ import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useCallback, useRef, useEffect, useMemo } from "react"
 import { useAtom, useSetAtom } from "jotai"
-import { ChevronDown, Plus, Edit, Library, Lightbulb, Braces } from "lucide-react"
+import { ChevronDown, Plus, Edit, Library, Lightbulb } from "lucide-react"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Button } from "@/components/ui/button"
 import { pushToast } from "@/components/ui/toast"
 import { getRegisteredLocalFile, validateLocalCogFile } from "@/lib/local-file-store"
 import { cn } from "@/lib/utils"
 import { SourceMetadataDialog, useSourceInfoDialog } from "./source-metadata"
-import { sourcesEditModeAtom, addTerrainSourceOpenAtom } from "@/lib/settings-atoms"
+import { sourcesEditModeAtom, defaultTerrainSourcesOpenAtom, addTerrainSourceOpenAtom } from "@/lib/settings-atoms"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
@@ -21,7 +21,7 @@ import { resolveLocalFileUrl, localFileId } from "@/lib/local-file-store"
 import { deletePersistedCogFile } from "@/lib/opfs-file-store"
 import { getCogMetadata } from '@geomatico/maplibre-cog-protocol'
 import type { MapRef } from "react-map-gl/maplibre"
-import { Section, SourceGridToggle, GroupHeading, ByodFilter, matchesByodQuery, BYOD_FILTER_MIN } from "./controls-components"
+import { Section, SourceGridToggle, GroupHeading, ByodFilter, matchesByodQuery, BYOD_FILTER_MIN, RemoveAllButton } from "./controls-components"
 import { type Bounds, templateLink, shouldZoomToTerrainBounds } from "@/lib/controls-utils"
 import { resolveLinkedBasemapId } from "@/lib/linked-sources"
 import { staticBoundsFor } from "@/lib/max-bounds"
@@ -49,7 +49,7 @@ export const TerrainSourceSection: React.FC<{
   onOpenChange: (open: boolean) => void
 }> = ({ state, setState, getMapBounds, mapRef, isOpen, onOpenChange }) => {
   const [isByodOpen, setIsByodOpen] = useAtom(isByodOpenAtom)
-  const [isWorldwideOpen, setIsWorldwideOpen] = useState(true)
+  const [isWorldwideOpen, setIsWorldwideOpen] = useAtom(defaultTerrainSourcesOpenAtom)
   const [customTerrainSources, setCustomTerrainSources] = useAtom(customTerrainSourcesAtom)
   const [customBasemapSources, setCustomBasemapSources] = useAtom(customBasemapSourcesAtom)
   const [titilerEndpoint] = useAtom(titilerEndpointAtom)
@@ -233,6 +233,19 @@ export const TerrainSourceSection: React.FC<{
     if (deleted?.type === "cog-local") {
       deletePersistedCogFile(localFileId(deleted.url))
     }
+  }, [customTerrainSources, setCustomTerrainSources, state, setState])
+  // Edit mode's Remove all: the same as handleDeleteCustomSource, for every id at once.
+  const removeAllTerrainSources = useCallback((ids: string[]) => {
+    const gone = new Set(ids)
+    const deleted = customTerrainSources.filter((s) => gone.has(s.id))
+    setCustomTerrainSources(customTerrainSources.filter((s) => !gone.has(s.id)))
+    const fallback: Record<ViewId, string> = { A: "aws", B: "mapterhorn", C: "aws", D: "mapterhorn", E: "aws", F: "mapterhorn", G: "aws", H: "mapterhorn" }
+    const updates: Record<string, string> = {}
+    for (const side of VIEW_IDS) {
+      if (gone.has(stateField<string>(state, sourceFieldName(side)) ?? "")) updates[sourceFieldName(side)] = fallback[side]
+    }
+    if (Object.keys(updates).length > 0) setState(updates)
+    for (const d of deleted) if (d.type === "cog-local") deletePersistedCogFile(localFileId(d.url))
   }, [customTerrainSources, setCustomTerrainSources, state, setState])
 
   // `force` skips the smart-zoom heuristic and always moves the camera — used by
@@ -452,17 +465,13 @@ export const TerrainSourceSection: React.FC<{
                   tooltip="Add a new custom terrain source"
                   onClick={() => { setEditingSource(null); setIsAddSourceModalOpen(true) }}
                 />
+                {/* Edit mode: Remove all (the rows shown, the filter
+                    applies); the batch JSON editor is in the Library dialog. */}
                 {editMode && (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button variant="outline" size="sm" className="cursor-pointer bg-transparent shrink-0 px-2" aria-label="Batch edit" onClick={handleOpenBatchEdit}>
-                          <Braces className="h-3 w-3 sm:h-4 sm:w-4" />
-                        </Button>
-                      }
-                    />
-                    <TooltipContent><p>Batch edit: every source as JSON, Ctrl+Enter saves</p></TooltipContent>
-                  </Tooltip>
+                  <RemoveAllButton className="h-8 w-8 self-center" count={plainTerrainSources.length + ndsmTerrainSources.length}
+                    what={plainTerrainSources.length + ndsmTerrainSources.length === 1 ? "terrain source of your own" : "terrain sources of your own"}
+                    note="They leave your list; a view showing one goes back to a default terrain. Library entries can be added again from the Library."
+                    onConfirm={() => removeAllTerrainSources([...plainTerrainSources, ...ndsmTerrainSources].map((s) => s.id))} />
                 )}
                 <Tooltip>
                   <TooltipTrigger
@@ -530,6 +539,7 @@ export const TerrainSourceSection: React.FC<{
         open={isSampleModalOpen}
         onOpenChange={setIsSampleModalOpen}
         title="Terrain dataset library"
+        onBatchEdit={() => { setIsSampleModalOpen(false); handleOpenBatchEdit() }}
         stacTarget="terrain"
         onZoomTo={(s) => { void handleFitToBounds(s, true) }}
         // One entry added by its own row (the terrain, or its nDSM) becomes

@@ -12,7 +12,7 @@ import { useAtom } from "jotai"
 import { Check, ChevronDown, ExternalLink, FolderOpen, ImageOff, Link, Loader2, LogIn, LogOut, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { SiBluesky, SiDropbox, SiGoogledrive } from "react-icons/si"
 import { pushToast } from "@/components/ui/toast"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { bookmarksFoldsOpenAtom } from "@/lib/settings-atoms"
 import { track } from "@/lib/analytics"
@@ -261,10 +261,10 @@ export const RemoteViewItem: React.FC<{
         </button>
         <div className="flex items-center gap-1 px-2 py-1.5 min-w-0">
           {renameField ?? (
-            <button type="button" className="min-w-0 flex-1 text-left cursor-pointer" {...openProps} title={item.title}>
+            <TruncTip content={item.title}><button type="button" className="min-w-0 flex-1 text-left cursor-pointer" {...openProps}>
               <div className="truncate text-[10px] leading-tight text-muted-foreground">{subtitle}</div>
               <div className="truncate text-xs font-medium leading-tight">{item.title}</div>
-            </button>
+            </button></TruncTip>
           )}
           {actions}
         </div>
@@ -362,7 +362,7 @@ const ProviderGroup: React.FC<{
           <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", !isOpen && "-rotate-90")} />
           <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <span className="text-xs font-medium shrink-0">{PROVIDER_SHORT[provider.name]}{items ? ` (${items.length})` : ""}</span>
-          <span className="flex-1 min-w-0 truncate text-[11px] text-muted-foreground" title={user?.email ?? user?.name}>{user?.name}</span>
+          <TruncTip content={user?.email ?? user?.name}><span className="flex-1 min-w-0 truncate text-[11px] text-muted-foreground">{user?.name}</span></TruncTip>
         </CollapsibleTrigger>
         <Tip content={`Save the current view to ${provider.displayName}`}><button onClick={saveCurrent} disabled={saving} className={smallIconButton} aria-label={`Save the current view to ${provider.displayName}`}>
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}

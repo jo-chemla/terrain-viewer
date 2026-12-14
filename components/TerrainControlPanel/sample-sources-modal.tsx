@@ -1,7 +1,7 @@
 import type React from "react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { Plus, Minus, ChevronDown, ArrowUp, ArrowDown, ArrowRight, Waves, ExternalLink, Search, Library, Layers2, Maximize2, Mountain, Shapes, Map as MapIcon, type LucideIcon } from "lucide-react"
+import { Braces, Plus, Minus, ChevronDown, ArrowUp, ArrowDown, ArrowRight, Waves, ExternalLink, Search, Library, Layers2, Maximize2, Mountain, Shapes, Map as MapIcon, type LucideIcon } from "lucide-react"
 import { doiUrl, hasEntryKey, type SourceApiKey } from "@/lib/source-schema"
 import { STAC_PRESETS } from "@/lib/stac-presets"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
@@ -11,13 +11,13 @@ import customSources from "@/lib/custom-sources.json"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
-import { CopyModalLinkButton } from "./controls-components"
+import { CopyModalLinkButton, ZOOM_TO_EXTENT_TIP } from "./controls-components"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { searchLibrary } from "@/lib/library-search"
 import { VECTOR_LIBRARY, vectorSearchText } from "@/lib/vector-sources"
 import { libraryGroup, usedLibraryGroups } from "@/lib/library-groups"
 import { compareWithMapterhorn, resolutionOf, formatRes, type MapterhornComparison, type MapterhornVerdict, type ResolutionMetric } from "@/lib/mapterhorn-compare"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 
 /** The fields every sample entry (terrain or basemap) is guaranteed to have. */
 export interface SampleLike {
@@ -374,8 +374,11 @@ export function LibraryDialogHost({ children }: { children?: React.ReactNode }) 
  */
 export function SampleSourcesModal<T extends SampleLike>({
   open, title, samples, current, setCurrent, compareToMapterhorn = false,
-  stacTarget, onBrowseStac, onAdded, browseOnly = [], terrainTabAvailable = true, onZoomTo,
+  stacTarget, onBrowseStac, onAdded, browseOnly = [], terrainTabAvailable = true, onZoomTo, onBatchEdit,
 }: {
+  /** Opens the batch editor of your own sources (every one as JSON); the
+   *  button sits under the title. */
+  onBatchEdit?: () => void
   /** Moves the map to a row's extent: rows that state bounds smaller than
    *  the world get a Zoom to button, as the Vector tab's rows do. */
   onZoomTo?: (source: T) => void
@@ -584,7 +587,7 @@ export function SampleSourcesModal<T extends SampleLike>({
     const needs = missingKey(s)
     return (
       <div className="flex items-center gap-2 min-w-0 py-1">
-        <span className="flex-1 min-w-0 text-sm truncate" title={s.name}>{s.name}</span>
+        <TruncTip content={s.name}><span className="flex-1 min-w-0 text-sm truncate">{s.name}</span></TruncTip>
         {kind && (
           <Tip content={kind.title}><span
             className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0 ${
@@ -657,7 +660,7 @@ export function SampleSourcesModal<T extends SampleLike>({
           </Button></Tip>
         )}
         {!browseOnlyRow && onZoomTo && hasExtent(s.bounds) && (
-          <Tip content="Zoom to this source's extent"><Button variant="outline" size="icon-sm" className="cursor-pointer shrink-0" aria-label={`Zoom to ${s.name}`} onClick={() => onZoomTo(s)}>
+          <Tip content={ZOOM_TO_EXTENT_TIP}><Button variant="outline" size="icon-sm" className="cursor-pointer shrink-0" aria-label={`Zoom to ${s.name}`} onClick={() => onZoomTo(s)}>
             <Maximize2 className="h-4 w-4" />
           </Button></Tip>
         )}
@@ -762,9 +765,18 @@ export function SampleSourcesModal<T extends SampleLike>({
             points aria-labelledby / -describedby at these ids. */}
         <div data-slot="dialog-header" className="flex min-w-0 flex-col gap-2 break-words text-center sm:text-left">
           <h2 id="library-dialog-title" data-slot="dialog-title" className="min-w-0 text-lg leading-none font-semibold break-words flex items-center gap-2">{title} <CopyModalLinkButton param="openLibrary" value={stacTarget === "basemap" ? "basemap" : "terrain"} label={`the ${stacTarget === "basemap" ? "Basemap" : "Terrain"} library`} /></h2>
-          <p id="library-dialog-description" data-slot="dialog-description" className="text-muted-foreground min-w-0 text-sm break-words">
-            {loadedCount} of {samples.length} in your list. Add or remove one at a time.
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+            <p id="library-dialog-description" data-slot="dialog-description" className="text-muted-foreground min-w-0 text-sm break-words">
+              {loadedCount} of {samples.length} in your list. Add or remove one at a time.
+            </p>
+            {onBatchEdit && (
+              <Tip content="Every source of your own list as JSON, to edit at once; Ctrl+Enter saves">
+                <Button variant="outline" size="sm" className="h-7 px-2 text-xs cursor-pointer bg-transparent shrink-0" onClick={onBatchEdit}>
+                  <Braces className="h-3.5 w-3.5" /> Batch edit
+                </Button>
+              </Tip>
+            )}
+          </div>
         </div>
         {/* The tabs and the search share a row: the search on the right,
             wrapping under the tabs (full width) when the dialog is narrow.
@@ -882,7 +894,7 @@ export function SampleSourcesModal<T extends SampleLike>({
                       </p>,
                       ...rows.map((p) => (
                     <div key={p.id} className="flex items-center gap-2 min-w-0 py-1">
-                      <span className="flex-1 min-w-0 text-sm truncate" title={p.note ?? p.name}>{p.name}</span>
+                      <TruncTip content={p.note ?? p.name}><span className="flex-1 min-w-0 text-sm truncate">{p.name}</span></TruncTip>
                       <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0 bg-sky-500/15 text-sky-700 dark:text-sky-300">
                         {p.group}
                       </span>

@@ -11,7 +11,7 @@ import { isSettingsDesktopQuickstartOpenAtom } from "@/lib/settings-atoms"
 import { useDesktopTileService, setDesktopTileService, DESKTOP_TILE_SERVICE_PORT } from "@/lib/desktop-bridge"
 import { tileServiceBase, tileServiceQuickstart } from "@/lib/tile-service-quickstart"
 import { cn } from "@/lib/utils"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 
 /** Settings > Tile service > Service (desktop app). Rendered by the settings
  *  dialog in the desktop app only (isDesktopApp): the tile service shipped inside the
@@ -95,7 +95,7 @@ export const DesktopTileServiceSettings: React.FC = () => {
       <div className="space-y-1 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-xs font-semibold shrink-0">Endpoint</span>
-          <code className="text-xs font-mono truncate min-w-0" title={address}>{address}</code>
+          <TruncTip content={address}><code className="text-xs font-mono truncate min-w-0">{address}</code></TruncTip>
           <CopyButton text={address} label="Copy the endpoint" />
           <Tip content={running ? "The service's API reference (Scalar)" : "The API reference opens once the service runs"}><a
             href={`${address}/docs`}
@@ -118,7 +118,7 @@ export const DesktopTileServiceSettings: React.FC = () => {
             <li key={q.url} className="min-w-0">
               <p className="text-xs break-words">{q.label} <span className="text-muted-foreground">· {q.hint}</span></p>
               <div className="flex items-center gap-1 min-w-0">
-                <code className="text-[11px] font-mono text-muted-foreground truncate min-w-0" title={q.url}>{q.url}</code>
+                <TruncTip content={q.url}><code className="text-[11px] font-mono text-muted-foreground truncate min-w-0">{q.url}</code></TruncTip>
                 <CopyButton text={q.url} label={`Copy: ${q.label}`} />
               </div>
             </li>

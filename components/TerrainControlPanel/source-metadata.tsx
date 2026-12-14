@@ -6,7 +6,7 @@ import { useEffect, useState } from "react"
 import { useAtomValue } from "jotai"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Check, Copy, MapPin } from "lucide-react"
+import { Check, Copy, Maximize2 } from "lucide-react"
 import { pushToast } from "@/components/ui/toast"
 import { shownTileUrls, DEFAULT_TILE_SERVICE, type TileUrlRef } from "@/lib/source-tile-urls"
 import { sourceGsd, gsdText } from "@/lib/gsd"
@@ -259,7 +259,7 @@ export const SourceMetadataDialog: React.FC<{
       {source && <SourceMetadataRows source={source} raster={raster} kind={kind} tileRef={tileRef} />}
       {source && extra && <div className="text-sm min-w-0">{extra}</div>}
       {source && onFit && (source.bounds || ["cog", "cog-local", "vrt", "tilejson"].includes(source.type)) && (
-        <Button size="sm" variant="outline" className="cursor-pointer self-start" onClick={() => { onFit(source); onClose() }}><MapPin className="h-3.5 w-3.5 mr-1" />Fit to its extent</Button>
+        <Button size="sm" variant="outline" className="cursor-pointer self-start" onClick={() => { onFit(source); onClose() }}><Maximize2 className="h-3.5 w-3.5 mr-1" />Zoom to its extent</Button>
       )}
     </DialogContent>
   </Dialog>

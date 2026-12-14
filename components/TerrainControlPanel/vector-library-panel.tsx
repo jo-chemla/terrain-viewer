@@ -24,9 +24,9 @@ import { VIEW_IDS, type ViewId } from "@/lib/grid-layouts"
 import { searchLibrary } from "@/lib/library-search"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { VECTOR_LIBRARY, appFileUrl, resolveVectorUrl, vectorLibraryGroups, vectorSearchText } from "@/lib/vector-sources"
-import { CopyModalLinkButton } from "./controls-components"
+import { CopyModalLinkButton, ZOOM_TO_EXTENT_TIP } from "./controls-components"
 import { CrossLibraryHint, LibraryTabBar, libraryMatchCount } from "./sample-sources-modal"
-import { Tip } from "@/components/ui/tooltip"
+import { Tip, TruncTip } from "@/components/ui/tooltip"
 import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 import { vectorZoomTarget } from "@/lib/dataset-extent"
 import { unionBounds, type LngLatBoundsTuple } from "@/lib/max-bounds"
@@ -56,7 +56,7 @@ export async function zoomToVectorSource(map: MapRef | null | undefined, entry: 
 }
 
 /** One tooltip for every Zoom to of a vector overlay. */
-export const VECTOR_ZOOM_TIP = "Zoom to the whole dataset's extent"
+export const VECTOR_ZOOM_TIP = ZOOM_TO_EXTENT_TIP
 
 /** The URL field of a view's vector overlays. */
 export const vectorOverlayField = (side: ViewId) => (side === "A" ? "vectorOverlayIds" : `vectorOverlayIds${side}`)
@@ -150,8 +150,8 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
                     return (
                       <div key={s.id} className="py-1 min-w-0" data-vector-library-row={s.id}>
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="flex-1 min-w-0 text-sm truncate" title={s.name}>{s.name}</span>
-                          {s.licenseName && <span className="hidden sm:inline text-[10px] text-muted-foreground shrink-0 max-w-40 truncate" title={s.licenseName}>{s.licenseName}</span>}
+                          <TruncTip content={s.name}><span className="flex-1 min-w-0 text-sm truncate">{s.name}</span></TruncTip>
+                          {s.licenseName && <TruncTip content={s.licenseName}><span className="hidden sm:inline text-[10px] text-muted-foreground shrink-0 max-w-40 truncate">{s.licenseName}</span></TruncTip>}
                           <span className="text-[10px] uppercase tracking-wide text-muted-foreground shrink-0 w-16 text-right">{TRANSPORT[s.type]}</span>
                           {s.infoUrl && (
                             <Tip content="Dataset page (licence, viewer)"><a aria-label="Dataset page (licence, viewer)" href={s.infoUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-muted-foreground hover:text-foreground">
@@ -168,7 +168,7 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
                             {on ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                           </Button></Tip>
                         </div>
-                        {s.description && <p className="text-xs text-muted-foreground break-words line-clamp-2" title={s.description}>{s.description}</p>}
+                        {s.description && <TruncTip content={s.description}><p className="text-xs text-muted-foreground break-words line-clamp-2">{s.description}</p></TruncTip>}
                       </div>
                     )
                   })}
