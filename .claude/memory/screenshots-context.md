@@ -444,3 +444,17 @@ a child of `<html>`) and the TanStack devtools badge (a `body` child outside
 dialog opens since portals are body children too. It also aborts every
 `planet.com` request, the dev `.env` may hold a key.
 
+## Clicks on a 3D map that was just opened miss the terrain (2026-12-15)
+
+MapLibre 6.13 finds the ground under a click by casting a ray against an index
+of the drawn tiles' heights (`Terrain.getCoverageIndex()`). On a 3D link just
+opened, the index built before the DEM tiles arrived can stay (min -10, max
+10), with the map idle and every tile loaded: `map.unproject()` and a click's
+`lngLat` then land where the ray meets sea level, kilometres behind the ground
+under the cursor (2.6 km at the centre of a 2,600 m high view pitched 45
+degrees). A 3 px drag leaves it, a pan to other tiles rebuilds it.
+`map.project()` and `queryTerrainElevation()` are right all along, so waiting
+for idle proves nothing. `capture-elevation-picker-shots.mjs` drops the index
+(`map.terrain.resetElevationCache()`) and checks every pick against the
+coordinates the panel shows. The app itself still has the problem: a visitor's
+first click on such a page is off too.

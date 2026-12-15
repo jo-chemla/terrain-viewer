@@ -1,0 +1,99 @@
+---
+title: Elevation Picker
+icon: Crosshair
+description: Read the terrain at a point, sample an elevation profile or a route between two points, dock it under the map colored by slope, and paint everything above or below an altitude with the Plane Slicer
+---
+
+The Elevation Picker section of the sidebar's Tools group holds two tools that take clicks on the map, **Pick elevation on click** and **Profile / route**, and the **Plane Slicer**, a layer that needs no click. Only one of the two click tools is on at a time: switching on one switches off the other, keeping the last point. They also switch off the app's other click tools (see [One map tool at a time](/features/tools#one-map-tool-at-a-time)).
+
+Both click tools read the same active DEM as the rest of the app (Mapterhorn, Mapbox, MapTiler, AWS, or a custom BYOD source) and share the [Sample Reference](#sample-reference).
+
+## Pick elevation on click
+
+One point: each click replaces it. Under the switch, the elevation is shown large, then the latitude and longitude, the slope and the aspect. The other values (sunlight, sky view, openness, curvature, TPI, roughness, ruggedness) are under **More readings**, a fold closed by default that stays as it was left. Each row has its unit and a tooltip:
+
+| Row | Unit | How it is computed |
+|---|---|---|
+| Elevation | m | The terrain under the click: the 3D mesh in 3D, the source's tiles in 2D (or the height above the local mean with the LRM reference) |
+| Lat, lng | degrees | WGS 84, six decimals (about 11 cm); click to copy |
+| Slope | ° | Horn's 3×3 gradient, as the Slope mode |
+| Aspect | ° and compass point | The direction the slope faces, downhill, as the Aspect mode; "flat" when there is no slope |
+| Sunlight | — | For the shared light (the Hillshade pad, the Datetime light, the Sun Shadow Calculator): **Lit**, **Faces away** (the slope turns its back to the sun), **In shadow** (terrain toward the sun hides it, within the Hard Shadows search radius, on a flat Earth like the Tiles renderer), **Sun down** |
+| Sun incidence | ° and % | The angle between the sun and the perpendicular to the ground, and its cosine (the Lambert brightness), 0 in shadow |
+| Sky view factor | % | The share of sky visible, 8 directions at the mode's search radius |
+| Openness + / − | ° | Positive and negative openness at the mode's search radius: 90° on a plain |
+| Curvature profile / plan | per 100 m | The Curvature mode's profile and plan values (x100 of 1/m): negative convex, positive concave |
+| TPI, Roughness, Ruggedness (TRI) | m | The 3×3 neighbourhood measures of their modes |
+
+The values are computed in the browser on a small window of the DEM around the point, read from the clicked view's source at the zoom of the tiles on screen, with the same code that draws the modes, so they match the shading under the click (the radii of sky view, openness and shadows are in pixels of those tiles). They are the terrain's true heights, not exaggerated. A COG is read at its full resolution. The elevation's tooltip gives the grid's cell size and zoom.
+
+![Pick elevation on click on the Matterhorn's east face: the elevation shown large, then latitude and longitude, slope and aspect, and More readings open below them](/screenshots/tools/elevation-picker-point.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">Pick elevation on click — 3974.5 m on the Matterhorn's east face, slope 49.4°, facing ESE, with More readings open (sunlight, sky view, openness, curvature, TPI, roughness, ruggedness) — <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&exaggeration=1&showHillshade=true&showColorRelief=true&lat=45.979&lng=7.664&zoom=13.2&pitch=45&bearing=-20" target="_blank" rel="noopener noreferrer">open in app ↗</a> (camera only: click the map to pick the point)</p>
+
+## Profile / route
+
+Two points and the profile between them: a first click places point 1, a second point 2 and measures the distance and elevation difference, a third starts a new pair.
+
+In a split, click on any view: the points and the profile line are drawn on all of them. Each point's elevation is read from the terrain source of the view it was clicked on, so the same spot clicked on two views compares two DEMs; the profile follows the view of the last point, and the same line sampled on the other views' sources is drawn on the same chart, each in its view's color (a surface model against a ground model, two surveys). Each view has its line, in its color; they are read again when a view's terrain source changes or a view is added. The chart has a regular grid and states its vertical exaggeration.
+
+- **Altitude delta** — the second click measures the straight-line distance and elevation difference (Δ Elevation) against the first.
+- **Show line on map** — on by default: the sampled path drawn over the terrain, colored by elevation between its own lowest and highest points.
+- **Line profile / sight** — on by default: the elevation profile chart sampled along the path between the two points, with the options below. Off, the tool only measures the distance and the elevation difference.
+- **Path** — **Straight line** between the two points, or a real trail or road from **BRouter** or **Valhalla**, with a hiking, bike or vehicle routing profile. The distance under the points stays the straight one; the chart's is measured along the path.
+- **Reading the profile** — hovering the chart puts a marker on the map at that sample, on the straight line or the routed path alike; on a phone, drag a finger along it. The wheel zooms the chart around the cursor, a drag pans it, a double-click resets.
+- **Line of sight** — off by default: draws the straight sight line between the two points, marks the terrain above it in red and says whether the view is clear or by how much it is blocked. **Mast height**, shown with it, raises both ends by the same number of metres.
+- **Color by slope** — off by default, kept from one visit to the next: draws every profile (each view's in a split) in bands of grade, up or down alike, with the key beside the chart. The select next to the switch picks the bands (kept from one visit to the next), and the chart and the line on the map follow it:
+
+  | Classes | Bounds | Where they come from |
+  |---|---|---|
+  | **Default (5 % bands)** | 5, 10, 15 % | gpx.studio's slope coloring: green under 5 %, yellow 5–10 %, orange 10–15 %, dark red over 15 % |
+  | **Hiking (trail grades)** | 5, 10, 15, 25, 40 % | The US Forest Service's trail design grades ([FSH 2309.18](https://www.fs.usda.gov/managing-land/trails/trail-management-tools/basics), [Trail Fundamentals design parameters](https://www.fs.usda.gov/recreation/programs/trail-management/documents/trailfundamentals/03-TrailDesignParaHandout_Sec508_01-24-17_150dpi.pdf)): 5 % the target of a fully developed, accessible trail (class 5), 10 % the sustainable average grade, 15, 25 and 40 % the short-pitch maximums of trail classes 4, 3 and 1. Steeper than 40 %, no trail is designed for it: scrambling |
+  | **Road / cycling (3 % steps)** | 3, 6, 9, 12, 15 % | Road grades: AASHTO holds freeways to 3–6 % depending on the terrain, and its bicycle guide limits grades of 9 % and more to short lengths; climb profiles color in the same 3 % steps |
+  | **Ski / avalanche (degrees)** | 25, 30, 35, 40, 45° | Slope angle, as avalanche terrain is read: the SLF calls slopes over 30° steep, over 35° very steep and over 40° extremely steep ([avalanche-prone locations](https://www.slf.ch/en/avalanche-bulletin-and-snow-situation/about-the-avalanche-bulletin/avalanche-prone-locations/)), the steps of swisstopo's [slope classes over 30°](https://www.geo.admin.ch/en/dataset-26012026); slab avalanches start mostly between 30 and 45°, rarely under 25°. The key and the hover readout are in degrees |
+
+   In a split each line keeps a thin core of its view's color over its slope band, and hovering adds the grade at the sample to the readout (in degrees with the ski scheme). The line drawn on the map follows it: with the switch on, its segments take the same bands and colors as the chart instead of the elevation ramp, and go back to the elevation ramp when it is off. The grade at a sample is the rise over the run across a window centered on it, chosen from the profile itself: the larger of three sample spacings and two DEM cells, at most a quarter of the line. The DEM cell is read from the samples: a DEM coarser than the sampling gives runs of equal values, and the mean run length times the spacing is the cell along the line. Two cells is the shortest stretch over which a DEM shows a slope rather than the step between two cells; three samples smooth the noise of a DEM finer than the sampling. The same four schemes are color ramps of the [Slope mode](/features/visualization-modes) too (**Slope classes: …** in its Color Ramp select), stepped and in the same colors, so the map and the chart read alike: a bound in grade becomes an angle (5 % is 2.9°, 15 % is 8.5°, 40 % is 21.8°). Each ramp spans 0 to 55°, the mode's default range, so its steps sit at their angles until the Slope Range is changed.
+
+![Profile / route from the Matterhorn's summit to the slopes above Zermatt: the two points, their distance and elevation difference, and the profile chart in the side panel](/screenshots/tools/elevation-picker-profile.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">Profile / route — from the Matterhorn's summit to the slopes above Zermatt, 7.06 km and −2368.8 m, the line on the map colored by elevation and the profile chart in the side panel — <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&exaggeration=1&showHillshade=true&showColorRelief=true&lat=45.993&lng=7.69&zoom=12.4&pitch=45&bearing=-20" target="_blank" rel="noopener noreferrer">open in app ↗</a> (camera only: click the map to place the two points)</p>
+
+## The docked profile
+
+**Dock under the map**, above the chart, moves the chart out of the side panel into a bottom panel: the lowest strip, from the left edge to the side panel, like the historical timeline. Everything else at the bottom moves up to make room, the timeline panel (or its button), the minimap, the scale bar and attribution, and the view pills, and the map's centre follows. On a phone it spans the screen width, and it is the way to use the profile there: with Profile / route on, the first tap on the map closes the side panel and already places point 1, a second tap places point 2, and the profile appears at the bottom. Dragging the map pans it and leaves the panel open; only a tap closes it, and only on a phone. The tools keep working while the panel is closed.
+
+The docked chart is the one of the side panel, only wider: the same hover marker, wheel zoom, drag and double-click, the same lines in a split. With **Color by slope** on, the key of the slope bands sits in its title bar (not on a phone). The other settings stay in the side panel. **Undock** there, or the button at the panel's right end, brings the chart back. The choice is remembered in this browser.
+
+![The profile from the Matterhorn's summit to the slopes above Zermatt docked as a strip under the map, the chart and the line on the map colored by slope in the ski and avalanche classes](/screenshots/tools/elevation-profile-docked-slope.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">The docked profile — the same two points, colored by slope in the ski / avalanche classes: over 40° down the Matterhorn's flank, mostly under 25° from there to Zermatt — <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&exaggeration=1&showHillshade=true&showColorRelief=true&lat=45.993&lng=7.69&zoom=12.4&pitch=45&bearing=-20" target="_blank" rel="noopener noreferrer">open in app ↗</a> (camera only: place the two points, then switch on Dock under the map and Color by slope)</p>
+
+## Sample Reference
+
+Both click tools read either the real elevation (**Absolute**) or the height above or below the local neighborhood mean (**LRM**, the reference of the [Local Relief Model](/features/visualization-modes) mode). The choice is shared by the two tools; the Plane Slicer has its own.
+
+LRM values are read at the zoom the map is drawn at, for a point and for a path alike: the LRM radius is in pixels, so the number is the one of the shading on screen and changes as you zoom. LRM needs a source read as tiles: on one it cannot read, the tool says so and Absolute still works.
+
+## Plane Slicer
+
+The Plane Slicer cuts the terrain with a horizontal plane and paints one side of it in a single flat color. Below a given altitude it is a quick flood-level or valley-floor preview; above, it isolates summits or everything past a tree line. It is a layer, not a click tool: it stays on while a point is picked, a profile is measured or a drawing is made.
+
+| Control | What it does |
+|---|---|
+| **Plane Slicer** | The switch, with the layer's opacity next to it (60 % by default). The other controls show while it is on. |
+| **Reference** | **Absolute** cuts at a real elevation in metres. **LRM** cuts at a height above or below the local mean, so the plane follows the general shape of the ground: below 0 marks hollows and ditches, above 0 ridges and mounds, at any altitude. |
+| **Altitude** (**Height** with LRM) | The plane's level, from a slider or typed in: −100 to 8000 m with Absolute, −100 to 100 m with LRM, in steps of 1 m. Each reference keeps its own value, so switching back finds the last one. |
+| **Paint Side** | **Below** (the default) or **Above** the plane. |
+| **Color** | The paint's color, blue by default. |
+
+- The threshold is applied to each point on its own. Every place under the level is painted, including a basin that no water could reach, so it shows where the ground is lower than a level, not where a flood would spread.
+- The levels are true elevations of the active terrain source: the vertical exaggeration does not move the cut.
+- With LRM, the neighborhood is the search radius of the Local Relief Model mode. It is in pixels, so the painted area changes with the zoom. The mode itself does not have to be on.
+- It is drawn above the visualization modes, in 2D, 3D and globe, on every view of a split, each view cutting its own terrain source. It is not drawn in Historical mode.
+- All its settings travel in the link: `showPlaneSlicer`, `planeSlicerValue` (`planeSlicerValueLrm` with LRM), `planeSlicerReferenceMode`, `planeSlicerSide`, `planeSlicerColor` and `planeSlicerOpacity`.
+
+For a line at a level instead of an area, use the contours or the iso-line (see [Visualization modes](/features/visualization-modes)).
+
+![The Plane Slicer at 2200 m over the Zermatt valley: everything below that altitude painted blue, its controls open in the side panel](/screenshots/tools/plane-slicer.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">Plane Slicer — everything below 2200 m around Zermatt painted blue: the Matter valley and the mouths of its side valleys — <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&exaggeration=1&showHillshade=true&showColorRelief=true&showPlaneSlicer=true&planeSlicerValue=2200&lat=46.015&lng=7.735&zoom=12.2&pitch=50&bearing=-20" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>

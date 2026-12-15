@@ -24,7 +24,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/fumadocs-customization/</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/g-liht/</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/ge-historical/</loc><lastmod>2026-11-13</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/dev/indexing-and-seo/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/dev/indexing-and-seo/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/layer-blend-modes/</loc><lastmod>2026-11-26</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/layer-order/</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/lerc-protocol/</loc><lastmod>2026-10-13</lastmod></url>
@@ -43,7 +43,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/quantized-mesh-protocol/</loc><lastmod>2026-09-21</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/releases/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/research-lidar-endpoints/</loc><lastmod>2026-12-07</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/dev/search-performance/</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/dev/search-performance/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/setup/</loc><lastmod>2026-12-03</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/shadow-renderers/</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/source-schema/</loc><lastmod>2026-12-14</lastmod></url>
@@ -79,6 +79,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/features/coverage-overlays/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/craters/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/demo-videos/</loc><lastmod>2026-10-15</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/elevation-picker/</loc></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/embedding/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/esri-wayback/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/export-and-share/</loc><lastmod>2026-12-04</lastmod></url>
@@ -96,7 +97,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/features/slide-decks/</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/snow-avalanche-weather/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/split-modes/</loc><lastmod>2026-12-09</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/features/sun-position/</loc><lastmod>2026-12-03</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/sun-position/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/terrain-sources/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/tools/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/vector-overlays/</loc><lastmod>2026-12-14</lastmod></url>
@@ -110,7 +111,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/credits/</loc><lastmod>2026-12-07</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/geomorphometry/</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/maplibre/</loc><lastmod>2026-12-14</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/resources/related-work/</loc><lastmod>2026-12-07</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/resources/related-work/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/research-references/</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/research-references-table/</loc><lastmod>2026-09-29</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/research-references-tablecn/</loc><lastmod>2026-10-13</lastmod></url>
