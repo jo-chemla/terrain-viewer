@@ -3,6 +3,7 @@ import type { MDXComponents } from 'mdx/types';
 import { Mermaid } from '@/components/mermaid';
 import { LinkButtons, OpenInApp } from '@/components/open-in-app';
 import { AppEmbed } from '@/components/app-embed';
+import { SunEstimatorEmbed } from '@/components/sun-estimator-embed';
 import { Camera } from 'lucide-react';
 
 // Static asset paths (as opposed to other docs pages) are authored
@@ -91,6 +92,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Mermaid,
     OpenInApp,
     AppEmbed,
+    SunEstimatorEmbed,
     LinkButtons,
     ...components,
   } satisfies MDXComponents;
