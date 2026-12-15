@@ -40,7 +40,7 @@ Needs with no issue or comment of their own yet.
 Written, ready to paste (each block has a copy button), each fold titled with its state: not posted first, then the posted ones kept as drafted, then the dropped ones. They live on [Post drafts](/dev/advocacy/post-drafts), with the community posts.
 
 <details open>
-<summary>12 drafts: 7 not posted, 4 posted, 1 dropped</summary>
+<summary>13 drafts: 6 not posted, 6 posted, 1 dropped</summary>
 
 <include>./advocacy/post-drafts.mdx#drafts</include>
 
@@ -49,12 +49,12 @@ Written, ready to paste (each block has a copy button), each fold titled with it
 ## Still open, opened by us
 
 <details open>
-<summary>15 requests, open on 2026-12-14</summary>
+<summary>17 requests, open on 2026-12-15</summary>
 
 | Request | To | Status |
 |---|---|---|
 | A link preview for any record: the record's own title and image instead of the generic card, for saved views (`com.iconem.terrainviewer.view`) shared as `at://` links | aturi.to, [issue 132](https://github.com/atpota-to/aturi/issues/132) | Posted 2026-11-30. dame-is, 2026-12-07: a redesign and an iOS app are coming that should improve this |
-| A convention for a record's preview fields (title, description, image blob), so any unfurler (aturi.to, a client, a crawler-facing proxy) can build a card for a collection it has never seen | Atmosphere community forum, [a post on Lexicon Embeds Overview](https://discourse.atmosphere.community/t/lexicon-embeds-overview/133/16) | Posted 2026-11-30. bmann, 2026-12-02: lexicon embeds have not moved, but [WebTiles](https://webtil.es) are widely implemented. Read on 2026-12-14: a tile is a sandboxed bundle with no network beyond its own files (`connect-src 'self'`), so the live viewer cannot be one; a tile per saved view with its picture, title and a link out could |
+| A convention for a record's preview fields (title, description, image blob), so any unfurler (aturi.to, a client, a crawler-facing proxy) can build a card for a collection it has never seen | Atmosphere community forum, [a post on Lexicon Embeds Overview](https://discourse.atmosphere.community/t/lexicon-embeds-overview/133/16) | Posted 2026-11-30. bmann, 2026-12-02: lexicon embeds have not moved, but [WebTiles](https://webtil.es) are widely implemented. Read on 2026-12-14: a tile is a sandboxed bundle with no network beyond its own files (`connect-src 'self'`), so the live viewer cannot be one; a tile per saved view with its picture, title and a link out could. [Our reply of 2026-12-15](https://discourse.atmosphere.community/t/lexicon-embeds-overview/133/18) asks whether a tile could receive the record that embeds it; bmann the same day: take it to [the WebTiles chat](https://colibri.social/app/c/did:plc:rzjjhhcco3qk5mcclvq7p3ow/social.colibri.beta.channel.text/3n4dshkovce2f/m/3n4iafiora2qj) |
 | Plain images (a URL or an `ImageBitmap`, no `info.json`) as a resource for the renderer, so the Image Georeferencer's bending fits draw exactly | Allmaps, [a comment on issue 643](https://github.com/allmaps/allmaps/issues/643#issuecomment-6894174249) (level-0 services without tiles; Bert Spaan suggests one `tiles` entry per size) | Posted 2026-11-15. No separate feature request: Allmaps is built around IIIF, so a synthetic level-0 IIIF service served from memory is our route; nothing more is posted unless the maintainers show interest. Bert Spaan confirmed on 2026-11-16 that Allmaps stays with tiled IIIF images |
 | WarpedMapLayer with pitch, then terrain and globe (the view step from projected geo to screen is a 2D affine transform; MapLibre's `modelViewProjectionMatrix` in its place; 8588 for terrain once stable; globe last), with a comment on [issue 622](https://github.com/allmaps/allmaps/issues/622#issuecomment-6165540295) showing the app | Allmaps, [issue 666](https://github.com/allmaps/allmaps/issues/666) | Posted 2026-10-14 |
 | Georeferenced raster input and GeoJSON export, and before/after pair tasks for change detection; ours is TiTiler chips, a frame-name shim and a converter in [Change detection frameworks](/dev/change-detection-frameworks) | CVAT, [issue 11296](https://github.com/cvat-ai/cvat/issues/11296) and [issue 11297](https://github.com/cvat-ai/cvat/issues/11297) | Posted 2026-10-13 |
@@ -62,6 +62,8 @@ Written, ready to paste (each block has a copy button), each fold titled with it
 | A sidebar title apart from the page title (`sidebarTitle`, as Docusaurus, Mintlify, Nextra and Starlight have), ours a loader plugin in `source.ts` | Fumadocs, [discussion 307](https://github.com/fuma-nama/fumadocs/discussions/307#discussioncomment-18902027) | Commented 2026-10-13, no separate issue |
 | MapLibre 6 support and label placement | geogrid-maplibre-gl, [issue 18](https://github.com/falseinput/geogrid-maplibre-gl/issues/18) | Posted |
 | A generic change detection mode: pair table, second COG layer with flicker and swipe, configurable classes | GeoLabel, [deadtrees-frontend issue 158](https://github.com/Deadwood-ai/deadtrees-frontend/issues/158) | Posted 2026-10-16 |
+| The open source flag, the Outdoors category, one entry each for Historical Satellite and River REM, and how the Featured weights are set | Make with MapLibre, to Birk Skyum | Sent by 2026-12-15, waiting for an answer |
+| Coarse tiles with a narrow field of view (10° and less) at high pitch | MapLibre GL JS, [issue 7146](https://github.com/maplibre/maplibre-gl-js/issues/7146) | Posted 2026-02-18. thomfuhrmann traced it on 2026-07-02 to the zoom reduction in `covering_tiles.ts`; no PR. On 2026-12-15 we measured a smaller fix, drafted as [a comment](/dev/advocacy/post-drafts#drafts): take the fall-off from the default 36.87° when the lens is narrower. The public `setSourceTileLodParams` can do the same from the app, with no patch |
 | A browser option for remote DEMs | geospatial-skills, [issue 7](https://github.com/isaaccorley/geospatial-skills/issues/7) | Posted |
 | Georeference fields on the task plus a GeoJSON converter, and synced pan and zoom across images with swipe and flicker | Label Studio, [issue 9985](https://github.com/HumanSignal/label-studio/issues/9985) and [issue 9986](https://github.com/HumanSignal/label-studio/issues/9986) | Posted 2026-10-15 |
 | GeoJSON export applying the GeoTIFF geotransform; tiled rendering of large COGs with a compare image | labelme, a comment on [issue 2209](https://github.com/wkentaro/labelme/issues/2209#issuecomment-6143351751) and [discussion 2763](https://github.com/wkentaro/labelme/discussions/2763) | Posted 2026-10-13 and 2026-10-15 |
@@ -90,16 +92,17 @@ Written, ready to paste (each block has a copy button), each fold titled with it
 
 ## Watch
 
-Upstream work we wait for, with nothing to post: what we adopt when it lands. Read on 2026-12-13.
+Upstream work we wait for, with nothing to post: what we adopt when it lands. Read on 2026-12-15.
 
 <details open>
-<summary>3 to watch: an @allmaps/maplibre release with PR 914, roof shapes on fill-extrusion, MLT meshes for LoD3 landmarks</summary>
+<summary>4 to watch: an @allmaps/maplibre release with PR 914, roof shapes on fill-extrusion, MLT meshes for LoD3 landmarks, grouped range reads in loaders.gl</summary>
 
 | Upstream | State | What we do when it lands |
 |---|---|---|
-| The padded-camera fix: [Allmaps PR 914](https://github.com/allmaps/allmaps/pull/914) (ours, `WarpedMapLayer` takes the canvas centre) | Merged into `develop` on 2026-12-14; npm `latest` is still 1.0.0-beta.44 | Bump `@allmaps/maplibre` to the first release that has it, drop `patches/@allmaps__maplibre@1.0.0-beta.44.patch` and its entry in `pnpm-workspace.yaml`, check the warped maps with the sidebar open |
+| The padded-camera fix: [Allmaps PR 914](https://github.com/allmaps/allmaps/pull/914) (ours, `WarpedMapLayer` takes the canvas centre) | Merged into `develop` on 2026-12-14; npm `latest` is still 1.0.0-beta.44 (2026-09-22). No fixed cadence: the last five betas came out on 2025-11-27, 2025-12-09, 2026-02-09, 2026-05-28 and 2026-09-22, the last two gaps close to four months | Bump `@allmaps/maplibre` to the first release that has it, drop `patches/@allmaps__maplibre@1.0.0-beta.44.patch` and its entry in `pnpm-workspace.yaml`, check the warped maps with the sidebar open |
 | Roof shapes on `fill-extrusion`: [MapLibre GL JS PR 9213](https://github.com/maplibre/maplibre-gl-js/pull/9213) (fill-extrusion roof shape properties), after [style-spec PR 2014](https://github.com/maplibre/maplibre-style-spec/pull/2014) (the roof properties of [issue 2013](https://github.com/maplibre/maplibre-style-spec/issues/2013)) | Style spec merged 2026-12-03; GL JS 9213 open as a draft (updated 2026-12-06) | Map `roof_shape`, `roof_direction`, `roof_height` and `roof_color` (Overture, OSM's `roof:*`) to the new properties on the vector overlays' 3D buildings, and on the inferred roofs of [Landmarks](/features/vector-overlays#landmarks-3d-models-roofs-and-trees) (`tv_roof_shape`); then the stepped LoD2.2 roof parts of 3DBAG and Urbs could become one extrusion per building with its roof |
 | A mesh geometry type for LoD3 landmarks in MLT v2: [maplibre-tile-spec PR 2026](https://github.com/maplibre/maplibre-tile-spec/pull/2026), rendering in [mactrem/maplibre-gl-js#1](https://github.com/mactrem/maplibre-gl-js/pull/1) (a `mesh` layer type), shown in its proof of concept on LGV Hamburg's city model (dl-de/by-2-0; the Rohde & Schwarz Hamburg demo); the umbrella is [maplibre discussion 555](https://github.com/maplibre/maplibre/discussions/555) ("likely early 2027") | Tile spec merged 2026-11-19; the GL JS rendering only on a fork (open, updated 2026-12-11) | Read MLT meshes as landmarks once GL JS ships the layer type; until then the Landmarks group's glTF models (maplibre-landmarks, three.js) stay. See [3D building datasets](/resources/building-datasets) |
+| Nearby byte ranges grouped into one HTTP read: deck.gl's experimental `_Tile2DLayer` over a loaders.gl `Tileset2D` ([deck.gl PR 11658](https://github.com/visgl/deck.gl/pull/11658), [loaders.gl PR 3354](https://github.com/visgl/loaders.gl/pull/3354)) | Merged 2026-12-13 and 2026-04-10. One URL-backed PMTiles or GeoTIFF source schedules the reads of concurrent tiles; `core.rangeRequestScheduler` tunes it (`coalesceMaxGapBytes` limits the bytes fetched for nothing) | Not planned: compare it with what our COG and PMTiles protocols do on a slow host. See [Tile caches](/dev/tile-caches#grouping-range-reads) |
 
 </details>
 
