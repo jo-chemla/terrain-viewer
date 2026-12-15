@@ -32,11 +32,11 @@ const OVERLAY_FIELD = /^overlayBasemapIds[B-H]?$/
  *  extent, zoom range, draw slot and type travel in ?sourceMeta= instead. */
 const TERRAIN_EXTRAS = ["encoding", "redFactor", "greenFactor", "blueFactor", "baseShift", "tileSize", "maxzoom", "minzoom", "nodata", "titilerNodata", "bounds"]
 const BASEMAP_EXTRAS = ["coordinates", "georef"]
-const BASEMAP_META = ["bounds", "minzoom", "maxzoom", "stack", "type"] as const
+const BASEMAP_META = ["bounds", "minzoom", "maxzoom", "stack", "type", "captureDate"] as const
 export type SourceMeta = Partial<Pick<CustomBasemapSource, (typeof BASEMAP_META)[number]>>
 
 /** ?sourceMeta=<url>=<json>,…: what a basemap named by URL needs beyond its
- *  URL (its extent, zoom range, draw slot, a type the URL does not imply). */
+ *  URL (its extent, zoom range, draw slot, capture date, a type the URL does not imply). */
 export function parseSourceMeta(param: string | null): Map<string, SourceMeta> {
   const out = new Map<string, SourceMeta>()
   if (!param) return out

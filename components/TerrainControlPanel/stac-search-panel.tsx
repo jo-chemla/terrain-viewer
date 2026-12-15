@@ -3,6 +3,8 @@ import { useState, useCallback, useEffect, useMemo, useRef } from "react"
 import type { MapRef } from "react-map-gl/maplibre"
 import { STAC_PRESETS, remembered, type StacPreset } from "@/lib/stac-presets"
 import { fetchJson, listCollections, crawlStaticItems, explainFetchError, resolveHref, trimSlash, type StacLink, type StacAsset, type StacItem, type StacCollection } from "@/lib/stac-crawl"
+import { itemBounds } from "@/lib/item-footprint"
+import { captureDateFromStac } from "@/lib/capture-date"
 import { customTimelineCatalogsAtom, type CustomTimelineCatalog } from "@/lib/settings-atoms"
 import { stacCatalogId } from "@/lib/timeline-catalogs"
 import { pushToast } from "@/components/ui/toast"
@@ -767,6 +769,8 @@ export const StacSearchPanel: React.FC<{
           const p = it.properties ?? {}
           const whenMs = [p.datetime, p.start_datetime].map((v) => (typeof v === "string" ? parseUtcMs(v) : NaN)).find(Number.isFinite)
           const when = whenMs === undefined ? "" : isoFromUtcMs(whenMs)
+          // The day for the timeline: none for an item that stands for a year or a season.
+          const captureDay = captureDateFromStac(it) ?? undefined
           // Human title when the item carries one (OpenAerialMap, VEDA), the
           // id (often a uuid or a tile code) otherwise.
           const title = typeof p.title === "string" && p.title.trim() ? (p.title as string) : it.id
@@ -814,10 +818,10 @@ export const StacSearchPanel: React.FC<{
                           onClick={() => { setAdded((s) => new Set(s).add(href)); onSave({
                             name: `${day} Sentinel-2 true colour (CDSE)`, url: href, type: "wmts",
                             description: `STAC ${catalog.name} / ${it.collection} · ${it.id} · Sentinel Hub TRUE_COLOR, ${day}, your configuration`,
-                            bounds: it.bbox && it.bbox.length >= 4 ? [it.bbox[0], it.bbox[1], it.bbox[2], it.bbox[3]] : undefined,
+                            bounds: itemBounds(it),
                             // Sentinel Hub refuses Sentinel-2 coarser than 200 m a pixel ("pixel size exceeds limit"),
                             // and answers with a warning image: z9 is about 200 m at 48 degrees, z10 is under it everywhere.
-                            minzoom: 10, maxzoom: 16, attribution: "Copernicus Sentinel data, Sentinel Hub (CDSE)", role,
+                            minzoom: 10, maxzoom: 16, attribution: "Copernicus Sentinel data, Sentinel Hub (CDSE)", role, captureDate: day,
                           }) }}>
                           {isAdded ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
                           <span className="truncate min-w-0">True colour via your Sentinel Hub</span>
@@ -844,13 +848,13 @@ export const StacSearchPanel: React.FC<{
                       onClick={() => { setAdded((s) => new Set(s).add(href)); onSave({
                         name: `${when ? `${when} ` : ""}${title}`, url: href, type: "tms",
                         description: `STAC ${catalog.name}${it.collection ? ` / ${it.collection}` : ""} · ${it.id}${when ? ` · ${when}` : ""}${gsd ? ` · ${gsd}` : ""} · tiles.planet.com, signed with your Planet API key`,
-                        bounds: it.bbox && it.bbox.length >= 4 ? [it.bbox[0], it.bbox[1], it.bbox[2], it.bbox[3]] : undefined,
+                        bounds: itemBounds(it),
                         // The Tile Service serves a compressed visual preview, to
                         // z17 for SkySat and z15 for the rest; beyond, the tile is
                         // overzoomed rather than asked for.
                         maxzoom: /skysat/i.test(it.collection ?? "") ? 17 : 15,
                         role,
-                        captureDate: when || undefined,
+                        captureDate: captureDay,
                       }) }}>
                       {isAdded ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
                       <span className="truncate min-w-0">Scene tiles</span>
@@ -872,10 +876,10 @@ export const StacSearchPanel: React.FC<{
                       onClick={() => { setAdded((s) => new Set(s).add(a.href)); onSave({
                         name: `${when ? `${when} ` : ""}${title === it.id || a.title === title ? `${title}${a.title && a.title !== title ? ` — ${a.title}` : assets.length > 1 ? ` — ${key}` : ""}` : `${title} — ${a.title || key}`}`, url: a.href, type: "cog",
                         description: `STAC ${catalog.name}${it.collection ? ` / ${it.collection}` : ""} · ${it.id}${when ? ` · ${when}` : ""}${gsd ? ` · ${gsd}` : ""}${producer ? ` · ${producer}` : ""}${epsg ? ` · EPSG:${epsg}` : ""}${mirrorOf ? " · read from the AWS Open Data copy" : ""}`,
-                        bounds: it.bbox && it.bbox.length >= 4 ? [it.bbox[0], it.bbox[1], it.bbox[2], it.bbox[3]] : undefined,
+                        bounds: itemBounds(it),
                         cogViaTitiler: viaTitiler || undefined,
                         role: target === "basemap" ? role : undefined,
-                        captureDate: target === "basemap" && when ? when : undefined,
+                        captureDate: target === "basemap" ? captureDay : undefined,
                       }) }}>
                       {isAdded ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
                       <span className="truncate min-w-0">{a.title || key}</span>

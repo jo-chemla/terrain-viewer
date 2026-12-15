@@ -1,7 +1,7 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { useControl } from "react-map-gl/maplibre"
-import { NavigationControl as MaplibreNavigationControl } from "maplibre-gl"
+import { NavigationControl as MaplibreNavigationControl, type Map as MaplibreMap } from "maplibre-gl"
 import { Plus, Minus, Navigation2 } from "lucide-react"
 import type { ControlPosition } from "react-map-gl/maplibre"
 
@@ -43,6 +43,14 @@ export default function NavigationControlThemed({
       const originalOnAdd = ctrl.onAdd.bind(ctrl)
       ;(ctrl as unknown as { onAdd: (map: unknown) => HTMLElement }).onAdd = (map: unknown) => {
         const container = originalOnAdd(map as Parameters<typeof originalOnAdd>[0])
+        // MapLibre's reset turns the view north and leaves its roll (a saved
+        // pose can hold one, and no gesture undoes it: rollEnabled is off in
+        // TerrainViewer.tsx). Run after the library's own click handler, so
+        // this ease takes over from it.
+        container.querySelector(".maplibregl-ctrl-compass")?.addEventListener("click", () => {
+          const m = map as MaplibreMap
+          if (m.getRoll() !== 0) m.easeTo({ bearing: 0, roll: 0, duration: 1000 })
+        })
         setIcons({
           zoomIn: container.querySelector<HTMLElement>(".maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon") ?? undefined,
           zoomOut: container.querySelector<HTMLElement>(".maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon") ?? undefined,

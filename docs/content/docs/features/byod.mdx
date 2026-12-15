@@ -92,7 +92,14 @@ For a COG, added by its address or as a local file, the dialog reads the date fr
 3. a STAC item beside the file (`scene.json` next to `scene.tif`), its `datetime`, else `start_datetime`;
 4. the TIFF `DateTime` tag (306), which by the TIFF specification is when the file was written: the capture for a camera or drone export, a processing date for a reprojected file, hence last.
 
-The line under the field says where the date was read, or that none was found. A date you type or clear is yours: the file is not read again over it. A COG added from the [catalog search](/features/catalog-search) takes its STAC item's date. Sources added before 2026-12-14 have none until you set one.
+The line under the field says where the date was read, or that none was found. A date you type or clear is yours: the file is not read again over it. When the only date is the one the file was written (`TIFFTAG_DATETIME`, `DateTime`), adding the file fills the field with it, and editing a source you already have offers it on a button instead.
+
+Sources that do not go through the dialog get their date too:
+
+- **From a catalog**: a pick from the timeline, a footprint on the map, the [catalog search](/features/catalog-search) or an Editor Layer Index layer takes the item's date when the catalog gives the day. An item that says only a year, or that spans more than a month (an annual mosaic), gets none.
+- **From the Library, a link, a project file, or added before this existed**: an undated COG is added at once and its header is read in the background, once. Only a date that names an acquisition is taken this way (1 to 3 above); `TIFFTAG_DATETIME` and the `DateTime` tag, which may be when the file was written, are left for you to accept in the dialog. Class rasters (an annual land cover) are not read.
+
+A date can be missing: no day is ever guessed from a year, a file name or a title.
 
 ## Editing the lists
 

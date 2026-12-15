@@ -2,7 +2,7 @@
 // pill sits on (its id, or the raw address of a catalog item, matched by
 // lib/catalog-item-ref.ts), how pills landing on the same place stack, and
 // whether the undated items show. Rendered by historical-timeline-panel.tsx.
-import { itemRefOf, sameCatalogItem } from "./catalog-item-ref.ts"
+import { itemRefOf, sameCatalogItem, tickItemRef } from "./catalog-item-ref.ts"
 
 /** Whether two ids (an overlay's, a tick's ref) name the same item: one id
  *  per item (lib/catalog-item-ref.ts), a raw address matching its item. */
@@ -16,22 +16,24 @@ export interface OverlayPill { /** The id in the view's overlayBasemapIds. */ id
  *  found by `lookup` for overlays whose item is not among `ticks` (kept from
  *  another place, a search hit). An overlay with no tick anywhere (no date
  *  known) gets no pill. `overlays` is in view order. */
-export function overlayPillsByTick<T extends { ref?: string }>(
+export function overlayPillsByTick<T extends { source?: string; ref?: string }>(
   overlays: Iterable<readonly [side: string, ids: readonly string[]]>,
   ticks: readonly T[],
   lookup: (ref: string) => T | undefined,
 ): { byRef: Map<string, OverlayPill[]>; extra: T[] } {
   const byRef = new Map<string, OverlayPill[]>()
   const extra: T[] = []
-  const tickRefs = new Set(ticks.map((t) => t.ref).filter((r): r is string => !!r))
-  const extraRefs = new Set<string>()
+  // The ticks by the item they stand for: a source of the user's, an ELI
+  // layer and a catalog's item each name it their own way.
+  const refOfItem = new Map<string, string>()
+  for (const t of ticks) { const item = tickItemRef(t); if (item && !refOfItem.has(item)) refOfItem.set(item, t.ref!) }
   for (const [side, ids] of overlays) {
     for (const id of ids) {
       const own = itemRefOf(id)
-      let ref = tickRefs.has(own) || extraRefs.has(own) ? own : undefined
+      let ref = refOfItem.get(own)
       if (!ref) {
         const t = lookup(own)
-        if (t?.ref) { extra.push(t); extraRefs.add(t.ref); ref = t.ref }
+        if (t?.ref) { extra.push(t); refOfItem.set(own, t.ref); ref = t.ref }
       }
       if (!ref) continue
       const list = byRef.get(ref) ?? []
@@ -98,7 +100,7 @@ export const undatedItemsShown = (windowFilter: boolean, showUndated: boolean): 
 export const TIMELINE_OVERLAP_STEPS = [0, 0.05, 0.25, 0.5, 0.9] as const
 
 /** Whether an item passes the timeline's overlap minimums: `stats` are its
- *  two shares (lib/coverage-in-view.ts bboxOverlapStats; undefined: the item
+ *  two shares (lib/coverage-in-view.ts itemOverlapStats; undefined: the item
  *  has no extent, a provider's date or a worldwide mosaic, and always
  *  passes; null: it is out of the view). */
 export function passesOverlap(stats: { cover: number; inView: number } | null | undefined, minCover: number, minInView: number): boolean {
@@ -116,9 +118,10 @@ export function passesOverlap(stats: { cover: number; inView: number } | null | 
  *  a jump would swap its imagery: until 2026-12-14 the Eyes on Heritage
  *  Cairo link (two Planet scenes by their COG addresses, no dates) had both
  *  views rewritten to the catalog's newest scene once the catalog loaded and
- *  matched the addresses. `isCatalogItem` tells a catalog item's ref. */
-export function firstLandingTick<T>(viewSourceId: string, isCatalogItem: (ref: string) => boolean, pool: readonly T[]): T | null {
+ *  matched the addresses. `isItem` tells the id of one item (a catalog's, an ELI
+ *  layer, a dated source of the user's). */
+export function firstLandingTick<T>(viewSourceId: string, isItem: (ref: string) => boolean, pool: readonly T[]): T | null {
   const ref = itemRefOf(viewSourceId)
-  if (ref !== viewSourceId || isCatalogItem(ref)) return null
+  if (ref !== viewSourceId || isItem(ref)) return null
   return pool.length ? pool[pool.length - 1] : null
 }

@@ -19,7 +19,13 @@
 // Pure, tested by lib/capture-date.test.ts.
 
 /** The capture date found, and where it was read (shown in the edit dialog). */
-export interface CaptureDateFound { date: string; from: string }
+export interface CaptureDateFound {
+  date: string
+  from: string
+  /** The file's own DateTime, which may be when it was written: offered in
+   *  the dialog, where it can be read and changed, and never set on its own. */
+  weak?: true
+}
 
 const pad = (n: number) => String(n).padStart(2, "0")
 
@@ -62,14 +68,27 @@ const GDAL_DATE_ITEMS = [
   "TIFFTAG_DATETIME",
 ]
 
+/** "2020-01-01" or its midnight: how catalogs and files write "2020". The
+ *  timeline reads such a date as the year alone, so it is no capture day. */
+export const isYearAlone = (value: unknown): boolean =>
+  typeof value === "string" && /^\s*\d{4}[-:/]?01[-:/]?01(?:[T\s_]00:?00(?::?00(?:\.0+)?)?)?\s*(?:Z|[+-]00:?00)?\s*$/.test(value)
+
+/** An interval longer than this is a period (a yearly or seasonal mosaic),
+ *  not a capture: no day stands for it. */
+const MAX_CAPTURE_INTERVAL_MS = 31 * 86_400_000
+
 /** A STAC item's (or STAC-like JSON's) date: properties.datetime, else
- *  start_datetime, else `acquired` (Planet), at the top level too. */
+ *  start_datetime, else `acquired` (Planet), at the top level too. None for
+ *  an item that covers more than a month, nor for a bare 1 January. */
 export function captureDateFromStac(json: unknown, now = Date.now()): string | null {
   if (!json || typeof json !== "object") return null
   const o = json as Record<string, unknown>
   const p = (o.properties && typeof o.properties === "object" ? o.properties : {}) as Record<string, unknown>
   for (const src of [p, o]) {
+    const from = Date.parse(String(src.start_datetime)), to = Date.parse(String(src.end_datetime))
+    if (to - from > MAX_CAPTURE_INTERVAL_MS) return null
     for (const k of ["datetime", "start_datetime", "acquired"]) {
+      if (isYearAlone(src[k])) continue
       const d = normalizeCaptureDate(src[k], now)
       if (d) return d
     }
@@ -82,8 +101,9 @@ export function captureDateFromTiffTags(tags: { gdalMetadata?: string | null; im
   if (tags.gdalMetadata) {
     const items = gdalMetadataItems(tags.gdalMetadata)
     for (const name of GDAL_DATE_ITEMS) {
+      if (isYearAlone(items.get(name))) continue
       const d = normalizeCaptureDate(items.get(name), now)
-      if (d) return { date: d, from: name === "TIFFTAG_DATETIME" ? "the file's TIFFTAG_DATETIME (may be when it was written)" : `GDAL metadata ${name}` }
+      if (d) return name === "TIFFTAG_DATETIME" ? { date: d, from: "the file's TIFFTAG_DATETIME (may be when it was written)", weak: true } : { date: d, from: `GDAL metadata ${name}` }
     }
   }
   const desc = tags.imageDescription?.trim()
@@ -94,9 +114,16 @@ export function captureDateFromTiffTags(tags: { gdalMetadata?: string | null; im
     } catch { /* not JSON */ }
   }
   const d = normalizeCaptureDate(tags.dateTime, now)
-  if (d) return { date: d, from: "the TIFF DateTime tag (may be when the file was written)" }
+  if (d) return { date: d, from: "the TIFF DateTime tag (may be when the file was written)", weak: true }
   return null
 }
+
+/** Whether a source's file is still to be asked for its date, in the
+ *  background (lib/use-cog-capture-dates.ts): the user's own GeoTIFFs with
+ *  none, once. Not a class raster (an annual land cover), nor an address with
+ *  a placeholder in it. */
+export const needsCaptureDateRead = (s: { type: string; url: string; captureDate?: string; captureDateRead?: boolean; transient?: boolean; categorical?: boolean }): boolean =>
+  (s.type === "cog" || s.type === "cog-local") && !s.captureDate && !s.captureDateRead && !s.transient && !s.categorical && !!s.url && !s.url.includes("{")
 
 /** The STAC item a file may have beside it: scene.tif -> scene.json. Null
  *  for an address that is not an http(s) .tif/.tiff. */

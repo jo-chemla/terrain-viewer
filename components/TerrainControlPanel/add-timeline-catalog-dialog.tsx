@@ -7,7 +7,7 @@
 // the tree ticks it on. What it loads and whether the catalog answers a
 // browser at all shows in the tree's count or error, as for every catalog.
 import type React from "react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useAtomValue } from "jotai"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -47,8 +47,11 @@ export const AddTimelineCatalogDialog: React.FC<{
     ...STAC_PRESETS.filter((p) => p.target !== "terrain" && p.kind !== "discovery" && !p.itemViewer),
     ...saved.filter((c) => c.target !== "terrain").map((c) => ({ id: c.id, name: c.name, url: c.url, kind: c.kind, group: "Yours" as const })),
   ], [saved])
-  const [presetId, setPresetId] = useState(presets[0]?.id ?? CUSTOM)
+  // Opens on the URL field, empty and focused, whatever was chosen the time
+  // before: the presets one would add are already catalogs of the tree.
+  const [presetId, setPresetId] = useState(CUSTOM)
   const [customUrl, setCustomUrl] = useState("")
+  const urlRef = useRef<HTMLInputElement>(null)
   const preset = presets.find((p) => p.id === presetId)
   const endpoint = trimSlash((preset?.url ?? customUrl).trim())
   const kind: "api" | "static" = preset ? (preset.kind === "static" ? "static" : "api") : /\.json($|\?)/i.test(endpoint) ? "static" : "api"
@@ -58,6 +61,11 @@ export const AddTimelineCatalogDialog: React.FC<{
   const [error, setError] = useState("")
   const [label, setLabel] = useState("")
   const [touched, setTouched] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    setPresetId(CUSTOM); setCustomUrl(""); setCollectionId(ALL); setTouched(false); setLabel("")
+  }, [open])
 
   // The collections of the chosen endpoint (API: /collections, paged;
   // static: the root's children), listed as soon as the URL is a URL.
@@ -108,7 +116,7 @@ export const AddTimelineCatalogDialog: React.FC<{
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" initialFocus={urlRef}>
         <DialogHeader>
           <DialogTitle>Add a catalog to the timeline</DialogTitle>
           <DialogDescription>A STAC API or a static catalog.json: its items covering the view become ticks under My STAC catalogs, like the open-data catalogs. The browser must be allowed to read it (CORS).</DialogDescription>
@@ -116,7 +124,7 @@ export const AddTimelineCatalogDialog: React.FC<{
         <div className="space-y-3 min-w-0">
           <div className="space-y-1 min-w-0">
             <Label className="text-xs">Catalog</Label>
-            <Select value={presetId} onValueChange={(v) => { if (v) setPresetId(v) }} items={presetItems}>
+            <Select value={presetId} onValueChange={(v) => { if (v) { setPresetId(v); if (v === CUSTOM) setTimeout(() => urlRef.current?.focus(), 50) } }} items={presetItems}>
               <SelectTrigger className="w-full cursor-pointer"><SelectValue /></SelectTrigger>
               <SelectContent className="max-h-80">
                 <SelectItem value={CUSTOM}>A catalog URL…</SelectItem>
@@ -132,7 +140,7 @@ export const AddTimelineCatalogDialog: React.FC<{
               </SelectContent>
             </Select>
             {presetId === CUSTOM && (
-              <Input placeholder="https://…/v1 (API) or https://…/catalog.json (static)" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} className="cursor-text" />
+              <Input ref={urlRef} type="url" aria-label="Catalog URL" placeholder="https://…/v1 (API) or https://…/catalog.json (static)" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} className="cursor-text" />
             )}
             {endpoint && <p className="text-[11px] text-muted-foreground truncate" title={endpoint}>{kind === "api" ? "STAC API" : "Static catalog"} · {endpoint}</p>}
           </div>
@@ -150,7 +158,7 @@ export const AddTimelineCatalogDialog: React.FC<{
           <div className="space-y-1 min-w-0">
             <Label htmlFor="tl-cat-label" className="text-xs">Name</Label>
             <Input id="tl-cat-label" value={label} onChange={(e) => { setLabel(e.target.value); setTouched(true) }} className="cursor-text" />
-            <p className="text-[11px] text-muted-foreground">On the pills as "{short}".</p>
+            {short && <p className="text-[11px] text-muted-foreground">On the pills as "{short}".</p>}
           </div>
           {already && <p className="text-[11px] text-muted-foreground">This catalog is already in My catalogs.</p>}
           <div className="flex justify-end gap-2">

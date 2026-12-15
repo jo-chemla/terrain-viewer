@@ -28,6 +28,16 @@ test("one rectangle per catalog item in the window, in its catalog's colour", ()
   assert.equal(outlinesKey(fc), "a|b")
 })
 
+test("an item's own outline is drawn rather than its box; more tiles, another key", () => {
+  const diamond = { type: "Polygon" as const, coordinates: [[[31.2, 30.05], [31.25, 30], [31.3, 30.05], [31.25, 30.1], [31.2, 30.05]]] }
+  const two = { type: "MultiPolygon" as const, coordinates: [diamond.coordinates, diamond.coordinates] }
+  const ticks = [{ source: "cat-oam", ref: "a", label: "", dateMs: 1 }, { source: "cat-oam", ref: "b", label: "", dateMs: 2 }]
+  const one = timelineItemOutlines(ticks, boundsOf, colorOf, (t) => (t.ref === "a" ? diamond : undefined))
+  assert.equal(one.features[0].geometry, diamond)
+  assert.equal(one.features[1].geometry.type, "Polygon")
+  assert.notEqual(outlinesKey(one), outlinesKey(timelineItemOutlines(ticks, boundsOf, colorOf, (t) => (t.ref === "a" ? two : undefined))))
+})
+
 test("no item, no outline", () => {
   const fc = timelineItemOutlines([], boundsOf, colorOf)
   assert.deepEqual(fc, { type: "FeatureCollection", features: [] })

@@ -14,11 +14,16 @@ const tagText = async (ifd: Ifd, tag: string): Promise<string | null> => {
 /** The capture date of the GeoTIFF at `url` (an http(s) address, or the
  *  blob address of a local file), or null when nothing says one. Never
  *  throws: an unreadable file (no CORS, not a TIFF) is null. */
-export async function readCogCaptureDate(url: string, signal?: AbortSignal): Promise<CaptureDateFound | null> {
+export const readCogCaptureDate = async (url: string, signal?: AbortSignal): Promise<CaptureDateFound | null> => (await readCogHeaderDate(url, signal)).found
+
+/** The same, with whether the file itself could be read: "no date in it" is
+ *  an answer to keep, "not reachable" one to ask again. */
+export async function readCogHeaderDate(url: string, signal?: AbortSignal): Promise<{ found: CaptureDateFound | null; read: boolean; /** The file's projection, when its header names one. */ epsg?: number }> {
   try {
     const { fromUrl } = await import("geotiff")
     const tiff = await fromUrl(url, {}, signal)
     const image = await tiff.getImage()
+    const epsg = (image.getGeoKeys() as { ProjectedCSTypeGeoKey?: number } | null)?.ProjectedCSTypeGeoKey
     const ifd = image.fileDirectory as unknown as Ifd
     const found = captureDateFromTiffTags({
       gdalMetadata: await tagText(ifd, "GDAL_METADATA"),
@@ -27,11 +32,11 @@ export async function readCogCaptureDate(url: string, signal?: AbortSignal): Pro
     })
     // The header's own DateTime is the weakest guess: a STAC item beside
     // the file, when there is one, says better.
-    if (found && !/DateTime tag|TIFFTAG_DATETIME/.test(found.from)) return found
+    if (found && !found.weak) return { found, read: true, epsg }
     const side = await readSidecar(url, signal)
-    return side ?? found
+    return { found: side ?? found, read: true, epsg }
   } catch {
-    return readSidecar(url, signal)
+    return { found: await readSidecar(url, signal), read: false }
   }
 }
 

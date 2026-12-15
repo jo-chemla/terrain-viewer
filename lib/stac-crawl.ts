@@ -8,10 +8,11 @@ import { getDefaultStore } from "jotai"
 import { STAC_PRESETS } from "./stac-presets"
 import { planetAccessTokenAtom } from "./settings-atoms"
 import { createQueryCache } from "./query-cache"
+import { bbox2d, boxesMeet, type Bbox } from "./item-footprint"
 
 export type StacLink = { rel: string; href: string; type?: string; title?: string }
 export type StacAsset = { href: string; type?: string; title?: string; roles?: string[]; "proj:epsg"?: number; "proj:code"?: string; "raster:bands"?: unknown[]; "eo:bands"?: unknown[]; bands?: unknown[] }
-export type StacItem = { type: "Feature"; id: string; collection?: string; bbox?: number[]; properties: Record<string, unknown>; assets: Record<string, StacAsset>; links?: StacLink[] }
+export type StacItem = { type: "Feature"; id: string; collection?: string; bbox?: number[]; /** Its outline (GeoJSON), read through lib/item-footprint.ts only. */ geometry?: unknown; properties: Record<string, unknown>; assets: Record<string, StacAsset>; links?: StacLink[] }
 export type StacCollection = { id: string; title?: string; description?: string; links?: StacLink[]; extent?: { spatial?: { bbox?: number[][] } } }
 export type StacNode = { links?: StacLink[]; extent?: { spatial?: { bbox?: number[][] }; temporal?: { interval?: (string | null)[][] } } }
 
@@ -153,8 +154,8 @@ export async function crawlStaticItems(url: string, bbox: number[] | null, limit
       const { url: u, depth } = batch[i]
       // Skip whole collections that cannot overlap the viewport, or the
       // date window (a collection's temporal extent; an open end is null).
-      const ext = node.extent?.spatial?.bbox?.[0]
-      if (bbox && ext && (ext[2] < bbox[0] || ext[0] > bbox[2] || ext[3] < bbox[1] || ext[1] > bbox[3])) return
+      const ext = bbox2d(node.extent?.spatial?.bbox?.[0])
+      if (bbox && ext && !boxesMeet(ext, bbox as Bbox)) return
       const temporal = node.extent?.temporal?.interval?.[0]
       if (window && temporal) {
         const s = temporal[0] ? Date.parse(temporal[0]) : -Infinity, e = temporal[1] ? Date.parse(temporal[1]) : Infinity
@@ -192,7 +193,8 @@ export async function crawlStaticItems(url: string, bbox: number[] | null, limit
       const { copy, parent } = batch[i]
       if (copy) { if (known) confirmed.set(parent, (confirmed.get(parent) ?? 0) + 1); else distinct.add(parent) }
       if (known) return
-      if (bbox && it.bbox && (it.bbox[2] < bbox[0] || it.bbox[0] > bbox[2] || it.bbox[3] < bbox[1] || it.bbox[1] > bbox[3])) return
+      const box = bbox2d(it.bbox)
+      if (bbox && box && !boxesMeet(box, bbox as Bbox)) return
       if (window && !withinDatetime(it, window.from, window.to)) return
       items.push(it)
     })

@@ -223,6 +223,9 @@ export interface RasterSourceEntry extends SourceEntryBase {
    *  or set by hand in its dialog. A dated source of the user's gets its
    *  own tick on the historical timeline. */
   captureDate?: string
+  /** The file was asked for its capture date (or the user set or cleared the
+   *  field): not read again in the background (lib/use-cog-capture-dates.ts). */
+  captureDateRead?: boolean
   /** Set by the user: never removed by an automatic step. */
   locked?: boolean
   /** The catalog picker that produced the entry. */

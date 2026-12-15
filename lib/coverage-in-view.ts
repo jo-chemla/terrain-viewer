@@ -3,8 +3,9 @@
 // list, the Sources Coverage section shows it live, grouped like the overlay
 // tree, and the click modal sorts by the same score.
 import { atom } from "jotai"
-import { area, bboxClip, booleanPointInPolygon, bboxPolygon } from "@turf/turf"
+import { area, bboxClip, booleanPointInPolygon, bboxPolygon, featureCollection, polygon, union } from "@turf/turf"
 import type { Feature, Geometry, MultiPolygon, Polygon } from "geojson"
+import { bboxOutline, type Outline } from "./item-footprint"
 import { NATIONAL_LIDAR_LEAVES, OVERLAY_COLORS } from "./coverage-overlays"
 
 export type ViewBbox = [number, number, number, number]
@@ -35,9 +36,27 @@ export function overlapStats(geometry: Geometry | null | undefined, view: ViewBb
   }
 }
 
-/** The same for a rectangular extent (a catalog item's bounds). */
-export const bboxOverlapStats = ([w, s, e, n]: ViewBbox, view: ViewBbox, centre: [number, number]): OverlapStats | null =>
-  overlapStats({ type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }, view, centre)
+// A capture's tiles overlap (neighbouring strips of one pass): added up they
+// would cover more than they do, so they are merged once per outline.
+const merged = new WeakMap<Outline, Polygon | MultiPolygon>()
+function mergedOutline(o: Outline): Polygon | MultiPolygon {
+  if (o.type === "Polygon" || o.coordinates.length > 200) return o
+  let m = merged.get(o)
+  if (!m) {
+    try { m = union(featureCollection(o.coordinates.map((c) => polygon(c))))?.geometry ?? o } catch { m = o }
+    merged.set(o, m)
+  }
+  return m
+}
+const NOT_IN_VIEW: OverlapStats = { cover: 0, inView: 0, iou: 0, atCentre: false }
+/** The same for a catalog item: by its own outline when it has one, else by
+ *  its bounds. The bounds alone answer for an item out of the view, and tell
+ *  which side of the antimeridian it is written on. */
+export function itemOverlapStats(bounds: ViewBbox, footprint: Outline | null | undefined, view: ViewBbox, centre: [number, number]): OverlapStats | null {
+  const k = [0, -360, 360].find((k) => bounds[0] <= view[2] + k && bounds[2] >= view[0] + k && bounds[1] <= view[3] && bounds[3] >= view[1])
+  if (k === undefined) return NOT_IN_VIEW
+  return overlapStats(footprint ? mergedOutline(footprint) : bboxOutline(bounds), [view[0] + k, view[1], view[2] + k, view[3]], [centre[0] + k, centre[1]])
+}
 
 /** A share as the lists print it: "100%", "<1%", "37%". */
 export const overlapPct = (v: number): string => (v >= 0.995 ? "100%" : v <= 0 ? "0%" : v < 0.01 ? "<1%" : `${Math.round(v * 100)}%`)
