@@ -118,6 +118,11 @@ URL Inspection of 256 addresses (both hosts' sitemaps, the variants above and ev
 
 The Search Console report's own counts (404: 18, redirect error: 8, page with redirect: 7, alternate: 6, 5xx: 1, noindex: 1, discovered: 14) cover addresses this list cannot guess, mostly app links with query strings and old crawls; its export gives them, and the table above says how to file each.
 
+Two of those lists, exported on 2026-12-15 (terrain-viewer property, data to 2026-12-11):
+
+- **Alternate page with proper canonical tag, 6 addresses**: all app links with a query string (`/?lat=…`, `/?terrainSourceA=…`), crawled between 2026-10-22 and 2026-12-11. Expected, nothing to do.
+- **Discovered, currently not indexed, 14 addresses**, none ever crawled: `dev/` `g-liht`, `ge-historical`, `google-timelapse`, `lighting-effects`, `quantized-mesh-protocol`, `tile-caches`, `vrt-protocol`, `wmts`; `features/` `advanced/streaming-settings`, `amazon-geoglyphs`, `craters`, `large-geoglyphs`, `rems-after-dan-coe`, `saved-views`. Each answers 200 and names itself as canonical, and is in `sitemap.xml`, except `dev/google-timelapse`, whose canonical is the historical host. The count went from 9 to 14 on 2026-12-08. No fault on our side: Google has not come yet. The gallery pages have few links pointing at them (`craters` had none), which is the one thing the repo can improve.
+
 What was wrong and is fixed:
 
 - **Two sitemap addresses with their canonical on the other host.** `docs/features/google-earth-timelapse/` and `docs/dev/google-timelapse/` were in terrain-viewer's `sitemap.xml` while both copies name historical-satellite.iconem.com as canonical: Search Console files that as "Alternate page with proper canonical tag". They now go in `sitemap-historical.xml` (both lists from `historical-host-pages.json`).
