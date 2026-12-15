@@ -1462,12 +1462,13 @@
             "explode": false
           },
           {
-            "name": "footprints",
+            "name": "coverageVisible",
             "in": "query",
             "required": false,
-            "description": "State. Footprints on the map (coverage overlays and catalog items) for this visit, over the visitor's remembered switch: false opens a catalog link on the imagery alone.",
+            "description": "State. Sources Coverage's master switch (its title row): false hides every coverage footprint, catalog item footprint and timeline item outline at once, the selection kept.",
             "schema": {
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             }
           },
           {

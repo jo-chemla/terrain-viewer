@@ -80,9 +80,12 @@ export function createQueryCache<T>({ ttlMs = 10 * 60_000, max = 300, now = () =
         e = entry
       }
       const entry = e
-      if (entry.at !== undefined || !signal) return entry.promise
-      // A running query: this caller can leave on its own signal.
+      if (entry.at !== undefined) return entry.promise
+      // A running query. A caller with no signal never leaves, so it counts
+      // as waiting for good: another's abort must not stop the query under it.
       entry.waiting++
+      if (!signal) return entry.promise
+      // This caller can leave on its own signal.
       return new Promise<T>((resolve, reject) => {
         let done = false
         const leave = () => {

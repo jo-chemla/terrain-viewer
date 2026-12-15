@@ -146,3 +146,14 @@ Unverified in a real browser: all of the above (no rAF in the agent preview).
 - Overlap steps are one list in both filters: any, 5, 25, 50, 90 %.
 - The image lightbox (ThumbPreview's PreviewWindow) is z-[80], above the
   tick card (z-[60]).
+
+## The link's coverage switch (2026-12-15)
+
+`coverageVisible` (URL, default true) is Sources Coverage's master switch:
+`coverageVisibleAtom` is in memory only, seeded from the address bar and
+mirrored both ways by TerrainViewer (the colorizeMapBorders pattern). It
+replaced the one-day `footprints` parameter; "Footprints on the map" is a
+plain atomWithStorage again. Only a user tick (`tickCoverageOverlaysAtom`,
+`setTimelineCatalogs`) turns the master on, never the URL mirror, so a link
+with overlays and `coverageVisible=false` opens hidden. The "Esri meshes not
+in 3DTiled" switch and its `in3dtiled` tag are gone.

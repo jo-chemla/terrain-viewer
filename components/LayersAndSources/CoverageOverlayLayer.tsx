@@ -7,7 +7,7 @@ import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection, Geometry, GeoJsonProperties, Position } from "geojson"
 import { useAtomValue, useSetAtom } from "jotai"
 import { coverageOverlaysAtom, coverageLoadingAtom, coverageCountsAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
-import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, coverageHideEsriIn3dtiledAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
+import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import { anyClickToolActive } from "@/lib/map-click-tools"
 import { coverageUseRequestAtom, coverageUseKind } from "@/lib/use-coverage-use-request"
@@ -134,7 +134,6 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   useEffect(() => { drawnRef.current = drawn }, [drawn])
   // The user's outline width as a factor on every footprint's own width.
   const lineWidth = useAtomValue(coverageLineWidthAtom)
-  const hideEsriIn3dtiled = useAtomValue(coverageHideEsriIn3dtiledAtom)
   const widthScale = (Number.isFinite(lineWidth) && lineWidth > 0 ? lineWidth : COVERAGE_LINE_WIDTH_DEFAULT) / COVERAGE_LINE_WIDTH_DEFAULT
   // The master switch hides every overlay, the selection kept.
   const ids = useMemo(() => (coverageVisible ? allIds : []), [allIds, coverageVisible])
@@ -240,29 +239,22 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geoIds, terrains, basemaps])
 
-  // A leaf's features as drawn: the Esri meshes 3DTiled already holds left
-  // out when asked (the map, the hover and the in-view list alike).
-  const shownCollections = useMemo<Record<string, FeatureCollection>>(() => {
-    const esri = collections.esri3d
-    if (!hideEsriIn3dtiled || !esri) return collections
-    return { ...collections, esri3d: { ...esri, features: esri.features.filter((f) => !f.properties?.in3dtiled) } }
-  }, [collections, hideEsriIn3dtiled])
   // The counts the Sources Coverage headers sum (only leaves that are on),
   // from the primary view only (every view holds the same collections).
   const setCoverageCounts = useSetAtom(coverageCountsAtom)
   useEffect(() => {
     if (!publishInView) return
     const next: Record<string, number> = {}
-    for (const id of geoIds) if (shownCollections[id]) next[id] = shownCollections[id].features.length
+    for (const id of geoIds) if (collections[id]) next[id] = collections[id].features.length
     setCoverageCounts((prev) => {
       const keys = Object.keys(next)
       return keys.length === Object.keys(prev).length && keys.every((k) => prev[k] === next[k]) ? prev : next
     })
-  }, [publishInView, geoIds, shownCollections, setCoverageCounts])
+  }, [publishInView, geoIds, collections, setCoverageCounts])
   const data = useMemo<FeatureCollection>(() => ({
     type: "FeatureCollection",
-    features: geoIds.flatMap((id) => shownCollections[id]?.features ?? []),
-  }), [geoIds, shownCollections])
+    features: geoIds.flatMap((id) => collections[id]?.features ?? []),
+  }), [geoIds, collections])
 
   // A part turns into a dot at the zooms where geojson-vt drops its ring or
   // simplifies it under 4 points (lib/coverage-dots.ts), from the source's
@@ -319,7 +311,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
           // An undated map (Map Warper) has no tick for the timeline to pick:
           // it goes on the view as the text search's undated hits do.
           ? { gsdM: Number.isFinite(Number(p.gsd)) && Number(p.gsd) > 0 ? Number(p.gsd) : Infinity, label: p.label, detail: p.detail ?? "", url: p.url || undefined,
-              ...(p.undated ? (picksKeepRef.current ? { overlay: `catalog-overlay:${p.ref}`, useAs: "overlay" as const } : { overlay: `catalog-basemap:${p.ref}`, useAs: "basemap" as const }) : { overlay: `catalog:${p.ref}`, useAs: "basemap" as const }),
+              // No image published: listed with its link, nothing to use.
+              ...(p.noImage ? {} : p.undated ? (picksKeepRef.current ? { overlay: `catalog-overlay:${p.ref}`, useAs: "overlay" as const } : { overlay: `catalog-basemap:${p.ref}`, useAs: "basemap" as const }) : { overlay: `catalog:${p.ref}`, useAs: "basemap" as const }),
               bounds: [Number(p.b0), Number(p.b1), Number(p.b2), Number(p.b3)], thumb: p.thumb || undefined, preview: p.preview || undefined,
               group: { key: `catalog:${p.source}`, label: String(p.catalogLabel || p.source || "Catalog") }, ...(p.undated ? {} : hitDate(p, String(p.label ?? ""))) }
           : { gsdM: coverageGsdMeters(p, e.lngLat.lat) ?? Infinity, label: `${coverageSourcePrefix(p.overlay, String(p.label ?? ""))}${p.label}`, detail: gsd ? `${gsd} · ${p.detail}` : p.detail,
@@ -420,7 +413,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
       const items: CoverageInViewItem[] = []
       const seen = new Set<string>()
       for (const id of geoIds) {
-        for (const f of shownCollections[id]?.features ?? []) {
+        for (const f of collections[id]?.features ?? []) {
           const p: NonNullable<GeoJsonProperties> = f.properties ?? {}
           const stats = overlapStats(f.geometry, bbox, centre)
           if (!stats || stats.cover <= 0) continue
@@ -449,7 +442,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     m.on("sourcedata", onData)
     return () => { m.off("moveend", schedule); m.off("sourcedata", onData); if (timer) clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, publishInView, ids.length, geoIds, shownCollections, showMapterhorn, mhMeta])
+  }, [map, publishInView, ids.length, geoIds, collections, showMapterhorn, mhMeta])
   useEffect(() => () => { if (publishInView) setInView(null) }, [publishInView, setInView])
 
   if (ids.length === 0 && !catalogOn) return null

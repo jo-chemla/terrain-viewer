@@ -267,12 +267,23 @@ export type PartialTicks = (ticks: CatalogTick[], progress?: CatalogProgress) =>
 /** What a catalog knows about an item beyond its date, for the tick card. */
 export interface TickMeta { gsd?: number; date?: string; licence?: string; url?: string; thumb?: string; /** A larger picture than `thumb` for the preview window (Map Warper's is 100 px). */ preview?: string; provider?: string; /** The item's extent when it is not a registered basemap's (ELI). */ bounds?: [number, number, number, number]
   /** The date is a guess (a year in the title, "[1739?]", a decade): printed "c. …". */ approximate?: boolean
-  /** Where the date was read ("metadata: Pub Date", "title"). */ dateSource?: string }
+  /** Where the date was read ("metadata: Pub Date", "title"). */ dateSource?: string
+  /** Cloud cover, percent (STAC's eo:cloud_cover). */ cloud?: number
+  /** The record the item was made from, elsewhere (a STAC item's `via` link). */ via?: { url: string; title?: string }
+  /** The catalog lists the acquisition without publishing its image (a STAC
+   *  item with no assets): a hollow tick and a footprint, never a basemap. */ noImage?: true }
+
+/** Whether a tick can go on a view: not when its catalog publishes no image
+ *  for it. The steps, the scrubbing, the automatic picks and the links only
+ *  ever take such a tick; the others are shown and zoomed to. */
+export const isPickableTick = (t: { meta?: { noImage?: true } }): boolean => !t.meta?.noImage
+/** How many of a catalog's ticks have no image, for the trees' rows. */
+export const countNoImage = (ticks: readonly { meta?: { noImage?: true } }[]): number => ticks.reduce((n, t) => n + (isPickableTick(t) ? 0 : 1), 0)
 
 /** The timeline panel's loading state, for the trees in both places. */
 /** The catalogs' load state for the trees: loading, tick counts, errors, and
  *  how far a loading catalog is (`progress`, set while it reads records). */
-export const catalogStatusAtom = atom<{ loading: Record<string, boolean>; counts: Record<string, number>; errors: Record<string, string>; progress?: Record<string, CatalogProgress> }>({ loading: {}, counts: {}, errors: {}, progress: {} })
+export const catalogStatusAtom = atom<{ loading: Record<string, boolean>; counts: Record<string, number>; errors: Record<string, string>; progress?: Record<string, CatalogProgress>; /** Of `counts`, the items whose image is not published. */ noImage?: Record<string, number> }>({ loading: {}, counts: {}, errors: {}, progress: {} })
 
 /** Entries of the historical tree that draw footprints only: their maps
  *  carry no capture date, so no ticks. Toggled in coverageOverlays. */
@@ -408,6 +419,16 @@ function register(catalog: string, itemKey: string, dateMs: number, label: strin
   return tick
 }
 
+/** A dated item whose image is not published: a tick like the others, with
+ *  its extent and facts, and no basemap behind its ref, so nothing can put
+ *  it on a view (catalogBasemap(ref) is undefined). */
+function noImageTick(catalog: string, itemKey: string, dateMs: number, label: string, meta: TickMeta): CatalogTick {
+  const ref = `${CATALOG_BASEMAP_PREFIX}${catalog}--${itemKey.replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 90)}`
+  const tick: CatalogTick = { source: catalog, key: dateMs, dateMs, label, ref, meta: { date: formatUtcDate(dateMs), ...meta, noImage: true } }
+  ticksByRef.set(ref, tick)
+  return tick
+}
+
 const cogSource = (name: string, href: string, bbox: Bbox | undefined, description: string, infoUrl?: string): Omit<CustomBasemapSource, "id"> =>
   // Catalog COGs are mostly in UTM: titiler reprojects them.
   ({ name, url: href, type: "cog", cogViaTitiler: true, role: "basemap", bounds: bbox, description, infoUrl, maxzoom: 21 } as Omit<CustomBasemapSource, "id">)
@@ -450,14 +471,18 @@ export const isStacBackedCatalog = (catalog: string): boolean => !!stacSpecOf(ca
 async function stacTicks(catalog: string, spec: StacSpec, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks): Promise<CatalogTick[]> {
   // The adapter's search (lib/stac-dated.ts): GET, POST where refused, next
   // pages up to 200 items; a static tree crawled. The ticks of the items so
-  // far go to the timeline after each page.
+  // far go to the timeline after each page. A static tree's cap is higher:
+  // one site's archive can hold near 500 acquisitions (Palmyra in the UNESCO
+  // baseline catalog), and its small item files are read once a session.
   const features = await searchStacItems({ endpoint: spec.endpoint, kind: spec.kind, collections: spec.collection ? [spec.collection] : undefined }, bbox, {
-    range, signal, maxItems: spec.kind === "api" ? 200 : 400, pageSize: 200,
+    range, signal, maxItems: spec.kind === "api" ? 200 : 600, pageSize: 200,
     onPage: onPartial ? (items, progress) => { if (!signal?.aborted) onPartial(stacItemsToTicks(catalog, spec, bbox, items), progress) } : undefined,
   })
   return stacItemsToTicks(catalog, spec, bbox, features)
 }
-function stacItemsToTicks(catalog: string, spec: StacSpec, bbox: Bbox, features: StacItem[]): CatalogTick[] {
+const unionBbox = (boxes: Bbox[]): Bbox | undefined => (boxes.length ? boxes.reduce<Bbox>((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], [...boxes[0]]) : undefined)
+const hasAssets = (it: StacItem): boolean => Object.values(it.assets ?? {}).some((a) => !!a?.href)
+export function stacItemsToTicks(catalog: string, spec: StacSpec, bbox: Bbox, features: StacItem[]): CatalogTick[] {
   const def = TIMELINE_CATALOG_BY_ID[catalog]
   const base = trimSlash(spec.endpoint)
   const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2
@@ -474,20 +499,30 @@ function stacItemsToTicks(catalog: string, spec: StacSpec, bbox: Bbox, features:
   for (const [group, items] of groups) {
     const f = items.find((x) => Array.isArray(x.bbox) && containsPt(x.bbox as Bbox, cx, cy)) ?? items[0]
     const p = (f.properties ?? {}) as StacProps
-    const href = stacAssetHref(f.assets, spec.assetKeys)
-    if (!href) continue
     const dt = String(p.datetime ?? p.start_datetime ?? p.end_datetime)
     const dateMs = parseUtcMs(dt)
     if (!Number.isFinite(dateMs)) continue
     const title = p.title ?? p.event ?? f.id
     const date = isoFromUtcMs(dateMs)
+    const href = stacAssetHref(f.assets, spec.assetKeys)
+    // No asset at all: the catalog says where and when an image exists
+    // without publishing it. Files this app cannot draw are left out.
+    const noImage = !items.some(hasAssets)
+    if (!href && !noImage) continue
     const label = `${def.short} · ${title} · ${date}${items.length > 1 ? ` · ${items.length} tiles` : ""}`
     const info = spec.kind === "api" && f.collection ? `${base}/collections/${f.collection}/items/${encodeURIComponent(f.id)}` : f.links?.find((l) => l.rel === "self")?.href ?? spec.endpoint
     const thumb = f.assets?.thumbnail?.href ?? f.assets?.preview?.href
     const licence = spec.licence ?? (typeof p.license === "string" ? p.license : undefined)
     const description = `${def.label}, ${date}${p.gsd ? `, ${Number(p.gsd).toFixed(2)} m` : ""}`
     const name = `${def.label} · ${title} · ${date}`
-    const meta = { gsd: Number.isFinite(Number(p.gsd)) ? Number(p.gsd) : undefined, thumb, provider: def.label, licence }
+    const cloud = typeof p["eo:cloud_cover"] === "number" ? p["eo:cloud_cover"] : undefined
+    const via = f.links?.find((l) => l.rel === "via")
+    const meta: TickMeta = { gsd: Number.isFinite(Number(p.gsd)) ? Number(p.gsd) : undefined, thumb, provider: def.label, licence, ...(cloud !== undefined ? { cloud } : {}), ...(via ? { via: { url: via.href, title: via.title } } : {}) }
+    if (!href) {
+      const bounds = unionBbox(items.flatMap((it) => (Array.isArray(it.bbox) && it.bbox.length === 4 ? [it.bbox as Bbox] : [])))
+      ticks.push(noImageTick(catalog, f.id, dateMs, label, { ...meta, url: info, bounds }))
+      continue
+    }
     // Several COGs of one pass: drawn together, under one id whatever the view.
     const captureId = `${catalog}|${group}`
     if (items.length > 1 || hasCapture(captureId)) {

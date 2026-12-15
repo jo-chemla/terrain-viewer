@@ -65,3 +65,17 @@ test("the oldest entries go past the size cap", async () => {
   assert.equal(cache.peek("b"), undefined)
   assert.equal(cache.size, 2)
 })
+
+test("a caller with no signal keeps the query alive when another one leaves", async () => {
+  const c = createQueryCache<number>()
+  const moved = new AbortController()
+  const run = (sig: AbortSignal) => new Promise<number>((res, rej) => {
+    const t = setTimeout(() => res(7), 5)
+    sig.addEventListener("abort", () => { clearTimeout(t); rej(new Error("stopped")) })
+  })
+  const first = c.get("k", run, moved.signal)
+  const second = c.get("k", run)
+  moved.abort()
+  await assert.rejects(first)
+  assert.equal(await second, 7)
+})

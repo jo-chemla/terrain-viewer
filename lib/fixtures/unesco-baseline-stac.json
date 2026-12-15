@@ -1,0 +1,1886 @@
+{
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json": {
+  "type": "Catalog",
+  "stac_version": "1.0.0",
+  "id": "unesco-baseline-planet",
+  "title": "Planet imagery over UNESCO World Heritage sites",
+  "links": [
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json"
+   },
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/catalog.json"
+   },
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/catalog.json"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json": {
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "id": "all-images",
+  "title": "All Planet images over UNESCO World Heritage sites",
+  "extent": {
+   "spatial": {
+    "bbox": [
+     [
+      33.241306,
+      16.201301,
+      38.442555,
+      34.732228
+     ]
+    ]
+   },
+   "temporal": {
+    "interval": [
+     [
+      "2015-06-04T07:53:18Z",
+      "2026-11-25T07:50:54.898899Z"
+     ]
+    ]
+   }
+  },
+  "links": [
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20191218_110041_ssc7d1_0010.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20191218_110041_ssc7_u0001.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20151202_083415_ss01_u0001.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20151128_082250_ss01d2_0011.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20151128_082244_ss01_u0001.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20150604_075322_ss02d2_0012.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20150604_075318_ss02_u0001.json"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20191218_110041_ssc7d1_0010.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20191218_110041_ssc7d1_0010",
+  "collection": "all-images",
+  "bbox": [
+   33.742211,
+   16.926559,
+   33.765309,
+   16.935827
+  ],
+  "properties": {
+   "datetime": "2019-12-18T11:00:41.187Z",
+   "platform": "SSC7",
+   "constellation": "skysat",
+   "gsd": 0.76,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 11.4,
+   "view:sun_elevation": 45.3,
+   "imagery_id": "20191218_110041_ssc7d1_0010",
+   "unesco:sites": [
+    "1336"
+   ],
+   "unesco:components": [
+    "1336-002"
+   ],
+   "unesco:site_names": [
+    "Archaeological Sites of the Island of Meroe"
+   ],
+   "unesco:component_names": [
+    "Meroe 2"
+   ],
+   "unesco:area_km2": 2.502,
+   "planet:item_type": "SkySatScene",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 89,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20191218_110041_ssc7d1_0010.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatScene/items/20191218_110041_ssc7d1_0010",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20191218_110041_ssc7_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20191218_110041_ssc7_u0001",
+  "collection": "all-images",
+  "bbox": [
+   33.741555,
+   16.820168,
+   33.80702,
+   17.005206
+  ],
+  "properties": {
+   "datetime": "2019-12-18T11:00:41.187Z",
+   "platform": "SSC7",
+   "constellation": "skysat",
+   "gsd": 0.76,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 11.4,
+   "view:sun_elevation": 45.3,
+   "imagery_id": "20191218_110041_ssc7_u0001",
+   "unesco:sites": [
+    "1336"
+   ],
+   "unesco:components": [
+    "1336-002"
+   ],
+   "unesco:site_names": [
+    "Archaeological Sites of the Island of Meroe"
+   ],
+   "unesco:component_names": [
+    "Meroe 2"
+   ],
+   "unesco:area_km2": 119.811,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 95,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20191218_110041_ssc7_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20191218_110041_ssc7_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20151202_083415_ss01_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20151202_083415_ss01_u0001",
+  "collection": "all-images",
+  "bbox": [
+   38.209725,
+   34.467967,
+   38.305864,
+   34.661188
+  ],
+  "properties": {
+   "datetime": "2015-12-02T08:34:15Z",
+   "platform": "SS01",
+   "constellation": "skysat",
+   "gsd": 0.93,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 17.9,
+   "view:sun_elevation": 0,
+   "imagery_id": "20151202_083415_ss01_u0001",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 151.114,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 99,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20151202_083415_ss01_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20151202_083415_ss01_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20151128_082250_ss01d2_0011.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20151128_082250_ss01d2_0011",
+  "collection": "all-images",
+  "bbox": [
+   38.233824,
+   34.539706,
+   38.283486,
+   34.564016
+  ],
+  "properties": {
+   "datetime": "2015-11-28T08:22:50.764162Z",
+   "platform": "SS01",
+   "constellation": "skysat",
+   "gsd": 1.39,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 38.8,
+   "view:sun_elevation": 32.8,
+   "imagery_id": "20151128_082250_ss01d2_0011",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 7.361,
+   "planet:item_type": "SkySatScene",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 90,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20151128_082250_ss01d2_0011.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatScene/items/20151128_082250_ss01d2_0011",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20151128_082244_ss01_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20151128_082244_ss01_u0001",
+  "collection": "all-images",
+  "bbox": [
+   38.186309,
+   34.445479,
+   38.332297,
+   34.687073
+  ],
+  "properties": {
+   "datetime": "2015-11-28T08:22:44Z",
+   "platform": "SS01",
+   "constellation": "skysat",
+   "gsd": 1.38,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 40.2,
+   "view:sun_elevation": 0,
+   "imagery_id": "20151128_082244_ss01_u0001",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 259.89,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 94,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20151128_082244_ss01_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20151128_082244_ss01_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20150604_075322_ss02d2_0012.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20150604_075322_ss02d2_0012",
+  "collection": "all-images",
+  "bbox": [
+   38.234582,
+   34.547266,
+   38.273432,
+   34.560411
+  ],
+  "properties": {
+   "datetime": "2015-06-04T07:53:22.744577Z",
+   "platform": "SS02",
+   "constellation": "skysat",
+   "gsd": 1.09,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 23.2,
+   "view:sun_elevation": 66.5,
+   "imagery_id": "20150604_075322_ss02d2_0012",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 4.859,
+   "planet:item_type": "SkySatScene",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 100,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20150604_075322_ss02d2_0012.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatScene/items/20150604_075322_ss02d2_0012",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20150604_075318_ss02_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20150604_075318_ss02_u0001",
+  "collection": "all-images",
+  "bbox": [
+   38.199617,
+   34.454005,
+   38.310552,
+   34.677024
+  ],
+  "properties": {
+   "datetime": "2015-06-04T07:53:18Z",
+   "platform": "SS02",
+   "constellation": "skysat",
+   "gsd": 1.08,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 23.3,
+   "view:sun_elevation": 0,
+   "imagery_id": "20150604_075318_ss02_u0001",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 204.603,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 94,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/items/20150604_075318_ss02_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/all-images/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20150604_075318_ss02_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/catalog.json": {
+  "type": "Catalog",
+  "stac_version": "1.0.0",
+  "id": "by-site",
+  "title": "Images by UNESCO site",
+  "links": [
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/collection.json"
+   },
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/collection.json": {
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "id": "1336",
+  "title": "Archaeological Sites of the Island of Meroe",
+  "extent": {
+   "spatial": {
+    "bbox": [
+     [
+      33.241306,
+      16.201301,
+      33.837287,
+      17.02867
+     ]
+    ]
+   },
+   "temporal": {
+    "interval": [
+     [
+      "2019-12-18T11:00:41.187Z",
+      "2026-07-19T12:39:09.77Z"
+     ]
+    ]
+   }
+  },
+  "links": [
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/items/20191218_110041_ssc7_u0001.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/items/20191218_110041_ssc7d1_0010.json"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/items/20191218_110041_ssc7_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20191218_110041_ssc7_u0001",
+  "collection": "1336",
+  "bbox": [
+   33.741555,
+   16.820168,
+   33.80702,
+   17.005206
+  ],
+  "properties": {
+   "datetime": "2019-12-18T11:00:41.187Z",
+   "platform": "SSC7",
+   "constellation": "skysat",
+   "gsd": 0.76,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 11.4,
+   "view:sun_elevation": 45.3,
+   "imagery_id": "20191218_110041_ssc7_u0001",
+   "unesco:sites": [
+    "1336"
+   ],
+   "unesco:components": [
+    "1336-002"
+   ],
+   "unesco:site_names": [
+    "Archaeological Sites of the Island of Meroe"
+   ],
+   "unesco:component_names": [
+    "Meroe 2"
+   ],
+   "unesco:area_km2": 119.811,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 95,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/items/20191218_110041_ssc7_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20191218_110041_ssc7_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/items/20191218_110041_ssc7d1_0010.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20191218_110041_ssc7d1_0010",
+  "collection": "1336",
+  "bbox": [
+   33.742211,
+   16.926559,
+   33.765309,
+   16.935827
+  ],
+  "properties": {
+   "datetime": "2019-12-18T11:00:41.187Z",
+   "platform": "SSC7",
+   "constellation": "skysat",
+   "gsd": 0.76,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 11.4,
+   "view:sun_elevation": 45.3,
+   "imagery_id": "20191218_110041_ssc7d1_0010",
+   "unesco:sites": [
+    "1336"
+   ],
+   "unesco:components": [
+    "1336-002"
+   ],
+   "unesco:site_names": [
+    "Archaeological Sites of the Island of Meroe"
+   ],
+   "unesco:component_names": [
+    "Meroe 2"
+   ],
+   "unesco:area_km2": 2.502,
+   "planet:item_type": "SkySatScene",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 89,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/items/20191218_110041_ssc7d1_0010.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/1336/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatScene/items/20191218_110041_ssc7d1_0010",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json": {
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "id": "23",
+  "title": "Site of Palmyra",
+  "extent": {
+   "spatial": {
+    "bbox": [
+     [
+      38.088256,
+      34.406482,
+      38.442555,
+      34.732228
+     ]
+    ]
+   },
+   "temporal": {
+    "interval": [
+     [
+      "2015-06-04T07:53:18Z",
+      "2026-11-25T07:50:54.898899Z"
+     ]
+    ]
+   }
+  },
+  "links": [
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20150604_075318_ss02_u0001.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20150604_075322_ss02d2_0012.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20151128_082244_ss01_u0001.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20151128_082250_ss01d2_0011.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20151202_083415_ss01_u0001.json"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20150604_075318_ss02_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20150604_075318_ss02_u0001",
+  "collection": "23",
+  "bbox": [
+   38.199617,
+   34.454005,
+   38.310552,
+   34.677024
+  ],
+  "properties": {
+   "datetime": "2015-06-04T07:53:18Z",
+   "platform": "SS02",
+   "constellation": "skysat",
+   "gsd": 1.08,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 23.3,
+   "view:sun_elevation": 0,
+   "imagery_id": "20150604_075318_ss02_u0001",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 204.603,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 94,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20150604_075318_ss02_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20150604_075318_ss02_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20150604_075322_ss02d2_0012.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20150604_075322_ss02d2_0012",
+  "collection": "23",
+  "bbox": [
+   38.234582,
+   34.547266,
+   38.273432,
+   34.560411
+  ],
+  "properties": {
+   "datetime": "2015-06-04T07:53:22.744577Z",
+   "platform": "SS02",
+   "constellation": "skysat",
+   "gsd": 1.09,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 23.2,
+   "view:sun_elevation": 66.5,
+   "imagery_id": "20150604_075322_ss02d2_0012",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 4.859,
+   "planet:item_type": "SkySatScene",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 100,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20150604_075322_ss02d2_0012.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatScene/items/20150604_075322_ss02d2_0012",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20151128_082244_ss01_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20151128_082244_ss01_u0001",
+  "collection": "23",
+  "bbox": [
+   38.186309,
+   34.445479,
+   38.332297,
+   34.687073
+  ],
+  "properties": {
+   "datetime": "2015-11-28T08:22:44Z",
+   "platform": "SS01",
+   "constellation": "skysat",
+   "gsd": 1.38,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 40.2,
+   "view:sun_elevation": 0,
+   "imagery_id": "20151128_082244_ss01_u0001",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 259.89,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 94,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20151128_082244_ss01_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20151128_082244_ss01_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20151128_082250_ss01d2_0011.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20151128_082250_ss01d2_0011",
+  "collection": "23",
+  "bbox": [
+   38.233824,
+   34.539706,
+   38.283486,
+   34.564016
+  ],
+  "properties": {
+   "datetime": "2015-11-28T08:22:50.764162Z",
+   "platform": "SS01",
+   "constellation": "skysat",
+   "gsd": 1.39,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 38.8,
+   "view:sun_elevation": 32.8,
+   "imagery_id": "20151128_082250_ss01d2_0011",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 7.361,
+   "planet:item_type": "SkySatScene",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 90,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20151128_082250_ss01d2_0011.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatScene/items/20151128_082250_ss01d2_0011",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20151202_083415_ss01_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20151202_083415_ss01_u0001",
+  "collection": "23",
+  "bbox": [
+   38.209725,
+   34.467967,
+   38.305864,
+   34.661188
+  ],
+  "properties": {
+   "datetime": "2015-12-02T08:34:15Z",
+   "platform": "SS01",
+   "constellation": "skysat",
+   "gsd": 0.93,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 17.9,
+   "view:sun_elevation": 0,
+   "imagery_id": "20151202_083415_ss01_u0001",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 151.114,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 99,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/items/20151202_083415_ss01_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-site/23/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20151202_083415_ss01_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/catalog.json": {
+  "type": "Catalog",
+  "stac_version": "1.0.0",
+  "id": "by-component",
+  "title": "Images by component",
+  "links": [
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/catalog.json"
+   },
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/catalog.json"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/catalog.json": {
+  "type": "Catalog",
+  "stac_version": "1.0.0",
+  "id": "1336",
+  "title": "Archaeological Sites of the Island of Meroe",
+  "links": [
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-001/collection.json"
+   },
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/collection.json"
+   },
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-003/collection.json"
+   },
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-004/collection.json"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-001/collection.json": {
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "id": "1336-001",
+  "title": "Meroe 1",
+  "extent": {
+   "spatial": {
+    "bbox": [
+     [
+      33.639599,
+      16.815741,
+      33.837287,
+      17.02867
+     ]
+    ]
+   },
+   "temporal": {
+    "interval": [
+     [
+      "2020-02-12T08:05:35.875Z",
+      "2026-07-19T12:39:09.77Z"
+     ]
+    ]
+   }
+  },
+  "links": []
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/collection.json": {
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "id": "1336-002",
+  "title": "Meroe 2",
+  "extent": {
+   "spatial": {
+    "bbox": [
+     [
+      33.639599,
+      16.820168,
+      33.837287,
+      17.021011
+     ]
+    ]
+   },
+   "temporal": {
+    "interval": [
+     [
+      "2019-12-18T11:00:41.187Z",
+      "2026-07-19T12:39:09.77Z"
+     ]
+    ]
+   }
+  },
+  "links": [
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/items/20191218_110041_ssc7_u0001.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/items/20191218_110041_ssc7d1_0010.json"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/items/20191218_110041_ssc7_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20191218_110041_ssc7_u0001",
+  "collection": "1336-002",
+  "bbox": [
+   33.741555,
+   16.820168,
+   33.80702,
+   17.005206
+  ],
+  "properties": {
+   "datetime": "2019-12-18T11:00:41.187Z",
+   "platform": "SSC7",
+   "constellation": "skysat",
+   "gsd": 0.76,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 11.4,
+   "view:sun_elevation": 45.3,
+   "imagery_id": "20191218_110041_ssc7_u0001",
+   "unesco:sites": [
+    "1336"
+   ],
+   "unesco:components": [
+    "1336-002"
+   ],
+   "unesco:site_names": [
+    "Archaeological Sites of the Island of Meroe"
+   ],
+   "unesco:component_names": [
+    "Meroe 2"
+   ],
+   "unesco:area_km2": 119.811,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 95,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/items/20191218_110041_ssc7_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20191218_110041_ssc7_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/items/20191218_110041_ssc7d1_0010.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20191218_110041_ssc7d1_0010",
+  "collection": "1336-002",
+  "bbox": [
+   33.742211,
+   16.926559,
+   33.765309,
+   16.935827
+  ],
+  "properties": {
+   "datetime": "2019-12-18T11:00:41.187Z",
+   "platform": "SSC7",
+   "constellation": "skysat",
+   "gsd": 0.76,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 11.4,
+   "view:sun_elevation": 45.3,
+   "imagery_id": "20191218_110041_ssc7d1_0010",
+   "unesco:sites": [
+    "1336"
+   ],
+   "unesco:components": [
+    "1336-002"
+   ],
+   "unesco:site_names": [
+    "Archaeological Sites of the Island of Meroe"
+   ],
+   "unesco:component_names": [
+    "Meroe 2"
+   ],
+   "unesco:area_km2": 2.502,
+   "planet:item_type": "SkySatScene",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 89,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/items/20191218_110041_ssc7d1_0010.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-002/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatScene/items/20191218_110041_ssc7d1_0010",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-003/collection.json": {
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "id": "1336-003",
+  "title": "Musawwarat es-Sufra",
+  "extent": {
+   "spatial": {
+    "bbox": [
+     [
+      33.287953,
+      16.310874,
+      33.388525,
+      16.571706
+     ]
+    ]
+   },
+   "temporal": {
+    "interval": [
+     [
+      "2021-04-27T11:11:10.375Z",
+      "2026-07-10T12:37:59.793Z"
+     ]
+    ]
+   }
+  },
+  "links": []
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/1336/1336-004/collection.json": {
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "id": "1336-004",
+  "title": "Naqa",
+  "extent": {
+   "spatial": {
+    "bbox": [
+     [
+      33.241306,
+      16.201301,
+      33.32325,
+      16.4133
+     ]
+    ]
+   },
+   "temporal": {
+    "interval": [
+     [
+      "2020-01-24T10:58:41.625Z",
+      "2026-07-10T12:37:26.891Z"
+     ]
+    ]
+   }
+  },
+  "links": []
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/catalog.json": {
+  "type": "Catalog",
+  "stac_version": "1.0.0",
+  "id": "23",
+  "title": "Site of Palmyra",
+  "links": [
+   {
+    "rel": "child",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json": {
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "id": "23bis",
+  "title": "Site of Palmyra",
+  "extent": {
+   "spatial": {
+    "bbox": [
+     [
+      38.088256,
+      34.406482,
+      38.442555,
+      34.732228
+     ]
+    ]
+   },
+   "temporal": {
+    "interval": [
+     [
+      "2015-06-04T07:53:18Z",
+      "2026-11-25T07:50:54.898899Z"
+     ]
+    ]
+   }
+  },
+  "links": [
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20150604_075318_ss02_u0001.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20150604_075322_ss02d2_0012.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20151128_082244_ss01_u0001.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20151128_082250_ss01d2_0011.json"
+   },
+   {
+    "rel": "item",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20151202_083415_ss01_u0001.json"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20150604_075318_ss02_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20150604_075318_ss02_u0001",
+  "collection": "23bis",
+  "bbox": [
+   38.199617,
+   34.454005,
+   38.310552,
+   34.677024
+  ],
+  "properties": {
+   "datetime": "2015-06-04T07:53:18Z",
+   "platform": "SS02",
+   "constellation": "skysat",
+   "gsd": 1.08,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 23.3,
+   "view:sun_elevation": 0,
+   "imagery_id": "20150604_075318_ss02_u0001",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 204.603,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 94,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20150604_075318_ss02_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20150604_075318_ss02_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20150604_075322_ss02d2_0012.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20150604_075322_ss02d2_0012",
+  "collection": "23bis",
+  "bbox": [
+   38.234582,
+   34.547266,
+   38.273432,
+   34.560411
+  ],
+  "properties": {
+   "datetime": "2015-06-04T07:53:22.744577Z",
+   "platform": "SS02",
+   "constellation": "skysat",
+   "gsd": 1.09,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 23.2,
+   "view:sun_elevation": 66.5,
+   "imagery_id": "20150604_075322_ss02d2_0012",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 4.859,
+   "planet:item_type": "SkySatScene",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 100,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20150604_075322_ss02d2_0012.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatScene/items/20150604_075322_ss02d2_0012",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20151128_082244_ss01_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20151128_082244_ss01_u0001",
+  "collection": "23bis",
+  "bbox": [
+   38.186309,
+   34.445479,
+   38.332297,
+   34.687073
+  ],
+  "properties": {
+   "datetime": "2015-11-28T08:22:44Z",
+   "platform": "SS01",
+   "constellation": "skysat",
+   "gsd": 1.38,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 40.2,
+   "view:sun_elevation": 0,
+   "imagery_id": "20151128_082244_ss01_u0001",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 259.89,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 94,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20151128_082244_ss01_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20151128_082244_ss01_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20151128_082250_ss01d2_0011.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20151128_082250_ss01d2_0011",
+  "collection": "23bis",
+  "bbox": [
+   38.233824,
+   34.539706,
+   38.283486,
+   34.564016
+  ],
+  "properties": {
+   "datetime": "2015-11-28T08:22:50.764162Z",
+   "platform": "SS01",
+   "constellation": "skysat",
+   "gsd": 1.39,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 38.8,
+   "view:sun_elevation": 32.8,
+   "imagery_id": "20151128_082250_ss01d2_0011",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 7.361,
+   "planet:item_type": "SkySatScene",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 90,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20151128_082250_ss01d2_0011.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatScene/items/20151128_082250_ss01d2_0011",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ },
+ "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20151202_083415_ss01_u0001.json": {
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "stac_extensions": [
+   "https://stac-extensions.github.io/eo/v1.1.0/schema.json",
+   "https://stac-extensions.github.io/view/v1.0.0/schema.json"
+  ],
+  "id": "20151202_083415_ss01_u0001",
+  "collection": "23bis",
+  "bbox": [
+   38.209725,
+   34.467967,
+   38.305864,
+   34.661188
+  ],
+  "properties": {
+   "datetime": "2015-12-02T08:34:15Z",
+   "platform": "SS01",
+   "constellation": "skysat",
+   "gsd": 0.93,
+   "eo:cloud_cover": 0,
+   "view:off_nadir": 17.9,
+   "view:sun_elevation": 0,
+   "imagery_id": "20151202_083415_ss01_u0001",
+   "unesco:sites": [
+    "23"
+   ],
+   "unesco:components": [
+    "23bis"
+   ],
+   "unesco:site_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:component_names": [
+    "Site of Palmyra"
+   ],
+   "unesco:area_km2": 151.114,
+   "planet:item_type": "SkySatCollect",
+   "planet:pixel_resolution": 0.5,
+   "planet:clear_percent": 99,
+   "planet:publishing_stage": "finalized"
+  },
+  "assets": {},
+  "links": [
+   {
+    "rel": "self",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/items/20151202_083415_ss01_u0001.json",
+    "type": "application/geo+json"
+   },
+   {
+    "rel": "root",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "parent",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "collection",
+    "href": "https://unesco-planet-baseline.prod.heritagewatch.ai/stac/by-component/23/23bis/collection.json",
+    "type": "application/json"
+   },
+   {
+    "rel": "via",
+    "href": "https://api.planet.com/data/v1/item-types/SkySatCollect/items/20151202_083415_ss01_u0001",
+    "title": "Planet Data API record (needs an API key)"
+   }
+  ]
+ }
+}

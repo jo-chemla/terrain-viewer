@@ -79,6 +79,7 @@ export const TickCard: React.FC<{
 }> = ({ tick, left, top, sourceLabel, headline, itemName, activeSides, views, gridLayout, asOverlay, isOn, kept, bounds, viewCenter, viewBounds, viewZoom, opacity, onOpacity, onSend, onFit, onKeep, onEnter, onLeave }) => {
   const m = tick.meta
   const catalogItem = !!tick.ref
+  const noImage = !!m?.noImage
   // The capture's clock at the item's centre: what the shadows on it follow.
   const [localLng, localLat] = bounds ? [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] : viewCenter
   // The same two shares the Sources Coverage lists filter and sort on.
@@ -99,12 +100,14 @@ export const TickCard: React.FC<{
           {m.gsd ? <div><span className="font-medium text-foreground/80">GSD:</span> {gsdLabel(m.gsd)}/px</div> : null}
           {m.date ? <Tip content={m.dateSource ? `Read from ${m.dateSource}` : undefined}><div><span className="font-medium text-foreground/80">Date:</span> {m.date}{m.approximate ? <span className="italic"> (approximate{m.dateSource === "title" ? ", year in the title" : ""})</span> : null}</div></Tip> : null}
           {m.date && localTime ? <div><span className="font-medium text-foreground/80">Local:</span> {localTime}</div> : null}
+          {m.cloud !== undefined ? <div><span className="font-medium text-foreground/80">Cloud:</span> {Math.round(m.cloud)} %</div> : null}
           {m.provider ? <div><span className="font-medium text-foreground/80">Source:</span> {m.provider}</div> : null}
           {m.licence ? <div><span className="font-medium text-foreground/80">Licence:</span> {m.licence}</div> : null}
         </div>
       )}
       {picture && <ThumbPreview key={picture.thumb} thumb={picture.thumb} preview={picture.preview} title={itemName ?? headline} detail={sourceLabel} url={m?.url} fit="contain" className="mt-1 h-24 w-full" />}
-      {m?.url && <a href={m.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] underline text-muted-foreground hover:text-foreground">item page <ExternalLink className="h-2.5 w-2.5" /></a>}
+      {m?.url && <a href={m.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-0.5 text-[10px] underline text-muted-foreground hover:text-foreground">{noImage ? "item record (JSON)" : "item page"} <ExternalLink className="h-2.5 w-2.5" /></a>}
+      {noImage && m?.via && <a href={m.via.url} target="_blank" rel="noopener noreferrer" className="mt-0.5 flex items-center gap-0.5 text-[10px] underline text-muted-foreground hover:text-foreground"><span className="min-w-0 break-words">{m.via.title ?? "source record"}</span> <ExternalLink className="h-2.5 w-2.5 shrink-0" /></a>}
       {overlap && (
         // The Sources Coverage lists' two shares, as a 2 x 2 table: headers, then figures.
         <table className="mt-1 w-full table-fixed border-collapse text-[10px]">
@@ -123,7 +126,16 @@ export const TickCard: React.FC<{
         </table>
       )}
       {activeSides.length > 0 && <div className="text-[10px] text-muted-foreground">On map {activeSides.join(", ")}</div>}
-      {catalogItem && (
+      {noImage && (
+        // Nothing to put on a view or to keep: the extent can be framed.
+        <div className="mt-1.5 space-y-1">
+          <p className="rounded border border-dashed px-1.5 py-1 text-[10px] leading-snug">No image published: this catalog lists where and when the image was taken, not the image.</p>
+          <Tip content="Frame its extent"><Button size="sm" variant="outline" className="h-6 w-full cursor-pointer text-[11px]" disabled={!bounds || !onFit} onClick={onFit}>
+            <Maximize2 className="h-3 w-3 mr-1" />Fit
+          </Button></Tip>
+        </div>
+      )}
+      {catalogItem && !noImage && (
         <div className="mt-1.5 space-y-1">
           <div className="flex items-center gap-2">
             <span className="w-16 text-[10px] text-muted-foreground">{asOverlay ? "overlay on" : "basemap of"}</span>
