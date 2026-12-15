@@ -1,10 +1,12 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
-import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, isPickableTick, countNoImage, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, historicalTimelineGroupOn, type CatalogItem, type CatalogProgress } from "@/lib/timeline-catalogs"
+import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, isPickableTick, countNoImage, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, historicalTimelineGroupOn, type CatalogItem, type CatalogProgress, type TickMeta } from "@/lib/timeline-catalogs"
 import { pushToast } from "@/components/ui/toast"
 import { timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, timelineMinCoverAtom, timelineMinInViewAtom } from "@/lib/settings-atoms"
-import { itemRefOf, noteSourceUrls } from "@/lib/catalog-item-ref"
-import { bboxOverlapStats } from "@/lib/coverage-in-view"
+import { itemRefOf, noteSourceUrls, tickItemRef } from "@/lib/catalog-item-ref"
+import { itemOverlapStats } from "@/lib/coverage-in-view"
+import { bboxOutline } from "@/lib/item-footprint"
+import { keptAsOverlay, ownTicksOf } from "@/lib/own-ticks"
 import { overlayPillsByTick, sameOverlayItem, stackPills, OVERLAY_PILL_PX, undatedItemsShown, passesOverlap, firstLandingTick, type OverlayPill, type PillPos } from "@/lib/timeline-pills"
 import { timelineItemOutlines, timelineItemOutlinesAtom, timelineHoveredItemAtom, outlinesKey } from "@/lib/timeline-item-outlines"
 import { TickCard } from "./tick-card"
@@ -177,6 +179,10 @@ type TimelineTick = { source: string; key: number; dateMs: number; label: string
   placeholder?: boolean
   releaseNum?: number }
 
+/** A tick's extent: its registered basemap's, else the one it carries (an ELI
+ *  layer, an item without a published image, a source of the user's). */
+const tickBounds = (t: TimelineTick): [number, number, number, number] | undefined => (t.ref ? catalogBasemap(t.ref)?.bounds : undefined) ?? t.meta?.bounds
+
 // A catalog or ELI tick stands for one named item: its name, without the
 // "OAM · " prefix the loaders put first. Null for the date-only sources.
 function tickItemName(t: TimelineTick): string | null {
@@ -188,6 +194,8 @@ function tickItemName(t: TimelineTick): string | null {
  *  card's headline already gives ("PEH 2023-12-19" over
  *  "20231219_071604_ssc12_u0002", not "… · 2023-12-19" again). */
 function tickCardItemName(t: TimelineTick): string | null {
+  // A source of the user's: the name they gave it, whole.
+  if (t.source === OWN_SOURCE) return t.label
   const name = tickItemName(t)
   if (!name) return null
   return sourceLabelParts(`_ · ${name}`).items.join(" · ") || null
@@ -197,7 +205,7 @@ function tickHeadline(t: TimelineTick): string {
   const iso = new Date(t.dateMs).toISOString()
   // Daily captures (drone, disaster) keep the day; yearly series the year.
   const jan1 = iso.slice(5, 10) === "01-01" && !hasUtcTime(t.dateMs)
-  const date = t.source in TIMELINE_CATALOG_BY_ID ? (jan1 ? iso.slice(0, 4) : iso.slice(0, 10)) : iso.slice(0, 7)
+  const date = t.source === OWN_SOURCE ? iso.slice(0, 10) : t.source in TIMELINE_CATALOG_BY_ID ? (jan1 ? iso.slice(0, 4) : iso.slice(0, 10)) : iso.slice(0, 7)
   return `${SOURCE_CONFIG[t.source]?.shortLabel ?? t.source} ${date}`
 }
 
@@ -447,22 +455,31 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // before anything below matches ids to ticks.
   const userBasemaps = useAtomValue(customBasemapSourcesAtom)
   useMemo(() => noteSourceUrls(userBasemaps), [userBasemaps])
+  // ELI was a pill before it joined the catalogs: an old link's pill still
+  // selects it.
+  const selectedCatalogs: string[] = useMemo(() => {
+    const ids: string[] = [...(state.timelineCatalogs ?? [])]
+    const legacyEli = (state.timelineSources ?? []).includes("eli") || activeViews.some((side) => (stateField<string[]>(state, viewFieldName(side, "timelineSources", true)) ?? []).includes("eli"))
+    if (legacyEli && !ids.includes("eli")) ids.push("eli")
+    return ids
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(state.timelineCatalogs ?? []).join(","), state, activeViews.join(",")])
   // The user's own sources with a capture date: a tick each (OWN_SOURCE),
-  // whatever the place (the overlap filters judge them by their extent). A
-  // source that is a catalog item's file is that item's tick instead.
-  const ownTicks = useMemo<TimelineTick[]>(() => userBasemaps.flatMap((b, i) => {
-    const dateMs = b.captureDate ? Date.parse(`${b.captureDate}T00:00:00Z`) : NaN
-    if (!Number.isFinite(dateMs) || b.transient || itemRefOf(b.id) !== b.id) return []
-    return [{ source: OWN_SOURCE, key: dateMs + i, dateMs, label: b.name, ref: b.id, meta: { date: b.captureDate, bounds: b.bounds as [number, number, number, number] | undefined, url: b.infoUrl, dateSource: "capture date of your source" } }]
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [userBasemaps, catalogTicks])
-  const ownTickIds = useMemo(() => new Set(ownTicks.map((t) => t.ref!)), [ownTicks])
+  // whatever the place (the overlap filters judge them by their extent). One
+  // whose item a catalog that is on lists has that catalog's tick instead
+  // (lib/own-ticks.ts).
+  const ownTicks = useMemo<TimelineTick[]>(
+    () => ownTicksOf<TickMeta>(userBasemaps, selectedCatalogs.flatMap((id) => catalogTicks[id] ?? []), OWN_SOURCE, (item) => ({ meta: catalogTick(item)?.meta, bounds: catalogBasemap(item)?.bounds })),
+    [userBasemaps, catalogTicks, selectedCatalogs],
+  )
+  // By the item each stands for, as activeBasemapSourceFor names a view's.
+  const ownTickByItem = useMemo(() => new Map(ownTicks.map((t) => [tickItemRef(t)!, t])), [ownTicks])
   const activeBasemapSourceFor = useCallback((side: ViewId) => itemRefOf(resolveActiveHistoricalSource(
     stateField<string>(state, viewFieldName(side, "basemapSource", state.basemapPerView)) ?? "",
     stateField<string>(state, viewFieldName(side, "historicalActiveSource", state.basemapPerView)) ?? "",
   // eslint-disable-next-line react-hooks/exhaustive-deps
   )), [state, catalogTicks, userBasemaps])
-  const isHistoricalFor = useCallback((side: ViewId) => { const a = activeBasemapSourceFor(side); return TIMELINE_SOURCE_IDS.has(a) || isEliBasemapId(a) || isCatalogBasemapId(a) || ownTickIds.has(a) }, [activeBasemapSourceFor, ownTickIds])
+  const isHistoricalFor = useCallback((side: ViewId) => { const a = activeBasemapSourceFor(side); return TIMELINE_SOURCE_IDS.has(a) || isEliBasemapId(a) || isCatalogBasemapId(a) || ownTickByItem.has(a) }, [activeBasemapSourceFor, ownTickByItem])
   // A view only ever gets a handle/pill once it's ACTUALLY on a historical
   // source — a dual-mode view sitting on a plain basemap (e.g. B on Google
   // Hybrid while A is historical) has no real date to show, so it's dropped
@@ -487,11 +504,11 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // historical" effect below to still have a sensible source to jump to.
   const displaySourceFor = useCallback((side: ViewId) => {
     const active = activeBasemapSourceFor(side)
+    if (ownTickByItem.has(active)) return OWN_SOURCE
     if (isEliBasemapId(active)) return "eli"
     if (isCatalogBasemapId(active)) return catalogOfBasemapId(active)
-    if (ownTickIds.has(active)) return OWN_SOURCE
     return TIMELINE_SOURCE_IDS.has(active) ? active : stateField<string>(state, viewFieldName(side, "historicalActiveSource", state.basemapPerView)) ?? ""
-  }, [activeBasemapSourceFor, ownTickIds, state])
+  }, [activeBasemapSourceFor, ownTickByItem, state])
   // Sync only ever governs which SOURCE/RESOLUTION PILLS are toggled on
   // (shared vs. per-side, see pillsField below) — it has never applied to
   // the actual scrubber selection (which tick/date is active). Every active
@@ -731,15 +748,6 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // Catalogs (lib/timeline-catalogs.ts): every selected one queried for the
   // view, debounced, refreshed as the camera settles; a view already on a
   // catalog item keeps its catalog loaded so its handle has a tick.
-  // ELI was a pill before it joined the catalogs: an old link's pill still
-  // selects it.
-  const selectedCatalogs: string[] = useMemo(() => {
-    const ids: string[] = [...(state.timelineCatalogs ?? [])]
-    const legacyEli = (state.timelineSources ?? []).includes("eli") || activeViews.some((side) => (stateField<string[]>(state, viewFieldName(side, "timelineSources", true)) ?? []).includes("eli"))
-    if (legacyEli && !ids.includes("eli")) ids.push("eli")
-    return ids
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(state.timelineCatalogs ?? []).join(","), state, activeViews.join(",")])
   const catalogsToLoad = useMemo(() => {
     const ids = new Set(selectedCatalogs.filter((id) => TIMELINE_CATALOG_BY_ID[id] && !TIMELINE_CATALOG_BY_ID[id].disabled))
     for (const side of activeViews) {
@@ -830,7 +838,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // 2026-12-14 its footprints stayed (a Map Warper map with no group checked).
   const footprintCatalogs = useMemo(() => catalogsToLoad.filter((id) => selectedCatalogs.includes(id)), [catalogsToLoad, selectedCatalogs])
   const catalogItems = useMemo<CatalogItem[]>(() => footprintCatalogs.flatMap((id) => (catalogTicks[id] ?? []).flatMap((t) => {
-    const b = (t.ref ? catalogBasemap(t.ref)?.bounds : undefined) ?? t.meta?.bounds
+    const b = tickBounds(t)
     return b && t.ref ? [{ source: t.source, label: t.label, ref: t.ref, dateMs: t.dateMs, bounds: b, meta: t.meta }] : []
   })), [footprintCatalogs, catalogTicks])
   // The Sources Coverage search results list the items with their extents.
@@ -851,7 +859,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     const features = [...catalogItems, ...undated].map((it) => {
       const b = it.bounds
       const detail = [SOURCE_CONFIG[it.source]?.label ?? it.source, it.dateMs == null ? "undated" : it.meta?.date, it.meta?.gsd ? `${it.meta.gsd < 1 ? `${Math.round(it.meta.gsd * 100)} cm` : `${+it.meta.gsd.toFixed(1)} m`}/px` : null, it.meta?.cloud != null ? `${Math.round(it.meta.cloud)} % cloud` : null, it.meta?.noImage ? "no image published" : null].filter(Boolean).join(" · ")
-      return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, thumb: it.meta?.thumb ?? "", preview: it.meta?.preview ?? "", ...(it.dateMs == null ? { undated: true } : { dateMs: it.dateMs }), approximate: !!it.meta?.approximate, ...(it.meta?.noImage ? { noImage: true } : {}), catalogLabel: SOURCE_CONFIG[it.source]?.label ?? it.source, b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: { type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } }
+      return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, thumb: it.meta?.thumb ?? "", preview: it.meta?.preview ?? "", ...(it.dateMs == null ? { undated: true } : { dateMs: it.dateMs }), approximate: !!it.meta?.approximate, ...(it.meta?.noImage ? { noImage: true } : {}), catalogLabel: SOURCE_CONFIG[it.source]?.label ?? it.source, b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: it.meta?.footprint ?? bboxOutline(b) }
     })
     setFootprints({ type: "FeatureCollection", features })
   }, [footprintsOn, catalogItems, catalogUndated, setFootprints])
@@ -1002,8 +1010,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       if (own && isPickableTick(own)) return own
     }
     if (source === OWN_SOURCE) {
-      const ref = activeBasemapSourceFor(side)
-      const own = allTicks.find((t) => t.source === OWN_SOURCE && t.ref === ref)
+      const own = ownTickByItem.get(activeBasemapSourceFor(side))
       if (own) return own
     }
     // A Google Earth view keeps a sharp capture's date at zooms whose node
@@ -1017,7 +1024,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       if (asOf) return asOf
     }
     return findNearestTick(source, dateForSide(side)) ?? newestTickFor(source)
-  }, [displaySourceFor, findNearestTick, dateForSide, newestTickFor, activeBasemapSourceFor, allTicks, waybackSettling])
+  }, [displaySourceFor, findNearestTick, dateForSide, newestTickFor, activeBasemapSourceFor, allTicks, waybackSettling, ownTickByItem])
 
   // Ticks/gridlines show sources currently toggled on via the pill row (both
   // the source pills and the VHR/Medium res chips). When unsynced in dual
@@ -1048,8 +1055,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const items = useMemo(() => {
     const overlapOk = (t: TimelineTick): boolean => {
       if (!overlapView || !t.ref) return true
-      const bounds = catalogBasemap(t.ref)?.bounds ?? t.meta?.bounds
-      return passesOverlap(bounds ? bboxOverlapStats(bounds, overlapView.bbox, overlapView.centre) : undefined, minCover, minInView)
+      const bounds = tickBounds(t)
+      return passesOverlap(bounds ? itemOverlapStats(bounds, t.meta?.footprint, overlapView.bbox, overlapView.centre) : undefined, minCover, minInView)
     }
     const filtered = allTicks.filter((t) => (t.source === OWN_SOURCE || (t.source in TIMELINE_CATALOG_BY_ID ? selectedCatalogs.includes(t.source) : timelineSourcesForPills.includes(t.source))) && resolutionClasses.includes(tickResClass(t) as "vhr" | "medium") && overlapOk(t))
     const activeTicks = activeViews.filter(showFor).map(resolveDisplayTick).filter((t): t is TimelineTick => !!t)
@@ -1168,12 +1175,14 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // picked yet (dateForSide still 0), jump straight to the newest available
   // tick for that view's active source rather than rendering nothing until
   // the user manually picks one. Never for a view on a catalog item (by ref
-  // or raw address): its item is its tick (firstLandingTick).
+  // or raw address) or on a dated source of the user's: that is its tick
+  // (firstLandingTick; until 2026-12-15 a click on such a source in the
+  // Basemaps list jumped to the newest one).
   useEffect(() => {
     for (const side of activeViews) {
       if (isHistoricalFor(side) && !dateForSide(side)) {
         const pool = allTicks.filter((t) => t.source === displaySourceFor(side) && isPickableTick(t))
-        const tick = firstLandingTick(activeBasemapSourceFor(side), isCatalogBasemapId, pool)
+        const tick = firstLandingTick(activeBasemapSourceFor(side), (id) => isCatalogBasemapId(id) || isEliBasemapId(id) || ownTickByItem.has(id), pool)
         if (tick) setTickForSide(side, tick)
       }
     }
@@ -1529,7 +1538,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       pinWaybackRelease(tick.dateMs, tick.releaseNum)
       pendingWaybackPicks.current.set(which, { releaseNum: tick.releaseNum, releaseDate: tick.dateMs })
     }
-    const asOverlay = picksKeep && !browse && !!tick.ref && !!catalogBasemap(tick.ref)
+    const asOverlay = tick.source !== OWN_SOURCE && picksKeep && !browse && !!tick.ref && !!catalogBasemap(tick.ref)
     // An own source added as an overlay goes on the view's overlays (on
     // top), as it does from its row; an own basemap becomes the view's basemap.
     const ownOverlay = tick.source === OWN_SOURCE && !browse && !!tick.ref && userBasemaps.find((b) => b.id === tick.ref)?.role === "overlay"
@@ -1542,7 +1551,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     if (asOverlay && tick.ref) {
       const src = catalogBasemap(tick.ref)
       if (src) {
-        setCustomBasemaps((prev) => (prev.some((b) => b.id === tick.ref) ? prev.map((b) => (b.id === tick.ref ? { ...b, role: "overlay" as const, stack: b.stack ?? "top", transient: false } : b)) : [...prev, { ...src, role: "overlay" as const, stack: src.stack ?? "top", transient: false }]))
+        setCustomBasemaps((prev) => keptAsOverlay(prev, src.id, src))
         const field = which === "A" ? "overlayBasemapIds" : `overlayBasemapIds${which}`
         const current: string[] = stateField(state, field) || []
         // The pick goes on top, also when it is already in the stack (it may
@@ -1627,7 +1636,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     if (!tick.ref) return
     // An overlay is the user's: kept in the list, not transient.
     const src = catalogBasemap(tick.ref)
-    if (src) setCustomBasemaps((prev) => (prev.some((b) => b.id === src.id) ? prev.map((b) => (b.id === src.id ? { ...b, role: "overlay" as const, transient: false } : b)) : [...prev, { ...src, role: "overlay" as const, transient: false }]))
+    if (src) setCustomBasemaps((prev) => keptAsOverlay(prev, src.id, src))
     const field = side === "A" ? "overlayBasemapIds" : `overlayBasemapIds${side}`
     const current: string[] = stateField(state, field) || []
     // A second press on the same view takes the overlay off it, whatever
@@ -1635,11 +1644,25 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     const on = current.some((x) => sameOverlayItem(x, tick.ref))
     setState(withRasterBasemapOn(state, { [field]: on ? current.filter((x) => !sameOverlayItem(x, tick.ref)) : [...current, tick.ref] }))
   }, [setTickForSide, setCustomBasemaps, state, setState, showNoImageItem])
+  // What the tick card's buttons do: a source of the user's goes on a view as
+  // it would from its row, a catalog item as an overlay when picks join the
+  // sources, a layer of the ELI (no item registered) as the basemap.
+  const goesAsOverlay = (tick: TimelineTick): boolean => {
+    if (tick.source === OWN_SOURCE) return userBasemaps.find((b) => b.id === tick.ref)?.role === "overlay"
+    const src = tick.ref ? catalogBasemap(tick.ref) : undefined
+    return !!src && (picksKeep || src.role === "overlay")
+  }
   // Kept as an overlay: it stacks on the basemap of whichever view wants it.
   const keepTick = useCallback((tick: TimelineTick) => {
     if (!tick.ref || !isPickableTick(tick)) return
-    const src = catalogBasemap(tick.ref)
-    setCustomBasemaps((prev) => (prev.some((b) => b.id === tick.ref) ? prev.map((b) => (b.id === tick.ref ? { ...b, role: "overlay" as const, stack: b.stack ?? "top", transient: false } : b)) : src ? [...prev, { ...src, role: "overlay" as const, stack: src.stack ?? "top", transient: false }] : prev))
+    const { ref } = tick
+    // An ELI layer is made a source from the index, under its own prefix.
+    if (tick.source === "eli") {
+      eliLayerAsBasemap(ref).then((src) => setCustomBasemaps((prev) => (prev.some((b) => b.id === src.id) ? prev : [...prev, src])))
+        .catch((e) => console.error("[timeline] ELI layer as basemap failed:", e))
+      return
+    }
+    setCustomBasemaps((prev) => keptAsOverlay(prev, ref, catalogBasemap(ref)))
   }, [setCustomBasemaps])
 
   const scrubTo = useCallback((which: ViewId, clientX: number) => {
@@ -1669,9 +1692,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     // the lock button (edit mode) protects any source from automatic removal.
     const usedElsewhere = VIEW_IDS.some((s) => s !== side && ((stateField(state, fieldOf(s)) as string[] | undefined) ?? []).includes(fromRef))
     setCustomBasemaps((prev) => {
-      const withNew = prev.some((b) => b.id === src.id)
-        ? prev.map((b) => (b.id === src.id ? { ...b, role: "overlay" as const, stack: b.stack ?? "top", transient: false } : b))
-        : [...prev, { ...src, role: "overlay" as const, stack: src.stack ?? "top", transient: false }]
+      const withNew = keptAsOverlay(prev, src.id, src)
       const old = withNew.find((b) => b.id === fromRef)
       return !usedElsewhere && isCatalogBasemapId(fromRef) && !old?.locked ? withNew.filter((b) => b.id !== fromRef) : withNew
     })
@@ -1686,8 +1707,10 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     const which = activeOverlay && overlaysOf(activeSide).includes(activeOverlay) ? activeSide : resolveSide()
     const overlaysOfSide = overlaysOf(which)
     if (activeOverlay && overlaysOfSide.includes(activeOverlay)) {
-      const catalogTicks = pickItems.filter((t) => t.ref)
-      const i = catalogTicks.findIndex((t) => sameOverlayItem(t.ref, activeOverlay))
+      // The items an overlay can be swapped for, and the pill's own tick.
+      const onPill = (t: TimelineTick) => tickItemRef(t) === itemRefOf(activeOverlay)
+      const catalogTicks = pickItems.filter((t) => t.ref && (onPill(t) || catalogBasemap(t.ref)))
+      const i = catalogTicks.findIndex(onPill)
       const target = catalogTicks[i === -1 ? (direction > 0 ? 0 : catalogTicks.length - 1) : i + direction]
       if (!target || !target.ref) return
       swapOverlayTick(activeOverlay, which, target)
@@ -1755,7 +1778,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const setItemOutlines = useSetAtom(timelineItemOutlinesAtom)
   const setHoveredItem = useSetAtom(timelineHoveredItemAtom)
   const itemOutlines = useMemo(() => (panelVisible && outlinesOn
-    ? timelineItemOutlines(visibleItems, (t) => (t.ref ? catalogBasemap(t.ref)?.bounds : undefined) ?? t.meta?.bounds, (source) => SOURCE_CONFIG[source]?.color ?? "#888")
+    ? timelineItemOutlines(visibleItems, tickBounds, (source) => SOURCE_CONFIG[source]?.color ?? "#888", (t) => t.meta?.footprint)
     : null), [panelVisible, outlinesOn, visibleItems])
   const itemOutlinesKey = itemOutlines?.features.length ? outlinesKey(itemOutlines) : ""
   useEffect(() => {
@@ -1993,7 +2016,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const { byRef: overlayPillsByRef, extra: extraOverlayTicks } = overlayPillsByTick(
     activeViews.map((side) => [side, overlaysOfSide(side)] as const),
     items,
-    (ref) => tickByRef.current.get(ref) ?? (catalogTick(ref) as unknown as TimelineTick | undefined),
+    (ref) => ownTickByItem.get(ref) ?? tickByRef.current.get(ref) ?? (catalogTick(ref) as unknown as TimelineTick | undefined),
   )
   // The ticks holding pills, once each: on the axis, or pinned to an edge
   // (a chevron chip) when the date is outside the window.
@@ -2889,10 +2912,10 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
             // historical, which is how the grid went missing.
             views={activeViews}
             gridLayout={gridLayoutForTimeline}
-            asOverlay={!!tickCard.tick.ref && (picksKeep || catalogBasemap(tickCard.tick.ref)?.role === "overlay")}
-            isOn={(side) => !!tickCard.tick.ref && ((picksKeep || catalogBasemap(tickCard.tick.ref)?.role === "overlay") ? overlaysOfSide(side).some((id) => sameOverlayItem(id, tickCard.tick.ref)) : activeBasemapSourceFor(side) === tickCard.tick.ref)}
-            kept={!!tickCard.tick.ref && customBasemaps.some((b) => b.id === tickCard.tick.ref && !b.transient)}
-            bounds={(tickCard.tick.ref ? catalogBasemap(tickCard.tick.ref)?.bounds : undefined) ?? (isPickableTick(tickCard.tick) ? undefined : tickCard.tick.meta?.bounds)}
+            asOverlay={!!tickCard.tick.ref && goesAsOverlay(tickCard.tick)}
+            isOn={(side) => { const item = tickItemRef(tickCard.tick); return !!item && (goesAsOverlay(tickCard.tick) ? overlaysOfSide(side).some((id) => itemRefOf(id) === item) : activeBasemapSourceFor(side) === item) }}
+            kept={!!tickCard.tick.ref && customBasemaps.some((b) => !b.transient && itemRefOf(b.id) === tickItemRef(tickCard.tick))}
+            bounds={tickBounds(tickCard.tick)}
             viewCenter={[state.lng, state.lat]}
             viewBounds={tickCard.view}
             viewZoom={state.zoom}
@@ -2905,9 +2928,9 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
               return own ? (own.opacity ?? 100) / 100 : undefined
             })()}
             onOpacity={(v) => { const ref = tickCard.tick.ref; if (ref) setCustomBasemaps((prev) => prev.map((b) => (sameOverlayItem(b.id, ref) ? { ...b, opacity: Math.round(v * 100) } : b))) }}
-            onFit={() => { const b = (tickCard.tick.ref ? catalogBasemap(tickCard.tick.ref)?.bounds : undefined) ?? tickCard.tick.meta?.bounds; if (b) mapRef.current?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }) }}
-            onSend={(side) => sendTickTo(tickCard.tick, side, picksKeep || catalogBasemap(tickCard.tick.ref!)?.role === "overlay" ? "overlay" : "basemap")}
-            onKeep={() => { keepTick(tickCard.tick); sendTickTo(tickCard.tick, resolveSide(), "overlay") }}
+            onFit={() => { const b = tickBounds(tickCard.tick); if (b) mapRef.current?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }) }}
+            onSend={(side) => sendTickTo(tickCard.tick, side, goesAsOverlay(tickCard.tick) ? "overlay" : "basemap")}
+            onKeep={() => { keepTick(tickCard.tick); if (tickCard.tick.source !== "eli") sendTickTo(tickCard.tick, resolveSide(), "overlay") }}
             onEnter={keepTickCard} onLeave={hideTickCardSoon}
           />
         )}

@@ -20,7 +20,7 @@ import { SOURCE_CONFIG } from "./historical-timeline-panel"
 import { BUILTIN_BASEMAP_OPTIONS } from "./raster-basemap-section"
 import { GRID_LAYOUTS, viewFieldName, type GridLayoutId, type ViewId } from "@/lib/grid-layouts"
 import { useAtomValue, useAtom, useSetAtom } from "jotai"
-import { coverageInViewAtom, coverageGroupOfLeaf, overlapLabel, bboxOverlapStats, byOverlap, type OverlapStats } from "@/lib/coverage-in-view"
+import { coverageInViewAtom, coverageGroupOfLeaf, overlapLabel, itemOverlapStats, byOverlap, type OverlapStats } from "@/lib/coverage-in-view"
 import { coverageUseRequestAtom } from "@/lib/use-coverage-use-request"
 import { ExternalLink, ChevronDown, Maximize2, Info, ChevronsDownUp, ChevronsUpDown, Copy, Check } from "lucide-react"
 import { allmapsTileUrl } from "@/lib/tile-service-urls"
@@ -784,7 +784,7 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
     const rowsOf = (items: (CatalogItem | UndatedCatalogItem)[]) => {
       const rows: { item: CatalogItem | UndatedCatalogItem; stats: OverlapStats; gsdM: number }[] = []
       for (const item of items) {
-        const stats = bboxOverlapStats(item.bounds, view, [c.lng, c.lat])
+        const stats = itemOverlapStats(item.bounds, item.meta?.footprint, view, [c.lng, c.lat])
         if (!stats || stats.cover <= 0) continue
         rows.push({ item, stats, gsdM: item.meta?.gsd ?? Infinity })
       }

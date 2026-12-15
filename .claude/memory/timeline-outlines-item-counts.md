@@ -157,3 +157,20 @@ plain atomWithStorage again. Only a user tick (`tickCoverageOverlaysAtom`,
 `setTimelineCatalogs`) turns the master on, never the URL mirror, so a link
 with overlays and `coverageVisible=false` opens hidden. The "Esri meshes not
 in 3DTiled" switch and its `in3dtiled` tag are gone.
+
+## Real outlines (2026-12-15)
+
+- `TickMeta.footprint` (lib/item-footprint.ts `Outline`, Polygon or MultiPolygon)
+  is drawn instead of the bbox: `outlineOf` drops degenerate rings, simplifies
+  rings over 64 points at 1/400 of their size, unrolls the antimeridian and
+  caches by geometry object. Catalog Footprints, timeline outlines, the hit
+  list (queryRenderedFeatures) and the overlap shares (`itemOverlapStats`, which
+  replaced `bboxOverlapStats`; 491 outlines of 64 points = about 50 ms, only when
+  a minimum is set) follow it. `meta.bounds` stays for Fit and prefiltering.
+- The footprint is not stored with a kept source: after a reload with the
+  catalog off, the own tick's outline is the bbox.
+- OAM's STAC geometries are themselves boxes: an axis-aligned OAM outline is right.
+- **UNESCO baseline**: since its 2026-12-15 restructuring the root lists
+  `all-images` (145,035 items) first and the static crawl reads item by item,
+  so it never reaches a site. The by-site part works:
+  `.../stac/by-site/catalog.json`.

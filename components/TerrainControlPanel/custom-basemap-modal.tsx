@@ -95,6 +95,12 @@ export const CustomBasemapModal: React.FC<{
   const [captureDate, setCaptureDate] = useState("")
   const [captureDateNote, setCaptureDateNote] = useState<string | null>(null)
   const captureDateTouchedRef = useRef(false)
+  // The read is over: the background one (lib/use-cog-capture-dates.ts) has
+  // nothing left to ask. A dialog saved before that leaves it to it.
+  const captureDateReadRef = useRef(false)
+  // A date found but not put in the field by itself: the file's own DateTime
+  // on an entry that had none, or any date on an entry whose field was cleared.
+  const [captureDateOffer, setCaptureDateOffer] = useState<string | null>(null)
   const [role, setRole] = useState<CustomBasemapSource["role"]>("basemap")
   // The catalogue tabs (WMS layers, QuickMapServices, Editor Layer Index) add
   // a source in one click, with no form: the same Basemap / Overlay choice sits
@@ -189,6 +195,8 @@ export const CustomBasemapModal: React.FC<{
       setCaptureDateNote(null)
       // A stored date (read before, or the user's) is never replaced by a read.
       captureDateTouchedRef.current = !!editingSource.captureDate
+      captureDateReadRef.current = !!editingSource.captureDateRead
+      setCaptureDateOffer(null)
       setRole(editingSource.role ?? "basemap")
       setStack(editingSource.stack ?? "under")
       setCogViaTitiler(!!editingSource.cogViaTitiler)
@@ -222,6 +230,8 @@ export const CustomBasemapModal: React.FC<{
       setCaptureDate("")
       setCaptureDateNote(null)
       captureDateTouchedRef.current = false
+      captureDateReadRef.current = false
+      setCaptureDateOffer(null)
       setRole("basemap")
       setStack("under")
       setCogViaTitiler(false)
@@ -318,6 +328,7 @@ export const CustomBasemapModal: React.FC<{
       ...(resolutionM ? { resolutionM } : {}),
       // Cleared: undefined, so an edit drops a stored date.
       captureDate: captureDate || undefined,
+      captureDateRead: captureDateTouchedRef.current || captureDateReadRef.current || undefined,
       ...(alphaTouched && supportsTileTransform({ type, url }) ? { alphaMode } : {}),
     })
     onOpenChange(false)
@@ -339,13 +350,19 @@ export const CustomBasemapModal: React.FC<{
     setCaptureDateNote("Reading the file's header…")
     readCogCaptureDate(cogUrlForMetadata, ctrl.signal).then((found) => {
       if (ctrl.signal.aborted || captureDateTouchedRef.current) return
-      setCaptureDate(found?.date ?? "")
-      setCaptureDateNote(found ? `Read from ${found.from}.` : "None found in the file's header or a STAC item beside it.")
+      captureDateReadRef.current = true
+      // A source being added shows what was read, in the field, before it is
+      // saved; one being edited is not given a date it did not have.
+      const fill = !!found && (!editingSource || (!editingSource.captureDateRead && !found.weak))
+      setCaptureDate(fill ? found.date : "")
+      setCaptureDateOffer(found && !fill ? found.date : null)
+      setCaptureDateNote(!found ? "None found in the file's header or a STAC item beside it." : fill ? `Read from ${found.from}.` : `${found.date} is in ${found.from}.`)
     })
     return () => ctrl.abort()
-  }, [isOpen, cogUrlForMetadata])
+  }, [isOpen, cogUrlForMetadata, editingSource])
   const setCaptureDateByHand = useCallback((iso: string) => {
     captureDateTouchedRef.current = true
+    setCaptureDateOffer(null)
     setCaptureDate(iso)
     setCaptureDateNote(null)
   }, [])
@@ -641,6 +658,9 @@ export const CustomBasemapModal: React.FC<{
                   <DateField value={captureDate} onChange={setCaptureDateByHand} startMonth={new Date(1850, 0)} className="flex-1 min-w-0" aria-label="Capture date" />
                   {captureDate && (
                     <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 cursor-pointer" onClick={() => setCaptureDateByHand("")}>Clear</Button>
+                  )}
+                  {captureDateOffer && !captureDate && (
+                    <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 cursor-pointer" onClick={() => setCaptureDateByHand(captureDateOffer)}>Use {captureDateOffer}</Button>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground break-words">

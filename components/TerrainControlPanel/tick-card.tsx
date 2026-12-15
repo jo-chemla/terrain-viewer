@@ -22,7 +22,7 @@ import { gsdLabel } from "@/lib/gsd"
 import { formatAtOffset, hasUtcTime } from "@/lib/date-input"
 import { utcOffsetHoursAt } from "@/lib/timezone"
 import { Tip } from "@/components/ui/tooltip"
-import { bboxOverlapStats, overlapPct, type ViewBbox } from "@/lib/coverage-in-view"
+import { itemOverlapStats, overlapPct, type ViewBbox } from "@/lib/coverage-in-view"
 import { itemPictureNow, itemPictures, type Picture } from "@/lib/item-picture"
 import { ThumbPreview } from "@/components/LayersAndSources/ThumbPreview"
 import { OpacityPill } from "@/components/ui/opacity-pill"
@@ -83,7 +83,7 @@ export const TickCard: React.FC<{
   // The capture's clock at the item's centre: what the shadows on it follow.
   const [localLng, localLat] = bounds ? [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] : viewCenter
   // The same two shares the Sources Coverage lists filter and sort on.
-  const overlap = bounds && viewBounds ? bboxOverlapStats(bounds, viewBounds, viewCenter) : null
+  const overlap = bounds && viewBounds ? itemOverlapStats(bounds, m?.footprint, viewBounds, viewCenter) : null
   const picture = useTickPicture(tick, viewCenter[0], viewCenter[1], viewZoom)
   const localTime = hasUtcTime(tick.dateMs) ? formatAtOffset(tick.dateMs, utcOffsetHoursAt(localLat, localLng, new Date(tick.dateMs))) : null
   return createPortal(

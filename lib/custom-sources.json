@@ -2158,6 +2158,8 @@
             "name": "Sentinel COG",
             "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/36/Q/WD/2020/7/S2A_36QWD_20200701_0_L2A/TCI.tif",
             "type": "cog",
+            "captureDate": "2020-07-01",
+            "bounds": [32.9998, 16.1899, 34.0323, 17.185],
             "description": "",
             "citation": "Sentinel-2 Cloud-Optimized GeoTIFFs [Dataset]. Registry of Open Data on AWS. https://doi.org/10.60489/RODA.9J28F8",
             "doi": "10.60489/RODA.9J28F8"

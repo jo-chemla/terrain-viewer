@@ -3,7 +3,9 @@ import type React from "react"
 import { useState, useCallback, useRef, useEffect, useMemo } from "react"
 import { useViewMaps } from "@/lib/use-view-maps"
 import { VIEW_IDS, SIDE_COLORS, sourceFieldName, type ViewId } from "@/lib/grid-layouts"
-import { sideColorOverridesAtom } from "@/lib/layout-constants"
+import { getSidebarFootprintPx, sideColorOverridesAtom } from "@/lib/layout-constants"
+import { useIsBottomSheet, useIsMobile } from "@/hooks/use-mobile"
+import { PIN_LABEL_OFFSET_PX, pinElevationText, pinLabelSide } from "@/lib/pin-label"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { PanelBottomOpen, PanelBottomClose } from "lucide-react"
 import * as maplibregl from "maplibre-gl"
@@ -17,6 +19,7 @@ import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
+import { isSidebarOpenAtom } from "./TerrainControlPanel"
 import { customTerrainSourcesAtom, elevationPickerPointsAtom, elevationPickerActiveAtom, elevationPickerModeAtom, mapboxKeyAtom, maptilerKeyAtom, titilerEndpointAtom, profileDockedAtom, profileChartAtom, profileHoverIndexAtom, profileColorBySlopeAtom, profileSlopeSchemeAtom } from "@/lib/settings-atoms"
 import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
 import { activeDrawModeAtom } from "./TerraDrawSystem"
@@ -168,6 +171,9 @@ export const ElevationPickerSection: React.FC<{
   const [routeError, setRouteError] = useState<string | null>(null)
   const [customTerrainSources] = useAtom(customTerrainSourcesAtom)
   const markersRef = useRef<maplibregl.Marker[]>([])
+  const isMobile = useIsMobile()
+  const isBottomSheet = useIsBottomSheet()
+  const sidebarPx = getSidebarFootprintPx(useAtomValue(isSidebarOpenAtom), isMobile, isBottomSheet)
   // The profile sample under the pointer, mirrored as a marker on the map
   // (straight or routed path alike: the samples are the drawn line's own).
   const [hoverIndex, setHoverIndex] = useAtom(profileHoverIndexAtom)
@@ -506,21 +512,25 @@ export const ElevationPickerSection: React.FC<{
     if (pickerModeRef.current === "point") setPoints([{ lng, lat, elevation: null, view }])
     else setPoints((prev) => (prev.length >= 2 ? [{ lng, lat, elevation: null, view }] : [...prev, { lng, lat, elevation: null, view }]))
 
-    sampleElevation(map, lng, lat, view).then(({ elevation, error }) => {
-      setPoints((prev) => {
-        const idx = prev.findIndex((p) => p.lng === lng && p.lat === lat && p.elevation === null && !p.error)
-        if (idx === -1) return prev
-        const next = [...prev]
-        next[idx] = { lng, lat, elevation, error, view }
-        return next
-      })
-    })
-  }, [mapRef, sampleElevation, setPoints])
+    // Its elevation: the sampling effect below.
+  }, [mapRef, setPoints])
 
-  // Any point that has no elevation yet gets sampled, whoever added it. The
-  // click handler seeds one that way too, so a point placed by the walkthrough
-  // (product-tour.tsx) resolves through exactly the same path as a clicked one
-  // rather than needing its own.
+  // The other reference (Absolute, LRM), or LRM's other radius: the points
+  // are read again, or the pins and the panel would show the old figure under
+  // the new heading (as they did until 2026-12-15). Before the sampling
+  // effect, which picks the emptied points up.
+  const lrmReference = state.elevationPickerReferenceMode === "lrm"
+  const referenceKey = lrmReference ? `lrm:${state.lrmRadius}` : "absolute"
+  const sampledReferenceRef = useRef(referenceKey)
+  useEffect(() => {
+    if (sampledReferenceRef.current === referenceKey) return
+    sampledReferenceRef.current = referenceKey
+    setPoints((prev) => (prev.length ? prev.map((p) => ({ ...p, elevation: null, error: undefined })) : prev))
+  }, [referenceKey, setPoints])
+
+  // Any point that has no elevation yet gets sampled, whoever added it: a
+  // click, the walkthrough (product-tour.tsx), or the reset above. A change of
+  // the points drops the reads under way and starts the missing ones again.
   useEffect(() => {
     const map = mapRef.current?.getMap()
     if (!map) return
@@ -555,9 +565,13 @@ export const ElevationPickerSection: React.FC<{
     }
   }, [isActive, maps, handleMapClick])
 
-  // Keep on-map markers in sync with picked points.
+  // Keep on-map markers in sync with picked points, each with its elevation
+  // beside it (lib/pin-label.ts): the panel's figure, dark on any imagery, on
+  // every view that shows the pin. It takes no pointer events, so a click or
+  // a drag on it reaches the map.
   useEffect(() => {
     markersRef.current.forEach((m) => m.remove())
+    const labels: { map: maplibregl.Map; point: PickedPoint; other?: PickedPoint; el: HTMLElement }[] = []
     markersRef.current = maps.flatMap((map) => points.map((point, idx) => {
       const el = document.createElement("div")
       el.style.width = "14px"
@@ -566,14 +580,42 @@ export const ElevationPickerSection: React.FC<{
       el.style.border = "2px solid white"
       el.style.boxShadow = "0 0 4px rgba(0,0,0,0.6)"
       el.style.background = MARKER_COLORS[idx] || MARKER_COLORS[0]
+      const label = document.createElement("div")
+      label.dataset.elevationLabel = String(idx + 1)
+      label.textContent = pinElevationText(point, lrmReference)
+      Object.assign(label.style, {
+        position: "absolute", top: "50%", transform: "translateY(-50%)", pointerEvents: "none", whiteSpace: "nowrap",
+        padding: "1px 5px", borderRadius: "4px", background: "rgba(17,24,39,0.82)", color: "#ffffff",
+        font: "600 12px/16px ui-sans-serif, system-ui, sans-serif", fontVariantNumeric: "tabular-nums", boxShadow: "0 0 0 1px rgba(255,255,255,0.35)",
+      })
+      el.appendChild(label)
+      labels.push({ map, point, other: points[1 - idx], el: label })
       return new maplibregl.Marker({ element: el }).setLngLat([point.lng, point.lat]).addTo(map)
     }))
 
+    // The side each label sits on, followed as the camera moves: the map runs
+    // under the sidebar, which covers its right edge.
+    const place = () => {
+      const screenRight = window.innerWidth - sidebarPx
+      for (const { map, point, other, el } of labels) {
+        const box = map.getContainer().getBoundingClientRect()
+        const xOf = (p: PickedPoint) => box.left + map.project([p.lng, p.lat]).x
+        const side = pinLabelSide(xOf(point), el.offsetWidth, { left: box.left, right: Math.min(box.right, screenRight) }, other && xOf(other))
+        // From the 10 px the dot has inside its border.
+        const gap = `${PIN_LABEL_OFFSET_PX + 5}px`
+        el.style.left = side === "right" ? gap : ""
+        el.style.right = side === "left" ? gap : ""
+      }
+    }
+    place()
+    for (const map of maps) { map.on("move", place); map.on("resize", place) }
+
     return () => {
+      for (const map of maps) { map.off("move", place); map.off("resize", place) }
       markersRef.current.forEach((m) => m.remove())
       markersRef.current = []
     }
-  }, [points, maps])
+  }, [points, maps, lrmReference, sidebarPx])
 
   // Draped line between the two picked points, colored BY ELEVATION (or by
   // slope, in the chart's bands, when the profile's Color by slope is on). A `line`
@@ -743,7 +785,7 @@ export const ElevationPickerSection: React.FC<{
   const formatElevation = (p: PickedPoint) => {
     if (p.error) return p.error
     if (p.elevation === null) return "…"
-    return `${p.elevation.toFixed(1)} m`
+    return pinElevationText(p, lrmReference)
   }
 
   // 6 decimal places in degrees ≈ 11cm at the equator — plenty for the "10cm

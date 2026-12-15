@@ -124,6 +124,7 @@ import { planetTileProtocol } from '@/lib/planet-tiles'
 import { ISOLINE_MEASURE_IDS } from '@/lib/isoline-measures'
 import { IsolineLayers } from './LayersAndSources/IsolineLayers'
 import { parseSourceNames, parseSourceMeta } from '@/lib/portable-share-url'
+import { useCogCaptureDates } from "@/lib/use-cog-capture-dates"
 import { blobnessProtocol } from '@/lib/blobness-protocol'
 import { svfProtocol } from '@/lib/svf-protocol'
 import { opennessProtocol } from '@/lib/openness-protocol'
@@ -2660,12 +2661,15 @@ export function TerrainViewer() {
     ])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // The capture date of a COG that came without one, whatever added it.
+  useCogCaptureDates()
   // A library entry, once added, is a copy in localStorage: fixes shipped
   // later in lib/custom-sources.json (a nodata sentinel, a titiler pin, a
   // zoom floor) never reached it, so e.g. GEDTM30 stayed broken for anyone
   // who had added it before its fix. Library-managed entries (same id as a
   // library entry) are refreshed from the library once per load; the pairing
-  // fields, which the user sets, are kept.
+  // fields, which the user sets, are kept, and the capture date (read from
+  // the file or set in its dialog; until 2026-12-15 each load dropped it).
   useEffect(() => {
     const refresh = <T extends { id: string }>(list: T[], library: T[], keep: (keyof T)[]): T[] | null => {
       let changed = false
@@ -2682,7 +2686,7 @@ export function TerrainViewer() {
     }
     const t = refresh(customTerrainSources, SAMPLE_TERRAIN_SOURCES, ["linkedBasemapId"])
     if (t) setCustomTerrainSources(t)
-    const b = refresh(customBasemapSources, SAMPLE_BASEMAP_SOURCES, ["linkedTerrainId", "opacity"])
+    const b = refresh(customBasemapSources, SAMPLE_BASEMAP_SOURCES, ["linkedTerrainId", "opacity", "captureDate", "captureDateRead"])
     if (b) setCustomBasemapSources(b)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -3103,7 +3107,8 @@ export function TerrainViewer() {
         // rotated 2D view too.
         const fromOther = prevViewModeRef.current !== null && prevViewModeRef.current !== "2d"
         const bearing = fromOther ? 0 : map.getBearing()
-        if (map.getBearing() !== bearing || map.getPitch() !== 0) map.easeTo({ bearing, pitch: 0, duration: 500 })
+        // A roll (a saved pose can hold one) is levelled with the pitch.
+        if (map.getBearing() !== bearing || map.getPitch() !== 0 || map.getRoll() !== 0) map.easeTo({ bearing, pitch: 0, roll: 0, duration: 500 })
         // A right-drag (or ctrl-drag) is how one tilts a 3D map: in 2D it
         // does nothing, so say why, once per session, with the way out.
         const onDown = (e: maplibregl.MapMouseEvent) => {
@@ -3497,7 +3502,7 @@ export function TerrainViewer() {
   // too, whatever the views and the Raster Basemap mode, and keeps it while
   // one is left on (lib/timeline-catalogs.ts historicalTimelineGroupOn).
   const historicalTimelineActive = isHistoricalMode
-    || (isHistoricalSourceActive(state) && state.showRasterBasemap)
+    || (isHistoricalSourceActive(state, (id) => customBasemapSources.some((s) => s.id === id && !!s.captureDate)) && state.showRasterBasemap)
     || historicalTimelineGroupOn(state.timelineCatalogs, state.coverageOverlays)
   const historicalTimelineVisible = historicalTimelineActive && !state.historicalTimelineCollapsed
 
@@ -4389,9 +4394,14 @@ export function TerrainViewer() {
           sky={state.showBackground && !isHistoricalMode ? getSkyConfig() : getNoSkyConfig()}
           minPitch={0}
           // 2D is a locked nadir top-down view: no pitch (maxPitch 0) and no
-          // rotation (dragRotate off, roll off). 3D/globe stay free.
+          // rotation (dragRotate off). 3D/globe stay free.
           maxPitch={state.viewMode === "2d" ? 0 : maxPitchSetting}
-          rollEnabled={state.viewMode !== "2d"}
+          // Off in every mode: MapLibre rolls the horizon on Ctrl + right-drag,
+          // a gesture kept free for the fly controls to come (its vertical part
+          // still tilts: MapLibre's pitch handler takes any right-drag). Roll set by code
+          // (a keyframe animation, a saved pose: jumpTo) does not need it, and
+          // the compass button levels a view that has some.
+          rollEnabled={false}
           // pitchWithRotate is a maplibre-gl-js *construction-time-only* option — there's no
           // imperative setter, so gating it on viewMode meant a map first created in "2d" mode
           // (pitchWithRotate baked in as false) stayed locked out of right-click-drag pitch

@@ -63,6 +63,13 @@ export function itemRefOf(id: string): string {
   return (url && refByUrl.get(urlKey(url))) || own
 }
 
+/** The prefix of a dated ELI layer's basemap id (lib/eli-timeline.ts). */
+export const ELI_BASEMAP_PREFIX = "custom-basemap-eli-"
+/** The item a tick stands for, in the form itemRefOf gives a view's source:
+ *  an ELI tick's ref is its bare layer id. */
+export const tickItemRef = (t: { source?: string; ref?: string }): string | undefined =>
+  !t.ref ? undefined : t.source === "eli" ? `${ELI_BASEMAP_PREFIX}${t.ref}` : itemRefOf(t.ref)
+
 /** Whether two ids (an overlay's or a basemap's, a tick's ref) name the same item. */
 export const sameCatalogItem = (a: string | undefined | null, b: string | undefined | null): boolean =>
   !!a && !!b && (a === b || itemRefOf(a) === itemRefOf(b))

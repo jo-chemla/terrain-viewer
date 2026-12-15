@@ -91,7 +91,9 @@ export function useCoverageUseRequest(setState: AppStateUpdater) {
       const found = catalogBasemap(key)
       if (!found) return
       const src: CustomBasemapSource = kind === "catalog-overlay" ? { ...found, role: "overlay", stack: "top", opacity: found.opacity ?? 100, transient: false } : found
-      setBasemaps((prev) => (prev.some((x) => x.id === src.id) ? prev.map((x) => (x.id === src.id ? src : x)) : [...prev, src]))
+      // An entry the user already keeps stays theirs (its name, opacity and
+      // capture date, and not transient again): only its slot follows the pick.
+      setBasemaps((prev) => (prev.some((x) => x.id === src.id) ? prev.map((x) => (x.id === src.id ? { ...src, ...(x.transient ? {} : x), role: src.role, stack: src.stack ?? x.stack, transient: x.transient ? src.transient : false } : x)) : [...prev, src]))
       activateBasemapSource(setState, src, side)
       return
     }

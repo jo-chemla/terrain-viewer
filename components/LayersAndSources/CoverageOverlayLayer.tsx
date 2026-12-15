@@ -5,7 +5,7 @@ import { Source, Layer, useMap } from "react-map-gl/maplibre"
 import type { MapLayerMouseEvent, ExpressionSpecification, MapSourceDataEvent } from "maplibre-gl"
 import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection, Geometry, GeoJsonProperties, Position } from "geojson"
-import { useAtomValue, useSetAtom } from "jotai"
+import { getDefaultStore, useAtomValue, useSetAtom } from "jotai"
 import { coverageOverlaysAtom, coverageLoadingAtom, coverageCountsAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
 import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Tip } from "@/components/ui/tooltip"
 import { Maximize, Minimize, X } from "lucide-react"
 import { CoverageResults } from "./CoverageResults"
-import { coverageInViewAtom, overlapStats, overlapLabel, byOverlap, coverageSourcePrefix, coverageGroupOfLeaf, type CoverageInViewItem, type ViewBbox } from "@/lib/coverage-in-view"
+import { coverageInViewAtom, overlapStats, itemOverlapStats, overlapLabel, byOverlap, coverageSourcePrefix, coverageGroupOfLeaf, type CoverageInViewItem, type ViewBbox } from "@/lib/coverage-in-view"
 import { coverageMostlyPictured, coverageResultsKind, hitDate, type CoverageHit } from "@/lib/coverage-results"
 import { activeExtentIdsAtom } from "@/lib/settings-atoms"
 import { useCoverageResultsLayout } from "./use-coverage-results-layout"
@@ -343,8 +343,9 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
             const pieces = mapterhornPieces(m).get(String(p.source))
             hit.stats = pieces?.length ? overlapStats({ type: "MultiPolygon", coordinates: pieces }, bbox, centre) : null
           } else if (f.layer.id === CATALOG_FOOTPRINTS_FILL_ID) {
-            const [w, so, ea, n] = hit.bounds!
-            hit.stats = overlapStats({ type: "Polygon", coordinates: [[[w, so], [ea, so], [ea, n], [w, n], [w, so]]] }, bbox, centre)
+            // The item's own outline, as drawn (the rendered feature's is cut at its tile).
+            const own = getDefaultStore().get(catalogFootprintsAtom)?.features.find((x) => x.properties?.ref === p.ref)?.geometry
+            hit.stats = itemOverlapStats(hit.bounds!, own?.type === "Polygon" || own?.type === "MultiPolygon" ? own : null, bbox, centre)
           } else {
             const geom = geometryByKey.get(`${p.label}|${p.detail}`)
             hit.stats = overlapStats(geom, bbox, centre)

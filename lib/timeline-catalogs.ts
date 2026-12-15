@@ -43,6 +43,8 @@ import { createRecordReader, type RecordReader } from "./record-reader"
 import { rumseyBatch, rumseyIdOf, type RumseyBatch } from "./rumsey-batch"
 import { allmapsItemId, catalogItemRef, noteCatalogItemUrl } from "./catalog-item-ref"
 import { bboxKey, createQueryCache } from "./query-cache"
+import { captureOutline, itemBounds, outlineOf, type Outline } from "./item-footprint"
+import { captureDateFromStac } from "./capture-date"
 
 const ALLMAPS_ANNOTATIONS = "https://annotations.allmaps.org"
 import { gsdFromZoom } from "./gsd"
@@ -266,6 +268,11 @@ export interface CatalogProgress { done: number; total?: number }
 export type PartialTicks = (ticks: CatalogTick[], progress?: CatalogProgress) => void
 /** What a catalog knows about an item beyond its date, for the tick card. */
 export interface TickMeta { gsd?: number; date?: string; licence?: string; url?: string; thumb?: string; /** A larger picture than `thumb` for the preview window (Map Warper's is 100 px). */ preview?: string; provider?: string; /** The item's extent when it is not a registered basemap's (ELI). */ bounds?: [number, number, number, number]
+  /** The item's own outline, when its record has one (a STAC item's
+   *  geometry, every tile's of a capture; a map sheet's): what the map draws
+   *  and hits. Absent: its bounds say all there is. Cleaned and thinned by
+   *  lib/item-footprint.ts. */
+  footprint?: Outline
   /** The date is a guess (a year in the title, "[1739?]", a decade): printed "c. …". */ approximate?: boolean
   /** Where the date was read ("metadata: Pub Date", "title"). */ dateSource?: string
   /** Cloud cover, percent (STAC's eo:cloud_cover). */ cloud?: number
@@ -497,7 +504,7 @@ export function stacItemsToTicks(catalog: string, spec: StacSpec, bbox: Bbox, fe
   }
   const ticks: CatalogTick[] = []
   for (const [group, items] of groups) {
-    const f = items.find((x) => Array.isArray(x.bbox) && containsPt(x.bbox as Bbox, cx, cy)) ?? items[0]
+    const f = items.find((x) => { const b = itemBounds(x); return !!b && containsPt(b, cx, cy) }) ?? items[0]
     const p = (f.properties ?? {}) as StacProps
     const dt = String(p.datetime ?? p.start_datetime ?? p.end_datetime)
     const dateMs = parseUtcMs(dt)
@@ -518,24 +525,27 @@ export function stacItemsToTicks(catalog: string, spec: StacSpec, bbox: Bbox, fe
     const cloud = typeof p["eo:cloud_cover"] === "number" ? p["eo:cloud_cover"] : undefined
     const via = f.links?.find((l) => l.rel === "via")
     const meta: TickMeta = { gsd: Number.isFinite(Number(p.gsd)) ? Number(p.gsd) : undefined, thumb, provider: def.label, licence, ...(cloud !== undefined ? { cloud } : {}), ...(via ? { via: { url: via.href, title: via.title } } : {}) }
+    // The day, for the source a pick of this item can be kept as; none for
+    // a year-long mosaic (lib/capture-date.ts).
+    const captureDate = captureDateFromStac(f) ?? undefined
     if (!href) {
-      const bounds = unionBbox(items.flatMap((it) => (Array.isArray(it.bbox) && it.bbox.length === 4 ? [it.bbox as Bbox] : [])))
-      ticks.push(noImageTick(catalog, f.id, dateMs, label, { ...meta, url: info, bounds }))
+      const bounds = unionBbox(items.flatMap((it) => { const b = itemBounds(it); return b ? [b] : [] }))
+      ticks.push(noImageTick(catalog, f.id, dateMs, label, { ...meta, url: info, bounds, footprint: captureOutline(items) }))
       continue
     }
     // Several COGs of one pass: drawn together, under one id whatever the view.
     const captureId = `${catalog}|${group}`
     if (items.length > 1 || hasCapture(captureId)) {
-      const cogs = items.flatMap((it) => { const c = stacAssetHref(it.assets, spec.assetKeys); return c && Array.isArray(it.bbox) ? [{ href: c, bbox: it.bbox as Bbox }] : [] })
+      const cogs = items.flatMap((it) => { const c = stacAssetHref(it.assets, spec.assetKeys), b = itemBounds(it); return c && b ? [{ href: c, bbox: b }] : [] })
       if (cogs.length) {
         const bounds = updateCapture(captureId, cogs, bbox)
-        const t = register(catalog, group, dateMs, label, { name, url: captureTileUrl(captureId), type: "tms", role: "basemap", bounds, description, infoUrl: info, maxzoom: 21 } as Omit<CustomBasemapSource, "id">, meta)
+        const t = register(catalog, group, dateMs, label, { name, url: captureTileUrl(captureId), type: "tms", role: "basemap", bounds, description, infoUrl: info, maxzoom: 21, captureDate } as Omit<CustomBasemapSource, "id">, { ...meta, footprint: captureOutline(items) })
         noteAssetUrls(t.ref, items)
         ticks.push(t)
         continue
       }
     }
-    const t = register(catalog, f.id, dateMs, label, cogSource(name, href, f.bbox as Bbox | undefined, description, info), meta)
+    const t = register(catalog, f.id, dateMs, label, { ...cogSource(name, href, itemBounds(f), description, info), captureDate }, { ...meta, footprint: captureOutline([f]) })
     noteAssetUrls(t.ref, [f])
     ticks.push(t)
   }
@@ -583,7 +593,7 @@ async function planetTicks(bbox: Bbox, signal?: AbortSignal, onPartial?: Partial
   for (const c of shownCols) {
     if (colsDone++ && !signal?.aborted) onPartial?.(ticks.slice(), { done: colsDone - 1, total: shownCols.length })
     // The scene under the view centre, from at most 8 item reads.
-    let pick: { it: { bbox?: number[]; assets?: Record<string, RawAsset>; properties?: Record<string, unknown>; id?: string; [k: string]: unknown }; href: string } | null = null
+    let pick: { it: { bbox?: number[]; geometry?: unknown; assets?: Record<string, RawAsset>; properties?: Record<string, unknown>; id?: string; [k: string]: unknown }; href: string } | null = null
     for (const href of c.items.slice(0, 8)) {
       const it = await json(href, signal).catch(() => null)
       if (!it) continue
@@ -598,8 +608,8 @@ async function planetTicks(bbox: Bbox, signal?: AbortSignal, onPartial?: Partial
     if (!Number.isFinite(dateMs)) continue
     const date = isoFromUtcMs(dateMs)
     const thumbRel = pick.it.assets?.thumbnail?.href
-    ticks.push(register("cat-planet", pick.it.id ?? c.url, dateMs, `Planet DD · ${c.title} · ${date}`, cogSource(`Planet · ${c.title} · ${date}`, hrefAbs, pick.it.bbox as Bbox | undefined, `Planet disaster data, ${c.title}, ${date}`, "https://www.planet.com/disasterdata/"),
-      { thumb: thumbRel ? new URL(thumbRel, pick.href).href : undefined, provider: "Planet", licence: "CC BY-NC 4.0", gsd: Number(pick.it.properties?.gsd) || undefined }))
+    ticks.push(register("cat-planet", pick.it.id ?? c.url, dateMs, `Planet DD · ${c.title} · ${date}`, { ...cogSource(`Planet · ${c.title} · ${date}`, hrefAbs, itemBounds(pick.it), `Planet disaster data, ${c.title}, ${date}`, "https://www.planet.com/disasterdata/"), captureDate: date },
+      { thumb: thumbRel ? new URL(thumbRel, pick.href).href : undefined, provider: "Planet", licence: "CC BY-NC 4.0", gsd: Number(pick.it.properties?.gsd) || undefined, footprint: captureOutline([pick.it]) }))
   }
   return ticks
 }
@@ -813,7 +823,7 @@ async function slubTicks(bbox: Bbox, signal?: AbortSignal): Promise<CatalogTick[
       name: `${title} (${year})`, url: `${tms}/{z}/{x}/{y}.png`, type: "tms", scheme: "tms", role: "basemap", bounds: b, maxzoom: 18,
       description: `SLUB Virtuelles Kartenforum, ${p.map_type ?? "map"}${p.map_scale ? ` 1:${Number(p.map_scale).toLocaleString("en-US")}` : ""}, ${year}`,
       infoUrl: p.permalink ?? `https://kartenforum.slub-dresden.de/`,
-    } as Omit<CustomBasemapSource, "id">, { thumb: p.thumb_url || undefined, provider: "SLUB Kartenforum", url: p.permalink || undefined }))
+    } as Omit<CustomBasemapSource, "id">, { thumb: p.thumb_url || undefined, provider: "SLUB Kartenforum", url: p.permalink || undefined, footprint: outlineOf(p.geometry) ?? undefined }))
   }
   return ticks
 }
@@ -827,7 +837,7 @@ function coronaTicks(bbox: Bbox): CatalogTick[] {
   for (const b of coronaBlocks as { id: string; date: string | null; bbox: Bbox }[]) {
     if (!b.date || !intersects(b.bbox, bbox)) continue
     ticks.push(register("cat-corona", b.id, Date.parse(b.date), `CORONA · ${b.id} · ${b.date}`, {
-      name: `CORONA ${b.id} (${b.date})`,
+      name: `CORONA ${b.id} (${b.date})`, captureDate: b.date,
       url: `https://geoserve.cast.uark.edu/geoserver/wms?service=WMS&version=1.1.1&request=GetMap&layers=corona:${b.id}&styles=&srs=EPSG:3857&bbox={bbox-epsg-3857}&width=256&height=256&format=image/png&transparent=true`,
       type: "wms", role: "basemap", bounds: b.bbox, maxzoom: 16,
       description: `CORONA KH-4 mosaic ${b.id}, ${b.date}, CORONA Atlas of the Middle East (CAST, University of Arkansas)`, infoUrl: "https://corona.cast.uark.edu/",
@@ -870,7 +880,7 @@ async function usgsTopoTicks(bbox: Bbox | null, signal?: AbortSignal, text?: str
       type: "wms", role: "basemap", bounds: b,
       description: `USGS historical topographic map, ${a.Map_Name}${a.State ? `, ${a.State}` : ""}, ${scale}, printed ${year}${survey}`,
       infoUrl: "https://livingatlas.arcgis.com/topomapexplorer/",
-    } as Omit<CustomBasemapSource, "id">))
+    } as Omit<CustomBasemapSource, "id">, { footprint: outlineOf(f.geometry?.rings ? { type: "MultiPolygon", coordinates: f.geometry.rings.map((r: unknown) => [r]) } : null) ?? undefined }))
   }
   return ticks
 }
@@ -1121,6 +1131,8 @@ async function nationalTicks(src: NatSource, bbox: Bbox, signal?: AbortSignal, o
     const t = nationalLayerTiles(src, l)
     return register(src.id, l.key, dateMs, `${src.short} · ${l.label} · ${when}`, {
       name: `${src.label}: ${l.label}`, url: t.tiles[0], type: l.type, role: "basemap", bounds: t.bounds, maxzoom: l.maxzoom, minzoom: l.minzoom, ...(l.tileSize ? { tileSize: l.tileSize } : {}),
+      // The flight index's day; a 1 January stands for a year there.
+      ...(flown && /^\d{4}-\d{2}-\d{2}$/.test(flown) && !flown.endsWith("-01-01") ? { captureDate: flown } : {}),
       description: `${src.label}, ${l.label}${flown ? `, flown ${flown}` : ""}. ${src.licence}.`, infoUrl: src.infoUrl,
     } as Omit<CustomBasemapSource, "id">, { licence: src.licence, provider: src.label, gsd: gsdM, date: flown })
   }
@@ -1250,24 +1262,25 @@ const manifestReader = createRecordReader<ManifestInfo>((m) => ({ date: iiifMani
 const VAGUE_LABEL = /^(np|n\.?p\.?|recto|verso|front|back|image|img|page|p\.?|f\.?|folio|sheet|blad|vue|view|carte|map|plan)?\s*[\divxlc.-]*$/i
 const betterTitle = (canvas: string | undefined, manifest: string | undefined): string | undefined =>
   canvas && !VAGUE_LABEL.test(canvas.trim()) ? canvas : manifest ?? canvas
-type AllmapsMeta = NonNullable<ReturnType<typeof allmapsMeta>>
+type AllmapsMeta = NonNullable<ReturnType<typeof allmapsMeta>> & { footprint?: Outline }
 /** The dated ticks of a set of Allmaps maps (exported for the offline test:
  *  `reader` and the features are injected there). */
-export async function allmapsTicksOf(catalog: "cat-allmaps" | "cat-rumsey", features: { properties?: unknown }[], signal?: AbortSignal, onPartial?: PartialTicks, reader: RecordReader<ManifestInfo> = manifestReader, batch: RumseyBatch = rumseyBatch): Promise<CatalogTick[]> {
+export async function allmapsTicksOf(catalog: "cat-allmaps" | "cat-rumsey", features: { properties?: unknown; geometry?: unknown }[], signal?: AbortSignal, onPartial?: PartialTicks, reader: RecordReader<ManifestInfo> = manifestReader, batch: RumseyBatch = rumseyBatch): Promise<CatalogTick[]> {
   const ticks: CatalogTick[] = []
   const push = (id: string, meta: AllmapsMeta, date: ItemDate, title: string) => {
     const when = formatItemDate(date)
     ticks.push(register(catalog, id, Date.UTC(date.year, 0, 1), `${catalog === "cat-rumsey" ? "Rumsey" : "Allmaps"} · ${title} · ${when}`, {
       name: title, url: meta.annotationUrl, type: "iiif", role: "overlay", stack: "top", resolutionM: meta.gsd,
       description: `Georeferenced IIIF map, Allmaps annotation ${id} · ${meta.detail}`, infoUrl: meta.pageUrl, provider: "allmaps", bounds: meta.bounds,
-    } as Omit<CustomBasemapSource, "id">, { provider: meta.providerLabel ?? "Allmaps", url: meta.pageUrl, gsd: meta.gsd, thumb: meta.thumb, date: when, approximate: date.approximate, dateSource: date.source }, allmapsItemId(id)))
+    } as Omit<CustomBasemapSource, "id">, { provider: meta.providerLabel ?? "Allmaps", url: meta.pageUrl, gsd: meta.gsd, thumb: meta.thumb, date: when, approximate: date.approximate, dateSource: date.source, footprint: meta.footprint }, allmapsItemId(id)))
   }
   const queue: { id: string; meta: AllmapsMeta }[] = []
   const seen = new Set<string>()
   for (const f of features) {
     const id = String((f.properties as { overlay?: string } | null)?.overlay ?? "").replace(/^allmaps:/, "")
-    const meta = allmapsMeta(id)
-    if (!meta || seen.has(id)) continue
+    const known = allmapsMeta(id)
+    if (!known || seen.has(id)) continue
+    const meta: AllmapsMeta = { ...known, footprint: outlineOf(f.geometry) ?? undefined }
     seen.add(id)
     if (meta.manifest) queue.push({ id, meta })
     else {
