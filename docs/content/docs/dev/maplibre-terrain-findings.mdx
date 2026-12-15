@@ -1,0 +1,149 @@
+---
+title: MapLibre terrain findings
+description: "Two MapLibre terrain problems traced on 2026-12-15: clicks that miss the ground after the DEM source is replaced, and coarse tiles with a narrow lens on 3D terrain, with the measurements behind both"
+---
+
+Measured on 2026-12-15 in Chrome with a real GPU, on MapLibre 6.13.0 (the app's version) and 6.22.0 (the latest). The test pages are plain MapLibre with no code of ours. The posts to make from this are on [Upstream requests](/dev/upstream-requests).
+
+## Clicks that miss the ground [#stale-height-index]
+
+**Symptom.** On some 3D links just opened, with the map idle, a click landed up to 2.6 km behind the ground under the cursor.
+
+**Cause.** Two parts, one ours and one MapLibre's:
+
+1. The app replaces the DEM source while the terrain is using it. `TerrainSources` (`MapSources.tsx`) mounts `terrainSource` with the configured max zoom, then a probe finds the deepest zoom with data at that place (18 becomes 17 over Zermatt, 16 at Fuji, 12 in the Andes). The max zoom is in the `<Source>` key, so react-map-gl removes the source and adds a new one under the same id. `applyTerrain` (`TerrainViewer.tsx`) does not run again, since nothing it depends on changed.
+2. MapLibre lets a source be removed under a terrain. The terrain keeps the removed source's tile manager and goes on loading tiles with it, but `removeSource` has cut that tile manager off from the map. Its `data` events go nowhere, and in 6.13 those events are what resets the height index.
+
+The order of events on the failing view: terrain set, index built with no DEM, source removed and added again, index reset and built again with no DEM, the twelve DEM tiles load in the detached tile manager with no event, map idle. The index stays at -10 to 10 m.
+
+**Every view was affected, not only the failing ones.** In six views out of six the terrain ended on the removed source. The click is wrong only when nothing resets the index afterwards. A change in the set of drawn terrain tiles does reset it, and that happens by chance once the heights are known.
+
+| View | Max zoom, terrain / current source | Click off by | With the terrain bound again |
+|---|---|---|---|
+| Matterhorn, zoom 13.2 | 18 / 17 | 0 m | 0 m |
+| Zermatt profile, zoom 12.4 | 18 / 17 | 2,632 m | 0 m |
+| Plane slicer, zoom 12.2 | 18 / 17 | 2,240 m | 0 m |
+| Grenoble, zoom 12.5 | 18 / 17 | 253 m | 0 m |
+| Fuji, zoom 12 | 18 / 16 | 0 m | 0 m |
+| Andes, zoom 12 | 18 / 12 | 0 m | 0 m |
+
+**Plain MapLibre does it too**, three runs each on a public terrarium source. `setStyle` with a changed DEM source is enough, since the style diff replaces the source without setting the terrain again.
+
+| | 6.13.0 | 6.22.0 |
+|---|---|---|
+| Terrain left alone | right | right |
+| `setStyle` with the DEM source changed | click 3,604 m off, 3 of 3; map flat | click right; map flat, 3 of 3 |
+| `removeSource` then `addSource` | click 3,604 m off, 2 of 3 | click right; terrain on the removed source, 3 of 3 |
+| The same, then `setTerrain` | right | right |
+
+[PR 9220](https://github.com/maplibre/maplibre-gl-js/pull/9220) (6.22) makes the terrain listen to its tile manager directly, so the index is reset and clicks are right. The terrain still uses the removed source, and the map does not repaint when its tiles arrive: it can stay flat until the next frame.
+
+**What to do in the app** (not done here). Call `setTerrain` again when the source bound to the terrain is no longer the one in the style. `applyTerrain` already makes that comparison, it only has to run after a remount. This was tested from outside on the six views above, with the `resetElevationCache()` workaround disabled: all six came back to 0 m. After that the workaround can go, on 6.13 already. An upgrade to 6.22 alone also makes it unnecessary for clicks, but leaves the terrain on the wrong source, so the app fix is needed either way.
+
+## Narrow lens on 3D terrain [#narrow-lens]
+
+[Issue 7146](https://github.com/maplibre/maplibre-gl-js/issues/7146): with a narrow field of view and a high pitch, MapLibre picks very coarse tiles. The proposed change computes the fall-off from the default 36.87° when the lens is narrower.
+
+**It works on terrain, and it is better than on a flat map**, because today the elevation mesh gets coarse along with the imagery. Nothing broke in the runs below.
+
+### Four ways compared
+
+Matterhorn (45.9763, 7.6586), zoom 14, 1600 × 900, terrarium DEM, hillshade, Esri imagery, OpenFreeMap roads and peaks.
+
+- **Now**: MapLibre unchanged.
+- **API, all sources**: `setSourceTileLodParams` on every source, with the value that gives the same fall-off as the change.
+- **API, not the DEM**: the same without the terrain's DEM source.
+- **Change**: the source patched with `Math.max(cameraVerticalFOV, 36.87)`.
+
+Each cell is terrain tiles, the zoom of the one under the center, and the ground elevation there. The default lens reads 4,276 m.
+
+| Lens | Pitch | Now | API, all sources | API, not the DEM | Change |
+|---|---|---|---|---|---|
+| 36.87° | 0° | 14, z14, 4,276 m | same | same | same |
+| 36.87° | 60° | 20, z14, 4,276 m | same | same | same |
+| 36.87° | 70° | 27, z14, 4,276 m | same | same | same |
+| 36.87° | 80° | 29, z14, 4,276 m | same | same | same |
+| 20° | 0° | 14, z14, 4,276 m | same | same | same |
+| 20° | 60° | 18, z14, 4,276 m | 18, z14, 4,276 m | 18, z14, 4,276 m | 19, z14, 4,276 m |
+| 20° | 70° | 11, z13, 4,277 m | 11, z13, 4,277 m, **hole** | 11, z13, 4,277 m | 18, z14, 4,276 m |
+| 20° | 80° | 17, z13, 4,277 m | 17, z13, 4,277 m | 17, z13, 4,277 m | 18, z13, 4,277 m |
+| 10° | 0° | 13, z14, 4,276 m | 13, z14, 4,276 m | 13, z14, 4,276 m | 14, z14, 4,276 m |
+| 10° | 60° | 9, z13, 4,277 m | 9, z13, 4,277 m | 9, z13, 4,277 m | 12, z13, 4,277 m |
+| 10° | 70° | 6, z12, 4,274 m | 6, z12, 4,274 m, **hole** | 6, z12, 4,274 m | 11, z13, 4,277 m |
+| 10° | 80° | 5, z11, 4,261 m | 7, z11, **2,758 m** | 5, z11, 4,261 m | 17, z13, 4,277 m |
+| 5° | 0° | 10, z14, 4,276 m | 10, z14, 4,276 m | 10, z14, 4,276 m | 14, z14, 4,276 m |
+| 5° | 60° | 4, z12, 4,274 m | 7, z12, **2,758 m** | 4, z12, 4,274 m | 12, z13, 4,277 m |
+| 5° | 70° | 4, z11, 4,261 m | 4, z11, **2,758 m** | 4, z11, 4,261 m | 14, z13, 4,277 m |
+| 5° | 80° | 3, z11, 4,261 m | 3, z11, **2,758 m** | 3, z11, 4,261 m | 14, z12, 4,274 m |
+| 2° | 0° | 10, z14, 4,276 m | 10, z14, 4,276 m | 10, z14, 4,276 m | 14, z14, 4,276 m |
+| 2° | 60° | 2, z11, 4,261 m | 2, z11, **2,758 m** | 2, z11, 4,261 m | 11, z13, 4,277 m |
+| 2° | 70° | 2, z10, 4,163 m | 2, z10, **2,758 m** | 2, z10, 4,163 m | 14, z13, 4,277 m |
+| 2° | 80° | 2, z9, 3,800 m | 2, z9, **2,758 m** | 2, z9, 3,800 m | 14, z12, 4,274 m |
+
+Tiles drawn per source, as DEM / hillshade / imagery / vector, then GPU textures and their size without mipmaps:
+
+| Lens | Pitch | Now | API, not the DEM | Change |
+|---|---|---|---|---|
+| 36.87° | 70° | 41 / 62 / 62 / 27, 292, 166 MB | 41 / 62 / 62 / 27, 288, 166 MB | 41 / 62 / 62 / 27, 292, 166 MB |
+| 36.87° | 80° | 42 / 39 / 39 / 29, 236, 157 MB | 42 / 39 / 39 / 29, 228, 157 MB | 42 / 39 / 39 / 29, 236, 157 MB |
+| 10° | 70° | 10 / 24 / 24 / 6, 97, 49 MB | 10 / 56 / 56 / 13, 211, 75 MB | 17 / 51 / 51 / 11, 200, 91 MB |
+| 5° | 70° | 8 / 7 / 7 / 4, 42, 29 MB | 8 / 65 / 65 / 16, 243, 74 MB | 20 / 46 / 46 / 14, 193, 99 MB |
+| 2° | 70° | 5 / 3 / 3 / 2, 21, 17 MB | 5 / 68 / 68 / 17, 251, 68 MB | 20 / 45 / 45 / 14, 190, 98 MB |
+| 2° | 80° | 5 / 2 / 2 / 2, 18, 16 MB | 5 / 79 / 79 / 16, 279, 76 MB | 19 / 66 / 66 / 14, 248, 114 MB |
+
+Frame time at 70°, median of four runs on an RTX A1000 laptop GPU: a still frame, then one that redraws every terrain texture. Single runs vary by a factor of two or more, so only large differences mean anything.
+
+| Lens | Now | API, not the DEM | Change |
+|---|---|---|---|
+| 36.87° | 14.6 / 18.1 ms | not run | 15.9 / 18.4 ms |
+| 10° | 6.9 / 10.2 ms | 7.3 / 11.0 ms | 6.0 / 9.8 ms |
+| 5° | 4.2 / 6.2 ms | 5.8 / 8.1 ms | 6.1 / 10.3 ms |
+| 2° | 4.1 / 5.2 ms | 4.4 / 6.2 ms | 5.3 / 9.9 ms |
+
+### Why the API call breaks the relief
+
+`TerrainTileManager.update` calls `coveringTiles` without the source's `calculateTileZoom`, so `setSourceTileLodParams` never reaches the terrain tiles. Each terrain tile looks for the DEM tile one zoom above it, or a loaded parent of that. Once the DEM source loads finer tiles instead, that tile is missing and the search falls back as far as z5. The mountain goes flat. Where such a tile meets a good one, the step can be higher than the skirt (about 490 m at zoom 14) and a hole shows.
+
+Without the DEM source in the call, the imagery is sharper and nothing breaks, but it is drawn into the textures of the same few coarse terrain tiles, on the same coarse mesh. It helps down to about 5° and is still blurred at 2°.
+
+One line in `TerrainTileManager.update`, `calculateTileZoom: this.tileManager._source.calculateTileZoom`, repairs the API call. With it, the API call and the change gave the same terrain tiles in every case.
+
+### What else uses these functions
+
+| User | Effect of the change |
+|---|---|
+| Terrain tiles (`TerrainTileManager.update`) | Finer, in step with the DEM source, since both use the default function |
+| DEM source, imagery, hillshade, vector, symbols (`TileManager.update`) | Finer; more peak names are shown |
+| Terrain textures | Always 1,024 px a tile here; only the number of tiles changes |
+| Height index, `unproject`, `queryTerrainElevation` | Built from the terrain tiles, so more accurate. A grid of 77 points came back to its pixel, except one grazing point at the skyline at 20° and 80° that is off today as well (5 px now, 11 px with the change) |
+| Depth pass, background, and fog in 6.22 | Same default function; finer, flat meshes |
+| Neighbors of different zooms, skirts | No hole once loaded, in any case |
+| Globe | Same gain: at 3° and 75°, zoom 10, the terrain goes from one z6 tile to 11 at z8 and z9. No hole at 36.87°, 10° or 3° |
+
+**At the default lens** the terrain tiles are the same, and the pictures differ no more than two unchanged runs do. The real default is 36.86989764584402°, a little under 36.87, so a patch should use that exact value to change nothing at all.
+
+**Zooming the lens** from 36.87° to 2° and back over 362 frames:
+
+| Pitch | | Largest jump of the ground under the center | Frames with a hole | Largest hole (pixels at quarter size) |
+|---|---|---|---|---|
+| 60° | Now | 1,516 m | 64 | 1,387 |
+| 60° | API, not the DEM | 1,516 m | 10 | 17,982 |
+| 60° | Change | 0.2 m | 3 | 4 |
+| 70° | Now | 496 m | 8 | 78 |
+| 70° | API, not the DEM | 496 m | 206 | 11,582 |
+| 70° | Change | 0.2 m | 40 | 124 |
+| 80° | Now | 482 m | 0 | 0 |
+| 80° | API, not the DEM | 482 m | 26 | 1,381 |
+| 80° | Change | 2.3 m | 10 | 20 |
+
+The holes are tiles still loading, and all were gone at rest. They depend on load order: a second build that picks the same terrain tiles as the change had 18 such frames at 70°, not 40.
+
+On 6.22.0 the same functions are unchanged. Now, the API call on all sources and the change picked the same terrain tiles there as on 6.13.0, at 70° and 80° for 36.87°, 10°, 5° and 2°.
+
+### Which route
+
+**An upstream pull request**, with both lines: the fall-off, and the terrain tiles following the DEM source's function. Until then, leave the app as it is. Do not call `setSourceTileLodParams` on every source. If a narrow lens matters before a release has the fix, call it on every source but `terrainSource`, and expect loading holes while the lens moves. A pnpm patch would also work, but the app loads MapLibre's minified build, so it would have to be redone at each upgrade.
+
+## Not covered
+
+One place, one screen size, pixel ratio 1 for the lens runs, one GPU. Phones were not tested, and the extra textures (about 80 to 100 MB more than now at 2°) matter most there. MapLibre's own unit and render tests were not run with the change.

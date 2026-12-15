@@ -458,5 +458,5 @@ for idle proves nothing. `capture-elevation-picker-shots.mjs` drops the index
 (`map.terrain.resetElevationCache()`) and checks every pick against the
 coordinates the panel shows. The app drops it at every map 'idle' since
 2026-12-15 (TerrainViewer.tsx, onMapReady): the same views went from 2,632 m
-off to 0. MapLibre reworked how terrain follows its DEM events after 6.13
-(PR 9220): on an upgrade, remove the listener and check again.
+off to 0. The cause is a `terrainSource` remount, see
+[maplibre-terrain-orphan-source.md](maplibre-terrain-orphan-source.md).
