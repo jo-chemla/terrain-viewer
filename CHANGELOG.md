@@ -1,3 +1,27 @@
+# Changelog — Imagery Records on the Timeline, the Earth and the Noon Sun
+
+<!-- released: 2026-12-15T22:00 -->
+
+#### TL;DR
+
+- **[STAC catalogs without pictures](/docs/features/historical-sources)**: a catalog that only records where and when imagery exists shows its items as hollow ticks and footprints.
+- **[Analemma and noon sun](/docs/features/sun-position-estimator)**: a diagram of the Earth from the side shows how high the noon sun stands at each place, with the tool now in the docs.
+- **[Elevation Picker page](/docs/features/elevation-picker)**: point, profile, docked profile and plane slicer, each with a picture.
+
+#### Details
+
+##### App, docs
+
+- Clicks on a 3D map just opened land on the ground under the cursor; they could fall kilometres behind it.
+- Sources Coverage: its switch is now in the link (`coverageVisible`), in place of `footprints`; the "Esri meshes not in 3DTiled" switch is gone.
+- Static STAC catalogs: copies of an item are read once, up to 600 items a view; a read cut short by a map move is tried again.
+- Editor Layer Index updated (1.0.6).
+- Docs: a measured fix for coarse tiles with a narrow field of view (MapLibre issue 7146); grouped range reads in loaders.gl; buildings from vector tiles in 3DTilesRendererJS; Vantor's terrain contract.
+
+##### QGIS plugin 0.12.29
+
+- App defaults follow the web app (the coverage switch).
+
 # Changelog — Analemma in Local Solar Time
 
 <!-- released: 2026-12-15T18:00 -->
