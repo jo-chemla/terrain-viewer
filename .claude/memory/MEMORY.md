@@ -109,3 +109,4 @@
 - [Terra Draw bulk load](terra-draw-bulk-load.md) — addFeatures is quadratic in Terra Draw 1.37 (copyAll + ids.includes per change); large loads: import worker + quiet chunks (copyAll stubbed per call, adapter muted, one repaint and one sync at the end); bench numbers
 - [Watch: roof shapes, MLT meshes](watch-roof-shapes-mlt-meshes.md) — adopt fill-extrusion roof-shape properties once MapLibre GL JS PR 9213 lands (style-spec 2014 merged 2026-12-03); MLT v2 meshes (tile-spec 2026) rendered only on mactrem's fork, discussion 555 says early 2027
 - [Allmaps patch watch](allmaps-patch-watch.md) — drop the padded-camera pnpm patch on the first @allmaps/maplibre release with PR 914
+- [Terrain on a removed source](maplibre-terrain-orphan-source.md) — remounting terrainSource leaves the terrain on the old source (missed clicks, wrong maxzoom), rebind with setTerrain; never setSourceTileLodParams on the DEM source

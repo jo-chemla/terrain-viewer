@@ -182,15 +182,16 @@ Context: https://terrain-viewer.iconem.com (drawing tools, GeoJSON/CSV/KML layer
 </Accordion>
 <Accordion title="Not posted · MapLibre GL JS issue 7146: coarse tiles with a narrow field of view">
 
-**Status: not posted** (drafted 2026-12-15). A comment on [issue 7146](https://github.com/maplibre/maplibre-gl-js/issues/7146), ours. Measured by running `coveringTiles` from the 6.13.0 sources in Node.
+**Status: not posted** (drafted 2026-12-15, corrected the same day after measuring with 3D terrain on). A comment on [issue 7146](https://github.com/maplibre/maplibre-gl-js/issues/7146), ours. The first table runs `coveringTiles` from the 6.13.0 sources in Node; the second is a real Chrome with terrain, see [MapLibre terrain findings](/dev/maplibre-terrain-findings#narrow-lens).
 
 ````md
 I think the cause is one step earlier than the final zoom: `pitchTileLoadingBehavior` is derived from `maxZoomLevelsOnScreen` (9.314) and the field of view, so the same nine zoom levels have to fit in whatever angle the lens covers. The narrower the lens, the steeper the fall-off per degree of pitch, and it applies to the tile under the center too: the exponent is about 1 at the default 36.87°, 2.3 at 10°, 3.7 at 5°.
 
-Deriving that exponent from the default field of view when the lens is narrower keeps the fall-off the default lens has, and leaves 36.87° and wider unchanged:
+Deriving that exponent from the default field of view when the lens is narrower keeps the fall-off the default lens has, and leaves the default and wider lenses unchanged:
 
 ```ts
-const fovForFalloff = Math.max(cameraVerticalFOV, 36.87);
+const defaultFov = 36.86989764584402; // the transform's initial field of view
+const fovForFalloff = Math.max(cameraVerticalFOV, defaultFov);
 const pitchTileLoadingBehavior = 2 * ((maxZoomLevelsOnScreen - 1) /
     scaleZoom(Math.cos(degreesToRadians(maxMercatorHorizonAngle - fovForFalloff)) /
         Math.cos(degreesToRadians(maxMercatorHorizonAngle))) - 1);
@@ -207,7 +208,86 @@ const pitchTileLoadingBehavior = 2 * ((maxZoomLevelsOnScreen - 1) /
 | 5° | 80° | 2, z11 | 9, z12 | 9, z12 |
 | 2° | 80° | 1, z9 | 1, z10 | 9, z12 |
 
-Up to 60° of pitch nothing changes. Until then, `setSourceTileLodParams` gives the same result from outside, with a lower `maxZoomLevelsOnScreen` computed from the field of view. Happy to open a PR with tests if this looks right to you, @NathanMOlson.
+Without terrain nothing changes up to 60° of pitch. With 3D terrain the variable zoom applies at every pitch, so it starts earlier, and the elevation mesh gets coarse along with the imagery. Same view over the Matterhorn in Chrome, 6.13.0, terrain on (terrain tiles, zoom of the terrain tile under the center, ground elevation there; the default lens gives 4,276 m):
+
+| fov | pitch | now | this |
+|---|---|---|---|
+| 36.87° | 80° | 29, z14, 4,276 m | 29, z14, 4,276 m |
+| 10° | 60° | 9, z13, 4,277 m | 12, z13, 4,277 m |
+| 10° | 80° | 5, z11, 4,261 m | 17, z13, 4,277 m |
+| 5° | 70° | 4, z11, 4,261 m | 14, z13, 4,277 m |
+| 2° | 70° | 2, z10, 4,163 m | 14, z13, 4,277 m |
+| 2° | 80° | 2, z9, 3,800 m | 14, z12, 4,274 m |
+
+Once loaded there are no holes, and the tile count of the terrain never exceeds that of the default lens at the same pitch. Results are the same on 6.22.0.
+
+`setSourceTileLodParams`, with a lower `maxZoomLevelsOnScreen` computed from the field of view, gives the same result from outside, but only without terrain. `TerrainTileManager.update` calls `coveringTiles` without the source's `calculateTileZoom`, so the terrain tiles keep the default fall-off. If the DEM source gets the call too, it loads finer tiles than the terrain tiles look for, and those fall back to a distant parent: at 5° and 70° the Matterhorn drops to 2,758 m, from a z5 DEM tile. Passing `calculateTileZoom: this.tileManager._source.calculateTileZoom` there fixes that, and then both routes pick the same terrain tiles.
+
+Happy to open a PR with tests for either or both if this looks right to you, @NathanMOlson.
+````
+
+</Accordion>
+<Accordion title="Not posted · MapLibre GL JS: terrain keeps a removed DEM source">
+
+**Status: not posted** (drafted 2026-12-15). A new issue on [maplibre-gl-js](https://github.com/maplibre/maplibre-gl-js/issues); five searches on 2026-12-15 found none. The closest is the closed [issue 8404](https://github.com/maplibre/maplibre-gl-js/issues/8404), on the order of `setTerrain` in the style diff. Background: [MapLibre terrain findings](/dev/maplibre-terrain-findings#stale-height-index).
+
+````md
+Title: Terrain keeps using a removed DEM source after setStyle or removeSource
+
+**maplibre-gl-js version**: 6.22.0 (also 6.13.0)
+
+**Browser**: Chrome, Windows 11
+
+When the DEM source of a terrain is replaced under the same id, the terrain stays attached to the removed source's tile manager. It goes on loading tiles there, but that tile manager no longer has an evented parent, so the map never hears about them.
+
+`setStyle` alone does it: change the DEM source in the style and leave `terrain` as it is. The diff gives `removeSource` and `addSource` but no `setTerrain`, because `before.terrain` and `after.terrain` are equal. `removeSource` followed by `addSource` does the same, which is what react-map-gl does when a `<Source>` is remounted.
+
+### Steps to reproduce
+
+```html
+<!doctype html>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.css">
+<div id="map" style="height:100vh"></div>
+<script type="module">
+import {Map} from 'https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.mjs';
+const dem = {type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 15,
+    tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png']};
+const map = new Map({container: 'map', center: [7.69, 45.993], zoom: 12.4, pitch: 45, bearing: -20,
+    style: {version: 8, sources: {dem, shade: dem}, layers: [{id: 'hillshade', type: 'hillshade', source: 'shade'}]}});
+map.once('style.load', () => {
+    map.setTerrain({source: 'dem'});
+    map.once('render', () => {
+        const style = map.getStyle();
+        style.sources.dem = {...style.sources.dem, maxzoom: 14};
+        map.setStyle(style);
+    });
+});
+setTimeout(() => { // once every tile is in
+    const c = map.getCenter();
+    console.log('terrain on the current source:', map.terrain.tileManager.getSource() === map.getSource('dem'));
+    console.log('click at the center is off by', c.distanceTo(map.unproject(map.project(c))), 'm');
+}, 30000);
+</script>
+```
+
+### Expected
+
+The terrain uses the new source and the map is drawn in relief.
+
+### Actual
+
+- The terrain still uses the removed source (`maxzoom` 15, not 14).
+- 6.22.0: the map goes idle before the elevation tiles arrive and does not repaint when they do, so it stays flat until something else causes a frame. `unproject` is right since #9220.
+- 6.13.0: the elevation cache is not reset either, so `unproject` and clicks at the center land 3.6 km away.
+
+Commenting out the `setStyle` call gives the relief and 0 m on both versions.
+
+### Suggested fix
+
+1. In the style diff, when the source named by `before.terrain` changes, emit `setTerrain(undefined)` before `removeSource`, and `setTerrain(after.terrain)` at the end.
+2. In `Style.removeSource`, refuse to remove a source the terrain uses, as it already does for a source a layer uses.
+
+I tried both on the 6.22.0 build: with them the page above ends on the new source and draws the relief. The second one can break code that relies on removing the source today; calling `setTerrain(null)` there instead would be gentler.
 ````
 
 </Accordion>
