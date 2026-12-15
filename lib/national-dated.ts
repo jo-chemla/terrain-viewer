@@ -67,7 +67,7 @@ function datedSource(src: NatSource): DatedImagerySource {
     // exist, not flights found at the place.
     realDates: !pc, historicalEntry: false,
     tileSize: 256, maxzoom: Math.max(...src.layers.map((l) => l.maxzoom ?? 20), 0) || 20,
-    attribution: `${src.label}, ${src.licence}`, licence: src.licence,
+    attribution: src.attribution ?? `${src.label}, ${src.licence}`, licence: src.licence, licenceUrl: src.licenceUrl,
     bounds: src.bbox[0] <= -180 && src.bbox[2] >= 180 ? undefined : src.bbox,
     fileStem: src.id.replace(/^cat-nat-/, "national-"), exportLabel: src.short,
     // The generated series (lazy) know their layers only once loaded.

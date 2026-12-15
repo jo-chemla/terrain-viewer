@@ -350,7 +350,7 @@ const BasemapAttributionList: React.FC<{ state: AppState; mapRef: React.RefObjec
   return (
     <div className="space-y-1.5">
       <p className="text-xs text-muted-foreground">
-        Esri/Wayback, Google Earth and Bing resolve live for the current view; every other source is fixed. The info button opens every field a source carries.
+        Esri/Wayback, Google Earth and Bing resolve live for the current view; every other source is fixed. The info button opens every field a source carries. Publishing a picture? See the <a href="docs/resources/attribution/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">credit line and licence of each source</a>.
       </p>
       {grouped.map((g) => row(g.source, g.ge, g.wayback, activeViews.length > 1 ? `${g.ids.join("/")}: ` : "", dateFor(g.ids[0])))}
       <BuiltinSourceInfoDialog info={builtinInfo} onClose={() => setBuiltinInfo(null)} />

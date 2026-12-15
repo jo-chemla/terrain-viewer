@@ -20,6 +20,10 @@ export const BUILTIN_TERRAIN_SOURCES: TerrainSourceEntry[] = [
     tileSize: 512,
     maxzoom: 18,
     infoUrl: "https://mapterhorn.com/",
+    attribution: "© Mapterhorn",
+    attributionNote: "Mapterhorn is made of open national DEMs: its attribution page lists the line of each, name the ones under your view.",
+    licenseName: "Each source's own open licence",
+    licenseUrl: "https://mapterhorn.com/attribution/",
     description: "Mapterhorn terrain tiles with Terrarium encoding",
   },
   // Esri sits second on purpose. Where Mapterhorn has ingested a national
@@ -43,6 +47,10 @@ export const BUILTIN_TERRAIN_SOURCES: TerrainSourceEntry[] = [
     // so maplibre should overzoom the last real parent instead.
     maxzoom: 16,
     infoUrl: "https://www.arcgis.com/home/item.html?id=0c69ba5a5d254118841d43f03aa3e97d",
+    attribution: "Sources: Vantor, Airbus DS, USGS, NGA, NASA, CGIAR, GEBCO, N Robinson, NCEAS, NLS, OS, NMA, Geodatastyrelsen and the GIS User Community",
+    shortAttribution: "Esri World Elevation",
+    licenseName: "Esri Master License Agreement and terms of use",
+    licenseUrl: "https://goto.arcgis.com/termsofuse/viewsummary",
     description: "Esri's global best-available blend (Vantor, Airbus DS, USGS, NGA, NASA, CGIAR, GEBCO, LINZ, Ordnance Survey and others), TopoBathy variant: land AND seafloor as one continuous surface, so a hypsometric ramp or a 3D view reads across a coastline instead of stopping at it. Served as LERC - Esri's own float raster codec - and decoded in the browser by lerc:// (see /dev/lerc-protocol). Orthometric, keyless, CORS-open; check Esri's Terms of Use before publishing with it.",
   },
   {
@@ -56,6 +64,9 @@ export const BUILTIN_TERRAIN_SOURCES: TerrainSourceEntry[] = [
     tileSize: 256,
     maxzoom: 14,
     infoUrl: "https://docs.mapbox.com/data/tilesets/reference/mapbox-terrain-dem-v1/",
+    attribution: "© Mapbox © OpenStreetMap",
+    licenseName: "Mapbox Terms of Service (logo and text credit required)",
+    licenseUrl: "https://docs.mapbox.com/help/dive-deeper/attribution/",
     description: "Mapbox Terrain DEM v1 with TerrainRGB encoding",
   },
   {
@@ -69,6 +80,9 @@ export const BUILTIN_TERRAIN_SOURCES: TerrainSourceEntry[] = [
     tileSize: 512,
     maxzoom: 12,
     infoUrl: "https://www.maptiler.com/terrain/",
+    attribution: "© MapTiler © OpenStreetMap contributors",
+    licenseName: "MapTiler terms (credit always visible)",
+    licenseUrl: "https://www.maptiler.com/copyright/",
     description: "MapTiler terrain tiles with TerrainRGB encoding",
   },
   {
@@ -84,6 +98,10 @@ export const BUILTIN_TERRAIN_SOURCES: TerrainSourceEntry[] = [
     // also logged a CORS error on every zoomed-in view.
     maxzoom: 15,
     infoUrl: "https://registry.opendata.aws/terrain-tiles/",
+    attribution: "Mapzen; ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736; Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017; Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich; Canada terrain data contains information licensed under the Open Government Licence – Canada; Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers; Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration; Mexico terrain data source: INEGI, Continental relief, 2016; New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved); Norway terrain data © Kartverket; United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved; United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.",
+    shortAttribution: "Terrain Tiles (Mapzen, AWS Open Data)",
+    licenseName: "Each source's own open terms",
+    licenseUrl: "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
     description: "AWS Terrain Tiles - Open Data Registry (Mapzen Terrarium encoding)",
     citation: "Mapzen, a Linux Foundation project (2018). Terrain Tiles (Version 1.0) [Dataset]. Registry of Open Data on AWS. https://doi.org/10.60489/RODA.6W7PSW",
     doi: "10.60489/RODA.6W7PSW",
@@ -104,6 +122,10 @@ export const BUILTIN_TERRAIN_SOURCES: TerrainSourceEntry[] = [
     tileSize: 256,
     maxzoom: 16,
     infoUrl: "https://cesium.com/platform/cesium-ion/content/cesium-world-terrain/",
+    attribution: "Cesium World Terrain, Cesium ion",
+    attributionNote: "Show the Cesium ion logo, and the data credits Cesium lists for the view.",
+    licenseName: "Cesium ion Terms of Service (logo and data credits required)",
+    licenseUrl: "https://cesium.com/learn/ion/content-usage-and-attribution-guide/",
     description: "Cesium ion asset 1, the terrain CesiumJS uses by default, consumed as an ordinary elevation source: the quantized-mesh TIN is rasterised per tile in the browser (see /dev/quantized-mesh-protocol). Heights are ELLIPSOIDAL - measured +48.1 m against an orthometric reference near Innsbruck, the alpine geoid separation - so summits read about 50 m high. Hidden until a Cesium ion token is set in Settings, since every ion asset is 401 without one.",
   },
   // Removed: Mapzen (the service was discontinued; the same tiles are AWS's

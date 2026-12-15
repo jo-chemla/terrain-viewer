@@ -61,6 +61,10 @@ export interface StacCatalogConfig {
    *  Planetary Computer's token endpoint (CORS-open, about 45 min). */
   signing?: "planetary-computer"
   licence?: string
+  licenceUrl?: string
+  /** The provider's credit line, when it is not "name, licence". */
+  attribution?: string
+  attributionNote?: string
   /** The source's ceiling, and a day's when its items state no GSD. */
   maxzoom: number
   /** Items read per place at most (default 300). */
@@ -81,19 +85,24 @@ const PC_STAC = "https://planetarycomputer.microsoft.com/api/stac/v1"
 export const STAC_DATED_CATALOGS: readonly StacCatalogConfig[] = [
   { id: "stac-oam", name: "OpenAerialMap", shortName: "OAM", endpoint: HOT_STAC, kind: "api", collections: ["openaerialmap"],
     description: "Open drone, aerial and satellite scenes uploaded to OpenAerialMap, from HOT's STAC API: one date per day of capture, that day's uploads mosaicked over their footprints.",
-    infoUrl: "https://openaerialmap.org/", licence: "CC BY 4.0 (per upload)", maxzoom: 22, presetId: "oam", timelineCatalog: "cat-oam" },
+    infoUrl: "https://openaerialmap.org/", licence: "CC BY 4.0 (per upload)", licenceUrl: "https://creativecommons.org/licenses/by/4.0/",
+    attribution: "© OpenAerialMap contributors, CC BY 4.0", attributionNote: "Name the uploader shown on the image's own record.", maxzoom: 22, presetId: "oam", timelineCatalog: "cat-oam" },
   { id: "stac-maxar", name: "Maxar Open Data", shortName: "Maxar", endpoint: HOT_STAC, kind: "api", collections: ["maxar-opendata"],
     description: "Maxar's pre- and post-event 30-50 cm imagery of disasters, from HOT's STAC API: one date per day of acquisition, the pass's COGs mosaicked.",
-    infoUrl: "https://www.maxar.com/open-data", licence: "CC BY-NC 4.0", maxzoom: 19, presetId: "oam", timelineCatalog: "cat-maxar" },
+    infoUrl: "https://www.maxar.com/open-data", licence: "CC BY-NC 4.0", licenceUrl: "https://creativecommons.org/licenses/by-nc/4.0/",
+    attribution: "© Maxar Technologies, Open Data Program, CC BY-NC 4.0", maxzoom: 19, presetId: "oam", timelineCatalog: "cat-maxar" },
   { id: "stac-vantor", name: "Vantor Open Data", shortName: "Vantor", endpoint: HOT_STAC, kind: "api", collections: ["vantor-opendata"],
     description: "Vantor (ex-Maxar) open data programme, 2025 onwards, from HOT's STAC API.",
-    infoUrl: "https://vantor.com/", licence: "CC BY-NC 4.0", maxzoom: 19, presetId: "oam", timelineCatalog: "cat-vantor" },
+    infoUrl: "https://vantor.com/", licence: "CC BY-NC 4.0", licenceUrl: "https://creativecommons.org/licenses/by-nc/4.0/",
+    attribution: "© Vantor, Open Data Program, CC BY-NC 4.0", maxzoom: 19, presetId: "oam", timelineCatalog: "cat-vantor" },
   { id: "stac-noaa", name: "NOAA emergency response", shortName: "NOAA", endpoint: HOT_STAC, kind: "api", collections: ["noaa-emergency-response"],
     description: "NOAA's aerial imagery after hurricanes, tornadoes and floods, from HOT's STAC API: one date per flight day.",
-    infoUrl: "https://storms.ngs.noaa.gov/", licence: "Public domain (NOAA)", maxzoom: 20, presetId: "oam", timelineCatalog: "cat-noaa" },
+    infoUrl: "https://storms.ngs.noaa.gov/", licence: "Public domain (NOAA)",
+    attribution: "NOAA, National Geodetic Survey, Remote Sensing Division", maxzoom: 20, presetId: "oam", timelineCatalog: "cat-noaa" },
   { id: "stac-pc-s2", name: "Sentinel-2 L2A scenes (Planetary Computer)", shortName: "S2 scenes", endpoint: PC_STAC, kind: "api", collections: ["sentinel-2-l2a"],
     description: "Every Sentinel-2 L2A acquisition under 20 % cloud at the place, from Microsoft Planetary Computer's STAC API: its true-colour COG (visual), signed with a Planetary Computer SAS token.",
-    infoUrl: "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a", licence: "Copernicus Sentinel data terms", maxzoom: 14,
+    infoUrl: "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a", licence: "Copernicus Sentinel data terms", licenceUrl: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+    attribution: "Contains modified Copernicus Sentinel data, via Microsoft Planetary Computer", attributionNote: "Add the year of the image: \"Contains modified Copernicus Sentinel data 2026\".", maxzoom: 14,
     assetKeys: ["visual"], signing: "planetary-computer", query: { "eo:cloud_cover": { lt: 20 } }, maxItems: 200 },
 ]
 
@@ -305,7 +314,7 @@ export function stacDatedSource(cfg: StacCatalogConfig): DatedImagerySource {
     description: cfg.description, infoUrl: cfg.infoUrl,
     granularity: "capture", realDates: true, historicalEntry: false,
     tileSize: 256, maxzoom: cfg.maxzoom,
-    attribution: `${cfg.name}${cfg.licence ? `, ${cfg.licence}` : ""}`, licence: cfg.licence,
+    attribution: cfg.attribution ?? `${cfg.name}${cfg.licence ? `, ${cfg.licence}` : ""}`, attributionNote: cfg.attributionNote, licence: cfg.licence, licenceUrl: cfg.licenceUrl,
     fileStem: cfg.id, exportLabel: cfg.shortName,
     listDates: async (place, startMs, endMs) => {
       const searched = bboxAround(place)

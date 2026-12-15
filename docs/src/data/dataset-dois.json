@@ -265,9 +265,9 @@
   "doi": null,
   "mirror_doi": null,
   "mirror_publisher": null,
-  "citation": "© State of Queensland (n.d.). Queensland Elevation DEM Public Time Series Service. CC BY 4.0",
+  "citation": "© State of Queensland (n.d.). Queensland Elevation DEM Public Time Series Service. CC BY-NC 4.0",
   "program_page": "https://www.data.qld.gov.au/dataset/queensland-elevation-dem-public-time-series-service",
-  "licence": "CC BY 4.0"
+  "licence": "CC BY-NC 4.0"
  },
  "custom-mx-aguadafenix-lidar": {
   "name": "Aguada Fenix / Middle Usumacinta LiDAR 0.5m (DTM)",
@@ -391,36 +391,36 @@
   "doi": null,
   "mirror_doi": null,
   "mirror_publisher": null,
-  "citation": "geo-pera (2026). bhotekoshi-2026-reconstruction v1.1 [GitHub release]. CC BY 4.0",
+  "citation": "geo-pera (2026). bhotekoshi-2026-reconstruction v1.1 [GitHub release]. CC BY-NC 4.0",
   "program_page": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1",
-  "licence": "CC BY 4.0"
+  "licence": "CC BY-NC 4.0"
  },
  "custom-np-bhotekoshi-dh-rasuwagadhi": {
   "name": "Bhotekoshi 2026 elevation change (dh) 2m, Rasuwagadhi-Timure (producer's product)",
   "doi": null,
   "mirror_doi": null,
   "mirror_publisher": null,
-  "citation": "geo-pera (2026). bhotekoshi-2026-reconstruction v1.1 [GitHub release]. CC BY 4.0",
+  "citation": "geo-pera (2026). bhotekoshi-2026-reconstruction v1.1 [GitHub release]. CC BY-NC 4.0",
   "program_page": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1",
-  "licence": "CC BY 4.0"
+  "licence": "CC BY-NC 4.0"
  },
  "custom-np-bhotekoshi-dsm-syabrubesi": {
   "name": "Bhotekoshi 2026 post-event DSM 0.5m, Syabrubesi",
   "doi": null,
   "mirror_doi": null,
   "mirror_publisher": null,
-  "citation": "geo-pera (2026). bhotekoshi-2026-reconstruction v1.1 [GitHub release]. CC BY 4.0",
+  "citation": "geo-pera (2026). bhotekoshi-2026-reconstruction v1.1 [GitHub release]. CC BY-NC 4.0",
   "program_page": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1",
-  "licence": "CC BY 4.0"
+  "licence": "CC BY-NC 4.0"
  },
  "custom-np-bhotekoshi-dh-syabrubesi": {
   "name": "Bhotekoshi 2026 elevation change (dh) 2m, Syabrubesi (producer's product)",
   "doi": null,
   "mirror_doi": null,
   "mirror_publisher": null,
-  "citation": "geo-pera (2026). bhotekoshi-2026-reconstruction v1.1 [GitHub release]. CC BY 4.0",
+  "citation": "geo-pera (2026). bhotekoshi-2026-reconstruction v1.1 [GitHub release]. CC BY-NC 4.0",
   "program_page": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1",
-  "licence": "CC BY 4.0"
+  "licence": "CC BY-NC 4.0"
  },
  "custom-idn-big-demnas": {
   "name": "BIG DEMNAS ~8m",

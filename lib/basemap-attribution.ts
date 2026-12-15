@@ -15,33 +15,26 @@
 // shown in the sidebar's Source Info section (SourceInfoSection.tsx, which
 // also shows Bing's real date range there for the same reason).
 import { useEffect, useState } from "react"
+import { BUILTIN_BASEMAP_SOURCES, builtinBasemap } from "./basemap-sources"
 
-// Applied directly as each <Source>'s own `attribution` prop — MapLibre's
-// AttributionControl reads it automatically.
+/** The fixed credit of a built-in basemap or dated source, by id: a
+ *  <Source>'s own `attribution` prop, which MapLibre's AttributionControl
+ *  reads. The fixed-address ones come from their records
+ *  (lib/basemap-sources.ts); the rest are written here, and
+ *  lib/dated-imagery.ts reads them.
+ *
+ *  Esri, Wayback, Google Earth and Bing also have a live, per-view credit
+ *  (see the header). The line here is the true general one, shown until the
+ *  live one resolves and wherever it cannot be pushed: a <Source>'s
+ *  `attribution` prop is never updated after mount. */
 export const STATIC_BASEMAP_ATTRIBUTIONS: Record<string, string> = {
+  ...Object.fromEntries(BUILTIN_BASEMAP_SOURCES.map((s) => [s.id, s.attribution ?? s.name])),
   osm: "© OpenStreetMap contributors, © OpenMapTiles, OpenFreeMap (Liberty)",
-  google: "© Google",
-  googlesat: "© Google",
-  mapbox: "© Mapbox © OpenStreetMap",
-  maptiler: "© MapTiler © OpenStreetMap contributors",
-  here: "© HERE",
-  // Kept as a plain descriptive string (not a "see sidebar" pointer like
-  // esri/wayback below) since useBingDynamicAttribution already falls back
-  // to this exact string when no per-tile date is available — the Source's
-  // own baseline attribution and the dynamic hook's fallback are the same
-  // value, just not literally live-updated here (see header comment).
-  bing: "© Microsoft Corporation, Earthstar Geographics SIO",
+  wayback: builtinBasemap("esri")!.attribution!,
   hls: "NASA/USGS Harmonized Landsat Sentinel-2 (HLS)",
-  planet: "© Planet Labs PBC",
-  "eox-s2": "Sentinel-2 cloudless — Copernicus Sentinel data, processed by EOX IT Services GmbH",
-  // These two DO have a real dynamic value (see header comment) — this
-  // string is deliberately just a pointer to it, not the value itself,
-  // since a <Source>'s `attribution` prop can never be live-updated post-
-  // mount anyway (react-map-gl's updateSource has no case for it at all —
-  // see the fuller explanation this used to carry, now in SourceInfoSection
-  // and lib/ge-historical.ts instead).
-  esri: "Esri, see dynamic attribution in source panel",
-  wayback: "Esri, see dynamic attribution in source panel",
+  "ge-historical": "Google Earth",
+  planet: "Image © Planet Labs PBC",
+  "eox-s2": "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data)",
 }
 
 // -------------------------

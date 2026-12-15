@@ -8,7 +8,7 @@ import { EmbedBuilder } from '@/components/embed-builder';
 import { ProjectConfigTable } from '@/components/project-config-table';
 import { InstructionParamsReference } from '@/components/url-params-reference';
 
-The whole application state lives in the query string: viewport, sources, every visualization toggle, split layout, historical dates. A link reproduces a view exactly, and an iframe is just that link in a `src`. Inside an iframe the product walkthrough never starts by itself (`startTour=true` still opens it). The app sets no frame restrictions and is already embedded by the [Heritage Watch](https://app.heritagewatch.ai) and Anchise wrappers.
+The whole application state lives in the query string: viewport, sources, every visualization toggle, split layout, historical dates. A link reproduces a view exactly, and an iframe is just that link in a `src`. Inside an iframe the product walkthrough never starts by itself (`startTour=true` still opens it). The app sets no frame restrictions and is already embedded by the [Heritage Watch](https://app.heritagewatch.ai) and Anchise wrappers. The embed keeps the map's credit box; the line and licence of each source, for a caption or a print, are on [Attribution](/resources/attribution).
 
 <iframe
   src="https://terrain-viewer.iconem.com/?drawingUrl=https%3A%2F%2Fraw.githubusercontent.com%2Fnvkelso%2Fnatural-earth-vector%2Fmaster%2Fgeojson%2Fne_110m_lakes.geojson&viewMode=3d&lat=45.9763&lng=7.6586&zoom=12.2&pitch=62&bearing=-28&sidebarCollapsed=true&historicalTimelineCollapsed=true&showCaptureDatePill=source-date"

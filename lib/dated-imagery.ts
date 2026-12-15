@@ -18,6 +18,7 @@
 // Ids are the URL's (?historicalActiveSourceA=wayback) and never change.
 import type { DatedImagerySource, DatedImageryTick, SourceKeys } from "./source-schema"
 import { STATIC_BASEMAP_ATTRIBUTIONS } from "./basemap-attribution"
+import { builtinBasemap } from "./basemap-sources"
 import { listWaybackTicksInRange, waybackTileUrl, type WaybackItem } from "./wayback"
 import { syntheticHlsTicks, hlsTileUrl } from "./hls"
 import { listGeHistoricalTicksInRange, geHistoricalTileSource, fetchGeHistoricalTileBlob } from "./ge-historical"
@@ -40,6 +41,7 @@ export const DATED_IMAGERY_SOURCES: readonly DatedImagerySource[] = [
     infoUrl: "https://livingatlas.arcgis.com/wayback/",
     granularity: "capture", realDates: true, historicalEntry: true,
     tileSize: 256, maxzoom: 19, attribution: STATIC_BASEMAP_ATTRIBUTIONS.wayback,
+    licence: builtinBasemap("esri")!.licenseName, licenceUrl: builtinBasemap("esri")!.licenseUrl,
     fileStem: "esri-wayback", exportLabel: "Esri Wayback",
     listDates: async ({ lat, lng, zoom }, startMs, endMs) =>
       (await listWaybackTicksInRange(lat, lng, zoom, startMs, endMs)).map((t) => ({ dateMs: t.dateMs, label: t.label, ref: t.item })),
@@ -56,6 +58,7 @@ export const DATED_IMAGERY_SOURCES: readonly DatedImagerySource[] = [
     doi: "10.5067/HLS/HLSS30.002",
     granularity: "month", realDates: false, historicalEntry: true,
     tileSize: 256, maxzoom: 16, attribution: STATIC_BASEMAP_ATTRIBUTIONS.hls,
+    licence: "NASA open data (no restrictions)", licenceUrl: "https://earthdata.nasa.gov/engage/open-data-services-software-policies",
     fileStem: "nasa-hls", exportLabel: "HLS",
     fixedDates: () => syntheticHlsTicks(),
     listDates: async (_p, startMs, endMs) => syntheticHlsTicks().filter(inRange(startMs, endMs)),
@@ -68,7 +71,9 @@ export const DATED_IMAGERY_SOURCES: readonly DatedImagerySource[] = [
     granularity: "capture", realDates: true, historicalEntry: true,
     // A view's basemap only: no overlay layer reads its tiles.
     overlay: false,
-    tileSize: 256, maxzoom: 23, attribution: "Google, see dynamic attribution in source panel",
+    tileSize: 256, maxzoom: 23, attribution: STATIC_BASEMAP_ATTRIBUTIONS["ge-historical"],
+    attributionNote: "Add the imagery provider shown under Source Info for your view and date, as in \"Google Earth, Maxar Technologies\".",
+    licence: builtinBasemap("google")!.licenseName, licenceUrl: builtinBasemap("google")!.licenseUrl,
     fileStem: "google-earth", exportLabel: "GE Historical",
     listDates: async ({ lat, lng, zoom }, startMs, endMs) => listGeHistoricalTicksInRange(lat, lng, zoom, startMs, endMs),
     // No date yet (a fresh activation, date 0): today as the target, which
@@ -90,6 +95,8 @@ export const DATED_IMAGERY_SOURCES: readonly DatedImagerySource[] = [
     apiKey: "planetKey",
     granularity: "month", realDates: true, historicalEntry: true,
     tileSize: PLANET_TILE_SIZE, maxzoom: PLANET_MAXZOOM, attribution: STATIC_BASEMAP_ATTRIBUTIONS.planet,
+    attributionNote: "Add the year of the image: \"Image © 2026 Planet Labs PBC\".",
+    licence: "Planet terms of your own plan", licenceUrl: "https://support.planet.com/hc/en-us/articles/115006038627",
     fileStem: "planet", exportLabel: "Planet",
     fixedDates: (keys) => (keys.planetKey ? planetMonthlyTicks() : []),
     listDates: async (_p, startMs, endMs, keys) => (keys.planetKey ? planetMonthlyTicks().filter(inRange(startMs, endMs)) : []),
@@ -110,6 +117,8 @@ export const DATED_IMAGERY_SOURCES: readonly DatedImagerySource[] = [
     infoUrl: "https://s2maps.eu/",
     granularity: "year", realDates: true, historicalEntry: true,
     tileSize: EOX_S2_TILE_SIZE, maxzoom: EOX_S2_MAXZOOM, attribution: STATIC_BASEMAP_ATTRIBUTIONS["eox-s2"],
+    attributionNote: "End with the mosaic's year, \"Sentinel data 2024)\"; 2018 reads \"2017 & 2018\" and 2016 \"2016 & 2017\".",
+    licence: "CC BY-NC-SA 4.0 (2018 onwards), CC BY 4.0 (2016); commercial licence sold by EOX", licenceUrl: "https://cloudless.eox.at/license-non-commercial",
     fileStem: "eox-sentinel2", exportLabel: "EOX Sentinel-2",
     fixedDates: () => eoxS2CloudlessTicks(),
     listDates: async (_p, startMs, endMs) => eoxS2CloudlessTicks().filter(inRange(startMs, endMs)),
@@ -121,6 +130,7 @@ export const DATED_IMAGERY_SOURCES: readonly DatedImagerySource[] = [
     infoUrl: "https://www.bing.com/maps",
     granularity: "current", realDates: true, historicalEntry: false,
     tileSize: 256, maxzoom: 21, attribution: STATIC_BASEMAP_ATTRIBUTIONS.bing,
+    licence: builtinBasemap("bing")!.licenseName, licenceUrl: builtinBasemap("bing")!.licenseUrl,
     fileStem: "bing", exportLabel: "Bing (current)",
     // One tick whatever the range: the current mosaic, dated by its capture
     // date at the place when Bing reports one ("latest" otherwise).

@@ -49,8 +49,25 @@ export function sourceCredit(source: CreditedSource | null | undefined, library?
   return `${credit} · <a href="${escapeHtml(doiUrl(doi))}" target="_blank" rel="noopener noreferrer">doi:${escapeHtml(bareDoi(doi))}</a>`
 }
 
+/** A derived source (type "dem-diff") credits what it is computed from: the
+ *  same record with its operands' credits joined, each once. Any other source,
+ *  or a difference with a credit of its own, comes back as it is. */
+export function withOperandCredits<T extends CreditedSource & { diffMinuendId?: string; diffSubtrahendId?: string }>(
+  source: T, find: (id: string) => CreditedSource | null | undefined,
+): T {
+  if (source.attribution || !source.diffMinuendId || !source.diffSubtrahendId) return source
+  const operands = [find(source.diffMinuendId), find(source.diffSubtrahendId)]
+  const join = (credits: (string | undefined)[]) => [...new Set(credits.filter((c): c is string => !!c))].join("; ") || undefined
+  const attribution = join(operands.map((o) => o?.attribution))
+  if (!attribution) return source
+  return { ...source, attribution, shortAttribution: join(operands.map((o) => o?.shortAttribution ?? o?.attribution)) }
+}
+
 function baseCredit(source: CreditedSource | null | undefined, library?: CreditedSource | null): string | undefined {
   if (!source) return undefined
+  // A snapshot saved before its library entry had a credit takes the Library's.
+  if (library && !source.attribution?.trim() && !source.shortAttribution?.trim() && (library.attribution || library.shortAttribution))
+    source = { ...source, attribution: library.attribution, shortAttribution: library.shortAttribution, licenseUrl: source.licenseUrl ?? library.licenseUrl }
   const libShort = library && (library.attribution ?? "") === (source.attribution ?? "") ? library.shortAttribution : undefined
   const short = (source.shortAttribution ?? libShort)?.trim()
   const raw = short || source.attribution?.trim()

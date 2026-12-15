@@ -49,7 +49,10 @@
             "description": "TIROL ONLY - no Austria-wide open raw-elevation service exists (BEV publishes none; other Laender are hillshade or 404). CC BY 4.0 AT. A 50cm variant exists as coverage=Gelaendemodell_50cm_M28.",
             "resolutionM": 5,
             "bulkResolutionM": 1,
-            "infoUrl": "https://data-tiris.opendata.arcgis.com/maps/fd330c925ce44e2ea44b3e1086d72a1b/about"
+            "infoUrl": "https://data-tiris.opendata.arcgis.com/maps/fd330c925ce44e2ea44b3e1086d72a1b/about",
+            "attribution": "Land Tirol, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-be-vlaanderen-dtm1",
@@ -62,7 +65,10 @@
             "bounds": [2.5, 50.6, 5.9, 51.5],
             "description": "FLANDERS ONLY - Wallonia and Brussels publish no raw service. Free re-use (Gratis Open Data Licentie Vlaanderen). Verified Antwerp 2-12 m. Use WCS 1.0.0: the 2.0.1 endpoint wraps the GeoTIFF in a multipart/related envelope that a browser client would have to unwrap. NoData -9999.",
             "resolutionM": 1,
-            "infoUrl": "https://www.vlaanderen.be/datavindplaats/catalogus/digitaal-hoogtemodel-vlaanderen-ii-dtm-raster-1-m"
+            "infoUrl": "https://www.vlaanderen.be/datavindplaats/catalogus/digitaal-hoogtemodel-vlaanderen-ii-dtm-raster-1-m",
+            "attribution": "Bron: Digitaal Vlaanderen",
+            "licenseName": "Modellicentie Gratis Hergebruik v1.0",
+            "licenseUrl": "https://data.vlaanderen.be/id/licentie/modellicentie-gratis-hergebruik/v1.0"
         },
         {
             "id": "custom-be-vlaanderen-dsm1",
@@ -75,7 +81,10 @@
             "bounds": [2.5, 50.6, 5.9, 51.5],
             "description": "FLANDERS ONLY. The surface-model twin of the DHMV II DTM (first returns: canopy and buildings), same 2013-2015 LiDAR campaign, same 1 m grid, served raw as Float32 by the el-dsm WCS (open CORS, Gratis Open Data Licentie Vlaanderen). Together with the DTM it makes a canopy/building-height nDSM - see the derived entry. NoData -9999.",
             "resolutionM": 1,
-            "infoUrl": "https://www.vlaanderen.be/datavindplaats/catalogus/digitaal-hoogtemodel-vlaanderen-ii-dsm-raster-1-m"
+            "infoUrl": "https://www.vlaanderen.be/datavindplaats/catalogus/digitaal-hoogtemodel-vlaanderen-ii-dsm-raster-1-m",
+            "attribution": "Bron: Digitaal Vlaanderen",
+            "licenseName": "Modellicentie Gratis Hergebruik v1.0",
+            "licenseUrl": "https://data.vlaanderen.be/id/licentie/modellicentie-gratis-hergebruik/v1.0"
         },
         {
             "id": "custom-be-vlaanderen-ndsm",
@@ -101,7 +110,11 @@
             "description": "Medium Resolution DEM, the national 30m terrain model (CDEM successor) as one 84 GB COG on NRCan's CanElevation bucket - CORS *, range requests, LZW, 10 overviews. EPSG:3979 (Canada Atlas Lambert), so pinned to titiler. Nodata -32767. A DSM twin sits at mrdem-30/mrdem-30-dsm.tif and the older CDEM at datacube-prod-data-public.s3.amazonaws.com/store/elevation/cdem-cdsm/cdem/cdem-canada-dem.tif. Coarser than the 2m HRDEM Mapterhorn ingests - this is the whole-country product; HRDEM itself is only published per tile. Verified: Banff 1387 m, Mt Robson 3902 m (30m pixel; true 3954). Open Government Licence - Canada.",
             "resolutionM": 30,
             "bulkResolutionM": 1,
-            "infoUrl": "https://open.canada.ca/data/en/dataset/18752265-bda3-498c-a4ba-9dfe68cb98da"
+            "infoUrl": "https://open.canada.ca/data/en/dataset/18752265-bda3-498c-a4ba-9dfe68cb98da",
+            "attribution": "Contains information licensed under the Open Government Licence – Canada. Natural Resources Canada, MRDEM",
+            "shortAttribution": "NRCan MRDEM, OGL Canada",
+            "licenseName": "OGL Canada 2.0",
+            "licenseUrl": "https://open.canada.ca/en/open-government-licence-canada"
         },
         {
             "id": "custom-ch-swissaltiregio",
@@ -113,7 +126,10 @@
             "cogViaTitiler": true,
             "resolutionM": 10,
             "bulkResolutionM": 0.5,
-            "infoUrl": "https://www.swisstopo.admin.ch/en/height-model-swissaltiregio"
+            "infoUrl": "https://www.swisstopo.admin.ch/en/height-model-swissaltiregio",
+            "attribution": "© swisstopo",
+            "licenseName": "swisstopo Open Government Data (free use with attribution)",
+            "licenseUrl": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices"
         },
         {
             "id": "custom-ch-swisstopo-terrain3d-qm",
@@ -123,7 +139,10 @@
             "maxzoom": 18,
             "bounds": [5.9, 45.8, 10.5, 47.8],
             "description": "swisstopo's own Cesium terrain, and the one open quantized-mesh service worth having: no token, CORS open, and measured down to level 18 over the Matterhorn where Cesium World Terrain runs out around 13-14. Built from swissALTI3D, so it is the same lineage as the swissALTI Regio COG in this library but as a TIN. The mesh is rasterised per tile in the browser (see /dev/quantized-mesh-protocol). Heights are ELLIPSOIDAL, as the quantized-mesh format requires - roughly +38 m against an orthometric reference on a coarse check, consistent with the ~49 m Swiss geoid separation - so absolute values read high while shape and shading are right. MapLibre's own 3D-terrain example uses this same endpoint.",
-            "infoUrl": "https://www.swisstopo.admin.ch/en/height-model-swissalti3d"
+            "infoUrl": "https://www.swisstopo.admin.ch/en/height-model-swissalti3d",
+            "attribution": "© swisstopo",
+            "licenseName": "swisstopo Open Government Data (free use with attribution)",
+            "licenseUrl": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices"
         },
         {
             "id": "custom-cz-cuzk-dmp05",
@@ -136,7 +155,10 @@
             "bounds": [12.0, 48.5, 18.9, 51.1],
             "description": "DMP OK surface model from image correlation, 0.5m - the finest Czech product available over an API and ten times finer than the 5m Mapterhorn ingests. Verified: Snezka 1617 m (above the 1603 m terrain, as a DSM should be) and Prague 219-290 m. Same noData params as the DTM entry.",
             "resolutionM": 0.5,
-            "infoUrl": "https://geoportal.cuzk.gov.cz/Default.aspx?mode=TextMeta&side=vyskopis&metadataID=CZ-CUZK-DMP1G-V"
+            "infoUrl": "https://geoportal.cuzk.gov.cz/Default.aspx?mode=TextMeta&side=vyskopis&metadataID=CZ-CUZK-DMP1G-V",
+            "attribution": "© ČÚZK",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-cz-cuzk-dmr5g",
@@ -149,7 +171,10 @@
             "bounds": [12.0, 48.5, 18.9, 51.1],
             "description": "Nationwide 2m lidar terrain model (DMR 5G), native EPSG:3857. Verified Snezka 1603.4 m against a true 1603.3 m and Prague 188.8-303.4 m. Without noData=-9999&noDataInterpretation=esriNoDataMatchAny the service returns out-of-coverage pixels as a bare 0.0 with no nodata tag, which reads as sea level inland; those params make it declare -9999 instead, which the floor then fills.",
             "resolutionM": 2,
-            "infoUrl": "https://geoportal.cuzk.gov.cz/Default.aspx?mode=TextMeta&side=vyskopis&metadataID=CZ-CUZK-DMR5G-V"
+            "infoUrl": "https://geoportal.cuzk.gov.cz/Default.aspx?mode=TextMeta&side=vyskopis&metadataID=CZ-CUZK-DMR5G-V",
+            "attribution": "© ČÚZK",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-cz-cuzk-ndsm",
@@ -178,7 +203,11 @@
             "description": "See https://blog-idee.blogspot.com/2024/03/nuevo-servicio-xyz-del-modelo-digital.html Bounds are mainland Spain + Balearics: the service returns empty tiles over the Canaries and Ceuta/Melilla (verified).",
             "resolutionM": 5,
             "bulkResolutionM": 2,
-            "infoUrl": "https://blog-idee.blogspot.com/2024/03/nuevo-servicio-xyz-del-modelo-digital.html"
+            "infoUrl": "https://blog-idee.blogspot.com/2024/03/nuevo-servicio-xyz-del-modelo-digital.html",
+            "attribution": "CC BY 4.0 scne.es (Instituto Geográfico Nacional)",
+            "shortAttribution": "IGN España, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-ee-maaamet-dtm1",
@@ -191,7 +220,12 @@
             "bounds": [21.7, 57.5, 28.3, 59.7],
             "description": "The Estonian Land Board's nationwide 1m LiDAR terrain model over WCS 1.0 - fast (under a second per window) and clean down to z6. FORMAT must be image/tiff, not GeoTIFF. Sea is 0 with no nodata tag. Sibling coverages: dtm-10, dtm-25, and on /ows/wcs-dsm the 5m surface model dsm-5 and normalised ndsm-5. Verified: Suur Munamagi 317.4 m (true 318). Maa-amet open data, no fees or constraints declared. Same resolution as the 1m Mapterhorn ingests.",
             "resolutionM": 1,
-            "infoUrl": "https://geoportaal.maaamet.ee/eng/spatial-data/elevation-data-p308.html"
+            "infoUrl": "https://geoportaal.maaamet.ee/eng/spatial-data/elevation-data-p308.html",
+            "attribution": "Elevation data: Republic of Estonia Land and Spatial Development Board",
+            "shortAttribution": "Estonian Land and Spatial Development Board",
+            "attributionNote": "Add the date of the data, or the date you extracted it.",
+            "licenseName": "Estonian Land and Spatial Development Board open data licence",
+            "licenseUrl": "https://geoportaal.maaamet.ee/opendata-licence"
         },
         {
             "id": "custom-fi-nls-dem10",
@@ -206,7 +240,12 @@
             "description": "Maanmittauslaitos 10m national elevation model, served by CSC Paituli. CC BY 4.0. Sentinel is -9999 and it leaks heavily (70k+ cells on a Halti tile), so the floor is required. Tiles are ~4MB each (the server answers in a wide dtype) and low zooms are slow - 3.9s at z8, 13s at z7, 57s at z6 - hence minzoom 8. Server returns a ~6% larger extent than requested; the protocol re-grids onto the requested bbox (resampleToBbox).",
             "resolutionM": 10,
             "bulkResolutionM": 2,
-            "infoUrl": "https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/elevation-model-10-m"
+            "infoUrl": "https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/elevation-model-10-m",
+            "attribution": "Contains data from the National Land Survey of Finland Elevation model 10 m",
+            "shortAttribution": "National Land Survey of Finland, CC BY 4.0",
+            "attributionNote": "Add the date (month and year) of the data.",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://www.maanmittauslaitos.fi/en/opendata-licence-cc40"
         },
         {
             "id": "custom-ign-lidarhd-dsm-wms-raw",
@@ -220,7 +259,10 @@
             "bounds": [-5.5, 41.0, 9.8, 51.5],
             "description": "Raw Float32 elevation decoded client-side (float32dem:// protocol) — no gdal_calc needed to recover real altitude. Ported from public/maplibre-raster-dem-wms-float32-generic.html. Bounds are mainland France (+Corsica), since IGN's LidarHD coverage doesn't extend to overseas territories.",
             "resolutionM": 0.5,
-            "infoUrl": "https://geoservices.ign.fr/lidarhd"
+            "infoUrl": "https://geoservices.ign.fr/lidarhd",
+            "attribution": "IGN - LiDAR HD",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-ign-lidarhd-dtm-wms-raw",
@@ -234,7 +276,10 @@
             "bounds": [-5.5, 41.0, 9.8, 51.5],
             "description": "Raw Float32 elevation decoded client-side (float32dem:// protocol) — no gdal_calc needed to recover real altitude. Ported from public/maplibre-raster-dem-wms-float32-generic.html. Bounds are mainland France (+Corsica), since IGN's LidarHD coverage doesn't extend to overseas territories.",
             "resolutionM": 0.5,
-            "infoUrl": "https://geoservices.ign.fr/lidarhd"
+            "infoUrl": "https://geoservices.ign.fr/lidarhd",
+            "attribution": "IGN - LiDAR HD",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-fr-ign-lidarhd-nhm",
@@ -271,7 +316,11 @@
             "bounds": [113.83, 22.15, 114.45, 22.57],
             "description": "Hong Kong SAR's 5 m DTM from the Lands Department (DATA.GOV.HK, CSDI), republished by Esri China (Hong Kong) as a LERC-tiled elevation ImageServer and decoded in the browser by lerc://. Includes elevated roads and bridges (it is not strictly bare earth). Verified: Float32 single band, 20 LODs declared, real tiles to z15-16 over Victoria Peak, 404 past that; CORS open. Mapterhorn has no Hong Kong source, so this is 5 m where the default is GLO-30. Photogrammetric and older than the CEDD 2020 LiDAR DTM entry, kept as the lighter tiled option. Licence: DATA.GOV.HK terms (attribution required; terms may be revised without notice, which is why Mapterhorn excludes Hong Kong).",
             "resolutionM": 5,
-            "infoUrl": "https://data.gov.hk/en-data/dataset/hk-landsd-openmap-5m-grid-dtm"
+            "infoUrl": "https://data.gov.hk/en-data/dataset/hk-landsd-openmap-5m-grid-dtm",
+            "attribution": "Lands Department, the Government of the HKSAR, via DATA.GOV.HK; service by Esri China (Hong Kong) Ltd.",
+            "shortAttribution": "Lands Department, HKSAR Government, DATA.GOV.HK",
+            "licenseName": "DATA.GOV.HK terms and conditions (free use with attribution)",
+            "licenseUrl": "https://data.gov.hk/en/terms-and-conditions"
         },
         {
             "id": "custom-hk-cedd-dtm05",
@@ -284,7 +333,11 @@
             "bounds": [113.82, 22.13, 114.45, 22.57],
             "resolutionM": 0.5,
             "description": "Territory-wide helicopter LiDAR flown for CEDD's Geotechnical Engineering Office from December 2019 to February 2020, streamed from CEDD's own ArcGIS ImageServer. Verified: no token, CORS open, Float32, and pixel-identical to the published 2020 DTM tile 11NE14D in a nearest-neighbour export over that tile. Tai Mo Shan reads 957.3 m. The server is not advertised as a public API, so it could change without notice. Licence: DATA.GOV.HK terms (attribution required; terms may be revised without notice, which is why Mapterhorn excludes Hong Kong).",
-            "infoUrl": "https://portal.csdi.gov.hk/csdi-webpage/dataset/cedd_rcd_1629267205233_87895"
+            "infoUrl": "https://portal.csdi.gov.hk/csdi-webpage/dataset/cedd_rcd_1629267205233_87895",
+            "attribution": "Civil Engineering and Development Department, the Government of the HKSAR, via DATA.GOV.HK",
+            "shortAttribution": "CEDD, HKSAR Government, DATA.GOV.HK",
+            "licenseName": "DATA.GOV.HK terms and conditions (free use with attribution)",
+            "licenseUrl": "https://data.gov.hk/en/terms-and-conditions"
         },
         {
             "id": "custom-hk-cedd-dsm5",
@@ -296,7 +349,11 @@
             "resolutionM": 5,
             "bulkResolutionM": 0.5,
             "description": "The surface model from the same 2020 CEDD LiDAR at a 5 m grid, republished by Esri China (Hong Kong) as a LERC elevation service. No 0.5 m DSM was found live: CEDD's public ImageServer carries only the DTM, and the 0.5 m DSM is zipped GeoTIFF tiles on bulkdata.csdi.gov.hk. Verified: Float32, CORS open, tiles to z15, 404 past that. Licence: DATA.GOV.HK terms (attribution required; terms may be revised without notice).",
-            "infoUrl": "https://portal.csdi.gov.hk/csdi-webpage/dataset/cedd_rcd_1629267205233_87895"
+            "infoUrl": "https://portal.csdi.gov.hk/csdi-webpage/dataset/cedd_rcd_1629267205233_87895",
+            "attribution": "Civil Engineering and Development Department, the Government of the HKSAR, via DATA.GOV.HK",
+            "shortAttribution": "CEDD, HKSAR Government, DATA.GOV.HK",
+            "licenseName": "DATA.GOV.HK terms and conditions (free use with attribution)",
+            "licenseUrl": "https://data.gov.hk/en/terms-and-conditions"
         },
         {
             "id": "custom-hk-cedd-ndsm",
@@ -320,7 +377,10 @@
             "bounds": [-160.3, 18.9, -154.8, 22.25],
             "resolutionM": 1,
             "description": "Hawaii Statewide GIS Program's 1 m LiDAR bare-earth mosaic (1999-2017 surveys), served as a LERC-tiled elevation cache (cacheType Elevation, 24 LODs, Web Mercator) and decoded in the browser by lerc://. The only US state found serving raw elevation as a tile cache rather than a dynamic exportImage; 3DEP covers the same ground at 1 m through exportImage. Verified: CntZ tiles, Float32, CORS reflects origin. State open data.",
-            "infoUrl": "https://geoportal.hawaii.gov/"
+            "infoUrl": "https://geoportal.hawaii.gov/",
+            "attribution": "State of Hawaii, Statewide GIS Program",
+            "licenseName": "Hawaii Statewide GIS terms (any use except re-sale)",
+            "licenseUrl": "https://geoportal.hawaii.gov/"
         },
         {
             "id": "custom-us-hi-maui-dtm03-lerc",
@@ -331,7 +391,11 @@
             "bounds": [-157.35, 20.5, -155.95, 21.25],
             "resolutionM": 0.3,
             "description": "The 2019 Maui and Molokai LiDAR at 30 cm, as a LERC elevation tile cache from the same Hawaii Statewide GIS server. Finer than anything Mapterhorn has for the US (1 m). Verified CntZ tiles with CORS.",
-            "infoUrl": "https://geoportal.hawaii.gov/"
+            "infoUrl": "https://geoportal.hawaii.gov/",
+            "attribution": "State of Hawaii, Statewide GIS Program; Vexcel Inc. of Boulder, Colorado, 2019",
+            "shortAttribution": "State of Hawaii, Vexcel 2019",
+            "licenseName": "Hawaii Statewide GIS terms (any use except re-sale)",
+            "licenseUrl": "https://geoportal.hawaii.gov/"
         },
         {
             "id": "custom-us-hi-dsm1",
@@ -344,7 +408,10 @@
             "bounds": [-160.3, 18.9, -154.8, 22.25],
             "resolutionM": 1,
             "description": "The surface-model twin of the Hawaii DTM (first returns: canopy and buildings), dynamic exportImage as Float32. Together with the DTM it makes a canopy/building-height nDSM - see the derived entry.",
-            "infoUrl": "https://geoportal.hawaii.gov/"
+            "infoUrl": "https://geoportal.hawaii.gov/",
+            "attribution": "State of Hawaii, Statewide GIS Program",
+            "licenseName": "Hawaii Statewide GIS terms (any use except re-sale)",
+            "licenseUrl": "https://geoportal.hawaii.gov/"
         },
         {
             "id": "custom-us-hi-ndsm",
@@ -370,7 +437,11 @@
             "bounds": [-69.1, 44.55, -63.75, 48.1],
             "resolutionM": 1,
             "description": "Service New Brunswick's province-wide 1 m LiDAR bare-earth model (GeoNB), dynamic exportImage as Float32 with CORS *. Finer than the 2 m national HRDEM Mapterhorn ingests for Canada. GeoNB Open Data Licence.",
-            "infoUrl": "https://geonb.snb.ca/"
+            "infoUrl": "https://geonb.snb.ca/",
+            "attribution": "Service New Brunswick / Service Nouveau-Brunswick, GeoNB",
+            "shortAttribution": "Service New Brunswick, GeoNB",
+            "licenseName": "GeoNB Open Data Licence",
+            "licenseUrl": "https://geonb.snb.ca/documents/license/geonb-odl_en.pdf"
         },
         {
             "id": "custom-ca-nb-dsm1",
@@ -383,7 +454,11 @@
             "bounds": [-69.1, 44.55, -63.75, 48.1],
             "resolutionM": 1,
             "description": "The surface-model twin of the GeoNB DEM, from the same server (the service ids carry each other's French labels - DSM_Raw_MNT_Brut IS the surface model). Service JSON verified Float32; pair it with the DEM for an nDSM.",
-            "infoUrl": "https://geonb.snb.ca/"
+            "infoUrl": "https://geonb.snb.ca/",
+            "attribution": "Service New Brunswick / Service Nouveau-Brunswick, GeoNB",
+            "shortAttribution": "Service New Brunswick, GeoNB",
+            "licenseName": "GeoNB Open Data Licence",
+            "licenseUrl": "https://geonb.snb.ca/documents/license/geonb-odl_en.pdf"
         },
         {
             "id": "custom-ca-nb-ndsm",
@@ -410,6 +485,10 @@
             "resolutionM": 5,
             "description": "Alaska's statewide 5 m IfSAR terrain model from DGGS, dynamic exportImage as Float32 (Alaska Albers, reprojected server-side). Same grid as 3DEP's Alaska layer, but here with a DSM twin. Public domain.",
             "infoUrl": "https://elevation.alaska.gov/",
+            "attribution": "U.S. Geological Survey; Alaska Division of Geological & Geophysical Surveys (DGGS)",
+            "shortAttribution": "USGS, Alaska DGGS",
+            "licenseName": "Public domain (US Government)",
+            "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
             "citation": "Earth Resources Observation and Science (EROS) Center (2018). Interferometric Synthetic Aperture Radar (IFSAR) Alaska [Dataset]. USGS. https://doi.org/10.5066/P9C064CO",
             "doi": "10.5066/P9C064CO"
         },
@@ -425,6 +504,10 @@
             "resolutionM": 5,
             "description": "The IfSAR surface model for Alaska - radar first-surface, so canopy and structures are in. 3DEP publishes only the DTM; this is the DSM it lacks. Verified Float32 with CORS.",
             "infoUrl": "https://elevation.alaska.gov/",
+            "attribution": "U.S. Geological Survey; Alaska Division of Geological & Geophysical Surveys (DGGS)",
+            "shortAttribution": "USGS, Alaska DGGS",
+            "licenseName": "Public domain (US Government)",
+            "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
             "citation": "Earth Resources Observation and Science (EROS) Center (2018). Interferometric Synthetic Aperture Radar (IFSAR) Alaska [Dataset]. USGS. https://doi.org/10.5066/P9C064CO",
             "doi": "10.5066/P9C064CO"
         },
@@ -452,7 +535,10 @@
             "bounds": [138.7, -35.6, 141.0, -33.9],
             "resolutionM": 0.5,
             "description": "The SA Department for Environment and Water's 2021 River Murray LiDAR at 50 cm, from the SA border to the Murray Mouth, hosted on the Murray-Darling Basin Authority's server as Float32 exportImage with CORS. Ten times finer than the 5 m Mapterhorn has for Australia. LICENCE: the service's own text claims Commonwealth IP without naming a licence; the same survey is CC BY 4.0 on ELVIS (elevation.fsdf.org.au). The MDBA ELEVATION folder holds 23 more floodplain LiDAR services at 1-2 m under the same terms.",
-            "infoUrl": "https://gis.mdba.gov.au/arcgis/rest/services/ELEVATION"
+            "infoUrl": "https://gis.mdba.gov.au/arcgis/rest/services/ELEVATION",
+            "attribution": "South Australia Department for Environment and Water, River Murray LiDAR 2021; service by the Murray-Darling Basin Authority",
+            "shortAttribution": "SA Department for Environment and Water",
+            "licenseName": "Not stated"
         },
         {
             "id": "custom-mx-aguadafenix-dsm",
@@ -464,6 +550,10 @@
             "resolutionM": 0.5,
             "description": "The highest-hit (canopy) surface of the same Middle Usumacinta survey as the bare-earth entry, on the same OpenTopography S3 (CC BY 4.0, no login). UTM 15N, reprojected either by titiler or in-browser by vrt://. Its only real use is the difference below.",
             "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042022.32615.1",
+            "attribution": "Inomata 2022, NCALM, distributed by OpenTopography (doi:10.5069/G95B00NF). CC BY 4.0",
+            "shortAttribution": "Inomata 2022, NCALM, OpenTopography, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "OpenTopography (2022). Lidar Survey of Middle Usumacinta Region, Mexico. https://doi.org/10.5069/G95B00NF",
             "doi": "10.5069/G95B00NF"
         },
@@ -491,7 +581,10 @@
             "bounds": [39.25, -6.83, 39.29, -6.79],
             "resolutionM": 0.5,
             "description": "The Tanzania Urban Resilience Programme's 2019 LiDAR bare earth over the lower Msimbazi valley in Dar es Salaam, on the Resilience Academy GeoNode as GeoServer WCS 1.0.0 with CORS *. CC BY 4.0. Only ~3.6 x 3.6 km, but the sole open sub-metre elevation on the continent that answers a browser request; the rest of Africa is 30 m SRTM repackaged.",
-            "infoUrl": "https://crd.resilienceacademy.ac.tz/catalog/#/dataset/880"
+            "infoUrl": "https://crd.resilienceacademy.ac.tz/catalog/#/dataset/880",
+            "attribution": "Aerial survey data, Resilience Academy",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-tz-msimbazi-uav-dsm05",
@@ -504,7 +597,10 @@
             "bounds": [39.25, -6.83, 39.29, -6.79],
             "resolutionM": 0.5,
             "description": "A 2019 drone photogrammetry surface model over the same footprint as the LiDAR DTM, same server and licence. Pair it with the DTM for building and canopy height over an informal-settlement floodplain.",
-            "infoUrl": "https://crd.resilienceacademy.ac.tz/catalog/#/dataset/882"
+            "infoUrl": "https://crd.resilienceacademy.ac.tz/catalog/#/dataset/882",
+            "attribution": "Aerial survey data, Resilience Academy",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-tz-msimbazi-ndsm",
@@ -528,6 +624,10 @@
             "resolutionM": 30,
             "description": "JAXA's global 30 m DSM, mirrored by OpenTopography as a single global VRT over per-degree COGs (10 MB index, CORS-open, verified). A genuinely INDEPENDENT global surface model from Copernicus GLO-30 and SRTM - different sensor (ALOS PRISM optical stereo), different epoch (2006-2011) - which is what makes it useful here: difference it against Mapterhorn or GLO-30 and the disagreement between two global DSMs is the signal. Readable either through titiler or in-browser (vrt:// parses the 10 MB index once, then Range-reads the per-degree COGs; usable z8-12). Free with attribution to JAXA.",
             "infoUrl": "https://www.eorc.jaxa.jp/ALOS/en/dataset/aw3d30/aw3d30_e.htm",
+            "attribution": "© JAXA, ALOS World 3D - 30m (AW3D30), distributed by OpenTopography",
+            "shortAttribution": "© JAXA (AW3D30)",
+            "licenseName": "JAXA terms of use (free, credit JAXA)",
+            "licenseUrl": "https://earth.jaxa.jp/en/data/policy/",
             "citation": "Japan Aerospace Exploration Agency (JAXA) (2015). ALOS World 3D - 30m (AW3D30) Global DSM [Dataset]. https://doi.org/10.57746/EO.01KKFX0EJW8R5NDC9BG5NT13WS. Paper: Tadono, T., Ishida, H., Oda, F., Naito, S., Minakawa, K., & Iwamoto, H. (2014). Precise Global DEM Generation by ALOS PRISM. ISPRS Annals of the Photogrammetry, Remote Sensing and Spatial Information Sciences, II-4, 71-76. https://doi.org/10.5194/isprsannals-II-4-71-2014",
             "doi": "10.57746/EO.01KKFX0EJW8R5NDC9BG5NT13WS"
         },
@@ -544,7 +644,11 @@
             "resolutionM": 15,
             "bounds": [-180, -61, 180, 84],
             "description": "Google Research's GEM-15 (experimental, under review, CC BY 4.0), the newest version on Google's bucket (gem15://latest/dtm, looked up once a session, so a new release needs no Library update; version 1.1 as of December 2026, published 2 December 2026 and superseding the October release): a near-global DSM and DTM at 15 m from sub-metre optical stereo satellite imagery acquired through 2024, mostly 30 cm Pleiades Neo of 2022-2024. This is the DTM: in v1.1 the v1 bare-earth model refined by machine learning with Sentinel-1 and NISAR radar, GEDI spaceborne lidar and RGB imagery, which removes most of v1's striping under dense forest and residual building footprints, and destriped along the ALOS orbit tracks. Google's benchmark against airborne lidar puts the v1.1 DTM at 1.59 m RMSE, down from 4.82 m in v1, though GEDI lidar is an input to the refinement rather than an independent check. Orthometric heights on EGM2008 (EPSG:3855). 60S to 84N, without Russia, China, Mongolia, Greenland and Antarctica; water, snow and ice are masked, and some Amazon areas too. Any release stays readable as a custom VRT source by naming it: gem15://v1/dtm for v1, gem15://v1.1.0/dtm, or the bucket folder name. Same file format in v1 and v1.1. One COG per 1x1 degree cell in its own UTM zone, about 13 500 cells: the reader lists the cells a tile touches, reads them through the Cloud Storage JSON API media endpoint (the plain bucket URL has no CORS) and composites them, so expect a second or two per tile the first time and holes where a cell does not exist. Dense forest still lowers the DTM's accuracy where the ground is not seen. Usable z7-13.",
-            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1"
+            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1",
+            "attribution": "This dataset is produced by Google",
+            "shortAttribution": "GEM-15: produced by Google, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-global-gem15-dsm",
@@ -557,7 +661,11 @@
             "resolutionM": 15,
             "bounds": [-180, -61, 180, 84],
             "description": "Google Research's GEM-15 surface model, the newest version on Google's bucket (gem15://latest/dsm; version 1.1 as of December 2026, recomputed against the v1.1 DTM and destriped, EGM2008): the mean elevation of the native 0.5 m stereo surface within each 15 m cell, canopy and roofs included (the file's other bands, the 5th, 50th and 95th percentiles and the standard deviation, are not read). Same coverage, datum and cell layout as the GEM-15 DTM, but the file holds five bands pixel-interleaved, so a browser read of band 1 decodes all five: about 3 s a window against 1 s for the DTM, and a cold viewport can take a minute. Read in the browser by default; switch this source (or the global COG protocol setting) to titiler and each cell is served by titiler instead, about 1 s a tile. Difference the two for a canopy and building height surface. Any release stays readable as a custom VRT source by naming it: gem15://v1/dsm for v1, gem15://v1.1.0/dsm, or the bucket folder name. Usable z7-13.",
-            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1"
+            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1_1",
+            "attribution": "This dataset is produced by Google",
+            "shortAttribution": "GEM-15: produced by Google, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-es-gem15-dsm-terrarium-barcelona",
@@ -576,7 +684,11 @@
                 42
             ],
             "description": "The GEM-15 surface model as a pre-tiled Terrarium pyramid: the Barcelona demo of Portolan Mirrors' GEM-15 catalog on Source Cooperative (1-4 E, 40-42 N, z0-14, 256 px lossless WebP, heights above EGM96, voids filled from Copernicus GLO-30, sea at 0 m). One archive read by range requests, so a tile comes at once where the COG cells above take about a second. The catalog lists a worldwide archive at the same path without -demo-barcelona, not published yet; it will replace this entry when it is. CC BY 4.0: produced by Google; Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018.",
-            "infoUrl": "https://source.coop/portolan-mirrors/gem-15-catalog"
+            "infoUrl": "https://source.coop/portolan-mirrors/gem-15-catalog",
+            "attribution": "This dataset is produced by Google. Voids: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+            "shortAttribution": "GEM-15: produced by Google, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-global-gem15-dsm-minus-dtm",
@@ -608,7 +720,11 @@
                 84
             ],
             "description": "The first release of Google Research's GEM-15 bare-earth model (v1, stamped 2025 in Earth Engine, the bucket's gem-15/ folder), pinned so it stays readable after newer releases: the same 15 m stereo-satellite source and cell layout as the latest GEM-15 DTM, before the v1.1 machine-learning refinement. Keep it to compare against the latest release (difference the two for what v1.1 changed) or to reproduce earlier work. v1 shows striping under dense forest and residual building footprints that v1.1 removes; Google's benchmark against airborne lidar puts the v1 DTM at 4.82 m RMSE (1.59 m for v1.1). Heights orthometric (EGM2008). Usable z7-13.",
-            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1"
+            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1",
+            "attribution": "This dataset is produced by Google",
+            "shortAttribution": "GEM-15: produced by Google, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-global-gem15-v1-dsm",
@@ -626,7 +742,11 @@
                 84
             ],
             "description": "The first release of Google Research's GEM-15 surface model (v1, stamped 2025 in Earth Engine, the bucket's gem-15/ folder), pinned so it stays readable after newer releases: the mean of the native 0.5 m stereo surface within each 15 m cell, canopy and roofs included, before v1.1's destriping. Five bands pixel-interleaved like the latest DSM (only band 1 is read), so a cold browser read is slow; switch it to titiler for about 1 s a tile. Usable z7-13.",
-            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1"
+            "infoUrl": "https://developers.google.com/earth-engine/datasets/catalog/projects_climate-and-sustainability_assets_gem-15_v1",
+            "attribution": "This dataset is produced by Google",
+            "shortAttribution": "GEM-15: produced by Google, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-global-gem15-v1-dsm-minus-dtm",
@@ -656,6 +776,10 @@
             "resolutionM": 30,
             "description": "ESA's Copernicus DEM GLO-30: the TanDEM-X radar surface model of 2011-2015 edited and infilled to one global 30 m DSM, the model Mapterhorn serves wherever a country has nothing finer. OpenTopography mirrors it as one global VRT over per-degree COGs (11.7 MB index, Float32, CORS-open, same host and reader as AW3D30). Having it as its own source lets you difference it against the national models, against AW3D30 (optical stereo of 2006-2011 against radar of 2011-2015) and against GEM-15. Free, attribution to ESA and Copernicus. Usable z8-12. SLOW TO FILL, not broken (measured 2026-11-29 in Chrome from France): the index takes 6-8 s to arrive and parse before any tile is asked for, then a cold z10 view takes about 40 s, because OpenTopography's host speaks HTTP/1.1 only (six connections per browser, about 0.6 s per request) and these COGs are deflated without a predictor, so every 512 px block is about 0.9 MB at every overview level: some 300 range requests, queued 5-20 s each. Pans abort and queue again. Revisited tiles are cached. ESA's own COGs (copernicus-dem-30m on AWS) send no CORS headers, so the browser cannot read them instead. For a GLO-30 base map, Mapterhorn already serves it wherever a country has nothing finer: keep this entry for differencing.",
             "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.3",
+            "attribution": "Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+            "shortAttribution": "Copernicus DEM © DLR, © Airbus, EU and ESA",
+            "licenseName": "Copernicus DEM licence (free use with the notice)",
+            "licenseUrl": "https://docs.sentinel-hub.com/api/latest/static/files/data/dem/resources/license/License-COPDEM-30.pdf",
             "citation": "European Space Agency (2022). Copernicus DEM (GLO-30). https://doi.org/10.5270/ESA-c5d3d65",
             "doi": "10.5270/ESA-c5d3d65"
         },
@@ -668,6 +792,10 @@
             "resolutionM": 30,
             "description": "NASA's 2020 reprocessing of the February 2000 SRTM radar mission with improved phase unwrapping, ICESat control and void filling from ASTER and AW3D30: the cleanest SRTM there is, 1 arc-second, 60S to 61N. Int16 metres, nodata -32768. OpenTopography VRT over per-degree COGs (6.5 MB index, CORS-open). An independent third global model next to GLO-30 and AW3D30, and the one to difference for 2000-era surfaces. Usable z8-12.",
             "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.2",
+            "attribution": "NASA JPL, NASADEM, distributed by OpenTopography",
+            "shortAttribution": "NASA JPL (NASADEM)",
+            "licenseName": "NASA open data (no restrictions)",
+            "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies",
             "citation": "NASA JPL (2020). NASADEM Merged DEM Global 1 arc second V001. NASA Land Processes Distributed Active Archive Center. https://doi.org/10.5067/MEaSUREs/NASADEM/NASADEM_HGT.001",
             "doi": "10.5067/MEaSUREs/NASADEM/NASADEM_HGT.001"
         },
@@ -680,6 +808,10 @@
             "resolutionM": 30,
             "description": "The original SRTM 1 arc-second global release (void-filled, 2014) of the February 2000 Shuttle Radar Topography Mission, 60S to 60N, Int16 metres, nodata -32768. The surface of the year 2000 as it was measured: difference it against GLO-30 or GEM-15 for two decades of change at 30 m, keeping in mind the radar penetrates canopy only partly. OpenTopography VRT over per-degree COGs (6.2 MB index, CORS-open). Usable z8-12.",
             "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSRTM.082015.4326.1",
+            "attribution": "SRTM data courtesy of the U.S. Geological Survey, distributed by OpenTopography",
+            "shortAttribution": "SRTM courtesy of the USGS",
+            "licenseName": "Public domain (US Government)",
+            "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
             "citation": "Earth Resources Observation and Science (EROS) Center (2017). Shuttle Radar Topography Mission (SRTM) 1 Arc-Second Global. U.S. Geological Survey. https://doi.org/10.5066/F7PR7TFT",
             "doi": "10.5066/F7PR7TFT"
         },
@@ -691,7 +823,10 @@
             "loadWithSamples": false,
             "resolutionM": 30,
             "description": "OpenGeoHub's continental DTM of 2022: an ensemble machine-learning bare-earth model trained on ICESat-2 and GEDI ground returns over the Copernicus DEM and other covariates, 30 m, ETRS89 LAEA (EPSG:3035), the whole continent from the Atlantic to the Urals. OpenTopography VRT (one source, CORS-open; the reader reprojects LAEA in the browser). The continental counterpart of GEDTM30, and a DTM to difference against the GLO-30 surface for canopy and buildings. Usable z8-12.",
-            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032024.3035.1"
+            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032024.3035.1",
+            "attribution": "OpenGeoHub, EU DTM 30 m, distributed by OpenTopography",
+            "shortAttribution": "OpenGeoHub (EU DTM)",
+            "licenseName": "Not stated"
         },
         {
             "id": "custom-gedtm30-vrt",
@@ -702,6 +837,10 @@
             "resolutionM": 30,
             "description": "The same GEDTM30 as the titiler-pinned COG entry (OpenGeoHub's 2025 global ensemble DTM at 30 m, EPSG:4326, nodata 3.4e38), read in the browser through OpenTopography's mirror: a one-source VRT over the mirrored COG on a CORS-open host, so every client-side mode and the export work without titiler. Usable z8-12.",
             "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032025.4326.1",
+            "attribution": "GEDTM30, Ho & Hengl, OpenGeoHub (doi:10.5281/zenodo.14900180). CC BY 4.0",
+            "shortAttribution": "GEDTM30, OpenGeoHub, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Ho, Y., & Hengl, T. (2026). Global Ensemble Digital Terrain Model 30m (GEDTM30) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.14900180. Paper: Ho, Y.-F., Grohmann, C. H., Lindsay, J., Reuter, H. I., Parente, L., Witjes, M., & Hengl, T. (2025). GEDTM30: global ensemble digital terrain model at 30 m and derived multiscale terrain variables. PeerJ, 13, e19673. https://doi.org/10.7717/peerj.19673",
             "doi": "10.5281/zenodo.14900180"
         },
@@ -714,6 +853,10 @@
             "resolutionM": 450,
             "description": "Scripps's SRTM15+ (Tozer et al.), land topography from SRTM and ASTER and seafloor bathymetry from ship soundings and satellite altimetry gravity, one grid pole to pole at 15 arc-seconds (about 450 m at the equator). The only entry here with the ocean floor below sea level: trenches, ridges and shelves in hillshade and hypsometry. Float32, nodata NaN. OpenTopography VRT (41 KB index, CORS-open). Usable z4-8.",
             "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSRTM.122019.4326.1",
+            "attribution": "SRTM15+, Tozer et al. 2019, Scripps Institution of Oceanography, distributed by OpenTopography",
+            "shortAttribution": "SRTM15+, Tozer et al. 2019",
+            "licenseName": "Not stated (OpenTopography: \"Not Provided\")",
+            "licenseUrl": "https://opentopography.org/usageterms",
             "citation": "Tozer, B., Sandwell, D. T., Smith, W. H. F., Olson, C., Beale, J. R., & Wessel, P. (2019). Global Bathymetry and Topography at 15 Arc Sec: SRTM15+. Earth and Space Science, 6(10), 1847-1864. https://doi.org/10.1029/2019EA000658",
             "doi": "10.1029/2019EA000658"
         },
@@ -740,7 +883,11 @@
             "bounds": [-79.77, 40.47, -71.85, 45.02],
             "resolutionM": 1,
             "description": "New York State's 1 m LiDAR mosaic (newest survey on top), dynamic exportImage as Float32. VERTICAL UNITS VERIFIED IN METRES: identify at Mt Marcy returns 1626.2 against a true 1629 m. Public data. Same grid as 3DEP nationally, but this is the state's own freshest mosaic.",
-            "infoUrl": "https://gis.ny.gov/elevation"
+            "infoUrl": "https://gis.ny.gov/elevation",
+            "attribution": "NYS ITS Geospatial Services, United States Geological Survey (USGS), and FEMA",
+            "shortAttribution": "NYS ITS Geospatial Services, USGS, FEMA",
+            "licenseName": "Public domain (NYS GIS Program Office)",
+            "licenseUrl": "https://gis.ny.gov/elevation"
         },
         {
             "id": "custom-lt-hnit-dtm1",
@@ -753,7 +900,11 @@
             "bounds": [20.9, 53.85, 26.85, 56.46],
             "resolutionM": 1,
             "description": "Lithuania's national LiDAR terrain model at a 1 m grid, from the National Land Service data, published by HNIT-Baltic as a public ArcGIS Online item. Verified: no token, CORS open, Float32, 292 m in the south-east hills. Licence: HNIT-Baltic's item terms allow non-commercial use only and only inside the Esri ArcGIS software environment, and bar distribution. This viewer is non-commercial but it is not ArcGIS, so the second condition is not met. The National Land Service also publishes a 5 m GRID.zip on inspire-geoportal.lt (non-commercial, 6.5 GB, no live service).",
-            "infoUrl": "https://www.arcgis.com/home/item.html?id=fef66dec83c14b0295180ecafa662aa0"
+            "infoUrl": "https://www.arcgis.com/home/item.html?id=fef66dec83c14b0295180ecafa662aa0",
+            "attribution": "Duomenys: © Nacionalinė žemės tarnyba prie Aplinkos ministerijos; © UAB Hnit-Baltic; Sukūrė: © UAB Hnit-Baltic",
+            "shortAttribution": "© Nacionalinė žemės tarnyba, © Hnit-Baltic",
+            "licenseName": "HNIT-Baltic terms: non-commercial, viewing only (in Esri ArcGIS), no reproduction or distribution",
+            "licenseUrl": "https://www.arcgis.com/home/item.html?id=fef66dec83c14b0295180ecafa662aa0"
         },
         {
             "id": "custom-lt-klaipeda-dtm05",
@@ -764,7 +915,10 @@
             "bounds": [20.9, 55.6, 21.35, 55.83],
             "resolutionM": 0.5,
             "description": "Klaipeda's 2017 city LiDAR terrain model as a LERC elevation tile cache in Web Mercator (verified: image/lerc, CORS, 24 LODs). Mapterhorn has no Lithuanian source, so the default here is GLO-30. LICENCE UNCLEAR: the service carries a municipal copyright notice and no explicit open licence, unlike the national HNIT-Baltic services which are explicitly restricted to Esri clients and non-commercial use. Check before publishing with it. The national 1 m DTM is its own entry, with those terms noted.",
-            "infoUrl": "https://www.geoportal.lt/geoportal/"
+            "infoUrl": "https://www.geoportal.lt/geoportal/",
+            "attribution": "© Klaipėdos miesto savivaldybė; Duomenys: © Nacionalinė žemės tarnyba prie Žemės ūkio ministerijos; Sukūrė: UAB HNIT-BALTIC",
+            "shortAttribution": "© Klaipėdos miesto savivaldybė",
+            "licenseName": "Not stated"
         },
         {
             "id": "custom-fr-ign-rgealti-highres",
@@ -776,7 +930,10 @@
             "nodataFill": 0,
             "description": "RGE ALTI, IGN's 1-5m national grid, on the same WMS-Raster endpoint as LiDAR HD - and unlike LiDAR HD it also covers Reunion, Guadeloupe, Martinique, Saint-Martin, French Guiana, Mayotte and Saint-Pierre-et-Miquelon (not New Caledonia or Polynesia, which only have the 25m BD ALTI layer ELEVATION.ELEVATIONGRIDCOVERAGE). Deliberately unbounded so the map is not fenced to one hemisphere. Verified: Mont Blanc window max 4778.8 m, Piton des Neiges 3069.8 m (true 3070.5), La Soufriere 1465.7 m (true 1467). Sentinel -99999, with resampled -99999.0078 edge pixels, hence the -9000 floor. Etalab 2.0. Reunion also has LiDAR HD at 0.5m: IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.RGR92UTM40S.",
             "resolutionM": 1,
-            "infoUrl": "https://geoservices.ign.fr/rgealti"
+            "infoUrl": "https://geoservices.ign.fr/rgealti",
+            "attribution": "IGN - RGE ALTI",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-fo-us-dsm25",
@@ -789,7 +946,11 @@
             "bounds": [-7.8, 61.3, -6.2, 62.5],
             "description": "The Faroese Environment Agency's 2017 satellite-derived surface model of the islands, 25m. Coarse, but the only live service for a territory Mapterhorn covers at global 30m only. Sea comes back as sparse TIFF blocks, which the protocol fills. Verified: Slaettaratindur window max 882.6 m (true 880). CORS echoes the Origin. Faroese national open-data terms (foroyakort.fo).",
             "resolutionM": 25,
-            "infoUrl": "https://www.foroyakort.fo/um-foeroyakort/terms-and-conditions-in-english"
+            "infoUrl": "https://www.foroyakort.fo/um-foeroyakort/terms-and-conditions-in-english",
+            "attribution": "Data from the Faroese Environment Agency, Umhvørvisstovan: FO_DSM_2017, webservice",
+            "shortAttribution": "Umhvørvisstovan (Faroe Islands)",
+            "licenseName": "Umhvørvisstovan terms (free use, commercial too, with attribution)",
+            "licenseUrl": "https://www.foroyakort.fo/um-foeroyakort/terms-and-conditions-in-english"
         },
         {
             "id": "custom-uk-ea-lidar-dtm1",
@@ -802,7 +963,11 @@
             "bounds": [-6.4, 49.8, 1.8, 55.9],
             "description": "Environment Agency national lidar composite. ENGLAND ONLY (not Wales/Scotland/NI) and ~75% coverage, so expect real gaps inland. OGL v3. No-data is -3.4e38, hence the floor. Server returns a ~5% larger extent than requested; the protocol re-grids onto the requested bbox (resampleToBbox).",
             "resolutionM": 1,
-            "infoUrl": "https://environment.data.gov.uk/dataset/13787b9a-26a4-4775-8523-806d13af58fc"
+            "infoUrl": "https://environment.data.gov.uk/dataset/13787b9a-26a4-4775-8523-806d13af58fc",
+            "attribution": "© Environment Agency copyright and/or database right 2022. All rights reserved.",
+            "shortAttribution": "© Environment Agency, OGL v3",
+            "licenseName": "Open Government Licence v3.0",
+            "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
         },
         {
             "id": "custom-uk-scotland-dtm",
@@ -816,7 +981,11 @@
             "resolutionM": 0.5,
             "bounds": [-7.55, 54.53, -1.1, 60.21],
             "description": "Scotland's open LiDAR (Scottish Remote Sensing Portal, OGL v3): the LiDAR phases 1 to 6 of 2011-2022, the National LiDAR Programme of 2021-2024, Orkney 2023 and the Outer Hebrides 2019, as about 9 600 gridded Float32 COGs per product on an open S3 bucket (CORS, Range), with no VRT of their own. docs/scripts/build-scotland-vrt.mjs reads every file's header once and writes one VRT per product in EPSG:27700 at 0.5 m, newest campaign painted last, hosted on the dataset-indexes GitHub release and served from this site at /vrt/ (see the Cell-routed sources dev page). This entry reads the files that carry overviews in the browser (phases 3 to 6, the National LiDAR Programme, Orkney, Hebrides; phases 1 and 2 of 2011-2014 have none and are left out here, see the titiler entry). Bare earth. Usable z12-18.",
-            "infoUrl": "https://remotesensingdata.gov.scot/"
+            "infoUrl": "https://remotesensingdata.gov.scot/",
+            "attribution": "Scottish Government, Scottish Remote Sensing Portal. Contains public sector information licensed under the Open Government Licence v3.0",
+            "shortAttribution": "Scottish Government, OGL v3",
+            "licenseName": "Open Government Licence v3.0",
+            "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
         },
         {
             "id": "custom-uk-scotland-dsm",
@@ -830,7 +999,11 @@
             "resolutionM": 0.5,
             "bounds": [-7.55, 54.53, -1.1, 60.21],
             "description": "Scotland's open LiDAR (Scottish Remote Sensing Portal, OGL v3): the LiDAR phases 1 to 6 of 2011-2022, the National LiDAR Programme of 2021-2024, Orkney 2023 and the Outer Hebrides 2019, as about 9 600 gridded Float32 COGs per product on an open S3 bucket (CORS, Range), with no VRT of their own. docs/scripts/build-scotland-vrt.mjs reads every file's header once and writes one VRT per product in EPSG:27700 at 0.5 m, newest campaign painted last, hosted on the dataset-indexes GitHub release and served from this site at /vrt/ (see the Cell-routed sources dev page). Surface model, same files and reader as the DTM entry; phases 1 and 2 left out (no overviews). Usable z12-18.",
-            "infoUrl": "https://remotesensingdata.gov.scot/"
+            "infoUrl": "https://remotesensingdata.gov.scot/",
+            "attribution": "Scottish Government, Scottish Remote Sensing Portal. Contains public sector information licensed under the Open Government Licence v3.0",
+            "shortAttribution": "Scottish Government, OGL v3",
+            "licenseName": "Open Government Licence v3.0",
+            "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
         },
         {
             "id": "custom-uk-scotland-dtm-all",
@@ -845,7 +1018,11 @@
             "resolutionM": 0.5,
             "bounds": [-7.55, 54.53, -1.1, 60.21],
             "description": "Scotland's open LiDAR (Scottish Remote Sensing Portal, OGL v3): the LiDAR phases 1 to 6 of 2011-2022, the National LiDAR Programme of 2021-2024, Orkney 2023 and the Outer Hebrides 2019, as about 9 600 gridded Float32 COGs per product on an open S3 bucket (CORS, Range), with no VRT of their own. docs/scripts/build-scotland-vrt.mjs reads every file's header once and writes one VRT per product in EPSG:27700 at 0.5 m, newest campaign painted last, hosted on the dataset-indexes GitHub release and served from this site at /vrt/ (see the Cell-routed sources dev page). Every campaign including the 1 m phases 1 and 2 of 2011-2014, whose files have no overviews: the in-browser reader would decode whole 10 km files, so this entry is pinned to titiler, which lets GDAL read them. Usable z13-18.",
-            "infoUrl": "https://remotesensingdata.gov.scot/"
+            "infoUrl": "https://remotesensingdata.gov.scot/",
+            "attribution": "Scottish Government, Scottish Remote Sensing Portal. Contains public sector information licensed under the Open Government Licence v3.0",
+            "shortAttribution": "Scottish Government, OGL v3",
+            "licenseName": "Open Government Licence v3.0",
+            "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
         },
         {
             "id": "custom-uk-scotland-dsm-all",
@@ -860,7 +1037,11 @@
             "resolutionM": 0.5,
             "bounds": [-7.55, 54.53, -1.1, 60.21],
             "description": "Scotland's open LiDAR (Scottish Remote Sensing Portal, OGL v3): the LiDAR phases 1 to 6 of 2011-2022, the National LiDAR Programme of 2021-2024, Orkney 2023 and the Outer Hebrides 2019, as about 9 600 gridded Float32 COGs per product on an open S3 bucket (CORS, Range), with no VRT of their own. docs/scripts/build-scotland-vrt.mjs reads every file's header once and writes one VRT per product in EPSG:27700 at 0.5 m, newest campaign painted last, hosted on the dataset-indexes GitHub release and served from this site at /vrt/ (see the Cell-routed sources dev page). Surface model of every campaign including phases 1 and 2; pinned to titiler for the files without overviews. Usable z13-18.",
-            "infoUrl": "https://remotesensingdata.gov.scot/"
+            "infoUrl": "https://remotesensingdata.gov.scot/",
+            "attribution": "Scottish Government, Scottish Remote Sensing Portal. Contains public sector information licensed under the Open Government Licence v3.0",
+            "shortAttribution": "Scottish Government, OGL v3",
+            "licenseName": "Open Government Licence v3.0",
+            "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
         },
         {
             "id": "custom-uk-scotland-ndsm",
@@ -888,7 +1069,11 @@
             "bounds": [-5.4, 51.3, -2.6, 53.5],
             "description": "The Welsh Government's national LiDAR composite DTM at 1 m, all of Wales in one 191007x233000 Float32 COG on DataMapWales's Azure blob (deflate, 256 px tiles, overviews 2 to 64 m, about 49% valid pixels: the survey stops at the coast and has gaps inland). EPSG:27700, so pinned to titiler; the blob sends no CORS header, which titiler does not need. Nodata -9999. Verified through titiler: Yr Wyddfa / Snowdon 1082.2 m (true 1085), Pen y Fan 884.5 m (true 886), Cardiff Castle 12.0 m. Completes the England-only EA composite (its WCS returns 0.0 over Wales); near the border both cover the same ground. OGL v3. The COG is the one DataMapWales's LiDAR Data download page links (also what LiDAR Lens reads); there is no WCS of raw heights.",
             "resolutionM": 1,
-            "infoUrl": "https://datamap.gov.wales/maps/6969"
+            "infoUrl": "https://datamap.gov.wales/maps/6969",
+            "attribution": "Contains Welsh Government LiDAR data (DataMapWales), OGL v3",
+            "shortAttribution": "© Welsh Government, OGL v3",
+            "licenseName": "Open Government Licence v3.0",
+            "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
         },
         {
             "id": "custom-uk-wg-lidar-dsm1",
@@ -903,7 +1088,11 @@
             "bounds": [-5.54, 51.37, -2.63, 53.42],
             "description": "The surface twin of the Welsh Government DTM entry: the national LiDAR composite DSM (2020-23 winter flights) at 1 m, all of Wales in one 191007x233000 Float32 COG on DataMapWales's Azure blob (deflate, 256 px tiles, overviews 2 to 64 m), trees and buildings included. EPSG:27700 and no CORS header, so pinned to titiler like the DTM. Nodata -9999. Verified through titiler: Yr Wyddfa / Snowdon summit 1082.7 m, Cardiff Castle green 11.9 m. OGL v3, Welsh Government. Pairs with the DTM in the nDSM entry.",
             "resolutionM": 1,
-            "infoUrl": "https://datamap.gov.wales/maps/6969"
+            "infoUrl": "https://datamap.gov.wales/maps/6969",
+            "attribution": "Contains Welsh Government LiDAR data (DataMapWales), OGL v3",
+            "shortAttribution": "© Welsh Government, OGL v3",
+            "licenseName": "Open Government Licence v3.0",
+            "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
         },
         {
             "id": "custom-uk-wg-lidar-ndsm",
@@ -932,6 +1121,10 @@
             "description": "The 2014-2016 Haiti Digital Terrain Model (World Bank / CNIGS / HaitiData, flown by IGN FI-IMAO), 1.5m bare earth over the whole country, hosted on OpenTopography as a VRT over 369 UInt16 GeoTIFF tiles in EPSG:32618 with nodata 0. Range requests and CORS work, but the VRT has no overviews and titiler.xyz answers HTTP 500 for any window below z12 - so it only renders when already zoomed in, and is kept out of Load Samples for that reason. Its titilerNodata is 0 because titiler cannot cast the default -999 to uint16. Verified: Citadelle Laferriere ridge 810-816 m (tile max 895 m). Licence not stated on the OpenTopography record (OTSDEM.082021.32618.1).",
             "resolutionM": 1.5,
             "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.082021.32618.1",
+            "attribution": "HaitiData, The World Bank 2021, distributed by OpenTopography (doi:10.5069/G9GX48R8)",
+            "shortAttribution": "HaitiData, The World Bank, OpenTopography",
+            "licenseName": "Not stated (OpenTopography: \"Not Provided\")",
+            "licenseUrl": "https://opentopography.org/usageterms",
             "citation": "OpenTopography (2021). Haiti Digital Terrain Model 2014 - 2016. https://doi.org/10.5069/G9GX48R8",
             "doi": "10.5069/G9GX48R8"
         },
@@ -945,8 +1138,12 @@
             "loadWithSamples": false,
             "bounds": [85.341, 28.231, 85.42, 28.311],
             "resolutionM": 0.5,
-            "description": "Post-event surface of the Bhote Koshi border reach (corridor km 19.6-29.1) after the 2026 flood, a 0.5 m photogrammetric DSM from WorldView-3 stereo released by Vantor, gap-filled variant (small holes interpolated; larger cloud holes stay nodata). Served from Heritage Watch's NextGIS (a Web Mercator COG with overviews, converted from geo-pera's EPSG:32645 release file bhotekoshi_dsm_rasuwagadhi-timure_0p5m_gapfilled.tif); read directly by the in-browser reader (the server allows cross-origin requests from the app's hosts). Nodata -1e6. Pair it with the 2 m dh raster below (elevation change against the pre-event NASA HMA 8 m reference) to read erosion and deposition. geo-pera, CC BY 4.0.",
-            "infoUrl": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1"
+            "description": "Post-event surface of the Bhote Koshi border reach (corridor km 19.6-29.1) after the 2026 flood, a 0.5 m photogrammetric DSM from WorldView-3 stereo released by Vantor, gap-filled variant (small holes interpolated; larger cloud holes stay nodata). Served from Heritage Watch's NextGIS (a Web Mercator COG with overviews, converted from geo-pera's EPSG:32645 release file bhotekoshi_dsm_rasuwagadhi-timure_0p5m_gapfilled.tif); read directly by the in-browser reader (the server allows cross-origin requests from the app's hosts). Nodata -1e6. Pair it with the 2 m dh raster below (elevation change against the pre-event NASA HMA 8 m reference) to read erosion and deposition. geo-pera, CC BY-NC 4.0 (the repository's README: derived products inherit the licence of the Planet and Vantor source imagery).",
+            "infoUrl": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1",
+            "attribution": "Geopera, Bhotekoshi 2026 reconstruction. Source imagery © Planet Labs PBC, © Vantor. CC BY-NC 4.0",
+            "shortAttribution": "Geopera, © Planet, © Vantor, CC BY-NC 4.0",
+            "licenseName": "CC BY-NC 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/"
         },
         {
             "id": "custom-np-bhotekoshi-dh-rasuwagadhi",
@@ -958,8 +1155,12 @@
             "loadWithSamples": false,
             "bounds": [85.341, 28.228, 85.423, 28.318],
             "resolutionM": 2,
-            "description": "Not an elevation but a difference: post-event surface minus the pre-event terrain (NASA HMA 8 m, 2014-2016), 2 m, bias-corrected and artefact-masked, measured cells only. Load it as terrain and read it with a diverging hypsometric ramp around 0 (erosion negative, deposition positive) - the same kind of grid the app's own 'Difference of two sources' type produces. Web Mercator COG with overviews on Heritage Watch's NextGIS (from geo-pera's bhotekoshi_dh_rasuwagadhi-timure_2m.tif), read directly by the in-browser reader (CORS is open to the app's hosts). Nodata -9999. geo-pera, CC BY 4.0.",
-            "infoUrl": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1"
+            "description": "Not an elevation but a difference: post-event surface minus the pre-event terrain (NASA HMA 8 m, 2014-2016), 2 m, bias-corrected and artefact-masked, measured cells only. Load it as terrain and read it with a diverging hypsometric ramp around 0 (erosion negative, deposition positive) - the same kind of grid the app's own 'Difference of two sources' type produces. Web Mercator COG with overviews on Heritage Watch's NextGIS (from geo-pera's bhotekoshi_dh_rasuwagadhi-timure_2m.tif), read directly by the in-browser reader (CORS is open to the app's hosts). Nodata -9999. geo-pera, CC BY-NC 4.0 (the repository's README: derived products inherit the licence of the Planet and Vantor source imagery).",
+            "infoUrl": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1",
+            "attribution": "Geopera, Bhotekoshi 2026 reconstruction. Source imagery © Planet Labs PBC, © Vantor. CC BY-NC 4.0",
+            "shortAttribution": "Geopera, © Planet, © Vantor, CC BY-NC 4.0",
+            "licenseName": "CC BY-NC 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/"
         },
         {
             "id": "custom-np-bhotekoshi-dsm-syabrubesi",
@@ -971,8 +1172,12 @@
             "loadWithSamples": false,
             "bounds": [85.294, 28.121, 85.365, 28.205],
             "resolutionM": 0.5,
-            "description": "Post-event surface of the Bhote Koshi gorge and deposition reach (corridor km 35.6-45.9), same product as the Rasuwagadhi-Timure file. Web Mercator COG with overviews on Heritage Watch's NextGIS (from geo-pera's bhotekoshi_dsm_syabrubesi_0p5m_gapfilled.tif), read directly by the in-browser reader (CORS is open to the app's hosts). Nodata -1e6. geo-pera, CC BY 4.0.",
-            "infoUrl": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1"
+            "description": "Post-event surface of the Bhote Koshi gorge and deposition reach (corridor km 35.6-45.9), same product as the Rasuwagadhi-Timure file. Web Mercator COG with overviews on Heritage Watch's NextGIS (from geo-pera's bhotekoshi_dsm_syabrubesi_0p5m_gapfilled.tif), read directly by the in-browser reader (CORS is open to the app's hosts). Nodata -1e6. geo-pera, CC BY-NC 4.0 (the repository's README: derived products inherit the licence of the Planet and Vantor source imagery).",
+            "infoUrl": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1",
+            "attribution": "Geopera, Bhotekoshi 2026 reconstruction. Source imagery © Planet Labs PBC, © Vantor. CC BY-NC 4.0",
+            "shortAttribution": "Geopera, © Planet, © Vantor, CC BY-NC 4.0",
+            "licenseName": "CC BY-NC 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/"
         },
         {
             "id": "custom-np-bhotekoshi-dh-syabrubesi",
@@ -984,8 +1189,12 @@
             "loadWithSamples": false,
             "bounds": [85.279, 28.112, 85.365, 28.205],
             "resolutionM": 2,
-            "description": "Elevation change of the Syabrubesi reach, the debris sheet with 4,329 censused boulders: post-event surface minus the pre-event NASA HMA 8 m terrain, 2 m. Read with a diverging ramp around 0. EPSG:32645, pinned to titiler, minzoom 12, nodata -9999. geo-pera, CC BY 4.0.",
-            "infoUrl": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1"
+            "description": "Elevation change of the Syabrubesi reach, the debris sheet with 4,329 censused boulders: post-event surface minus the pre-event NASA HMA 8 m terrain, 2 m. Read with a diverging ramp around 0. EPSG:32645, pinned to titiler, minzoom 12, nodata -9999. geo-pera, CC BY-NC 4.0 (the repository's README: derived products inherit the licence of the Planet and Vantor source imagery).",
+            "infoUrl": "https://github.com/geo-pera/bhotekoshi-2026-reconstruction/releases/tag/v1.1",
+            "attribution": "Geopera, Bhotekoshi 2026 reconstruction. Source imagery © Planet Labs PBC, © Vantor. CC BY-NC 4.0",
+            "shortAttribution": "Geopera, © Planet, © Vantor, CC BY-NC 4.0",
+            "licenseName": "CC BY-NC 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/"
         },
         {
             "id": "custom-np-bhotekoshi-change-rasuwagadhi-vs-mapterhorn",
@@ -1024,7 +1233,10 @@
             "bounds": [94.75, -11.25, 141.0, 6.25],
             "description": "Badan Informasi Geospasial national DEM at 0.27 arcsec (~8m), from IFSAR/TerraSAR-X/ALOS. Indonesia is absent from Mapterhorn, so this is new coverage rather than an upgrade. Verified Puncak Jaya 4847 m (4884 true) and Semeru 3659 m (3676), 1.6-2.4s per tile. bandIds=0 is MANDATORY: without it this ImageServer returns the raster linearly stretched onto +/-1.134e38 instead of metres. A national bathymetry sibling exists at BATNAS/Grid_Batimetri_Indonesia.",
             "resolutionM": 8,
-            "infoUrl": "https://tanahair.indonesia.go.id/demnas/"
+            "infoUrl": "https://tanahair.indonesia.go.id/demnas/",
+            "attribution": "Badan Informasi Geospasial (BIG), DEMNAS",
+            "licenseName": "No published licence (the portal's terms bar re-sale)",
+            "licenseUrl": "https://tanahair.indonesia.go.id/portal-web/termcondition"
         },
         {
             "id": "custom-ie-infomar-bathy10",
@@ -1077,6 +1289,10 @@
             "description": "TINITALY 1.1, the de-facto national DEM of Italy (INGV; IGM publishes no open raw service). CC BY 4.0. WCS 2.0.1 rejects BBOX with HTTP 504, so the __wcs2subset marker rewrites it to subset=X()/Y() plus scaleSize - see WCS2SUBSET_RE in lib/float32dem-protocol.ts. Sentinel -9999. Regione Sardegna also serves a 1m WCS (webgis2.regione.sardegna.it/geoserverraster/ows, coverage raster:DTM_1M_MOSAICO_ALTIMETRIA) but it covers only about half the island in patchy blocks, so it is not shipped. Requests between z6 and z9 return 504 after ~60s; z10 works (~4s), hence minzoom 10.",
             "resolutionM": 10,
             "infoUrl": "https://tinitaly.pi.ingv.it/",
+            "attribution": "TINITALY, Istituto Nazionale di Geofisica e Vulcanologia (INGV) (doi:10.13127/tinitaly/1.1). CC BY 4.0",
+            "shortAttribution": "TINITALY, INGV, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Tarquini, S., Isola, I., Favalli, M., Battistini, A., & Dotta, G. (2023). TINITALY, a digital elevation model of Italy with a 10 meters cell size, version 1.1 [Dataset]. INGV. https://doi.org/10.13127/TINITALY/1.1",
             "doi": "10.13127/TINITALY/1.1"
         },
@@ -1090,7 +1306,11 @@
             "description": "The Geological Survey of Japan (AIST) re-serves GSI's national elevation tiles as standard Mapbox Terrain-RGB: DEM5A/B/C (5m) where available, DEM10B (10m) elsewhere, Hyogo LiDAR at z16-17, with ASTER GDEM and GEBCO bathymetry outside Japan at low zoom. Note the {z}/{y}/{x} order in the path. GSI's own tiles use a signed 24-bit x0.01 packing no raster-dem encoding can express - this conversion is what makes Japan loadable here. z16+ returns HTTP 400 outside Hyogo, hence maxzoom 15. Verified: Mt Fuji 3773.8 m (true 3776). CORS *. GSI content usage terms (attribution GSI / GSJ-AIST); GSJ marks the service experimental.",
             "resolutionM": 5,
             "bulkResolutionM": 1,
-            "infoUrl": "https://gbank.gsj.jp/seamless/elev/"
+            "infoUrl": "https://gbank.gsj.jp/seamless/elev/",
+            "attribution": "出典：産総研地質調査総合センターウェブサイト (Geological Survey of Japan, AIST); 国土地理院 (Geospatial Information Authority of Japan)",
+            "shortAttribution": "出典：産総研地質調査総合センター (GSJ), 国土地理院 (GSI)",
+            "licenseName": "GSJ/AIST and GSI content terms (CC BY 4.0 compatible)",
+            "licenseUrl": "https://www.gsj.jp/license/license.html"
         },
         {
             "id": "custom-mx-inegi-cem",
@@ -1105,7 +1325,10 @@
             "bounds": [-118.5, 14.5, -86.7, 32.8],
             "description": "Continuo de Elevaciones Mexicano, nationwide ~15m. The layer is NAMED \"terranium\" but is neither Terrarium nor standard Terrain-RGB: it is Terrain-RGB factors with baseShift 1000, so decoding it as mapbox reads ~9 km too low. Verified: Popocatepetl 5395 m with baseShift 1000 vs -3605 m with 10000. Note the URL is {z}/{y}/{x} (row before col), R is always 0 so values CLIP at ~5553 m (Pico de Orizaba is decapitated), and no-data is alpha=0. INEGI Terminos de Libre Uso.",
             "resolutionM": 15,
-            "infoUrl": "https://www.inegi.org.mx/app/geo2/elevacionesmex/"
+            "infoUrl": "https://www.inegi.org.mx/app/geo2/elevacionesmex/",
+            "attribution": "Fuente: INEGI, Continuo de Elevaciones Mexicano",
+            "licenseName": "INEGI Términos de Libre Uso",
+            "licenseUrl": "https://www.inegi.org.mx/inegi/terminos.html"
         },
         {
             "id": "custom-nl-ahn-dsm",
@@ -1118,7 +1341,10 @@
             "bounds": [3.2, 50.7, 7.3, 53.7],
             "description": "Surface counterpart of the AHN DTM above. CC0.",
             "resolutionM": 0.5,
-            "infoUrl": "https://www.pdok.nl/introductie/-/article/actueel-hoogtebestand-nederland-ahn"
+            "infoUrl": "https://www.pdok.nl/introductie/-/article/actueel-hoogtebestand-nederland-ahn",
+            "attribution": "AHN (Actueel Hoogtebestand Nederland)",
+            "licenseName": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
         },
         {
             "id": "custom-nl-ahn-dtm",
@@ -1131,7 +1357,10 @@
             "bounds": [3.2, 50.7, 7.3, 53.7],
             "description": "Actueel Hoogtebestand Nederland, nationwide 0.5m lidar. CC0. Verified: Vaalserberg 322.9 m (true 322), and real polder ground down to -9.6 m is preserved. Its no-data is +3.4e38 (POSITIVE Float32 max), caught by the sentinel-magnitude guard in lib/nodata.ts rather than by the floor.",
             "resolutionM": 0.5,
-            "infoUrl": "https://www.pdok.nl/introductie/-/article/actueel-hoogtebestand-nederland-ahn"
+            "infoUrl": "https://www.pdok.nl/introductie/-/article/actueel-hoogtebestand-nederland-ahn",
+            "attribution": "AHN (Actueel Hoogtebestand Nederland)",
+            "licenseName": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
         },
         {
             "id": "custom-nl-ahn-nhm",
@@ -1155,7 +1384,10 @@
             "bounds": [4.0, 57.8, 31.6, 71.4],
             "description": "Surface (first-return) counterpart of the Kartverket DTM above: the same 1m DOM product, resampled by the ImageServer to a 0.25m request grid. CC BY 4.0 Kartverket.",
             "resolutionM": 1,
-            "infoUrl": "https://www.kartverket.no/en/api-and-data/terrengdata"
+            "infoUrl": "https://www.kartverket.no/en/api-and-data/terrengdata",
+            "attribution": "© Kartverket",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-no-kartverket-dtm1",
@@ -1166,7 +1398,10 @@
             "bounds": [4.0, 57.8, 31.6, 71.4],
             "description": "Nasjonal detaljert hoydemodell via the hoydedata.no ArcGIS ImageServer. The product is the 1m DTM 1 (the same grid Mapterhorn ingests); the server resamples it to the 0.25m grid requested, so it looks four times finer than the 1m Geonorge WCS this replaced without carrying more information, and it answers at every zoom (the WCS failed below z7). CORS is open to any origin. Verified: Galdhopiggen 2468.2 m against a true 2469 m; Preikestolen tile peaks at 692.6 m. CC BY 4.0 Kartverket.",
             "resolutionM": 1,
-            "infoUrl": "https://www.kartverket.no/en/geodataarbeid/nasjonal-detaljert-hoydemodell"
+            "infoUrl": "https://www.kartverket.no/en/geodataarbeid/nasjonal-detaljert-hoydemodell",
+            "attribution": "© Kartverket",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-nz-linz-dem1",
@@ -1178,7 +1413,11 @@
             "description": "LINZ Basemaps: national 8m DEM with regional 1m LiDAR mosaicked in. The only true Terrain-RGB service published by any national mapping agency. CC BY 4.0 LINZ, attribution required. Two non-obvious requirements: pipeline=terrain-rgb (without it the endpoint 404s) and an api= key. The key is NOT issued by a server - LINZ Basemaps mints it client-side as \"c\" + a lowercase ULID and caches it in localStorage, so there is no registration, login or email. The one shipped here was minted the same way and can be replaced with your own at basemaps.linz.govt.nz if it ever gets rate-limited.",
             "resolutionM": 1,
             "stac": { "preset": "linz-elevation", "collection": "https://nz-elevation.s3.ap-southeast-2.amazonaws.com/new-zealand/new-zealand/dem_1m/2193/collection.json" },
-            "infoUrl": "https://www.linz.govt.nz/products-services/data/types-linz-data/elevation-data"
+            "infoUrl": "https://www.linz.govt.nz/products-services/data/types-linz-data/elevation-data",
+            "attribution": "Sourced from the LINZ Data Service and licensed for reuse under the CC BY 4.0 licence",
+            "shortAttribution": "LINZ, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-uy-ideuy-mdt30",
@@ -1191,7 +1430,11 @@
             "bounds": [-58.4, -35, -53, -30.1],
             "description": "Uruguay's national 30m terrain model from IDEuy (AGESIC). WCS 2.0.1 on GeoServer, rewritten by the __wcs2subset marker with the OGC i/j scaleSize URIs. Slow - 7-11 s per window - but genuine Float32. Untagged nodata -32767 (sea), caught by the floor. Requests entirely outside the extent return an OWS exception, which simply leaves those tiles empty. Verified: Cerro de Montevideo 132.0 m (true 132). The 30 cm - 2.5 m urban DSM (mds_urbana) is only published as a styled WMS. No fees or access constraints declared.",
             "resolutionM": 30,
-            "infoUrl": "https://catalogodatos.gub.uy/dataset/ide-ortoimagen-mdt-de-cobertura-nacional"
+            "infoUrl": "https://catalogodatos.gub.uy/dataset/ide-ortoimagen-mdt-de-cobertura-nacional",
+            "attribution": "Infraestructura de Datos Espaciales del Uruguay (IDEuy)",
+            "shortAttribution": "IDEuy",
+            "licenseName": "Licencia de Datos Abiertos Uruguay",
+            "licenseUrl": "https://www.gub.uy/agencia-gobierno-electronico-sociedad-informacion-conocimiento/politicas-y-gestion/licencia-datos-abiertos"
         },
         {
             "id": "custom-us-3dep",
@@ -1202,7 +1445,11 @@
             "bounds": [-179.0, 17.6, -65.0, 71.5],
             "description": "3D Elevation Program seamless mosaic, best-available 1m-10m. ArcGIS exportImage takes bbox=minx,miny,maxx,maxy so it templates straight onto {bbox-epsg-3857}. Verified: Mt Whitney 4417.6 m (true 4421), Death Valley -85.1 m (true -86). Public domain. NOTE: cold requests can take ~16s or return 502/504; repeats are cached and return in ~0.2s.",
             "resolutionM": 1,
-            "infoUrl": "https://www.usgs.gov/3d-elevation-program"
+            "infoUrl": "https://www.usgs.gov/3d-elevation-program",
+            "attribution": "USGS The National Map: 3D Elevation Program",
+            "shortAttribution": "USGS 3DEP",
+            "licenseName": "Public domain (US Government)",
+            "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
         },
         {
             "id": "custom-us-3dep-wms",
@@ -1214,7 +1461,11 @@
             "loadWithSamples": false,
             "description": "The same 3DEP seamless mosaic as the ImageServer entry, through the ArcGIS WMS front end of that image service: GetMap with FORMAT=image/tiff returns a single-band Float32 GeoTIFF (verified 2458 m over the Sierra), so it decodes exactly like the exportImage route. Kept as an alternative when the REST endpoint misbehaves. Public domain.",
             "resolutionM": 1,
-            "infoUrl": "https://www.usgs.gov/3d-elevation-program"
+            "infoUrl": "https://www.usgs.gov/3d-elevation-program",
+            "attribution": "USGS The National Map: 3D Elevation Program",
+            "shortAttribution": "USGS 3DEP",
+            "licenseName": "Public domain (US Government)",
+            "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits"
         },
         {
             "id": "custom-global-esri-terrain3d",
@@ -1223,7 +1474,11 @@
             "type": "lerc",
             "maxzoom": 16,
             "description": "The land-only variant of the Esri blend that ships as the built-in \"Esri World Elevation\" source: identical on land, but the ocean reads a flat 0 m instead of the seafloor. Worth choosing when a coastline should be a hard edge - a hypsometric ramp keyed to land relief is wrecked by a -7000 m trench sharing its range. Verified ORTHOMETRIC, not ellipsoidal: six points across an Innsbruck tile average -0.6 m against a reference DEM (spread 18 m, which is terrain sampling noise between two models in steep ground), so unlike ArcticDEM/REMA it needs no geoid correction. Ocean reads a flat 0 m; use the TopoBathy entry for real bathymetry. Real data to z16-17 worldwide (the service declares LOD 16); beyond that every pixel comes back masked, which lerc:// writes as flat 0 m with alpha 254 rather than a pit. NOTE the service's exportImage endpoint is useless anonymously - it only ever answers from a ~2.5 km overview (WorldDTM_OV256), rendering an alpine valley as a smooth ramp even with an explicit fine pixelSize. The /tile pyramid is the only anonymous route to real resolution. LICENCE: this is an Esri ArcGIS service. It answers without a token and with CORS open, but Esri's Terms of Use contemplate use with ArcGIS products; consuming it from a non-Esri client is not clearly granted. Check before relying on it in anything published.",
-            "infoUrl": "https://www.arcgis.com/home/item.html?id=7029fb60158543ad845c7e1527af11e4"
+            "infoUrl": "https://www.arcgis.com/home/item.html?id=7029fb60158543ad845c7e1527af11e4",
+            "attribution": "Sources: Vantor, Airbus DS, USGS, NGA, NASA, CGIAR, GEBCO, N Robinson, NCEAS, NLS, OS, NMA, Geodatastyrelsen and the GIS User Community",
+            "shortAttribution": "Esri World Elevation",
+            "licenseName": "Esri Master License Agreement and terms of use",
+            "licenseUrl": "https://goto.arcgis.com/termsofuse/viewsummary"
         },
         {
             "id": "custom-sam-anadem",
@@ -1237,6 +1492,9 @@
             "description": "All of South America in one COG - 187853x262864 with 10 overview levels, CORS open, range requests supported. AI terrain model: the same 30m grid as Copernicus GLO-30, which is a SURFACE model, machine-learning corrected to BARE EARTH. Under Amazon canopy GLO-30 measures the treetops and can sit tens of metres high; Mapterhorn only carries that surface over South America, so this is the better ground model there - same resolution, but terrain rather than canopy. maxzoom 15 (30m is z12.4): tiles up to z15 are upsampled by titiler with bilinear resampling, which reads as a smooth surface; with maxzoom 13 MapLibre overzoomed the last DEM tile itself and the hillshade showed every 30m cell as a flat block. EPSG:4674, so it is pinned to titiler (cogViaTitiler): the in-browser COG reader assumes 3857, misplaces it, and reads its degree-sized pixels as metres - which is what made the camera lock at z19. Nodata -9999. See https://opentopography.org/news/new-machine-learning-derived-digital-terrain-models",
             "resolutionM": 30,
             "infoUrl": "https://hge-iph.github.io/anadem/",
+            "attribution": "ANADEM, Laipelt et al. 2024, HGE-IPH/UFRGS and ANA (doi:10.3390/rs16132321)",
+            "shortAttribution": "ANADEM, Laipelt et al. 2024",
+            "licenseName": "Not stated",
             "citation": "Laipelt, L., Comini de Andrade, B., Collischonn, W., de Amorim Teixeira, A., Paiva, R. C. D. de, & Ruhoff, A. (2024). ANADEM: A Digital Terrain Model for South America. Remote Sensing, 16(13), 2321. https://doi.org/10.3390/rs16132321",
             "doi": "10.3390/rs16132321"
         },
@@ -1251,6 +1509,10 @@
             "description": "Continent-wide coverage of Africa and Arabia from one endpoint - the only keyless live raw-elevation service found for any African country. Copernicus GLO-30 (~30m) re-served by Digital Earth Africa; a continental programme re-publishing a global DEM, not a sovereign national product. CC-BY 4.0 (DE Africa) / Copernicus free-use. WCS 2.1 needs the __wcs2subset rewrite, with scaleSize in plain axis labels - this server returns HTTP 500 for the OGC i/j URIs that TINITALY requires. Verified: Addis Ababa 2206-2793 m, Kilimanjaro tile peaks near 5895 m.",
             "resolutionM": 30,
             "infoUrl": "https://docs.digitalearthafrica.org/en/latest/data_specs/COP_DEM_specs.html",
+            "attribution": "Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+            "shortAttribution": "Copernicus DEM © DLR, © Airbus, EU and ESA",
+            "licenseName": "Copernicus DEM licence (free use with the notice)",
+            "licenseUrl": "https://docs.sentinel-hub.com/api/latest/static/files/data/dem/resources/license/License-COPDEM-30.pdf",
             "citation": "European Space Agency (2022). Copernicus DEM (GLO-30). https://doi.org/10.5270/ESA-c5d3d65",
             "doi": "10.5270/ESA-c5d3d65"
         },
@@ -1266,6 +1528,10 @@
             "description": "European Marine Observation and Data Network digital bathymetry 2024, 1/16 arc-minute (~115 m) mean depth of all European seas, negative below sea level; land is NaN and fills to 0. WCS 1.0 with a WMS-shaped BBOX so it needs no rewrite. Older releases are coverage=emodnet:mean_2016/2018/2020/2022. Verified central North Sea -32.5 m. CC BY 4.0, attribution EMODnet Bathymetry Consortium.",
             "resolutionM": 115,
             "infoUrl": "https://emodnet.ec.europa.eu/en/bathymetry",
+            "attribution": "EMODnet Bathymetry Consortium (2024), EMODnet Digital Bathymetry (DTM)",
+            "shortAttribution": "EMODnet Bathymetry Consortium, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "EMODnet Bathymetry Consortium (2024). EMODnet Digital Bathymetry (DTM 2024) [Dataset]. https://doi.org/10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1",
             "doi": "10.12770/cf51df64-56f9-4a99-b1aa-36b8d7b743a1"
         },
@@ -1281,6 +1547,10 @@
             "description": "OpenLandMap / OpenGeoHub's global 30m terrain model, one 432 GB COG (1.3 million x 540 thousand pixels, 11 overviews) with CORS * and range requests. Like ANADEM it is an AI terrain model: Copernicus GLO-30 is a SURFACE model (it measures canopy and roofs), and this is machine-learning corrected towards bare earth using ALOS and GEDI spaceborne LiDAR. Mapterhorn only carries the GLO-30 surface where it has no national data, so anywhere outside its 32 countries this is the better ground model - same grid, but the terrain rather than the treetops. EPSG:4326, pinned to titiler; titiler.xyz answers HTTP 500 for z4-z5 windows of this file, hence minzoom 6. Nodata +3.4e38, and it MUST be passed to titiler (titilerNodata): with the default nodata=0 override the sentinel reaches the terrainrgb encoder on every tile that touches the sea and titiler answers 500 (larger than 256 ** 3), so the whole coastline was missing. Verified: Mont Blanc 4805.6 m, Everest 8742 m (3x3 max). CC BY 4.0, Zenodo 15689805.",
             "resolutionM": 30,
             "infoUrl": "https://github.com/openlandmap/GEDTM30",
+            "attribution": "GEDTM30, Ho & Hengl, OpenGeoHub (doi:10.5281/zenodo.14900180). CC BY 4.0",
+            "shortAttribution": "GEDTM30, OpenGeoHub, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Ho, Y., & Hengl, T. (2026). Global Ensemble Digital Terrain Model 30m (GEDTM30) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.14900180. Paper: Ho, Y.-F., Grohmann, C. H., Lindsay, J., Reuter, H. I., Parente, L., Witjes, M., & Hengl, T. (2025). GEDTM30: global ensemble digital terrain model at 30 m and derived multiscale terrain variables. PeerJ, 13, e19673. https://doi.org/10.7717/peerj.19673",
             "doi": "10.5281/zenodo.14900180"
         },
@@ -1294,7 +1564,11 @@
             "maxzoom": 8,
             "resolutionM": 27000,
             "description": "Not terrain: the SEPARATION between the WGS84 ellipsoid and the EGM96 geoid, in metres, -107 m at the Indian Ocean low to +85 m near Papua New Guinea. This is the number that makes an ellipsoidal source (Cesium World Terrain, ArcticDEM, REMA, swisstopo quantized mesh) read high against an orthometric one (Mapterhorn, AWS, Esri, most national DEMs). Best viewed with the hypsometric ramp's Symmetric Range so zero sits at the neutral colour. NGA's own grid, redistributed by the PROJ CDN (public domain), EPSG:4979 so it is routed through titiler. 15 arc-minutes is coarse by design - the geoid is a long-wavelength field.",
-            "infoUrl": "https://cdn.proj.org/"
+            "infoUrl": "https://cdn.proj.org/",
+            "attribution": "National Geospatial-Intelligence Agency (NGA), via the PROJ data CDN",
+            "shortAttribution": "NGA",
+            "licenseName": "Public domain (US Government)",
+            "licenseUrl": "https://cdn.proj.org/"
         },
         {
             "id": "custom-global-geoid-egm2008",
@@ -1308,6 +1582,10 @@
             "loadWithSamples": false,
             "description": "The same quantity as the EGM96 entry at six times the resolution (2.5 arc-minutes), from the newer EGM2008 model - use this one to check an ellipsoidal source's offset somewhere specific, and the 15' one for a world view. PROJ CDN, public domain, EPSG:4979 via titiler.",
             "infoUrl": "https://cdn.proj.org/",
+            "attribution": "National Geospatial-Intelligence Agency (NGA), via the PROJ data CDN",
+            "shortAttribution": "NGA",
+            "licenseName": "Public domain (US Government)",
+            "licenseUrl": "https://cdn.proj.org/",
             "citation": "Pavlis, N. K., Holmes, S. A., Kenyon, S. C., & Factor, J. K. (2012). The development and evaluation of the Earth Gravitational Model 2008 (EGM2008). Journal of Geophysical Research: Solid Earth, 117(B4). https://doi.org/10.1029/2011JB008916",
             "doi": "10.1029/2011JB008916"
         },
@@ -1322,6 +1600,10 @@
             "resolutionM": 30,
             "description": "UN Smart Maps Group's Global Elevation Tiles: NASADEM (SRTM completed with ASTER GDEM and ALOS, 30 m, 60N-56S) at z6-12 and ISCGM Global Map at z2-5, as Mapbox Terrain-RGB WebP tiles in one 182 GB PMTiles archive on source.coop. Read through the app's pmtiles:// protocol (range requests into the archive, no tile server). CC0, which is its reason to exist: a worldwide DEM with no attribution or licence constraints, for redistribution and derived products. Coarser and older than Mapterhorn; useful when the licence matters.",
             "infoUrl": "https://source.coop/smartmaps/gel",
+            "attribution": "UN Smart Maps Group, Global Elevation Tiles (NASADEM, ISCGM Global Map)",
+            "shortAttribution": "UN Smart Maps Group, CC0",
+            "licenseName": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
             "citation": "NASA JPL (2020). NASADEM Merged DEM Global 1 arc second V001. NASA Land Processes Distributed Active Archive Center. https://doi.org/10.5067/MEaSUREs/NASADEM/NASADEM_HGT.001",
             "doi": "10.5067/MEaSUREs/NASADEM/NASADEM_HGT.001"
         },
@@ -1332,7 +1614,11 @@
             "type": "terrarium",
             "maxzoom": 17,
             "description": "Open Waters Seascape: the seafloor only, a mosaic of 34 open bathymetry sources (GEBCO 2026, EMODnet 2024, NOAA, AusBathyTopo and regional surveys). Global at about 450 m (zoom 8), regional detail down to about 8 m (zoom 14) where a survey exists. Depths are negative metres; land is not elevation but a flat code (0 water of unknown depth, 1 drying foreshore, 2 land), so pair it with a land source in a split view. The datum varies by source (chart datum or about mean sea level). Terrarium WebP, 512 px tiles, keyless, CORS-open. Not for navigation. Each source keeps its own licence (mostly CC BY 4.0, CC0 or public domain); credit Open Waters.",
-            "infoUrl": "https://openwaters.io/charts/seascape/"
+            "infoUrl": "https://openwaters.io/charts/seascape/",
+            "attribution": "Open Waters Seascape; contains GEBCO, EMODnet, NOAA, AusBathyTopo and regional surveys",
+            "shortAttribution": "Open Waters Seascape",
+            "licenseName": "Each survey's own licence (mostly CC BY 4.0, CC0 or public domain); not for navigation",
+            "licenseUrl": "https://openwaters.io/charts/seascape/"
         },
         {
             "id": "custom-pgc-arcticdem",
@@ -1347,6 +1633,10 @@
             "resolutionM": 2,
             "stac": { "preset": "pgc", "collection": "arcticdem-strips-s2s041-2m" },
             "infoUrl": "https://www.pgc.umn.edu/data/arcticdem/",
+            "attribution": "DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685",
+            "shortAttribution": "ArcticDEM, Polar Geospatial Center, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Porter, C., Howat, I., Noh, M.-J., Husby, E., Khuvis, S., Danish, E., Tomko, K., Gardiner, J., Negrete, A., Yadav, B., Klassen, J., Kelleher, C., Cloutier, M., Bakker, J., Enos, J., Arnold, G., Bauer, G., & Morin, P. (2023). ArcticDEM - Mosaics, Version 4.1. Harvard Dataverse. https://doi.org/10.7910/DVN/3VDC4W",
             "doi": "10.7910/DVN/3VDC4W"
         },
@@ -1363,6 +1653,10 @@
             "resolutionM": 2,
             "stac": { "preset": "pgc", "collection": "rema-strips-s2s041-2m" },
             "infoUrl": "https://www.pgc.umn.edu/data/rema/",
+            "attribution": "DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685",
+            "shortAttribution": "REMA, Byrd Polar and PGC, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Howat, I., Porter, C., Noh, M.-J., Husby, E., Khuvis, S., Danish, E., Tomko, K., Gardiner, J., Negrete, A., Yadav, B., Klassen, J., Kelleher, C., Cloutier, M., Bakker, J., Enos, J., Arnold, G., Bauer, G., & Morin, P. (2022). The Reference Elevation Model of Antarctica - Mosaics, Version 2. Harvard Dataverse. https://doi.org/10.7910/DVN/EBW8UC",
             "doi": "10.7910/DVN/EBW8UC"
         },
@@ -1374,7 +1668,11 @@
             "maxzoom": 18,
             "description": "Roughly Mapterhorn minus the geoid-vs-ellipsoidal height correction. See https://github.com/reearth/reearth-terrain",
             "resolutionM": 30,
-            "infoUrl": "https://github.com/reearth/reearth-terrain"
+            "infoUrl": "https://github.com/reearth/reearth-terrain",
+            "attribution": "Re:Earth Terrain (Eukarya); © Mapterhorn; © OpenStreetMap contributors; EGM2008 (NGA)",
+            "shortAttribution": "Re:Earth Terrain, © Mapterhorn, © OpenStreetMap",
+            "licenseName": "Each source's own licence; ODbL for the OpenStreetMap water mask",
+            "licenseUrl": "https://github.com/reearth/reearth-terrain"
         },
         {
             "id": "custom-global-openbuildings-2016",
@@ -1387,6 +1685,10 @@
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2016 edition, the first year of the series: difference it against 2023 to read seven years of building growth.",
             "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "attribution": "Google Research, Open Buildings 2.5D Temporal. Contains modified Copernicus Sentinel data (2016-2023). CC BY 4.0",
+            "shortAttribution": "Google Open Buildings 2.5D, CC BY 4.0",
+            "licenseName": "CC BY 4.0 (or ODbL 1.0, at your choice)",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
             "doi": "10.48550/arXiv.2310.11622"
         },
@@ -1401,6 +1703,10 @@
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2017 edition.",
             "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "attribution": "Google Research, Open Buildings 2.5D Temporal. Contains modified Copernicus Sentinel data (2016-2023). CC BY 4.0",
+            "shortAttribution": "Google Open Buildings 2.5D, CC BY 4.0",
+            "licenseName": "CC BY 4.0 (or ODbL 1.0, at your choice)",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
             "doi": "10.48550/arXiv.2310.11622"
         },
@@ -1415,6 +1721,10 @@
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2018 edition.",
             "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "attribution": "Google Research, Open Buildings 2.5D Temporal. Contains modified Copernicus Sentinel data (2016-2023). CC BY 4.0",
+            "shortAttribution": "Google Open Buildings 2.5D, CC BY 4.0",
+            "licenseName": "CC BY 4.0 (or ODbL 1.0, at your choice)",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
             "doi": "10.48550/arXiv.2310.11622"
         },
@@ -1429,6 +1739,10 @@
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2019 edition.",
             "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "attribution": "Google Research, Open Buildings 2.5D Temporal. Contains modified Copernicus Sentinel data (2016-2023). CC BY 4.0",
+            "shortAttribution": "Google Open Buildings 2.5D, CC BY 4.0",
+            "licenseName": "CC BY 4.0 (or ODbL 1.0, at your choice)",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
             "doi": "10.48550/arXiv.2310.11622"
         },
@@ -1443,6 +1757,10 @@
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2020 edition.",
             "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "attribution": "Google Research, Open Buildings 2.5D Temporal. Contains modified Copernicus Sentinel data (2016-2023). CC BY 4.0",
+            "shortAttribution": "Google Open Buildings 2.5D, CC BY 4.0",
+            "licenseName": "CC BY 4.0 (or ODbL 1.0, at your choice)",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
             "doi": "10.48550/arXiv.2310.11622"
         },
@@ -1457,6 +1775,10 @@
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2021 edition.",
             "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "attribution": "Google Research, Open Buildings 2.5D Temporal. Contains modified Copernicus Sentinel data (2016-2023). CC BY 4.0",
+            "shortAttribution": "Google Open Buildings 2.5D, CC BY 4.0",
+            "licenseName": "CC BY 4.0 (or ODbL 1.0, at your choice)",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
             "doi": "10.48550/arXiv.2310.11622"
         },
@@ -1471,6 +1793,10 @@
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2022 edition.",
             "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "attribution": "Google Research, Open Buildings 2.5D Temporal. Contains modified Copernicus Sentinel data (2016-2023). CC BY 4.0",
+            "shortAttribution": "Google Open Buildings 2.5D, CC BY 4.0",
+            "licenseName": "CC BY 4.0 (or ODbL 1.0, at your choice)",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
             "doi": "10.48550/arXiv.2310.11622"
         },
@@ -1485,6 +1811,10 @@
             "bounds": [-118.78, -56.75, 141.47, 37.93],
             "description": "Google Open Buildings 2.5D Temporal, the only PERIODIC open building-height product: one raster per year from 2016 to 2023 at 0.5 m, inferred from Sentinel-2 and Landsat over Africa, South and Southeast Asia, Latin America and the Caribbean (nothing north of 38N). Band 2 of three is building_height, nodata -99: a building-height surface above bare ground, not terrain, 0 over open country. Google ships each year as 1 173 Earth Engine image manifests (one per S2 cell and UTM zone); the reader picks the one or two manifests a tile touches from a committed 80 KB index, fetches each (950 KB, kept for the session) through the Cloud Storage JSON API media endpoint and reads its 25 000 px COG tiles in the browser, see the Cell-routed sources dev page. Rio, Lagos, Jakarta, Mumbai, Mexico City are good places to look. Usable z11-18. 2023 edition, the latest.",
             "infoUrl": "https://sites.research.google/gr/open-buildings/temporal/",
+            "attribution": "Google Research, Open Buildings 2.5D Temporal. Contains modified Copernicus Sentinel data (2016-2023). CC BY 4.0",
+            "shortAttribution": "Google Open Buildings 2.5D, CC BY 4.0",
+            "licenseName": "CC BY 4.0 (or ODbL 1.0, at your choice)",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Sirko, W., Brempong, E. A., Marcos, J. T. C., Annkah, A., Korme, A., Hassen, M. A., Sapkota, K., Shekel, T., Diack, A., Nevo, S., Hickey, J., & Quinn, J. (2023). High-Resolution Building and Road Detection from Sentinel-2. arXiv. https://doi.org/10.48550/arXiv.2310.11622",
             "doi": "10.48550/arXiv.2310.11622"
         },
@@ -1513,7 +1843,11 @@
             "resolutionM": 1,
             "bounds": [-180, -57.33, 180, 83.37],
             "description": "High Resolution Canopy Height Maps by Meta and the World Resources Institute, version 2 (2026, DINOv3 model on sub-metre Maxar imagery, most of it from 2017 to 2020): the height of the tree canopy above the ground in whole metres, 0 over open land and water. A height-above-ground surface, not terrain: use it like an nDSM (colour relief, contours, 3D with exaggeration). One COG per Web Mercator quadkey cell on Meta's public S3 bucket, 213 109 cells of zoom 10 at 1.19 m and a 10 m mean derivative in 4 376 cells of zoom 7. The bucket answers Range requests but sends no CORS header, so the browser cannot read the files itself: every tile is asked from titiler (the endpoint in Settings), the 10 m cells to zoom 14 and the 1 m cells from zoom 15, about a second a tile the first time. A committed 133 KB index says which cells exist. Known limits: a false signal of about 10 m over polar ice and snow north of 70N, image-date seams, and heights that saturate in the tallest forests. Usable z6-17. CC BY 4.0, Meta and WRI, imagery (c) Maxar.",
-            "infoUrl": "https://registry.opendata.aws/dataforgood-fb-forests/"
+            "infoUrl": "https://registry.opendata.aws/dataforgood-fb-forests/",
+            "attribution": "Meta and World Resources Institute (WRI) - 2024. High Resolution Canopy Height Maps (CHM). Source imagery for CHM © 2016 Maxar",
+            "shortAttribution": "Meta and WRI canopy height, © Maxar, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-nz-kaikoura-2012-dem1",
@@ -1525,7 +1859,11 @@
             "bounds": [173.6708, -42.4684, 173.7299, -42.4032],
             "resolutionM": 1,
             "description": "LINZ lidar DEM of the Kaikoura Peninsula, flown 9-16 July 2012, four years before the 2016 Mw 7.8 earthquake. One 1:10,000 map sheet (BT27_10000_0505), NZTM2000, LERC-compressed COG read through titiler.",
-            "infoUrl": "https://www.linz.govt.nz/products-services/data/types-linz-data/elevation-data"
+            "infoUrl": "https://www.linz.govt.nz/products-services/data/types-linz-data/elevation-data",
+            "attribution": "Sourced from the LINZ Data Service and licensed for reuse under the CC BY 4.0 licence",
+            "shortAttribution": "LINZ, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-nz-kaikoura-2017-dem1",
@@ -1537,7 +1875,11 @@
             "bounds": [173.6708, -42.4684, 173.7299, -42.4032],
             "resolutionM": 1,
             "description": "LINZ post-earthquake lidar DEM of the Kaikoura Peninsula, flown 1 December 2016 to 5 January 2017, weeks after the 14 November 2016 earthquake. Same map sheet as the 2012 survey.",
-            "infoUrl": "https://www.linz.govt.nz/products-services/data/types-linz-data/elevation-data"
+            "infoUrl": "https://www.linz.govt.nz/products-services/data/types-linz-data/elevation-data",
+            "attribution": "Sourced from the LINZ Data Service and licensed for reuse under the CC BY 4.0 licence",
+            "shortAttribution": "LINZ, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-nz-kaikoura-uplift",
@@ -1562,6 +1904,10 @@
             "resolutionM": 0.5,
             "description": "USGS lidar of the 2018 lower East Rift Zone eruption, flown 8-12 July 2018 while the eruption was still going (it ended in August). Hosted by OpenTopography (doi:10.5069/G9M32SV1); NAD83(PA11) / UTM 5N, NAVD88 heights. A 107k x 33k mosaic without overviews: titiler serves it from zoom 13 (a second or two a tile); further out the read fails, so the view lands at zoom 13. Flown while fissure 8 was fountaining: around the vent and the channel the survey has holes (no returns through fume and hot lava), and the bare-earth gridding filled them with flat patches and planar facets, which show as terraces and triangles from zoom 17 up.",
             "infoUrl": "https://doi.org/10.5069/G9M32SV1",
+            "attribution": "U.S. Geological Survey, with the State of Hawaii, FEMA, CRREL and NCALM, distributed by OpenTopography (doi:10.5069/G9M32SV1)",
+            "shortAttribution": "USGS, NCALM, OpenTopography",
+            "licenseName": "Not stated (OpenTopography: \"Not Provided\")",
+            "licenseUrl": "https://opentopography.org/usageterms",
             "minzoom": 13
         },
         {
@@ -1589,6 +1935,10 @@
             "resolutionM": 2,
             "description": "Seven months before the 2021 eruption. An ArcticDEM strip: one dated 2 m stereo DEM from Maxar imagery, heights above the WGS84 ellipsoid, EPSG:3413, read through titiler. Strips are not co-registered, so use the auto-offset in the hypsometric section on stable ground.",
             "infoUrl": "https://doi.org/10.7910/DVN/C98DVS",
+            "attribution": "DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685",
+            "shortAttribution": "ArcticDEM, Polar Geospatial Center, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "titilerNodata": -9999
         },
         {
@@ -1602,6 +1952,10 @@
             "resolutionM": 2,
             "description": "Five weeks into the six-month 2021 eruption, so only the early lava field. An ArcticDEM strip: one dated 2 m stereo DEM from Maxar imagery, heights above the WGS84 ellipsoid, EPSG:3413, read through titiler. Strips are not co-registered, so use the auto-offset in the hypsometric section on stable ground.",
             "infoUrl": "https://doi.org/10.7910/DVN/C98DVS",
+            "attribution": "DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685",
+            "shortAttribution": "ArcticDEM, Polar Geospatial Center, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "titilerNodata": -9999
         },
         {
@@ -1628,6 +1982,10 @@
             "resolutionM": 2,
             "description": "Columbia Glacier, Prince William Sound, one of the fastest-retreating tidewater glaciers. An ArcticDEM strip: one dated 2 m stereo DEM from Maxar imagery, heights above the WGS84 ellipsoid, EPSG:3413, read through titiler. Strips are not co-registered, so use the auto-offset in the hypsometric section on stable ground.",
             "infoUrl": "https://doi.org/10.7910/DVN/C98DVS",
+            "attribution": "DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685",
+            "shortAttribution": "ArcticDEM, Polar Geospatial Center, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "titilerNodata": -9999
         },
         {
@@ -1641,6 +1999,10 @@
             "resolutionM": 2,
             "description": "Columbia Glacier nine years later. An ArcticDEM strip: one dated 2 m stereo DEM from Maxar imagery, heights above the WGS84 ellipsoid, EPSG:3413, read through titiler. Strips are not co-registered, so use the auto-offset in the hypsometric section on stable ground.",
             "infoUrl": "https://doi.org/10.7910/DVN/C98DVS",
+            "attribution": "DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685",
+            "shortAttribution": "ArcticDEM, Polar Geospatial Center, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "titilerNodata": -9999
         },
         {
@@ -1673,7 +2035,11 @@
             ],
             "resolutionM": 0.5,
             "description": "Kilauea's summit on 8-12 July 2018, mid-way through the May-August caldera collapse: helicopter lidar by CRREL, the University of Houston and the USGS (FEMA / State of Hawaii funding), hosted by OpenTopography (OTSDEM.072018.6635.1). Tiled Float64 with five overviews, CORS and range requests open; EPSG:6635 (NAD83(PA11) / UTM 5N), so pinned to titiler. Verified: Halemaumau floor 592 m, against 1054 m in the 2009 survey. Nodata -9999. Licence not stated on the OpenTopography record. The whole July survey, including the Puna lava flows, is the VRT R/HI18_KilaueaJL/HI18_KilaueaJL_be.vrt (titiler only from z15).",
-            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.072018.6635.1"
+            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.072018.6635.1",
+            "attribution": "U.S. Geological Survey, with the State of Hawaii, FEMA, CRREL and NCALM, distributed by OpenTopography (doi:10.5069/G9M32SV1)",
+            "shortAttribution": "USGS, NCALM, OpenTopography",
+            "licenseName": "Not stated (OpenTopography: \"Not Provided\")",
+            "licenseUrl": "https://opentopography.org/usageterms"
         },
         {
             "id": "custom-us-kilauea-2009-dsm1",
@@ -1692,7 +2058,11 @@
             ],
             "resolutionM": 1,
             "description": "The 2009 Big Island lidar (OTSDEM.032012.32605.1, CC BY 4.0), highest-hit surface, as an OpenTopography VRT over ArcGrid (.adf) tiles. The in-browser vrt:// reader cannot read ArcGrid, hence titiler; titiler.xyz renders it only from z16 (z13-15 time out). Verified: Halemaumau 1054 m.",
-            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032012.32605.1"
+            "infoUrl": "https://portal.opentopography.org/raster?opentopoID=OTSDEM.032012.32605.1",
+            "attribution": "Hawaii Big Island Survey, NCALM, NSF, distributed by OpenTopography (doi:10.5069/G9DZ067X). CC BY 4.0",
+            "shortAttribution": "NCALM, OpenTopography, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-us-kilauea-collapse-vs-aw3d30",
@@ -1729,7 +2099,11 @@
             ],
             "resolutionM": 1,
             "description": "Post-fire (January 2025) minus pre-fire (2016) lidar surface over Altadena and the Eaton burn, co-registered by the authors (OTDS.022025.32611.1), CC0. A real COG with six overviews. It spans eight years, so tree growth and construction are mixed with burned buildings. The aligned pre-fire DSM/DTM are COGs too; the post-fire rasters are strip GeoTIFFs. Palisades has the same set.",
-            "infoUrl": "https://portal.opentopography.org/dataspace/dataset?opentopoID=OTDS.022025.32611.1"
+            "infoUrl": "https://portal.opentopography.org/dataspace/dataset?opentopoID=OTDS.022025.32611.1",
+            "attribution": "Brigham, Scott, Crosby and Beckley 2025, distributed by OpenTopography (doi:10.5069/G95B00PW)",
+            "shortAttribution": "Brigham et al. 2025, OpenTopography, CC0",
+            "licenseName": "CC0 1.0",
+            "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
         },
         {
             "id": "custom-cn-xinmo-2013-dem2",
@@ -1748,7 +2122,11 @@
             ],
             "resolutionM": 2,
             "description": "Xinmo valley (Maoxian, Sichuan) before the 24 June 2017 rock avalanche that buried Xinmo village: SETSM DEM from WorldView-2 stereo of December 2012 and September 2013, co-registered by the authors (Nuth and Kaab) to the post-event DEM. Atwood and West, OpenTopography OTDS.112021.32648.1, CC BY 4.0. 14 MB, tiled, CORS and ranges open; UTM 48N, so titiler. A filtered variant sits beside it (xinmoprelandslideflitered_DEM.tif, sic).",
-            "infoUrl": "https://portal.opentopography.org/dataspace/dataset?opentopoID=OTDS.112021.32648.1"
+            "infoUrl": "https://portal.opentopography.org/dataspace/dataset?opentopoID=OTDS.112021.32648.1",
+            "attribution": "Atwood 2021, distributed by OpenTopography (doi:10.5069/G95H7DGJ). CC BY 4.0",
+            "shortAttribution": "Atwood 2021, OpenTopography, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-cn-xinmo-2017-dem2",
@@ -1767,7 +2145,11 @@
             ],
             "resolutionM": 2,
             "description": "The same valley three weeks after the collapse, same grid as the pre-event DEM. CC BY 4.0. Verified: 3390 m to 3048 m at the source area (103.660 E, 32.083 N).",
-            "infoUrl": "https://portal.opentopography.org/dataspace/dataset?opentopoID=OTDS.112021.32648.1"
+            "infoUrl": "https://portal.opentopography.org/dataspace/dataset?opentopoID=OTDS.112021.32648.1",
+            "attribution": "Atwood 2021, distributed by OpenTopography (doi:10.5069/G95H7DGJ). CC BY 4.0",
+            "shortAttribution": "Atwood 2021, OpenTopography, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-cn-xinmo-landslide",
@@ -1804,7 +2186,11 @@
             ],
             "resolutionM": 1,
             "description": "Pléiades photogrammetric DSM of the lower Melamchi valley five months before the 15 June 2021 debris flood, one of twelve 2014-2024 DSMs by Chen, West et al. (Nature Geoscience 2024), OpenTopography OTDS.102024.32645.1, CC BY 4.0. Tiled Float32, no overviews, so titiler renders it from z13 only. CORS and ranges open; UTM 45N.",
-            "infoUrl": "https://portal.opentopography.org/dataspace/dataset?opentopoID=OTDS.102024.32645.1"
+            "infoUrl": "https://portal.opentopography.org/dataspace/dataset?opentopoID=OTDS.102024.32645.1",
+            "attribution": "Chen 2024, distributed by OpenTopography (doi:10.5069/G9R78CFK). CC BY 4.0",
+            "shortAttribution": "Chen 2024, OpenTopography, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-np-melamchi-2021-10-dsm1",
@@ -1823,7 +2209,11 @@
             ],
             "resolutionM": 1,
             "description": "The same reach four months after the flood (P06). The upper valley, Melamchi headworks to the Bhemathang fan, is the second October 2021 file, Melamchi_DSM_P07_202110.tif (1.3 GB). CC BY 4.0.",
-            "infoUrl": "https://portal.opentopography.org/dataspace/dataset?opentopoID=OTDS.102024.32645.1"
+            "infoUrl": "https://portal.opentopography.org/dataspace/dataset?opentopoID=OTDS.102024.32645.1",
+            "attribution": "Chen 2024, distributed by OpenTopography (doi:10.5069/G9R78CFK). CC BY 4.0",
+            "shortAttribution": "Chen 2024, OpenTopography, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-np-melamchi-flood",
@@ -1852,7 +2242,11 @@
             "bounds": [-117.7918, 35.4036, -117.313, 36.0221],
             "resolutionM": 2,
             "description": "WorldView stereo surface model of the 2019 Ridgecrest rupture zone, from images of 2014-2016. OpenTopography, doi:10.5069/G9ZC8119; UTM 11N, ellipsoidal heights.",
-            "infoUrl": "https://doi.org/10.5069/G9ZC8119"
+            "infoUrl": "https://doi.org/10.5069/G9ZC8119",
+            "attribution": "Barnhart 2020, distributed by OpenTopography (doi:10.5069/G9ZC8119)",
+            "shortAttribution": "Barnhart 2020, OpenTopography",
+            "licenseName": "Not stated (OpenTopography: \"Not Provided\")",
+            "licenseUrl": "https://opentopography.org/usageterms"
         },
         {
             "id": "custom-us-ridgecrest-post-dsm2",
@@ -1863,7 +2257,11 @@
             "bounds": [-117.7918, 35.4036, -117.313, 36.0221],
             "resolutionM": 2,
             "description": "The same zone after the 4-5 July 2019 earthquakes, images of 6 July to 2 August 2019. OpenTopography, doi:10.5069/G9TM789K.",
-            "infoUrl": "https://doi.org/10.5069/G9TM789K"
+            "infoUrl": "https://doi.org/10.5069/G9TM789K",
+            "attribution": "Barnhart 2020, distributed by OpenTopography (doi:10.5069/G9TM789K)",
+            "shortAttribution": "Barnhart 2020, OpenTopography",
+            "licenseName": "Not stated (OpenTopography: \"Not Provided\")",
+            "licenseUrl": "https://opentopography.org/usageterms"
         },
         {
             "id": "custom-us-ridgecrest-change",
@@ -1891,7 +2289,11 @@
             "description": "NEW SOUTH WALES - 1m/2m LiDAR resampled to a 5m statewide grid; pairs with the Queensland entry, and Geoscience Australia publishes no national equivalent (its services are decommissioned or region-blocked). CC BY 4.0, NSW Spatial Services. Verified Kosciuszko 2227.4 m against 2228 true. SLOW cold: 28s measured; repeats are server-cached.",
             "resolutionM": 5,
             "bulkResolutionM": 1,
-            "infoUrl": "https://www.data.nsw.gov.au/data/dataset/1-437c0697e6524d8ebf10ad0d915bc219"
+            "infoUrl": "https://www.data.nsw.gov.au/data/dataset/1-437c0697e6524d8ebf10ad0d915bc219",
+            "attribution": "© State of New South Wales (Spatial Services)",
+            "shortAttribution": "© State of New South Wales, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://www.spatial.nsw.gov.au/copyright"
         },
         {
             "id": "custom-au-qld-dem",
@@ -1903,9 +2305,13 @@
             "nodataFloor": -100,
             "nodataFill": 0,
             "bounds": [137.92, -29.58, 159.99, -9.14],
-            "description": "QUEENSLAND ONLY. Best-available mosaic: 0.5-1m drone and aircraft LiDAR over SRTM, with AHO bathymetry offshore - ten times finer than the 5m national grid Mapterhorn ingests for Australia. CC BY 4.0, State of Queensland. Verified Brisbane -20 to 60 m, Bartle Frere tile to 1477 m. SLOW: 8-17s per tile cold, like USGS 3DEP; repeats are server-cached. Geoscience Australia publishes no national equivalent - its own services are decommissioned or region-blocked.",
+            "description": "QUEENSLAND ONLY. Best-available mosaic: 0.5-1m drone and aircraft LiDAR over SRTM, with AHO bathymetry offshore - ten times finer than the 5m national grid Mapterhorn ingests for Australia. CC BY-NC 4.0, State of Queensland (data.qld.gov.au, read 2026-12-15). Verified Brisbane -20 to 60 m, Bartle Frere tile to 1477 m. SLOW: 8-17s per tile cold, like USGS 3DEP; repeats are server-cached. Geoscience Australia publishes no national equivalent - its own services are decommissioned or region-blocked.",
             "resolutionM": 0.5,
-            "infoUrl": "https://www.data.qld.gov.au/dataset/queensland-elevation-dem-public-time-series-service"
+            "infoUrl": "https://www.data.qld.gov.au/dataset/queensland-elevation-dem-public-time-series-service",
+            "attribution": "Includes material © State of Queensland (Department of Natural Resources and Mines, Manufacturing, and Regional and Rural Development); © Commonwealth of Australia (Geoscience Australia, The Australian Hydrographic Office); © www.deepreef.org 2025",
+            "shortAttribution": "© State of Queensland, CC BY-NC 4.0",
+            "licenseName": "CC BY-NC 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/"
         },
         {
             "id": "custom-ca-ontario-dtm05",
@@ -1919,7 +2325,10 @@
             "bounds": [-95.2, 41.6, -74.3, 56.9],
             "description": "ONTARIO ONLY, and only the surveyed LiDAR blocks - unsurveyed areas return -9999, hence the floor. Four times finer than the 2m Mapterhorn ingests for Canada. Verified Toronto 66-102 m, 1.3s per tile. bandIds=0 is required or the service returns values stretched onto +/-1.134e38. Canada has no national 1m mosaic: HRDEM is 66 separate tiles and MRDEM-30 is a single COG but only 30m.",
             "resolutionM": 0.5,
-            "infoUrl": "https://geohub.lio.gov.on.ca/maps/mnrf::ontario-digital-terrain-model-lidar-derived/about"
+            "infoUrl": "https://geohub.lio.gov.on.ca/maps/mnrf::ontario-digital-terrain-model-lidar-derived/about",
+            "attribution": "Contains information licensed under the Open Government Licence – Ontario.",
+            "licenseName": "Open Government Licence – Ontario",
+            "licenseUrl": "https://www.ontario.ca/page/open-government-licence-ontario"
         },
         {
             "id": "custom-de-nrw-dgm1",
@@ -1933,7 +2342,10 @@
             "bounds": [5.8, 50.3, 9.5, 52.6],
             "description": "NORTH RHINE-WESTPHALIA ONLY - Germany has no open nationwide raw service (BKG is 200m; most Laender are 403, download-only or hillshade), but NRW alone is 18 million people. Licence dl-de/zero-2.0, no attribution required. Native EPSG:3857 output, so it needs no reprojection. Verified Kahler Asten 840 m against 841.9 true. FORMAT must be image/tiff - GeoTIFF is rejected - and WCS 2.0.1 fails on this server, so 1.0.0 it is. A DSM twin exists at wcs_nw_dom / coverage=nw_dom.",
             "resolutionM": 1,
-            "infoUrl": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/hoehenmodelle/digitale-gelaendemodelle/digitales-gelaendemodell"
+            "infoUrl": "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/hoehenmodelle/digitale-gelaendemodelle/digitales-gelaendemodell",
+            "attribution": "© Geobasis NRW",
+            "licenseName": "Datenlizenz Deutschland Zero 2.0",
+            "licenseUrl": "https://www.govdata.de/dl-de/zero-2-0"
         },
         {
             "id": "custom-1762932753466",
@@ -1942,7 +2354,11 @@
             "type": "cog",
             "description": "See https://www.juntadeandalucia.es/medioambiente/portal/acceso-rediam/geoportal/raster-formato-cog/bases-referencia-y-elevaciones/modelos-digitales-elevaciones",
             "resolutionM": 1,
-            "infoUrl": "https://www.juntadeandalucia.es/medioambiente/portal/acceso-rediam/geoportal/raster-formato-cog/bases-referencia-y-elevaciones/modelos-digitales-elevaciones"
+            "infoUrl": "https://www.juntadeandalucia.es/medioambiente/portal/acceso-rediam/geoportal/raster-formato-cog/bases-referencia-y-elevaciones/modelos-digitales-elevaciones",
+            "attribution": "Junta de Andalucía (REDIAM), PNOA-LiDAR, CC BY 4.0",
+            "shortAttribution": "Junta de Andalucía, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-fr-ign-lidarhd-reunion",
@@ -1957,7 +2373,10 @@
             "bounds": [55.2, -21.4, 55.85, -20.85],
             "description": "LiDAR HD for the island of Reunion, the one overseas department IGN has flown so far - a separate layer from the mainland LAMB93 one, in RGR92 / UTM 40S. Same 0.5m bare-earth product; a DSM twin is IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.RGR92UTM40S. Verified: Piton des Neiges 3069.3 m (true 3070.5). Sentinel -9999. Etalab 2.0.",
             "resolutionM": 0.5,
-            "infoUrl": "https://geoservices.ign.fr/lidarhd"
+            "infoUrl": "https://geoservices.ign.fr/lidarhd",
+            "attribution": "IGN - LiDAR HD",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-1763115512226",
@@ -1966,7 +2385,10 @@
             "type": "cog",
             "description": "FRA - IGN RGE-ALTI Cquest repack - vrt:///vsicurl/https://",
             "resolutionM": 1,
-            "infoUrl": "https://data.cquest.org/ign/rgealti/repack/cog/"
+            "infoUrl": "https://data.cquest.org/ign/rgealti/repack/cog/",
+            "attribution": "IGN - RGE ALTI",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-1763118373252",
@@ -1975,7 +2397,10 @@
             "type": "vrt",
             "description": "IGN RGE ALTI 1 m for mainland France, repacked as 93 departmental COGs behind a 40 KB VRT index by Christian Quest. The VRT itself carries no SRS, hence the ?a_srs=EPSG:2154 - without it the mosaic lands in the Gulf of Guinea. The host answers Access-Control-Allow-Origin: * but exposes no Content-Range, so if the in-browser read misbehaves, pin this one to titiler.",
             "resolutionM": 1,
-            "infoUrl": "https://data.cquest.org/ign/rgealti/repack/cog/"
+            "infoUrl": "https://data.cquest.org/ign/rgealti/repack/cog/",
+            "attribution": "IGN - RGE ALTI",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-1763032004272",
@@ -1985,7 +2410,10 @@
             "loadWithSamples": false,
             "description": "Iconem photogrammetric scan of the Kasta tumulus at Amphipolis, served as a COG. Centimetre-class survey data (resolution recorded here as ~0.1 m) - Mapterhorn has no Greek source at all and falls back to global 30 m.",
             "resolutionM": 0.1,
-            "infoUrl": "https://iconem.com"
+            "infoUrl": "https://iconem.com",
+            "attribution": "© Iconem",
+            "licenseName": "Not stated (ask Iconem)",
+            "licenseUrl": "https://iconem.com"
         },
         {
             "id": "custom-mx-aguadafenix-lidar",
@@ -1997,6 +2425,10 @@
             "description": "RESEARCH DATA, not a mapping agency: the airborne LiDAR survey of the Middle Usumacinta that revealed Aguada Fenix, the largest known Maya monumental construction (Inomata et al., Nature 2020). 0.5m bare-earth, hosted on OpenTopography. Exactly the kind of dataset LiDAR archaeology exists for - the platform is invisible on the ground and unmistakable in a hillshade. Nodata is +1.70141e38, a POSITIVE sentinel caught by the magnitude guard in lib/nodata.ts rather than by a floor. UTM 15N, reprojected either by titiler or in-browser by vrt://.",
             "resolutionM": 0.5,
             "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.042022.32615.1",
+            "attribution": "Inomata 2022, NCALM, distributed by OpenTopography (doi:10.5069/G95B00NF). CC BY 4.0",
+            "shortAttribution": "Inomata 2022, NCALM, OpenTopography, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "OpenTopography (2022). Lidar Survey of Middle Usumacinta Region, Mexico. https://doi.org/10.5069/G95B00NF",
             "doi": "10.5069/G95B00NF"
         },
@@ -2010,6 +2442,10 @@
             "description": "RESEARCH DATA, not a mapping agency: NASA Goddard's G-LiHT airborne LiDAR, flown in April-May 2013 for forest carbon (AMIGA-Carb), re-processed for archaeology by Britton et al. (2025) and published on OpenTopography in October 2026 (OT.112026.32615.1, CC BY 4.0). The 458 transects archaeologists re-examined for Maya settlement (Schroder, Golden et al. 2020; Britton et al. 2025, 57 000 detected structures). Swaths a few hundred metres wide and tens of kilometres long, with gaps: the western half, UTM 15N (Chiapas, Campeche, western Yucatan). 0.5 m kriged bare earth, 222 COGs behind one VRT, same host, nodata (+1.70141e38) and vrt:// path as Aguada Fenix. Outside a swath the terrain reads 0, so every swath edge is a wall in 3d: read it top-down in 2d, or split against Mapterhorn. The first tiles take 30-40 s while the reader opens the COG headers behind the VRT; the tile-queue warning can show once.",
             "resolutionM": 0.5,
             "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.112026.32615.1",
+            "attribution": "Britton 2026, NASA Goddard G-LiHT, distributed by OpenTopography (doi:10.5069/G9Z899N1). CC BY 4.0",
+            "shortAttribution": "Britton 2026, NASA G-LiHT, OpenTopography, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Britton, B.J. (2026). G-LiHT Yucatan West 2013: Reprocessed Ground Points, DEMs and Visualizations. OpenTopography. Original acquisition: NASA Goddard G-LiHT (Cook et al. 2013), AMIGA-Carb 2013. https://doi.org/10.5069/G9Z899N1",
             "doi": "10.5069/G9Z899N1"
         },
@@ -2023,6 +2459,10 @@
             "description": "RESEARCH DATA, not a mapping agency: the eastern, UTM 16N half of NASA Goddard's 2013 G-LiHT Maya-lowlands LiDAR (eastern Yucatan, Quintana Roo), re-processed by Britton et al. and published on OpenTopography in October 2026 (OT.112026.32616.1, CC BY 4.0). 0.5 m kriged bare earth, 234 COGs behind one VRT; see the western half for the story. Long narrow swaths with gaps, not a blanket coverage; the terrain reads 0 off-swath, so prefer the 2d view. Verified in Chrome on 2026-11-10: 166-168 m across a Yuc_Centro swath, 0 beside it.",
             "resolutionM": 0.5,
             "infoUrl": "https://portal.opentopography.org/datasetMetadata?otCollectionID=OT.112026.32616.1",
+            "attribution": "Britton 2026, NASA Goddard G-LiHT, distributed by OpenTopography (doi:10.5069/G9TH8JX9). CC BY 4.0",
+            "shortAttribution": "Britton 2026, NASA G-LiHT, OpenTopography, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Britton, B.J. (2026). G-LiHT Yucatan East 2013: Reprocessed Ground Points, DEMs and Visualizations. OpenTopography. Original acquisition: NASA Goddard G-LiHT (Cook et al. 2013), AMIGA-Carb 2013. https://doi.org/10.5069/G9TH8JX9",
             "doi": "10.5069/G9TH8JX9"
         },
@@ -2092,7 +2532,9 @@
             "description": "RESEARCH DATA, not a mapping agency: 543 km2 of airborne LiDAR over Chaco Canyon, New Mexico (Chaco Culture National Historical Park, UNESCO World Heritage), flown by NCALM in October 2016 for Wetherbee Dorshow and Wirt Wills to reconstruct the 3D landscape and model Chacoan land use; reprocessed by NCALM in 2021. The great houses (Pueblo Bonito, Chetro Ketl), the roads and the field systems of the Ancestral Puebloan world in 0.5 m bare earth. Four Float32 COGs (LZW, 512 px tiles, nodata -999999) behind one OpenTopography VRT in NAD83(2011) / UTM 13N, but the COGs carry no overviews, so this entry is pinned to titiler (the in-browser reader would decode whole 16 km files) and starts at z14. Verified 2026-11-24 on titiler.xyz: Pueblo Bonito 1867.8 m, z14 and z15 terrain-RGB tiles in 3-7 s. Cite Dorshow, W. (2019), doi:10.5069/G9XG9P8D, distributed by OpenTopography (NCALM data, CC BY 4.0). The 2010 Chaco survey (NM10_Dorshow) is an ArcInfo grid there and cannot be read this way.",
             "attribution": "Dorshow 2019, NCALM, distributed by OpenTopography (doi:10.5069/G9XG9P8D). CC BY 4.0",
             "shortAttribution": "Dorshow 2019, NCALM, OpenTopography, CC BY 4.0",
-            "infoUrl": "https://doi.org/10.5069/G9XG9P8D"
+            "infoUrl": "https://doi.org/10.5069/G9XG9P8D",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "dura-grid-2mm",
@@ -2103,7 +2545,10 @@
             "linkedBasemapId": "dura-grid-2mm",
             "description": "",
             "resolutionM": 0.002,
-            "infoUrl": "https://iconem.com"
+            "infoUrl": "https://iconem.com",
+            "attribution": "© Iconem",
+            "licenseName": "Not stated (ask Iconem)",
+            "licenseUrl": "https://iconem.com"
         },
         {
             "id": "dura-w-05mm",
@@ -2114,7 +2559,10 @@
             "linkedBasemapId": "dura-w-05mm",
             "description": "",
             "resolutionM": 0.0005,
-            "infoUrl": "https://iconem.com"
+            "infoUrl": "https://iconem.com",
+            "attribution": "© Iconem",
+            "licenseName": "Not stated (ask Iconem)",
+            "licenseUrl": "https://iconem.com"
         }
     ],
     "SAMPLE_BASEMAPS_SOURCES": [
@@ -2126,7 +2574,9 @@
             "role": "overlay",
             "maxzoom": 11,
             "loadWithSamples": false,
-            "description": "Where people run, ride, hike and ski: Strava's aggregated activity heatmap as PNG tiles, useful as a 'where are the paths' layer over terrain. Two catches, checked 2026-09-24. The server sends no Access-Control-Allow-Origin, so maplibre cannot fetch the tiles from a browser page; this entry goes through mrgriscom's public Cloudflare worker (cors-proxy.mrgriscom.workers.dev, checked 2026-09-24), a third-party proxy that can disappear or throttle at any time - swap the prefix for your own worker if it does. And anonymous access stops at z11 (z12+ answers 403 without a logged-in Strava session's cookies), hence the maxzoom. Colour variants: blue, hot, orange, purple, gray; activity filters: all, ride, run, water, winter. Strava terms apply; the heatmap is for personal use."
+            "description": "Where people run, ride, hike and ski: Strava's aggregated activity heatmap as PNG tiles, useful as a 'where are the paths' layer over terrain. Two catches, checked 2026-09-24. The server sends no Access-Control-Allow-Origin, so maplibre cannot fetch the tiles from a browser page; this entry goes through mrgriscom's public Cloudflare worker (cors-proxy.mrgriscom.workers.dev, checked 2026-09-24), a third-party proxy that can disappear or throttle at any time - swap the prefix for your own worker if it does. And anonymous access stops at z11 (z12+ answers 403 without a logged-in Strava session's cookies), hence the maxzoom. Colour variants: blue, hot, orange, purple, gray; activity filters: all, ride, run, water, winter. Strava terms apply; the heatmap is for personal use.",
+            "licenseName": "Strava terms: the heatmap is for personal use",
+            "licenseUrl": "https://www.strava.com/legal/terms"
         },
         {
             "id": "custom-basemap-ign-planign",
@@ -2135,7 +2585,10 @@
             "type": "wmts",
             "maxzoom": 19,
             "bounds": [-5.5, 41.0, 9.8, 51.5],
-            "description": "IGN's own vector-styled topographic basemap, raster WMTS from the keyless Geoplateforme. Pairs naturally with the FRA LiDAR HD terrain sources. Licence Etalab 2.0, (c) IGN."
+            "description": "IGN's own vector-styled topographic basemap, raster WMTS from the keyless Geoplateforme. Pairs naturally with the FRA LiDAR HD terrain sources. Licence Etalab 2.0, (c) IGN.",
+            "attribution": "© IGN",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-basemap-ign-ortho",
@@ -2144,14 +2597,20 @@
             "type": "wmts",
             "maxzoom": 19,
             "bounds": [-5.5, 41.0, 9.8, 51.5],
-            "description": "IGN's national aerial orthophotography, keyless WMTS from the Geoplateforme. Licence Etalab 2.0, (c) IGN."
+            "description": "IGN's national aerial orthophotography, keyless WMTS from the Geoplateforme. Licence Etalab 2.0, (c) IGN.",
+            "attribution": "© IGN",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-basemap-1770049293519",
             "name": "ESRI World_Imagery",
             "url": "https://server.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false",
             "type": "tms",
-            "description": ""
+            "description": "",
+            "attribution": "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community",
+            "licenseName": "Esri Master License Agreement and terms of use",
+            "licenseUrl": "https://goto.arcgis.com/termsofuse/viewsummary"
         },
         {
             "id": "custom-basemap-1770049293518",
@@ -2159,6 +2618,9 @@
             "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/36/Q/WD/2020/7/S2A_36QWD_20200701_0_L2A/TCI.tif",
             "type": "cog",
             "description": "",
+            "attribution": "Contains modified Copernicus Sentinel data 2020",
+            "licenseName": "Copernicus Sentinel data terms (free and open)",
+            "licenseUrl": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
             "citation": "Sentinel-2 Cloud-Optimized GeoTIFFs [Dataset]. Registry of Open Data on AWS. https://doi.org/10.60489/RODA.9J28F8",
             "doi": "10.60489/RODA.9J28F8"
         },
@@ -2168,7 +2630,10 @@
             "url": "https://3d.iconem.com/greece/amphipolis/Amphipolis_general_rgb_10cm_cog_cropped_alpha.tif",
             "type": "cog",
             "loadWithSamples": false,
-            "description": ""
+            "description": "",
+            "attribution": "© Iconem",
+            "licenseName": "Not stated (ask Iconem)",
+            "licenseUrl": "https://iconem.com"
         },
         {
             "id": "dura-w-05mm",
@@ -2176,7 +2641,10 @@
             "url": "https://3d.iconem.com/syria/DuraEuropos_Synagogue/DuraEuropos_Synagogue_W_0.5mm_RGB_fakegeo.cog.tiff",
             "type": "cog",
             "loadWithSamples": false,
-            "description": ""
+            "description": "",
+            "attribution": "© Iconem",
+            "licenseName": "Not stated (ask Iconem)",
+            "licenseUrl": "https://iconem.com"
         },
         {
             "id": "dura-grid-2mm",
@@ -2184,7 +2652,10 @@
             "url": "https://3d.iconem.com/syria/DuraEuropos_Synagogue/DuraEuropos_Synagogue_2mm_RGB_mosaic.cog.tiff",
             "type": "cog",
             "loadWithSamples": false,
-            "description": ""
+            "description": "",
+            "attribution": "© Iconem",
+            "licenseName": "Not stated (ask Iconem)",
+            "licenseUrl": "https://iconem.com"
         },
         {
             "id": "stadia-stamen-watercolor",
@@ -2192,6 +2663,10 @@
             "url": "https://tiles.stadiamaps.com/styles/stamen_watercolor/rendered.json",
             "type": "tilejson",
             "description": "Stamen's hand-painted watercolor style, served by Stadia Maps as a rendered raster TileJSON. Domain-locked: Stadia authorizes the app's own sites by domain, so the tiles answer 401 anywhere else (QGIS, the tile service, another site) unless you add your own Stadia key.",
+            "attribution": "© Stadia Maps © Stamen Design © OpenStreetMap contributors",
+            "shortAttribution": "© Stadia Maps, © Stamen Design, © OpenStreetMap",
+            "licenseName": "Stadia Maps terms; ODbL 1.0 (OpenStreetMap data)",
+            "licenseUrl": "https://docs.stadiamaps.com/attribution/",
             "domainLocked": true
         },
         {
@@ -2200,7 +2675,10 @@
             "url": "https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png",
             "type": "tms",
             "role": "overlay",
-            "description": "Hiking route overlay from waymarkedtrails.org, meant to stack on top of another basemap"
+            "description": "Hiking route overlay from waymarkedtrails.org, meant to stack on top of another basemap",
+            "attribution": "© waymarkedtrails.org, © OpenStreetMap contributors",
+            "licenseName": "CC BY-SA 3.0 DE (overlay), ODbL 1.0 (data); overlay tiles for non-commercial sites",
+            "licenseUrl": "https://hiking.waymarkedtrails.org/#help-legal"
         },
         {
             "id": "nasa-gibs-imerg-precipitation-30min",
@@ -3118,6 +3596,10 @@
             "description": "Pre-colored global land cover map (tree cover, cropland, built-up, water, etc. per the official ESA WorldCover legend), served as standard XYZ tiles by Terrascope's mapproxy — CORS-open, no API key. CC BY 4.0, see https://esa-worldcover.org",
             "keywords": "landcover land cover landuse land use LULC",
             "infoUrl": "https://esa-worldcover.org",
+            "attribution": "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+            "shortAttribution": "© ESA WorldCover, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Zanaga, D., Van De Kerchove, R., Daems, D., De Keersmaecker, W., Brockmann, C., Kirches, G., Wevers, J., Cartus, O., Santoro, M., Fritz, S., Lesiv, M., Herold, M., Tsendbazar, N.-E., Xu, P., Ramoino, F., & Arino, O. (2022). ESA WorldCover 10 m 2021 v200. Zenodo. https://doi.org/10.5281/zenodo.7254221",
             "doi": "10.5281/zenodo.7254221"
         },
@@ -3132,6 +3614,10 @@
             "description": "The first ESA WorldCover edition (v100, Sentinel-1 and Sentinel-2 of 2020), same 11-class legend and same Terrascope tile service as the 2021 map. The two editions come from different algorithm versions, so a difference between them is not land cover change. CORS-open, no API key. CC BY 4.0.",
             "keywords": "landcover land cover landuse land use LULC",
             "infoUrl": "https://esa-worldcover.org",
+            "attribution": "© ESA WorldCover project 2020 / Contains modified Copernicus Sentinel data (2020) processed by ESA WorldCover consortium",
+            "shortAttribution": "© ESA WorldCover, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Zanaga, D., Van De Kerchove, R., De Keersmaecker, W., Souverijns, N., Brockmann, C., Quast, R., Wevers, J., Grosu, A., Paccini, A., Vergnaud, S., Cartus, O., Santoro, M., Fritz, S., Georgieva, I., Lesiv, M., Carter, S., Herold, M., Li, L., Tsendbazar, N.-E., Ramoino, F., & Arino, O. (2021). ESA WorldCover 10 m 2020 v100. Zenodo. https://doi.org/10.5281/zenodo.5571936",
             "doi": "10.5281/zenodo.5571936"
         },
@@ -3146,6 +3632,9 @@
             "description": "Sentinel-2 10 m land use and land cover of the world by Impact Observatory, Microsoft and Esri: nine classes (water, trees, flooded vegetation, crops, built area, bare ground, snow and ice, clouds, rangeland), one map a year since 2017, drawn here with the service's default mosaic and colours. An ArcGIS ImageServer read through exportImage, one picture per tile: CORS echoes the Origin, no key. CC BY 4.0.",
             "keywords": "landcover land cover landuse land use LULC",
             "infoUrl": "https://livingatlas.arcgis.com/landcover/",
+            "attribution": "Impact Observatory, Microsoft, and Esri",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Karra, K., Kontgis, C., Statman-Weil, Z., Mazzariello, J. C., Mathis, M., & Brumby, S. P. (2021). Global land use / land cover with Sentinel 2 and deep learning. 2021 IEEE International Geoscience and Remote Sensing Symposium IGARSS, 4704-4707. https://doi.org/10.1109/IGARSS47720.2021.9553499",
             "doi": "10.1109/IGARSS47720.2021.9553499"
         },
@@ -3160,7 +3649,11 @@
             "loadWithSamples": false,
             "description": "The first global 10 m land cover map of the Copernicus Land Monitoring Service (Land Cover and Forest Monitoring, LCM-10 v100, reference year 2020), made from Copernicus Sentinel data and drawn in a legend close to ESA WorldCover's. It succeeds the Copernicus 100 m maps of 2015 to 2019. Pre-coloured XYZ tiles from Terrascope's mapproxy (layer LCM_2020, the same service as WorldCover), CORS-open, no API key. CC BY 4.0, Copernicus Land Monitoring Service.",
             "keywords": "landcover land cover landuse land use LULC CLMS VITO",
-            "infoUrl": "https://land.copernicus.eu/en/products/global-dynamic-land-cover/land-cover-2020-raster-10-m-global-annual"
+            "infoUrl": "https://land.copernicus.eu/en/products/global-dynamic-land-cover/land-cover-2020-raster-10-m-global-annual",
+            "attribution": "Generated using European Union's Copernicus Land Monitoring Service information",
+            "shortAttribution": "Copernicus Land Monitoring Service",
+            "licenseName": "Copernicus Land Monitoring Service data policy (free, with attribution)",
+            "licenseUrl": "https://land.copernicus.eu/en/data-policy"
         },
         {
             "id": "copernicus-cgls-lc100-2019",
@@ -3176,6 +3669,10 @@
             "description": "Copernicus Global Land Service land cover, collection 3 (v3.0.1), epoch 2019: the discrete classification at 100 m from PROBA-V, 23 classes of the FAO Land Cover Classification System (closed and open forest by leaf type, shrubs, herbaceous vegetation, cropland, built-up, bare, snow and ice, water, wetland, moss and lichen), about 80 % overall accuracy, 60S to 80N. Terrascope's map services for it no longer answer and the official COGs on the Copernicus Data Space need a login, so this reads the cloud-optimized copy of the Zenodo file republished on Source Cooperative by the Boettiger Lab: one 2.4 GB COG in EPSG:4326 with its colour table, CORS-open. A geographic file, so it always goes through titiler (the endpoint in Settings), read with nearest neighbour so that class codes are not blended; about a second a tile. 100 m is zoom 10, further in is upsampled. CC BY 4.0, Copernicus Service information 2020 (Buchhorn et al., doi 10.5281/zenodo.3939050).",
             "keywords": "landcover land cover landuse land use LULC CGLS PROBA-V VITO",
             "infoUrl": "https://zenodo.org/records/3939050",
+            "attribution": "Buchhorn et al., Copernicus Global Land Service: Land Cover 100m. CC BY 4.0",
+            "shortAttribution": "Copernicus Global Land Service, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Buchhorn, M., Smets, B., Bertels, L., De Roo, B., Lesiv, M., Tsendbazar, N.-E., Herold, M., & Fritz, S. (2020). Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2019: Globe (Version V3.0.1). Zenodo. https://doi.org/10.5281/zenodo.3939050",
             "doi": "10.5281/zenodo.3939050"
         },
@@ -3194,6 +3691,10 @@
             "description": "The base epoch (2015) of the same Copernicus 100 m land cover, same 23 classes and colours as the 2019 entry: the two come from one algorithm version, so differences between them are land cover change as the product sees it. This is the publisher's own file on Zenodo, read in place through titiler: a tiled GeoTIFF with no overviews, so it is slow (about 10 s for a first view, measured) and only asked from zoom 6; Zenodo also limits anonymous requests to about 130 a minute, so a fast pan can leave holes. The 2016, 2017 and 2018 epochs are on Zenodo in the same form (records 3518026, 3518036, 3518038) and can be added by address as a COG pinned to titiler. CC BY 4.0, Copernicus Service information 2020 (doi 10.5281/zenodo.3939038).",
             "keywords": "landcover land cover landuse land use LULC CGLS PROBA-V VITO",
             "infoUrl": "https://zenodo.org/records/3939038",
+            "attribution": "Buchhorn et al., Copernicus Global Land Service: Land Cover 100m. CC BY 4.0",
+            "shortAttribution": "Copernicus Global Land Service, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "citation": "Buchhorn, M., Smets, B., Bertels, L., De Roo, B., Lesiv, M., Tsendbazar, N.-E., Herold, M., & Fritz, S. (2020). Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2015: Globe (Version V3.0.1). Zenodo. https://doi.org/10.5281/zenodo.3939038",
             "doi": "10.5281/zenodo.3939038"
         },
@@ -3208,6 +3709,10 @@
             "description": "The MODIS Terra and Aqua combined land cover type product (MCD12Q1) in the 17 IGBP classes, 500 m, one map a year from 2001 to 2024; the 'default' time segment resolves to the latest year GIBS holds. Coarse, for continental reading. Standard WMTS-as-XYZ tiles from NASA GIBS, CORS-open, no key. Public domain (NASA).",
             "keywords": "landcover land cover landuse land use LULC",
             "infoUrl": "https://lpdaac.usgs.gov/products/mcd12q1v061/",
+            "attribution": "NASA GIBS, MODIS MCD12Q1",
+            "shortAttribution": "NASA GIBS",
+            "licenseName": "NASA open data (no restrictions)",
+            "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies",
             "citation": "Friedl, M., & Sulla-Menashe, D. (2022). MODIS/Terra+Aqua Land Cover Type Yearly L3 Global 500m SIN Grid V061. NASA Land Processes Distributed Active Archive Center. https://doi.org/10.5067/MODIS/MCD12Q1.061",
             "doi": "10.5067/MODIS/MCD12Q1.061"
         },
@@ -3269,6 +3774,10 @@
             "description": "Corine Land Cover 2018, the European land cover and land use inventory of the Copernicus Land Monitoring Service: 44 classes in three levels, 25 ha minimum mapping unit, photo-interpreted by the 39 EEA countries. Served by the EEA's discomap ArcGIS MapServer through export, one picture per tile (the service has no tile cache): CORS echoes the Origin, no key. Free and open, attribution to the European Environment Agency and Copernicus.",
             "keywords": "landcover land cover landuse land use LULC",
             "infoUrl": "https://land.copernicus.eu/en/products/corine-land-cover/clc2018",
+            "attribution": "Generated using European Union's Copernicus Land Monitoring Service information; https://doi.org/10.2909/960998c1-1870-4e82-8051-6485205ebbac",
+            "shortAttribution": "Copernicus Land Monitoring Service, EEA",
+            "licenseName": "Copernicus Land Monitoring Service data policy (free, with attribution)",
+            "licenseUrl": "https://land.copernicus.eu/en/data-policy",
             "citation": "European Environment Agency (2019). CORINE Land Cover 2018 (raster 100 m), Europe, 6-yearly - version 2020_20u1, May 2020. https://doi.org/10.2909/960998c1-1870-4e82-8051-6485205ebbac",
             "doi": "10.2909/960998c1-1870-4e82-8051-6485205ebbac"
         },
@@ -3284,6 +3793,10 @@
             "description": "The National Land Cover Database 2021 of the USGS and the MRLC consortium: 16 classes at 30 m from Landsat over the conterminous United States, in the standard NLCD colours. WMS of the MRLC GeoServer, CORS-open, no key. The Annual NLCD series (1985 to 2024) that replaces it is only on that server as a test layer so far. Public domain (USGS).",
             "keywords": "landcover land cover landuse land use LULC",
             "infoUrl": "https://www.mrlc.gov/data/nlcd-2021-land-cover-conus",
+            "attribution": "U.S. Geological Survey, National Land Cover Database (MRLC)",
+            "shortAttribution": "USGS NLCD",
+            "licenseName": "Public domain (US Government)",
+            "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
             "citation": "Dewitz, J. (2023). National Land Cover Database (NLCD) 2021 Products. U.S. Geological Survey. https://doi.org/10.5066/P9JZ7AO3",
             "doi": "10.5066/P9JZ7AO3"
         },
@@ -3299,7 +3812,10 @@
             "bounds": [-5.5, 41, 9.8, 51.5],
             "description": "IGN's large-scale land cover reference (Occupation du sol a grande echelle, next generation, 2021-2023 edition), the cover dimension: built, unbuilt sealed, bare, water, tree, shrub and herbaceous classes drawn as polygons accurate to a few metres, produced by AI segmentation of the aerial orthophotos then checked. Published department by department, so some are still empty. Keyless WMTS from the Geoplateforme, CORS-open. Licence Ouverte / Etalab 2.0, (c) IGN.",
             "keywords": "landcover land cover landuse land use LULC",
-            "infoUrl": "https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_OCS-GE"
+            "infoUrl": "https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_OCS-GE",
+            "attribution": "© IGN",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-basemap-ign-ocsge-usage",
@@ -3313,7 +3829,10 @@
             "bounds": [-5.5, 41, 9.8, 51.5],
             "description": "The use dimension of IGN's OCS GE (2021-2023 edition): the same polygons as the land cover layer, classed by what the land is used for (agriculture, forestry, extraction, residential, production, transport networks, services, abandoned). Published department by department. Keyless WMTS from the Geoplateforme, CORS-open. Licence Ouverte / Etalab 2.0, (c) IGN.",
             "keywords": "landcover land cover landuse land use LULC",
-            "infoUrl": "https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_OCS-GE"
+            "infoUrl": "https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_OCS-GE",
+            "attribution": "© IGN",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-basemap-ign-cosia",
@@ -3327,7 +3846,10 @@
             "bounds": [-5.5, 41, 9.8, 51.5],
             "description": "CoSIA (Couverture du Sol par Intelligence Artificielle): IGN's 16-class land cover predicted by a deep-learning model on the 20 cm national orthophotos, the raw material of OCS GE, sharp to the single tree, hedge and swimming pool. Published department by department. Keyless WMTS from the Geoplateforme, CORS-open. Licence Ouverte / Etalab 2.0, (c) IGN.",
             "keywords": "landcover land cover landuse land use LULC",
-            "infoUrl": "https://geoservices.ign.fr/cosia"
+            "infoUrl": "https://geoservices.ign.fr/cosia",
+            "attribution": "© IGN",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "maya-lidar-tikal-hs",
@@ -5283,13 +5805,13 @@
             "libraryGroup": "relief",
             "bounds": [137.916, -29.18, 153.6, -9.141],
             "resolutionM": 0.5,
-            "description": "Hillshade from Queensland's elevation ImageServer (QldDem), rendered on the server through the service's published 'Hillshade' raster function (Slope and Aspect are also offered). QldDem mosaics the latest public 0.5 m and 1 m lidar DTMs with drone, photogrammetric and SRTM data and bathymetry. Each image is rendered on request, not cached, so it is slower than a tile service. Greyscale PNG. data.qld.gov.au lists the Queensland DEM services under CC BY (3.0 AU for the public DEM time-series service); credit the State of Queensland as in the service copyright text.",
+            "description": "Hillshade from Queensland's elevation ImageServer (QldDem), rendered on the server through the service's published 'Hillshade' raster function (Slope and Aspect are also offered). QldDem mosaics the latest public 0.5 m and 1 m lidar DTMs with drone, photogrammetric and SRTM data and bathymetry. Each image is rendered on request, not cached, so it is slower than a tile service. Greyscale PNG. data.qld.gov.au lists this DEM service under CC BY-NC 4.0 (read 2026-12-15); credit the State of Queensland as in the service copyright text.",
             "keywords": "lidar archaeology hillshade DEM Queensland QSpatial Australia",
             "infoUrl": "https://www.data.qld.gov.au/dataset/queensland-elevation-dem-public-time-series-service",
             "attribution": "© State of Queensland (Department of Natural Resources and Mines, Manufacturing and Regional and Rural Development)",
-            "shortAttribution": "© State of Queensland, CC BY 3.0 AU",
-            "licenseName": "CC BY 3.0 AU (per data.qld.gov.au listing of the Queensland DEM services)",
-            "licenseUrl": "https://creativecommons.org/licenses/by/3.0/au/"
+            "shortAttribution": "© State of Queensland, CC BY-NC 4.0",
+            "licenseName": "CC BY-NC 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/"
         },
         {
             "id": "nasa-gibs-merra2-wind-speed",
@@ -5299,7 +5821,11 @@
             "type": "tms",
             "maxzoom": 6,
             "role": "overlay",
-            "description": "Global surface wind speed (not direction), monthly-averaged from NASA's MERRA-2 reanalysis, served as standard WMTS-as-XYZ tiles by NASA GIBS — no API key. The 'default/default' time segment always resolves to GIBS's current default month, so this never goes stale like a fixed-timestamp overlay. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse (max zoom 6, ~a few hundred km/px) since it's a monthly global composite, not a live forecast — no open, no-key GFS-derived live wind-direction raster tile service was found (Windy/OpenWeatherMap's wind layers require a paid key; MapTiler's is a proprietary particle-field renderer, not tiles)."
+            "description": "Global surface wind speed (not direction), monthly-averaged from NASA's MERRA-2 reanalysis, served as standard WMTS-as-XYZ tiles by NASA GIBS — no API key. The 'default/default' time segment always resolves to GIBS's current default month, so this never goes stale like a fixed-timestamp overlay. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse (max zoom 6, ~a few hundred km/px) since it's a monthly global composite, not a live forecast — no open, no-key GFS-derived live wind-direction raster tile service was found (Windy/OpenWeatherMap's wind layers require a paid key; MapTiler's is a proprietary particle-field renderer, not tiles).",
+            "attribution": "NASA GIBS, MERRA-2 (GMAO)",
+            "shortAttribution": "NASA GIBS",
+            "licenseName": "NASA open data (no restrictions)",
+            "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
         },
         {
             "id": "nasa-gibs-merra2-air-temperature",
@@ -5312,7 +5838,11 @@
             "loadWithSamples": false,
             "description": "Air temperature 2 m above the ground. Monthly mean from NASA's MERRA-2 reanalysis (GMAO, 0.5 x 0.625 degree, 1980 onwards), served as WMTS-as-XYZ tiles by NASA GIBS: no key, CORS-open. The 'default' time segment resolves to the month GIBS holds as current, so the overlay does not go stale. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse by nature (GIBS stops at zoom 6), for regional and continental context. Public domain (NASA).",
             "keywords": "temperature climate reanalysis",
-            "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/"
+            "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/",
+            "attribution": "NASA GIBS, MERRA-2 (GMAO)",
+            "shortAttribution": "NASA GIBS",
+            "licenseName": "NASA open data (no restrictions)",
+            "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
         },
         {
             "id": "nasa-gibs-merra2-dust",
@@ -5324,7 +5854,11 @@
             "loadWithSamples": false,
             "description": "Dust mass concentration at the surface: Saharan, Arabian and Asian dust belts and their plumes. Monthly mean from NASA's MERRA-2 reanalysis (GMAO, 0.5 x 0.625 degree, 1980 onwards), served as WMTS-as-XYZ tiles by NASA GIBS: no key, CORS-open. The 'default' time segment resolves to the month GIBS holds as current, so the overlay does not go stale. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse by nature (GIBS stops at zoom 6), for regional and continental context. Public domain (NASA).",
             "keywords": "dust aerosol air quality reanalysis",
-            "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/"
+            "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/",
+            "attribution": "NASA GIBS, MERRA-2 (GMAO)",
+            "shortAttribution": "NASA GIBS",
+            "licenseName": "NASA open data (no restrictions)",
+            "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
         },
         {
             "id": "nasa-gibs-merra2-aerosol-optical-thickness",
@@ -5336,7 +5870,11 @@
             "loadWithSamples": false,
             "description": "Total aerosol optical thickness (extinction) at 550 nm: dust, smoke, sulphate and sea salt together, what hazes satellite imagery. Monthly mean from NASA's MERRA-2 reanalysis (GMAO, 0.5 x 0.625 degree, 1980 onwards), served as WMTS-as-XYZ tiles by NASA GIBS: no key, CORS-open. The 'default' time segment resolves to the month GIBS holds as current, so the overlay does not go stale. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse by nature (GIBS stops at zoom 6), for regional and continental context. Public domain (NASA).",
             "keywords": "aerosol AOD AOT haze smoke air quality reanalysis",
-            "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/"
+            "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/",
+            "attribution": "NASA GIBS, MERRA-2 (GMAO)",
+            "shortAttribution": "NASA GIBS",
+            "licenseName": "NASA open data (no restrictions)",
+            "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
         },
         {
             "id": "nasa-gibs-merra2-ozone-50hpa",
@@ -5348,7 +5886,11 @@
             "loadWithSamples": false,
             "description": "Ozone mixing ratio in the lower stratosphere (50 hPa, about 20 km): the ozone layer, including the austral spring hole. Monthly mean from NASA's MERRA-2 reanalysis (GMAO, 0.5 x 0.625 degree, 1980 onwards), served as WMTS-as-XYZ tiles by NASA GIBS: no key, CORS-open. The 'default' time segment resolves to the month GIBS holds as current, so the overlay does not go stale. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse by nature (GIBS stops at zoom 6), for regional and continental context. Public domain (NASA).",
             "keywords": "ozone stratosphere atmosphere reanalysis",
-            "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/"
+            "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/",
+            "attribution": "NASA GIBS, MERRA-2 (GMAO)",
+            "shortAttribution": "NASA GIBS",
+            "licenseName": "NASA open data (no restrictions)",
+            "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
         },
         {
             "id": "copernicus-marine-sst",
@@ -5357,7 +5899,12 @@
             "type": "tms",
             "maxzoom": 10,
             "role": "overlay",
-            "description": "Analysed sea surface temperature, the Met Office OSTIA gap-free daily analysis of satellite and in-situ measurements at 0.05 degrees, about 5 km. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\"."
+            "description": "Analysed sea surface temperature, the Met Office OSTIA gap-free daily analysis of satellite and in-situ measurements at 0.05 degrees, about 5 km. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\".",
+            "attribution": "Generated using E.U. Copernicus Marine Service Information",
+            "shortAttribution": "Copernicus Marine",
+            "attributionNote": "Add the product's DOI link.",
+            "licenseName": "Copernicus Marine Service licence (free, with attribution)",
+            "licenseUrl": "https://marine.copernicus.eu/user-corner/service-commitments-and-licence"
         },
         {
             "id": "copernicus-marine-chlorophyll",
@@ -5366,7 +5913,12 @@
             "type": "tms",
             "maxzoom": 10,
             "role": "overlay",
-            "description": "Chlorophyll-a concentration on a log scale as measured from space: the monthly mean of the Sentinel-3 OLCI observations at 300 m, for the latest complete month (about five weeks behind). The daily satellite product is not used: it keeps only its last ten days and fails on the latest three, so neither its default day nor a fixed date holds. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\"."
+            "description": "Chlorophyll-a concentration on a log scale as measured from space: the monthly mean of the Sentinel-3 OLCI observations at 300 m, for the latest complete month (about five weeks behind). The daily satellite product is not used: it keeps only its last ten days and fails on the latest three, so neither its default day nor a fixed date holds. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\".",
+            "attribution": "Generated using E.U. Copernicus Marine Service Information",
+            "shortAttribution": "Copernicus Marine",
+            "attributionNote": "Add the product's DOI link.",
+            "licenseName": "Copernicus Marine Service licence (free, with attribution)",
+            "licenseUrl": "https://marine.copernicus.eu/user-corner/service-commitments-and-licence"
         },
         {
             "id": "copernicus-marine-currents",
@@ -5375,7 +5927,12 @@
             "type": "tms",
             "maxzoom": 10,
             "role": "overlay",
-            "description": "Sea water velocity at the surface: speed as colour with direction arrows, from the global physics analysis and forecast at 1/12 degree, about 8 km. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\"."
+            "description": "Sea water velocity at the surface: speed as colour with direction arrows, from the global physics analysis and forecast at 1/12 degree, about 8 km. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\".",
+            "attribution": "Generated using E.U. Copernicus Marine Service Information",
+            "shortAttribution": "Copernicus Marine",
+            "attributionNote": "Add the product's DOI link.",
+            "licenseName": "Copernicus Marine Service licence (free, with attribution)",
+            "licenseUrl": "https://marine.copernicus.eu/user-corner/service-commitments-and-licence"
         },
         {
             "id": "copernicus-marine-sea-ice",
@@ -5384,7 +5941,12 @@
             "type": "tms",
             "maxzoom": 10,
             "role": "overlay",
-            "description": "Sea ice concentration in both polar oceans, from the global physics analysis and forecast at 1/12 degree. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\"."
+            "description": "Sea ice concentration in both polar oceans, from the global physics analysis and forecast at 1/12 degree. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\".",
+            "attribution": "Generated using E.U. Copernicus Marine Service Information",
+            "shortAttribution": "Copernicus Marine",
+            "attributionNote": "Add the product's DOI link.",
+            "licenseName": "Copernicus Marine Service licence (free, with attribution)",
+            "licenseUrl": "https://marine.copernicus.eu/user-corner/service-commitments-and-licence"
         },
         {
             "id": "basemap-esri-clarity",
@@ -5394,6 +5956,9 @@
             "maxzoom": 20,
             "loadWithSamples": false,
             "infoUrl": "https://www.arcgis.com/home/item.html?id=ab399b847323487dba26809bf11ea91a",
+            "attribution": "Source: Esri, Vantor, Earthstar Geographics, IGN, and the GIS User Community",
+            "licenseName": "Esri Master License Agreement and terms of use",
+            "licenseUrl": "https://goto.arcgis.com/termsofuse/viewsummary",
             "description": "Esri World Imagery served from the Clarity endpoint: the same mosaic as World Imagery, often a newer or sharper capture where Esri has refreshed it. Checked 2026-10-05 (CORS open, no key)."
         },
         {
@@ -5404,6 +5969,9 @@
             "maxzoom": 19,
             "loadWithSamples": false,
             "infoUrl": "https://yandex.com/maps/?l=sat",
+            "attribution": "© Yandex",
+            "licenseName": "Yandex Maps terms: personal, non-commercial use; no publication without written permission",
+            "licenseUrl": "https://yandex.com/legal/maps_termsofuse/",
             "description": "Yandex's satellite mosaic, often the sharpest free capture over Russia, Central Asia, the Caucasus and Türkiye. Yandex cuts its tiles in World Mercator (EPSG:3395, the ellipsoid), not Web Mercator: a plain XYZ source would sit up to a dozen kilometres off at mid latitudes, so the epsg3395:// protocol resamples each tile's rows onto Web Mercator in the browser (lib/epsg3395-protocol.ts; the historical-satellite app did the same through titiler and a GDAL_WMS definition). Terms: Yandex Maps API, attribution required. Checked 2026-10-08 (CORS open, no key)."
         },
         {
@@ -5415,6 +5983,9 @@
             "loadWithSamples": false,
             "bounds": [9.5, 46.35, 17.2, 49.05],
             "infoUrl": "https://basemap.at/",
+            "attribution": "Grundkarte: basemap.at",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "description": "basemap.at orthophoto mosaic of Austria at 30 cm (CC BY 4.0, basemap.at). Checked 2026-10-05."
         },
         {
@@ -5426,6 +5997,9 @@
             "loadWithSamples": false,
             "bounds": [12.0, 48.5, 18.9, 51.1],
             "infoUrl": "https://geoportal.cuzk.cz/",
+            "attribution": "© ČÚZK",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "description": "ČÚZK national orthophoto of Czechia, 12.5-25 cm, Web Mercator tile cache. Current only (CENIA's 1950s orthophoto is EPSG:5514 only). Checked 2026-10-05."
         },
         {
@@ -5437,6 +6011,9 @@
             "loadWithSamples": false,
             "bounds": [3.2, 50.7, 7.3, 53.7],
             "infoUrl": "https://www.pdok.nl/introductie/-/article/luchtfoto-pdok",
+            "attribution": "Beeldmateriaal Nederland (PDOK), CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
             "description": "The most recent nationwide orthophoto of the Netherlands at 7.5 to 8 cm (Beeldmateriaal Nederland, open data CC BY 4.0), as PDOK's WMTS in Web Mercator, keyless with open CORS; the layer always points at the latest flown year. Pairs with the NLD AHN terrain sources. The year-by-year Luchtfoto layers (2016 to today) are on the historical timeline's Netherlands catalog. Checked 2026-10-29."
         },
         {
@@ -5448,6 +6025,8 @@
             "loadWithSamples": false,
             "bounds": [14.1, 49.0, 24.2, 54.9],
             "infoUrl": "https://www.geoportal.gov.pl/",
+            "attribution": "© GUGiK (geoportal.gov.pl)",
+            "licenseName": "Free of charge, no restrictions except bulk harvesting (Polish geodetic law; no formal open licence)",
             "description": "GUGiK current orthophoto of Poland, 25 cm and better. The dated series (1995-2025, a WMS TIME dimension) is EPSG:2180/4326 only, so not on the timeline yet. Checked 2026-10-05."
         },
         {
@@ -5459,6 +6038,9 @@
             "loadWithSamples": false,
             "bounds": [118.0, 21.8, 122.1, 26.4],
             "infoUrl": "https://gis.sinica.edu.tw/",
+            "attribution": "中央研究院 (Academia Sinica), Center for GIS; CORONA imagery U.S. Geological Survey",
+            "shortAttribution": "Academia Sinica Center for GIS",
+            "licenseName": "Not stated",
             "description": "Declassified US CORONA reconnaissance satellite photographs of Taiwan, 1966, georeferenced by the Academia Sinica Center for GIS. Also a tick on the historical timeline (Taiwan historical maps). Checked 2026-10-05."
         },
         {
@@ -5470,6 +6052,9 @@
             "loadWithSamples": false,
             "bounds": [118.0, 21.8, 122.1, 26.4],
             "infoUrl": "https://gis.sinica.edu.tw/",
+            "attribution": "中央研究院 (Academia Sinica), Center for GIS; CORONA imagery U.S. Geological Survey",
+            "shortAttribution": "Academia Sinica Center for GIS",
+            "licenseName": "Not stated",
             "description": "Declassified US CORONA reconnaissance satellite photographs of Taiwan, 1969, georeferenced by the Academia Sinica Center for GIS. Checked 2026-10-05."
         },
         {
@@ -5484,7 +6069,10 @@
             "maxzoom": 16,
             "bounds": [-5.5, 41.2, 9.8, 51.2],
             "description": "The printed geological maps of France by BRGM, the national geological survey, as one scale-dependent service: the 1:1 000 000 sheet to zoom 10, the 1:250 000 sheets at zooms 11 to 12, the 1:50 000 sheets from zoom 12 to 16. The server answers an empty tile outside those zooms, hence the range. CORS open, no key. Licence Ouverte / Etalab. (c) BRGM.",
-            "infoUrl": "https://www.brgm.fr/fr/ressource/carte-geologique-france"
+            "infoUrl": "https://www.brgm.fr/fr/ressource/carte-geologique-france",
+            "attribution": "© BRGM",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "custom-basemap-brgm-geol50-harm",
@@ -5498,7 +6086,10 @@
             "maxzoom": 15,
             "bounds": [-5.5, 41.2, 9.8, 51.2],
             "description": "BRGM's harmonised vector geological map of France at 1:50 000, one legend across the former sheet boundaries, drawn from zoom 6 to 15 (empty tiles beyond). CORS open, no key. Licence Ouverte / Etalab. (c) BRGM.",
-            "infoUrl": "https://www.brgm.fr/fr/ressource/carte-geologique-france"
+            "infoUrl": "https://www.brgm.fr/fr/ressource/carte-geologique-france",
+            "attribution": "© BRGM",
+            "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+            "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
         },
         {
             "id": "timeatlas-venice-1729-harvard",
@@ -5709,7 +6300,11 @@
             "bounds": [-180, -60, 180, 60],
             "resolutionM": 2,
             "description": "Polar Geospatial Center's EarthDEM: 2m stereo-photogrammetric surface models from Maxar (Vantor) WorldView pairs, one strip per acquisition, for land between the ArcticDEM and REMA zones. There is no EarthDEM mosaic, so the only way in is a search over the view. Ellipsoidal heights, UTM, routed through titiler. NOT OPENLY LICENSED: PGC restricts EarthDEM to US federal employees, US federal contractors and researchers funded by the US government; check you are eligible first.",
-            "infoUrl": "https://www.pgc.umn.edu/data/earthdem/"
+            "infoUrl": "https://www.pgc.umn.edu/data/earthdem/",
+            "attribution": "DEMs provided by the Polar Geospatial Center",
+            "attributionNote": "Add the NSF and NGA award wording of PGC's acknowledgement policy.",
+            "licenseName": "Restricted: US federal employees, contractors and federally funded researchers only",
+            "licenseUrl": "https://www.pgc.umn.edu/data/earthdem/"
         },
         {
             "id": "custom-browse-pgc-arcticdem-strips",
@@ -5718,7 +6313,11 @@
             "bounds": [-180, 60, 180, 90],
             "resolutionM": 2,
             "description": "The per-acquisition strips behind the ArcticDEM mosaic: each one is a single date, so two strips of one place are a before and after (glaciers, lava flows, landslides). Ellipsoidal heights, polar stereographic, routed through titiler. CC BY 4.0, attribution PGC / NSF / NGA. The mosaic entry has the same Browse.",
-            "infoUrl": "https://www.pgc.umn.edu/data/arcticdem/"
+            "infoUrl": "https://www.pgc.umn.edu/data/arcticdem/",
+            "attribution": "DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685",
+            "shortAttribution": "ArcticDEM, Polar Geospatial Center, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-browse-pgc-rema-strips",
@@ -5727,7 +6326,11 @@
             "bounds": [-180, -90, 180, -60],
             "resolutionM": 2,
             "description": "The per-acquisition strips behind the REMA mosaic of Antarctica, one date each. Ellipsoidal heights, polar stereographic, routed through titiler. CC BY 4.0, attribution PGC / NSF. The mosaic entry has the same Browse.",
-            "infoUrl": "https://www.pgc.umn.edu/data/rema/"
+            "infoUrl": "https://www.pgc.umn.edu/data/rema/",
+            "attribution": "DEMs provided by the Byrd Polar and Climate Research Center and the Polar Geospatial Center under NSF-OPP awards 1043681, 1542736, 1543501, 1559691, 1810976, and 2129685",
+            "shortAttribution": "REMA, Byrd Polar and PGC, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-browse-opentopography-rasters",
@@ -5735,7 +6338,10 @@
             "stac": { "preset": "opentopography" },
             "resolutionM": 1,
             "description": "Every LiDAR and DEM raster OpenTopography hosts as a COG (283 surveys, mostly 0.5 to 1 m, mostly in the United States), keyless. A static catalog: the search walks the surveys whose extent meets the view. Licences vary by survey; see each dataset's page.",
-            "infoUrl": "https://portal.opentopography.org/dataCatalog"
+            "infoUrl": "https://portal.opentopography.org/dataCatalog",
+            "attributionNote": "Set by each survey: credit OpenTopography and the survey's own source, as its page cites it.",
+            "licenseName": "Each survey's own licence (see its OpenTopography page)",
+            "licenseUrl": "https://opentopography.org/usageterms"
         },
         {
             "id": "custom-browse-nz-linz-dsm1",
@@ -5744,7 +6350,11 @@
             "bounds": [166.3, -47.4, 178.6, -34.3],
             "resolutionM": 1,
             "description": "The national 1m LiDAR surface model of New Zealand as COG tiles (buildings and trees included), the DSM twin of the LINZ DEM entry. NZTM2000 (EPSG:2193), routed through titiler. CC BY 4.0 LINZ.",
-            "infoUrl": "https://www.linz.govt.nz/products-services/data/types-linz-data/elevation-data"
+            "infoUrl": "https://www.linz.govt.nz/products-services/data/types-linz-data/elevation-data",
+            "attribution": "Sourced from the LINZ Data Service and licensed for reuse under the CC BY 4.0 licence",
+            "shortAttribution": "LINZ, CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
             "id": "custom-browse-ca-nrcan-hrdem-lidar",
@@ -5753,7 +6363,11 @@
             "bounds": [-141, 41.7, -52.6, 83.1],
             "resolutionM": 1,
             "description": "Natural Resources Canada's High Resolution DEM, one item per LiDAR project (about 950), each with a 1 m DTM and DSM as COGs. CORS-open, Open Government Licence - Canada.",
-            "infoUrl": "https://datacube.services.geo.ca/stac/api/collections/hrdem-lidar"
+            "infoUrl": "https://datacube.services.geo.ca/stac/api/collections/hrdem-lidar",
+            "attribution": "Contains information licensed under the Open Government Licence – Canada. Natural Resources Canada, HRDEM",
+            "shortAttribution": "NRCan HRDEM, OGL Canada",
+            "licenseName": "OGL Canada 2.0",
+            "licenseUrl": "https://open.canada.ca/en/open-government-licence-canada"
         },
         {
             "id": "custom-browse-ca-nrcan-hrdem-mosaic",
@@ -5762,7 +6376,11 @@
             "bounds": [-141, 41.7, -52.6, 83.1],
             "resolutionM": 1,
             "description": "The 1 m HRDEM mosaic of Canada, cut into large tiles (58 items) with a DTM and a DSM each. Finer than the 2 m national HRDEM Mapterhorn ingests. Open Government Licence - Canada.",
-            "infoUrl": "https://datacube.services.geo.ca/stac/api/collections/hrdem-mosaic-1m"
+            "infoUrl": "https://datacube.services.geo.ca/stac/api/collections/hrdem-mosaic-1m",
+            "attribution": "Contains information licensed under the Open Government Licence – Canada. Natural Resources Canada, HRDEM",
+            "shortAttribution": "NRCan HRDEM, OGL Canada",
+            "licenseName": "OGL Canada 2.0",
+            "licenseUrl": "https://open.canada.ca/en/open-government-licence-canada"
         },
         {
             "id": "custom-browse-ca-bc-lidarbc",
@@ -5772,7 +6390,11 @@
             "resolutionM": 1,
             "loadWithSamples": false,
             "description": "British Columbia's open LidarBC DEMs and DSMs, 102,000+ COG tiles, updated monthly. A community catalog by New Graph Environment, not the province's own. CC BY 4.0.",
-            "infoUrl": "https://lidar.gov.bc.ca/"
+            "infoUrl": "https://lidar.gov.bc.ca/",
+            "attribution": "Contains information licensed under the Open Government Licence – British Columbia. GeoBC, LidarBC",
+            "shortAttribution": "GeoBC, OGL British Columbia",
+            "licenseName": "Open Government Licence – British Columbia",
+            "licenseUrl": "https://www2.gov.bc.ca/gov/content?id=A519A56BC2BF44E4A008B33FCF527F61"
         },
         {
             "id": "custom-browse-us-mn-dem05",
@@ -5782,7 +6404,9 @@
             "resolutionM": 0.5,
             "loadWithSamples": false,
             "description": "MnGeo's seamless second-generation LiDAR DEM of Minnesota at 0.5 m, cut into 100 km sections as COGs, CORS-open. The same catalog has 1 m and 2 m versions. Public data; see the metadata for terms.",
-            "infoUrl": "https://gisdata.mn.gov/dataset/elev-lidar-statewide-dem"
+            "infoUrl": "https://gisdata.mn.gov/dataset/elev-lidar-statewide-dem",
+            "attribution": "Minnesota Geospatial Information Office (MnGeo)",
+            "licenseName": "Not stated"
         },
         {
             "id": "custom-browse-ch-swissalti3d",
@@ -5791,7 +6415,10 @@
             "bounds": [5.96, 45.82, 10.49, 47.81],
             "resolutionM": 0.5,
             "description": "swisstopo's bare-earth model at 0.5 m (and 2 m), one COG per square kilometre, from data.geo.admin.ch. LV95 (EPSG:2056), routed through titiler. swisstopo open government data, free use with attribution.",
-            "infoUrl": "https://www.swisstopo.admin.ch/en/height-model-swissalti3d"
+            "infoUrl": "https://www.swisstopo.admin.ch/en/height-model-swissalti3d",
+            "attribution": "© swisstopo",
+            "licenseName": "swisstopo Open Government Data (free use with attribution)",
+            "licenseUrl": "https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices"
         }
     ],
     "SAMPLE_VECTOR_SOURCES": [
