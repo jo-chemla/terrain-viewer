@@ -233,6 +233,12 @@ check(isinstance(_r, _RuleRenderer) and _taken == [["OpenStreetMap"], ["Google"]
       f"its renderer: rule-based, each feature in exactly one rule, an unknown or missing value in \"other\" ({_taken})")
 _sym = _r.rootRule().children()[1].symbol()
 check(_sym.color().name() == "#4285f4" and abs(_sym.color().alphaF() - 0.7) < 0.01, "its symbols: the category's color, filled at 70 %")
+# The renderer is let go while its layer still lives. A QgsRuleBasedRenderer.Rule
+# made in Python has no virtual destructor: when C++ deletes it with its layer,
+# its wrapper is not told, and a renderer kept here keeps that wrapper. Released
+# later (`_r` named again in panel_0128_checks.py), the wrapper wrote 8 bytes into
+# the freed rule: QGIS 3.44 then crashed anywhere, one run in two (2026-12-15).
+del _r, _sym
 _group = _Project.instance().layerTreeRoot().children()[0]
 check(isinstance(_group, _TreeGroup) and _group.name() == "Vector overlays (library)" and _group.findLayer(_lyr.id()) is not None,
       "it goes in \"Vector overlays (library)\", at the top of the layer tree")

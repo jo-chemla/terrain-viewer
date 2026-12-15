@@ -607,7 +607,8 @@ hill.row.set_forms(set())
 from iconem_terrain_viewer import links  # noqa: E402
 check(dock.light_section.button.isChecked(), "the light section is open by default")
 check(dock.rows["contours"].values().get("contourColor") == "#000000", "contours: black by default")
-check(vector_renderer("contours", {}).styles()[0].symbol().color().name() == "#000000", "contours: black vector tiles without a color")
+_contour_styles = vector_renderer("contours", {}).styles()  # kept: a style owns its symbol, .symbol() of a temporary reads freed memory
+check(_contour_styles[0].symbol().color().name() == "#000000", "contours: black vector tiles without a color")
 LINK1 = ("views://app/index.html?zoom=11.32&lat=44.5061&lng=4.0005&showHillshade=false&showTerrainAnalysis=true&slopeOpacity=0.8"
          "&slopeColorRamp=black-and-white&slopeMaxDegrees=45&openSections=download&closeSections=general")
 LINK2 = ("https://terrain-viewer.iconem.com/?showRasterBasemap=true&splitRatio=0.489&illuminationDir=39.68&illuminationAlt=46.05"
