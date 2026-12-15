@@ -9,8 +9,9 @@ Found 2026-12-15, details and numbers in `docs/content/docs/dev/maplibre-terrain
 - The probed maxzoom changes the `<Source id="terrainSource">` key (MapSources.tsx), so the source is removed and
   re-added, and `applyTerrain` (TerrainViewer.tsx) does not re-run. The terrain stays on the removed source's
   detached tile manager: no `data` events, wrong maxzoom. Seen on 6 views of 6; the missed clicks are only the
-  visible part. Fix still to do: call `setTerrain` again when `map.terrain.tileManager.getSource()` is not
-  `map.getSource("terrainSource")`. Then the `resetElevationCache()` idle listener can go.
+  visible part. Fixed the same day: a `sourcedata` listener in onMapReady calls
+  `setTerrain` again when `map.terrain.tileManager.getSource()` is not `map.getSource("terrainSource")` (checked in
+  Chrome on six maps: right source, 0 m off). The `resetElevationCache()` idle listener is gone.
 - MapLibre 6.22 fixes the clicks (PR 9220) but not the wrong source, and its map can stay flat.
 - Never call `setSourceTileLodParams` on the terrain's DEM source: the terrain tiles ignore it, miss their DEM tile
   and fall back to a z5 parent (the Matterhorn at 2,758 m).

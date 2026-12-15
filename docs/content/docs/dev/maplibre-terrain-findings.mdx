@@ -38,7 +38,7 @@ The order of events on the failing view: terrain set, index built with no DEM, s
 
 [PR 9220](https://github.com/maplibre/maplibre-gl-js/pull/9220) (6.22) makes the terrain listen to its tile manager directly, so the index is reset and clicks are right. The terrain still uses the removed source, and the map does not repaint when its tiles arrive: it can stay flat until the next frame.
 
-**What to do in the app** (not done here). Call `setTerrain` again when the source bound to the terrain is no longer the one in the style. `applyTerrain` already makes that comparison, it only has to run after a remount. This was tested from outside on the six views above, with the `resetElevationCache()` workaround disabled: all six came back to 0 m. After that the workaround can go, on 6.13 already. An upgrade to 6.22 alone also makes it unnecessary for clicks, but leaves the terrain on the wrong source, so the app fix is needed either way.
+**What the app does now.** It calls `setTerrain` again when the source bound to the terrain is no longer the one in the style (a `sourcedata` listener in `TerrainViewer.tsx`). Tested from outside on the six views above, all came back to 0 m; with the fix in the app, four of those places and a two-view split are on the right source and 0 m off, without the earlier `resetElevationCache()` workaround. An upgrade to 6.22 alone would fix the clicks and leave the terrain on the wrong source, so the app needs this either way.
 
 ## Narrow lens on 3D terrain [#narrow-lens]
 

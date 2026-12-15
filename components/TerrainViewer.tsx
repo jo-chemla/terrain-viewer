@@ -4281,13 +4281,20 @@ export function TerrainViewer() {
           mapInstance.on('dataloading', () => { busyMaps.add(mapInstance) })
           mapInstance.on('idle', () => { busyMaps.delete(mapInstance); window.__tvIdleSeen = true })
           mapInstance.on('remove', () => { busyMaps.delete(mapInstance) })
-          // MapLibre casts a click's ray against a cached index of the drawn
-          // tiles' heights (Terrain#getCoverageIndex). On a page just opened
-          // the one built before the DEM tiles arrived can stay once they are
-          // in, every height 0: a click then lands where its ray meets sea
-          // level, kilometres behind the ground under the cursor (2.6 km over
-          // Zermatt, 6.13). Dropped at idle, it is rebuilt on the next use.
-          mapInstance.on('idle', () => { mapInstance.terrain?.resetElevationCache?.() })
+          // terrainSource is removed and added again under the same id when its
+          // probed max zoom lands (its key in MapSources.tsx), and nothing the
+          // applyTerrain effect depends on changes then. MapLibre lets the
+          // terrain keep the removed source: wrong max zoom, and no event from
+          // its tiles, so the height index clicks are cast against stayed at
+          // sea level (2.6 km off over Zermatt). Bound again here, once per
+          // replaced source. docs/dev/maplibre-terrain-findings.
+          mapInstance.on('sourcedata', (e) => {
+            if (e.sourceId !== 'terrainSource') return
+            const terrain = mapInstance.getTerrain()
+            const source = mapInstance.getSource('terrainSource')
+            if (!terrain || !source || mapInstance.terrain?.tileManager?.getSource() === source) return
+            mapInstance.setTerrain({ source: 'terrainSource', exaggeration: terrain.exaggeration })
+          })
           mapInstance.on('idle', () => {
             // No terrain (2D historical mode): nothing to re-resolve, but the
             // views still have to be pulled back together. Returning early

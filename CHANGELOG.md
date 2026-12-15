@@ -1,3 +1,30 @@
+# Changelog — Shipwrecks, Attribution and True Outlines
+
+<!-- released: 2026-12-15T23:30 -->
+
+#### TL;DR
+
+- **[Shipwrecks gallery](/docs/features/shipwrecks)**: twelve wrecks on open bathymetry, as confirmed, already known and proposed.
+- **[Attribution page](/docs/resources/attribution)**: the credit line and licence of all 517 sources, to copy.
+- **[True outlines for dated imagery](/docs/features/historical-sources)**: catalog items are drawn, hovered and clicked by their real footprint.
+- **[Elevation beside the pin](/docs/features/elevation-picker)**: picked points show their elevation on the map.
+
+#### Details
+
+##### App
+
+- Sources added from coverage, the timeline, the Library or a link keep their capture date and get one tick on the timeline.
+- Large static STAC catalogs (145,000 items for the UNESCO baseline) are searched by place, items showing as they are found.
+- Add a STAC catalog: opens on the custom address.
+- 3D terrain follows its source when its detail level is found, so the map uses the right tiles and clicks land on the ground.
+- Ctrl + right-drag no longer rolls the map.
+- Built-in terrains and DEM differences are credited on the map; licences corrected for the Queensland DEM, Geopera Bhotekoshi and Eaton.
+
+##### Docs
+
+- [MapLibre terrain findings](/docs/dev/maplibre-terrain-findings): terrain on a replaced source, tile detail with narrow lenses.
+- Analemma and Noon Sun moved to Apps and Integrations.
+
 # Changelog — Imagery Records on the Timeline, the Earth and the Noon Sun
 
 <!-- released: 2026-12-15T22:00 -->
