@@ -4276,6 +4276,13 @@ export function TerrainViewer() {
           mapInstance.on('dataloading', () => { busyMaps.add(mapInstance) })
           mapInstance.on('idle', () => { busyMaps.delete(mapInstance); window.__tvIdleSeen = true })
           mapInstance.on('remove', () => { busyMaps.delete(mapInstance) })
+          // MapLibre casts a click's ray against a cached index of the drawn
+          // tiles' heights (Terrain#getCoverageIndex). On a page just opened
+          // the one built before the DEM tiles arrived can stay once they are
+          // in, every height 0: a click then lands where its ray meets sea
+          // level, kilometres behind the ground under the cursor (2.6 km over
+          // Zermatt, 6.13). Dropped at idle, it is rebuilt on the next use.
+          mapInstance.on('idle', () => { mapInstance.terrain?.resetElevationCache?.() })
           mapInstance.on('idle', () => {
             // No terrain (2D historical mode): nothing to re-resolve, but the
             // views still have to be pulled back together. Returning early

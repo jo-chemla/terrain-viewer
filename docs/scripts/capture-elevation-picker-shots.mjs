@@ -17,7 +17,8 @@
 // before the DEM tiles arrived (-10 to 10 m) can stay until the camera moves
 // to other tiles: until then a click lands where its ray meets sea level,
 // kilometres behind the ground under the cursor. settle() drops that index
-// (Terrain.resetElevationCache) and checks that the centre comes back as itself.
+// (Terrain.resetElevationCache; the app does too, at idle, since 2026-12-15)
+// and checks that the centre comes back as itself.
 //
 //   PW="$(pwd -W)/slides/node_modules/playwright-core" CHANNEL=chrome \
 //     node docs/scripts/capture-elevation-picker-shots.mjs --base http://localhost:<app port>

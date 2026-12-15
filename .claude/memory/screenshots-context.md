@@ -456,5 +456,7 @@ degrees). A 3 px drag leaves it, a pan to other tiles rebuilds it.
 `map.project()` and `queryTerrainElevation()` are right all along, so waiting
 for idle proves nothing. `capture-elevation-picker-shots.mjs` drops the index
 (`map.terrain.resetElevationCache()`) and checks every pick against the
-coordinates the panel shows. The app itself still has the problem: a visitor's
-first click on such a page is off too.
+coordinates the panel shows. The app drops it at every map 'idle' since
+2026-12-15 (TerrainViewer.tsx, onMapReady): the same views went from 2,632 m
+off to 0. MapLibre reworked how terrain follows its DEM events after 6.13
+(PR 9220): on an upgrade, remove the listener and check again.
