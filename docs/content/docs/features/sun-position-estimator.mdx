@@ -1,0 +1,48 @@
+---
+title: "Analemma Calculator: Noon Sun Elevation and Sun Path by Latitude"
+sidebarTitle: Analemma and Noon Sun
+icon: SunMedium
+description: "An interactive analemma calculator in the page: compare the sun's path over several cities, see why the noon sun is higher or lower by latitude on a side view of the Earth, and learn to read each chart."
+---
+
+The charts on this page show where the sun stands in the sky through the whole year, for the places you choose. Add a place by its latitude and longitude, tick the ones to compare, and each keeps its color on every chart.
+
+The calculator also has [a page of its own](/sun-position-estimator.html), the address to share. For the sun over real terrain, cast shadows and the shadow calculator on the map, see [Sun Position](/features/sun-position).
+
+## How to read the charts
+
+### The analemma
+
+Look at the sun at the same clock time every day for a year and it does not come back to the same spot: it draws a thin figure eight, the **analemma**. Two effects draw it:
+
+- **Its height** comes from the Earth's tilt. The sun climbs until the June solstice and sinks until the December one in the northern hemisphere, the other way round in the southern.
+- **Its width** comes from the clock. The Earth's orbit is an ellipse and its axis is tilted, so the sun runs up to about 16 minutes ahead of or behind a steady clock. That difference is the equation of time.
+
+The analemma chart has the azimuth across and the elevation up. The sun-path diagram beside it has the same curve on a compass: north at the top, the horizon as the outer ring, the point straight overhead at the center.
+
+### The isoline time
+
+Each analemma belongs to one hour, an **isoline** of time: the slider sets that hour. The switch beside it says whose hour it is:
+
+- **UTC** is one instant for the whole world. At 12:00 UTC it is about noon in Paris, early morning in Bogotá and night in Sydney, so the three curves are far apart. A curve under the horizon line is a sun that is down.
+- **Local** gives each place that hour of its own solar time, so at 12:00 every sun is near its highest and only latitude separates the curves.
+
+### The Earth from the side
+
+This diagram explains those heights. Sunlight arrives from the right in parallel rays, and every place is drawn on the meridian that faces the sun, as if they all shared one longitude. At each one the long tick is the horizon and the short tick points straight up. The angle between the horizon and the ray is the sun's elevation at solar noon:
+
+$$
+\text{El}_\text{noon} = 90° - |\varphi - \delta|
+$$
+
+where $\varphi$ is the latitude and $\delta$, the **declination**, is the latitude that has the sun straight overhead that day. It is also the angle between the sun's direction and the equator on the diagram. The axis always leans by 23.4°, but from the side only the part of the lean that faces the sun shows. Move the day to see it turn:
+
+| Day | Declination | What to look for |
+|---|---|---|
+| Equinox | 0° | The axis looks upright. The sun is overhead on the equator (90°), and every place has 90° minus its latitude. |
+| June solstice | +23.4° | The North Pole leans toward the sun, which is overhead on the Tropic of Cancer. |
+| December solstice | −23.4° | The North Pole leans away. Beyond the Arctic Circle a place stays on the night side even at noon: its elevation is negative, polar night. |
+
+## The calculator
+
+<SunEstimatorEmbed />

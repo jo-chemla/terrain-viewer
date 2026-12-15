@@ -19,9 +19,46 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"Sun Position Calculator","url":"https://terrain-viewer.iconem.com/sun-position-estimator.html","applicationCategory":"UtilitiesApplication","operatingSystem":"Any (web browser)","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Solar azimuth and altitude angle for any place, date and time, sunrise and sunset, the analemma, sun-path charts, and a shadow-length solver.","featureList":["Solar azimuth and altitude","Sunrise and sunset","Analemma","Sun-path chart","Shadow length from object height","Date and time from a measured shadow"],"isPartOf":{"@type":"WebSite","name":"Terrain Viewer","url":"https://terrain-viewer.iconem.com/"},"publisher":{"@type":"Organization","name":"Iconem","url":"https://iconem.com"}}
 </script>
+<script>
+// ?embed=1: the tool alone, for an iframe (docs/src/components/sun-estimator-embed.tsx):
+// no header nor introduction, a transparent page, light or dark after the
+// host page. The page says "ready", the host answers with its theme, and the
+// page posts its height whenever it changes (at the end of the main script).
+// ?theme=light|dark sets the theme by hand; the page itself is dark.
+(() => {
+  const q = new URLSearchParams(location.search), root = document.documentElement;
+  const setTheme = t => { if (t === "light" || t === "dark") root.dataset.theme = t; };
+  const embed = q.get("embed") === "1";
+  setTheme("dark");
+  if (embed) {
+    root.dataset.embed = "";
+    if (matchMedia("(prefers-color-scheme: light)").matches) setTheme("light");
+  }
+  setTheme(q.get("theme"));
+  if (!embed || parent === window) return;
+  addEventListener("message", e => {
+    if (e.source !== parent || !e.data || e.data.type !== "sun-estimator:theme") return;
+    setTheme(e.data.theme);
+    if (window.postEmbedHeight) window.postEmbedHeight();
+  });
+  parent.postMessage({ type: "sun-estimator:ready" }, "*");
+})();
+</script>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #0a0e1a;
+    --bg-glow: #121b32;
+    --field: #0a0e1a;
+    --on-accent: #0a0e1a;
+    --tint: rgba(140,160,210,0.08);
+    --accent-tint: rgba(70,224,183,0.10);
+    --subhead: #c8d0e0;
+    --warn: #ffa94d;
+    --sunlight: #ffd166;
+    --earth-day: #1d3560;
+    --earth-night: #0a1122;
+    --loc-1: #6fa8ff; --loc-2: #ffc24b; --loc-3: #46e0b7; --loc-4: #b48eff; --loc-5: #ff8fa3; --loc-6: #ffa94d;
     --panel: #0f1626;
     --border: rgba(140,160,210,0.14);
     --border-strong: rgba(140,160,210,0.25);
@@ -32,11 +69,27 @@
     --horizon: rgba(200,210,230,0.45);
     --destructive: #ff6b6b;
   }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f5f5f5; --bg-glow: #ffffff; --panel: #ffffff; --field: #ffffff;
+    --border: rgba(30,40,70,0.14); --border-strong: rgba(30,40,70,0.28);
+    --text: #14181f; --muted: #5b6475; --subhead: #2b3342;
+    --accent: #0a7a5d; --on-accent: #ffffff; --accent-tint: rgba(10,122,93,0.10);
+    --grid: rgba(30,40,70,0.13); --horizon: rgba(30,40,70,0.5); --tint: rgba(30,40,70,0.05);
+    --warn: #9a5200; --sunlight: #c98a00; --earth-day: #d5e5fa; --earth-night: #aab7cd;
+    --loc-1: #2563d9; --loc-2: #a87400; --loc-3: #0b8f6c; --loc-4: #7a4fd6; --loc-5: #d13a5c; --loc-6: #d04a0c;
+  }
+  /* In the docs: their neutral greys instead of the page's own night blue. */
+  :root[data-embed][data-theme="dark"] {
+    --panel: #191919; --field: #121212; --bg: #121212; --tint: rgba(255,255,255,0.05);
+    --border: rgba(255,255,255,0.10); --border-strong: rgba(255,255,255,0.22);
+    --text: #ebebeb; --muted: #a3a3a3; --subhead: #d4d4d4;
+  }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     min-height: 100vh;
-    background: radial-gradient(ellipse 120% 80% at 50% -10%, #121b32 0%, var(--bg) 55%);
+    background: radial-gradient(ellipse 120% 80% at 50% -10%, var(--bg-glow) 0%, var(--bg) 55%);
     color: var(--text);
     font-family: 'Segoe UI', -apple-system, sans-serif;
     padding: 36px 24px 60px;
@@ -58,14 +111,14 @@
   .card p.desc { color: var(--muted); font-size: 13px; margin: 0 0 14px; line-height: 1.55; }
   .tb-toggle { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; flex: none; }
   .tb-toggle button { border: none; border-radius: 0; padding: 5px 10px; font-weight: 400; color: var(--muted); background: transparent; }
-  .tb-toggle button[aria-pressed="true"] { color: var(--bg); background: var(--accent); font-weight: 600; }
+  .tb-toggle button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); font-weight: 600; }
   label.row, div.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
   input[type="text"], input[type="number"] {
-    background: #0a0e1a; border: 1px solid var(--border-strong); border-radius: 6px;
+    background: var(--field); border: 1px solid var(--border-strong); border-radius: 6px;
     padding: 6px 10px; color: var(--text); font-size: 13px; font-family: monospace;
   }
   button {
-    font-size: 12.5px; color: var(--bg); background: var(--accent); font-weight: 600;
+    font-size: 12.5px; color: var(--on-accent); background: var(--accent); font-weight: 600;
     border: none; border-radius: 6px; padding: 7px 16px; cursor: pointer;
   }
   button.ghost {
@@ -82,32 +135,32 @@
   .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
   .readout {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 6px 10px; border-radius: 6px; background: rgba(140,160,210,0.08);
+    padding: 6px 10px; border-radius: 6px; background: var(--tint);
     font-size: 13px; margin-bottom: 6px;
   }
   .readout .val { font-family: monospace; color: var(--muted); }
-  .readout.result { background: rgba(70,224,183,0.10); font-weight: 600; }
+  .readout.result { background: var(--accent-tint); font-weight: 600; }
   .readout.result .val { color: var(--accent); }
-  .warn { color: #ffa94d; font-size: 11.5px; line-height: 1.5; }
+  .warn { color: var(--warn); font-size: 11.5px; line-height: 1.5; }
   pre.formula {
-    background: rgba(140,160,210,0.08); border: 1px solid var(--border);
+    background: var(--tint); border: 1px solid var(--border);
     border-radius: 8px; padding: 12px 14px; font-size: 12.5px; line-height: 1.6;
     overflow-x: auto; margin: 8px 0 16px;
   }
   code { font-family: monospace; }
-  .formula-section h3 { font-size: 13px; margin: 18px 0 6px; color: #c8d0e0; }
+  .formula-section h3 { font-size: 13px; margin: 18px 0 6px; color: var(--subhead); }
   .formula-section p { color: var(--muted); font-size: 13px; line-height: 1.6; }
   .intro { margin-top: 20px; }
   .intro h2 { font-size: 15px; margin: 0 0 8px; }
   .intro .who { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 0 0 18px; padding: 0; list-style: none; }
-  .intro .who li { font-size: 13px; line-height: 1.5; color: var(--muted); background: rgba(140,160,210,0.06); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .intro .who li { font-size: 13px; line-height: 1.5; color: var(--muted); background: var(--tint); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
   .intro .who b { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
   .intro ol.steps { margin: 0 0 16px; padding-left: 22px; font-size: 13.5px; line-height: 1.6; color: var(--muted); }
   .intro ol.steps li { margin-bottom: 4px; }
   .intro ol.steps b { color: var(--text); font-weight: 600; }
   .intro a { color: var(--accent); }
   a.cta {
-    display: inline-block; font-size: 13px; color: var(--bg); background: var(--accent); font-weight: 600;
+    display: inline-block; font-size: 13px; color: var(--on-accent); background: var(--accent); font-weight: 600;
     border-radius: 6px; padding: 8px 16px; text-decoration: none; margin-right: 10px;
   }
   a.cta.ghost { color: var(--text); background: transparent; border: 1px solid var(--border-strong); font-weight: 400; }
@@ -115,10 +168,31 @@
     font-family: monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
     color: var(--accent); margin: 34px 0 0;
   }
+  .docs-links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 22px; font-size: 13px; color: var(--muted); }
+  .docs-links a { color: var(--accent); }
+  #earth-diagram { display: block; width: 100%; max-width: 640px; margin: 0 auto; }
+  .earth-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; font-size: 13px; }
+  .earth-controls input { flex: 1 1 160px; min-width: 0; }
+  .chart-pair { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; }
+  .chart-pair .card { flex: 1 1 420px; min-width: min(320px, 100%); margin-top: 0; }
+  :root[data-embed] .standalone-only { display: none; }
+  :root[data-embed] body { min-height: 0; padding: 0; background: transparent; }
+  :root[data-embed] .wrap { max-width: none; }
+  :root[data-embed] #locations-card { margin-top: 0; }
+  @media (max-width: 480px) {
+    body { padding: 24px 12px 40px; }
+    .card { padding: 16px 14px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <header class="standalone-only">
+  <nav class="docs-links" aria-label="Documentation">
+    <span>Documentation:</span>
+    <a href="/docs/features/sun-position-estimator/">How to read these charts</a>
+    <a href="/docs/features/sun-position/">Sun position and shadows in Terrain Viewer</a>
+  </nav>
   <p class="kicker">Solar geometry · closed-form</p>
   <h1>Sun position calculator: solar azimuth, altitude and the analemma</h1>
   <p class="lede">
@@ -126,8 +200,9 @@
     charts for a whole year at once, and works backwards too: from a shadow's length and direction, it finds
     the day and hour the shadow was cast.
   </p>
+  </header>
 
-  <div class="card intro" id="intro">
+  <div class="card intro standalone-only" id="intro">
     <h2>Who it is for</h2>
     <ul class="who">
       <li><b>Dating a photo</b>Measure a shadow in an old photograph or a satellite image, and get the date and time it was taken.</li>
@@ -150,8 +225,8 @@
     <a class="cta ghost" href="/docs/features/sun-position/">How it works</a>
   </div>
 
-  <p class="section-title">The calculator</p>
-  <p class="lede" style="margin-top:8px">
+  <p class="section-title standalone-only">The calculator</p>
+  <p class="lede standalone-only" style="margin-top:8px">
     The charts give the sun's <b>azimuth</b> (compass bearing, from north, clockwise) and <b>altitude</b>, also called
     elevation or sun height (the solar zenith angle is 90° minus it), at a chosen clock time on every day of
     the year as an analemma and a sun-path diagram, sunrise and sunset through the year, and every sun position
@@ -193,21 +268,48 @@
     </div>
   </div>
 
-  <div style="display:flex; gap:20px; flex-wrap:wrap; margin-top:20px">
+  <div class="chart-pair">
     <!-- Chart 2: analemma cartesian -->
-    <div class="card" style="flex:1 1 420px; min-width:320px; margin-top:0">
+    <div class="card">
       <h2>Analemma — azimuth vs. elevation</h2>
       <p class="desc">Same clock time every day of the year, traced across the year.</p>
       <svg id="chart-analemma" viewBox="0 0 460 420" style="width:100%; height:auto; display:block"></svg>
     </div>
 
     <!-- Chart 3: sun-path polar -->
-    <div class="card" style="flex:1 1 420px; min-width:320px; margin-top:0">
+    <div class="card">
       <h2>Sun-path diagram — compass projection</h2>
       <p class="desc">Azimuth = angle (N = top, clockwise), elevation = radius (center = zenith, ring = horizon).</p>
       <svg id="chart-polar" viewBox="0 0 440 440" style="width:100%; max-width:440px; height:auto; display:block; margin:0 auto"></svg>
       <div class="legend" id="legend-polar"></div>
     </div>
+  </div>
+
+  <!-- Earth from the side: noon sun elevation by latitude -->
+  <div class="card" id="earth-card">
+    <h2>The Earth from the side: how high the noon sun stands</h2>
+    <p class="desc">
+      Sunlight arrives from the right in parallel rays. At solar noon the sun's elevation is
+      <code>90° − |latitude − δ|</code>, where δ, the declination, is the latitude that has the sun straight overhead that day.
+      At each place the long tick is the horizon and the short one points straight up; the elevation is the angle between
+      the horizon and the ray.
+    </p>
+    <svg id="earth-diagram" role="img" aria-label="The Earth seen from the side"></svg>
+    <div class="legend" id="legend-earth"></div>
+    <div class="earth-controls">
+      <strong id="earth-date" style="font-family:monospace; color:var(--accent); min-width:110px"></strong>
+      <input type="range" id="earth-day" aria-label="Day of the year on the Earth diagram" min="1" max="365" step="1" value="172">
+      <span class="tb-toggle" role="group" aria-label="Day shown on the Earth diagram">
+        <button type="button" data-earth-day="172" title="21 June: the North Pole leans toward the sun">June solstice</button>
+        <button type="button" data-earth-day="81" title="δ = 0: neither pole leans toward the sun">Equinox</button>
+        <button type="button" data-earth-day="355" title="21 December: the North Pole leans away from the sun">Dec. solstice</button>
+      </span>
+    </div>
+    <p class="desc" style="margin:12px 0 0">
+      Every place is drawn on the meridian facing the sun, as if they all shared one longitude, so latitude is the only thing
+      that differs. The axis always leans by 23.4°; seen from the side, only the part of that lean that faces the sun shows,
+      and that part is δ.
+    </p>
   </div>
 
   <!-- Chart 4: yearly envelope -->
@@ -234,7 +336,7 @@
     </p>
     <div class="row-gap" style="margin-bottom:14px">
       <label class="row" style="gap:6px"><span style="color:var(--muted)">Location</span>
-        <select id="shadow-loc-select" style="background:#0a0e1a;color:var(--text);border:1px solid var(--border-strong);border-radius:6px;padding:6px 10px;font-family:monospace;font-size:13px"></select>
+        <select id="shadow-loc-select" style="background:var(--field);color:var(--text);border:1px solid var(--border-strong);border-radius:6px;padding:6px 10px;font-family:monospace;font-size:13px"></select>
       </label>
     </div>
     <div style="display:flex; gap:20px; flex-wrap:wrap">
@@ -280,6 +382,10 @@ H = 15° · (t_solar − 12)                  (H&lt;0 morning, H&gt;0 afternoon)
     <pre class="formula">El = arcsin( sinφ·sinδ + cosφ·cosδ·cosH )
 Az = atan2( sinH, cosH·sinφ − tanδ·cosφ ) + 180°   (normalize to 0–360°)</pre>
     <p>This atan2 form is numerically clean (no quadrant if/else needed) and gives exactly one (El, Az) per (lat, lon, DOY, UTC). Forward is always unique.</p>
+
+    <p>At solar noon H = 0 and the elevation reduces to the one on the Earth diagram (negative: the sun stays below the horizon all day, polar night):</p>
+    <pre class="formula">El_noon = 90° − |φ − δ|</pre>
+    <p>Cooper's δ crosses zero on 22 March and about 20 September, two days from the real equinoxes; the diagram's Equinox button uses that day, so the equator reads exactly 90°.</p>
 
     <h3>Inverse problem (azimuth/elevation → DOY/UTC)</h3>
     <p>The horizontal→equatorial step <em>is</em> closed-form and unique:</p>
@@ -342,6 +448,8 @@ function sunPosition(lat, lon, N, utcHours) {
   az = ((az % 360) + 360) % 360;
   return { el, az };
 }
+// Elevation at solar noon (hour angle 0). Below 0 the sun does not rise that day.
+function noonElevation(lat, N) { return 90 - Math.abs(lat - declination(N)); }
 function riseSetUTC(lat, lon, N, el0 = -0.833) {
   const delta = declination(N);
   const E = eot(N);
@@ -414,7 +522,8 @@ function yearlyEnvelope(lat, azSteps = 72, elSteps = 90) {
 // ============================================================
 // State
 // ============================================================
-const COLORS = ["#6fa8ff", "#ffc24b", "#46e0b7", "#b48eff", "#ff8fa3", "#ffa94d"];
+// CSS variables, so the curves follow the light and dark themes.
+const COLORS = [1, 2, 3, 4, 5, 6].map(i => `var(--loc-${i})`);
 let locations = [
   { key: "paris", name: "Paris", lat: 48.8566, lon: 2.3522, color: COLORS[0], visible: true },
   { key: "bogota", name: "Bogotá", lat: 4.7110, lon: -74.0721, color: COLORS[1], visible: true },
@@ -442,7 +551,7 @@ function nextColor() {
 // ============================================================
 const svgNS = "http://www.w3.org/2000/svg";
 function setSvg(el, html) { el.innerHTML = html; }
-function esc(s) { return String(s); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
 
 // ---- Chart 1: sunrise/sunset vs DOY ----
 function renderDaylengthChart() {
@@ -585,6 +694,125 @@ function renderPolarChart() {
     `<span><span class="dot" style="background:${l.color}"></span> ${esc(l.name)}</span>`).join("");
 }
 
+// ---- The Earth from the side, at solar noon ----
+// Angles are measured at the Earth's centre from the direction of the sun
+// (right), counter-clockwise, north up. The equator's sunlit end is at −δ, the
+// North Pole at 90° − δ, and a place at latitude φ on the meridian facing the
+// sun at φ − δ: its noon elevation is 90° minus that angle. Drawn at the
+// width it is given, one unit a pixel, so the labels stay readable on a phone.
+let earthDay = 172;
+const signed = (v, d = 1) => { const s = Math.abs(v).toFixed(d); return (v < 0 && Number(s) !== 0 ? "−" : "") + s + "°"; };
+const earthDate = N => new Date(Date.UTC(2026, 0, N)).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+function renderEarth() {
+  const svg = document.getElementById("earth-diagram");
+  const W = Math.max(240, Math.round(svg.getBoundingClientRect().width));
+  const R = Math.round(Math.max(62, Math.min(130, W * 0.24)));
+  const GAP = 15, EDGE = 65; // label line height; beyond this angle a label goes outside the disc
+  const visible = locations.filter(l => l.visible);
+  // Room for the labels outside, above and below: for the whole year, so the height does not change with the day.
+  const margin = side => Math.max(42, 14 + GAP * visible.filter(l => l.lat * side + MAX_DECLINATION > EDGE).length);
+  const cy = margin(1) + R, H = cy + R + margin(-1), cx = R + Math.round(Math.max(74, (W - 2 * R) * 0.4));
+  const delta = declination(earthDay);
+  const at = (deg, r) => [cx + r * Math.cos(deg2rad(deg)), cy - r * Math.sin(deg2rad(deg))];
+  const line = (a, b, attrs) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" ${attrs}/>`;
+  const text = (x, y, str, attrs) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${attrs}>${esc(str)}</text>`;
+  let s = "";
+  const places = visible.map(loc => {
+    const a = loc.lat - delta, [x, y] = at(a, R);
+    return { loc, a, x, y, el: noonElevation(loc.lat, earthDay) };
+  }).sort((p, q) => p.y - q.y);
+
+  // sunlight, less the rays that would run along a place's own
+  for (let i = -3; i <= 3; i++) {
+    const y = cy + (i / 3) * R * 0.9, xEnd = cx + Math.sqrt(R * R - (y - cy) ** 2) + 3;
+    if (places.some(p => p.x > cx && Math.abs(p.y - y) < 9)) continue;
+    s += line([W, y], [xEnd, y], `stroke="var(--sunlight)" stroke-opacity="0.45"`);
+    s += `<path d="M ${xEnd + 7} ${y - 3.5} L ${xEnd} ${y} L ${xEnd + 7} ${y + 3.5}" fill="none" stroke="var(--sunlight)" stroke-opacity="0.7"/>`;
+  }
+  s += text(W - 2, cy + R * 0.9 + 18, "sunlight", `text-anchor="end" font-size="11" fill="var(--sunlight)"`);
+
+  // the Earth: day half, night half
+  s += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="var(--earth-day)"/>`;
+  s += `<path d="M ${cx} ${cy - R} A ${R} ${R} 0 0 0 ${cx} ${cy + R} Z" fill="var(--earth-night)"/>`;
+  s += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--horizon)"/>`;
+
+  // direction of the sun, equator, axis, and δ between the first two
+  s += line([cx - R - 20, cy], [cx + R, cy], `stroke="var(--muted)" stroke-opacity="0.7" stroke-dasharray="2 4"`);
+  s += line(at(180 - delta, R + 20), at(-delta, R), `stroke="var(--text)" stroke-opacity="0.75" stroke-width="1.5"`);
+  s += line(at(90 - delta, R + 20), at(270 - delta, R + 20), `stroke="var(--text)" stroke-opacity="0.75" stroke-dasharray="7 4"`);
+  ["N", "S"].forEach((p, i) => { const [x, y] = at(90 - delta + 180 * i, R + 30); s += text(x, y + 4, p, `text-anchor="middle" font-size="12" fill="var(--text)"`); });
+  if (R >= 90) {
+    const [x, y] = at(180 - delta, R * 0.62);
+    s += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${delta.toFixed(2)})">${text(0, -5, "equator", `text-anchor="middle" font-size="10.5" fill="var(--muted)"`)}</g>`;
+  }
+  if (Math.abs(delta) > 1) {
+    const r = R + 12, a = at(180, r), b = at(180 - delta, r);
+    s += `<path d="M ${a[0]} ${a[1]} A ${r} ${r} 0 0 ${delta > 0 ? 1 : 0} ${b[0]} ${b[1]}" fill="none" stroke="var(--accent)" stroke-width="1.5"/>`;
+  }
+  const dl = at(180 - delta / 2, R + 24);
+  s += text(dl[0], dl[1] + 4, `δ ${signed(delta)}`, `text-anchor="end" font-size="11" fill="var(--accent)"`);
+
+  // the places: ray, horizon, vertical, point
+  places.forEach(p => {
+    if (p.x > cx) s += line([W, p.y], [p.x, p.y], `stroke="${p.loc.color}" stroke-width="1.5"`);
+    // Ticks of places a few pixels apart would cross: the points alone stay.
+    if (places.some(q => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 14)) return;
+    const t = deg2rad(p.a), dx = 15 * Math.sin(t), dy = 15 * Math.cos(t);
+    s += line([p.x - dx, p.y - dy], [p.x + dx, p.y + dy], `stroke="${p.loc.color}" stroke-width="1.5"`);
+    s += line([p.x, p.y], at(p.a, R + 9), `stroke="${p.loc.color}" stroke-width="1.5"`);
+  });
+  places.forEach(p => { s += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${p.loc.color}" stroke="var(--panel)"/>`; });
+
+  // Labels: on the disc, left of the point; near the edge of the night (the
+  // disc is too narrow there, and the pole is close) outside, right of it.
+  // Each group is spread so no two lines overlap, with a leader to the point.
+  const inside = places.filter(p => Math.abs(p.a) <= EDGE).map(p => ({ p, y: p.y }));
+  for (let k = 0; k < 200; k++) for (let i = 1; i < inside.length; i++) {
+    const o = GAP - (inside[i].y - inside[i - 1].y);
+    if (o > 0) { inside[i - 1].y -= o / 2; inside[i].y += o / 2; }
+  }
+  const outside = [];
+  for (const side of [1, -1]) { // top going up, bottom going down
+    let last = null;
+    places.filter(p => p.a * side > EDGE).sort((p, q) => (p.a - q.a) * side).forEach(p => {
+      let y = p.y - side * 11;
+      if (last !== null && (last - y) * side < GAP) y = last - side * GAP;
+      last = y;
+      outside.push({ p, y, right: true });
+    });
+  }
+  [...inside, ...outside].forEach(({ p, y, right }) => {
+    const limb = cx + Math.sqrt(Math.max(0, R * R - (y - cy) ** 2));
+    const x = right ? p.x + 14 : Math.min(p.x, limb) - 16;
+    const value = signed(p.el), room = Math.floor((right ? W - x : x) / 6.7) - value.length - 1;
+    const name = p.loc.name.length > room ? p.loc.name.slice(0, Math.max(2, room - 1)) + "…" : p.loc.name;
+    if (Math.abs(y - p.y) > (right ? 12 : 4)) s += line([p.x, p.y], [x + (right ? -2 : 3), y], `stroke="${p.loc.color}" stroke-opacity="0.8"`);
+    s += text(x, y + 4, `${name} ${value}`, `text-anchor="${right ? "start" : "end"}" font-size="11.5" fill="var(--text)" stroke="var(--${right ? "panel" : "earth-day"})" stroke-width="4" stroke-linejoin="round" paint-order="stroke"`);
+  });
+
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("height", H);
+  setSvg(svg, s);
+
+  const dark = p => p.el < -0.833; // the sunrise threshold of the charts above
+  const date = earthDate(earthDay);
+  svg.setAttribute("aria-label", `The Earth seen from the side on ${date}, sunlight coming from the right, declination ${signed(delta)}. Sun elevation at solar noon: ` +
+    (places.map(p => `${p.loc.name} ${signed(p.el)}${dark(p) ? " (polar night)" : ""}`).join(", ") || "no place selected") + ".");
+  document.getElementById("legend-earth").innerHTML = places.map(p =>
+    `<span><span class="dot" style="background:${p.loc.color}"></span> ${esc(p.loc.name)} <span style="font-family:monospace">${signed(p.el)}</span>${dark(p) ? " · polar night" : ""}</span>`).join("");
+  document.getElementById("earth-date").textContent = date;
+  const slider = document.getElementById("earth-day");
+  slider.value = earthDay;
+  slider.setAttribute("aria-valuetext", `${date}, declination ${signed(delta)}`);
+  document.querySelectorAll("[data-earth-day]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.earthDay) === earthDay)));
+}
+document.getElementById("earth-day").addEventListener("input", e => { earthDay = Number(e.target.value); renderEarth(); });
+document.querySelectorAll("[data-earth-day]").forEach(b => b.addEventListener("click", () => { earthDay = Number(b.dataset.earthDay); renderEarth(); }));
+{
+  let width = 0;
+  new ResizeObserver(([e]) => { const w = Math.round(e.contentRect.width); if (w && w !== width) { width = w; renderEarth(); } }).observe(document.getElementById("earth-diagram"));
+}
+
 function renderEnvelopeChart() {
   const size = 440, center = 220, R = 150;
   let s = polarChrome(size, center, R);
@@ -669,7 +897,7 @@ function renderIsolineLabel() {
   const h = Math.floor(isolineHour), m = Math.round((isolineHour % 1) * 60);
   document.getElementById("isoline-label").textContent = `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
   document.getElementById("isoline-base").textContent = isolineBase === "local" ? "local solar time" : "UTC";
-  document.querySelectorAll(".tb-toggle button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.base === isolineBase)));
+  document.querySelectorAll(".tb-toggle [data-base]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.base === isolineBase)));
 }
 isolineSlider.addEventListener("input", () => {
   isolineHour = parseFloat(isolineSlider.value);
@@ -683,7 +911,7 @@ document.getElementById("isoline-reset").addEventListener("click", () => {
   renderAnalemmaChart();
   renderPolarChart();
 });
-document.querySelectorAll(".tb-toggle button").forEach(b => b.addEventListener("click", () => {
+document.querySelectorAll(".tb-toggle [data-base]").forEach(b => b.addEventListener("click", () => {
   isolineBase = b.dataset.base;
   try { localStorage.setItem(ISOLINE_BASE_KEY, isolineBase); } catch {}
   renderIsolineLabel();
@@ -737,11 +965,19 @@ function renderAll() {
   renderDaylengthChart();
   renderAnalemmaChart();
   renderPolarChart();
+  renderEarth();
   renderEnvelopeChart();
   renderShadowDial();
   renderShadowResult();
 }
 renderAll();
+
+// In an iframe, tell the host page how tall the tool is (see the head script).
+if ("embed" in document.documentElement.dataset && parent !== window) {
+  const wrap = document.querySelector(".wrap");
+  window.postEmbedHeight = () => parent.postMessage({ type: "sun-estimator:size", height: Math.ceil(wrap.getBoundingClientRect().height) }, "*");
+  new ResizeObserver(window.postEmbedHeight).observe(wrap);
+}
 </script>
 </body>
 </html>

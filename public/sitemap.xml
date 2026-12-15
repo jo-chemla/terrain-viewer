@@ -79,7 +79,6 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/features/coverage-overlays/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/craters/</loc><lastmod>2026-12-10</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/demo-videos/</loc><lastmod>2026-10-15</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/features/elevation-picker/</loc></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/embedding/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/esri-wayback/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/export-and-share/</loc><lastmod>2026-12-04</lastmod></url>
@@ -98,6 +97,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/features/snow-avalanche-weather/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/split-modes/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/sun-position/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/sun-position-estimator/</loc></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/terrain-sources/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/tools/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/vector-overlays/</loc><lastmod>2026-12-14</lastmod></url>
