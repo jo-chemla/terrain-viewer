@@ -187,35 +187,29 @@ export const timelineMinCoverAtom = atomWithStorage("timelineMinCover", 0)
 export const timelineMinInViewAtom = atomWithStorage("timelineMinInView", 0)
 // Off: the catalogs are not asked again as the map moves (the ticks stay).
 export const timelineFollowViewportAtom = atomWithStorage("timelineFollowViewport", true)
-// Every coverage overlay hidden at once, the selection kept.
-export const coverageVisibleAtom = atomWithStorage("coverageVisible", true)
+// Every coverage overlay hidden at once, the selection kept: the switch in
+// the Sources Coverage title row. URL state only (the nuqs field
+// coverageVisible, TerrainViewer.tsx syncs the two both ways), as
+// colorizeMapBordersAtom: never read from or written to localStorage. Seeded
+// from the address bar, so the first render of a link with
+// coverageVisible=false already draws nothing; the link's own overlays are
+// mirrored into coverageOverlaysAtom without touching this switch, and only a
+// tick by the user turns it back on (tickCoverageOverlaysAtom).
+export const coverageVisibleFromSearch = (search: string): boolean => {
+  const v = new URLSearchParams(search).get("coverageVisible")
+  return v === null || v.toLowerCase() === "true" // as nuqs' parseAsBoolean reads it
+}
+const initialCoverageVisible = (() => {
+  try { return coverageVisibleFromSearch(window.location.search) } catch { return true }
+})()
+export const coverageVisibleAtom = atom(initialCoverageVisible)
 // "Footprints on the map", the one footprints switch (Sources Coverage's
 // Controls and the timeline's Catalogs picker): every coverage footprint and
 // every catalog item's footprint drawn on the map. Off: not drawn and not
 // clickable on the map, the lists, counts and timeline ticks kept. Under the
-// master switch (coverageVisibleAtom). The remembered choice is
-// coverageFootprintsStoredAtom; a link's `footprints=true|false` overrides it
-// for the session (coverageFootprintsUrlAtom, seeded from the address bar and
-// kept in step with the URL field by TerrainViewer.tsx) until the switch is
-// flipped, which stores the new value and drops the override (and the field).
-const coverageFootprintsStoredAtom = atomWithStorage("coverageFootprints", true)
-const initialFootprintsOverride = (() => {
-  try {
-    const v = new URLSearchParams(window.location.search).get("footprints")
-    return v === "true" ? true : v === "false" ? false : null
-  } catch {
-    return null
-  }
-})()
-export const coverageFootprintsUrlAtom = atom<boolean | null>(initialFootprintsOverride)
-export const coverageFootprintsDrawnAtom = atom(
-  (get) => get(coverageFootprintsUrlAtom) ?? get(coverageFootprintsStoredAtom),
-  (get, set, value: boolean | ((prev: boolean) => boolean)) => {
-    const prev = get(coverageFootprintsUrlAtom) ?? get(coverageFootprintsStoredAtom)
-    set(coverageFootprintsStoredAtom, typeof value === "function" ? value(prev) : value)
-    set(coverageFootprintsUrlAtom, null)
-  },
-)
+// master switch (coverageVisibleAtom). Kept in this browser; a link hides the
+// footprints with the master switch (coverageVisible=false).
+export const coverageFootprintsDrawnAtom = atomWithStorage("coverageFootprints", true)
 // Coverage footprints as outlines only, twice as bold, no fill.
 export const coverageOutlineOnlyAtom = atomWithStorage("coverageOutlineOnly", false)
 /** Width of the coverage footprints' outlines, px (filled and hollow alike;
@@ -233,9 +227,6 @@ export const coverageLineWidthAtom = atom(
   (get) => clampCoverageLineWidth(get(coverageLineWidthStoredAtom)),
   (_get, set, v: number) => set(coverageLineWidthStoredAtom, clampCoverageLineWidth(v)),
 )
-/** Leave out the Esri Integrated Mesh footprints whose service the 3DTiled
- *  aggregate already holds (tagged in3dtiled by its loader). Local. */
-export const coverageHideEsriIn3dtiledAtom = atomWithStorage("coverageHideEsriIn3dtiled", false)
 /** Which groups of the Sources Coverage tree are open (the timeline's
  *  Catalogs picker shows the same tree with the same state); a group not in
  *  here is folded, only the three level-1 sections start open. */

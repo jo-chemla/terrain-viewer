@@ -1030,13 +1030,14 @@
       "note": "Coverage footprints drawn on the map (Source Info -> Coverage overlays)."
     },
     {
-      "key": "footprints",
-      "stateKey": "footprints",
+      "key": "coverageVisible",
+      "stateKey": "coverageVisible",
       "type": "boolean",
       "items": null,
       "enum": null,
-      "defaultSource": "",
-      "note": "Footprints on the map (coverage overlays and catalog items) for this visit, over the visitor's remembered switch: false opens a catalog link on the imagery alone."
+      "default": true,
+      "defaultSource": "true",
+      "note": "Sources Coverage's master switch (its title row): false hides every coverage footprint, catalog item footprint and timeline item outline at once, the selection kept."
     },
     {
       "key": "drawingUrl",
@@ -4622,12 +4623,6 @@
     },
     {
       "file": "lib/settings-atoms.ts",
-      "key": "coverageVisible",
-      "default": "true",
-      "note": "Every coverage overlay hidden at once, the selection kept."
-    },
-    {
-      "file": "lib/settings-atoms.ts",
       "key": "coverageFootprints",
       "default": "true",
       "note": "\"Footprints on the map\", the one footprints switch (Sources Coverage's Controls and the timeline's Catalogs picker): every coverage footprint and every catalog item's footprint drawn on the map."
@@ -4642,12 +4637,6 @@
       "file": "lib/settings-atoms.ts",
       "key": "coverageLineWidth",
       "default": "COVERAGE_LINE_WIDTH_DEFAULT",
-      "note": ""
-    },
-    {
-      "file": "lib/settings-atoms.ts",
-      "key": "coverageHideEsriIn3dtiled",
-      "default": "false",
       "note": ""
     },
     {

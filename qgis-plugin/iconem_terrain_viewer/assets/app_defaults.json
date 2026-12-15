@@ -67,6 +67,7 @@
   "historicalTimelineCollapsed": false,
   "sidebarCollapsed": false,
   "colorizeMapBorders": false,
+  "coverageVisible": true,
   "historicalControlsExpanded": true,
   "colorRamp": "mby",
   "colorRampTab": "",

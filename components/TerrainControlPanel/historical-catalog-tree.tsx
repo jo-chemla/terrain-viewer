@@ -154,7 +154,7 @@ export const HistoricalCatalogTree: React.FC<{
   className?: string
 }> = ({ selected, onChange, center, compact = false, roots = CATALOG_ROOT_ORDER, bare = false, filter, className }) => {
   const catalogStatus = useAtomValue(catalogStatusAtom)
-  const { loading, counts, errors, progress = {} } = catalogStatus
+  const { loading, counts, errors, progress = {}, noImage = {} } = catalogStatus
   // The footprint-only rows (Allmaps, Rumsey, QMS) load through the coverage layer.
   const coverageLoading = useAtomValue(coverageLoadingAtom)
   const coverageCounts = useAtomValue(coverageCountsAtom)
@@ -253,6 +253,11 @@ export const HistoricalCatalogTree: React.FC<{
             </span>
           : errors[c.id]
           ? <Tip content={errors[c.id]}><span className="text-[10px] text-destructive shrink-0">error</span></Tip>
+          : noImage[c.id]
+          // Items whose image the catalog does not publish: hollow ticks and footprints.
+          ? <Tip content={`${noImage[c.id] === counts[c.id] ? `This catalog lists ${counts[c.id]} acquisitions in view without publishing their images` : `${noImage[c.id]} of the ${counts[c.id]} items in view come without an image`}: hollow ticks and footprints, nothing to put on a view.`}>
+              <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{counts[c.id]} · {noImage[c.id] === counts[c.id] ? "no images" : `${noImage[c.id]} without image`}</span>
+            </Tip>
           : <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{counts[c.id] ?? 0}</span>)}
         {c.unlisted && (
           <Tip content="From the link you opened: keep it in My STAC catalogs"><button type="button" className="cursor-pointer shrink-0 text-muted-foreground hover:text-foreground p-0.5" aria-label={`Keep ${c.label} in My STAC catalogs`} onClick={() => keepCustom(c)}>

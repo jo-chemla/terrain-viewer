@@ -1,6 +1,7 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
-import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, historicalTimelineGroupOn, type CatalogItem, type CatalogProgress } from "@/lib/timeline-catalogs"
+import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, isPickableTick, countNoImage, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, historicalTimelineGroupOn, type CatalogItem, type CatalogProgress } from "@/lib/timeline-catalogs"
+import { pushToast } from "@/components/ui/toast"
 import { timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, timelineMinCoverAtom, timelineMinInViewAtom } from "@/lib/settings-atoms"
 import { itemRefOf, noteSourceUrls } from "@/lib/catalog-item-ref"
 import { bboxOverlapStats } from "@/lib/coverage-in-view"
@@ -762,7 +763,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const followViewport = useAtomValue(timelineFollowViewportAtom)
   // The trees (here and in Sources Coverage) read the loading state.
   const setCatalogStatus = useSetAtom(catalogStatusAtom)
-  useEffect(() => { setCatalogStatus({ loading: catalogLoading, counts: Object.fromEntries(Object.entries(catalogTicks).map(([k, v]) => [k, v.length])), errors: catalogErrors, progress: catalogProgress }) }, [catalogLoading, catalogTicks, catalogErrors, catalogProgress, setCatalogStatus])
+  useEffect(() => { setCatalogStatus({ loading: catalogLoading, counts: Object.fromEntries(Object.entries(catalogTicks).map(([k, v]) => [k, v.length])), errors: catalogErrors, progress: catalogProgress, noImage: Object.fromEntries(Object.entries(catalogTicks).map(([k, v]) => [k, countNoImage(v)])) }) }, [catalogLoading, catalogTicks, catalogErrors, catalogProgress, setCatalogStatus])
   const windowRange: [number, number] | undefined = windowFilterOn && viewWindow ? [viewWindow.min, viewWindow.max] : undefined
   const windowKey = windowRange ? `${Math.round(windowRange[0] / 864e5)}-${Math.round(windowRange[1] / 864e5)}` : ""
   useEffect(() => {
@@ -849,8 +850,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     const undated: (Omit<CatalogItem, "dateMs"> & { dateMs?: undefined })[] = catalogUndated
     const features = [...catalogItems, ...undated].map((it) => {
       const b = it.bounds
-      const detail = [SOURCE_CONFIG[it.source]?.label ?? it.source, it.dateMs == null ? "undated" : it.meta?.date, it.meta?.gsd ? `${it.meta.gsd < 1 ? `${Math.round(it.meta.gsd * 100)} cm` : `${+it.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · ")
-      return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, thumb: it.meta?.thumb ?? "", preview: it.meta?.preview ?? "", ...(it.dateMs == null ? { undated: true } : { dateMs: it.dateMs }), approximate: !!it.meta?.approximate, catalogLabel: SOURCE_CONFIG[it.source]?.label ?? it.source, b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: { type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } }
+      const detail = [SOURCE_CONFIG[it.source]?.label ?? it.source, it.dateMs == null ? "undated" : it.meta?.date, it.meta?.gsd ? `${it.meta.gsd < 1 ? `${Math.round(it.meta.gsd * 100)} cm` : `${+it.meta.gsd.toFixed(1)} m`}/px` : null, it.meta?.cloud != null ? `${Math.round(it.meta.cloud)} % cloud` : null, it.meta?.noImage ? "no image published" : null].filter(Boolean).join(" · ")
+      return { type: "Feature" as const, properties: { color: SOURCE_CONFIG[it.source]?.color ?? "#888", label: it.label, detail, url: it.meta?.url ?? "", ref: it.ref, source: it.source, gsd: it.meta?.gsd ?? 0, thumb: it.meta?.thumb ?? "", preview: it.meta?.preview ?? "", ...(it.dateMs == null ? { undated: true } : { dateMs: it.dateMs }), approximate: !!it.meta?.approximate, ...(it.meta?.noImage ? { noImage: true } : {}), catalogLabel: SOURCE_CONFIG[it.source]?.label ?? it.source, b0: b[0], b1: b[1], b2: b[2], b3: b[3] }, geometry: { type: "Polygon" as const, coordinates: [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]]] } }
     })
     setFootprints({ type: "FeatureCollection", features })
   }, [footprintsOn, catalogItems, catalogUndated, setFootprints])
@@ -891,7 +892,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     let best: TimelineTick | null = null
     let bestDist = Infinity
     for (const t of allTicks) {
-      if (t.source !== source) continue
+      if (t.source !== source || !isPickableTick(t)) continue
       const dist = Math.abs(t.dateMs - targetDateMs)
       if (dist < bestDist) { bestDist = dist; best = t }
     }
@@ -973,7 +974,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // recorded for it yet — lets a side that isn't historical yet (showFor
   // above) still preview a sensible tick instead of showing nothing.
   const newestTickFor = useCallback((source: string): TimelineTick | null => {
-    for (let i = allTicks.length - 1; i >= 0; i--) if (allTicks[i].source === source) return allTicks[i]
+    for (let i = allTicks.length - 1; i >= 0; i--) if (allTicks[i].source === source && isPickableTick(allTicks[i])) return allTicks[i]
     return null
   }, [allTicks])
 
@@ -998,7 +999,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     if (source in TIMELINE_CATALOG_BY_ID) {
       const ref = activeBasemapSourceFor(side)
       const own = allTicks.find((t) => t.ref === ref) ?? tickByRef.current.get(ref) ?? catalogTick(ref)
-      if (own) return own
+      if (own && isPickableTick(own)) return own
     }
     if (source === OWN_SOURCE) {
       const ref = activeBasemapSourceFor(side)
@@ -1057,6 +1058,10 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     return extra.length ? [...filtered, ...extra].sort((a, b) => a.dateMs - b.dateMs) : filtered
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allTicks, timelineSourcesForPills, selectedCatalogs.join(","), resolutionClasses, activeViews.join(","), showFor, resolveDisplayTick, overlapView, minCover, minInView])
+  // The ticks a view can show: all but the items whose catalog publishes no
+  // image. Scrubbing, the arrows, Ctrl+drag, the animation's track and the
+  // drop of an overlay pill only ever land on these.
+  const pickItems = useMemo(() => (items.every(isPickableTick) ? items : items.filter(isPickableTick)), [items])
 
   // A side's basemapSource field is either a normal basemap id or the single
   // combined "historical" entry. Picking a non-Bing tick sets that field to
@@ -1167,7 +1172,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   useEffect(() => {
     for (const side of activeViews) {
       if (isHistoricalFor(side) && !dateForSide(side)) {
-        const pool = allTicks.filter((t) => t.source === displaySourceFor(side))
+        const pool = allTicks.filter((t) => t.source === displaySourceFor(side) && isPickableTick(t))
         const tick = firstLandingTick(activeBasemapSourceFor(side), isCatalogBasemapId, pool)
         if (tick) setTickForSide(side, tick)
       }
@@ -1421,20 +1426,20 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // rendered anyway — only an approximate "jump near the edge" target.
   const nearestIndexForClientX = useCallback((clientX: number): number | null => {
     const rect = trackRef.current?.getBoundingClientRect()
-    if (!rect || !items.length) return null
+    if (!rect || !pickItems.length) return null
     const frac = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
     let bestIdx = 0
-    let bestDist = Math.abs(tickLeftPct(items[0]) / 100 - frac)
-    for (let i = 1; i < items.length; i++) {
-      const d = Math.abs(tickLeftPct(items[i]) / 100 - frac)
+    let bestDist = Math.abs(tickLeftPct(pickItems[0]) / 100 - frac)
+    for (let i = 1; i < pickItems.length; i++) {
+      const d = Math.abs(tickLeftPct(pickItems[i]) / 100 - frac)
       if (d < bestDist) { bestIdx = i; bestDist = d }
     }
     return bestIdx
-  }, [items, tickLeftPct])
+  }, [pickItems, tickLeftPct])
   const nearestTickForClientX = useCallback((clientX: number): TimelineTick | null => {
     const idx = nearestIndexForClientX(clientX)
-    return idx === null ? null : items[idx]
-  }, [items, nearestIndexForClientX])
+    return idx === null ? null : pickItems[idx]
+  }, [pickItems, nearestIndexForClientX])
 
   // Ctrl+drag "move this pill and sweep everything on one side along with
   // it" — see ctrlGroupDragRef below for the full gesture. Index space here
@@ -1449,12 +1454,12 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // even meant, which read as the sweep being driven by raw time distance
   // instead of a clean mark count.
   const indexInFlatList = useCallback((source: string, key: number): number => {
-    return items.findIndex((t) => t.source === source && t.key === key)
-  }, [items])
+    return pickItems.findIndex((t) => t.source === source && t.key === key)
+  }, [pickItems])
   const tickAtFlatOffset = useCallback((originalIndex: number, deltaN: number): TimelineTick | null => {
-    if (!items.length) return null
-    return items[Math.max(0, Math.min(items.length - 1, originalIndex + deltaN))]
-  }, [items])
+    if (!pickItems.length) return null
+    return pickItems[Math.max(0, Math.min(pickItems.length - 1, originalIndex + deltaN))]
+  }, [pickItems])
 
   // If a zoomed window is active and the tick just applied falls outside it,
   // recenter (keeping the same span) so the newly-active selection never
@@ -1507,7 +1512,15 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // the item joins the user's overlays and goes on the view as one, over the
   // basemap; off, it becomes the view's transient basemap. Scrubbing and
   // arrow keys (browse) always swap the basemap, never pile up overlays.
+  // An item whose image is not published cannot go on a view: picking it
+  // frames its footprint and says why, and nothing else changes.
+  const showNoImageItem = useCallback((tick: TimelineTick) => {
+    const b = tick.meta?.bounds
+    if (b) mapRef.current?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 })
+    pushToast({ key: "timeline-no-image", title: "No image published", body: `${SOURCE_CONFIG[tick.source]?.label ?? "This catalog"} lists this acquisition (${tick.meta?.date ?? "dated"}) without publishing its image, so there is nothing to put on the view.`, duration: 7000 })
+  }, [mapRef])
   const applyTick = useCallback((tick: TimelineTick, explicitSide?: ViewId, browse = false) => {
+    if (!isPickableTick(tick)) { showNoImageItem(tick); return }
     const which = explicitSide ?? resolveSide()
     setActiveSide(which)
     setActiveOverlay(null)
@@ -1545,7 +1558,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     // No camera move: a pick, a handle drag or an arrow step framed small
     // catalog items until 2026-12-14, which only ever zoomed in as a pill
     // walked the items. The tick card's Fit button frames an item.
-  }, [resolveSide, setTickForSide, maybeRecenterWindow, picksKeep, setCustomBasemaps, state, setState, setActiveOverlay, setActiveSide, userBasemaps])
+  }, [resolveSide, setTickForSide, maybeRecenterWindow, picksKeep, setCustomBasemaps, state, setState, setActiveOverlay, setActiveSide, userBasemaps, showNoImageItem])
 
   // Each historical view's ticks as a discrete keyframe track for the
   // Animation panel (lib/keyframe-steps.ts): a pose records the view's tick,
@@ -1559,9 +1572,9 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     for (const side of activeViews) {
       if (!showFor(side)) continue
       const cur = resolveDisplayTick(side)
-      const values = items.map((t) => ({ id: `${t.source}|${t.ref ?? t.key}`, label: t.label, order: t.dateMs, group: t.source }))
-      const currentIndex = cur ? items.findIndex((t) => t === cur || (t.source === cur.source && t.key === cur.key && t.ref === cur.ref)) : -1
-      const ticks = items
+      const values = pickItems.map((t) => ({ id: `${t.source}|${t.ref ?? t.key}`, label: t.label, order: t.dateMs, group: t.source }))
+      const currentIndex = cur ? pickItems.findIndex((t) => t === cur || (t.source === cur.source && t.key === cur.key && t.ref === cur.ref)) : -1
+      const ticks = pickItems
       tracks[`timeline:${side}`] = {
         id: `timeline:${side}`,
         label: dualMode ? `Timeline ${side}` : "Timeline",
@@ -1585,7 +1598,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       return { ...rest, ...tracks }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, activeViews.join(","), showFor, resolveDisplayTick, setTickForSide, dualMode, state.basemapPerView])
+  }, [pickItems, activeViews.join(","), showFor, resolveDisplayTick, setTickForSide, dualMode, state.basemapPerView])
   useEffect(() => () => setDiscreteTracks((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !id.startsWith("timeline:")))), [setDiscreteTracks])
 
   // The tick card: hovering a tick shows what it is and the buttons to put
@@ -1609,6 +1622,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // an overlay added to that view's stack. Catalog items are registered as
   // transient basemaps; "keep" makes one a plain source of the user's.
   const sendTickTo = useCallback((tick: TimelineTick, side: ViewId, as: "basemap" | "overlay") => {
+    if (!isPickableTick(tick)) { showNoImageItem(tick); return }
     if (as === "basemap") { setTickForSide(side, tick); return }
     if (!tick.ref) return
     // An overlay is the user's: kept in the list, not transient.
@@ -1620,10 +1634,10 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     // the form of its id (an Allmaps map put on from Sources Coverage).
     const on = current.some((x) => sameOverlayItem(x, tick.ref))
     setState(withRasterBasemapOn(state, { [field]: on ? current.filter((x) => !sameOverlayItem(x, tick.ref)) : [...current, tick.ref] }))
-  }, [setTickForSide, setCustomBasemaps, state, setState])
+  }, [setTickForSide, setCustomBasemaps, state, setState, showNoImageItem])
   // Kept as an overlay: it stacks on the basemap of whichever view wants it.
   const keepTick = useCallback((tick: TimelineTick) => {
-    if (!tick.ref) return
+    if (!tick.ref || !isPickableTick(tick)) return
     const src = catalogBasemap(tick.ref)
     setCustomBasemaps((prev) => (prev.some((b) => b.id === tick.ref) ? prev.map((b) => (b.id === tick.ref ? { ...b, role: "overlay" as const, stack: b.stack ?? "top", transient: false } : b)) : src ? [...prev, { ...src, role: "overlay" as const, stack: src.stack ?? "top", transient: false }] : prev))
   }, [setCustomBasemaps])
@@ -1672,7 +1686,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     const which = activeOverlay && overlaysOf(activeSide).includes(activeOverlay) ? activeSide : resolveSide()
     const overlaysOfSide = overlaysOf(which)
     if (activeOverlay && overlaysOfSide.includes(activeOverlay)) {
-      const catalogTicks = items.filter((t) => t.ref)
+      const catalogTicks = pickItems.filter((t) => t.ref)
       const i = catalogTicks.findIndex((t) => sameOverlayItem(t.ref, activeOverlay))
       const target = catalogTicks[i === -1 ? (direction > 0 ? 0 : catalogTicks.length - 1) : i + direction]
       if (!target || !target.ref) return
@@ -1687,20 +1701,20 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     const cur = resolveDisplayTick(which)
     const source = displaySourceFor(which)
     const key = dateForSide(which)
-    let idx = cur ? items.findIndex((t) => t === cur || (t.source === cur.source && t.key === cur.key)) : -1
-    if (idx === -1) idx = items.findIndex((t) => t.source === source && t.key === key)
+    let idx = cur ? pickItems.findIndex((t) => t === cur || (t.source === cur.source && t.key === cur.key)) : -1
+    if (idx === -1) idx = pickItems.findIndex((t) => t.source === source && t.key === key)
     if (idx === -1) {
       // Not on the axis: the nearest tick in that direction.
       const date = cur?.dateMs ?? key
-      idx = direction > 0 ? items.findIndex((t) => t.dateMs > date) : (() => { let i = -1; items.forEach((t, j) => { if (t.dateMs < date) i = j }); return i })()
+      idx = direction > 0 ? pickItems.findIndex((t) => t.dateMs > date) : (() => { let i = -1; pickItems.forEach((t, j) => { if (t.dateMs < date) i = j }); return i })()
       if (idx === -1) return
-      applyTick(items[idx], undefined, true)
+      applyTick(pickItems[idx], undefined, true)
       return
     }
     const newIdx = idx + direction
-    if (newIdx < 0 || newIdx >= items.length) return
-    applyTick(items[newIdx], undefined, true)
-  }, [resolveSide, resolveDisplayTick, displaySourceFor, dateForSide, items, applyTick, activeOverlay, activeSide, state, swapOverlayTick, setActiveOverlay, maybeRecenterWindow])
+    if (newIdx < 0 || newIdx >= pickItems.length) return
+    applyTick(pickItems[newIdx], undefined, true)
+  }, [resolveSide, resolveDisplayTick, displaySourceFor, dateForSide, pickItems, applyTick, activeOverlay, activeSide, state, swapOverlayTick, setActiveOverlay, maybeRecenterWindow])
   // A pick from the map (a footprint click) or the search results.
   const [pickRequest, setPickRequest] = useAtom(catalogPickRequestAtom)
   useEffect(() => {
@@ -2708,8 +2722,9 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                     style={{ left: `${tickLeftPct(t)}%` }}
                   >
                     <div
-                      className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 mx-auto w-1"
-                      style={{ backgroundColor: SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)", opacity: 0.85 }}
+                      // Hollow: an item whose image is not published (nothing to put on a view).
+                      className={cn("absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 mx-auto", isPickableTick(t) ? "w-1" : "w-1.5 rounded-[2px] border bg-transparent")}
+                      style={isPickableTick(t) ? { backgroundColor: SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)", opacity: 0.85 } : { borderColor: SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)" }}
                     />
                     {renderDropRing(t)}
                   </div>
@@ -2877,7 +2892,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
             asOverlay={!!tickCard.tick.ref && (picksKeep || catalogBasemap(tickCard.tick.ref)?.role === "overlay")}
             isOn={(side) => !!tickCard.tick.ref && ((picksKeep || catalogBasemap(tickCard.tick.ref)?.role === "overlay") ? overlaysOfSide(side).some((id) => sameOverlayItem(id, tickCard.tick.ref)) : activeBasemapSourceFor(side) === tickCard.tick.ref)}
             kept={!!tickCard.tick.ref && customBasemaps.some((b) => b.id === tickCard.tick.ref && !b.transient)}
-            bounds={tickCard.tick.ref ? catalogBasemap(tickCard.tick.ref)?.bounds : undefined}
+            bounds={(tickCard.tick.ref ? catalogBasemap(tickCard.tick.ref)?.bounds : undefined) ?? (isPickableTick(tickCard.tick) ? undefined : tickCard.tick.meta?.bounds)}
             viewCenter={[state.lng, state.lat]}
             viewBounds={tickCard.view}
             viewZoom={state.zoom}
@@ -2890,7 +2905,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
               return own ? (own.opacity ?? 100) / 100 : undefined
             })()}
             onOpacity={(v) => { const ref = tickCard.tick.ref; if (ref) setCustomBasemaps((prev) => prev.map((b) => (sameOverlayItem(b.id, ref) ? { ...b, opacity: Math.round(v * 100) } : b))) }}
-            onFit={() => { const b = tickCard.tick.ref ? catalogBasemap(tickCard.tick.ref)?.bounds : undefined; if (b) mapRef.current?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }) }}
+            onFit={() => { const b = (tickCard.tick.ref ? catalogBasemap(tickCard.tick.ref)?.bounds : undefined) ?? tickCard.tick.meta?.bounds; if (b) mapRef.current?.getMap()?.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, duration: 600 }) }}
             onSend={(side) => sendTickTo(tickCard.tick, side, picksKeep || catalogBasemap(tickCard.tick.ref!)?.role === "overlay" ? "overlay" : "basemap")}
             onKeep={() => { keepTick(tickCard.tick); sendTickTo(tickCard.tick, resolveSide(), "overlay") }}
             onEnter={keepTickCard} onLeave={hideTickCardSoon}

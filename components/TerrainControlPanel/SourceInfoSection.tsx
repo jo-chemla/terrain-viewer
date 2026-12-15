@@ -35,7 +35,7 @@ import { searchLibrary } from "@/lib/library-search"
 import { SourceMetadataDialog, TileUrlRows, useSourceInfoDialog } from "./source-metadata"
 import { BuiltinSourceInfoDialog, hasBuiltinSourceInfo } from "./builtin-source-info"
 import { CatalogFilterControls, SwitchCell, SwitchGrid } from "./catalog-filter-controls"
-import { coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageHideEsriIn3dtiledAtom, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom } from "@/lib/settings-atoms"
+import { coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_MIN, COVERAGE_LINE_WIDTH_MAX, coverageFoldsAtom, tickPicksKeepAtom, activeExtentsAtom, activeExtentIdsAtom } from "@/lib/settings-atoms"
 import { sourceFieldName } from "@/lib/grid-layouts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -378,7 +378,6 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
   const [visible, setVisible] = useAtom(coverageVisibleAtom)
   const [outlineOnly, setOutlineOnly] = useAtom(coverageOutlineOnlyAtom)
   const [lineWidth, setLineWidth] = useAtom(coverageLineWidthAtom)
-  const [hideEsriIn3dtiled, setHideEsriIn3dtiled] = useAtom(coverageHideEsriIn3dtiledAtom)
   const [footprints, setFootprints] = useAtom(coverageFootprintsDrawnAtom)
   const [folds, setFolds] = useAtom(coverageFoldsAtom)
   const [picksKeep, setPicksKeep] = useAtom(tickPicksKeepAtom)
@@ -680,7 +679,6 @@ const CoverageOverlayPicker: React.FC<{ mapRef: React.RefObject<MapRef | null>; 
           <SwitchCell className={dimWhenHidden} checked={outlineOnly} onChange={setOutlineOnly} label="Outlines only" tip="No fill, borders twice as bold" />
           <SwitchCell checked={picksKeep} onChange={setPicksKeep} label="Picks join my sources" tip="On: a timeline pick is added to your basemaps as well as set on the view. Off: it only becomes the view's basemap, listed nowhere else" />
           <SwitchCell checked={activeExtents} onChange={switchLayerOn(setActiveExtents)} label="Active sources' extents" tip="The declared extents of the sources on the views (terrain, basemap, overlays), dashed; a source row shows z≥N while the view is below the zoom it serves" />
-          <SwitchCell className={dimWhenHidden} checked={hideEsriIn3dtiled} onChange={setHideEsriIn3dtiled} label="Esri meshes not in 3DTiled" tip="Leave out the Esri Integrated Mesh footprints whose service the 3DTiled aggregates already hold (about 1 220 of 1 730), so the two overlays together draw each mesh once" />
         </SwitchGrid>
       </div>
       <Tip content="Width of every footprint's outline, filled or hollow (doubled under Outlines only). Wide outlines let small footprints show from far away.">
@@ -846,11 +844,16 @@ const CoverageInViewList: React.FC<{ mapRef: React.RefObject<MapRef | null>; sta
       })
       continue
     }
+    // An item whose image is not published: its facts, link and extent, no Use.
+    const noImage = !!item.meta?.noImage
     push({ key: `cat:${item.source}`, label: cfg?.label ?? item.source, color: cfg?.color ?? "#888" }, {
-      key: item.ref, label: item.label, detail: [item.meta?.date, item.meta?.gsd ? `${item.meta.gsd < 1 ? `${Math.round(item.meta.gsd * 100)} cm` : `${+item.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · "),
-      url: item.meta?.url, tileUrl: catalogRowTileUrl(item.ref), thumb: item.meta?.thumb, stats, use: () => requestPick({ ref: item.ref, nonce: Date.now() }), useLabel: picksKeep ? "Add as an overlay on the view" : "Put on the view as its basemap",
-      useOn: (side) => requestPick({ ref: item.ref, nonce: Date.now(), side }),
-      isOn: (side) => (picksKeep ? overlaysOn(side).includes(item.ref) : basemapOn(side) === item.ref),
+      key: item.ref, label: item.label, detail: [noImage ? "no image published" : null, item.meta?.date, item.meta?.gsd ? `${item.meta.gsd < 1 ? `${Math.round(item.meta.gsd * 100)} cm` : `${+item.meta.gsd.toFixed(1)} m`}/px` : null].filter(Boolean).join(" · "),
+      url: item.meta?.url, tileUrl: catalogRowTileUrl(item.ref), thumb: item.meta?.thumb, stats,
+      ...(noImage ? { bounds: item.bounds } : {
+      use: () => requestPick({ ref: item.ref, nonce: Date.now() }), useLabel: picksKeep ? "Add as an overlay on the view" : "Put on the view as its basemap",
+      useOn: (side: ViewId) => requestPick({ ref: item.ref, nonce: Date.now(), side }),
+      isOn: (side: ViewId) => (picksKeep ? overlaysOn(side).includes(item.ref) : basemapOn(side) === item.ref),
+      }),
     })
   }
   // The overlay tree's order: terrain groups, then basemaps, then the catalogs.

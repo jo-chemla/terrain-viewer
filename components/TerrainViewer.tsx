@@ -34,7 +34,7 @@ import {
   mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, customVectorSourcesAtom, highResTerrainAtom,
   viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom,
   appModeAtom, type AppMode, isHistoricalHostname, isRemHostname, isProdHostname,
-  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch, cameraUnderTerrainAtom, coverageFootprintsUrlAtom } from "@/lib/settings-atoms"
+  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch, cameraUnderTerrainAtom, coverageVisibleAtom } from "@/lib/settings-atoms"
 import { setCameraUnderTerrain } from "@/lib/camera-under-terrain"
 import { hydrateAllPersistedCogs, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { withTileResultCache, setTileResultCacheEnabled } from "@/lib/tile-result-cache"
@@ -534,10 +534,11 @@ export const QUERY_STATE_PARSERS = {
     // can only be expanded with the runtime lists, which the once-only
     // effect below does.
     coverageOverlays: parseAsCoverageOverlays,
-    // Footprints on the map (coverage overlays and catalog items) for this
-    // visit, over the visitor's remembered switch: false opens a catalog
-    // link on the imagery alone. Dropped once the switch is flipped.
-    footprints: parseAsBoolean,
+    // Sources Coverage's master switch (its title row): false hides every
+    // coverage footprint, catalog item footprint and timeline item outline at
+    // once, the selection kept. URL state only, mirrored into the in-memory
+    // coverageVisibleAtom both ways.
+    coverageVisible: parseAsBoolean.withDefault(true),
     // Remote vector data in the Drawing tool, one layer per URL (comma-
     // separated; nuqs encodes commas inside an item). Mirrored into
     // drawingUrlsAtom by TerrainControlPanel; fetched by useTerraDraw.
@@ -1418,18 +1419,17 @@ export function TerrainViewer() {
     if (state.colorizeMapBorders !== colorizeMapBordersStored) setState({ colorizeMapBorders: colorizeMapBordersStored })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colorizeMapBordersStored])
-  // footprints <-> coverageFootprintsUrlAtom (settings-atoms.ts): the URL
-  // field overrides the remembered footprints switch; flipping the switch
-  // clears the override, and so the field.
-  const [footprintsOverride, setFootprintsOverride] = useAtom(coverageFootprintsUrlAtom)
+  // coverageVisible <-> coverageVisibleAtom, the same way: Sources Coverage's
+  // master switch.
+  const [coverageVisibleStored, setCoverageVisibleStored] = useAtom(coverageVisibleAtom)
   useEffect(() => {
-    if (state.footprints !== footprintsOverride) setFootprintsOverride(state.footprints)
+    if (state.coverageVisible !== coverageVisibleStored) setCoverageVisibleStored(state.coverageVisible)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.footprints])
+  }, [state.coverageVisible])
   useEffect(() => {
-    if (state.footprints !== footprintsOverride) setState({ footprints: footprintsOverride })
+    if (state.coverageVisible !== coverageVisibleStored) setState({ coverageVisible: coverageVisibleStored })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [footprintsOverride])
+  }, [coverageVisibleStored])
   // A link that uses a beta feature switches its flag on, once, on arrival:
   // showTellsDetector=true (mound candidates), georefImage= (the Image
   // Georeferencer), appMode=historical. The flag stays on afterwards, as if

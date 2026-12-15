@@ -91,3 +91,24 @@ click, stored as its host, button turns "On the timeline", toast shown.
 - Search by name for custom catalogs: "unsupported". Edit (rename, colour)
   of an entry: remove and add again.
 - The tree's folds key for the new root is `cat:My catalogs`.
+
+## Items with no files, copies, failed reads (2026-12-15)
+
+- **No image published**: `https://unesco-planet-baseline.prod.heritagewatch.ai/stac/catalog.json`
+  (553 images, every item `assets: {}`) showed nothing, its items dropped for
+  having no href. An item with no asset is now a tick with `meta.noImage`
+  (hollow), a ref and `meta.bounds`, and NO registered basemap.
+  `isPickableTick` (lib/timeline-catalogs.ts) is the one test; the panel's
+  `pickItems` (items minus those) feeds scrubbing, arrows, Ctrl+drag, the
+  animation track and overlay drops. `applyTick` / `sendTickTo` on one frames
+  its extent and shows a toast. An item WITH files the app cannot draw is
+  still left out.
+- **Copies**: an item id is unique only inside its collection (Maxar's tiles
+  share the pass's id), so two items are the same only by id + date + bbox. A
+  link whose file name another collection already listed is a likely copy:
+  read last, three per collection; confirmed, the rest of that collection's
+  are skipped. Static cap 600 items (Palmyra alone has 491).
+- **Reads** go through `createQueryCache`: failures are not kept, a shared
+  read stops only when every caller left (a caller without a signal never
+  leaves). A root that cannot be read is now an error on the row.
+- Checked in real Chrome (playwright-core, channel chrome, dev server).
