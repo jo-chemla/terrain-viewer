@@ -41,8 +41,8 @@
 
 #### TL;DR
 
-- **[Pick elevation on click](/docs/features/tools)**: one point with its slope, aspect, sunlight, sky view factor, openness, curvature and roughness in a table.
-- **[Profile / route](/docs/features/tools)**: the two-point profile is now its own tool.
+- **[Pick elevation on click](/docs/features/elevation-picker#pick-elevation-on-click)**: one point with its slope, aspect, sunlight, sky view factor, openness, curvature and roughness in a table.
+- **[Profile / route](/docs/features/elevation-picker#profile--route)**: the two-point profile is now its own tool.
 - **[Camera settings](/docs/features/advanced/settings)**: field of view and max pitch (up to 180°) in Settings.
 
 #### Details
@@ -565,7 +565,7 @@
 - **[LoD2 buildings from CityJSON](/docs/features/vector-overlays)**: roofer roofs as an overlay, 3DBAG (Netherlands) and Urbs (Lyon area) in the library.
 - **[nDSM change volume](/docs/features/ndsm-and-comparison)**: draw a polygon, read cut, fill and net; Min. Change hides differences below the DEMs' error.
 - **[Dated old maps on the timeline](/docs/features/historical-sources)**: David Rumsey and more catalogs dated, with thumbnails, ticks arriving as they load.
-- **[Profile colored by slope](/docs/features/tools)**, and **[QGIS: several historical sources at once](/docs/dev/qgis-plugin)** on a zoomable time axis.
+- **[Profile colored by slope](/docs/features/elevation-picker#profile--route)**, and **[QGIS: several historical sources at once](/docs/dev/qgis-plugin)** on a zoomable time axis.
 
 #### Details
 

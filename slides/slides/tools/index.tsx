@@ -468,7 +468,7 @@ const P2Picker: Page = () => (
           <Li k="Plane slicer">paints the terrain above or below one altitude.</Li>
         </Bullets>
       }
-      right={<Shot src={pickerFull} caption="Line profile across two ridges and a valley, west of Zermatt" width={940} height={600} />}
+      right={<Shot src={pickerFull} caption="Line profile from the Matterhorn's summit to the slopes above Zermatt" width={940} height={600} />}
     />
   </Frame>
 );
@@ -755,7 +755,7 @@ const P14Close: Page = () => (
       </>
     }
     lines={[
-      'terrain-viewer.iconem.com/docs/features/tools',
+      'terrain-viewer.iconem.com/docs/features/elevation-picker',
       'terrain-viewer.iconem.com/docs/features/byod',
       'terrain-viewer.iconem.com/docs/features/export-and-share',
       'terrain-viewer.iconem.com/docs/features/embedding',
