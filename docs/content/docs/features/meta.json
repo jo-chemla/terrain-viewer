@@ -40,7 +40,6 @@
     "elevation-picker",
     "export-and-share",
     "sun-position",
-    "sun-position-estimator",
     "ai-assistants",
     "mcp-server",
     "keyboard-shortcuts",
@@ -52,6 +51,7 @@
     "../dev/qgis-plugin-internals",
     "../dev/tile-service",
     "[Table2][Tile service API (Scalar)](/api/tile-service/)",
+    "sun-position-estimator",
     "---Other---",
     "advanced"
   ]

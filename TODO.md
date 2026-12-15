@@ -8,6 +8,9 @@ Walk the terrain with first-person controls, after the MapLibre example
 https://maplibre.org/maplibre-gl-js/docs/examples/walk-around-a-map-in-first-person/
 (pairs with Settings → Camera → Allow the camera under the terrain).
 
+Same family: fly or helicopter controls. Ctrl + right-drag, which rolled the map in
+MapLibre and is switched off since 2026-12-15, is the gesture to reuse for them.
+
 ## Local COG: service worker fallback (option 2)
 
 Context pasted 2026-07-16. Blob URL streaming (already implemented) covers Chromium;
