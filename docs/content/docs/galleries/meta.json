@@ -5,6 +5,7 @@
     "../features/rems-after-dan-coe",
     "../features/amazon-geoglyphs",
     "../features/large-geoglyphs",
-    "../features/craters"
+    "../features/craters",
+    "../features/shipwrecks"
   ]
 }
