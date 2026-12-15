@@ -24,10 +24,12 @@ export const CatalogFootprintsLayer: React.FC = () => {
   // intersect a view of Venice): at 2 % each they hid the map. The fills
   // together stay under about a quarter; each still takes the hover and click.
   const fillOpacity = Math.min(0.02, 0.25 / fc.features.length)
+  // The lines too: 491 scene outlines over Palmyra at 35 % painted it green.
+  const lineOpacity = Math.max(0.1, Math.min(0.35, 35 / fc.features.length))
   return (
     <Source id="catalog-footprints" type="geojson" data={fc}>
       <Layer id={CATALOG_FOOTPRINTS_FILL_ID} type="fill" beforeId={LAYER_SLOTS.CONTOURS} paint={{ "fill-color": ["get", "color"], "fill-opacity": outlineOnly || !drawn ? 0 : fillOpacity }} />
-      <Layer id="catalog-footprints-line" type="line" beforeId={LAYER_SLOTS.CONTOURS} paint={{ "line-color": ["get", "color"], "line-width": outlineOnly ? 2 : 1, "line-opacity": !drawn ? 0 : outlineOnly ? 0.6 : 0.35 }} />
+      <Layer id="catalog-footprints-line" type="line" beforeId={LAYER_SLOTS.CONTOURS} paint={{ "line-color": ["get", "color"], "line-width": outlineOnly ? 2 : 1, "line-opacity": !drawn ? 0 : outlineOnly ? 0.6 : lineOpacity }} />
     </Source>
   )
 }

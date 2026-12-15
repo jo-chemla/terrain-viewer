@@ -89,6 +89,25 @@ const readNode = (u: string, signal?: AbortSignal): Promise<StacNode> =>
   nodeCache.get(u, (sig) => fetchJson<StacNode>(u, { signal: sig }), signal)
 /** A catalog or collection document, null when it cannot be read now. */
 export const fetchNode = (u: string, signal?: AbortSignal): Promise<StacNode | null> => readNode(u, signal).catch(() => null)
+/** A listing over this size is put aside while the rest of the catalog is
+ *  walked: the UNESCO baseline's `all-images` is one 30 MB file of 145,035
+ *  item links with no place on any of them, beside `by-site`, the same images
+ *  in collections that each say where they are. */
+const BULK_BYTES = 8e6
+const isBulk = (n: StacNode | null): boolean => !!n && "bulk" in n
+/** A node below the root: only its size when the server says it is bulk. */
+const readChildNode = (u: string, signal?: AbortSignal): Promise<StacNode | null> =>
+  nodeCache.get(`light:${u}`, async (sig) => {
+    const ctrl = new AbortController()
+    const stop = () => ctrl.abort(sig.reason)
+    sig.addEventListener("abort", stop, { once: true })
+    try {
+      const res = await fetch(u, { signal: ctrl.signal, headers: authHeaders(u) })
+      if (!res.ok) throw new Error(`${res.status} from ${new URL(u).host}`)
+      if (Number(res.headers?.get("content-length") ?? 0) > BULK_BYTES) { ctrl.abort(); return { bulk: true } as StacNode }
+      return await res.json() as StacNode
+    } finally { sig.removeEventListener("abort", stop) }
+  }, signal).catch(() => null)
 const itemCache = createQueryCache<StacItem>({ ttlMs: Infinity, max: 20000 })
 const fetchItem = (u: string, signal?: AbortSignal): Promise<StacItem | null> =>
   itemCache.get(u, (sig) => fetchJson<StacItem>(u, { signal: sig }).then((it) => {
@@ -116,16 +135,42 @@ const linkStem = (href: string): string => href.replace(/[?#].*$/, "").split("/"
  *  to be copies before the rest of that collection's are taken as such. */
 const COPY_PROBES = 3
 
+/** The children a node lists by title, when each title names one child, tied
+ *  to an earlier list that has nearly all the same titles. */
+function childBranch(node: StacNode, branches: { titles: Set<string>; outside: Set<string> }[]) {
+  const named = (node.links ?? []).filter((l) => l.rel === "child").map((l) => l.title)
+  const titles = new Set(named.filter((x): x is string => !!x))
+  if (titles.size < 8 || titles.size !== named.length) return undefined
+  const twin = branches.find((b) => {
+    let same = 0
+    for (const x of titles) if (b.titles.has(x)) same++
+    return same >= 0.9 * Math.max(titles.size, b.titles.size)
+  })
+  const branch = { titles, outside: new Set<string>(), twin }
+  branches.push(branch)
+  return branch
+}
+
 /** Bounded crawl of a static catalog: child collections/catalogs to a few
  *  levels, item links collected, then fetched in small batches. Whole
  *  collections that cannot overlap `bbox` or `window` (their extents) are
  *  skipped; items are filtered by bbox and datetime. An item listed in
  *  several collections comes once, and its copies count neither in `limit`
- *  nor in the links' stop (four per item asked). Throws when the root cannot
- *  be read, or on an abort. */
+ *  nor in the links' stop (four per item asked). Items are read as soon as a
+ *  collection in view is met, the walk goes on after. Two branches whose
+ *  children carry the same titles are two views of one set (by site, by
+ *  component): what the first says is outside the view is not opened in the
+ *  second. Throws when the root cannot be read, when a listing is too long to
+ *  search item by item, or on an abort. */
 export async function crawlStaticItems(url: string, bbox: number[] | null, limit: number, onProgress?: (msg: string) => void, signal?: AbortSignal, window?: { from: number; to: number }, onItems?: (items: StacItem[], read: number, total: number) => void): Promise<StacItem[]> {
   const items: StacItem[] = []
-  const queue: { url: string; depth: number }[] = [{ url, depth: 0 }]
+  // `branch` and `title`: the list a child was named in, to recognise it in a
+  // twin branch.
+  type Queued = { url: string; depth: number; title?: string; branch?: Branch }
+  type Branch = { titles: Set<string>; outside: Set<string>; twin?: Branch }
+  const branches: Branch[] = []
+  const queue: Queued[] = [{ url, depth: 0 }]
+  const bulk: Queued[] = []
   // The links to read, then the ones whose file name was already listed by
   // another collection: likely copies, read last and only to make sure.
   type ItemLink = { href: string; parent: string; copy: boolean }
@@ -135,46 +180,6 @@ export async function crawlStaticItems(url: string, bbox: number[] | null, limit
   const stemOwner = new Map<string, string>()
   const seen = new Set<string>()
   let visited = 0
-  // Children are fetched sixteen at a time: OpenTopography's root alone has
-  // 283 collections, which took minutes one by one.
-  while (queue.length && links.length < limit * 4 && copies.length < limit * 8) {
-    const batch: { url: string; depth: number }[] = []
-    while (queue.length && batch.length < 16) {
-      const next = queue.shift()!
-      if (seen.has(next.url) || next.depth > 4) continue
-      seen.add(next.url)
-      batch.push(next)
-    }
-    const nodes = await Promise.all(batch.map(({ url: u, depth }) => (depth ? fetchNode(u, signal) : readNode(u, signal))))
-    signal?.throwIfAborted()
-    visited += batch.length
-    onProgress?.(`Crawling the catalog: ${visited} read, ${queue.length} queued, ${links.length} items found…`)
-    nodes.forEach((node, i) => {
-      if (!node) return
-      const { url: u, depth } = batch[i]
-      // Skip whole collections that cannot overlap the viewport, or the
-      // date window (a collection's temporal extent; an open end is null).
-      const ext = bbox2d(node.extent?.spatial?.bbox?.[0])
-      if (bbox && ext && !boxesMeet(ext, bbox as Bbox)) return
-      const temporal = node.extent?.temporal?.interval?.[0]
-      if (window && temporal) {
-        const s = temporal[0] ? Date.parse(temporal[0]) : -Infinity, e = temporal[1] ? Date.parse(temporal[1]) : Infinity
-        if (e < window.from || s > window.to) return
-      }
-      for (const l of node.links ?? []) {
-        const href = resolveHref(u, l.href)
-        if (l.rel === "item") {
-          if (linked.has(href)) continue
-          linked.add(href)
-          const stem = linkStem(href)
-          const owner = stemOwner.get(stem)
-          if (owner === undefined) stemOwner.set(stem, u)
-          const copy = owner !== undefined && owner !== u
-          ;(copy ? copies : links).push({ href, parent: u, copy })
-        } else if (l.rel === "child") queue.push({ url: href, depth: depth + 1 })
-      }
-    })
-  }
   const identities = new Set<string>()
   // Copies confirmed per collection; a collection with one link that was no
   // copy after all (an id reused for another place) is read in full.
@@ -201,9 +206,62 @@ export async function crawlStaticItems(url: string, bbox: number[] | null, limit
     // The items so far, for a caller that shows them as they come.
     onItems?.(items.slice(0, limit), read, total)
   }
-  for (let i = 0; i < links.length && items.length < limit; i += 16) {
-    await readBatch(links.slice(i, i + 16), Math.min(i + 16, links.length), links.length)
+  // Children are fetched sixteen at a time: OpenTopography's root alone has
+  // 283 collections, which took minutes one by one.
+  // A catalog that offers nothing but oversized listings gets them read.
+  const maxRead = Math.max(2000, limit * 8)
+  let next = 0
+  while ((queue.length || (!linked.size && bulk.length)) && items.length < limit && next < maxRead && copies.length < limit * 8) {
+    const whole = !queue.length
+    if (whole) queue.push(...bulk.splice(0).map((q) => { seen.delete(q.url); return q }))
+    const batch: Queued[] = []
+    while (queue.length && batch.length < 16) {
+      const q = queue.shift()!
+      if (seen.has(q.url) || q.depth > 4) continue
+      if (q.title && q.branch?.twin?.outside.has(q.title)) { q.branch.outside.add(q.title); continue }
+      // Its twin's list is still being read: wait for what that one says.
+      if (q.branch?.twin && batch.some((x) => x.branch === q.branch?.twin)) { queue.unshift(q); break }
+      seen.add(q.url)
+      batch.push(q)
+    }
+    const nodes = await Promise.all(batch.map(({ url: u, depth }) => (!depth ? readNode(u, signal) : whole ? fetchNode(u, signal) : readChildNode(u, signal))))
+    signal?.throwIfAborted()
+    visited += batch.length
+    onProgress?.(`Crawling the catalog: ${visited} read, ${queue.length} queued, ${links.length} items found…`)
+    nodes.forEach((node, i) => {
+      if (!node) return
+      const { url: u, depth, title, branch } = batch[i]
+      if (isBulk(node)) { bulk.push(batch[i]); return }
+      // Skip whole collections that cannot overlap the viewport, or the
+      // date window (a collection's temporal extent; an open end is null).
+      const ext = bbox2d(node.extent?.spatial?.bbox?.[0])
+      if (bbox && ext && !boxesMeet(ext, bbox as Bbox)) { if (title) branch?.outside.add(title); return }
+      const temporal = node.extent?.temporal?.interval?.[0]
+      if (window && temporal) {
+        const s = temporal[0] ? Date.parse(temporal[0]) : -Infinity, e = temporal[1] ? Date.parse(temporal[1]) : Infinity
+        if (e < window.from || s > window.to) return
+      }
+      const own = childBranch(node, branches)
+      for (const l of node.links ?? []) {
+        const href = resolveHref(u, l.href)
+        if (l.rel === "item") {
+          if (linked.has(href)) continue
+          linked.add(href)
+          const stem = linkStem(href)
+          const owner = stemOwner.get(stem)
+          if (owner === undefined) stemOwner.set(stem, u)
+          const copy = owner !== undefined && owner !== u
+          ;(copy ? copies : links).push({ href, parent: u, copy })
+        } else if (l.rel === "child") queue.push({ url: href, depth: depth + 1, title: l.title, branch: own })
+      }
+    })
+    // What this batch found, before the rest of the walk: a catalog of 1,219
+    // sites takes half a minute to walk, its first items two seconds.
+    for (; next < links.length && items.length < limit && next < maxRead; next += 16) {
+      await readBatch(links.slice(next, next + 16), Math.min(next + 16, links.length), links.length)
+    }
   }
+  if (next >= maxRead && next < links.length && !items.length) throw new Error(`Nothing in this view among the first ${next.toLocaleString("en")} of ${links.length.toLocaleString("en")} items, and the list does not say where each one is. Choose a part of the catalog sorted by place.`)
   // The likely copies: a few of each collection first, then what is left of
   // the collections where one was not a copy.
   const probed = new Map<string, number>()

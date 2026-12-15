@@ -18,6 +18,7 @@ let docs: Docs = recorded
 let calls: string[] = []
 let failing = new Set<string>()
 let delayMs = 0
+const sizes = new Map<string, number>()
 /** The same catalog under another host, so a test starts with nothing cached. */
 const onHost = (host: string): { docs: Docs; root: string } => ({
   docs: JSON.parse(JSON.stringify(recorded).replaceAll("unesco-planet-baseline.prod.heritagewatch.ai", host)) as Docs,
@@ -32,7 +33,7 @@ globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
   })
   if (init?.signal?.aborted) throw new DOMException("Aborted", "AbortError")
   if (failing.has(url) || !(url in docs)) return new Response("no", { status: 503 })
-  return new Response(JSON.stringify(docs[url]), { status: 200 })
+  return new Response(JSON.stringify(docs[url]), { status: 200, headers: sizes.has(url) ? { "content-length": String(sizes.get(url)) } : {} })
 }) as typeof fetch
 
 test("an item listed three ways comes once, and most copies are not read", async () => {
@@ -64,6 +65,43 @@ test("one file name in two collections, two different items: both kept", async (
   const items = await crawlStaticItems("https://tiles.test/c.json", null, 50)
   assert.deepEqual(items.map((i) => i.bbox?.[0]), [0, 1])
   assert.equal(items[0].links?.find((l) => l.rel === "self")?.href, "https://tiles.test/a/pass-1.json", "an item with no self link gets its own address")
+})
+
+/** Twenty sites one degree apart, one image each, listed whole, by site and by component. */
+const bigCatalog = (root: string): Docs => {
+  const child = (href: string, title?: string) => ({ rel: "child", href, title })
+  const ids = Array.from({ length: 20 }, (_, i) => i)
+  const item = (i: number) => ({ type: "Feature", id: `im-${i}`, bbox: [i, 0, i + 0.5, 0.5], properties: { datetime: "2023-02-07T00:00:00Z" }, assets: {} })
+  const extent = (i: number) => ({ spatial: { bbox: [[i, 0, i + 0.5, 0.5]] } })
+  return {
+    [`${root}/c.json`]: { links: [child("./all/c.json", "All"), child("./site/c.json", "Sites"), child("./part/c.json", "Parts")] },
+    [`${root}/all/c.json`]: { links: ids.map((i) => ({ rel: "item", href: `./im-${i}.json` })) },
+    [`${root}/site/c.json`]: { links: ids.map((i) => child(`./${i}/c.json`, `Site ${i}`)) },
+    [`${root}/part/c.json`]: { links: ids.map((i) => child(`./${i}/c.json`, `Site ${i}`)) },
+    ...Object.fromEntries(ids.flatMap((i) => [
+      [`${root}/all/im-${i}.json`, item(i)],
+      [`${root}/site/${i}/c.json`, { extent: extent(i), links: [{ rel: "item", href: `./im-${i}.json` }] }],
+      [`${root}/site/${i}/im-${i}.json`, item(i)],
+      [`${root}/part/${i}/c.json`, { links: [child("./x/c.json")] }],
+      [`${root}/part/${i}/x/c.json`, { extent: extent(i), links: [{ rel: "item", href: `./im-${i}.json` }] }],
+      [`${root}/part/${i}/x/im-${i}.json`, item(i)],
+    ])),
+  }
+}
+
+test("an oversized listing is left out when the rest says where things are, and a twin branch is opened only in view", async () => {
+  const root = "https://big.test"
+  docs = bigCatalog(root); calls = []; sizes.set(`${root}/all/c.json`, 30e6)
+  const items = await crawlStaticItems(`${root}/c.json`, [7.1, 0.1, 7.2, 0.2], 400)
+  assert.deepEqual(items.map((i) => i.id), ["im-7"])
+  assert.equal(calls.filter((u) => u.includes("/all/im-")).length, 0)
+  assert.deepEqual(calls.filter((u) => /\/part\/\d+\/c\.json/.test(u)), [`${root}/part/7/c.json`])
+})
+
+test("an oversized listing is read when there is nothing else", async () => {
+  const root = "https://only.test"
+  docs = { ...bigCatalog(root), [`${root}/c.json`]: { links: [{ rel: "child", href: "./all/c.json" }] } }; sizes.set(`${root}/all/c.json`, 30e6)
+  assert.deepEqual((await crawlStaticItems(`${root}/c.json`, [7.1, 0.1, 7.2, 0.2], 400)).map((i) => i.id), ["im-7"])
 })
 
 test("a failed or aborted read is asked again; one caller's abort leaves another's read alone", async () => {
