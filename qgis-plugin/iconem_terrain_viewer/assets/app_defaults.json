@@ -2431,7 +2431,9 @@
    "url": "https://cors-proxy.mrgriscom.workers.dev/?https://heatmap-external-b.strava.com/tiles/all/blue/{z}/{x}/{y}.png",
    "role": "overlay",
    "maxzoom": 11,
-   "description": "Where people run, ride, hike and ski: Strava's aggregated activity heatmap as PNG tiles, useful as a 'where are the paths' layer over terrain. Two catches, checked 2026-09-24. The server sends no Access-Control-Allow-Origin, so maplibre cannot fetch the tiles from a browser page; this entry goes through mrgriscom's public Cloudflare worker (cors-proxy.mrgriscom.workers.dev, checked 2026-09-24), a third-party proxy that can disappear or throttle at any time - swap the prefix for your own worker if it does. And anonymous access stops at z11 (z12+ answers 403 without a logged-in Strava session's cookies), hence the maxzoom. Colour variants: blue, hot, orange, purple, gray; activity filters: all, ride, run, water, winter. Strava terms apply; the heatmap is for personal use."
+   "description": "Where people run, ride, hike and ski: Strava's aggregated activity heatmap as PNG tiles, useful as a 'where are the paths' layer over terrain. Two catches, checked 2026-09-24. The server sends no Access-Control-Allow-Origin, so maplibre cannot fetch the tiles from a browser page; this entry goes through mrgriscom's public Cloudflare worker (cors-proxy.mrgriscom.workers.dev, checked 2026-09-24), a third-party proxy that can disappear or throttle at any time - swap the prefix for your own worker if it does. And anonymous access stops at z11 (z12+ answers 403 without a logged-in Strava session's cookies), hence the maxzoom. Colour variants: blue, hot, orange, purple, gray; activity filters: all, ride, run, water, winter. Strava terms apply; the heatmap is for personal use.",
+   "licenseName": "Strava terms: the heatmap is for personal use",
+   "licenseUrl": "https://www.strava.com/legal/terms"
   },
   {
    "id": "custom-basemap-ign-planign",
@@ -2445,7 +2447,10 @@
     9.8,
     51.5
    ],
-   "description": "IGN's own vector-styled topographic basemap, raster WMTS from the keyless Geoplateforme. Pairs naturally with the FRA LiDAR HD terrain sources. Licence Etalab 2.0, (c) IGN."
+   "description": "IGN's own vector-styled topographic basemap, raster WMTS from the keyless Geoplateforme. Pairs naturally with the FRA LiDAR HD terrain sources. Licence Etalab 2.0, (c) IGN.",
+   "attribution": "\u00a9 IGN",
+   "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
   },
   {
    "id": "custom-basemap-ign-ortho",
@@ -2459,14 +2464,20 @@
     9.8,
     51.5
    ],
-   "description": "IGN's national aerial orthophotography, keyless WMTS from the Geoplateforme. Licence Etalab 2.0, (c) IGN."
+   "description": "IGN's national aerial orthophotography, keyless WMTS from the Geoplateforme. Licence Etalab 2.0, (c) IGN.",
+   "attribution": "\u00a9 IGN",
+   "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
   },
   {
    "id": "custom-basemap-1770049293519",
    "name": "ESRI World_Imagery",
    "type": "tms",
    "url": "https://server.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false",
-   "description": ""
+   "description": "",
+   "attribution": "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community",
+   "licenseName": "Esri Master License Agreement and terms of use",
+   "licenseUrl": "https://goto.arcgis.com/termsofuse/viewsummary"
   },
   {
    "id": "custom-basemap-1770049293518",
@@ -2474,6 +2485,9 @@
    "type": "cog",
    "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/36/Q/WD/2020/7/S2A_36QWD_20200701_0_L2A/TCI.tif",
    "description": "",
+   "attribution": "Contains modified Copernicus Sentinel data 2020",
+   "licenseName": "Copernicus Sentinel data terms (free and open)",
+   "licenseUrl": "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
    "citation": "Sentinel-2 Cloud-Optimized GeoTIFFs [Dataset]. Registry of Open Data on AWS. https://doi.org/10.60489/RODA.9J28F8",
    "doi": "10.60489/RODA.9J28F8"
   },
@@ -2482,21 +2496,30 @@
    "name": "GRC - Amphipolis RGB Iconem",
    "type": "cog",
    "url": "https://3d.iconem.com/greece/amphipolis/Amphipolis_general_rgb_10cm_cog_cropped_alpha.tif",
-   "description": ""
+   "description": "",
+   "attribution": "\u00a9 Iconem",
+   "licenseName": "Not stated (ask Iconem)",
+   "licenseUrl": "https://iconem.com"
   },
   {
    "id": "dura-w-05mm",
    "name": "SYR - Dura Synagogue - W-0.5mm RGB",
    "type": "cog",
    "url": "https://3d.iconem.com/syria/DuraEuropos_Synagogue/DuraEuropos_Synagogue_W_0.5mm_RGB_fakegeo.cog.tiff",
-   "description": ""
+   "description": "",
+   "attribution": "\u00a9 Iconem",
+   "licenseName": "Not stated (ask Iconem)",
+   "licenseUrl": "https://iconem.com"
   },
   {
    "id": "dura-grid-2mm",
    "name": "SYR - Dura Synagogue - GRID-2mm RGB",
    "type": "cog",
    "url": "https://3d.iconem.com/syria/DuraEuropos_Synagogue/DuraEuropos_Synagogue_2mm_RGB_mosaic.cog.tiff",
-   "description": ""
+   "description": "",
+   "attribution": "\u00a9 Iconem",
+   "licenseName": "Not stated (ask Iconem)",
+   "licenseUrl": "https://iconem.com"
   },
   {
    "id": "stadia-stamen-watercolor",
@@ -2504,7 +2527,11 @@
    "type": "tilejson",
    "url": "https://tiles.stadiamaps.com/styles/stamen_watercolor/rendered.json",
    "domainLocked": true,
-   "description": "Stamen's hand-painted watercolor style, served by Stadia Maps as a rendered raster TileJSON. Domain-locked: Stadia authorizes the app's own sites by domain, so the tiles answer 401 anywhere else (QGIS, the tile service, another site) unless you add your own Stadia key."
+   "description": "Stamen's hand-painted watercolor style, served by Stadia Maps as a rendered raster TileJSON. Domain-locked: Stadia authorizes the app's own sites by domain, so the tiles answer 401 anywhere else (QGIS, the tile service, another site) unless you add your own Stadia key.",
+   "attribution": "\u00a9 Stadia Maps \u00a9 Stamen Design \u00a9 OpenStreetMap contributors",
+   "shortAttribution": "\u00a9 Stadia Maps, \u00a9 Stamen Design, \u00a9 OpenStreetMap",
+   "licenseName": "Stadia Maps terms; ODbL 1.0 (OpenStreetMap data)",
+   "licenseUrl": "https://docs.stadiamaps.com/attribution/"
   },
   {
    "id": "waymarked-trails-hiking",
@@ -2512,7 +2539,10 @@
    "type": "tms",
    "url": "https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png",
    "role": "overlay",
-   "description": "Hiking route overlay from waymarkedtrails.org, meant to stack on top of another basemap"
+   "description": "Hiking route overlay from waymarkedtrails.org, meant to stack on top of another basemap",
+   "attribution": "\u00a9 waymarkedtrails.org, \u00a9 OpenStreetMap contributors",
+   "licenseName": "CC BY-SA 3.0 DE (overlay), ODbL 1.0 (data); overlay tiles for non-commercial sites",
+   "licenseUrl": "https://hiking.waymarkedtrails.org/#help-legal"
   },
   {
    "id": "nasa-gibs-imerg-precipitation-30min",
@@ -3212,6 +3242,10 @@
    "maxzoom": 16,
    "description": "Pre-colored global land cover map (tree cover, cropland, built-up, water, etc. per the official ESA WorldCover legend), served as standard XYZ tiles by Terrascope's mapproxy \u2014 CORS-open, no API key. CC BY 4.0, see https://esa-worldcover.org",
    "infoUrl": "https://esa-worldcover.org",
+   "attribution": "\u00a9 ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+   "shortAttribution": "\u00a9 ESA WorldCover, CC BY 4.0",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
    "citation": "Zanaga, D., Van De Kerchove, R., Daems, D., De Keersmaecker, W., Brockmann, C., Kirches, G., Wevers, J., Cartus, O., Santoro, M., Fritz, S., Lesiv, M., Herold, M., Tsendbazar, N.-E., Xu, P., Ramoino, F., & Arino, O. (2022). ESA WorldCover 10 m 2021 v200. Zenodo. https://doi.org/10.5281/zenodo.7254221",
    "doi": "10.5281/zenodo.7254221"
   },
@@ -3224,6 +3258,10 @@
    "maxzoom": 16,
    "description": "The first ESA WorldCover edition (v100, Sentinel-1 and Sentinel-2 of 2020), same 11-class legend and same Terrascope tile service as the 2021 map. The two editions come from different algorithm versions, so a difference between them is not land cover change. CORS-open, no API key. CC BY 4.0.",
    "infoUrl": "https://esa-worldcover.org",
+   "attribution": "\u00a9 ESA WorldCover project 2020 / Contains modified Copernicus Sentinel data (2020) processed by ESA WorldCover consortium",
+   "shortAttribution": "\u00a9 ESA WorldCover, CC BY 4.0",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
    "citation": "Zanaga, D., Van De Kerchove, R., De Keersmaecker, W., Souverijns, N., Brockmann, C., Quast, R., Wevers, J., Grosu, A., Paccini, A., Vergnaud, S., Cartus, O., Santoro, M., Fritz, S., Georgieva, I., Lesiv, M., Carter, S., Herold, M., Li, L., Tsendbazar, N.-E., Ramoino, F., & Arino, O. (2021). ESA WorldCover 10 m 2020 v100. Zenodo. https://doi.org/10.5281/zenodo.5571936",
    "doi": "10.5281/zenodo.5571936"
   },
@@ -3236,6 +3274,9 @@
    "maxzoom": 15,
    "description": "Sentinel-2 10 m land use and land cover of the world by Impact Observatory, Microsoft and Esri: nine classes (water, trees, flooded vegetation, crops, built area, bare ground, snow and ice, clouds, rangeland), one map a year since 2017, drawn here with the service's default mosaic and colours. An ArcGIS ImageServer read through exportImage, one picture per tile: CORS echoes the Origin, no key. CC BY 4.0.",
    "infoUrl": "https://livingatlas.arcgis.com/landcover/",
+   "attribution": "Impact Observatory, Microsoft, and Esri",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
    "citation": "Karra, K., Kontgis, C., Statman-Weil, Z., Mazzariello, J. C., Mathis, M., & Brumby, S. P. (2021). Global land use / land cover with Sentinel 2 and deep learning. 2021 IEEE International Geoscience and Remote Sensing Symposium IGARSS, 4704-4707. https://doi.org/10.1109/IGARSS47720.2021.9553499",
    "doi": "10.1109/IGARSS47720.2021.9553499"
   },
@@ -3248,7 +3289,11 @@
    "minzoom": 1,
    "maxzoom": 16,
    "description": "The first global 10 m land cover map of the Copernicus Land Monitoring Service (Land Cover and Forest Monitoring, LCM-10 v100, reference year 2020), made from Copernicus Sentinel data and drawn in a legend close to ESA WorldCover's. It succeeds the Copernicus 100 m maps of 2015 to 2019. Pre-coloured XYZ tiles from Terrascope's mapproxy (layer LCM_2020, the same service as WorldCover), CORS-open, no API key. CC BY 4.0, Copernicus Land Monitoring Service.",
-   "infoUrl": "https://land.copernicus.eu/en/products/global-dynamic-land-cover/land-cover-2020-raster-10-m-global-annual"
+   "infoUrl": "https://land.copernicus.eu/en/products/global-dynamic-land-cover/land-cover-2020-raster-10-m-global-annual",
+   "attribution": "Generated using European Union's Copernicus Land Monitoring Service information",
+   "shortAttribution": "Copernicus Land Monitoring Service",
+   "licenseName": "Copernicus Land Monitoring Service data policy (free, with attribution)",
+   "licenseUrl": "https://land.copernicus.eu/en/data-policy"
   },
   {
    "id": "copernicus-cgls-lc100-2019",
@@ -3266,6 +3311,10 @@
    "categorical": true,
    "description": "Copernicus Global Land Service land cover, collection 3 (v3.0.1), epoch 2019: the discrete classification at 100 m from PROBA-V, 23 classes of the FAO Land Cover Classification System (closed and open forest by leaf type, shrubs, herbaceous vegetation, cropland, built-up, bare, snow and ice, water, wetland, moss and lichen), about 80 % overall accuracy, 60S to 80N. Terrascope's map services for it no longer answer and the official COGs on the Copernicus Data Space need a login, so this reads the cloud-optimized copy of the Zenodo file republished on Source Cooperative by the Boettiger Lab: one 2.4 GB COG in EPSG:4326 with its colour table, CORS-open. A geographic file, so it always goes through titiler (the endpoint in Settings), read with nearest neighbour so that class codes are not blended; about a second a tile. 100 m is zoom 10, further in is upsampled. CC BY 4.0, Copernicus Service information 2020 (Buchhorn et al., doi 10.5281/zenodo.3939050).",
    "infoUrl": "https://zenodo.org/records/3939050",
+   "attribution": "Buchhorn et al., Copernicus Global Land Service: Land Cover 100m. CC BY 4.0",
+   "shortAttribution": "Copernicus Global Land Service, CC BY 4.0",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
    "citation": "Buchhorn, M., Smets, B., Bertels, L., De Roo, B., Lesiv, M., Tsendbazar, N.-E., Herold, M., & Fritz, S. (2020). Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2019: Globe (Version V3.0.1). Zenodo. https://doi.org/10.5281/zenodo.3939050",
    "doi": "10.5281/zenodo.3939050"
   },
@@ -3286,6 +3335,10 @@
    "categorical": true,
    "description": "The base epoch (2015) of the same Copernicus 100 m land cover, same 23 classes and colours as the 2019 entry: the two come from one algorithm version, so differences between them are land cover change as the product sees it. This is the publisher's own file on Zenodo, read in place through titiler: a tiled GeoTIFF with no overviews, so it is slow (about 10 s for a first view, measured) and only asked from zoom 6; Zenodo also limits anonymous requests to about 130 a minute, so a fast pan can leave holes. The 2016, 2017 and 2018 epochs are on Zenodo in the same form (records 3518026, 3518036, 3518038) and can be added by address as a COG pinned to titiler. CC BY 4.0, Copernicus Service information 2020 (doi 10.5281/zenodo.3939038).",
    "infoUrl": "https://zenodo.org/records/3939038",
+   "attribution": "Buchhorn et al., Copernicus Global Land Service: Land Cover 100m. CC BY 4.0",
+   "shortAttribution": "Copernicus Global Land Service, CC BY 4.0",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
    "citation": "Buchhorn, M., Smets, B., Bertels, L., De Roo, B., Lesiv, M., Tsendbazar, N.-E., Herold, M., & Fritz, S. (2020). Copernicus Global Land Service: Land Cover 100m: collection 3: epoch 2015: Globe (Version V3.0.1). Zenodo. https://doi.org/10.5281/zenodo.3939038",
    "doi": "10.5281/zenodo.3939038"
   },
@@ -3298,6 +3351,10 @@
    "maxzoom": 8,
    "description": "The MODIS Terra and Aqua combined land cover type product (MCD12Q1) in the 17 IGBP classes, 500 m, one map a year from 2001 to 2024; the 'default' time segment resolves to the latest year GIBS holds. Coarse, for continental reading. Standard WMTS-as-XYZ tiles from NASA GIBS, CORS-open, no key. Public domain (NASA).",
    "infoUrl": "https://lpdaac.usgs.gov/products/mcd12q1v061/",
+   "attribution": "NASA GIBS, MODIS MCD12Q1",
+   "shortAttribution": "NASA GIBS",
+   "licenseName": "NASA open data (no restrictions)",
+   "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies",
    "citation": "Friedl, M., & Sulla-Menashe, D. (2022). MODIS/Terra+Aqua Land Cover Type Yearly L3 Global 500m SIN Grid V061. NASA Land Processes Distributed Active Archive Center. https://doi.org/10.5067/MODIS/MCD12Q1.061",
    "doi": "10.5067/MODIS/MCD12Q1.061"
   },
@@ -3358,6 +3415,10 @@
    ],
    "description": "Corine Land Cover 2018, the European land cover and land use inventory of the Copernicus Land Monitoring Service: 44 classes in three levels, 25 ha minimum mapping unit, photo-interpreted by the 39 EEA countries. Served by the EEA's discomap ArcGIS MapServer through export, one picture per tile (the service has no tile cache): CORS echoes the Origin, no key. Free and open, attribution to the European Environment Agency and Copernicus.",
    "infoUrl": "https://land.copernicus.eu/en/products/corine-land-cover/clc2018",
+   "attribution": "Generated using European Union's Copernicus Land Monitoring Service information; https://doi.org/10.2909/960998c1-1870-4e82-8051-6485205ebbac",
+   "shortAttribution": "Copernicus Land Monitoring Service, EEA",
+   "licenseName": "Copernicus Land Monitoring Service data policy (free, with attribution)",
+   "licenseUrl": "https://land.copernicus.eu/en/data-policy",
    "citation": "European Environment Agency (2019). CORINE Land Cover 2018 (raster 100 m), Europe, 6-yearly - version 2020_20u1, May 2020. https://doi.org/10.2909/960998c1-1870-4e82-8051-6485205ebbac",
    "doi": "10.2909/960998c1-1870-4e82-8051-6485205ebbac"
   },
@@ -3376,6 +3437,10 @@
    ],
    "description": "The National Land Cover Database 2021 of the USGS and the MRLC consortium: 16 classes at 30 m from Landsat over the conterminous United States, in the standard NLCD colours. WMS of the MRLC GeoServer, CORS-open, no key. The Annual NLCD series (1985 to 2024) that replaces it is only on that server as a test layer so far. Public domain (USGS).",
    "infoUrl": "https://www.mrlc.gov/data/nlcd-2021-land-cover-conus",
+   "attribution": "U.S. Geological Survey, National Land Cover Database (MRLC)",
+   "shortAttribution": "USGS NLCD",
+   "licenseName": "Public domain (US Government)",
+   "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
    "citation": "Dewitz, J. (2023). National Land Cover Database (NLCD) 2021 Products. U.S. Geological Survey. https://doi.org/10.5066/P9JZ7AO3",
    "doi": "10.5066/P9JZ7AO3"
   },
@@ -3394,7 +3459,10 @@
     51.5
    ],
    "description": "IGN's large-scale land cover reference (Occupation du sol a grande echelle, next generation, 2021-2023 edition), the cover dimension: built, unbuilt sealed, bare, water, tree, shrub and herbaceous classes drawn as polygons accurate to a few metres, produced by AI segmentation of the aerial orthophotos then checked. Published department by department, so some are still empty. Keyless WMTS from the Geoplateforme, CORS-open. Licence Ouverte / Etalab 2.0, (c) IGN.",
-   "infoUrl": "https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_OCS-GE"
+   "infoUrl": "https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_OCS-GE",
+   "attribution": "\u00a9 IGN",
+   "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
   },
   {
    "id": "custom-basemap-ign-ocsge-usage",
@@ -3411,7 +3479,10 @@
     51.5
    ],
    "description": "The use dimension of IGN's OCS GE (2021-2023 edition): the same polygons as the land cover layer, classed by what the land is used for (agriculture, forestry, extraction, residential, production, transport networks, services, abandoned). Published department by department. Keyless WMTS from the Geoplateforme, CORS-open. Licence Ouverte / Etalab 2.0, (c) IGN.",
-   "infoUrl": "https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_OCS-GE"
+   "infoUrl": "https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_OCS-GE",
+   "attribution": "\u00a9 IGN",
+   "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
   },
   {
    "id": "custom-basemap-ign-cosia",
@@ -3428,7 +3499,10 @@
     51.5
    ],
    "description": "CoSIA (Couverture du Sol par Intelligence Artificielle): IGN's 16-class land cover predicted by a deep-learning model on the 20 cm national orthophotos, the raw material of OCS GE, sharp to the single tree, hedge and swimming pool. Published department by department. Keyless WMTS from the Geoplateforme, CORS-open. Licence Ouverte / Etalab 2.0, (c) IGN.",
-   "infoUrl": "https://geoservices.ign.fr/cosia"
+   "infoUrl": "https://geoservices.ign.fr/cosia",
+   "attribution": "\u00a9 IGN",
+   "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
   },
   {
    "id": "maya-lidar-tikal-hs",
@@ -5576,12 +5650,12 @@
     -9.141
    ],
    "libraryGroup": "relief",
-   "description": "Hillshade from Queensland's elevation ImageServer (QldDem), rendered on the server through the service's published 'Hillshade' raster function (Slope and Aspect are also offered). QldDem mosaics the latest public 0.5 m and 1 m lidar DTMs with drone, photogrammetric and SRTM data and bathymetry. Each image is rendered on request, not cached, so it is slower than a tile service. Greyscale PNG. data.qld.gov.au lists the Queensland DEM services under CC BY (3.0 AU for the public DEM time-series service); credit the State of Queensland as in the service copyright text.",
+   "description": "Hillshade from Queensland's elevation ImageServer (QldDem), rendered on the server through the service's published 'Hillshade' raster function (Slope and Aspect are also offered). QldDem mosaics the latest public 0.5 m and 1 m lidar DTMs with drone, photogrammetric and SRTM data and bathymetry. Each image is rendered on request, not cached, so it is slower than a tile service. Greyscale PNG. data.qld.gov.au lists this DEM service under CC BY-NC 4.0 (read 2026-12-15); credit the State of Queensland as in the service copyright text.",
    "infoUrl": "https://www.data.qld.gov.au/dataset/queensland-elevation-dem-public-time-series-service",
    "attribution": "\u00a9 State of Queensland (Department of Natural Resources and Mines, Manufacturing and Regional and Rural Development)",
-   "shortAttribution": "\u00a9 State of Queensland, CC BY 3.0 AU",
-   "licenseName": "CC BY 3.0 AU (per data.qld.gov.au listing of the Queensland DEM services)",
-   "licenseUrl": "https://creativecommons.org/licenses/by/3.0/au/"
+   "shortAttribution": "\u00a9 State of Queensland, CC BY-NC 4.0",
+   "licenseName": "CC BY-NC 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/"
   },
   {
    "id": "nasa-gibs-merra2-wind-speed",
@@ -5591,7 +5665,11 @@
    "role": "overlay",
    "maxzoom": 6,
    "libraryGroup": "snow-weather",
-   "description": "Global surface wind speed (not direction), monthly-averaged from NASA's MERRA-2 reanalysis, served as standard WMTS-as-XYZ tiles by NASA GIBS \u2014 no API key. The 'default/default' time segment always resolves to GIBS's current default month, so this never goes stale like a fixed-timestamp overlay. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse (max zoom 6, ~a few hundred km/px) since it's a monthly global composite, not a live forecast \u2014 no open, no-key GFS-derived live wind-direction raster tile service was found (Windy/OpenWeatherMap's wind layers require a paid key; MapTiler's is a proprietary particle-field renderer, not tiles)."
+   "description": "Global surface wind speed (not direction), monthly-averaged from NASA's MERRA-2 reanalysis, served as standard WMTS-as-XYZ tiles by NASA GIBS \u2014 no API key. The 'default/default' time segment always resolves to GIBS's current default month, so this never goes stale like a fixed-timestamp overlay. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse (max zoom 6, ~a few hundred km/px) since it's a monthly global composite, not a live forecast \u2014 no open, no-key GFS-derived live wind-direction raster tile service was found (Windy/OpenWeatherMap's wind layers require a paid key; MapTiler's is a proprietary particle-field renderer, not tiles).",
+   "attribution": "NASA GIBS, MERRA-2 (GMAO)",
+   "shortAttribution": "NASA GIBS",
+   "licenseName": "NASA open data (no restrictions)",
+   "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
   },
   {
    "id": "nasa-gibs-merra2-air-temperature",
@@ -5602,7 +5680,11 @@
    "maxzoom": 6,
    "libraryGroup": "snow-weather",
    "description": "Air temperature 2 m above the ground. Monthly mean from NASA's MERRA-2 reanalysis (GMAO, 0.5 x 0.625 degree, 1980 onwards), served as WMTS-as-XYZ tiles by NASA GIBS: no key, CORS-open. The 'default' time segment resolves to the month GIBS holds as current, so the overlay does not go stale. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse by nature (GIBS stops at zoom 6), for regional and continental context. Public domain (NASA).",
-   "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/"
+   "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/",
+   "attribution": "NASA GIBS, MERRA-2 (GMAO)",
+   "shortAttribution": "NASA GIBS",
+   "licenseName": "NASA open data (no restrictions)",
+   "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
   },
   {
    "id": "nasa-gibs-merra2-dust",
@@ -5612,7 +5694,11 @@
    "role": "overlay",
    "maxzoom": 6,
    "description": "Dust mass concentration at the surface: Saharan, Arabian and Asian dust belts and their plumes. Monthly mean from NASA's MERRA-2 reanalysis (GMAO, 0.5 x 0.625 degree, 1980 onwards), served as WMTS-as-XYZ tiles by NASA GIBS: no key, CORS-open. The 'default' time segment resolves to the month GIBS holds as current, so the overlay does not go stale. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse by nature (GIBS stops at zoom 6), for regional and continental context. Public domain (NASA).",
-   "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/"
+   "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/",
+   "attribution": "NASA GIBS, MERRA-2 (GMAO)",
+   "shortAttribution": "NASA GIBS",
+   "licenseName": "NASA open data (no restrictions)",
+   "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
   },
   {
    "id": "nasa-gibs-merra2-aerosol-optical-thickness",
@@ -5622,7 +5708,11 @@
    "role": "overlay",
    "maxzoom": 6,
    "description": "Total aerosol optical thickness (extinction) at 550 nm: dust, smoke, sulphate and sea salt together, what hazes satellite imagery. Monthly mean from NASA's MERRA-2 reanalysis (GMAO, 0.5 x 0.625 degree, 1980 onwards), served as WMTS-as-XYZ tiles by NASA GIBS: no key, CORS-open. The 'default' time segment resolves to the month GIBS holds as current, so the overlay does not go stale. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse by nature (GIBS stops at zoom 6), for regional and continental context. Public domain (NASA).",
-   "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/"
+   "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/",
+   "attribution": "NASA GIBS, MERRA-2 (GMAO)",
+   "shortAttribution": "NASA GIBS",
+   "licenseName": "NASA open data (no restrictions)",
+   "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
   },
   {
    "id": "nasa-gibs-merra2-ozone-50hpa",
@@ -5632,7 +5722,11 @@
    "role": "overlay",
    "maxzoom": 6,
    "description": "Ozone mixing ratio in the lower stratosphere (50 hPa, about 20 km): the ozone layer, including the austral spring hole. Monthly mean from NASA's MERRA-2 reanalysis (GMAO, 0.5 x 0.625 degree, 1980 onwards), served as WMTS-as-XYZ tiles by NASA GIBS: no key, CORS-open. The 'default' time segment resolves to the month GIBS holds as current, so the overlay does not go stale. Every month since January 1980 is also on the timeline, as a catalog of its own (Catalogs, Global: MERRA-2). Coarse by nature (GIBS stops at zoom 6), for regional and continental context. Public domain (NASA).",
-   "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/"
+   "infoUrl": "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/",
+   "attribution": "NASA GIBS, MERRA-2 (GMAO)",
+   "shortAttribution": "NASA GIBS",
+   "licenseName": "NASA open data (no restrictions)",
+   "licenseUrl": "https://earthdata.nasa.gov/engage/open-data-services-software-policies"
   },
   {
    "id": "copernicus-marine-sst",
@@ -5641,7 +5735,11 @@
    "url": "https://wmts.marine.copernicus.eu/teroWmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&FORMAT=image/png&TILEMATRIXSET=EPSG:3857&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&LAYER=SST_GLO_SST_L4_NRT_OBSERVATIONS_010_001/METOFFICE-GLO-SST-L4-NRT-OBS-SST-V2/analysed_sst&STYLE=cmap:thermal",
    "role": "overlay",
    "maxzoom": 10,
-   "description": "Analysed sea surface temperature, the Met Office OSTIA gap-free daily analysis of satellite and in-situ measurements at 0.05 degrees, about 5 km. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\"."
+   "description": "Analysed sea surface temperature, the Met Office OSTIA gap-free daily analysis of satellite and in-situ measurements at 0.05 degrees, about 5 km. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\".",
+   "attribution": "Generated using E.U. Copernicus Marine Service Information",
+   "shortAttribution": "Copernicus Marine",
+   "licenseName": "Copernicus Marine Service licence (free, with attribution)",
+   "licenseUrl": "https://marine.copernicus.eu/user-corner/service-commitments-and-licence"
   },
   {
    "id": "copernicus-marine-chlorophyll",
@@ -5650,7 +5748,11 @@
    "url": "https://wmts.marine.copernicus.eu/teroWmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&FORMAT=image/png&TILEMATRIXSET=EPSG:3857&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&LAYER=OCEANCOLOUR_GLO_BGC_L4_NRT_009_102/cmems_obs-oc_glo_bgc-plankton_nrt_l4-olci-300m_P1M_202211/CHL&STYLE=cmap:algae,logScale",
    "role": "overlay",
    "maxzoom": 10,
-   "description": "Chlorophyll-a concentration on a log scale as measured from space: the monthly mean of the Sentinel-3 OLCI observations at 300 m, for the latest complete month (about five weeks behind). The daily satellite product is not used: it keeps only its last ten days and fails on the latest three, so neither its default day nor a fixed date holds. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\"."
+   "description": "Chlorophyll-a concentration on a log scale as measured from space: the monthly mean of the Sentinel-3 OLCI observations at 300 m, for the latest complete month (about five weeks behind). The daily satellite product is not used: it keeps only its last ten days and fails on the latest three, so neither its default day nor a fixed date holds. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\".",
+   "attribution": "Generated using E.U. Copernicus Marine Service Information",
+   "shortAttribution": "Copernicus Marine",
+   "licenseName": "Copernicus Marine Service licence (free, with attribution)",
+   "licenseUrl": "https://marine.copernicus.eu/user-corner/service-commitments-and-licence"
   },
   {
    "id": "copernicus-marine-currents",
@@ -5659,7 +5761,11 @@
    "url": "https://wmts.marine.copernicus.eu/teroWmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&FORMAT=image/png&TILEMATRIXSET=EPSG:3857&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&LAYER=GLOBAL_ANALYSISFORECAST_PHY_001_024/cmems_mod_glo_phy-cur_anfc_0.083deg_P1D-m_202406/sea_water_velocity&STYLE=cmap:speed,vectorStyle:solidAndVector",
    "role": "overlay",
    "maxzoom": 10,
-   "description": "Sea water velocity at the surface: speed as colour with direction arrows, from the global physics analysis and forecast at 1/12 degree, about 8 km. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\"."
+   "description": "Sea water velocity at the surface: speed as colour with direction arrows, from the global physics analysis and forecast at 1/12 degree, about 8 km. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\".",
+   "attribution": "Generated using E.U. Copernicus Marine Service Information",
+   "shortAttribution": "Copernicus Marine",
+   "licenseName": "Copernicus Marine Service licence (free, with attribution)",
+   "licenseUrl": "https://marine.copernicus.eu/user-corner/service-commitments-and-licence"
   },
   {
    "id": "copernicus-marine-sea-ice",
@@ -5668,7 +5774,11 @@
    "url": "https://wmts.marine.copernicus.eu/teroWmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&FORMAT=image/png&TILEMATRIXSET=EPSG:3857&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&LAYER=GLOBAL_ANALYSISFORECAST_PHY_001_024/cmems_mod_glo_phy_anfc_0.083deg_P1D-m_202406/siconc&STYLE=cmap:ice",
    "role": "overlay",
    "maxzoom": 10,
-   "description": "Sea ice concentration in both polar oceans, from the global physics analysis and forecast at 1/12 degree. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\"."
+   "description": "Sea ice concentration in both polar oceans, from the global physics analysis and forecast at 1/12 degree. Copernicus Marine Service WMTS, no key, open CORS, transparent over land. No date in the request: the server draws its default day, so the overlay stays current. The layer id ends with the dataset's version stamp, which changes when Copernicus re-versions the dataset: see the Copernicus Marine dev page of the docs to find the new id. Free and open, credit \"E.U. Copernicus Marine Service Information\".",
+   "attribution": "Generated using E.U. Copernicus Marine Service Information",
+   "shortAttribution": "Copernicus Marine",
+   "licenseName": "Copernicus Marine Service licence (free, with attribution)",
+   "licenseUrl": "https://marine.copernicus.eu/user-corner/service-commitments-and-licence"
   },
   {
    "id": "basemap-esri-clarity",
@@ -5677,7 +5787,10 @@
    "url": "https://clarity.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
    "maxzoom": 20,
    "description": "Esri World Imagery served from the Clarity endpoint: the same mosaic as World Imagery, often a newer or sharper capture where Esri has refreshed it. Checked 2026-10-05 (CORS open, no key).",
-   "infoUrl": "https://www.arcgis.com/home/item.html?id=ab399b847323487dba26809bf11ea91a"
+   "infoUrl": "https://www.arcgis.com/home/item.html?id=ab399b847323487dba26809bf11ea91a",
+   "attribution": "Source: Esri, Vantor, Earthstar Geographics, IGN, and the GIS User Community",
+   "licenseName": "Esri Master License Agreement and terms of use",
+   "licenseUrl": "https://goto.arcgis.com/termsofuse/viewsummary"
   },
   {
    "id": "basemap-yandex-sat",
@@ -5686,7 +5799,10 @@
    "url": "epsg3395://https://core-sat.maps.yandex.net/tiles?l=sat&x={x}&y={y}&z={z}&scale=1&lang=ru_RU",
    "maxzoom": 19,
    "description": "Yandex's satellite mosaic, often the sharpest free capture over Russia, Central Asia, the Caucasus and T\u00fcrkiye. Yandex cuts its tiles in World Mercator (EPSG:3395, the ellipsoid), not Web Mercator: a plain XYZ source would sit up to a dozen kilometres off at mid latitudes, so the epsg3395:// protocol resamples each tile's rows onto Web Mercator in the browser (lib/epsg3395-protocol.ts; the historical-satellite app did the same through titiler and a GDAL_WMS definition). Terms: Yandex Maps API, attribution required. Checked 2026-10-08 (CORS open, no key).",
-   "infoUrl": "https://yandex.com/maps/?l=sat"
+   "infoUrl": "https://yandex.com/maps/?l=sat",
+   "attribution": "\u00a9 Yandex",
+   "licenseName": "Yandex Maps terms: personal, non-commercial use; no publication without written permission",
+   "licenseUrl": "https://yandex.com/legal/maps_termsofuse/"
   },
   {
    "id": "basemap-at-orthofoto",
@@ -5701,7 +5817,10 @@
     49.05
    ],
    "description": "basemap.at orthophoto mosaic of Austria at 30 cm (CC BY 4.0, basemap.at). Checked 2026-10-05.",
-   "infoUrl": "https://basemap.at/"
+   "infoUrl": "https://basemap.at/",
+   "attribution": "Grundkarte: basemap.at",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
   },
   {
    "id": "basemap-cz-cuzk-ortofoto",
@@ -5716,7 +5835,10 @@
     51.1
    ],
    "description": "\u010c\u00daZK national orthophoto of Czechia, 12.5-25 cm, Web Mercator tile cache. Current only (CENIA's 1950s orthophoto is EPSG:5514 only). Checked 2026-10-05.",
-   "infoUrl": "https://geoportal.cuzk.cz/"
+   "infoUrl": "https://geoportal.cuzk.cz/",
+   "attribution": "\u00a9 \u010c\u00daZK",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
   },
   {
    "id": "basemap-nl-pdok-luchtfoto-hr",
@@ -5731,7 +5853,10 @@
     53.7
    ],
    "description": "The most recent nationwide orthophoto of the Netherlands at 7.5 to 8 cm (Beeldmateriaal Nederland, open data CC BY 4.0), as PDOK's WMTS in Web Mercator, keyless with open CORS; the layer always points at the latest flown year. Pairs with the NLD AHN terrain sources. The year-by-year Luchtfoto layers (2016 to today) are on the historical timeline's Netherlands catalog. Checked 2026-10-29.",
-   "infoUrl": "https://www.pdok.nl/introductie/-/article/luchtfoto-pdok"
+   "infoUrl": "https://www.pdok.nl/introductie/-/article/luchtfoto-pdok",
+   "attribution": "Beeldmateriaal Nederland (PDOK), CC BY 4.0",
+   "licenseName": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
   },
   {
    "id": "basemap-pl-ortofotomapa",
@@ -5746,7 +5871,9 @@
     54.9
    ],
    "description": "GUGiK current orthophoto of Poland, 25 cm and better. The dated series (1995-2025, a WMS TIME dimension) is EPSG:2180/4326 only, so not on the timeline yet. Checked 2026-10-05.",
-   "infoUrl": "https://www.geoportal.gov.pl/"
+   "infoUrl": "https://www.geoportal.gov.pl/",
+   "attribution": "\u00a9 GUGiK (geoportal.gov.pl)",
+   "licenseName": "Free of charge, no restrictions except bulk harvesting (Polish geodetic law; no formal open licence)"
   },
   {
    "id": "basemap-sinica-corona-1966",
@@ -5761,7 +5888,10 @@
     26.4
    ],
    "description": "Declassified US CORONA reconnaissance satellite photographs of Taiwan, 1966, georeferenced by the Academia Sinica Center for GIS. Also a tick on the historical timeline (Taiwan historical maps). Checked 2026-10-05.",
-   "infoUrl": "https://gis.sinica.edu.tw/"
+   "infoUrl": "https://gis.sinica.edu.tw/",
+   "attribution": "\u4e2d\u592e\u7814\u7a76\u9662 (Academia Sinica), Center for GIS; CORONA imagery U.S. Geological Survey",
+   "shortAttribution": "Academia Sinica Center for GIS",
+   "licenseName": "Not stated"
   },
   {
    "id": "basemap-sinica-corona-1969",
@@ -5776,7 +5906,10 @@
     26.4
    ],
    "description": "Declassified US CORONA reconnaissance satellite photographs of Taiwan, 1969, georeferenced by the Academia Sinica Center for GIS. Checked 2026-10-05.",
-   "infoUrl": "https://gis.sinica.edu.tw/"
+   "infoUrl": "https://gis.sinica.edu.tw/",
+   "attribution": "\u4e2d\u592e\u7814\u7a76\u9662 (Academia Sinica), Center for GIS; CORONA imagery U.S. Geological Survey",
+   "shortAttribution": "Academia Sinica Center for GIS",
+   "licenseName": "Not stated"
   },
   {
    "id": "custom-basemap-brgm-scan-geol",
@@ -5794,7 +5927,10 @@
    ],
    "opacity": 80,
    "description": "The printed geological maps of France by BRGM, the national geological survey, as one scale-dependent service: the 1:1 000 000 sheet to zoom 10, the 1:250 000 sheets at zooms 11 to 12, the 1:50 000 sheets from zoom 12 to 16. The server answers an empty tile outside those zooms, hence the range. CORS open, no key. Licence Ouverte / Etalab. (c) BRGM.",
-   "infoUrl": "https://www.brgm.fr/fr/ressource/carte-geologique-france"
+   "infoUrl": "https://www.brgm.fr/fr/ressource/carte-geologique-france",
+   "attribution": "\u00a9 BRGM",
+   "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
   },
   {
    "id": "custom-basemap-brgm-geol50-harm",
@@ -5812,7 +5948,10 @@
    ],
    "opacity": 70,
    "description": "BRGM's harmonised vector geological map of France at 1:50 000, one legend across the former sheet boundaries, drawn from zoom 6 to 15 (empty tiles beyond). CORS open, no key. Licence Ouverte / Etalab. (c) BRGM.",
-   "infoUrl": "https://www.brgm.fr/fr/ressource/carte-geologique-france"
+   "infoUrl": "https://www.brgm.fr/fr/ressource/carte-geologique-france",
+   "attribution": "\u00a9 BRGM",
+   "licenseName": "Licence Ouverte / Open Licence 2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
   },
   {
    "id": "timeatlas-venice-1729-harvard",

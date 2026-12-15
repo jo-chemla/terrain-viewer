@@ -1,0 +1,71 @@
+---
+title: "Attribution: the credit line each source requires"
+sidebarTitle: Attribution
+icon: Copyright
+description: "Which credit to print with a screenshot, export, video or embed made with Terrain Viewer: the exact line and licence of every terrain, imagery, historical, vector and weather source, with a copy button, and what stops a publication (non-commercial, viewing only, licence not stated)."
+---
+
+import { AttributionTable } from '@/components/attribution-table';
+
+Every map you publish from Terrain Viewer shows somebody's data, and nearly every provider asks to be named next to it. Find your terrain, your basemap and your overlays in the [table](#the-credit-of-every-source), copy their lines, and put them on or beside the picture.
+
+The table is made from the app's own source list at each build of this site. It is a help, not legal advice: **each provider's own terms prevail**, and they change. Follow the licence link before a commercial or large publication.
+
+## Where to put the credit
+
+| You publish | Put the credit |
+|---|---|
+| A screenshot in an article, a post or a slide | On the picture, bottom right, or in the caption right under it |
+| A video | On the picture while the map shows. An end card works only where the provider accepts it: Google does not |
+| A print, a poster, a book | On the map or right beside it, with the licence's address written out, since nobody can click paper |
+| An exhibition | On a panel next to the picture |
+| An embed or your own web map | In the map's corner. The embedded app already has it, folded under the "i" button |
+| A GeoTIFF or another data file | In the file's description, or in a text file beside it |
+
+Creative Commons licences ask for four things: the author, the licence with its link, the source, and a note when you changed the data. "© Kartverket, CC BY 4.0, hillshade by the author" has them all.
+
+- **A hillshade still needs the DEM's credit.** So do contours, a slope map, a sky view factor, a 3D view, a difference of two models, and any other picture computed from elevation. The data is in it even when no height can be read.
+- **Several sources, several credits.** Name every layer that can be seen: terrain, basemap, each overlay, and both sides of a swipe. Separate them with a semicolon: "Terrain © Mapterhorn; imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community".
+- **The strictest licence wins.** One non-commercial layer makes the whole picture non-commercial.
+- **Your own data** is credited as its provider asks, or not at all if it is yours.
+
+## What the app adds by itself
+
+| Output | Credit in it today | What is left to you |
+|---|---|---|
+| [Snapshot](/features/export-and-share#snapshot-to-disk-or-to-the-clipboard) saved to disk | The credits on screen go into the file's metadata (EXIF in a JPEG, text fields in a PNG). On the picture, the credit box is drawn as you see it, and it starts folded to an "i" | Click the "i" to open the credit box **before** saving, or write the caption |
+| Snapshot copied to the clipboard | The picture only: the browser drops the metadata | Open the credit box first, or write the caption |
+| [Video](/features/tools#animation) | None, neither on the frames nor in the file | Add the credit in your editor |
+| [DEM GeoTIFF and layers](/features/export-and-share#dem-geotiff-export) | None in the file | Keep the line beside the file |
+| [Embed](/features/embedding) | The map's own credit box, always there, folded to an "i" | Nothing for a web page. A screenshot of the embed needs its caption |
+| Bookmark pictures | None | Write the caption if you publish one |
+
+The credit box on the map uses a short form of some lines ("USGS 3DEP"). The table below has the full ones. Esri, Wayback, Google Earth and Bing change their credit with the place: the sidebar's **Source Info** gives the one for the view.
+
+## Providers with their own rules
+
+These pages were read on 2026-12-15.
+
+| Provider | What it asks |
+|---|---|
+| OpenStreetMap | "© OpenStreetMap contributors", with a link to [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright), or that address printed on paper. In a map's corner, or once per document for pictures. See the [attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines), which also cover films and games |
+| Esri | The text of the service's Credits field, in the lower right corner, or on or near a printed map. See [how to cite an ArcGIS Online basemap](https://support.esri.com/en-us/knowledge-base/what-is-the-correct-way-to-cite-an-arcgis-online-basema-000012040) |
+| Google (Maps, Earth) | Google and the imagery providers it names for the view, near the content and for as long as it shows: never moved to end credits, a footer or the back of a book. Print and commercial uses are limited. See the [geo guidelines](https://about.google/brand-resource-center/products-and-services/geo-guidelines/) |
+| Mapbox | The Mapbox logo and "© Mapbox, © OpenStreetMap", for its terrain and satellite tiles too. On a static picture or a print, in the text beside it, with mapbox.com/about/maps and openstreetmap.org/copyright. See [attribution](https://docs.mapbox.com/help/dive-deeper/attribution/) |
+| MapTiler | "© MapTiler © OpenStreetMap contributors", always visible. See [copyright](https://www.maptiler.com/copyright/) |
+| Bing | Microsoft's logo and copyright notices, neither removed nor hidden. Prints follow the [print rights](https://www.microsoft.com/en-us/maps/bing-maps/product/print-rights) |
+| Planet | "Image © 2026 Planet Labs PBC", with the year of the image. See [how to credit Planet](https://support.planet.com/hc/en-us/articles/115006038627) |
+| Cesium ion | The Cesium ion logo and the data credits themselves: on a still or a video, the folded "Data attribution" link is not enough, so use the caption or the end of the video. See the [attribution guide](https://cesium.com/learn/ion/content-usage-and-attribution-guide/) |
+| Copernicus | For Sentinel images, "Contains modified Copernicus Sentinel data" and the year. The Copernicus DEM has its own longer notice, in the table |
+
+## Crediting Terrain Viewer
+
+This is optional, and welcome: "Made with Terrain Viewer (Iconem), terrain-viewer.iconem.com". It never replaces the data credits.
+
+## The credit of every source
+
+Where a provider publishes a wording, the line is that wording. Where it does not, the line names the owner. "Not found, ask the provider" means we looked and found nothing. An amber label is something to settle before you publish; hover it for its meaning.
+
+<AttributionTable />
+
+A line is wrong or out of date? [Open an issue](https://github.com/Iconem/terrain-viewer/issues): the fix goes into the source's record, and the app, the [QGIS plugin](/dev/qgis-plugin) and this page all follow.

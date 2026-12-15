@@ -18,6 +18,7 @@ import { useEffect, useState } from "react"
 import * as maplibregl from "maplibre-gl"
 import { registerGEHistorical } from "./ge-timemachine/ge-historical.js"
 import { quantizeLocation } from "./wayback"
+import { STATIC_BASEMAP_ATTRIBUTIONS } from "./basemap-attribution"
 import { useAtomValue } from "jotai"
 import { geHiDpiTilesAtom } from "./settings-atoms"
 
@@ -55,7 +56,7 @@ export function geHistoricalTileSource(dateMs: number, hd = false): { tiles: str
   // be live-updated post-mount (react-map-gl's updateSource has no case for
   // it), so a value that changes per tile/date could never reach the map
   // through this prop regardless.
-  return { tiles: spec.tiles, tileSize: spec.tileSize, maxzoom: spec.maxzoom, attribution: "Google, see dynamic attribution in source panel" }
+  return { tiles: spec.tiles, tileSize: spec.tileSize, maxzoom: spec.maxzoom, attribution: STATIC_BASEMAP_ATTRIBUTIONS["ge-historical"] }
 }
 
 /** One Google Earth Historical tile as PNG bytes, resolved in-process — the

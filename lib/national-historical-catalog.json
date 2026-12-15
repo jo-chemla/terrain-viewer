@@ -13,7 +13,9 @@
   ],
   "note": "Staatsbetrieb Geobasisinformation Sachsen: historical orthophotos 1995-2020 in flight periods, and the Messtischblatt (before 1945), GDR and 1990s topographic maps.",
   "infoUrl": "https://www.landesvermessung.sachsen.de/historische-luftbilder-digitale-orthophotos-8794.html",
-  "licence": "DL-DE BY 2.0"
+  "licence": "DL-DE BY 2.0",
+  "attribution": "© GeoSN, dl-de/by-2-0",
+  "licenceUrl": "https://www.govdata.de/dl-de/by-2-0"
  },
  {
   "id": "cat-nat-niedersachsen",
@@ -61,7 +63,9 @@
   ],
   "note": "LVermGeo Rheinland-Pfalz historical orthophotos 1994-2025.",
   "infoUrl": "https://lvermgeo.rlp.de/",
-  "licence": "DL-DE BY 2.0"
+  "licence": "DL-DE BY 2.0",
+  "attribution": "© GeoBasis-DE / LVermGeoRP, dl-de/by-2-0, http://www.lvermgeo.rlp.de",
+  "licenceUrl": "https://www.govdata.de/dl-de/by-2-0"
  },
  {
   "id": "cat-nat-berlin",
@@ -77,7 +81,9 @@
   ],
   "note": "Senate of Berlin orthophotos: 1953, then 2002-2026, true orthophotos from 2022.",
   "infoUrl": "https://gdi.berlin.de/",
-  "licence": "DL-DE Zero 2.0"
+  "licence": "DL-DE Zero 2.0",
+  "attribution": "© Geoportal Berlin",
+  "licenceUrl": "https://www.govdata.de/dl-de/zero-2-0"
  },
  {
   "id": "cat-nat-bremen",
@@ -141,7 +147,9 @@
   ],
   "note": "Land Steiermark orthophotos: black and white 1994-2001, then flight periods 2003-2024.",
   "infoUrl": "https://www.landesentwicklung.steiermark.at/",
-  "licence": "CC BY 4.0"
+  "licence": "CC BY 4.0",
+  "attribution": "© Land Steiermark / GIS-Steiermark",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
  },
  {
   "id": "cat-nat-geneve",
@@ -301,7 +309,9 @@
   ],
   "note": "Provincia autonoma di Bolzano: aerial photos 1982-2024, the 1858 cadastre and topographic maps 1995 and 2007.",
   "infoUrl": "https://geoservices.buergernetz.bz.it/",
-  "licence": "CC0"
+  "licence": "CC0",
+  "attribution": "Provincia autonoma di Bolzano - Alto Adige / Autonome Provinz Bozen - Südtirol",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
  },
  {
   "id": "cat-nat-sardegna",
@@ -317,7 +327,9 @@
   ],
   "note": "Regione Sardegna orthophotos: 1940-45, 1954-55, 1968, 1977-78, then 1997-2019.",
   "infoUrl": "https://www.sardegnageoportale.it/",
-  "licence": "CC BY 4.0"
+  "licence": "CC BY 4.0",
+  "attribution": "Regione Autonoma della Sardegna, CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
  },
  {
   "id": "cat-nat-toscana",
@@ -413,7 +425,9 @@
   ],
   "note": "Gobierno de Navarra orthophotos: 1929, 1945, 1957, 1966, the 1980s and 1990s, then nearly every year.",
   "infoUrl": "https://idena.navarra.es/",
-  "licence": "CC BY 4.0"
+  "licence": "CC BY 4.0",
+  "attribution": "Servicio proporcionado por el Gobierno de Navarra (IDENA), CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
  },
  {
   "id": "cat-nat-balears",
@@ -461,7 +475,9 @@
   ],
   "note": "Gobierno Vasco orthophotos: the 1945-46 and 1956-57 American flights, 1977-78, the 1980s and 1990s, then every year.",
   "infoUrl": "https://www.geo.euskadi.eus/",
-  "licence": "CC BY 4.0"
+  "licence": "CC BY 4.0",
+  "attribution": "geoEuskadi - Gobierno Vasco / Eusko Jaurlaritza",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
  },
  {
   "id": "cat-nat-andalucia",
@@ -589,7 +605,9 @@
   ],
   "note": "Direção-Geral do Território orthophotos of mainland Portugal: 1995 (false colour), 2007, 2010, 2015, 2018, 2021.",
   "infoUrl": "https://www.dgterritorio.gov.pt/",
-  "licence": "CC BY 4.0"
+  "licence": "CC BY 4.0",
+  "attribution": "© Direção-Geral do Território (DGT)",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
  },
  {
   "id": "cat-nat-craig",

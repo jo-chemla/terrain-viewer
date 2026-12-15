@@ -85,13 +85,21 @@ export interface SourceEntryBase {
   /** Human landing page for the dataset (product page, catalog record,
    *  viewer), ideally stating the licence. */
   infoUrl?: string
-  /** Provenance, filled in by the catalog pickers or the library. */
+  /** The credit line to publish with a picture of this source, as the
+   *  provider words it; where it publishes no wording, the owner's name. The
+   *  docs' Attribution page lists it (lib/attribution-list.ts), and a library
+   *  entry without one fails lib/attribution-list.test.ts. A difference of
+   *  two sources carries none: its credit is its operands'. */
   attribution?: string
   /** The credit's map line, when `attribution` is long: agency short name
    *  and licence code ("MARI-GISLAB (Tulane), CC BY-NC-SA"). Entries of one
    *  publisher share it, so the map's attribution shows it once; the full
    *  `attribution` stays in Source Info (lib/source-credit.ts). */
   shortAttribution?: string
+  /** What the person publishing still has to add to `attribution`: the year
+   *  of the image, the providers named on screen. Without an `attribution`,
+   *  where the credit is found (a catalog whose items each have their own). */
+  attributionNote?: string
   licenseName?: string
   licenseUrl?: string
   /** The recommended citation, as the publisher asks for it (a dataset
@@ -538,7 +546,7 @@ export interface DatedImageryTiles {
 }
 
 /** A dated imagery source. */
-export interface DatedImagerySource extends Pick<SourceEntryBase, "id" | "name" | "shortName" | "description" | "infoUrl" | "apiKey" | "citation" | "doi"> {
+export interface DatedImagerySource extends Pick<SourceEntryBase, "id" | "name" | "shortName" | "description" | "infoUrl" | "apiKey" | "citation" | "doi" | "attributionNote"> {
   kind: "raster"
   /** "defaults": the timeline's own sources (lib/dated-imagery.ts);
    *  "library": the national and regional series, a catalog the timeline
@@ -573,6 +581,7 @@ export interface DatedImagerySource extends Pick<SourceEntryBase, "id" | "name" 
   bounds?: [west: number, south: number, east: number, north: number]
   /** The data's licence, when the source states one. */
   licence?: string
+  licenceUrl?: string
   /** Filename stem and label of an export. */
   fileStem: string
   exportLabel: string

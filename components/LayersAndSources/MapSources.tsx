@@ -72,7 +72,7 @@ import { buildPhongProtocolUrl } from "@/lib/phong-protocol"
 import { buildShadowProtocolUrl, noteMapShadowLight } from "@/lib/shadow-protocol"
 import { useResolvedWaybackRelease } from "@/lib/wayback"
 import { STATIC_BASEMAP_ATTRIBUTIONS } from "@/lib/basemap-attribution"
-import { sourceCredit } from "@/lib/source-credit"
+import { sourceCredit, withOperandCredits } from "@/lib/source-credit"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 // Registers rainviewer:// (the Library's "Rain radar now"): no request until one of its tiles is asked for.
 import "@/lib/rainviewer-protocol"
@@ -382,7 +382,10 @@ export const TerrainSources = memo(({
     // far this pyramid can theoretically go" for the camera zoom UI, a
     // different question from "what does THIS exact viewport have."
     // The terrain's credit in the map's attribution control (lib/source-credit.ts).
-    const terrainCredit = sourceCredit(customSource, customSource && LIBRARY_TERRAIN.get(customSource.id))
+    const terrainCredit = sourceCredit(
+        customSource && withOperandCredits(customSource, (id) => LIBRARY_TERRAIN.get(id) ?? findTerrainSource(id, customTerrainSources)),
+        customSource && LIBRARY_TERRAIN.get(customSource.id),
+    )
     const effectiveSourceConfig = useMemo(() => {
         if (!sourceConfig) return sourceConfig
         const credited = terrainCredit ? { ...sourceConfig, attribution: terrainCredit } : sourceConfig

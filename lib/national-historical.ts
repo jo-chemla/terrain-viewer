@@ -56,6 +56,10 @@ export interface NatSource {
   note: string
   infoUrl: string
   licence: string
+  /** The agency's own credit line, where known; the label and the licence
+   *  otherwise (lib/national-dated.ts). */
+  attribution?: string
+  licenceUrl?: string
   resClass?: "vhr" | "medium"
   layers: NatLayer[]
   /** Layers kept in national-historical-layers.json, fetched on first use. */
@@ -175,17 +179,17 @@ const WELD_YEARS = [1983, 1984, 1985, 1988, 1989, 1990, 1998, 1999, 2000]
 export const NATIONAL_SOURCES: NatSource[] = [
   {
     id: "cat-nat-icgc", group: "Historical · Spain and Portugal", label: "Catalonia (ICGC)", short: "ICGC", color: "#fbcfe8", bbox: [0.15, 40.5, 3.35, 42.9],
-    note: "ICGC orthophotos of Catalonia: 1945-46, 1956-57, 1970s and 1980s flights, then every year 2008-2025.", infoUrl: "https://www.icgc.cat/", licence: "CC BY 4.0",
+    note: "ICGC orthophotos of Catalonia: 1945-46, 1956-57, 1970s and 1980s flights, then every year 2008-2025.", infoUrl: "https://www.icgc.cat/", licence: "CC BY 4.0", attribution: "Institut Cartogràfic i Geològic de Catalunya (ICGC), CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/",
     layers: ICGC_LAYERS.map(([key, y, e]) => ({ key, year: y, endYear: e, label: key.replace(/^ortofoto_/, "").replace(/_/g, " "), url: wms(ICGC, key), type: "wms" as const, maxzoom: 20 })),
   },
   {
     id: "cat-nat-pnoa", group: "Historical · Spain and Portugal", label: "Spain (IGN PNOA histórico)", short: "PNOA", color: "#fde68a", bbox: [-18.2, 27.6, 4.4, 43.9],
-    note: "IGN Spain: the 1956-57 American flight, the 1973-86 interministerial and national flights, OLISTAT, SIGPAC, then PNOA every year 2004-2024 (each year flies some regions).", infoUrl: "https://pnoa.ign.es/", licence: "CC BY 4.0",
+    note: "IGN Spain: the 1956-57 American flight, the 1973-86 interministerial and national flights, OLISTAT, SIGPAC, then PNOA every year 2004-2024 (each year flies some regions).", infoUrl: "https://pnoa.ign.es/", licence: "CC BY 4.0", attribution: "CC BY 4.0 scne.es (Instituto Geográfico Nacional)", licenceUrl: "https://creativecommons.org/licenses/by/4.0/",
     layers: PNOA_LAYERS.map(([key, label, y, e]) => ({ key, year: y, endYear: e, label, url: wms(PNOA, key), type: "wms" as const, maxzoom: 20 })),
   },
   {
     id: "cat-nat-nrw", group: "Historical · Germany", label: "North Rhine-Westphalia (historische DOP)", short: "NRW", color: "#bbf7d0", bbox: [5.85, 50.32, 9.47, 52.54],
-    note: "Geobasis NRW: historical orthophotos 1951-2024, dated by the flight under the view centre.", infoUrl: "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0", licence: "DL-DE Zero 2.0",
+    note: "Geobasis NRW: historical orthophotos 1951-2024, dated by the flight under the view centre.", infoUrl: "https://www.bezreg-koeln.nrw.de/geobasis-nrw/produkte-und-dienste/luftbild-und-satellitenbildinformationen/aktuelle-luftbild-und-0", licence: "DL-DE Zero 2.0", attribution: "© Geobasis NRW", licenceUrl: "https://www.govdata.de/dl-de/zero-2-0",
     layers: NRW_YEARS.map((y) => ({ key: `nw_hist_dop_${y}`, year: y, label: `Historische DOP ${y}`, url: wms(NRW, `nw_hist_dop_${y}`), type: "wms" as const, maxzoom: 20 })),
     dates: async (lng, lat, signal) => {
       const info = await featureInfo(NRW, ["nw_hist_dop_info"], lng, lat, signal)
@@ -196,17 +200,17 @@ export const NATIONAL_SOURCES: NatSource[] = [
   },
   {
     id: "cat-nat-spw", group: "Historical · Belgium", label: "Wallonia (SPW)", short: "SPW", color: "#fecaca", bbox: [2.8, 49.45, 6.45, 50.82],
-    note: "Service public de Wallonie orthophotos: 1971, 1978-90, 1994-2000, 2001-03, 2006-07, 2009-10, 2012-13, then every year since 2015.", infoUrl: "https://geoportail.wallonie.be/", licence: "SPW free licence",
+    note: "Service public de Wallonie orthophotos: 1971, 1978-90, 1994-2000, 2001-03, 2006-07, 2009-10, 2012-13, then every year since 2015.", infoUrl: "https://geoportail.wallonie.be/", licence: "SPW free licence", attribution: "© SPW", licenceUrl: "https://geoportail.wallonie.be/files/documents/ConditionsSPW/LicServicesSPW.pdf",
     layers: SPW_PERIODS.map(([p, y, e]) => ({ key: `ORTHO_${p}`, year: y, endYear: e, label: `Orthophotos ${p.replace(/_/g, " ").toLowerCase()}`, url: `${SPW}/ORTHO_${p}/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&f=image`, type: "wms" as const, maxzoom: 20 })),
   },
   {
     id: "cat-nat-vlaanderen", group: "Historical · Belgium", label: "Flanders (Digitaal Vlaanderen)", short: "Vlaanderen", color: "#fef08a", bbox: [2.5, 50.67, 5.92, 51.51],
-    note: "Digitaal Vlaanderen: historical maps (Pourbus 1571, Fricx 1712, Ferraris 1777, Atlas der Buurtwegen, Popp, Vandermaelen) and orthophoto mosaics 1971, 1979-90, 2000-11 and every winter since 2012.", infoUrl: "https://www.vlaanderen.be/digitaal-vlaanderen", licence: "Modellicentie gratis hergebruik",
+    note: "Digitaal Vlaanderen: historical maps (Pourbus 1571, Fricx 1712, Ferraris 1777, Atlas der Buurtwegen, Popp, Vandermaelen) and orthophoto mosaics 1971, 1979-90, 2000-11 and every winter since 2012.", infoUrl: "https://www.vlaanderen.be/digitaal-vlaanderen", licence: "Modellicentie gratis hergebruik", attribution: "Bron: Digitaal Vlaanderen", licenceUrl: "https://data.vlaanderen.be/id/licentie/modellicentie-gratis-hergebruik/v1.0",
     layers: VL_LAYERS.map(([service, key, label, y, e]) => ({ key, year: y, endYear: e, label, url: vlTile(service, key), type: "tms" as const, maxzoom: service === "HISTCART" ? 18 : 21 })),
   },
   {
     id: "cat-nat-pdok", group: "Historical · Netherlands and Luxembourg", label: "Netherlands (PDOK Luchtfoto)", short: "PDOK", color: "#fed7aa", bbox: [3.2, 50.7, 7.3, 53.6],
-    note: "PDOK aerial photos every year since 2016: 25 cm, and 7.5 cm (HR) since 2021.", infoUrl: "https://www.pdok.nl/", licence: "CC BY 4.0",
+    note: "PDOK aerial photos every year since 2016: 25 cm, and 7.5 cm (HR) since 2021.", infoUrl: "https://www.pdok.nl/", licence: "CC BY 4.0", attribution: "Beeldmateriaal Nederland (PDOK), CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/",
     layers: PDOK_LAYERS.map(([key, y]) => ({ key, year: y, label: `Luchtfoto ${y} ${key.endsWith("HR") ? "7.5 cm" : "25 cm"}`, url: `${PDOK}/${key}/EPSG:3857/{z}/{x}/{y}.jpeg`, type: "tms" as const, maxzoom: key.endsWith("HR") ? 21 : 19 })),
   },
   {
@@ -217,7 +221,7 @@ export const NATIONAL_SOURCES: NatSource[] = [
   },
   {
     id: "cat-nat-lu", group: "Historical · Netherlands and Luxembourg", label: "Luxembourg (geoportail.lu)", short: "LU", color: "#bfdbfe", bbox: [5.73, 49.44, 6.53, 50.19],
-    note: "Orthophotos of Luxembourg: 1967, 2001-2013 every three years, then yearly.", infoUrl: "https://data.public.lu/", licence: "CC0",
+    note: "Orthophotos of Luxembourg: 1967, 2001-2013 every three years, then yearly.", infoUrl: "https://data.public.lu/", licence: "CC0", attribution: "Administration du cadastre et de la topographie (ACT), Luxembourg", licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
     layers: LU_YEARS.map((y) => ({ key: `ortho_${y}`, year: y, label: `Orthophoto ${y}`, url: `https://wmts1.geoportail.lu/opendata/wmts/ortho_${y}/GLOBAL_WEBMERCATOR_4_V3/{z}/{x}/{y}.jpeg`, type: "tms" as const, maxzoom: 21 })),
   },
   {
@@ -230,7 +234,7 @@ export const NATIONAL_SOURCES: NatSource[] = [
   },
   {
     id: "cat-nat-bayern", group: "Historical · Germany", label: "Bavaria (historische DOP)", short: "Bayern", color: "#c7d2fe", bbox: [8.97, 47.27, 13.84, 50.56],
-    note: "Bayerische Vermessungsverwaltung orthophotos 2003-2025, flown every other year: dated by the flight under the view centre.", infoUrl: "https://geodaten.bayern.de/opengeodata/", licence: "CC BY 4.0",
+    note: "Bayerische Vermessungsverwaltung orthophotos 2003-2025, flown every other year: dated by the flight under the view centre.", infoUrl: "https://geodaten.bayern.de/opengeodata/", licence: "CC BY 4.0", attribution: "© Bayerische Vermessungsverwaltung (LDBV), CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/",
     layers: BY_YEARS.map((y) => ({ key: `by_dop_${y}_h`, year: y, label: `DOP ${y}`, url: wms(BY, `by_dop_${y}_h`), type: "wms" as const, maxzoom: 20 })),
     dates: async (lng, lat, signal) => {
       const info = await featureInfo(BY, BY_YEARS.map((y) => `by_dop_${y}_h_info`), lng, lat, signal)
@@ -244,7 +248,7 @@ export const NATIONAL_SOURCES: NatSource[] = [
   },
   {
     id: "cat-nat-tirol", group: "Historical · Austria", label: "Tyrol (Land Tirol)", short: "Tirol", color: "#d9f99d", bbox: [10.09, 46.65, 12.97, 47.75],
-    note: "Land Tirol orthophotos: 1940, 1949-54, 1970-82, then periods of three to five years; the flight year under the view centre dates each tick.", infoUrl: "https://www.tirol.gv.at/sicherheit/geoinformation/", licence: "Land Tirol OGD (CC BY 4.0)",
+    note: "Land Tirol orthophotos: 1940, 1949-54, 1970-82, then periods of three to five years; the flight year under the view centre dates each tick.", infoUrl: "https://www.tirol.gv.at/sicherheit/geoinformation/", licence: "Land Tirol OGD (CC BY 4.0)", attribution: "Land Tirol, CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/",
     layers: TIROL_PERIODS.map(([p, y, e]) => ({ key: `Image_${p}`, year: y, endYear: e, label: `Orthofoto ${p.replace("_", "-")}`, url: wms(TIROL, `Image_${p}`), type: "wms" as const, maxzoom: 20 })),
     dates: async (lng, lat, signal) => {
       const info = await featureInfo(TIROL, TIROL_PERIODS.map(([p]) => `Flugjahr_${p}`), lng, lat, signal)
@@ -258,7 +262,7 @@ export const NATIONAL_SOURCES: NatSource[] = [
   },
   {
     id: "cat-nat-gsi", group: "Historical · Asia and Oceania", label: "Japan (GSI aerial photos)", short: "GSI", color: "#fecdd3", bbox: [122, 24, 154, 46],
-    note: "Geospatial Information Authority of Japan: army aerial photos 1936-42, US Army 1945-50, 1961-69, and the 1974-1990 national series.", infoUrl: "https://maps.gsi.go.jp/development/ichiran.html", licence: "GSI terms (attribution)",
+    note: "Geospatial Information Authority of Japan: army aerial photos 1936-42, US Army 1945-50, 1961-69, and the 1974-1990 national series.", infoUrl: "https://maps.gsi.go.jp/development/ichiran.html", licence: "GSI terms (attribution)", attribution: "出典：国土地理院 (Geospatial Information Authority of Japan)", licenceUrl: "https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html",
     layers: GSI_LAYERS.map(([key, label, y, e, ext]) => ({ key, year: y, endYear: e, label: `${label} ${y}-${e}`, url: `https://cyberjapandata.gsi.go.jp/xyz/${key}/{z}/{x}/{y}.${ext}`, type: "tms" as const, maxzoom: 17 })),
   },
   {
@@ -277,30 +281,30 @@ export const NATIONAL_SOURCES: NatSource[] = [
   {
     id: "cat-nat-timeatlas-venice", group: "Historical · Italy", label: "Venice old maps (TimeAtlas, EPFL Time Machine)", short: "TimeAtlas", color: "#fcd34d", bbox: [12.297, 45.407, 12.374, 45.458], resClass: "vhr",
     note: "Six georeferenced map facsimiles of Venice from TimeAtlas, the Venice Time Machine's successor (EPFL): two maps of 1729 (Harvard's and Ludovico Ughi's), the Napoleonic cadaster (1808-1848), Bertoja 1834, Clarke 1838 and the 1846 map of the Leventhal collection. Tiles from EPFL's GeoServer, to zoom 21.",
-    infoUrl: "https://timeatlas.eu/", licence: "TimeAtlas terms of use (research, education, non-commercial); originals in the public domain",
+    infoUrl: "https://timeatlas.eu/", licence: "TimeAtlas terms of use (research, education, non-commercial); originals in the public domain", attribution: "TimeAtlas / Venice Time Machine (EPFL), facsimiles georeferenced at EPFL", licenceUrl: "https://timeatlas.eu/terms",
     layers: TIMEATLAS_VENICE_MAPS.map((m) => ({ key: m.key, year: m.year, endYear: m.endYear, label: m.label, url: m.url, type: "tms" as const, minzoom: 10, maxzoom: 21, tileSize: 512, bbox: m.bbox })),
   },
   {
     id: "cat-nat-weld", group: "Historical · Global", label: "Landsat WELD annual (NASA GIBS)", short: "WELD", color: "#ddd6fe", bbox: [-180, -85, 180, 85], resClass: "medium",
-    note: "NASA's Web-Enabled Landsat Data annual mosaics, 30 m: the years before Sentinel-2 and HLS.", infoUrl: "https://worldview.earthdata.nasa.gov/", licence: "NASA open data",
+    note: "NASA's Web-Enabled Landsat Data annual mosaics, 30 m: the years before Sentinel-2 and HLS.", infoUrl: "https://worldview.earthdata.nasa.gov/", licence: "NASA open data", attribution: "NASA GIBS, Landsat WELD", licenceUrl: "https://earthdata.nasa.gov/engage/open-data-services-software-policies",
     layers: WELD_YEARS.map((y) => ({ key: `weld-${y}`, year: y, label: `Landsat WELD ${y}`, url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Landsat_WELD_CorrectedReflectance_TrueColor_Global_Annual/default/${y}-12-01/GoogleMapsCompatible_Level12/{z}/{y}/{x}.jpg`, type: "tms" as const, maxzoom: 12 })),
   },  {
     // The viewer's own video tiles, one frame per year, read by the
     // gtimelapse:// protocol (lib/google-timelapse.ts).
     id: "cat-nat-gtimelapse", group: "Historical · Global", label: "Google Earth Timelapse annual", short: "Timelapse", color: "#c7d2fe", bbox: [-180, -85, 180, 85], resClass: "medium", complete: true,
-    note: "Google Earth Timelapse: one cloud-free, gap-filled mosaic a year from 1984 to 2022, 30 m from Landsat then about 19 m with Sentinel-2. Values are balanced for the eye, not radiometric; before 1999 a gap is interpolated between the neighbouring years.", infoUrl: "https://developers.google.com/earth-engine/timelapse/about", licence: "CC BY 4.0, Google Earth Timelapse (Google, Landsat, Copernicus)",
+    note: "Google Earth Timelapse: one cloud-free, gap-filled mosaic a year from 1984 to 2022, 30 m from Landsat then about 19 m with Sentinel-2. Values are balanced for the eye, not radiometric; before 1999 a gap is interpolated between the neighbouring years.", infoUrl: "https://developers.google.com/earth-engine/timelapse/about", licence: "CC BY 4.0, Google Earth Timelapse (Google, Landsat, Copernicus)", attribution: "Google Earth Timelapse (Google, Landsat, Copernicus)", licenceUrl: "https://creativecommons.org/licenses/by/4.0/",
     layers: TIMELAPSE_YEARS.map((y) => ({ key: `gtl-${y}`, year: y, label: `Timelapse ${y}`, url: timelapseTileUrl(y), type: "tms" as const, maxzoom: TIMELAPSE_MAXZOOM })),
   },
   {
     // Scenes mosaicked on the fly by Planetary Computer's data API through
     // the pcmosaic:// protocol (lib/pc-mosaic.ts): a window per layer.
     id: "cat-nat-mspc-landsat", group: "Historical · Global", label: "Landsat 1982+ quarterly (Microsoft Planetary Computer)", short: "MSPC Landsat", color: "#99f6e4", bbox: [-180, -85, 180, 85], resClass: "medium", complete: true,
-    note: "Landsat 4 to 9 Collection 2 surface reflectance, 30 m, a quarter at a time since 1982: the quarter's least cloudy scenes (10 % cloud, then 60 % where none), mosaicked on the fly by Microsoft Planetary Computer. Scene seams and some cloud remain; tiles from zoom 8.", infoUrl: "https://planetarycomputer.microsoft.com/dataset/landsat-c2-l2", licence: "USGS/NASA Landsat, public domain; served by Microsoft Planetary Computer",
+    note: "Landsat 4 to 9 Collection 2 surface reflectance, 30 m, a quarter at a time since 1982: the quarter's least cloudy scenes (10 % cloud, then 60 % where none), mosaicked on the fly by Microsoft Planetary Computer. Scene seams and some cloud remain; tiles from zoom 8.", infoUrl: "https://planetarycomputer.microsoft.com/dataset/landsat-c2-l2", licence: "USGS/NASA Landsat, public domain; served by Microsoft Planetary Computer", attribution: "Landsat imagery courtesy of the U.S. Geological Survey, via Microsoft Planetary Computer", licenceUrl: "https://www.usgs.gov/faqs/are-there-any-restrictions-use-or-redistribution-landsat-data",
     layers: pcQuarters().map((w) => ({ key: `ls-${w.label.replace(" ", "")}`, year: w.year, dateMs: w.fromMs + 4 * 86400000, label: `Landsat ${w.label}`, url: pcMosaicTileUrl("landsat-c2-l2", w.fromMs, w.toMs), type: "tms" as const, minzoom: PC_COLLECTIONS["landsat-c2-l2"].minzoom, maxzoom: PC_COLLECTIONS["landsat-c2-l2"].maxzoom })),
   },
   {
     id: "cat-nat-mspc-s2", group: "Historical · Global", label: "Sentinel-2 2016+ monthly (Microsoft Planetary Computer)", short: "MSPC Sentinel-2", color: "#a5f3fc", bbox: [-180, -85, 180, 85], resClass: "medium", complete: true,
-    note: "Sentinel-2 L2A true colour, 10 m, a month at a time since 2016: the month's least cloudy scenes (10 % cloud, then 60 % where none), mosaicked on the fly by Microsoft Planetary Computer. Scene seams and some cloud remain; tiles from zoom 9.", infoUrl: "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a", licence: "Copernicus Sentinel data, free and open; served by Microsoft Planetary Computer",
+    note: "Sentinel-2 L2A true colour, 10 m, a month at a time since 2016: the month's least cloudy scenes (10 % cloud, then 60 % where none), mosaicked on the fly by Microsoft Planetary Computer. Scene seams and some cloud remain; tiles from zoom 9.", infoUrl: "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a", licence: "Copernicus Sentinel data, free and open; served by Microsoft Planetary Computer", attribution: "Contains modified Copernicus Sentinel data, via Microsoft Planetary Computer", licenceUrl: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
     layers: pcMonths().map((w) => ({ key: `s2-${w.label}`, year: w.year, dateMs: w.fromMs + 5 * 86400000, label: `Sentinel-2 ${w.label}`, url: pcMosaicTileUrl("sentinel-2-l2a", w.fromMs, w.toMs), type: "tms" as const, minzoom: PC_COLLECTIONS["sentinel-2-l2a"].minzoom, maxzoom: PC_COLLECTIONS["sentinel-2-l2a"].maxzoom })),
   },
 ]
@@ -344,7 +348,7 @@ for (const m of MERRA2_LAYERS) {
   NATIONAL_SOURCES.push({
     id: m.id, group: "Historical · Global", label: m.label, short: m.short, color: m.color, bbox: [-180, -85, 180, 85], resClass: "medium", complete: true,
     note: `${m.note} NASA's MERRA-2 reanalysis (GMAO), one map a month since January 1980, served by NASA GIBS (no key, CORS-open). Coarse by nature (GIBS stops at zoom 6): regional and continental context, a colour field with no legend in the app.`,
-    infoUrl: "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/", licence: "NASA open data (public domain)",
+    infoUrl: "https://gmao.gsfc.nasa.gov/gmao-products/merra-2/data-access_merra-2/", licence: "NASA open data (public domain)", attribution: "NASA GIBS, MERRA-2 (GMAO)", licenceUrl: "https://earthdata.nasa.gov/engage/open-data-services-software-policies",
     layers: merra2Months().filter(([y, mo]) => !gaps.has(`${y}-${String(mo).padStart(2, "0")}`)).map(([y, mo]) => ({
       key: `${m.id.replace(/^cat-nat-/, "")}-${y}-${String(mo).padStart(2, "0")}`, year: y, dateMs: Date.UTC(y, mo - 1, 1),
       label: `${m.short} ${y}-${String(mo).padStart(2, "0")}`, url: merra2TileUrl(m.layer, y, mo), type: "tms" as const, maxzoom: 6,
