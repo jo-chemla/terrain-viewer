@@ -2484,6 +2484,12 @@
    "name": "Sentinel COG",
    "type": "cog",
    "url": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/36/Q/WD/2020/7/S2A_36QWD_20200701_0_L2A/TCI.tif",
+   "bounds": [
+    32.9998,
+    16.1899,
+    34.0323,
+    17.185
+   ],
    "description": "",
    "attribution": "Contains modified Copernicus Sentinel data 2020",
    "licenseName": "Copernicus Sentinel data terms (free and open)",

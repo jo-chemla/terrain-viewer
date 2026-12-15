@@ -20,6 +20,10 @@
 - Ctrl + right-drag no longer rolls the map.
 - Built-in terrains and DEM differences are credited on the map; licences corrected for the Queensland DEM, Geopera Bhotekoshi and Eaton.
 
+##### QGIS plugin 0.12.30
+
+- The source list carries the credit and licence of every entry.
+
 ##### Docs
 
 - [MapLibre terrain findings](/docs/dev/maplibre-terrain-findings): terrain on a replaced source, tile detail with narrow lenses.
