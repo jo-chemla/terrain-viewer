@@ -30,7 +30,7 @@ The 10 m grid is the finest INFOMAR streams. The surveys behind it are finer, mo
 
 A click on a card's picture, or on **Compare with the 2 m grid**, opens the wreck twice, side by side and centered on the hull: the streamed 10 m grid on the left, the survey's own grid on the right, in the same colors over the same range. The two views move together. Under **Compare and Blend**, Split Mode **Overlay** lays one over the other with a divider to drag across the hull.
 
-<OpenInApp href="/?appMode=terrain&viewMode=2d&lat=51.41242&lng=-8.54783&zoom=16&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.6&colorRamp=viridis&colorRampTab=sdr&hypsoRange=view&place=RMS+Lusitania&splitStyle=overlay&terrainSourceB=custom-ie-infomar-wrecks">The Lusitania at 10 m and at 2 m</OpenInApp>
+<OpenInApp href="/?appMode=terrain&viewMode=2d&lat=51.41242&lng=-8.54783&zoom=16&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.6&colorRamp=viridis&colorRampTab=sdr&hypsoRange=view&place=RMS+Lusitania&splitStyle=side-by-side&gridLayout=2x1&terrainSourceB=custom-ie-infomar-wrecks">The Lusitania at 10 m and at 2 m</OpenInApp>
 
 The squares are one source in the Library, *INFOMAR survey grids 2-5m around shipwrecks*. Outside them it shows the 10 m grid, coarser further away, so the seabed goes on rather than stopping at a wall. The depths are the survey's own, only resampled to the map's tiles.
 
@@ -49,6 +49,23 @@ The squares are one source in the Library, *INFOMAR survey grids 2-5m around shi
 Of the other 117 wrecks, 101 have the ship's raw sonar recordings in [NOAA's archive](https://www.ncei.noaa.gov/maps/bathymetry/), which take sonar software to turn into a grid, and 16 have neither.
 
 The counts come from the outline of each survey, not from its pixels: a wreck near the edge of a survey can fall in a gap. We check the pixels before hosting a square, and 16 of the wrecks with a grid fell in such a gap. The full files are on [INFOMAR's download page](https://www.infomar.ie/maps/Data-Access-and-Download).
+
+## How the hulls were found
+
+To center each comparison, a script looks for the hull in the 600 m square (`docs/scripts/build-infomar-cutouts.py`). It is plain arithmetic on depths, with no trained model:
+
+1. **Remove the seabed.** The median depth over a window wider than a hull gives the seabed without the wreck. Subtracting it leaves only what stands up.
+2. **Keep what stands out**: more than 0.5 m above the seabed, and more than four times the noise of the survey.
+3. **Group the cells into patches**, and take the large patch nearest to the position in the inventory.
+4. **Measure it**, and reject it if it is too far, too long or too short for a wreck.
+
+It found a hull on 322 of the 452 squares, at a median of 8 m from the listed position. The others are broken up, buried or too small for the grid; they stay centered on the listed position.
+
+![322 small squares of seabed seen from above, each with a hull in yellow on a dark blue bed, sorted from the longest to the shortest](/screenshots/shipwrecks/infomar-hulls.webp)
+
+*The 322 hulls, longest first, each on a square of 260 m with its number in the inventory. Some are doubtful, like 516 and 353, where the patch may be rock. Depths: INFOMAR (Geological Survey Ireland & Marine Institute), CC BY 4.0.*
+
+**Could it find unknown wrecks?** It could list candidates, not wrecks. Here the inventory already said where to look, and that did half of the work. Without it, rocks, sand waves and the seams between survey lines also stand out, and each candidate needs a look. The grid must be fine enough too: about 5 m a cell or less, or 10 m for hulls over 100 m.
 
 ## Credits
 

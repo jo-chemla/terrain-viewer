@@ -521,7 +521,7 @@ export const byodLandmarksOpenAtom = atomWithStorage("byodLandmarksOpen", true)
 export const defaultBasemapsOpenAtom = atomWithStorage("defaultBasemapsOpen", true)
 // The Default Terrains fold group of the Terrain section, folded or not.
 export const defaultTerrainSourcesOpenAtom = atomWithStorage("defaultTerrainSourcesOpen", true)
-/** The Open Landmarks models each view shows (LandmarksLayers.tsx), by view
+/** The landmark models each view shows (LandmarksLayers.tsx), by view
  *  key, for the panel's list. Not stored. */
 export const landmarkModelsAtom = atom<Record<string, { id: string; name: string; lod: string }[]>>({})
 /** Per view, the visible fill-extrusion layers other than the Landmarks' own walls, while

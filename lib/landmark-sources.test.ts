@@ -1,0 +1,131 @@
+// The merge of the landmark catalogs (lib/landmark-sources.ts) on hand-made models.
+//   node scripts/test-lib.mjs lib/landmark-sources.test.ts   (offline)
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import index from "./landmark-index.json"
+import { cellOf, decodeOutline, LANDMARK_SOURCE_IDS, landmarksCredit, landmarksFetch, landmarkSourceOf, MERGED_CATALOGUE_URL, mergeLandmarks, neighborsNear, samePlace, shareInside, type LandmarkAsset, type LandmarkSourceId } from "./landmark-sources"
+
+// Near the equator a hundred-thousandth of a degree is 1.11 m both ways.
+const M = 1 / 111319.49
+const square = (x: number, y: number, size: number) => [[[[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]].map(([a, b]) => [a * M, b * M])]]
+
+/** A model whose outline is a square of `size` metres, its corner at (x, y). `size` 0: it hides nothing, `reach` metres long. */
+function model(id: string, x: number, y: number, size: number, reach = size, name = id): LandmarkAsset {
+  const source = id.split(":")[0] as LandmarkSourceId
+  const anchor: [number, number] = [(x + size / 2) * M, (y + size / 2) * M]
+  const half = (reach / 2) * M
+  return {
+    id, source, revision: "1", name, anchor, minZoom: 15, detailZoom: 17, attribution: "", lods: { low: { url: "x", bytes: 1 } },
+    bounds: [anchor[0] - half, anchor[1] - half, anchor[0] + half, anchor[1] + half],
+    replacementFootprint: { type: "MultiPolygon", coordinates: size ? square(x, y, size) : [[[anchor, anchor, anchor, anchor]]] },
+  }
+}
+const ids = (list: LandmarkAsset[]) => list.map((a) => a.id).sort()
+
+test("shareInside: the part of one outline in another", () => {
+  assert.equal(shareInside(square(0, 0, 10), square(0, 0, 20)), 1)
+  assert.ok(Math.abs(shareInside(square(0, 0, 20), square(0, 0, 10)) - 0.25) < 0.03)
+  assert.equal(shareInside(square(0, 0, 10), square(10, 0, 10)), 0) // a shared wall
+})
+
+test("one building in two catalogs is drawn once, from the preferred one, whatever the order given", () => {
+  const list = [model("codriver:opera", 2, 1, 100), model("barrelman:opera", 1, 0, 100), model("open:opera", 0, 0, 100)]
+  assert.deepEqual(ids(mergeLandmarks(list)), ["open:opera"])
+  assert.deepEqual(ids(mergeLandmarks([...list].reverse())), ["open:opera"])
+  assert.deepEqual(ids(mergeLandmarks(list.slice(0, 2))), ["barrelman:opera"])
+  assert.deepEqual(ids(mergeLandmarks(list, ["codriver", "barrelman", "open"])), ["codriver:opera"])
+})
+
+test("neighbors stay, sharing a wall or a small overlap", () => {
+  assert.deepEqual(ids(mergeLandmarks([model("open:a", 0, 0, 50), model("barrelman:b", 50, 0, 50), model("codriver:c", 0, 45, 50)])), ["barrelman:b", "codriver:c", "open:a"])
+})
+
+test("models of one catalog never push each other out", () => {
+  assert.deepEqual(ids(mergeLandmarks([model("barrelman:center", 0, 0, 100), model("barrelman:tower", 20, 20, 30)])), ["barrelman:center", "barrelman:tower"])
+})
+
+test("a model of the whole place replaces the preferred model of a small part of it", () => {
+  const whole = model("codriver:castle", 0, 0, 200)
+  assert.deepEqual(ids(mergeLandmarks([model("barrelman:keep", 80, 80, 40), whole])), ["codriver:castle"])
+  // Not when the part is most of it.
+  assert.deepEqual(ids(mergeLandmarks([model("barrelman:keep", 20, 20, 150), whole])), ["barrelman:keep"])
+})
+
+test("a small model in the footprint of a preferred one is dropped", () => {
+  assert.deepEqual(ids(mergeLandmarks([model("open:louvre", 0, 0, 300), model("codriver:pyramid", 100, 100, 35)])), ["open:louvre"])
+})
+
+test("bridges and statues hide no building: the same place by point, size or name", () => {
+  assert.ok(samePlace(model("barrelman:bridge", 0, 0, 0, 1000), model("codriver:bridge", 60, 0, 0, 1100))) // 60 m apart, 1 km long
+  assert.ok(!samePlace(model("barrelman:statue", 0, 0, 0, 8), model("codriver:fountain", 60, 0, 0, 10)))
+  assert.ok(!samePlace(model("barrelman:statue", 0, 0, 0, 8), model("codriver:hall", 10, 0, 0, 200))) // a statue before a hall
+  assert.ok(samePlace(model("barrelman:a", 0, 0, 0, 40, "Château d'Eau"), model("codriver:b", 100, 0, 0, 400, "chateau d’eau")))
+  assert.ok(!samePlace(model("barrelman:a", 0, 0, 0, 40, "Water Tower"), model("codriver:b", 900, 0, 0, 400, "Water Tower")))
+})
+
+test("the index: outlines decode around their model", () => {
+  const eiffel = decodeOutline(index.barrelman.outlines["eiffel-tower"])
+  const [x, y] = eiffel[0][0][0]
+  assert.ok(Math.abs(x - 2.2945) < 0.002 && Math.abs(y - 48.8583) < 0.002)
+  assert.deepEqual(eiffel[0][0][0], eiffel[0][0].at(-1)) // closed
+  for (const m of index.codriver.models) {
+    const [w, s, e, n] = m.bounds, pad = 1e-4
+    for (const [outer] of decodeOutline(m.outline)) for (const [px, py] of outer) assert.ok(px > w - pad && px < e + pad && py > s - pad && py < n + pad, `${m.id}: ${px}, ${py}`)
+  }
+})
+
+test("tiles: a model near an edge brings in the next tile", () => {
+  const key = cellOf([2.3316, 48.872]) // Paris, zoom 12
+  assert.equal(key, "2074/1408")
+  const west = (2074 / 4096) * 360 - 180
+  assert.deepEqual(neighborsNear(key, [[west + 0.04, 48.872]]), [])
+  assert.deepEqual(neighborsNear(key, [[west + 0.001, 48.872]]), ["2073/1408"])
+})
+
+test("the merged catalog: both servers read once, duplicates gone, one of them down leaves the other", async () => {
+  const real = globalThis.fetch
+  const asked: string[] = []
+  const raw = (id: string, dx: number) => ({ id, revision: "r", name: id, anchor: [2.3316 + dx, 48.872], bounds: [2.331 + dx, 48.8716, 2.3322 + dx, 48.8724], lods: { low: { url: `/models/${id}.glb`, bytes: 5, gzip: { url: `/models/${id}.glb.gz`, bytes: 2 } } }, osm: { id: 1 } })
+  globalThis.fetch = (async (input: string) => {
+    asked.push(input)
+    const { host, pathname } = new URL(input)
+    if (/latest|preview/.test(pathname)) return Response.json({ catalogue: "/c.json" })
+    if (pathname === "/c.json") return host.startsWith("open") ? Response.json({ release: "o", maxHeightM: 330, index: { zoom: 12, template: "/i/{x}/{y}", occupied: ["2074/1408"] } }) : Response.json({ release: "b", maxHeightM: 828, index: { zoom: 12, template: "/i/{x}/{y}", occupied: ["2074/1408", "1/1"] } })
+    if (pathname === "/i/2074/1408") return Response.json({ assets: host.startsWith("open") ? [raw("opera", 0)] : [raw("opera-again", 0.00001), raw("new-one", 0.02)] })
+    return new Response("", { status: 500 })
+  }) as typeof fetch
+  try {
+    const failures: string[] = []
+    const get = landmarksFetch(["barrelman", "open"], (_, source) => failures.push(source))
+    const catalogue = await (await get(MERGED_CATALOGUE_URL)).json()
+    assert.deepEqual(catalogue.index.occupied, ["2074/1408", "1/1"])
+    assert.equal(catalogue.maxHeightM, 330)
+    const cell = (key: string) => { const [x, y] = key.split("/"); return get(catalogue.index.template.replace("{x}", x).replace("{y}", y)).then((r) => r.json()) }
+    const { assets } = await cell("2074/1408") as { assets: LandmarkAsset[] }
+    assert.deepEqual(ids(assets), ["barrelman:new-one", "open:opera"])
+    const added = assets.find((a) => a.source === "barrelman")!
+    assert.equal(added.lods.low.gzip?.url, "https://landmarks.barrelman.dev/models/new-one.glb.gz")
+    // Newer than the index: its middle, not the whole rectangle.
+    assert.ok(added.replacementFootprint.coordinates[0][0][0][0] > added.bounds[0])
+    const before = asked.length
+    const again = landmarksFetch(["open"])
+    await again(MERGED_CATALOGUE_URL)
+    assert.deepEqual(ids((await (await again(catalogue.index.template.replace("{x}", "2074").replace("{y}", "1408"))).json()).assets), ["open:opera"])
+    assert.equal(asked.length, before) // another view, another choice: nothing asked again
+    assert.deepEqual((await cell("1/1")).assets, [])
+    assert.deepEqual(failures, ["barrelman"])
+  } finally { globalThis.fetch = real }
+})
+
+test("the credit names the catalogs of the models drawn, and no other", () => {
+  assert.equal(landmarksCredit([]), "")
+  const codriver = landmarksCredit([{ id: "codriver:the-shard" }])
+  assert.match(codriver, /Codriver/); assert.match(codriver, /licenses\/by\/4\.0/); assert.match(codriver, /OpenStreetMap.*ODbL/)
+  assert.doesNotMatch(codriver, /Barrelman|Open Landmarks/)
+  const eiffel = landmarksCredit([{ id: "open:eiffel-tower", attribution: "File:EiffelTower by Newcandle, CC-BY-SA-3.0; adapted by Open Landmarks. Contains © OpenStreetMap contributors, ODbL-1.0" }, { id: "open:cnit", attribution: "Open Landmarks; contains © OpenStreetMap contributors, ODbL-1.0; undefined" }])
+  assert.match(eiffel, /Newcandle, CC-BY-SA-3\.0/)
+  assert.equal(eiffel.match(/OpenStreetMap contributors/g)?.length, 1)
+  assert.doesNotMatch(eiffel, /undefined/)
+  assert.equal(landmarkSourceOf("barrelman:eiffel-tower")?.name, "Barrelman Landmarks")
+  assert.deepEqual([...LANDMARK_SOURCE_IDS], ["open", "barrelman", "codriver"])
+})

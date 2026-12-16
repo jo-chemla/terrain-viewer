@@ -115,4 +115,4 @@
 - [Sprint handoff 2026-12-16](handoff-2026-12-16.md) — round 8 shipped, what is left of it, major to-dos, upstream, standing rules: start here
 - [Shipwrecks at 0.25-2 m](fine-bathymetry-wrecks.md) — 42 hulls seen in open raw-depth streams (NOAA BAG, Rijkswaterstaat), both services' facts, everything dropped
 - [Finer grids over the INFOMAR wrecks](infomar-fine-grids.md) — nothing finer than 10 m streams; 2 to 5 m GeoTIFF zips for 491 of 608 (CC BY), cut out and hosted as one PMTiles (workflow, missing-tile and deflate64 traps), raw pings at NCEI for 101 more
-- [Landmark model sources](landmark-model-sources.md) — 3,114 CC0 models at landmarks.barrelman.dev load with baseUrl alone, ImmersiveMap through a fetch shim (new models closed since 2026-12-16), Codriver, LoD3 cities; footprints are the missing piece
+- [Landmark model sources](landmark-model-sources.md) — Open Landmarks, Barrelman and Codriver merged by lib/landmark-sources.ts (one layer, a fetch shim), outlines from scripts/build-landmark-index.mjs, the duplicate rule, the credit; ImmersiveMap and LoD3 cities not used yet

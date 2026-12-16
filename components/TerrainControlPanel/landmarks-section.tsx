@@ -2,7 +2,7 @@
 // Vector overlays: 3D landmark models, roofs and trees drawn by the
 // maplibre-landmarks library (components/LayersAndSources/LandmarksLayers.tsx).
 // A sibling of the vector overlays because it is vector data drawn over the
-// map (Open Landmarks, Overture, Protomaps), not a shading of the terrain
+// map (catalogs of models, Overture, Protomaps), not a shading of the terrain
 // like the Lighting Effects. Every setting is in the URL.
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
@@ -10,6 +10,7 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import { ChevronDown, Landmark } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Switch } from "@/components/ui/switch"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Tip } from "@/components/ui/tooltip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -17,6 +18,7 @@ import { byodLandmarksOpenAtom, customVectorSourcesAtom, landmarkModelsAtom, lan
 import { findVectorSource } from "@/lib/vector-sources"
 import { withFlagOn } from "@/lib/parent-auto-on"
 import { VIEW_IDS } from "@/lib/grid-layouts"
+import { LANDMARK_SOURCES, LANDMARK_SOURCE_IDS, landmarkSourceOf } from "@/lib/landmark-sources"
 import { LANDMARKS_MIN_ZOOM } from "@/components/LayersAndSources/LandmarksLayers"
 import { GroupHeading, PasswordInput, SliderControl } from "./controls-components"
 import { BuildingDefaultHeightSlider } from "./building-default-height"
@@ -107,7 +109,22 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
       {open && (
         <div className="space-y-2 pl-1">
           <Row id="landmarks-models" label="Landmark models" checked={state.landmarksModels} onChange={(v) => setSub({ landmarksModels: v })}
-            tip="Open Landmarks: about 90 hand-made 3D models of landmarks, mostly in Paris, San Francisco and London, shown from zoom 15. Each hides the Overture walls under it." />
+            tip="3D models of famous buildings and bridges from open catalogs, merged: a building that two of them have is drawn once. Shown from zoom 15, the nearest to the center of the view. Each hides the Overture buildings under it." />
+          {state.landmarksModels && (
+            <div className="space-y-1.5 pl-3 border-l ml-1">
+              {LANDMARK_SOURCES.map((s) => {
+                const checked = state.landmarksSources.includes(s.id)
+                return (
+                  <div key={s.id} className="flex items-center gap-2 min-w-0">
+                    <Checkbox id={`landmarks-source-${s.id}`} checked={checked} className="cursor-pointer"
+                      onCheckedChange={(v) => setSub({ landmarksSources: LANDMARK_SOURCE_IDS.filter((id) => (id === s.id ? !!v : state.landmarksSources.includes(id))) })} />
+                    <Tip content={`${s.about}. ${s.licence}.`}><Label htmlFor={`landmarks-source-${s.id}`} className="text-xs min-w-0 truncate cursor-pointer">{s.name}</Label></Tip>
+                  </div>
+                )
+              })}
+              {!state.landmarksSources.length && <p className="text-[11px] text-muted-foreground">No catalog checked: no models.</p>}
+            </div>
+          )}
           <Row id="landmarks-roofs" label="Buildings (Overture)" checked={state.landmarksRoofs} onChange={(v) => setSub({ landmarksRoofs: v })}
             tip="Overture's buildings extruded by their height (else floors × 3 m, else the height when unknown below). From zoom 15; heavy tiles in dense cities." />
           {state.landmarksRoofs && (
@@ -180,12 +197,16 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
             <p className="text-[11px] text-muted-foreground">Drawn from zoom {LANDMARKS_MIN_ZOOM}: zoom in, and tilt the map to see them in 3D.</p>
           ) : state.landmarksModels && (
             <p className="text-[11px] text-muted-foreground break-words">
-              {models.length ? `In view: ${models.map((m) => m.name).join(", ")}` : "No landmark model in view."}
+              {models.length ? `In view: ${models.slice(0, 12).map((m) => m.name).join(", ")}${models.length > 12 ? ` and ${models.length - 12} more` : ""}` : "No landmark model in view."}
             </p>
           )}
           <p className="text-[10px] text-muted-foreground break-words">
-            <a href="https://github.com/am2222/maplibre-landmarks" target="_blank" rel="noopener noreferrer" className="underline">maplibre-landmarks</a> (MIT, experimental) ·{" "}
-            <a href="https://open-landmarks.benmaps.fr/licenses/" target="_blank" rel="noopener noreferrer" className="underline">Open Landmarks</a> CC BY 4.0, ODbL
+            <a href="https://github.com/am2222/maplibre-landmarks" target="_blank" rel="noopener noreferrer" className="underline">maplibre-landmarks</a> (MIT, experimental)
+            {/* The catalogs of the models in view; all of those checked while there are none. */}
+            {LANDMARK_SOURCES.filter((s) => (models.length ? models.some((m) => landmarkSourceOf(m.id) === s) : state.landmarksModels && state.landmarksSources.includes(s.id))).map((s) => (
+              <span key={s.id}> · <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline">{s.name}</a> <a href={s.licenceUrl} target="_blank" rel="noopener noreferrer" className="underline">{s.licence}</a></span>
+            ))}
+            {" "}· positions © OpenStreetMap, ODbL
           </p>
         </div>
       )}

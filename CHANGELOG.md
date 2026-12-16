@@ -4,18 +4,28 @@
 
 #### TL;DR
 
-- **[452 INFOMAR wrecks on 2 to 8 m grids](/docs/features/infomar-shipwrecks/#finer-depths)**: each card opens centered on the hull, the 10 m grid on one side of the divider and the survey's own on the other.
+- **[452 INFOMAR wrecks on 2 to 8 m grids](/docs/features/infomar-shipwrecks/#finer-depths)**: each card opens centered on the hull, the 10 m grid and the survey's own side by side.
+- **[3,600 landmark models](/docs/features/landmarks/)**: Open Landmarks, Barrelman and Codriver merged, each building drawn once.
+- **[Mapterhorn Imagery](/docs/features/terrain-sources/#basemap-sources)**: a new open basemap, 10 m worldwide and 10 cm in Switzerland.
+- **[Sharper terrain when looking along the ground](/docs/features/advanced/settings/)**: the switch in Settings, Camera, now covers high pitches with any lens.
+- **Notices with a button**: when something fails, the notice offers the fix, such as another elevation source when a server is down.
 - **Editable search from a link**: the place a link names is now text in the search box, to edit or to look up with Enter.
 
 #### Details
 
 ##### App
 
-- A notice says when an elevation server is down, instead of a blank map.
+- A notice says when an elevation server is down, instead of a blank map. Its button switches to Mapterhorn, or to AWS Terrain Tiles at sea.
+- Other notices with a button: try the copy again, open the right settings, add a drawing layer, go where the source has data, copy the reprojection command, reload.
+
+##### Desktop
+
+- Windows: starting the app while an update installs no longer breaks the update.
 
 ##### Docs
 
-- The Applegate gallery shows the whole sheets. Landmarks and Roofs opens on a live map.
+- How the hulls of 322 wrecks were found, with all of them on one picture.
+- The Applegate gallery shows the whole sheets. Landmarks and Roofs has a live map.
 
 # Changelog — INFOMAR Survey Grids Around the Wrecks, Sharper Tiles with a Narrow Lens
 
