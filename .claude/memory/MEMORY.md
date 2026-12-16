@@ -113,3 +113,4 @@
 - [Attribution page](attribution-page.md) — credits live in the source records, the docs table is generated (`pnpm run attribution`), test and exception list, export credit gaps
 - [Terrain on a removed source](maplibre-terrain-orphan-source.md) — remounting terrainSource leaves the terrain on the old source (missed clicks, wrong maxzoom), rebind with setTerrain; never setSourceTileLodParams on the DEM source
 - [Sprint handoff 2026-12-16](handoff-2026-12-16.md) — round 8 asks with causes traced, major to-dos, upstream, standing rules: start here
+- [Shipwrecks at 0.25-2 m](fine-bathymetry-wrecks.md) — 42 hulls seen in open raw-depth streams (NOAA BAG, Rijkswaterstaat), both services' facts, everything dropped
