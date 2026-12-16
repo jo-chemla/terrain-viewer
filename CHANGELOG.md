@@ -1,3 +1,23 @@
+# Changelog — INFOMAR Survey Grids Around the Wrecks, Sharper Tiles with a Narrow Lens
+
+<!-- released: 2026-12-16T16:25 -->
+
+#### TL;DR
+
+- **[INFOMAR survey grids around shipwrecks](/docs/features/infomar-shipwrecks/#finer-depths)**: 2 to 5 m depths, next to the 10 m grid with a divider, from each wreck's card.
+- **[Sharper tiles with a narrow lens](/docs/features/advanced/settings/)**: a switch in Settings, Camera, for telephoto views at a high pitch.
+
+#### Details
+
+##### App
+
+- Sharper tiles with a narrow lens is off by default: it takes 100 to 200 MB more graphics memory per view. Nothing changes at the default field of view.
+- PMTiles rasters that are deeper in some places than in others show the coarser tile where the fine one is missing, instead of a hole.
+
+##### Desktop
+
+- macOS: a menu bar with Edit, so ⌘C, ⌘V, ⌘X and ⌘A work. It comes with the next desktop build.
+
 # Changelog — A Gallery of Evan Applegate's Maps, Searches in the Link
 
 <!-- released: 2026-12-16T16:14 -->
