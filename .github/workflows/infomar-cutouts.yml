@@ -1,0 +1,103 @@
+# INFOMAR's survey grids around the Irish shipwrecks: the surveys come as zips
+# of 5 MB to 1 GB, one at a time, and only a 600 m square around each wreck is
+# kept (docs/scripts/build-infomar-cutouts.py). The result goes on the
+# `infomar-wrecks` release: the archive the app reads, the list of wrecks in
+# it, and the cut-outs themselves as GeoTIFFs, which the next run starts from.
+#
+#   gh workflow run infomar-cutouts.yml -R Iconem/terrain-viewer -f wrecks=famous
+#
+# Started by hand only. Nothing is committed and the site does not change: the
+# commands that take the result into the repository are printed at the end of
+# the run (docs/content/docs/dev/dataset-indexes.mdx).
+name: INFOMAR wreck cut-outs
+
+on:
+  workflow_dispatch:
+    inputs:
+      wrecks:
+        description: "Lists in order (famous, under3m, all) and/or GSI numbers, comma separated. Empty: rebuild the archive only"
+        required: false
+        default: "famous,under3m"
+      retry:
+        description: "Try again the wrecks an earlier run refused"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # the release
+
+concurrency:
+  group: infomar-cutouts
+
+jobs:
+  cut:
+    if: github.repository == 'Iconem/terrain-viewer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: infomar-wrecks
+      WORK: ${{ github.workspace }}/.cache/infomar-cutouts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install 'numpy==2.*' 'rasterio==1.4.*' 'pillow>=11' 'pmtiles==3.*' 'inflate64==1.*'
+      - name: Room for the largest surveys
+        # Two TIFFs are 10 GB once unpacked. The Android and .NET toolchains of
+        # the runner's image are of no use here.
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h "$GITHUB_WORKSPACE"
+      - name: Cut-outs of the earlier runs
+        run: |
+          mkdir -p "$WORK"
+          if gh release view "$TAG" --json assets -q '.assets[].name' | grep -qx infomar-cutouts.tar; then
+            gh release download "$TAG" -p infomar-cutouts.tar -D "$RUNNER_TEMP"
+            tar -xf "$RUNNER_TEMP/infomar-cutouts.tar" -C "$WORK"
+          fi
+      - name: Cut
+        # Exit code 2: some surveys failed (a server down). What was cut is
+        # published all the same, and running again does the rest.
+        id: cut
+        env:
+          WRECKS: ${{ inputs.wrecks }}
+          RETRY: ${{ inputs.retry && '--retry' || '' }}
+        run: |
+          set +e
+          python -I docs/scripts/build-infomar-cutouts.py --work "$WORK" --wrecks "$WRECKS" $RETRY 2>&1 | tee "$RUNNER_TEMP/log.txt"
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ "$code" = 0 ] || [ "$code" = 2 ]
+      - name: Publish on the release
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          INFOMAR's own survey grids (2 to 8 m) on 600 m squares around Irish shipwrecks, for Terrain Viewer. Metres from Lowest Astronomical Tide, negative down. Not for navigation.
+
+          - `infomar-wrecks.pmtiles`: Terrarium tiles, the archive the app reads
+          - `infomar-cutouts.tar`: the squares as GeoTIFFs on the surveys' own grids, and a report
+          - `infomar-cutouts.json`: the wrecks in the archive
+
+          Contains Irish Public Sector Data (Geological Survey Ireland & Marine Institute, INFOMAR) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence.
+
+          Made by `.github/workflows/infomar-cutouts.yml`.
+          NOTES
+          tar -cf "$RUNNER_TEMP/infomar-cutouts.tar" -C "$WORK" cutouts report.json
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --prerelease --latest=false --title "Data: INFOMAR survey grids around shipwrecks" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" "$RUNNER_TEMP/infomar-cutouts.tar" "$WORK/out/infomar-wrecks.pmtiles" "$WORK/out/infomar-cutouts.json" --clobber
+          {
+            echo '```'; sed -n '/cut-outs, .* tiles/,$p' "$RUNNER_TEMP/log.txt"; echo '```'
+            echo "To take it into the site, on a branch:"
+            echo '```bash'
+            echo "pnpm datasets:adopt public/bathymetry/infomar-wrecks.pmtiles --release $TAG"
+            echo "gh release download $TAG -R $GITHUB_REPOSITORY -p infomar-cutouts.json -D docs/src/generated --clobber"
+            echo "git add datasets.lock.json docs/src/generated/infomar-cutouts.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Surveys left to do
+        if: steps.cut.outputs.code == '2'
+        run: |
+          echo "::error::Some surveys failed; the rest is published. Run again with the same list."
+          exit 1
