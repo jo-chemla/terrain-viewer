@@ -3236,7 +3236,7 @@ export function TerrainViewer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraUnderTerrain, activeViewsKey, mapLoaded])
 
-  // Settings → Camera → Sharper tiles with a narrow lens, on every view
+  // Settings → Camera → Sharper terrain when looking along the ground, on every view
   // (lib/narrow-lens-tiles.ts). Chooses the tiles again, moves no camera.
   useEffect(() => {
     setNarrowLensTiles(activeViewIds.map((side) => (mapLoaded[side] ? mapRefs[side].current?.getMap() : undefined))

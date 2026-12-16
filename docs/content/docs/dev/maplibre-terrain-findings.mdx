@@ -1,9 +1,9 @@
 ---
 title: MapLibre terrain findings
-description: "Two MapLibre terrain problems traced on 2026-12-15: clicks that miss the ground after the DEM source is replaced, and coarse tiles with a narrow lens on 3D terrain, with the measurements behind both"
+description: "Three MapLibre terrain problems, with the measurements behind them: clicks that miss the ground after the DEM source is replaced, coarse tiles with a narrow lens, and coarse tiles when looking along the ground"
 ---
 
-Measured on 2026-12-15 in Chrome with a real GPU, on MapLibre 6.13.0 (the app's version) and 6.22.0 (the latest). The test pages are plain MapLibre with no code of ours. The posts to make from this are on [Upstream requests](/dev/upstream-requests).
+Measured on 2026-12-15 in Chrome with a real GPU, on MapLibre 6.13.0 (the app's version) and 6.22.0 (the latest). The test pages are plain MapLibre with no code of ours, except for the sections measured in the app, which say so. The posts to make from this are on [Upstream requests](/dev/upstream-requests).
 
 ## Clicks that miss the ground [#stale-height-index]
 
@@ -144,11 +144,11 @@ On 6.22.0 the same functions are unchanged. Now, the API call on all sources and
 
 ### In the app [#in-the-app]
 
-Since 2026-12-16, Settings → Camera → **Sharper tiles with a narrow lens** (`narrowLensTilesAtom`, local like the field of view, off by default) applies the change at run time, in `lib/narrow-lens-tiles.ts`, with no patch to the package.
+Since 2026-12-16, Settings → Camera → **Sharper terrain when looking along the ground** (`narrowLensTilesAtom`, local like the field of view, off by default; named **Sharper tiles with a narrow lens** at first) applies the change at run time, in `lib/narrow-lens-tiles.ts`, with no patch to the package.
 
-`coveringTiles` asks the transform's details provider `allowVariableZoom(transform, options)`, then reads `options.calculateTileZoom`. The app wraps that method on the two provider classes (mercator and globe) and puts its own function in the options when the lens is narrower than the default. Every tile choice passes there: the sources, the DEM, the terrain tiles, the background and `map.coveringTiles()`. The terrain tiles and the DEM therefore stay in step, which `setSourceTileLodParams` does not do. At the default lens or wider, nothing is put there and MapLibre's own function runs. Never switched on, MapLibre is not touched.
+`coveringTiles` asks the transform's details provider `allowVariableZoom(transform, options)`, then reads `options.calculateTileZoom`. The app wraps that method on the two provider classes (mercator and globe) and puts its own function in the options when the lens is narrower than the default or the pitch is over 60° (see [Looking along the ground](#along-the-ground)). Every tile choice passes there: the sources, the DEM, the terrain tiles, the background and `map.coveringTiles()`. The terrain tiles and the DEM therefore stay in step, which `setSourceTileLodParams` does not do. At the default lens or wider, up to 60°, nothing is put there and MapLibre's own function runs. Never switched on, MapLibre is not touched.
 
-Measured in the app on 2026-12-16, in Chrome, a fresh page for each cell: Matterhorn (45.9763, 7.6586), zoom 14, 1600 × 900, Mapterhorn terrain, hillshade and Esri imagery. Tiles are terrain / hillshade / imagery, the zoom is that of the terrain tile under the center, the size is GPU textures without mipmaps.
+Measured in the app on 2026-12-16, before the high-pitch change, so the narrow-lens rows at 80° are higher today. In Chrome, a fresh page for each cell: Matterhorn (45.9763, 7.6586), zoom 14, 1600 × 900, Mapterhorn terrain, hillshade and Esri imagery. Tiles are terrain / hillshade / imagery, the zoom is that of the terrain tile under the center, the size is GPU textures without mipmaps.
 
 | Lens | Pitch | Off | On |
 |---|---|---|---|
@@ -159,17 +159,79 @@ Measured in the app on 2026-12-16, in Chrome, a fresh page for each cell: Matter
 | 36.87° | 70° | 17 / 40 / 75, z13, 408 MB | the same |
 | 36.87° | 80° | 17 / 34 / 56, z13, 395 MB | the same |
 
-- **At the default lens it is free.** The terrain tiles are the same, key for key, and the tile counts per zoom of every source too. Switched on in an open page, the map picture did not change by one pixel.
+- **At the default lens the narrow-lens part is free.** The terrain tiles are the same, key for key, and the tile counts per zoom of every source too. Switched on in an open page, the map picture did not change by one pixel.
 - **It takes effect without a reload**, in both directions. Switched on live at 2° the map can hold a few more terrain tiles than a fresh page (7, not 5). Switched off, the choice goes back to what it was; the textures of the cached tiles stay a while (103 MB, not 48).
 - **Four views** at 2° and 70°: every view gets the finer tiles, 141 MB off and 473 MB on.
 - **Globe** at 3° and 70°, zoom 10: one z6 terrain tile off, three at z8 on, the same when the map is switched to the globe with the setting already on.
 
 It is off by default because of that memory, on phones above all, and because it relies on MapLibre internals (checked on 6.13.0). If a later release renames them the switch does nothing. `lib/narrow-lens-tiles.test.ts` compares it with the installed MapLibre sources: run it after an upgrade.
 
-### Which route
+### Which route [#which-route]
 
 **An upstream pull request**, with both lines: the fall-off, and the terrain tiles following the DEM source's function. Until then, the setting above; drop it when a release has the fix. Do not call `setSourceTileLodParams` on every source. Called on every source but `terrainSource`, it only sharpens the imagery and leaves loading holes while the lens moves. A pnpm patch would also work, but the app loads MapLibre's minified build, so it would have to be redone at each upgrade.
 
+## Looking along the ground [#along-the-ground]
+
+At a pitch near 85°, MapLibre picks coarser terrain than at 80°, at any lens. [The view this was reported on](https://terrain-viewer.iconem.com/?zoom=13.91&lat=45.9716&lng=7.6583&pitch=85.0000&showColorRelief=true&colorReliefOpacity=0.5&colorRamp=temp_19lev&customHypsoMinMax=true&minElevation=2330&maxElevation=4220&hypsoSliderMinBound=0&hypsoSliderMaxBound=20&splitRatio=0.62) is the Matterhorn at zoom 13.91. At the default lens, the terrain tile under the center goes from z13 to z12 between 80° and 82°. The map then uses less graphics memory at 85° than at 80° (271 MB against 378), so there was room.
+
+### Cause
+
+MapLibre's zoom for a tile (`createCalculateTileZoomFunction`, `covering_tiles.ts`) is the zoom of the center, plus three terms:
+
+| Term | At the center, default lens | Part in the gap |
+|---|---|---|
+| Distance: `log2(center / tile)` | 0 at any pitch | None |
+| Fall-off: `rate / 2 × log2(cos(angle))`, the rate being 1.0 at this lens | -0.5 at 60°, -0.8 at 70°, -1.3 at 80°, -1.8 at 85°, -2.4 at 88° | **All of it.** It has no lower limit |
+| Tile count: only when over three times that of a map seen from above | 0 at every pitch | None |
+
+The angle is that of a flat plane at the center's height. So is the distance, and the first guess was that the distance is wrong on a mountain. It is not: the camera is far away sideways, and the plane's distance is within 1% of the real one at the center, 6% at the bottom of the screen. The angle is what is wrong. Medians over 14 points per row of the screen, on the view above at 85°:
+
+| Height on the screen | Distance, plane / real | Angle from the ground's normal, plane | The same, real ground |
+|---|---|---|---|
+| Center | 1.00 | 85.5° | 48° |
+| 60% down | 0.99 | 84.8° | 45° |
+| 75% down | 0.98 | 84.0° | 54° |
+| 95% down | 0.94 | 82.6° | 53° |
+
+The formula saves tiles on ground it takes for edge-on, while the slopes face the camera. `MAX_HORIZON_ANGLE` (89.25°) only sets the rate and the far end of the tile count, so it plays no part in the gap.
+
+### What the setting does
+
+With Settings → Camera → **Sharper terrain when looking along the ground** on, past 60° of pitch:
+
+- up to the center's distance, the fall-off counts no angle over 70°;
+- past the center, tiles get coarser with distance at MapLibre's own rate, from that value. Far tiles are then chosen as at a pitch of 70°;
+- between 85° and 95° the camera height used is that at 85°. Level with the plane, the angle is 90° for every tile and the fall-off has no bound;
+- MapLibre's tile count limit stays, computed for the new fall-off: on a flat plane, at most three times the tiles of the same lens looking straight down. At the default lens the expected count stays under 1.4 times, so the limit only acts on narrow lenses.
+
+Measured in the app on 2026-12-16, 1600 × 900, a fresh page for each cell. Terrain tiles, the zoom under the center, hillshade and color relief tiles, GPU textures without mipmaps. "Before" is the setting as it was with the narrow-lens part only.
+
+| Lens | Pitch | Off | On, before | On, now |
+|---|---|---|---|---|
+| 36.87° | 60° | 14, z13, 21, 280 MB | the same | the same |
+| 36.87° | 70° | 15, z13, 29, 313 MB | the same | the same |
+| 36.87° | 75° | 18, z13, 29, 362 MB | the same | 18, z13, 32, 368 MB |
+| 36.87° | 80° | 19, z13, 29, 378 MB | the same | 20, z13, 34, 405 MB |
+| 36.87° | 82° | 13, z12, 29, 280 MB | the same | 20, z13, 34, 405 MB |
+| 36.87° | 85° | 13, z12, 25, 271 MB | the same | 20, z13, 34, 405 MB |
+| 36.87° | 90° | 12, z11, 12, 240 MB | the same | 22, z13, 39, 450 MB |
+| 10° | 70° | 5, z11, 9, 108 MB | 9, z12, 21, 198 MB | the same |
+| 10° | 80° | 4, z11, 9, 91 MB | 11, z11, 22, 231 MB | 16, z12, 32, 335 MB |
+| 10° | 85° | 7, z11, 7, 138 MB | 12, z11, 25, 256 MB | 20, z12, 48, 434 MB |
+| 2° | 70° | 2, z10, 2, 45 MB | 7, z12, 18, 158 MB | the same |
+| 2° | 80° | 2, z9, 2, 45 MB | 7, z11, 24, 170 MB | 10, z12, 36, 243 MB |
+| 2° | 85° | 2, z9, 2, 44 MB | 7, z11, 25, 173 MB | 15, z12, 48, 351 MB |
+
+At 85° and the default lens, the left of the picture was blurred with a visible seam, and the summit had a coarse outline. Both now look as they do at 80°. At 10° and 2° the whole face gains detail.
+
+**Why 70° and not 80°.** A limit of 80° removes the blur but leaves z12 under the center, because tiles come in whole zooms and this view sits just under a step. 75° does too. 65° chooses the same terrain tiles as 70°. With the limit applied to the far tiles as well, the memory was 496 MB, with no gain seen in the picture.
+
+**Other places**, default lens at 85°, with Esri imagery, off then on: Paris 281 and 313 MB, the Grand Canyon 377 and 466 MB (z11 to z12 under the center), the Matterhorn 296 and 438 MB.
+
+**Checked**: at 0°, 30°, 45° and 60° every tile of every source is the same as with the setting off. On the globe the same gain (z12 to z13 at 85°), and nothing changes at 45°. In four views the total goes from 1,056 to 1,086 MB. Switched live, both ways, the tiles are those of a fresh page and the camera does not move. With the camera still for 10 seconds there is no frame, no request and no change of tiles. Orbiting 90° by steps of 1°, no tile leaves and comes back within 3°, there are as many tile changes as with the setting off at the default lens (92 against 90; at 10°, 80 against 34, with more tiles to change), and the frame time is the same. After that orbit the tile cache holds more: 671 MB against 589 at the default lens, 554 against 190 at 10°.
+
+**On by default?** At the default lens it would be reasonable on a computer: nothing up to 60°, about 30 MB more at 80° and 130 MB at 85°, with no change in frame time. It stays off because of phones, narrow lenses (up to 300 MB more per view) and the MapLibre internals it relies on.
+
 ## Not covered
 
-One place, one screen size, pixel ratio 1 for the lens runs, one GPU. Phones were not tested, and the extra textures (about 80 to 100 MB more than now at 2°) matter most there. MapLibre's own unit and render tests were not run with the change.
+One screen size, pixel ratio 1, one GPU, and one place for the lens runs. A steep view can still gain or lose one zoom level at a step, as anywhere in MapLibre. Phones were not tested, and the extra textures (about 80 to 100 MB more than now at 2°) matter most there. MapLibre's own unit and render tests were not run with the change.

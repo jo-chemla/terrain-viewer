@@ -1,6 +1,6 @@
 ---
 name: maplibre-terrain-orphan-source
-description: Remounting terrainSource leaves the terrain on the removed source (stale clicks, wrong maxzoom); narrow-lens LOD on terrain and why setSourceTileLodParams must skip the DEM source
+description: Remounting terrainSource leaves the terrain on the removed source (stale clicks, wrong maxzoom); narrow-lens and high-pitch LOD on terrain and why setSourceTileLodParams must skip the DEM source
 type: project
 ---
 
@@ -16,7 +16,13 @@ Found 2026-12-15, details and numbers in `docs/content/docs/dev/maplibre-terrain
 - Never call `setSourceTileLodParams` on the terrain's DEM source: the terrain tiles ignore it, miss their DEM tile
   and fall back to a z5 parent (the Matterhorn at 2,758 m).
 - In MapLibre 6 the transform is `map._camera.transform`, not `map.transform`.
-- The narrow-lens fix is a local setting since 2026-12-16 (Settings → Camera, `narrowLensTilesAtom`,
+- The narrow-lens fix is a local setting since 2026-12-16 (Settings → Camera → "Sharper terrain when looking along the ground", `narrowLensTilesAtom`,
   `lib/narrow-lens-tiles.ts`): it wraps `allowVariableZoom` on MapLibre's two covering-tiles provider prototypes and puts
   `options.calculateTileZoom` there, which `coveringTiles` reads next. That reaches the terrain tiles as well as the DEM.
   Run `node scripts/test-lib.mjs lib/narrow-lens-tiles.test.ts` after a MapLibre upgrade; drop it once upstream has the fix.
+- The same switch covers a high pitch at any lens (2026-12-16). Between 80° and 85° MapLibre drops a zoom level because its
+  fall-off, `log2(cos(angle)) / 2`, has no limit and the angle is that of a flat plane: on the Matterhorn at 85° the real
+  ground is seen at about 50°. The plane's DISTANCE is right (within 6%), so do not go looking there. The fix counts no
+  angle over 70° up to the center's distance and resumes the fall-off past it (clamping the far tiles too cost 90 MB for
+  nothing visible). Nothing changes up to 60° at the default lens. Test with real tiles: whole zooms hide a limit of 80° or 75°.
+- A link at `pitch=95` (max pitch 180) never mounts the map, switch on or off; tilting there by hand works. Not looked into.
