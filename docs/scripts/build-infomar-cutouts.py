@@ -21,7 +21,7 @@
 #             out/                infomar-wrecks.pmtiles and infomar-cutouts.json
 # --retry   try again the wrecks the report refused.
 #
-# Needs: pip install numpy rasterio pillow pmtiles inflate64
+# Needs: pip install numpy rasterio scipy pillow pmtiles inflate64
 # The run that counts is .github/workflows/infomar-cutouts.yml; formats, sizes
 # and what to do after a run: docs/content/docs/dev/dataset-indexes.mdx.
 #
@@ -46,6 +46,7 @@ from pmtiles.writer import write as write_pmtiles
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject, transform
 from rasterio.windows import Window, from_bounds as window_from_bounds
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
 GRIDS = json.loads((ROOT / "docs/scripts/infomar-fine-grids.json").read_text("utf8"))
@@ -61,7 +62,7 @@ NODATA = -9999.0
 MIN_ZOOM, CONTEXT_ZOOM, MAX_ZOOM = 7, 13, 16
 CONTEXT = 2400.0  # side of the square that gets zoom 13 tiles of the 10 m grid
 MERC = 20037508.342789244
-STEP, COARSE_STEP = 128, 16  # depths stored to 1/128 m (8 mm), 1/16 m under CONTEXT_ZOOM
+STEP, COARSE_STEP = 128, 16  # depths stored to 1/128 m (8 mm), 1/16 m up to CONTEXT_ZOOM
 GB = 1e9
 CREDIT = "Contains Irish Public Sector Data (Geological Survey Ireland & Marine Institute, INFOMAR), CC BY 4.0"
 BASE = ("https://gsi.geodata.gov.ie/imagehost/rest/services/Marine/IE_GSI_MI_Bathymetry_10m_Inshore_IE_WGS84_LAT_GRID/ImageServer/exportImage"
@@ -300,6 +301,51 @@ class Cutout:
         return self.x - h, self.y - h, self.x + h, self.y + h
 
 
+def hull(c):
+    """Where the wreck lies in its cut-out and how long it is: the inventory's
+    position can be off by half a hull. The seabed (a median over more than a
+    hull's length) is taken off, then the raised patch that is both large and
+    near the inventory's position is kept. None when nothing stands out, or
+    when it looks like a sand wave or a rock: too far, too long, too short."""
+    w = WRECKS[c.ref]
+    known = w.get("length")
+    cell_x, cell_y = (c.transform.a, -c.transform.e) if c.crs.is_projected else (
+        c.transform.a * 111320 * math.cos(math.radians(w["lat"])), -c.transform.e * 110574)
+    ok = np.isfinite(c.depths) & (c.depths > -9000)
+    if ok.mean() < .2:
+        return None
+    x, y = transform("EPSG:4326", c.crs, [w["lng"]], [w["lat"]])
+    col0, row0 = ~c.transform * (x[0], y[0])
+    d = np.where(ok, c.depths, np.median(c.depths[ok])).astype("float64")
+    win = max(3, int(min(1.6 * (known or 60), 220) / cell_x) | 1)
+    k = max(1, round(win / 41))
+    bed = ndimage.median_filter(d[::k, ::k], size=max(3, win // k))
+    bed = ndimage.zoom(bed, (d.shape[0] / bed.shape[0], d.shape[1] / bed.shape[1]), order=1)
+    h = ndimage.gaussian_filter(np.where(ok, d - bed, 0), .7)
+    rows, cols = np.indices(h.shape)
+    far = np.hypot((cols + .5 - col0) * cell_x, (rows + .5 - row0) * cell_y)
+    noise = np.median(np.abs(h[ok] - np.median(h[ok]))) * 1.48
+    high = h > max(.5, 4 * noise, .2 * h[far < 160].max(initial=0))
+    joined = ndimage.binary_closing(np.pad(high, 4), iterations=max(1, round(8 / cell_x)))[4:-4, 4:-4] | high
+    patches, n = ndimage.label(joined, np.ones((3, 3)))
+    if not n:
+        return None
+    best = 1 + int(np.argmax(ndimage.sum(np.clip(h, 0, None) * np.exp(-(far / 70) ** 2), patches, np.arange(1, n + 1))))
+    rows, cols = np.nonzero(patches == best)
+    if len(rows) * cell_x * cell_y < 60:
+        return None
+    at = np.vstack([cols * cell_x, rows * cell_y])
+    axes = np.linalg.eigh(np.cov(at))[1]
+    along = axes.T @ at
+    mid = axes @ ((along.min(1) + along.max(1)) / 2) / [cell_x, cell_y] + .5
+    length = float(np.ptp(along[1])) + cell_x
+    shift = math.hypot((mid[0] - col0) * cell_x, (mid[1] - row0) * cell_y)
+    if length > (1.9 * known if known else 280) or shift > (110 if known and length > .5 * known else 60):
+        return None
+    lng, lat = transform(c.crs, "EPSG:4326", *([v] for v in c.transform * tuple(mid)))
+    return {"at": [round(lat[0], 5), round(lng[0], 5)], "length": round(length)}
+
+
 def build(work, report):
     cutouts = [Cutout(p.stem, p, report[p.stem]["cell"]) for p in sorted((work / "cutouts").glob("*.tif"), key=lambda p: int(p.stem))
                if "refused" not in report.get(p.stem, {"refused": 1})]
@@ -340,7 +386,7 @@ def build(work, report):
                 if t[0] == MAX_ZOOM and both.any():
                     gaps.setdefault(c.ref, []).append(np.median((f - d)[both]))
                 d = np.where(np.isfinite(f), f, d)
-            body = encode(d, STEP if t[0] >= CONTEXT_ZOOM else COARSE_STEP)
+            body = encode(d, STEP if t[0] > CONTEXT_ZOOM else COARSE_STEP)
             size_of_zoom[t[0]] = size_of_zoom.get(t[0], 0) + len(body)
             writer.write_tile(zxy_to_tileid(*t), body)
         writer.finalize({
@@ -368,7 +414,7 @@ def build(work, report):
         r = report[c.ref]
         # Metres between the survey grid and the 10 m one: a datum or a sign gone wrong would show here.
         off = round(float(np.median(gaps[c.ref])), 2) if c.ref in gaps else None
-        rows[c.ref] = {"cell": r["cell"], "survey": r["survey"]}
+        rows[c.ref] = {"cell": r["cell"], "survey": r["survey"], **(hull(c) or {})}
         r["offset"] = off
         if off is not None and abs(off) > 2:
             log(f"LOOK AT wreck {c.ref}: {off} m from the 10 m grid")

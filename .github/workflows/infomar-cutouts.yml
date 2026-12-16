@@ -43,7 +43,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install 'numpy==2.*' 'rasterio==1.4.*' 'pillow>=11' 'pmtiles==3.*' 'inflate64==1.*'
+      - run: pip install 'numpy==2.*' 'rasterio==1.4.*' 'scipy==1.*' 'pillow>=11' 'pmtiles==3.*' 'inflate64==1.*'
       - name: Room for the largest surveys
         # Two TIFFs are 10 GB once unpacked. The Android and .NET toolchains of
         # the runner's image are of no use here.
