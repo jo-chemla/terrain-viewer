@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import data from '@/generated/infomar-wrecks.json';
 import { wreckHref } from '../../scripts/shipwreck-views.mjs';
-import { infomarRecord, PELAGOS, pelagosRecord, WreckLinks, type InfomarWreck, type PelagosElsewhere } from './wreck-links';
+import { fineLink, infomarRecord, PELAGOS, pelagosRecord, WreckLinks, type InfomarWreck, type PelagosElsewhere } from './wreck-links';
 import { WRECK_SECTIONS } from './wreck-groups';
 
 const WRECKS = data.wrecks as InfomarWreck[];
@@ -25,7 +25,8 @@ function Card({ w }: { w: InfomarWreck }) {
   const p = w.pelagos;
   const known = !!w.name;
   const title = w.name ?? (p ? `${p.name.replace(/ \((Control|ROV)\)$/, '')}?` : `Wreck ${w.ref}`);
-  const app = w.grid ? wreckHref({ lat: w.lat, lng: w.lng, zoom: 15, place: `${title}${w.name || p ? '' : ', INFOMAR'}` }) : undefined;
+  const place = `${title}${w.name || p ? '' : ', INFOMAR'}`;
+  const app = w.grid ? wreckHref({ lat: w.lat, lng: w.lng, zoom: 15, place }) : undefined;
   const picture = w.thumb
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={`/docs/screenshots/shipwrecks/infomar/${w.ref}.webp`} alt={`${title}: INFOMAR's sonar picture, wreck ${w.ref}`} loading="lazy" className="aspect-[4/3] w-full object-contain" />
@@ -43,7 +44,7 @@ function Card({ w }: { w: InfomarWreck }) {
           </div>
         ) : null}
         {w.grid ? null : <div className="text-xs text-fd-muted-foreground">Outside the streamed depth grids</div>}
-        <WreckLinks app={app} pelagos={p ? pelagosRecord(p.id) : undefined} infomar={infomarRecord(w.ref)} model={w.model} pdf={w.pdf} image={w.image} />
+        <WreckLinks app={app} fine={fineLink(w, place)} pelagos={p ? pelagosRecord(p.id) : undefined} infomar={infomarRecord(w.ref)} model={w.model} pdf={w.pdf} image={w.image} />
       </div>
     </div>
   );

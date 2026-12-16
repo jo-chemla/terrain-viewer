@@ -1258,6 +1258,25 @@
             "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
         },
         {
+            "id": "custom-ie-infomar-wrecks",
+            "name": "IRL - INFOMAR survey grids 2-5m around shipwrecks (GSI / Marine Institute) - Terrarium PMTiles",
+            "url": "pmtiles://https://terrain-viewer.iconem.com/bathymetry/infomar-wrecks.pmtiles/{z}/{x}/{y}",
+            "type": "terrarium",
+            "loadWithSamples": false,
+            "minzoom": 7,
+            "maxzoom": 16,
+            "tileSize": 256,
+            "bounds": [-12, 50.4, -5.2, 56],
+            "description": "INFOMAR's own survey grids, mostly 2 m, on 600 m squares around Irish shipwrecks, where its streamed grid has 10 m cells. INFOMAR only publishes them as large zip files, so we cut out the wrecks and host the squares: the depths are the surveys', stored to 8 mm. Around a square it shows INFOMAR's 10 m grid, coarser with distance: zoom in on a wreck (the docs' INFOMAR shipwrecks page links to each). Slope and the other computed modes draw only on the tiles that hold a square. Metres from Lowest Astronomical Tide (EPSG:5861), negative below it; land and unsurveyed water read 0. Not for navigation. CC BY 4.0.",
+            "keywords": "infomar shipwreck wreck lusitania carpathia laurentic leinster bathymetry multibeam seabed ireland éire marine institute geological survey ireland gsi depth",
+            "resolutionM": 2,
+            "infoUrl": "https://www.infomar.ie/maps/Data-Access-and-Download",
+            "attribution": "Contains Irish Public Sector Data (Geological Survey Ireland & Marine Institute, INFOMAR) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence.",
+            "shortAttribution": "INFOMAR (GSI & Marine Institute), CC BY 4.0",
+            "licenseName": "CC BY 4.0",
+            "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
             "id": "custom-ie-infomar-bathy25",
             "name": "IRL - INFOMAR bathymetry 25m, all Irish waters (GSI / Marine Institute) - ImageServer raw Float32",
             "url": "gsi.geodata.gov.ie/imagehost/rest/services/Marine/IE_GSI_MI_Bathymetry_25m_IE_Waters_WGS84_LAT_GRID/ImageServer/exportImage?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=514,514&format=tiff&pixelType=F32&noData=-9999&noDataInterpretation=esriNoDataMatchAny&f=image",

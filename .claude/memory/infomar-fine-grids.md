@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-Research of 2026-12-16. Question: is the 10 m grid really the best there is at the wrecks? **No finer grid streams, but finer grids are published as downloads for 491 of the 608 wrecks.** List by GSI reference: `docs/scripts/infomar-fine-grids.json`. Nothing is hosted or wired to the app yet. Related: [[shipwrecks-page]], [[fine-bathymetry-wrecks]].
+Research of 2026-12-16. Question: is the 10 m grid really the best there is at the wrecks? **No finer grid streams, but finer grids are published as downloads for 491 of the 608 wrecks.** List by GSI reference: `docs/scripts/infomar-fine-grids.json`. Since 2026-12-16 the app has a source for them, `custom-ie-infomar-wrecks` (last section). Related: [[shipwrecks-page]], [[fine-bathymetry-wrecks]].
 
 ## The source: one zip per survey
 
@@ -39,12 +39,14 @@ Reading the zips: the server honours range requests, sends no CORS header, and r
 
 INFOMAR's pictures are gridded for the picture itself: file names say 25 cm to 5 m (`_3D_2m`, `allpts`). Those grids are not published; only INFOMAR can give them.
 
-## Hosting cut-outs ourselves
+## Hosted cut-outs (approved and built 2026-12-16)
 
-CC BY 4.0 allows it, with the credit. 600 m square around each wreck, Web Mercator float COG, deflate: 217 kB at 2 m (Lusitania), 32 kB at 5 m (540), so about 41 MB for the 491. Making them means inflating 153 TIFFs, 11 GB of downloads, one at a time (most inflate to under 2.5 GB on disk, the two largest to 10 GB), plus the XYZ zips for 19. Justicia at 2 m from raw pings: 108 kB, but 420 MB of pings for one wreck.
+`docs/scripts/build-infomar-cutouts.py`, run by `.github/workflows/infomar-cutouts.yml` (by hand, Iconem only), result on the `infomar-wrecks` release, taken into the site by `pnpm datasets:adopt` (docs: `dev/dataset-indexes.mdx`). `docs/src/generated/infomar-cutouts.json` says which wrecks have one; the cards' "Compare with the N m grid" link follows it.
 
-A GitHub release sends no CORS header, so the app cannot read a COG there directly. Use the path the VRT indexes take: `dataset-indexes` release, `datasets.lock.json`, pulled into `public/` at build and served by the site.
+- **One PMTiles of Terrarium WebP, not a COG per wreck**: one id in links. About 0.27 MB a wreck, plus the shared low zooms. Finest zoom 16 for every wreck, 5 m ones too: the app has one maxzoom per source, and the computed modes draw nothing when the tiles at it are missing.
+- **Missing tiles**: pmtiles' Protocol answers `data: null` for one, MapLibre counts that as a loaded tile and draws a hole. `pmtilesTile` (`lib/pmtiles-readers.ts`) throws instead, as a 404 would, and MapLibre draws the parent tile. So the archive is deep at the wrecks only, with the 10 m grid baked in below and beside them. Do not write holes as alpha 0 or 254: MapLibre reads RGB only, and premultiplied alpha corrupts the red byte (256 m a step).
+- **Checked**: the survey grids sit within 0.1 m (median) of the streamed 10 m grid at the 11 wrecks tried, so same datum and sign. A larger offset is logged (`LOOK AT wreck`).
+- deflate64 must be fed by 4 kB (a nodata run inflates a thousandfold, MemoryError). GDAL's average resampling of a small cut-out over a whole zoom 13 tile takes 13 s: warp only the window.
+- Not done: the 19 XYZ-only wrecks, Justicia from raw pings (108 kB, but 420 MB of pings for one wreck).
 
-The comparison pictures and three sample COGs are on the user's PC in
-`C:/Users/jonathan/t3-worktree-leftovers-20261216/infomar-fine`. Hosting cut-outs (41 MB for 491 wrecks, 11 GB of
-downloads) was proposed to the user on 2026-12-16: wait for their yes.
+The comparison pictures and three sample COGs are on the user's PC in `C:/Users/jonathan/t3-worktree-leftovers-20261216/infomar-fine`.

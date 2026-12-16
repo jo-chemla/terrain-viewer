@@ -40,4 +40,14 @@ export function wreckHref({ lat, lng, zoom, source, place }) {
   return `/?${q}`
 }
 
+/** The library source of INFOMAR's own survey grids around the wrecks
+ *  (build-infomar-cutouts.py); which wrecks it holds: src/generated/infomar-cutouts.json. */
+export const CUTOUTS = "custom-ie-infomar-wrecks"
+
+/** The same wreck twice under a slider, close up: the streamed 10 m grid on
+ *  the left, the survey's own grid on the right, on one range of colors (read
+ *  from the left view). */
+export const compareHref = ({ lat, lng, place }) =>
+  `${wreckHref({ lat, lng, zoom: 16, place })}&${new URLSearchParams({ splitStyle: "overlay", terrainSourceB: CUTOUTS })}`
+
 export const hrefOf = wreckHref

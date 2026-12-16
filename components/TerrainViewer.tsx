@@ -103,7 +103,7 @@ import { slopeProtocol } from '@/lib/slope-protocol'
 import { demDiffProtocol } from '@/lib/demdiff-protocol'
 import { lercProtocol } from '@/lib/lerc-protocol'
 import { quantizedMeshProtocol, setCesiumIonToken, setQuantizedMeshDetailOffset } from '@/lib/quantized-mesh-protocol'
-import { sharedPmtilesProtocol } from '@/lib/pmtiles-readers'
+import { pmtilesTile } from '@/lib/pmtiles-readers'
 import { aspectProtocol } from '@/lib/aspect-protocol'
 import { triProtocol } from '@/lib/tri-protocol'
 import { curvatureProtocol } from '@/lib/curvature-protocol'
@@ -2012,7 +2012,7 @@ export function TerrainViewer() {
     registerProtocol('quantized-mesh', withTileResultCache(quantizedMeshProtocol))
     // pmtiles://<archive url>/{z}/{x}/{y} - tile pyramids in one range-read
     // archive (e.g. the Smart Maps GEL Terrain-RGB library entry).
-    registerProtocol('pmtiles', sharedPmtilesProtocol.tile)
+    registerProtocol('pmtiles', pmtilesTile)
     registerProtocol('aspect', withTileResultCache(aspectProtocol))
     registerProtocol('tri', withTileResultCache(triProtocol))
     registerProtocol('curvature', withTileResultCache(curvatureProtocol))

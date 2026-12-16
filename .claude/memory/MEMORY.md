@@ -114,5 +114,5 @@
 - [Terrain on a removed source](maplibre-terrain-orphan-source.md) — remounting terrainSource leaves the terrain on the old source (missed clicks, wrong maxzoom), rebind with setTerrain; never setSourceTileLodParams on the DEM source
 - [Sprint handoff 2026-12-16](handoff-2026-12-16.md) — round 8 shipped, what is left of it, major to-dos, upstream, standing rules: start here
 - [Shipwrecks at 0.25-2 m](fine-bathymetry-wrecks.md) — 42 hulls seen in open raw-depth streams (NOAA BAG, Rijkswaterstaat), both services' facts, everything dropped
-- [Finer grids over the INFOMAR wrecks](infomar-fine-grids.md) — nothing finer than 10 m streams; 2 to 5 m GeoTIFF zips for 491 of 608 (CC BY), raw pings at NCEI for 101 more, how to read both, hosting cost
+- [Finer grids over the INFOMAR wrecks](infomar-fine-grids.md) — nothing finer than 10 m streams; 2 to 5 m GeoTIFF zips for 491 of 608 (CC BY), cut out and hosted as one PMTiles (workflow, missing-tile and deflate64 traps), raw pings at NCEI for 101 more
 - [Landmark model sources](landmark-model-sources.md) — 3,114 CC0 models at landmarks.barrelman.dev load with baseUrl alone, ImmersiveMap through a fetch shim (new models closed since 2026-12-16), Codriver, LoD3 cities; footprints are the missing piece
