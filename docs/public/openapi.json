@@ -170,6 +170,15 @@
             "explode": false
           },
           {
+            "name": "hypsoRange",
+            "in": "query",
+            "required": false,
+            "description": "Instruction. view: set Elevation Color's min and max once, on arrival, from the terrain the link opens on.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "scrollTo",
             "in": "query",
             "required": false,

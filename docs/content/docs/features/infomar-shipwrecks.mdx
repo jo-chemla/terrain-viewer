@@ -1,0 +1,32 @@
+---
+title: INFOMAR shipwrecks
+icon: Anchor
+description: "All 608 wrecks of Ireland's seabed survey with INFOMAR's own sonar pictures, 3D models and a link to each in Terrain Viewer, then the names Pelagos proposes for the unnamed ones"
+---
+
+import { InfomarWreckGallery, PelagosElsewhereTable } from '@/components/wreck-gallery';
+
+INFOMAR, the seabed survey of Geological Survey Ireland and the Marine Institute, lists 608 wrecks in and around Irish waters. This page shows them all: 572 have a sonar picture, 236 a 3D model and 37 a fact sheet. The inventory names 213 of them, among them the [Lusitania](?q=lusitania), the [Carpathia](?q=carpathia), which rescued the Titanic's survivors, and the [Empress of Britain](?q=empress).
+
+**Click a picture to open the wreck in Terrain Viewer**, with hillshade and a color range read from the depths around it. The app streams INFOMAR's 10 m grid, where a 120 m hull is 12 cells long. The pictures come from the wreck surveys themselves, which are far sharper, so expect less detail in the app than in the picture.
+
+For a dozen wrecks with their story, and for wrecks on 50 cm grids, see [Shipwrecks](/features/shipwrecks).
+
+## INFOMAR and ADMIRALTY
+
+A name with a question mark is a proposal by [Pelagos](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/), a project that compares unnamed wrecks with wartime loss records. **We did not verify these names**: read [what can be wrong in them](/features/shipwrecks#possible-errors-in-pelagos). Four of them come from ADMIRALTY records (UK Hydrographic Office) that lie on an INFOMAR wreck; two of those wrecks already have a name in INFOMAR.
+
+<InfomarWreckGallery />
+
+## Pelagos wrecks that are not in INFOMAR
+
+Pelagos proposes names for 87 more ADMIRALTY wrecks, from the Channel to Malaysia. Pelagos says they have no public sonar model, and we found no open depth grid that shows them, so they are only listed, with their record in Pelagos.
+
+<PelagosElsewhereTable />
+
+## Credits
+
+- **Pictures, 3D models, fact sheets, positions and depths**: Contains Irish Public Sector Data (Geological Survey Ireland & Marine Institute) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence. The pictures are part of INFOMAR's [shipwreck dataset](https://gsi.geodata.gov.ie/server/rest/services/Marine/IE_GSI_MI_Shipwrecks_IE_Waters_WGS84_LAT/FeatureServer/0); we made them smaller. Read on 16 December 2026.
+- **Proposed names, tiers and batches**: [Pelagos](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/), by Michael Sechrest. It states no licence, so only these facts are repeated, each with a link to its record.
+
+Many of these wrecks are graves, and Irish law protects historic ones: see [the note on the Shipwrecks page](/features/shipwrecks#a-note-on-respect-and-the-law). Not for navigation.

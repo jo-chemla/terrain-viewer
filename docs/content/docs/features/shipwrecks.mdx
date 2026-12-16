@@ -4,6 +4,8 @@ icon: Ship
 description: "Twelve wrecks, most of them from the Pelagos project, on open bathymetry from INFOMAR and NOAA, in three groups: confirmed, already known, and proposed names that nobody has verified"
 ---
 
+import { WreckCard, WreckCards } from '@/components/wrecks';
+
 A steel hull on a flat seabed is one of the few man-made things a national bathymetry grid can show. This page opens twelve of them. Nine come from [Pelagos](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/), a catalogue by Michael Sechrest that tries to put names on unnamed wrecks by comparing sonar measurements with wartime loss records. The other three (Lusitania, Justicia, Audacious) are famous wrecks that INFOMAR's inventory names, shown for comparison.
 
 **The three groups below do not carry the same weight:**
@@ -16,38 +18,20 @@ Pelagos lists 245 wrecks (as of 14 December 2026): 3 confirmed controls, 86 Tier
 
 <OpenInApp href="/?appMode=terrain&viewMode=2d&lat=51.41242&lng=-8.54783&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-89&maxElevation=-76">Open the Lusitania on INFOMAR's 10 m bathymetry</OpenInApp>
 
-**Click a card to open the same view in Terrain Viewer**: hillshade under a colour ramp stretched over the few metres between the seabed (purple) and the top of the wreck (yellow). Depths and lengths are rounded, and "registered" is the ship's length on paper.
+**Click a card to open the wreck in Terrain Viewer**: hillshade under a colour ramp whose range is read from the depths around the wreck, from the seabed (purple) to its top (yellow). The sonar pictures on the Irish cards are INFOMAR's own, made from the survey of each wreck: they are sharper than the 10 m grid the app streams. [INFOMAR shipwrecks](/features/infomar-shipwrecks) shows all 608 of them. Depths and lengths are rounded, and "registered" is the ship's length on paper.
 
 ## Confirmed
 
-<div className="not-prose grid grid-cols-1 gap-4 sm:grid-cols-2">
+<WreckCards>
 
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=50.51213&lng=-8.8132&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-123&maxElevation=-117" target="_blank" rel="noopener nofollow" title="Open HMS Marmora in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/marmora.jpg" alt="Confirmed: HMS Marmora, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Confirmed</div>
-    <div className="font-semibold">HMS Marmora</div>
-    <div className="text-xs text-fd-muted-foreground">South of Ireland · 50.5121, -8.8132 · INFOMAR wreck 540, unnamed there</div>
-    <div className="text-fd-muted-foreground">Armed merchant cruiser, torpedoed by UB-64 on 23 July 1918. Seabed at about 122 m in the grid. Hull 148 m long in INFOMAR’s inventory, 153.1 m registered. The Darkstar divers identified the ship from its guns and P&amp;O-marked objects. Their account gives no coordinates, so the tie to this exact wreck is Pelagos’s; it also describes a ship broken and on its side, where Pelagos writes of an intact hull. <a href="https://advanceddivermagazine.com/marmora.html" target="_blank" rel="noopener noreferrer" className="underline">Independent: the divers’ account</a> · <a href="https://mjsechrest2.github.io/pelagos-shipwreck-forensics/index.html#catalog" target="_blank" rel="noopener noreferrer" className="underline">Pelagos case file</a>.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=50.51213&lng=-8.8132&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-123&maxElevation=-117" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=51.58657&lng=-10.8056&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-157&maxElevation=-150" target="_blank" rel="noopener nofollow" title="Open SS Canadian in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/canadian.jpg" alt="Confirmed, with a reservation: SS Canadian, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Confirmed, with a reservation</div>
-    <div className="font-semibold">SS Canadian</div>
-    <div className="text-xs text-fd-muted-foreground">West of Bantry Bay · 51.5866, -10.8056 · INFOMAR wreck 122, unnamed there</div>
-    <div className="text-fd-muted-foreground">Cargo liner sunk by a U-boat on 5 April 1917. Seabed at about 156 m. Hull 160 m long in the inventory, 160 m registered. Pelagos counts it as confirmed by the University of Limerick’s robot dive, but the Marine Institute and the press wrote only that the wreck is “thought” or “believed” to be the Canadian. <a href="https://marine.ie/node/2098" target="_blank" rel="noopener noreferrer" className="underline">Independent: Marine Institute</a>, <a href="https://www.siliconrepublic.com/machines/world-war-i-u-boat-ul-discovery" target="_blank" rel="noopener noreferrer" className="underline">Silicon Republic</a> · <a href="https://mjsechrest2.github.io/pelagos-shipwreck-forensics/index.html#catalog" target="_blank" rel="noopener noreferrer" className="underline">Pelagos case file</a>.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=51.58657&lng=-10.8056&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-157&maxElevation=-150" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
+<WreckCard slug="marmora" tag="Confirmed" title="HMS Marmora" place="South of Ireland · 50.5121, -8.8132 · INFOMAR wreck 540, unnamed there">
+Armed merchant cruiser, torpedoed by UB-64 on 23 July 1918. Seabed at about 122 m in the grid. Hull 148 m long in INFOMAR’s inventory, 153.1 m registered. The Darkstar divers identified the ship from its guns and P&O-marked objects. Their account gives no coordinates, so the tie to this exact wreck is Pelagos’s; it also describes a ship broken and on its side, where Pelagos writes of an intact hull. [Independent: the divers’ account](https://advanceddivermagazine.com/marmora.html).
+</WreckCard>
+<WreckCard slug="canadian" tag="Confirmed, with a reservation" title="SS Canadian" place="West of Bantry Bay · 51.5866, -10.8056 · INFOMAR wreck 122, unnamed there">
+Cargo liner sunk by a U-boat on 5 April 1917. Seabed at about 156 m. Hull 160 m long in the inventory, 160 m registered. Pelagos counts it as confirmed by the University of Limerick’s robot dive, but the Marine Institute and the press wrote only that the wreck is “thought” or “believed” to be the Canadian. [Independent: Marine Institute](https://marine.ie/node/2098), [Silicon Republic](https://www.siliconrepublic.com/machines/world-war-i-u-boat-ul-discovery).
+</WreckCard>
 
-</div>
+</WreckCards>
 
 Pelagos has a third control, **SS Vedamore** (INFOMAR wreck 551). It is left out: the 10 m grid shows a low mound rather than a hull, and we found no independent confirmation of the identification.
 
@@ -55,139 +39,63 @@ Pelagos has a third control, **SS Vedamore** (INFOMAR wreck 551). It is left out
 
 ## Already known
 
-<div className="not-prose grid grid-cols-1 gap-4 sm:grid-cols-2">
+<WreckCards>
 
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=38.33155&lng=-76.48775&zoom=17.6&pitch=0&bearing=0&terrainSourceA=https%3A%2F%2Fgis.ngdc.noaa.gov%2Farcgis%2Frest%2Fservices%2Fbag_bathymetry%2FImageServer%2FexportImage%3Fbbox%3D%7Bbbox-epsg-3857%7D%26bboxSR%3D3857%26imageSR%3D3857%26size%3D514%2C514%26format%3Dtiff%26pixelType%3DF32%26noData%3D-9999%26noDataInterpretation%3DesriNoDataMatchAny%26f%3Dimage&terrainType=wms-raw&sourceNames=https%253A%252F%252Fgis.ngdc.noaa.gov%252Farcgis%252Frest%252Fservices%252Fbag_bathymetry%252FImageServer%252FexportImage%253Fbbox%253D%257Bbbox-epsg-3857%257D%2526bboxSR%253D3857%2526imageSR%253D3857%2526size%253D514%252C514%2526format%253Dtiff%2526pixelType%253DF32%2526noData%253D-9999%2526noDataInterpretation%253DesriNoDataMatchAny%2526f%253Dimage%3DNOAA%2520BAG%2520bathymetry%2520%28NCEI%29&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-41&maxElevation=-33" target="_blank" rel="noopener nofollow" title="Open USS S-49 in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/uss-s-49.jpg" alt="Already known: USS S-49, shaded and coloured bathymetry, NOAA survey H13519, 50 cm grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Already known</div>
-    <div className="font-semibold">USS S-49</div>
-    <div className="text-xs text-fd-muted-foreground">Patuxent River, Maryland · 38.3316, -76.4878 · NOAA AWOIS record 2648</div>
-    <div className="text-fd-muted-foreground">US Navy submarine, lost on 16 December 1942 during Navy tests, not in combat. Pelagos’s method found this name by itself, and the project sets the wreck aside as already identified. Riverbed at about 41 m. The hull reads about 71 m long in NOAA’s grid, against 73 m (240 ft) built. The only wreck here in fine detail: the survey is gridded at 50 cm. The faceted patch on the left is in NOAA’s own grid. <a href="https://en.wikipedia.org/wiki/USS_S-49" target="_blank" rel="noopener noreferrer" className="underline">Independent: Wikipedia</a> · <a href="https://mjsechrest2.github.io/pelagos-shipwreck-forensics/index.html#audit" target="_blank" rel="noopener noreferrer" className="underline">Pelagos case file</a>.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=38.33155&lng=-76.48775&zoom=17.6&pitch=0&bearing=0&terrainSourceA=https%3A%2F%2Fgis.ngdc.noaa.gov%2Farcgis%2Frest%2Fservices%2Fbag_bathymetry%2FImageServer%2FexportImage%3Fbbox%3D%7Bbbox-epsg-3857%7D%26bboxSR%3D3857%26imageSR%3D3857%26size%3D514%2C514%26format%3Dtiff%26pixelType%3DF32%26noData%3D-9999%26noDataInterpretation%3DesriNoDataMatchAny%26f%3Dimage&terrainType=wms-raw&sourceNames=https%253A%252F%252Fgis.ngdc.noaa.gov%252Farcgis%252Frest%252Fservices%252Fbag_bathymetry%252FImageServer%252FexportImage%253Fbbox%253D%257Bbbox-epsg-3857%257D%2526bboxSR%253D3857%2526imageSR%253D3857%2526size%253D514%252C514%2526format%253Dtiff%2526pixelType%253DF32%2526noData%253D-9999%2526noDataInterpretation%253DesriNoDataMatchAny%2526f%253Dimage%3DNOAA%2520BAG%2520bathymetry%2520%28NCEI%29&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-41&maxElevation=-33" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=51.41242&lng=-8.54783&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-89&maxElevation=-76" target="_blank" rel="noopener nofollow" title="Open RMS Lusitania in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/lusitania.jpg" alt="Already known: RMS Lusitania, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Already known</div>
-    <div className="font-semibold">RMS Lusitania</div>
-    <div className="text-xs text-fd-muted-foreground">Off the Old Head of Kinsale · 51.4124, -8.5478 · INFOMAR wreck 155</div>
-    <div className="text-fd-muted-foreground">Ocean liner, torpedoed by U-20 on 7 May 1915. Seabed at about 87 m. Hull 241 m long in the inventory; the Marine Institute gives the ship as 240 m, lying on its starboard side and standing over 14 m above the seabed. <a href="https://marine.ie/site-area/news-events/news/new-sonar-imagery-wreck-rms-lusitania" target="_blank" rel="noopener noreferrer" className="underline">Independent: Marine Institute</a> · <a href="https://gsi.geodata.gov.ie/server/rest/services/Marine/IE_GSI_MI_Shipwrecks_IE_Waters_WGS84_LAT/FeatureServer/0/query?where=GSI_REF%3D155&outFields=*&f=html" target="_blank" rel="noopener noreferrer" className="underline">INFOMAR record</a>. Not in the Pelagos catalogue.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=51.41242&lng=-8.54783&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-89&maxElevation=-76" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=55.66305&lng=-7.72031&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-68&maxElevation=-62" target="_blank" rel="noopener nofollow" title="Open SS Justicia in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/justicia.jpg" alt="Already known: SS Justicia, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Already known</div>
-    <div className="font-semibold">SS Justicia</div>
-    <div className="text-xs text-fd-muted-foreground">North of Malin Head · 55.6631, -7.7203 · INFOMAR wreck 58</div>
-    <div className="text-fd-muted-foreground">Troopship, torpedoed by UB-64 on 19 July 1918 and by UB-124 the next day. Seabed at about 67 m. Hull 224 m long in the inventory, 225.7 m registered. <a href="https://en.wikipedia.org/wiki/SS_Justicia" target="_blank" rel="noopener noreferrer" className="underline">Independent: Wikipedia</a>, <a href="https://www.irishtimes.com/culture/voyage-to-bottom-of-sea-for-wartime-liner-1.371364" target="_blank" rel="noopener noreferrer" className="underline">The Irish Times</a> · <a href="https://gsi.geodata.gov.ie/server/rest/services/Marine/IE_GSI_MI_Shipwrecks_IE_Waters_WGS84_LAT/FeatureServer/0/query?where=GSI_REF%3D58&outFields=*&f=html" target="_blank" rel="noopener noreferrer" className="underline">INFOMAR record</a>. Not in the Pelagos catalogue.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=55.66305&lng=-7.72031&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-68&maxElevation=-62" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=55.47146&lng=-7.75209&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-61&maxElevation=-53" target="_blank" rel="noopener nofollow" title="Open HMS Audacious in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/audacious.jpg" alt="Already known: HMS Audacious, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Already known</div>
-    <div className="font-semibold">HMS Audacious</div>
-    <div className="text-xs text-fd-muted-foreground">North of Lough Swilly · 55.4715, -7.7521 · INFOMAR wreck 111</div>
-    <div className="text-fd-muted-foreground">Dreadnought battleship, sunk by a mine on 27 October 1914. Seabed at about 60 m. The inventory measures 112 m of a ship 182.2 m long: it capsized and blew up as it sank, and lies upside down. <a href="https://irishwrecksonline.net/details/AudaciousHMS114a.htm" target="_blank" rel="noopener noreferrer" className="underline">Independent: Irish Wrecks Online</a>, <a href="https://en.wikipedia.org/wiki/HMS_Audacious_(1912)" target="_blank" rel="noopener noreferrer" className="underline">Wikipedia</a> · <a href="https://gsi.geodata.gov.ie/server/rest/services/Marine/IE_GSI_MI_Shipwrecks_IE_Waters_WGS84_LAT/FeatureServer/0/query?where=GSI_REF%3D111&outFields=*&f=html" target="_blank" rel="noopener noreferrer" className="underline">INFOMAR record</a>. Not in the Pelagos catalogue.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=55.47146&lng=-7.75209&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-61&maxElevation=-53" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=51.3872&lng=-7.0692&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-83.5&maxElevation=-80.5" target="_blank" rel="noopener nofollow" title="Open MV Vancouver City in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/vancouver-city.jpg" alt="Already known (a Tier 1 proposal in Pelagos): MV Vancouver City, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Already known (a Tier 1 proposal in Pelagos)</div>
-    <div className="font-semibold">MV Vancouver City</div>
-    <div className="text-xs text-fd-muted-foreground">South of Waterford · 51.3872, -7.0692 · ADMIRALTY wreck 11473, INFOMAR wreck 482</div>
-    <div className="text-fd-muted-foreground">Cargo ship, torpedoed by U-28 on 14 September 1939. Seabed at about 83 m. Hull 135 m long in Pelagos and 123 m in INFOMAR’s inventory, 126.7 m registered. Pelagos proposes the name for an unnamed ADMIRALTY wreck, but INFOMAR already lists the ship by name at the same position. <a href="https://uboat.net/allies/merchants/ship/19.html" target="_blank" rel="noopener noreferrer" className="underline">Independent: uboat.net</a> · <a href="https://mjsechrest2.github.io/pelagos-shipwreck-forensics/western_approaches.html" target="_blank" rel="noopener noreferrer" className="underline">Pelagos case file</a>.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=51.3872&lng=-7.0692&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-83.5&maxElevation=-80.5" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
+<WreckCard slug="uss-s-49" tag="Already known" title="USS S-49" place="Patuxent River, Maryland · 38.3316, -76.4878 · NOAA AWOIS record 2648">
+US Navy submarine, lost on 16 December 1942 during Navy tests, not in combat. Pelagos’s method found this name by itself, and the project sets the wreck aside as already identified. Riverbed at about 41 m. The hull reads about 71 m long in NOAA’s grid, against 73 m (240 ft) built. The only wreck here in fine detail: the survey is gridded at 50 cm. The faceted patch on the left is in NOAA’s own grid. [Independent: Wikipedia](https://en.wikipedia.org/wiki/USS_S-49).
+</WreckCard>
+<WreckCard slug="lusitania" tag="Already known" title="RMS Lusitania" place="Off the Old Head of Kinsale · 51.4124, -8.5478 · INFOMAR wreck 155">
+Ocean liner, torpedoed by U-20 on 7 May 1915. Seabed at about 87 m. Hull 241 m long in the inventory; the Marine Institute gives the ship as 240 m, lying on its starboard side and standing over 14 m above the seabed. [Independent: Marine Institute](https://marine.ie/site-area/news-events/news/new-sonar-imagery-wreck-rms-lusitania). Not in the Pelagos catalogue.
+</WreckCard>
+<WreckCard slug="justicia" tag="Already known" title="SS Justicia" place="North of Malin Head · 55.6631, -7.7203 · INFOMAR wreck 58">
+Troopship, torpedoed by UB-64 on 19 July 1918 and by UB-124 the next day. Seabed at about 67 m. Hull 224 m long in the inventory, 225.7 m registered. [Independent: Wikipedia](https://en.wikipedia.org/wiki/SS_Justicia), [The Irish Times](https://www.irishtimes.com/culture/voyage-to-bottom-of-sea-for-wartime-liner-1.371364). Not in the Pelagos catalogue.
+</WreckCard>
+<WreckCard slug="audacious" tag="Already known" title="HMS Audacious" place="North of Lough Swilly · 55.4715, -7.7521 · INFOMAR wreck 111">
+Dreadnought battleship, sunk by a mine on 27 October 1914. Seabed at about 60 m. The inventory measures 112 m of a ship 182.2 m long: it capsized and blew up as it sank, and lies upside down. [Independent: Irish Wrecks Online](https://irishwrecksonline.net/details/AudaciousHMS114a.htm), [Wikipedia](https://en.wikipedia.org/wiki/HMS_Audacious_(1912)). Not in the Pelagos catalogue.
+</WreckCard>
+<WreckCard slug="vancouver-city" tag="Already known (a Tier 1 proposal in Pelagos)" title="MV Vancouver City" place="South of Waterford · 51.3872, -7.0692 · ADMIRALTY wreck 11473, INFOMAR wreck 482">
+Cargo ship, torpedoed by U-28 on 14 September 1939. Seabed at about 83 m. Hull 135 m long in Pelagos and 123 m in INFOMAR’s inventory, 126.7 m registered. Pelagos proposes the name for an unnamed ADMIRALTY wreck, but INFOMAR already lists the ship by name at the same position. [Independent: uboat.net](https://uboat.net/allies/merchants/ship/19.html).
+</WreckCard>
 
-</div>
+</WreckCards>
 
 ## Proposed, not verified
 
-<div className="not-prose grid grid-cols-1 gap-4 sm:grid-cols-2">
+<WreckCards>
 
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=52.0868&lng=-6.202&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-77.5&maxElevation=-67" target="_blank" rel="noopener nofollow" title="Open SS Amiral Zédé? in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/amiral-zede.jpg" alt="Proposed, not verified · Pelagos Tier 1: SS Amiral Zédé?, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Proposed, not verified · Pelagos Tier 1</div>
-    <div className="font-semibold">SS Amiral Zédé?</div>
-    <div className="text-xs text-fd-muted-foreground">Off the coast of Wexford · 52.0868, -6.2020 · INFOMAR wreck 464, unnamed</div>
-    <div className="text-fd-muted-foreground">French cargo liner, torpedoed by UC-77 on 19 November 1917. Seabed at about 75 m. The wreck is 160 m long in the inventory against 126.2 m registered, 27% too long; Pelagos puts the excess down to debris. Pelagos gives the match 70.5%. <a href="https://mjsechrest2.github.io/pelagos-shipwreck-forensics/index.html#catalog" target="_blank" rel="noopener noreferrer" className="underline">Pelagos case file</a>.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=52.0868&lng=-6.202&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-77.5&maxElevation=-67" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=55.80613&lng=-9.22712&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-138&maxElevation=-135" target="_blank" rel="noopener nofollow" title="Open SS Jersey City? in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/jersey-city.jpg" alt="Proposed, not verified · Pelagos Tier 1: SS Jersey City?, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Proposed, not verified · Pelagos Tier 1</div>
-    <div className="font-semibold">SS Jersey City?</div>
-    <div className="text-xs text-fd-muted-foreground">Northwest of Donegal · 55.8061, -9.2271 · ADMIRALTY wreck 69470, unnamed</div>
-    <div className="text-fd-muted-foreground">Cargo ship of convoy OB 191, torpedoed by U-99 on 31 July 1940. Seabed at about 137 m. Wreck 123 m long, ship 125.5 m registered; it lies 2.82 nautical miles from the reported position. Pelagos gives the match 98.9%. <a href="https://mjsechrest2.github.io/pelagos-shipwreck-forensics/northern_isles.html" target="_blank" rel="noopener noreferrer" className="underline">Pelagos case file</a>.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=55.80613&lng=-9.22712&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-138&maxElevation=-135" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=53.7779&lng=-5.6412&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-90&maxElevation=-82.5" target="_blank" rel="noopener nofollow" title="Open SS Normandiet? in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/normandiet.jpg" alt="Proposed, not verified · Pelagos Tier 2: SS Normandiet?, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Proposed, not verified · Pelagos Tier 2</div>
-    <div className="font-semibold">SS Normandiet?</div>
-    <div className="text-xs text-fd-muted-foreground">Irish Sea · 53.7779, -5.6412 · INFOMAR wreck 595, unnamed</div>
-    <div className="text-fd-muted-foreground">Cargo steamer, sunk by U-91 on 21 April 1918. Seabed at about 89 m. Wreck 77 m long, ship 84.4 m registered; it lies 2.62 nautical miles from the reported position. Pelagos gives the match 62%. <a href="https://mjsechrest2.github.io/pelagos-shipwreck-forensics/index.html#catalog" target="_blank" rel="noopener noreferrer" className="underline">Pelagos case file</a>.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=53.7779&lng=-5.6412&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-90&maxElevation=-82.5" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=51.7973&lng=-6.6497&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-70&maxElevation=-66.5" target="_blank" rel="noopener nofollow" title="Open SS Cairo? in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/cairo.jpg" alt="Proposed, not verified · Pelagos Tier 2: SS Cairo?, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Proposed, not verified · Pelagos Tier 2</div>
-    <div className="font-semibold">SS Cairo?</div>
-    <div className="text-xs text-fd-muted-foreground">South of Wexford · 51.7973, -6.6497 · INFOMAR wreck 434, unnamed</div>
-    <div className="text-fd-muted-foreground">Cargo steamer, sunk by U-24 on 13 August 1915. Seabed at about 70 m. Wreck 83 m long, ship 81.6 m registered. Pelagos gives the match 59.5%. <a href="https://mjsechrest2.github.io/pelagos-shipwreck-forensics/index.html#catalog" target="_blank" rel="noopener noreferrer" className="underline">Pelagos case file</a>.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=51.7973&lng=-6.6497&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-70&maxElevation=-66.5" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
-<div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-  <a href="/?appMode=terrain&viewMode=2d&lat=51.7819&lng=-7.4062&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-74.5&maxElevation=-70.5" target="_blank" rel="noopener nofollow" title="Open SS Canova? in Terrain Viewer: shaded, coloured bathymetry">
-    <img src="/docs/screenshots/shipwrecks/canova.jpg" alt="Proposed, not verified · Pelagos Tier 3: SS Canova?, shaded and coloured bathymetry, INFOMAR 10 m grid" loading="lazy" className="aspect-[2/1] w-full object-cover" />
-  </a>
-  <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
-    <div className="text-xs font-medium uppercase text-fd-muted-foreground">Proposed, not verified · Pelagos Tier 3</div>
-    <div className="font-semibold">SS Canova?</div>
-    <div className="text-xs text-fd-muted-foreground">Off Mine Head, Waterford · 51.7819, -7.4062 · INFOMAR wreck 377, unnamed</div>
-    <div className="text-fd-muted-foreground">Cargo liner, sunk by U-105 on 24 December 1917. Seabed at about 74 m. Wreck 128 m long, ship 125 m registered; the stern lies apart. Pelagos gives the match 45.5%, less than even. <a href="https://mjsechrest2.github.io/pelagos-shipwreck-forensics/index.html#catalog" target="_blank" rel="noopener noreferrer" className="underline">Pelagos case file</a>.</div>
-    <a href="/?appMode=terrain&viewMode=2d&lat=51.7819&lng=-7.4062&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&customHypsoMinMax=true&minElevation=-74.5&maxElevation=-70.5" target="_blank" rel="noopener nofollow" className="mt-auto pt-2 font-medium text-fd-primary">Open in Terrain Viewer ↗</a>
-  </div>
-</div>
+<WreckCard slug="amiral-zede" tag="Proposed, not verified · Pelagos Tier 1" title="SS Amiral Zédé?" place="Off the coast of Wexford · 52.0868, -6.2020 · INFOMAR wreck 464, unnamed">
+French cargo liner, torpedoed by UC-77 on 19 November 1917. Seabed at about 75 m. The wreck is 160 m long in the inventory against 126.2 m registered, 27% too long; Pelagos puts the excess down to debris. Pelagos gives the match 70.5%.
+</WreckCard>
+<WreckCard slug="jersey-city" tag="Proposed, not verified · Pelagos Tier 1" title="SS Jersey City?" place="Northwest of Donegal · 55.8061, -9.2271 · ADMIRALTY wreck 69470, unnamed">
+Cargo ship of convoy OB 191, torpedoed by U-99 on 31 July 1940. Seabed at about 137 m. Wreck 123 m long, ship 125.5 m registered; it lies 2.82 nautical miles from the reported position. Pelagos gives the match 98.9%.
+</WreckCard>
+<WreckCard slug="normandiet" tag="Proposed, not verified · Pelagos Tier 2" title="SS Normandiet?" place="Irish Sea · 53.7779, -5.6412 · INFOMAR wreck 595, unnamed">
+Cargo steamer, sunk by U-91 on 21 April 1918. Seabed at about 89 m. Wreck 77 m long, ship 84.4 m registered; it lies 2.62 nautical miles from the reported position. Pelagos gives the match 62%.
+</WreckCard>
+<WreckCard slug="cairo" tag="Proposed, not verified · Pelagos Tier 2" title="SS Cairo?" place="South of Wexford · 51.7973, -6.6497 · INFOMAR wreck 434, unnamed">
+Cargo steamer, sunk by U-24 on 13 August 1915. Seabed at about 70 m. Wreck 83 m long, ship 81.6 m registered. Pelagos gives the match 59.5%.
+</WreckCard>
+<WreckCard slug="canova" tag="Proposed, not verified · Pelagos Tier 3" title="SS Canova?" place="Off Mine Head, Waterford · 51.7819, -7.4062 · INFOMAR wreck 377, unnamed">
+Cargo liner, sunk by U-105 on 24 December 1917. Seabed at about 74 m. Wreck 128 m long, ship 125 m registered; the stern lies apart. Pelagos gives the match 45.5%, less than even.
+</WreckCard>
 
-</div>
+</WreckCards>
 
 **What these pictures prove:** that a wreck of about that size lies there, and nothing about its name. Many ships of similar length were lost in the same waters within a few years. A name needs a dive, a bell, a builder's plate or a detailed survey.
+
+## Possible errors in Pelagos
+
+Pelagos says itself that its names are proposals. These are the things to check before repeating one, from comparing its list of 245 wrecks (read on 16 December 2026) with INFOMAR's inventory and the sources on this page.
+
+- **A name that contradicts INFOMAR.** Pelagos proposes the **SS Brandon** for [ADMIRALTY wreck 94585](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/?wreck=UKHO_94585) (Tier 1, 81%). INFOMAR lists the same wreck, [GSI 419](/features/infomar-shipwrecks?q=gsi_419), as possibly the **SS Kensington Court**. Both cannot be right.
+- **A name that was already known.** The **MV Vancouver City** is offered as a Tier 1 proposal, but INFOMAR already names that wreck. The same goes for the **SS Hartdale**, identified by Bangor University.
+- **"Confirmed" that is not quite.** Pelagos counts the **SS Canadian** as confirmed, where the Marine Institute only writes "thought to be". For the **HMS Marmora**, the divers' account gives no position and describes a broken ship on its side, where Pelagos writes of an intact hull. We found no independent source for the **SS Vedamore**.
+- **Lengths that do not fit.** About twenty of the INFOMAR wrecks differ by more than 15% from the ship proposed. Too long: the **Amiral Zédé** (160 m for a 126 m ship, Tier 1) and the **Cresswell** (120 m for 98 m). Too short, all Tier 1: the **Iberian** (100 m for 133 m), the **Etonian** (112 m for 145 m) and the **Wychwood** (64 m for 87 m). A wreck can lose its ends or scatter debris, but length is also one of the method's own criteria.
+- **Names that have moved.** The notes of 27 entries say that the wreck or the ship was first matched with another one. The next version may move more.
+- **Percentages are the method's own.** They come from its model, not from dives. None of the Tier 3 names reaches one chance in two, and neither do four of Tier 1. Only three wrecks serve as controls, the three discussed above.
+- **Wrecks without sonar.** For the 91 ADMIRALTY wrecks Pelagos itself notes "no public 3D sonar": the name rests on a position, a length and a date.
+
+Found another one, or a source that settles a name? [Tell us](https://github.com/Iconem/terrain-viewer/issues), and tell [Pelagos](https://github.com/mjsechrest2/pelagos-shipwreck-forensics).
 
 ## Which bathymetry
 

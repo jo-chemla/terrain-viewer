@@ -44,6 +44,8 @@ Any view's terrain or basemap can be given as a URL instead of an id. The URL be
 | `viaTitiler=1` | Route URL COGs through titiler. Needed when the file is not in Web Mercator; the in-browser reader assumes EPSG:3857. |
 | `drawingUrl=` | Vector data loaded into the [Drawing](/features/tools#drawing) tool, one layer per URL; several URLs comma-separated (a comma inside a URL as `%2C`). GeoJSON, KML, GPX, FlatGeobuf or Shapefile. Re-fetched on every load, never stored; the layer's name and colors are remembered. This one is state: importing from a URL with "Keep in the link" adds to it, deleting the layer removes from it. |
 
+`hypsoRange=view` sets Elevation Color's min and max once, on arrival, from the terrain the link opens on: useful when you do not know the elevations there. It then leaves the address, which carries the range itself.
+
 A link without `lat`/`lng` is framed on view A's COG (its bounds are read from the file). The server hosting the data must allow cross-origin requests, and range requests for COGs. URLs inside the query string must be percent-encoded.
 
 ### Active source versus available sources

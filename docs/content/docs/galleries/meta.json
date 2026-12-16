@@ -6,6 +6,7 @@
     "../features/amazon-geoglyphs",
     "../features/large-geoglyphs",
     "../features/craters",
-    "../features/shipwrecks"
+    "../features/shipwrecks",
+    "../features/infomar-shipwrecks"
   ]
 }

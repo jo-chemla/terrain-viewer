@@ -4429,6 +4429,11 @@
       "note": "Sidebar sections collapsed on load."
     },
     {
+      "key": "hypsoRange",
+      "type": "string",
+      "note": "view: set Elevation Color's min and max once, on arrival, from the terrain the link opens on."
+    },
+    {
       "key": "scrollTo",
       "type": "string",
       "note": "Section key (or element id, or lightDirection: the shadows' light pad, or savedViews: the Bookmarks Remote group) the side panel opens and scrolls to."
