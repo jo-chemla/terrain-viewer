@@ -46,6 +46,17 @@ Links and endpoints were opened on 2026-12-13 unless the row says *unverified*. 
 
 Germany is covered twice: every state's LoD2 roofs are open CityGML downloads, and the federal basemap.de layer gives the same buildings as LoD1 tiles. A LoD2 Germany in the app would mean converting the state CityGML to CityJSON tiles (as 3DBAG publishes them) or drawing 3D Tiles.
 
+## Landmark models
+
+Hand-made models of famous buildings, one file each. Read on 2026-12-16.
+
+| Catalog | Models | Licence | Access | In the app |
+|---|---|---|---|---|
+| [Open Landmarks](https://open-landmarks.benmaps.fr/) (Benjamin Tran Dinh) | 88, mostly Paris, then San Francisco and London | CC BY 4.0, with OpenStreetMap data under ODbL; some imported models are CC BY-SA or CC0 | glTF, keyless [API](https://open-landmarks.benmaps.fr/docs/), CORS `*` | **Yes**: [Landmarks](/features/vector-overlays#landmarks-3d-models-roofs-and-trees) |
+| [ImmersiveMap](https://immersivemap.dev/models/) (Artem Bobkin and contributors) | 1,909, of which about 1,740 in and around Moscow; also Jakarta, Cupertino, Miami Beach, New York | CC0 for 1,765; CC BY-SA for 134 and CC BY 4.0 for 10, stated per model | glTF, keyless [API](https://immersivemap.dev/api/models) with the OpenStreetMap ids each model replaces, CORS `*` | No |
+
+The two are separate projects: no ImmersiveMap model is in Open Landmarks, and neither repository names the other. ImmersiveMap's models are made from photos by its users' AI agents. Their axes (metres, Y up, -Z north) are those of Open Landmarks, so a second catalog could be drawn by the same layer.
+
 ## What would bring the rest in
 
 - **A 3D Tiles renderer**, loaded on demand: 3DBAG's and Kadaster's LoD2.2 with sloped roofs, PLATEAU's cities beyond Tokyo, NRW, Hamburg and Swiss buildings, all CORS-open. Their heights are ellipsoidal (or need the geoid brought down to the terrain), like the Swiss quantized mesh.

@@ -7,6 +7,7 @@
 - **[Open licence only](/docs/resources/attribution/)**: one switch in the Library keeps the datasets anyone may reuse, commercially too.
 - **[Places named on the map](/docs/features/embedding/)**: shipwreck, geoglyph, crater and river links write the place's name in the search box.
 - **[Elevation range from the first tiles](/docs/features/visualization-modes/)**: the colors fit the view while it loads, then refine.
+- **Three maps by Evan Applegate** in the Library: Monterey Bay, topographic and relief, and the San Francisco Bay Area.
 
 #### Details
 
@@ -20,7 +21,8 @@
 ##### Docs
 
 - Upstream requests: the removed terrain source is reported to MapLibre as issue 9374.
-- DOCS_EXTRA
+- [Vector Overlays](/docs/features/vector-overlays/): MapLibre's live gallery of 3D roofs, from mln-rs.
+- New references: Casey's Maps, ImmersiveMap and WorldTour.
 
 # Changelog — Shipwrecks at 50 cm, Every Item on the Timeline
 

@@ -644,7 +644,7 @@ export const OverlayBasemapSources = memo(({
                     if (!imgUrl) return null
                     return (
                         // No credit: MapLibre's image source takes no attribution,
-                        // and a georeferenced picture is the user's own.
+                        // and most georeferenced pictures are the user's own (a Library one is credited in its Source Info).
                         <Source key={`overlay-${id}-${imgUrl}`} id={`overlay-basemap-source-${id}`} type="image" url={imgUrl} coordinates={source.coordinates} />
                     )
                 }
