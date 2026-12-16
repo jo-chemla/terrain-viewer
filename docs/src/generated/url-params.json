@@ -4712,6 +4712,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "narrowLensTiles",
+      "default": "false",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "tileServerUrl",
       "default": "\"\"",
       "note": ""
