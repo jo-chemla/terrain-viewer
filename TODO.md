@@ -1,5 +1,7 @@
 # TODO / Future Work
 
+The ordered list is docs/content/docs/dev/roadmap.mdx; this file keeps the notes.
+
 Notes for later — not scheduled, don't start without explicit go-ahead.
 
 ## First-person (FPS) controls

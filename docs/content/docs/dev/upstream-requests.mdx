@@ -20,6 +20,11 @@ When a draft is posted, move its row to [Still open, opened by us](#still-open-o
 
 None on 2026-12-16. Three drafts wait for a go under [Drafts](#drafts-not-posted-yet): the comment on MapLibre's narrow lens (issue 7146), the screen-space clip and the community posts.
 
+### People to write to
+
+- **Evan Applegate** ([site](https://evanapplegate.com/)): say that [five of his maps](/features/evan-applegate) open in the app, ask the licence of Los Angeles Vegetation (with Ezra Butt's drawings) and Coastal Maine, and the credit line he wants.
+- **Casey Handmer** ([Casey's Maps](https://maps.caseyhandmer.com/)): say that the app streams those five pictures from his site, ask if he minds the traffic, and offer to host copies.
+
 ### Withdrawn
 
 - **Terra Draw, a bulk add without the per-call store copy** (drafted 2026-12-13): dropped on 2026-12-16. `addFeatures` deep-copies the whole store on every call, so loading many features is quadratic (50,000 points: 7.6 s in chunks of 1,000). We keep our workaround, `addFeaturesQuietly` (`lib/terra-draw-bulk.ts`). [The draft](/dev/advocacy/post-drafts#drafts).

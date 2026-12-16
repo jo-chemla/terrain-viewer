@@ -80,6 +80,7 @@ import { ArrowLeftRight, X } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { URL_KEYS, getUrlParam } from "@/lib/url-keys"
 import { findUnknownSourceIds, unknownSourceMessages } from "@/lib/unknown-source-ids"
+import { reloadIntoNewerBuild } from "@/lib/newer-build"
 import { bookmarksAtom, mergeImportedBookmarks, type Bookmark } from "@/lib/bookmarks"
 import { COVERAGE_ID_ALIASES, coverageGroups, parseAsCoverageOverlays } from "@/lib/coverage-overlays"
 import { GRID_LAYOUTS, visibleViews, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, sourceFieldName, permuteViewsUpdates, bottomRightView, rightmostViewsPerRow, SPLIT_STYLES, splitBlendCss, compositeSteps, compositeUsesEdges, effectiveSideColor, tintedCompositeOn, edgeFilterPrimitives, EDGE_FILTER_ID, EDGE_FILTER_A_ID, BLEND_MODES, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
@@ -1411,6 +1412,13 @@ export function TerrainViewer() {
       ? setQueryState((prev) => takeBetas(updates({ ...prev, ...betaRef.current })), options)
       : setQueryState(takeBetas(updates), options)
   }, [setQueryState, setTellsBeta, setGeorefBeta])
+  // The search box's text, then the result picked, go to the link (`place`):
+  // whoever opens it reads the name there. Typing settles first.
+  const placeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const setSearchedPlace = useCallback((text: string) => {
+    clearTimeout(placeTimer.current)
+    placeTimer.current = setTimeout(() => setState({ place: text }), 400)
+  }, [setState])
   // colorizeMapBorders <-> colorizeMapBordersAtom (an in-memory atom seeded
   // from the URL, no localStorage): the URL field is the only state, the atom
   // follows it and writes back to it when a panel flips it.
@@ -2479,6 +2487,7 @@ export function TerrainViewer() {
     // here, where this browser's lists and the project's are at hand; an
     // address used as an id or a catalog item's id is never unknown.
     {
+      const openedWith = window.location.href
       const { unknown, overrides } = findUnknownSourceIds(searchParams, {
         terrain: [...customTerrainSources, ...(projectConfig?.customTerrainSources ?? [])],
         raster: [...customBasemapSources, ...(projectConfig?.customBasemapSources ?? [])],
@@ -2499,7 +2508,12 @@ export function TerrainViewer() {
           window.history.replaceState(window.history.state, "", url.toString())
         } else stateOverrides[key] = value ?? projectConfig?.initialState?.[key] ?? null
       }
-      for (const { key, message, body } of unknownSourceMessages(unknown)) pushToast({ key, tone: "warn", title: message, body, duration: 15000 })
+      // Unknown to this build, maybe not to the one online: then the link
+      // opens again in that one. Said only when this is the latest.
+      if (unknown.length) void reloadIntoNewerBuild(openedWith).then((reloading) => {
+        if (reloading) return
+        for (const { key, message, body } of unknownSourceMessages(unknown)) pushToast({ key, tone: "warn", title: message, body, duration: 15000 })
+      })
     }
 
     if (Object.keys(stateOverrides).length > 0) {
@@ -5020,7 +5034,7 @@ export function TerrainViewer() {
                   position="top-left"
                   placeholder={state.place || "Search and press Enter"}
                   startExpanded={Boolean(state.place)}
-                  onSearch={() => { if (state.place) setState({ place: "" }) }}
+                  onSearch={setSearchedPlace}
                   // A small dot instead of maplibre-gl-geocoder's default big pin,
                   // matching the Elevation Picker's point markers for visual consistency.
                   marker={{

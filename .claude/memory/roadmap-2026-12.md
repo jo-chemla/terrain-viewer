@@ -10,13 +10,16 @@ type: project
    Panoramax's own viewer (https://api.panoramax.xyz/en/index?focus=map) works in a private window; the user's main
    Chrome profile breaks it, probably an extension.
 2. First-person, fly and helicopter controls.
-3. MapLibre 6.13 to 6.22+, with blend modes per layer.
+3. MapLibre 6.13 to 6.22+. Blend modes per layer postponed (2026-12-16): only if MapLibre clips a layer in viewport coordinates.
 4. The 7146 narrow-lens fix as an advanced camera setting (the comment upstream: "later").
 5. Summit names only, each on a line up from its peak (waits for style-spec 1993, or a custom layer).
 6. COGs in any projection, then polar and Moon terrain.
-7. Local COGs that survive a reload in every browser.
+7. Local COGs: they already survive a reload (Settings, Local COG Files, OPFS); what is left is range reads in Firefox/Safari.
+8. Later, major: control-point georeferencer for perspective photos on the terrain (Veezer, Iconem's camera localizer, Allmaps), then the map takes the photo's camera and the photo is wiped over it.
 
-Proposed, waiting for a yes: our own 2 to 5 m cut-outs around 491 INFOMAR wrecks, [[infomar-fine-grids]].
+Public copy: `docs/content/docs/dev/roadmap.mdx`. Casey Handmer's other layers (NOAA charts, geology, OpenSeaMap): no. Writing to Applegate and Handmer: noted in upstream-requests, not sent.
+
+Approved 2026-12-16 (one survey at a time, script, GitHub Action): our own 2 to 5 m cut-outs around INFOMAR wrecks, [[infomar-fine-grids]].
 
 Dropped the same day: the Terra Draw "faster bulk add" request upstream.
 Watched: mln-rs (night sky, 3D landmarks, true-width streets), plus the Watch table of `docs/dev/upstream-requests.mdx`.

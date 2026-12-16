@@ -1236,6 +1236,11 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const adaptAxisWanted = useRef(false)
   const [, bumpAxis] = useState(0)
   const adaptAxis = useCallback(() => { adaptAxisWanted.current = true; bumpAxis((n) => n + 1) }, [])
+  // ESRI switched on again starts over from there too: the axis of what was left
+  // (a single date, often) hid every tick that came back until the last one was dated.
+  const waybackWasWanted = useRef(waybackWanted)
+  if (waybackWanted && !waybackWasWanted.current) heldDomain.current = { min: DEFAULT_VIEW_FLOOR_MS, max: PAGE_LOADED_MS }
+  waybackWasWanted.current = waybackWanted
   if (items.length && adaptAxisWanted.current && !waybackSettling) {
     adaptAxisWanted.current = false
     heldDomain.current = { min: items[0].dateMs, max: items[items.length - 1].dateMs }
@@ -1411,6 +1416,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
         if (d > daysInMonth) { d = 1; m += 1; if (m === 12) { m = 0; y += 1 } }
       }
       if (!marks.some((mk) => mk.major)) {
+        // One mark per date: the date is its key.
+        if (marks[0]?.t === effectiveMin) marks.shift()
         marks.unshift({ frac: 0, t: effectiveMin, major: true, label: `${MONTH_SHORT[start.getUTCMonth()]} ${start.getUTCFullYear()}` })
       }
       return marks
@@ -1435,6 +1442,8 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       // The window's own start month/year at the left edge when no January
       // is in view, so a Mar–Sep window still says which year it is.
       if (!marks.some((mk) => mk.major)) {
+        // One mark per date: the date is its key.
+        if (marks[0]?.t === effectiveMin) marks.shift()
         marks.unshift({ frac: 0, t: effectiveMin, major: true, label: `${MONTH_SHORT[start.getUTCMonth()]} ${start.getUTCFullYear()}` })
       }
       return marks
@@ -2808,7 +2817,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                     <div
                       // Dashed, as Wayback's ticks whose imagery date is not known yet: an item
                       // whose image is not published (nothing to put on a view).
-                      className={cn("absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 mx-auto w-1", !isPickableTick(t) && "opacity-45")}
+                      className={cn("absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 mx-auto", isPickableTick(t) ? "w-1" : "w-0.5")}
                       style={isPickableTick(t) ? { backgroundColor: SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)", opacity: 0.85 } : { background: tickDashes(SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)") }}
                     />
                     {renderDropRing(t)}

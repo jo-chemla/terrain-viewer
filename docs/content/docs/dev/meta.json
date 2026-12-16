@@ -2,6 +2,7 @@
   "title": "Dev",
   "defaultOpen": false,
   "pages": [
+    "roadmap",
     "equations",
     "tech-stack",
     "setup",

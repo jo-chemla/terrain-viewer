@@ -203,6 +203,34 @@ export const PRESET_BOOKMARKS: PresetBookmark[] = [
     search: "project=maya-lidar&splitStyle=overlay&splitRatio=0.8&basemapSourceA=esri&basemapSourceB=esri",
   },
   {
+    // NOAA's survey grids over the Mississippi above New Orleans: the first
+    // card of the Shipwrecks gallery (docs/scripts/shipwreck-views.mjs).
+    id: "preset-mississippi-wrecks",
+    name: "Mississippi River mile 115 — two cargo ships on NOAA's survey bathymetry",
+    ts: 0,
+    thumb: "/bookmark-thumbs/mississippi-wrecks.jpg",
+    search: presetSearch({
+      appMode: "terrain", viewMode: "2d", zoom: 17.5, lat: 29.96785, lng: -90.28777, pitch: 0, bearing: 0,
+      terrainSourceA: "custom-us-noaa-bag-bathy", showHillshade: true, hillshadeMethod: "combined", hillshadeExag: 1,
+      showColorRelief: true, colorReliefOpacity: 0.6, colorRamp: "viridis", colorRampTab: "sdr",
+      customHypsoMinMax: true, minElevation: -32.6, maxElevation: 1, hypsoSliderMinBound: -40, hypsoSliderMaxBound: 8,
+      place: "Two cargo ships, Mississippi River mile 115",
+    }),
+  },
+  {
+    id: "preset-guam-wrecks",
+    name: "Apra Harbor, Guam — Tokai Maru against SMS Cormoran",
+    ts: 0,
+    thumb: "/bookmark-thumbs/guam-wrecks.jpg",
+    search: presetSearch({
+      appMode: "terrain", viewMode: "2d", zoom: 18.24, lat: 13.4591, lng: 144.6563, pitch: 0, bearing: 0,
+      terrainSourceA: "custom-us-noaa-bag-bathy", showHillshade: true, hillshadeMethod: "combined", hillshadeExag: 1,
+      showColorRelief: true, colorReliefOpacity: 0.6, colorRamp: "viridis", colorRampTab: "sdr",
+      customHypsoMinMax: true, minElevation: -40.8, maxElevation: -13.4, hypsoSliderMinBound: -47, hypsoSliderMaxBound: -7,
+      place: "Tokai Maru and SMS Cormoran",
+    }),
+  },
+  {
     id: "preset-iceland-overlay",
     name: "Iceland — Bing vs. AWS Overlay Compare",
     ts: 0,

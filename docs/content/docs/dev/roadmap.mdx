@@ -1,0 +1,21 @@
+---
+title: Roadmap
+description: "What comes next in Terrain Viewer, in order, and what is only an idea"
+---
+
+The order is the order of work. It was set on 16 December 2026.
+
+## Next
+
+1. **Street-level 360° pictures on the map**: Mapillary and Panoramax, from their vector tile layers.
+2. **First-person, fly and helicopter controls**, for walking and flying over the terrain.
+3. **MapLibre upgrade**, from 6.13 to 6.22 or later. [Blend modes per layer](/dev/layer-blend-modes) wait until MapLibre can clip a layer in screen coordinates.
+4. **Sharp tiles with a narrow lens** ([what is wrong today](/dev/maplibre-terrain-findings#narrow-lens)), as an advanced camera setting.
+5. **Summit names on a line**: the name stands at one height in the sky, with a thin vertical line down to its peak, as on an annotated panorama. MapLibre can raise a label already. The line needs [line elevation](https://github.com/maplibre/maplibre-style-spec/issues/1993) or a layer of our own.
+6. **COGs in any projection**, then polar and Moon terrain.
+7. **Local COGs in Firefox and Safari**: they survive a reload in any browser already, once **Settings → Browser Local Storage Persistence → Local COG Files** is on. What is left is reading them through a service worker where `blob:` addresses do not take range requests.
+
+## Larger ideas
+
+- **Place a perspective photo on the terrain.** The [Image Georeferencer](/features/tools) places vertical pictures and scans with control points. A photo taken from the ground or a plane needs the same tool in 3D: click a summit in the photo, then the same summit on the terrain, and the app works out where the camera stood, where it looked and its lens. The map then takes that exact view, and the photo lies over it with the same overlay divider as a split view. Tools to learn from: the [Allmaps](https://allmaps.org/) editor and Iconem's own camera localizer.
+- **Finer shipwreck depths**: small cut-outs of [INFOMAR's survey grids](/features/infomar-shipwrecks#finer-depths) around the wrecks, in progress.

@@ -1,3 +1,24 @@
+# Changelog — A Gallery of Evan Applegate's Maps, Searches in the Link
+
+<!-- released: 2026-12-16T16:14 -->
+
+#### TL;DR
+
+- **[Maps by Evan Applegate](/docs/features/evan-applegate/)**: five printed maps, each over satellite imagery with a divider.
+- **[Searches in the link](/docs/features/embedding/)**: the place you search for is written in the address, so a shared link names it.
+- **Two Featured bookmarks**: shipwrecks in the Mississippi and in Apra Harbor, Guam, on NOAA's survey bathymetry.
+- **[Roadmap](/docs/dev/roadmap/)**: what comes next, in order.
+
+#### Details
+
+##### App
+
+- Timeline: ESRI's dates come back when the source is switched off and on again. The axis had shrunk to the one date left.
+- Timeline: dashed ticks (no image published) are half as wide as the others, at full strength.
+- STAC items link to a page of the STAC browser instead of their raw JSON.
+- A link that names a source newer than the open copy of the app reloads into the latest one, instead of dropping the source.
+- Open in: the Heritage Map is named HW.ai Heritage Map. Menu entries show the hand cursor.
+
 # Changelog — Finer Shipwreck Depths, Five Maps by Evan Applegate
 
 <!-- released: 2026-12-16T14:25 -->

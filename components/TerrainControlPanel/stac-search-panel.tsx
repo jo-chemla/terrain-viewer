@@ -26,6 +26,7 @@ import { SegmentedToggle } from "./controls-components"
 import { stacWmtsRefs, resolveStacWmts, type StacWmtsRef } from "@/lib/wmts-client"
 import { publicMirrorHref, blockedReason, allDataCredentialed, isCredentialed, publicThumbnail, cdseBrowserUrl } from "@/lib/cdse"
 import { Tip, TruncTip } from "@/components/ui/tooltip"
+import { stacBrowserUrl } from "@/lib/stac-viewers"
 
 // STAC search. Three kinds of catalog are handled:
 //  - "api": a STAC API - POST {root}/search with bbox / datetime /
@@ -521,7 +522,7 @@ export const StacSearchPanel: React.FC<{
   const shownCollections = useMemo(() => (collectionQuery ? collections.filter((c) => `${c.title ?? ""} ${c.id}`.toLowerCase().includes(collectionQuery)) : collections).slice(0, 300), [collections, collectionQuery])
   const allLabel = catalog.kind === "discovery" ? `Pick one of ${collections.length} collections…` : `All collections (${collections.length})`
   const collectionItems = useMemo(() => Object.fromEntries([["__all__", allLabel], ...collections.map((c) => [c.id, c.title || c.id])]), [collections, allLabel])
-  const browserUrl = catalog.url ? `https://radiantearth.github.io/stac-browser/#/external/${catalog.url.replace(/^https?:\/\//, "")}` : ""
+  const browserUrl = catalog.url ? stacBrowserUrl(catalog.url) : ""
   const stacMapUrl = catalog.url ? `https://developmentseed.org/stac-map/?href=${encodeURIComponent(catalog.url)}` : ""
 
   return (

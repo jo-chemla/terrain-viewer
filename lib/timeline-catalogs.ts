@@ -51,6 +51,7 @@ import { gsdFromZoom } from "./gsd"
 import { formatUtcDate, isoFromUtcMs, parseUtcMs } from "./date-input"
 import { NATIONAL_SOURCES, NATIONAL_SOURCE_BY_ID, loadNationalLayers, type NatLayer, type NatSource } from "./national-historical"
 import { nationalLayerBasemapId, nationalLayerTiles } from "./national-dated"
+import { stacViewerUrl } from "./stac-viewers"
 
 export const CATALOG_BASEMAP_PREFIX = "custom-basemap-cat-"
 
@@ -559,7 +560,9 @@ export function stacTickBuilder(catalog: string, spec: StacSpec, bbox: Bbox): (f
     const noImage = !items.some(hasAssets)
     if (!href && !noImage) return null
     const label = `${def.short} · ${title} · ${date}${items.length > 1 ? ` · ${items.length} tiles` : ""}`
-    const info = spec.kind === "api" && f.collection ? `${base}/collections/${f.collection}/items/${encodeURIComponent(f.id)}` : f.links?.find((l) => l.rel === "self")?.href ?? spec.endpoint
+    const json = spec.kind === "api" && f.collection ? `${base}/collections/${f.collection}/items/${encodeURIComponent(f.id)}` : f.links?.find((l) => l.rel === "self")?.href ?? spec.endpoint
+    // A page to read it on, not the JSON.
+    const info = stacViewerUrl(json)
     const thumb = f.assets?.thumbnail?.href ?? f.assets?.preview?.href
     const licence = spec.licence ?? (typeof p.license === "string" ? p.license : undefined)
     const description = `${def.label}, ${date}${p.gsd ? `, ${Number(p.gsd).toFixed(2)} m` : ""}`

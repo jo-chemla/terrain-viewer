@@ -144,7 +144,7 @@ function startWalk(latitude: number, longitude: number, zoom: number): WaybackWa
   const row = lat2tile(latitude, level)
   const tileKey = `${level}/${column}/${row}`
   const existing = walks.get(tileKey)
-  if (existing) return existing
+  if (existing && !(existing.done && !existing.items.length)) return existing
   const walk: WaybackWalk = { items: [], done: false, promise: Promise.resolve([]), listeners: new Set() }
   const report = () => { for (const listener of walk.listeners) listener() }
   walk.promise = (async () => {
@@ -153,7 +153,8 @@ function startWalk(latitude: number, longitude: number, zoom: number): WaybackWa
     const byRelease = new Map(catalog.map((it) => [it.releaseNum, it]))
     const newest = catalog[0].releaseNum
     const stored = store.walks[tileKey]
-    if (stored?.[0] === newest) {
+    // An empty list is never taken as the answer for good: asked again.
+    if (stored?.[0] === newest && stored.length > 1) {
       walk.items = stored.slice(1).map((n) => byRelease.get(n)).filter((it): it is WaybackItem => !!it)
     } else {
       const baseUrl = getWaybackServiceBaseURL()
@@ -257,7 +258,7 @@ export function useWaybackItemsWithLocalChanges(latitudeRaw: number, longitudeRa
   useEffect(() => {
     // Drop the items too: a stale list would keep useWaybackRealCaptureDates
     // resolving dates (and its spinner spinning) after the ESRI pill is off.
-    if (!enabled) { setResult({ items: [], key, loading: false }); return }
+    if (!enabled) { setResult({ items: [], key: "", loading: false }); return }
     let unsubscribe = () => {}
     setResult((prev) => (prev.loading ? prev : { ...prev, loading: true }))
     const timer = setTimeout(() => {
@@ -274,7 +275,10 @@ export function useWaybackItemsWithLocalChanges(latitudeRaw: number, longitudeRa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled])
 
-  return result
+  // Switched on again: this render comes before the effect above, and "nothing,
+  // and not loading" made the timeline fit its axis to what else it had (one
+  // Bing date), with every tick that then came back outside it.
+  return enabled && !result.key && !result.loading ? { ...result, loading: true } : result
 }
 
 // Module-level cache for per-tick real-capture-metadata lookups — both the

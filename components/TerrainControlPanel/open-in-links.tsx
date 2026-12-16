@@ -172,7 +172,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   {
     id: "heritage-map",
     group: "other",
-    label: "Heritage Map",
+    label: "HW.ai Heritage Map",
     // Iconem / HeritageWatch's Heritage map (Iconem/open-geodata-catalog,
     // tools/): OSM heritage, OSM damage and Wikidata heritage on one MapLibre
     // map. Its state is in the query (nuqs, tools/src/lib/state.ts): `lat`,
