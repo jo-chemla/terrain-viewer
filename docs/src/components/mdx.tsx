@@ -3,6 +3,7 @@ import type { MDXComponents } from 'mdx/types';
 import { Mermaid } from '@/components/mermaid';
 import { LinkButtons, OpenInApp } from '@/components/open-in-app';
 import { AppEmbed } from '@/components/app-embed';
+import { ExternalEmbed } from '@/components/external-embed';
 import { SunEstimatorEmbed } from '@/components/sun-estimator-embed';
 import { Camera } from 'lucide-react';
 
@@ -92,6 +93,7 @@ export function getMDXComponents(components?: MDXComponents) {
     Mermaid,
     OpenInApp,
     AppEmbed,
+    ExternalEmbed,
     SunEstimatorEmbed,
     LinkButtons,
     ...components,
