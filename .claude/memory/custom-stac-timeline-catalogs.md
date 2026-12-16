@@ -24,7 +24,7 @@ then Planet's heritage static catalog
   assetKeys?, licence? }`; `HOT_SPECS` (the four HOT catalogs are specs
   now); `stacTicks(catalog, spec, bbox, signal, range)` replaces
   `hotStacTicks` (API: GET /search, POST on 405/400; static:
-  `crawlStaticItems`, cap 400 items); `stacAssetHref` (given keys, then
+  `crawlStaticItems`; limits: last section); `stacAssetHref` (given keys, then
   visual/ortho_visual/cog/image, then the visual role, then a GeoTIFF that
   is not a mask). `MY_CATALOGS_ROOT = "My catalogs"` appended to
   `CATALOG_ROOTS`, `CATALOG_ROOT_ORDER`, `HISTORICAL_TREE_ROOTS`.
@@ -107,8 +107,42 @@ click, stored as its host, button turns "On the timeline", toast shown.
   share the pass's id), so two items are the same only by id + date + bbox. A
   link whose file name another collection already listed is a likely copy:
   read last, three per collection; confirmed, the rest of that collection's
-  are skipped. Static cap 600 items (Palmyra alone has 491).
+  are skipped.
 - **Reads** go through `createQueryCache`: failures are not kept, a shared
   read stops only when every caller left (a caller without a signal never
   leaves). A root that cannot be read is now an error on the row.
 - Checked in real Chrome (playwright-core, channel chrome, dev server).
+
+## No cap, and the limit that stays (2026-12-16)
+
+**Ask:** "Can you remove that cap? otherwise might be misleading." (was 200 for
+an API and 600 for a static tree, unsaid).
+
+- `STAC_ITEMS_MAX` (lib/timeline-catalogs.ts): 5,000 items per view from an
+  API, 10,000 from a static tree; `MAX_ITEM_READS` 20,000 item files per crawl
+  (lib/stac-crawl.ts). Anything left out is a `StacCut`, worded by
+  `stacCutText`, kept with the cached answer (`catalogCut(id)`), shown over the
+  axis (`role="status"`) and on the catalog's row. Never add a silent cut.
+- **Paging** (`searchStacItems`): first page 200 (first ticks fast), then 1,000,
+  one after the other. The size changes only after a cursor (`token`, `next`),
+  never with `page=`. Earth Search answers 502 past its 6 MB: one retry at 200,
+  remembered per endpoint. HOT and Planetary Computer take 1,000 and give no
+  total; Earth Search gives `context.matched`. A failure on the way is a
+  `StacPartialError` (not cached). The dated sources (`STAC_DATED_CATALOGS`)
+  keep their own `maxItems`, 300 by default: one place, not the timeline.
+- **Cost kept linear**: `stacTickBuilder` turns only new items into ticks;
+  `partialFlushMs` and `thinTicks` (lib/timeline-thin.ts): at most one mark per
+  pixel and kind, so `pickItems` / `visibleItems` hold all ticks, the DOM about
+  1,000. `DrawnOnChange` in the panel skips the marks on a hover: anything the
+  marks' drawing reads that can change goes in its `deps`.
+- The hovered outline is a source of its own, mounted only while hovered (an
+  always-mounted empty GeoJSON source set off the stalled-tiles toast).
+- The catalogs' answers are kept up to 50,000 ticks in all (`maxWeight`).
+- Measured (production build, real Chrome): UNESCO over Paris 1,115 items in
+  23 s the first time, Saint Petersburg at z9.5 3,028 in 27 s; 4,300 made-up
+  items: 16 ms frames hovering the axis and panning, zooming the axis 17 ms
+  median, 54 ms at the 95th percentile.
+- Measure with a production build: in dev, React's dev runtime and react-scan
+  make the same hover four to six times slower.
+- Not STAC-API limits, still there: `planetTicks` (cat-planet) reads at most 30
+  collections of a view, 8 items each, unsaid.

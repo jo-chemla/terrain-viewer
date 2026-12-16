@@ -122,7 +122,7 @@ const fetchItem = (u: string, signal?: AbortSignal): Promise<StacItem | null> =>
 /** What makes two items copies of one: the same id, date and extent. An id
  *  alone is unique only inside its collection (Maxar's tiles of one pass all
  *  carry the pass's id). */
-const itemIdentity = (it: StacItem): string => {
+export const itemIdentity = (it: StacItem): string => {
   const p = it.properties ?? {}
   return JSON.stringify([it.id, p.datetime ?? p.start_datetime ?? null, it.bbox ?? null])
 }
@@ -130,6 +130,32 @@ const itemIdentity = (it: StacItem): string => {
  *  catalog that lists its items several ways (all, by site, by component)
  *  keeps the item's id as the file name in each. */
 const linkStem = (href: string): string => href.replace(/[?#].*$/, "").split("/").pop() ?? href
+
+/** What a search or a crawl left out, for the notice on screen: never set
+ *  when everything in the view was read. */
+export interface StacCut {
+  /** The items kept. */
+  shown: number
+  /** How many match in all, when the API counts them. */
+  total?: number
+  /** A crawl that stopped reading: the item links read, of those listed
+   *  (the list does not say where each one is). */
+  read?: number
+  listed?: number
+  /** The read failed on the way, after `shown` items. */
+  error?: string
+}
+/** The notice's words: "5,000 of 48,210 items shown, zoom in to see all". */
+export function stacCutText({ shown, total, read, listed, error }: StacCut): string {
+  const n = (v: number) => v.toLocaleString("en")
+  if (error) return `${n(shown)}${total ? ` of ${n(total)}` : ""} items shown, then the catalog stopped answering (${error})`
+  if (read !== undefined) return `${n(shown)} items shown, found among the first ${n(read)} of ${n(listed ?? read)} the catalog lists, zoom in to see all`
+  return total ? `${n(shown)} of ${n(total)} items shown, zoom in to see all` : `First ${n(shown)} items shown, there are more: zoom in to see all`
+}
+
+/** The most item files one crawl reads: only a catalog that does not say
+ *  where its items are comes near it. */
+const MAX_ITEM_READS = 20_000
 
 /** How many links of a collection that look like copies are read and found
  *  to be copies before the rest of that collection's are taken as such. */
@@ -161,8 +187,9 @@ function childBranch(node: StacNode, branches: { titles: Set<string>; outside: S
  *  children carry the same titles are two views of one set (by site, by
  *  component): what the first says is outside the view is not opened in the
  *  second. Throws when the root cannot be read, when a listing is too long to
- *  search item by item, or on an abort. */
-export async function crawlStaticItems(url: string, bbox: number[] | null, limit: number, onProgress?: (msg: string) => void, signal?: AbortSignal, window?: { from: number; to: number }, onItems?: (items: StacItem[], read: number, total: number) => void): Promise<StacItem[]> {
+ *  search item by item, or on an abort. `onCut` is told when the crawl stopped
+ *  at `limit`, or at the reads it allows itself, with more left. */
+export async function crawlStaticItems(url: string, bbox: number[] | null, limit: number, onProgress?: (msg: string) => void, signal?: AbortSignal, window?: { from: number; to: number }, onItems?: (items: StacItem[], read: number, total: number) => void, onCut?: (cut: StacCut) => void): Promise<StacItem[]> {
   const items: StacItem[] = []
   // `branch` and `title`: the list a child was named in, to recognise it in a
   // twin branch.
@@ -209,9 +236,9 @@ export async function crawlStaticItems(url: string, bbox: number[] | null, limit
   // Children are fetched sixteen at a time: OpenTopography's root alone has
   // 283 collections, which took minutes one by one.
   // A catalog that offers nothing but oversized listings gets them read.
-  const maxRead = Math.max(2000, limit * 8)
+  const maxRead = Math.min(MAX_ITEM_READS, Math.max(2000, limit * 8))
   let next = 0
-  while ((queue.length || (!linked.size && bulk.length)) && items.length < limit && next < maxRead && copies.length < limit * 8) {
+  while ((queue.length || (!linked.size && bulk.length)) && items.length < limit && next < maxRead && copies.length < maxRead) {
     const whole = !queue.length
     if (whole) queue.push(...bulk.splice(0).map((q) => { seen.delete(q.url); return q }))
     const batch: Queued[] = []
@@ -271,6 +298,7 @@ export async function crawlStaticItems(url: string, bbox: number[] | null, limit
     probed.set(l.parent, n + 1)
     ;(n < COPY_PROBES ? probes : rest).push(l)
   }
+  let copiesLeft = false
   for (const list of [probes, rest]) {
     let i = 0
     while (i < list.length && items.length < limit) {
@@ -278,6 +306,10 @@ export async function crawlStaticItems(url: string, bbox: number[] | null, limit
       while (i < list.length && batch.length < 16) { const l = list[i++]; if (!isCopy(l)) batch.push(l) }
       if (batch.length) await readBatch(batch, links.length, links.length)
     }
+    if (i < list.length) copiesLeft = true
   }
+  const left = queue.length > 0 || next < links.length || copiesLeft
+  if (items.length > limit || (items.length === limit && left)) onCut?.({ shown: limit })
+  else if (left) onCut?.({ shown: items.length, read: Math.min(next, links.length), listed: links.length + copies.length })
   return items.slice(0, limit)
 }

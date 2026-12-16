@@ -1,12 +1,15 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { customBasemapSourcesAtom } from "@/lib/settings-atoms"
-import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, isPickableTick, countNoImage, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, historicalTimelineGroupOn, type CatalogItem, type CatalogProgress, type TickMeta } from "@/lib/timeline-catalogs"
+import { TIMELINE_CATALOGS, TIMELINE_CATALOG_BY_ID, isStacCatalogId, isStacBackedCatalog, isCatalogBasemapId, isPickableTick, countNoImage, catalogOfBasemapId, catalogBasemap, loadCatalogTicks, catalogCut, catalogUndatedItems, catalogFootprintsAtom, catalogStatusAtom, catalogItemsAtom, catalogUndatedAtom, catalogPickRequestAtom, catalogTick, historicalTimelineGroupOn, type CatalogItem, type CatalogProgress, type TickMeta } from "@/lib/timeline-catalogs"
 import { pushToast } from "@/components/ui/toast"
 import { timelineWindowFilterAtom, timelineFollowViewportAtom, tickPicksKeepAtom, timelineItemOutlinesOnAtom, timelineShowUndatedAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, timelineMinCoverAtom, timelineMinInViewAtom } from "@/lib/settings-atoms"
 import { itemRefOf, noteSourceUrls, tickItemRef } from "@/lib/catalog-item-ref"
 import { itemOverlapStats } from "@/lib/coverage-in-view"
 import { bboxOutline } from "@/lib/item-footprint"
 import { keptAsOverlay, ownTicksOf } from "@/lib/own-ticks"
+import { stacCutText, type StacCut } from "@/lib/stac-crawl"
+import { StacPartialError } from "@/lib/stac-dated"
+import { partialFlushMs, thinTicks } from "@/lib/timeline-thin"
 import { overlayPillsByTick, sameOverlayItem, stackPills, OVERLAY_PILL_PX, undatedItemsShown, passesOverlap, firstLandingTick, type OverlayPill, type PillPos } from "@/lib/timeline-pills"
 import { timelineItemOutlines, timelineItemOutlinesAtom, timelineHoveredItemAtom, outlinesKey } from "@/lib/timeline-item-outlines"
 import { TickCard } from "./tick-card"
@@ -17,7 +20,7 @@ import { NATIONAL_SOURCE_BY_ID } from "@/lib/national-historical"
 import { TimelineCatalogPicker } from "./timeline-catalog-picker"
 import { ELI_BASEMAP_PREFIX, isEliBasemapId, eliLayerIdOf, eliLayerAsBasemap } from "@/lib/eli-timeline"
 import type React from "react"
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useAtom, useSetAtom, useAtomValue } from "jotai"
 import { ChevronDown, ChevronLeft, ChevronRight, Link2, Settings2, Loader2, TriangleAlert, ArrowDownNarrowWide, History, Columns2, Layers2, X, Info } from "lucide-react"
 import type { MapRef } from "react-map-gl/maplibre"
@@ -116,6 +119,11 @@ export const SOURCE_CONFIG: Record<string, SourceConfig> = new Proxy(BUILTIN_SOU
   },
 })
 const SOURCE_IDS = Object.keys(BUILTIN_SOURCE_CONFIG).filter((id) => id !== OWN_SOURCE)
+/** The axis's marks, drawn again only when one of `deps` changes: a hover
+ *  opens the tick card, which renders the panel, and up to a thousand marks
+ *  stood in that render. Everything `draw` reads that can change is in `deps`. */
+const DrawnOnChange = memo(function DrawnOnChange({ draw }: { deps: readonly unknown[]; draw: () => React.ReactNode }) { return <>{draw()}</> },
+  (a, b) => a.deps.length === b.deps.length && a.deps.every((d, i) => Object.is(d, b.deps[i])))
 /** The resolution class the VHR / Medium res pills filter on: a STAC tick
  *  is judged by its item's gsd (1 m/px and finer is VHR: a 50 cm SkySat
  *  scene, a drone upload; a 3 m PlanetScope scene is medium), everything
@@ -761,6 +769,16 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const [catalogLoading, setCatalogLoading] = useState<Record<string, boolean>>({})
   const [catalogErrors, setCatalogErrors] = useState<Record<string, string>>({})
   const [catalogProgress, setCatalogProgress] = useState<Record<string, CatalogProgress>>({})
+  // The items of the view a catalog left out (past the most one view takes,
+  // or an API that stopped answering), said over the axis and on its row.
+  const [catalogCuts, setCatalogCuts] = useState<Record<string, StacCut>>({})
+  const setCut = useCallback((id: string, cut: StacCut | undefined) => setCatalogCuts((prev) => {
+    if (prev[id] === cut) return prev
+    const n = { ...prev }
+    if (cut) n[id] = cut
+    else delete n[id]
+    return n
+  }), [])
   const catalogKey = catalogsToLoad.join(",")
   // "Footprints on the map" (the one footprints switch, merged 2026-12-14).
   const footprintsOn = useAtomValue(coverageFootprintsDrawnAtom)
@@ -771,7 +789,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const followViewport = useAtomValue(timelineFollowViewportAtom)
   // The trees (here and in Sources Coverage) read the loading state.
   const setCatalogStatus = useSetAtom(catalogStatusAtom)
-  useEffect(() => { setCatalogStatus({ loading: catalogLoading, counts: Object.fromEntries(Object.entries(catalogTicks).map(([k, v]) => [k, v.length])), errors: catalogErrors, progress: catalogProgress, noImage: Object.fromEntries(Object.entries(catalogTicks).map(([k, v]) => [k, countNoImage(v)])) }) }, [catalogLoading, catalogTicks, catalogErrors, catalogProgress, setCatalogStatus])
+  useEffect(() => { setCatalogStatus({ loading: catalogLoading, counts: Object.fromEntries(Object.entries(catalogTicks).map(([k, v]) => [k, v.length])), errors: catalogErrors, progress: catalogProgress, noImage: Object.fromEntries(Object.entries(catalogTicks).map(([k, v]) => [k, countNoImage(v)])), cuts: catalogCuts }) }, [catalogLoading, catalogTicks, catalogErrors, catalogProgress, catalogCuts, setCatalogStatus])
   const windowRange: [number, number] | undefined = windowFilterOn && viewWindow ? [viewWindow.min, viewWindow.max] : undefined
   const windowKey = windowRange ? `${Math.round(windowRange[0] / 864e5)}-${Math.round(windowRange[1] / 864e5)}` : ""
   useEffect(() => {
@@ -808,19 +826,20 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
         setCatalogProgress((prev) => { if (!(id in prev)) return prev; const n = { ...prev }; delete n[id]; return n })
         // A catalog reading one record per item (Allmaps and Rumsey
         // manifests, ArcGIS Online services) hands its ticks over as they
-        // come: the latest list per catalog, flushed at most every 100 ms so
-        // the axis does not re-render per manifest. A move aborts the loads
+        // come: the latest list per catalog, flushed at most every 100 ms (a
+        // second for thousands of ticks, partialFlushMs) so the axis and the
+        // map do not redraw per manifest. A move aborts the loads
         // (cleanup) and `cancelled` drops whatever the old view still sends.
         // The load's progress (12/40 maps dated) goes with them, for the trees.
         const onPartial = (ticks: TimelineTick[], progress?: CatalogProgress) => {
           if (cancelled) return
           pending[id] = ticks
           if (progress) pendingProgress[id] = progress
-          flushTimer ??= setTimeout(flush, 100)
+          flushTimer ??= setTimeout(flush, partialFlushMs(ticks.length))
         }
         loadCatalogTicks(id, bbox, ctrl.signal, windowRange, onPartial)
-          .then((ticks) => { if (!cancelled) { delete pending[id]; setCatalogTicks((prev) => ({ ...prev, [id]: ticks })); setCatalogErrors((prev) => { const n = { ...prev }; delete n[id]; return n }) } })
-          .catch((e) => { if (!cancelled && !ctrl.signal.aborted) setCatalogErrors((prev) => ({ ...prev, [id]: String(e?.message ?? e) })) })
+          .then((ticks) => { if (!cancelled) { delete pending[id]; setCatalogTicks((prev) => ({ ...prev, [id]: ticks })); setCut(id, catalogCut(id)); setCatalogErrors((prev) => { const n = { ...prev }; delete n[id]; return n }) } })
+          .catch((e) => { if (!cancelled && !ctrl.signal.aborted) { setCut(id, e instanceof StacPartialError ? e.cut : undefined); setCatalogErrors((prev) => ({ ...prev, [id]: String(e?.message ?? e) })) } })
           .finally(() => { if (!cancelled) { delete pendingProgress[id]; setCatalogLoading((prev) => ({ ...prev, [id]: false })); setCatalogProgress((prev) => { if (!(id in prev)) return prev; const n = { ...prev }; delete n[id]; return n }) } })
       }
     }
@@ -868,7 +887,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // keeps its item (its tick stays on the axis, the arrows still find it)
   // after the catalogs' answer for a new view no longer lists it.
   const tickByRef = useRef(new Map<string, TimelineTick>())
-  for (const list of Object.values(catalogTicks)) for (const t of list) if (t.ref) tickByRef.current.set(t.ref, t)
+  useMemo(() => { for (const list of Object.values(catalogTicks)) for (const t of list) if (t.ref) tickByRef.current.set(t.ref, t) }, [catalogTicks])
   // A view on a catalog item needs that item as a basemap in this
   // browser's list: registered when its ticks loaded.
   useEffect(() => {
@@ -917,7 +936,10 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const pillsField = dualUnsynced ? viewFieldName(activeSide, "timelineSources", true) : "timelineSources"
   // Unset means every source but ELI (which loads the whole index on demand).
   // Unset means every source; "none" means no pill (the catalogs alone).
-  const timelineSourcesForPills: string[] = stateField<string[]>(state, pillsField)?.length ? stateField<string[]>(state, pillsField)!.filter((id) => id !== "none") : visibleSourceIds.filter((id) => id !== "eli")
+  // The same array while the choice is the same: the ticks, the axis and the
+  // outlines are made again from it, and a hover renders the panel.
+  const pillsChosen = stateField<string[]>(state, pillsField)
+  const timelineSourcesForPills: string[] = useMemo(() => (pillsChosen?.length ? pillsChosen.filter((id) => id !== "none") : visibleSourceIds.filter((id) => id !== "eli")), [pillsChosen, visibleSourceIds])
   const toggleSource = useCallback((id: string) => {
     const set = new Set(timelineSourcesForPills)
     if (set.has(id)) set.delete(id)
@@ -1309,6 +1331,9 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   // correct. Genuinely coincident ticks now simply overlap — the same
   // trade-off already accepted for the handles themselves further down.
   const tickLeftPct = useCallback((t: TimelineTick) => fracForTick(t) * 100, [fracForTick])
+
+  // The marks actually drawn: thousands of ticks share a few hundred pixels.
+  const thinnedItems = useMemo(() => thinTicks(visibleItems, tickLeftPct, trackWidth, (t) => `${t.source}|${isPickableTick(t)}|${!!t.provisional}`), [visibleItems, tickLeftPct, trackWidth])
 
   // Full-year gridlines/labels, independent of where actual ticks fall —
   // reads as a normal calendar axis rather than one tick per release. Rather
@@ -1777,15 +1802,22 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
   const outlinesOn = outlinesSwitch && coverageVisible && footprintsDrawn
   const setItemOutlines = useSetAtom(timelineItemOutlinesAtom)
   const setHoveredItem = useSetAtom(timelineHoveredItemAtom)
-  const itemOutlines = useMemo(() => (panelVisible && outlinesOn
-    ? timelineItemOutlines(visibleItems, tickBounds, (source) => SOURCE_CONFIG[source]?.color ?? "#888", (t) => t.meta?.footprint)
-    : null), [panelVisible, outlinesOn, visibleItems])
-  const itemOutlinesKey = itemOutlines?.features.length ? outlinesKey(itemOutlines) : ""
+  // Many items: once the axis has stood still a moment, not on every step of
+  // a zoom or a pan (each one a set of thousands to build and to tile).
+  const itemOutlinesKey = useRef("")
   useEffect(() => {
-    setItemOutlines(itemOutlines?.features.length ? itemOutlines : null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itemOutlinesKey, setItemOutlines])
-  useEffect(() => () => { setItemOutlines(null); setHoveredItem(null) }, [setItemOutlines, setHoveredItem])
+    const publish = () => {
+      const fc = panelVisible && outlinesOn ? timelineItemOutlines(visibleItems, tickBounds, (source) => SOURCE_CONFIG[source]?.color ?? "#888", (t) => t.meta?.footprint) : null
+      const key = fc?.features.length ? outlinesKey(fc) : ""
+      if (key === itemOutlinesKey.current) return
+      itemOutlinesKey.current = key
+      setItemOutlines(fc?.features.length ? fc : null)
+    }
+    if (!panelVisible || !outlinesOn || visibleItems.length < 500) { publish(); return }
+    const timer = setTimeout(publish, 200)
+    return () => clearTimeout(timer)
+  }, [panelVisible, outlinesOn, visibleItems, setItemOutlines])
+  useEffect(() => () => { itemOutlinesKey.current = ""; setItemOutlines(null); setHoveredItem(null) }, [setItemOutlines, setHoveredItem])
   useEffect(() => { if (!panelVisible) setHoveredItem(null) }, [panelVisible, setHoveredItem])
   // The primary basemap SOURCE is always mounted regardless of this toggle
   // (RasterBasemapSource in MapSources.tsx) — but its LAYER's visibility is
@@ -2062,6 +2094,14 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     captionBySide[side] = tick.source === "wayback" ? new Date(tick.dateMs).toISOString().slice(0, 10) : (tickItemName(tick) ?? tick.label)
     handleLeftPctBySide[side] = tickLeftPct(tick)
   }
+  // A view's own tick and a drop's target are drawn whatever the thinning kept.
+  const drawnItems = [...thinnedItems]
+  if (thinnedItems !== visibleItems) for (const t of [...Object.values(tickBySide), dragTarget]) if (t && !drawnItems.includes(t) && visibleItems.includes(t)) drawnItems.push(t)
+  // What the marks depend on besides the list: the extra ones, and who is on which.
+  const drawnKey = drawnItems.slice(thinnedItems.length).map((t) => `${t.source}-${t.key}`).join("|")
+  const activeTicksKey = showingViews.map((s) => `${s}:${tickBySide[s]?.source}-${tickBySide[s]?.key}`).join("|")
+  // What the catalogs on left out of the view, over the axis.
+  const cutNotes = catalogsToLoad.flatMap((id) => (catalogCuts[id] && !catalogLoading[id] && selectedCatalogs.includes(id) ? [{ id, text: `${SOURCE_CONFIG[id]?.label ?? id}: ${stacCutText(catalogCuts[id])}` }] : []))
   // The "A: … / B: …" line under the axis, by the rule of the views' chips
   // (lib/view-source-label.ts): source · date, an item id only where two
   // views would read the same; the full name on hover.
@@ -2661,6 +2701,12 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
       )}
 
       <div className="px-4 py-3 space-y-1">
+        {cutNotes.length > 0 && (
+          // Clear of the buttons floating at the right in minimal mode.
+          <div role="status" className={cn("mx-2 min-w-0 text-[11px] text-foreground/80", !controlsExpanded && "pr-28")}>
+            {cutNotes.map((n) => <p key={n.id} className="flex min-w-0 items-start gap-1"><TriangleAlert className="mt-0.5 h-3 w-3 shrink-0 text-primary" aria-hidden /><span className="min-w-0 break-words">{n.text}</span></p>)}
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <div
             ref={setTrackRef}
@@ -2725,7 +2771,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                   style={{ left: `${mark.frac * 100}%` }}
                 />
               ))}
-              {visibleItems.map((t) => {
+              <DrawnOnChange deps={[drawnKey, thinnedItems, activeTicksKey, dragTarget, dragRefusal, waybackSettling, tickLeftPct, applyTick, showTickCard, hideTickCardSoon]} draw={() => drawnItems.map((t) => {
                 // Which view(s) (if any) currently have this exact tick
                 // active — shown as the last line of its tooltip.
                 const activeSides = showingViews.filter((s) => tickBySide[s]?.source === t.source && tickBySide[s]?.key === t.key)
@@ -2752,7 +2798,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                     {renderDropRing(t)}
                   </div>
                 )
-              })}
+              })} />
               {overlayTicks.filter((t) => extraRefs.has(t.ref) && typeof tickPos(t) === "number").map((t) => (
                 <div key={`overlay-${t.ref}`}
                   onPointerEnter={(e) => { setHoveredItem(t.ref ?? null); if (e.pointerType !== "touch") showTickCard(t, e.currentTarget as HTMLElement) }}

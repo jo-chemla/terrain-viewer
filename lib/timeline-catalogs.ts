@@ -34,7 +34,7 @@ import type { ViewId } from "./grid-layouts"
 import { atom, getDefaultStore } from "jotai"
 import type { FeatureCollection } from "geojson"
 import { customTimelineCatalogsAtom, type CustomBasemapSource, type CustomTimelineCatalog } from "./settings-atoms"
-import { trimSlash, type StacItem } from "./stac-crawl"
+import { trimSlash, type StacCut, type StacItem } from "./stac-crawl"
 import { STAC_DATED_CATALOGS, searchStacItems, stacAssetHref } from "./stac-dated"
 import { datedEliLayersInView, eliLayersToTicks } from "./eli-timeline"
 import { loadAllmapsCoverage, allmapsMeta } from "./coverage-overlays"
@@ -72,6 +72,10 @@ export const catalogUndatedItems = (catalog: string): UndatedCatalogItem[] => un
 /** The same, of every checked catalog, for the Sources Coverage search
  *  results (published by the panel beside catalogItemsAtom). */
 export const catalogUndatedAtom = atom<UndatedCatalogItem[]>([])
+const cutInView = new Map<string, StacCut>()
+/** What the last load of this catalog left out of the view (a STAC search
+ *  past STAC_ITEMS_MAX), undefined when everything in view is there. */
+export const catalogCut = (catalog: string): StacCut | undefined => cutInView.get(catalog)
 /** "Put this catalog item on the view" from the map's footprint click or
  *  the search results: the timeline panel owns the ticks and applies it. */
 export const catalogPickRequestAtom = atom<{ ref: string; nonce: number; side?: ViewId } | null>(null)
@@ -313,7 +317,7 @@ export const countNoImage = (ticks: readonly { meta?: { noImage?: true } }[]): n
 /** The timeline panel's loading state, for the trees in both places. */
 /** The catalogs' load state for the trees: loading, tick counts, errors, and
  *  how far a loading catalog is (`progress`, set while it reads records). */
-export const catalogStatusAtom = atom<{ loading: Record<string, boolean>; counts: Record<string, number>; errors: Record<string, string>; progress?: Record<string, CatalogProgress>; /** Of `counts`, the items whose image is not published. */ noImage?: Record<string, number> }>({ loading: {}, counts: {}, errors: {}, progress: {} })
+export const catalogStatusAtom = atom<{ loading: Record<string, boolean>; counts: Record<string, number>; errors: Record<string, string>; progress?: Record<string, CatalogProgress>; /** Of `counts`, the items whose image is not published. */ noImage?: Record<string, number>; /** The items of the view a load left out, said on the row and over the axis (stacCutText). */ cuts?: Record<string, StacCut> }>({ loading: {}, counts: {}, errors: {}, progress: {} })
 
 /** Entries of the historical tree that draw footprints only: their maps
  *  carry no capture date, so no ticks. Toggled in coverageOverlays. */
@@ -493,52 +497,67 @@ const stacSpecOf = (catalog: string): StacSpec | undefined => HOT_SPECS[catalog]
  *  derived from a tile zoom (register), which says nothing about the scan. */
 export const isStacBackedCatalog = (catalog: string): boolean => !!stacSpecOf(catalog)
 
+/** The most STAC items one view takes, whatever its size: a world view of a
+ *  public API matches millions (Earth Search, Planetary Computer), at 3 to
+ *  15 kB of JSON each, and a static catalog is one request per item. The
+ *  densest site of the UNESCO baseline has 4,484 images. Past the limit the
+ *  timeline says so (StacCut, stacCutText). Until 2026-12-16 an API gave 200
+ *  items and a static tree 600, unsaid. */
+export const STAC_ITEMS_MAX: Record<StacSpec["kind"], number> = { api: 5000, static: 10_000 }
+/** The partial lists handed over while a catalog loads are this far apart:
+ *  a static crawl reads sixteen items at a time, some twenty times a second. */
+const PARTIAL_EVERY_MS = 150
+
 /** Ticks from a STAC catalog over the view: an API is asked for the bbox
  *  (and the timeline's window, when on); a static tree is crawled with its
  *  collections' extents as the filter (lib/stac-crawl.ts, cached for the
  *  session). One tick per acquisition: Maxar and Vantor cut a capture into
  *  many tiles, drawn together (lib/capture-mosaic.ts). */
-async function stacTicks(catalog: string, spec: StacSpec, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks): Promise<CatalogTick[]> {
+async function stacTicks(catalog: string, spec: StacSpec, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks, onCut?: (cut: StacCut) => void): Promise<CatalogTick[]> {
   // The adapter's search (lib/stac-dated.ts): GET, POST where refused, next
-  // pages up to 200 items; a static tree crawled. The ticks of the items so
-  // far go to the timeline after each page. A static tree's cap is higher:
-  // one site's archive can hold near 500 acquisitions (Palmyra in the UNESCO
-  // baseline catalog), and its small item files are read once a session.
+  // pages to the last; a static tree crawled, its small item files read once
+  // a session. The ticks of the items so far go to the timeline as they come,
+  // only the new items turned into ticks each time.
+  const ticksOf = stacTickBuilder(catalog, spec, bbox)
+  let lastPartial = 0
   const features = await searchStacItems({ endpoint: spec.endpoint, kind: spec.kind, collections: spec.collection ? [spec.collection] : undefined }, bbox, {
-    range, signal, maxItems: spec.kind === "api" ? 200 : 600, pageSize: 200,
-    onPage: onPartial ? (items, progress) => { if (!signal?.aborted) onPartial(stacItemsToTicks(catalog, spec, bbox, items), progress) } : undefined,
+    range, signal, maxItems: STAC_ITEMS_MAX[spec.kind], pageSize: 200, onCut,
+    onPage: onPartial ? (items, progress) => {
+      if (signal?.aborted || (spec.kind === "static" && Date.now() - lastPartial < PARTIAL_EVERY_MS)) return
+      lastPartial = Date.now()
+      onPartial(ticksOf(items), progress)
+    } : undefined,
   })
-  return stacItemsToTicks(catalog, spec, bbox, features)
+  return ticksOf(features)
 }
 const unionBbox = (boxes: Bbox[]): Bbox | undefined => (boxes.length ? boxes.reduce<Bbox>((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], [...boxes[0]]) : undefined)
 const hasAssets = (it: StacItem): boolean => Object.values(it.assets ?? {}).some((a) => !!a?.href)
-export function stacItemsToTicks(catalog: string, spec: StacSpec, bbox: Bbox, features: StacItem[]): CatalogTick[] {
+export const stacItemsToTicks = (catalog: string, spec: StacSpec, bbox: Bbox, features: StacItem[]): CatalogTick[] => stacTickBuilder(catalog, spec, bbox)(features)
+/** The ticks of a list of items that grows as its pages land: called with the
+ *  whole list each time, it reads the items added since the last call and
+ *  makes again only the ticks they belong to. (Every page used to turn the
+ *  whole list into ticks again: quadratic, seconds of it past a few thousand
+ *  items.) */
+export function stacTickBuilder(catalog: string, spec: StacSpec, bbox: Bbox): (features: readonly StacItem[]) => CatalogTick[] {
   const def = TIMELINE_CATALOG_BY_ID[catalog]
   const base = trimSlash(spec.endpoint)
   const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2
   const groups = new Map<string, StacItem[]>()
-  for (const f of features) {
-    const p = (f.properties ?? {}) as StacProps
-    const dt = p.datetime ?? p.start_datetime ?? p.end_datetime
-    if (!dt) continue
-    const g = `${isoFromUtcMs(parseUtcMs(String(dt)))}|${p.catalog_id ?? p.title ?? p.event ?? f.id}`
-    if (!groups.has(g)) groups.set(g, [])
-    groups.get(g)!.push(f)
-  }
-  const ticks: CatalogTick[] = []
-  for (const [group, items] of groups) {
+  const made = new Map<string, CatalogTick | null>()
+  let read = 0
+  const tickOf = (group: string, items: StacItem[]): CatalogTick | null => {
     const f = items.find((x) => { const b = itemBounds(x); return !!b && containsPt(b, cx, cy) }) ?? items[0]
     const p = (f.properties ?? {}) as StacProps
     const dt = String(p.datetime ?? p.start_datetime ?? p.end_datetime)
     const dateMs = parseUtcMs(dt)
-    if (!Number.isFinite(dateMs)) continue
+    if (!Number.isFinite(dateMs)) return null
     const title = p.title ?? p.event ?? f.id
     const date = isoFromUtcMs(dateMs)
     const href = stacAssetHref(f.assets, spec.assetKeys)
     // No asset at all: the catalog says where and when an image exists
     // without publishing it. Files this app cannot draw are left out.
     const noImage = !items.some(hasAssets)
-    if (!href && !noImage) continue
+    if (!href && !noImage) return null
     const label = `${def.short} · ${title} · ${date}${items.length > 1 ? ` · ${items.length} tiles` : ""}`
     const info = spec.kind === "api" && f.collection ? `${base}/collections/${f.collection}/items/${encodeURIComponent(f.id)}` : f.links?.find((l) => l.rel === "self")?.href ?? spec.endpoint
     const thumb = f.assets?.thumbnail?.href ?? f.assets?.preview?.href
@@ -553,8 +572,7 @@ export function stacItemsToTicks(catalog: string, spec: StacSpec, bbox: Bbox, fe
     const captureDate = captureDateFromStac(f) ?? undefined
     if (!href) {
       const bounds = unionBbox(items.flatMap((it) => { const b = itemBounds(it); return b ? [b] : [] }))
-      ticks.push(noImageTick(catalog, f.id, dateMs, label, { ...meta, url: info, bounds, footprint: captureOutline(items) }))
-      continue
+      return noImageTick(catalog, f.id, dateMs, label, { ...meta, url: info, bounds, footprint: captureOutline(items) })
     }
     // Several COGs of one pass: drawn together, under one id whatever the view.
     const captureId = `${catalog}|${group}`
@@ -564,15 +582,28 @@ export function stacItemsToTicks(catalog: string, spec: StacSpec, bbox: Bbox, fe
         const bounds = updateCapture(captureId, cogs, bbox)
         const t = register(catalog, group, dateMs, label, { name, url: captureTileUrl(captureId), type: "tms", role: "basemap", bounds, description, infoUrl: info, maxzoom: 21, captureDate } as Omit<CustomBasemapSource, "id">, { ...meta, footprint: captureOutline(items) })
         noteAssetUrls(t.ref, items)
-        ticks.push(t)
-        continue
+        return t
       }
     }
     const t = register(catalog, f.id, dateMs, label, { ...cogSource(name, href, itemBounds(f), description, info), captureDate }, { ...meta, footprint: captureOutline([f]) })
     noteAssetUrls(t.ref, [f])
-    ticks.push(t)
+    return t
   }
-  return ticks
+  return (features) => {
+    const grown = new Set<string>()
+    for (; read < features.length; read++) {
+      const f = features[read]
+      const p = (f.properties ?? {}) as StacProps
+      const dt = p.datetime ?? p.start_datetime ?? p.end_datetime
+      if (!dt) continue
+      const g = `${isoFromUtcMs(parseUtcMs(String(dt)))}|${p.catalog_id ?? p.title ?? p.event ?? f.id}`
+      if (!groups.has(g)) groups.set(g, [])
+      groups.get(g)!.push(f)
+      grown.add(g)
+    }
+    for (const g of grown) made.set(g, tickOf(g, groups.get(g)!))
+    return [...made.values()].filter((t): t is CatalogTick => !!t)
+  }
 }
 
 // ── Planet disaster data (static) ─────────────────────────────────────────
@@ -1501,36 +1532,40 @@ export async function searchCatalogs(ids: string[], text: string, signal?: Abort
  *  panning back, or the panel coming back, asks no server again; a query
  *  running for the same view is shared. Kept with a catalog's undated maps
  *  of that view (Map Warper), put back on a hit. */
-const catalogQueryCache = createQueryCache<{ ticks: CatalogTick[]; undated?: UndatedCatalogItem[] }>({ ttlMs: 10 * 60_000 })
+const catalogQueryCache = createQueryCache<{ ticks: CatalogTick[]; undated?: UndatedCatalogItem[]; cut?: StacCut }>({ ttlMs: 10 * 60_000, weightOf: (v) => v.ticks.length, maxWeight: 50_000 })
 export async function loadCatalogTicks(catalog: string, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks): Promise<CatalogTick[]> {
   const key = `${catalog}|${bboxKey(bbox)}|${range ? range.join("-") : ""}`
   const partial: PartialTicks | undefined = onPartial ? (list, progress) => { if (!signal?.aborted) onPartial(list, progress) } : undefined
   const hit = await catalogQueryCache.get(key, async (sig) => {
-    const ticks = await loadCatalogTicksUncached(catalog, bbox, sig, range, partial)
-    return { ticks, undated: undatedInView.get(catalog) }
+    let cut: StacCut | undefined
+    const ticks = await loadCatalogTicksUncached(catalog, bbox, sig, range, partial, (c) => { cut = c })
+    return { ticks, undated: undatedInView.get(catalog), cut }
   }, signal)
+  if (hit.cut) cutInView.set(catalog, hit.cut)
+  else cutInView.delete(catalog)
   if (hit.undated) undatedInView.set(catalog, hit.undated)
   else undatedInView.delete(catalog)
   for (const t of hit.ticks) if (t.ref) ticksByRef.set(t.ref, t)
   return hit.ticks.slice()
 }
-async function loadCatalogTicksUncached(catalog: string, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks): Promise<CatalogTick[]> {
+async function loadCatalogTicksUncached(catalog: string, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks, onCut?: (cut: StacCut) => void): Promise<CatalogTick[]> {
   const finish = (list: CatalogTick[]): CatalogTick[] => {
     // The timeline's window, when the picker asks for it (STAC searches
     // already asked the server; the rest is filtered here).
     const out = range ? list.filter((t) => t.dateMs >= range[0] && t.dateMs <= range[1]) : list.slice()
-    const used = new Set<number>()
+    let last = -Infinity
     for (const t of out.sort((a, b) => a.dateMs - b.dateMs)) {
-      t.key = t.dateMs
-      while (used.has(t.key)) t.key += 1
-      used.add(t.key)
+      // Sorted, so the last key is the highest taken: a thousand items of one
+      // date cost a thousand steps, not a million.
+      t.key = Math.max(t.dateMs, last + 1)
+      last = t.key
     }
     return out
   }
   const partial: PartialTicks | undefined = onPartial ? (list, progress) => { if (!signal?.aborted) onPartial(finish(list), progress) } : undefined
   let ticks: CatalogTick[] = []
   if (catalog === "eli") ticks = eliLayersToTicks(await datedEliLayersInView(bbox))
-  else if (stacSpecOf(catalog)) ticks = await stacTicks(catalog, stacSpecOf(catalog)!, bbox, signal, range, partial)
+  else if (stacSpecOf(catalog)) ticks = await stacTicks(catalog, stacSpecOf(catalog)!, bbox, signal, range, partial, onCut)
   else if (catalog === "cat-ign") ticks = await ignTicks(bbox, signal, partial)
   else if (catalog === "cat-swissimage" || catalog === "cat-swiss-maps") ticks = await swisstopoTicks(catalog, bbox, signal, partial)
   else if (catalog === "cat-kartverket") ticks = kartverketTicks(bbox)

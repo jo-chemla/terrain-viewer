@@ -2,8 +2,8 @@
 // in its current window that stand for an item with an extent: a STAC scene,
 // an OAM upload, a dated old map, a national archive's layer), drawn on every
 // map view by TimelineItemOutlinesLayer, the item under the pointer on the
-// timeline bolder. One GeoJSON source for all; the hover is a filter on a
-// second line layer, so moving along the axis never rebuilds the data.
+// timeline bolder. One GeoJSON source for all; the hovered one is in a small
+// source of its own, so moving along the axis never rebuilds the data.
 import { atom } from "jotai"
 import type { FeatureCollection } from "geojson"
 import { bboxOutline, outlinePolygons, type Outline } from "./item-footprint.ts"

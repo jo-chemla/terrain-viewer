@@ -33,7 +33,7 @@
 // Ids (stac-oam, stac-maxar...) never change.
 import { getDefaultStore } from "jotai"
 import type { DatedImagerySource, DatedImageryPlace, DatedImageryTick, DatedImageryTiles } from "./source-schema"
-import { fetchJson, crawlStaticItems, trimSlash, authHeaders, type StacItem, type StacLink, type StacAsset } from "./stac-crawl"
+import { fetchJson, crawlStaticItems, trimSlash, authHeaders, itemIdentity, type StacCut, type StacItem, type StacLink, type StacAsset } from "./stac-crawl"
 import { captureTileUrl, updateCapture, fetchCaptureTileBlob } from "./capture-mosaic"
 import { buildRasterTileSource } from "./source-builder"
 import { titilerEndpointAtom } from "./settings-atoms"
@@ -110,22 +110,52 @@ export const STAC_DATED_CATALOGS: readonly StacCatalogConfig[] = [
 
 export interface StacSearchSpec { endpoint: string; kind: "api" | "static"; collections?: string[]; query?: Record<string, unknown> }
 
+/** The page size asked once a first page has shown there is more. HOT's and
+ *  Planetary Computer's APIs take it; Earth Search answers 502 (its answers
+ *  are capped in bytes), so a refusal goes back, once, to the size that
+ *  worked, remembered for the endpoint. */
+const BIG_PAGE = 1000
+const refusesBigPages = new Set<string>()
+
+type StacNext = StacLink & { method?: string; body?: Record<string, unknown>; merge?: boolean }
+type StacPage = { features?: StacItem[]; links?: StacLink[]; numberMatched?: unknown; context?: { matched?: unknown } }
+const CURSOR_KEYS = ["token", "next"]
+
+/** A `next` request with a larger page, or null when the size cannot be
+ *  changed on the way: only after a cursor ("after this item"), never with a
+ *  page number (page 2 of 1,000 is not where page 1 of 200 ended). */
+function withPageSize(href: string, body: Record<string, unknown> | undefined, size: number): { href: string; body?: Record<string, unknown> } | null {
+  if (body) return CURSOR_KEYS.some((k) => body[k]) && !("page" in body) ? { href, body: { ...body, limit: size } } : null
+  const u = new URL(href)
+  if (!CURSOR_KEYS.some((k) => u.searchParams.get(k)) || u.searchParams.has("page") || !u.searchParams.has("limit")) return null
+  u.searchParams.set("limit", String(size))
+  return { href: u.toString() }
+}
+
+/** A search that failed after some pages: what it had, for the notice. The
+ *  pages that came were handed over already (`onPage`). */
+export class StacPartialError extends Error {
+  readonly cut: StacCut
+  constructor(cut: StacCut) { super(`Stopped after ${cut.shown.toLocaleString("en")} items: ${cut.error}`); this.name = "StacPartialError"; this.cut = cut }
+}
+
 /** Items of a catalog over a box: an API's /search (GET, or POST when the
- *  server refuses GET or a query is set), `next` pages followed until
- *  `maxItems`; a static tree crawled (lib/stac-crawl.ts). */
-export async function searchStacItems(spec: StacSearchSpec, bbox: Bbox, opts: { range?: [number, number]; signal?: AbortSignal; maxItems?: number; pageSize?: number; /** The items so far, after each page (or each batch a static crawl reads), with how far the search is when known. */ onPage?: (items: StacItem[], progress: { done: number; total?: number }) => void } = {}): Promise<StacItem[]> {
+ *  server refuses GET or a query is set), `next` pages followed one after the
+ *  other to the last one, or until `maxItems`; a static tree crawled
+ *  (lib/stac-crawl.ts). `onCut` is told when items were left out. */
+export async function searchStacItems(spec: StacSearchSpec, bbox: Bbox, opts: { range?: [number, number]; signal?: AbortSignal; maxItems?: number; pageSize?: number; /** The items so far, after each page (or each batch a static crawl reads), with how far the search is when known. */ onPage?: (items: StacItem[], progress: { done: number; total?: number }) => void; onCut?: (cut: StacCut) => void } = {}): Promise<StacItem[]> {
   const { range, signal, onPage } = opts
   const maxItems = opts.maxItems ?? 300
   if (spec.kind === "static") {
-    return crawlStaticItems(spec.collections?.[0] ?? spec.endpoint, bbox, maxItems, undefined, signal, range ? { from: range[0], to: range[1] } : undefined, onPage ? (items, read, total) => onPage(items, { done: read, total }) : undefined)
+    return crawlStaticItems(spec.collections?.[0] ?? spec.endpoint, bbox, maxItems, undefined, signal, range ? { from: range[0], to: range[1] } : undefined, onPage ? (items, read, total) => onPage(items, { done: read, total }) : undefined, opts.onCut)
   }
   const base = trimSlash(spec.endpoint)
   const limit = Math.min(opts.pageSize ?? 100, maxItems)
   const datetime = range ? `${new Date(Math.max(0, range[0])).toISOString()}/${new Date(range[1]).toISOString()}` : undefined
   const body: Record<string, unknown> = { bbox, limit, ...(spec.collections?.length ? { collections: spec.collections } : {}), ...(datetime ? { datetime } : {}), ...(spec.query ? { query: spec.query } : {}) }
   const post = (b: Record<string, unknown>, url = `${base}/search`) =>
-    fetchJson<{ features?: StacItem[]; links?: StacLink[] }>(url, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify(b) })
-  let page: { features?: StacItem[]; links?: StacLink[] }
+    fetchJson<StacPage>(url, { method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify(b) })
+  let page: StacPage
   if (spec.query) page = await post(body)
   else {
     const q = new URLSearchParams({ bbox: bbox.map((v) => v.toFixed(6)).join(","), limit: String(limit) })
@@ -137,23 +167,54 @@ export async function searchStacItems(spec: StacSearchSpec, bbox: Bbox, opts: { 
     else if (res.status === 405 || res.status === 400) page = await post(body)
     else throw new Error(`STAC ${res.status} from ${new URL(base).host}`)
   }
-  const items: StacItem[] = [...(page.features ?? [])]
+  // An item comes once, also from an API whose pages overlap; a page with
+  // nothing new ends the search (a `next` that leads back to itself).
+  const items: StacItem[] = []
+  const seen = new Set<string>()
+  const add = (list: StacItem[] | undefined): boolean => {
+    const before = items.length
+    for (const it of list ?? []) {
+      const k = `${it.collection ?? ""}|${itemIdentity(it)}`
+      if (!seen.has(k)) { seen.add(k); items.push(it) }
+    }
+    return items.length > before
+  }
+  let grew = add(page.features)
   // The server's count when it gives one (numberMatched, or the older context.matched).
-  const matched = Number((page as { numberMatched?: unknown }).numberMatched ?? (page as { context?: { matched?: unknown } }).context?.matched)
-  const total = Number.isFinite(matched) && matched > 0 ? Math.min(matched, maxItems) : undefined
-  const pageDone = () => onPage?.(items.slice(0, maxItems), { done: Math.min(items.length, maxItems), total })
+  const count = Number(page.numberMatched ?? page.context?.matched)
+  const matched = Number.isFinite(count) && count > 0 ? count : undefined
+  const pageDone = () => onPage?.(items.slice(0, maxItems), { done: Math.min(items.length, maxItems), total: matched && Math.min(matched, maxItems) })
   pageDone()
   let lastBody = body
-  for (let i = 0; i < 10 && items.length < maxItems && page.features?.length; i++) {
-    const next = page.links?.find((l) => l.rel === "next") as (StacLink & { method?: string; body?: Record<string, unknown>; merge?: boolean }) | undefined
-    if (!next?.href) break
-    if ((next.method ?? "GET").toUpperCase() === "POST") {
-      lastBody = next.merge ? { ...lastBody, ...next.body } : next.body ?? lastBody
-      page = await post(lastBody, next.href)
-    } else page = await fetchJson(next.href, { signal })
-    items.push(...(page.features ?? []))
+  const nextOf = (p: StacPage) => p.links?.find((l) => l.rel === "next" && l.href) as StacNext | undefined
+  let next = nextOf(page)
+  while (next && grew && items.length < maxItems) {
+    signal?.throwIfAborted()
+    const isPost = (next.method ?? "GET").toUpperCase() === "POST"
+    if (isPost) lastBody = next.merge ? { ...lastBody, ...next.body } : next.body ?? lastBody
+    const ask = (r: { href: string; body?: Record<string, unknown> }) => (r.body ? post(r.body, r.href) : fetchJson<StacPage>(r.href, { signal }))
+    const plain = { href: next.href, body: isPost ? lastBody : undefined }
+    const size = Math.min(BIG_PAGE, maxItems - items.length)
+    const big = size > limit && !refusesBigPages.has(base) ? withPageSize(plain.href, plain.body, size) : null
+    try {
+      // A refused size is asked again once, at the size that worked;
+      // a server that says it is asked too much (429) is left alone.
+      page = big
+        ? await ask(big).catch((e) => {
+            if (signal?.aborted || /^429 /.test(String(e?.message))) throw e
+            refusesBigPages.add(base)
+            return ask(withPageSize(plain.href, plain.body, limit) ?? plain)
+          })
+        : await ask(plain)
+    } catch (e) {
+      if (signal?.aborted) throw e
+      throw new StacPartialError({ shown: items.length, total: matched, error: e instanceof Error ? e.message : String(e) })
+    }
+    grew = add(page.features)
     pageDone()
+    next = nextOf(page)
   }
+  if (items.length > maxItems || (items.length === maxItems && next && grew)) opts.onCut?.({ shown: maxItems, total: matched })
   return items.slice(0, maxItems)
 }
 

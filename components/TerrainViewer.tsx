@@ -280,6 +280,8 @@ function watchForStalledTiles(map: maplibregl.Map) {
     if (!managers) return
     const stalled: string[] = []
     let fresh = false
+    // A source taken off the map ends its episode: back later (a hovered item's outline), it starts over.
+    for (const id of w.pendingSince.keys()) if (!(id in managers)) { w.pendingSince.delete(id); w.toasted.delete(id) }
     for (const [id, tm] of Object.entries(managers)) {
       let loaded = true
       try { loaded = tm.loaded() } catch { continue }

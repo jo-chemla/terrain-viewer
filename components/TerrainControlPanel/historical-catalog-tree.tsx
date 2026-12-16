@@ -34,6 +34,7 @@ import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { TIMELINE_CATALOGS, CATALOG_ROOTS, CATALOG_ROOT_ORDER, COVERAGE_ONLY_ENTRIES, OLD_MAP_DATED_COUNTERPART, ISO3_NAMES, MY_CATALOGS_ROOT, catalogStatusAtom, timelineCatalogsAtom, isStacCatalogId, stacCatalogDef, stacSpecOfId, type TimelineCatalog } from "@/lib/timeline-catalogs"
+import { stacCutText } from "@/lib/stac-crawl"
 import { coverageCountsAtom, coverageLoadingAtom, coverageOverlaysAtom, tickCoverageOverlaysAtom } from "@/lib/coverage-overlays"
 import { CatalogFilterControls } from "./catalog-filter-controls"
 import { coverageFoldsAtom, customTimelineCatalogsAtom } from "@/lib/settings-atoms"
@@ -154,7 +155,7 @@ export const HistoricalCatalogTree: React.FC<{
   className?: string
 }> = ({ selected, onChange, center, compact = false, roots = CATALOG_ROOT_ORDER, bare = false, filter, className }) => {
   const catalogStatus = useAtomValue(catalogStatusAtom)
-  const { loading, counts, errors, progress = {}, noImage = {} } = catalogStatus
+  const { loading, counts, errors, progress = {}, noImage = {}, cuts = {} } = catalogStatus
   // The footprint-only rows (Allmaps, Rumsey, QMS) load through the coverage layer.
   const coverageLoading = useAtomValue(coverageLoadingAtom)
   const coverageCounts = useAtomValue(coverageCountsAtom)
@@ -253,6 +254,11 @@ export const HistoricalCatalogTree: React.FC<{
             </span>
           : errors[c.id]
           ? <Tip content={errors[c.id]}><span className="text-[10px] text-destructive shrink-0">error</span></Tip>
+          : cuts[c.id]
+          // More in view than one view takes: how many are shown, of how many.
+          ? <Tip content={`${stacCutText(cuts[c.id])}.${noImage[c.id] ? " Their images are not published: hollow ticks and footprints, nothing to put on a view." : ""}`}>
+              <span className="text-[10px] text-foreground tabular-nums shrink-0">{cuts[c.id].shown.toLocaleString("en")}{cuts[c.id].total ? ` of ${cuts[c.id].total!.toLocaleString("en")}` : "+"}</span>
+            </Tip>
           : noImage[c.id]
           // Items whose image the catalog does not publish: hollow ticks and footprints.
           ? <Tip content={`${noImage[c.id] === counts[c.id] ? `This catalog lists ${counts[c.id]} acquisitions in view without publishing their images` : `${noImage[c.id]} of the ${counts[c.id]} items in view come without an image`}: hollow ticks and footprints, nothing to put on a view.`}>
