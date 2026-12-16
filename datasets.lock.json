@@ -2,6 +2,13 @@
   "release": "dataset-indexes",
   "files": [
     {
+      "name": "infomar-wrecks.pmtiles",
+      "dir": "public/bathymetry",
+      "size": 43359964,
+      "sha256": "f8f18152c78125f72804da07ea2cc8238a909c37810ce16d40bea5caff5e55d6",
+      "release": "infomar-wrecks"
+    },
+    {
       "name": "3dtiled.geojson",
       "dir": "public/coverage",
       "size": 3613779,
