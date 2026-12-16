@@ -640,19 +640,21 @@ async function planetTicks(bbox: Bbox, signal?: AbortSignal, onPartial?: Partial
   const cols = (await planetIndex).filter((c) => intersects(c.bbox, bbox))
   const cx = (bbox[0] + bbox[2]) / 2, cy = (bbox[1] + bbox[3]) / 2
   const ticks: CatalogTick[] = []
-  // One collection after the other (at most 8 item reads each): each tick
-  // goes to the timeline as its collection is read.
-  const shownCols = cols.slice(0, 30)
+  // One collection after the other, all of them (79 on 2026-12-16, of 93
+  // items at most): each tick goes to the timeline as its collection is read.
   let colsDone = 0
-  for (const c of shownCols) {
-    if (colsDone++ && !signal?.aborted) onPartial?.(ticks.slice(), { done: colsDone - 1, total: shownCols.length })
-    // The scene under the view centre, from at most 8 item reads.
+  for (const c of cols) {
+    if (signal?.aborted) break
+    if (colsDone++ && !signal?.aborted) onPartial?.(ticks.slice(), { done: colsDone - 1, total: cols.length })
+    // The scene under the view centre, read ten at a time until it is found;
+    // the first one when none holds the centre.
     let pick: { it: { bbox?: number[]; geometry?: unknown; assets?: Record<string, RawAsset>; properties?: Record<string, unknown>; id?: string; [k: string]: unknown }; href: string } | null = null
-    for (const href of c.items.slice(0, 8)) {
-      const it = await json(href, signal).catch(() => null)
-      if (!it) continue
-      if (!pick) pick = { it, href }
-      if (Array.isArray(it.bbox) && containsPt(it.bbox as Bbox, cx, cy)) { pick = { it, href }; break }
+    const holdsCentre = containsPt(c.bbox, cx, cy)
+    for (let at = 0; at < c.items.length && !signal?.aborted; at += 10) {
+      const read = (await Promise.all(c.items.slice(at, at + 10).map(async (href) => ({ href, it: await json(href, signal).catch(() => null) })))).filter((r) => r.it)
+      const under = read.find((r) => Array.isArray(r.it.bbox) && containsPt(r.it.bbox as Bbox, cx, cy))
+      pick = under ?? pick ?? read[0] ?? null
+      if (under || (pick && !holdsCentre)) break
     }
     if (!pick) continue
     const asset = cogAssetHref(pick.it.assets, ["ortho_visual", "visual", "analytic"])
