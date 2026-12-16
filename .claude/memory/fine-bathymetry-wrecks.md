@@ -51,7 +51,7 @@ Not tested: Sweden, Dataforsyningen (Denmark), USGS ScienceBase, CHERISH and Wes
 
 ## NOAA wrecks dropped
 
-Screened: all 6,222 AWOIS records and the charted wrecks with a grid of 2.6 m or finer under them, scored by script; only the best scores were looked at. A wreck missing here may still exist.
+Screening: 8168 AWOIS and charted wreck points lie on a grid of 2.6 m or finer. A script scored 5724 of them, every named one included, and only the best scores were looked at. The other 2444, all unnamed, were not scored (the run was stopped when the disk filled), apart from those on the lower Mississippi. A good hull may still be missing here.
 
 - In a gap or removed from the grid: USS Arizona, USS Utah (edge only), USS Oriskany, U-85, Lexington, Tecumseh.
 - Nothing at the published position: USS Curb, USS Algol, Mohawk, U-853, Mercedes I, USS Turner, G-2, City of Chester, Little Henry, Cynthia W.
