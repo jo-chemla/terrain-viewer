@@ -2,9 +2,7 @@
 // Captures the pictures of /docs/features/shipwrecks, one per card, from the
 // very link the card opens: the views live in shipwreck-views.mjs, which also
 // prints the cards (--links), so a picture and its link cannot drift apart.
-// 1600x800 JPEG (a 500x250 window at 3.2x: the camera stops at zoom 15 on the 10 m
-// grid, and a hull must fill enough of the frame), a real Chrome, a fresh browser per shot, as for the other
-// galleries. Read .claude/memory/screenshots-context.md before changing this.
+// 1280x800 JPEG (the card's 8:5), a real Chrome, a fresh browser per shot, as for the other galleries. Read .claude/memory/screenshots-context.md before changing this.
 //
 //   PW="$(pwd -W)/slides/node_modules/playwright-core" CHANNEL=chrome \
 //     node docs/scripts/capture-shipwreck-shots.mjs --base http://localhost:<app port>
@@ -14,16 +12,20 @@
 // The dev server is needed (window.__tv tells when the map is done); the
 // depths read back at the hull are printed for a check against the caption.
 
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createRequire } from "node:module"
-import { VIEWS, hrefOf } from "./shipwreck-views.mjs"
+import { VIEWS, fineView, hrefOf } from "./shipwreck-views.mjs"
+
+// Only the wrecks whose card shows a picture of ours: the INFOMAR ones show INFOMAR's.
+const fine = JSON.parse(readFileSync(new URL("./fine-wrecks.json", import.meta.url), "utf8")).filter((w) => w.tier === 1)
+const SHOTS = [...VIEWS.filter((v) => !v.ref), ...fine.map(fineView)]
 
 const args = process.argv.slice(2)
 const argOf = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d }
 if (args.includes("--links")) {
-  for (const v of VIEWS) console.log(`${v.slug}\t${hrefOf(v)}`)
+  for (const v of SHOTS) console.log(`${v.slug}\t${hrefOf(v)}`)
   process.exit(0)
 }
 
@@ -50,7 +52,7 @@ async function settle(page, timeoutMs = 150000) {
 }
 
 mkdirSync(OUT_DIR, { recursive: true })
-const todo = VIEWS.filter((v) => !ONLY.length || ONLY.includes(v.slug))
+const todo = SHOTS.filter((v) => !ONLY.length || ONLY.includes(v.slug))
 console.log(`${todo.length} shots -> ${OUT_DIR}\n  base ${BASE}`)
 let ok = 0
 // Written at the end: the dev server watches this folder, and a new file there
@@ -59,7 +61,7 @@ const shots = []
 for (const v of todo) {
   const browser = await chromium.launch(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {})
   try {
-    const page = await browser.newPage({ viewport: { width: 500, height: 250 }, deviceScaleFactor: 3.2 })
+    const page = await browser.newPage({ viewport: { width: 800, height: 500 }, deviceScaleFactor: 1.6 })
     const failed = []
     page.on("response", (r) => { if (r.url().includes("exportImage") && !r.ok()) failed.push(r.status()) })
     await page.addInitScript(() => {

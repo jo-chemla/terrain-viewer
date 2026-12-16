@@ -5,7 +5,9 @@ metadata:
   type: project
 ---
 
-Research of 2026-12-16. The list is `docs/scripts/fine-wrecks.json`: 42 wrecks, ranked, tier 1 = the 25 to show first, tier 2 = readable but broken, blocky or plain. Every one was rendered from the raw depths and looked at; `lat`/`lng` is the centre of the hull in the grid, not the published position (Wikipedia and AWOIS were up to 150 m or more off). Related: [[shipwrecks-page]], which records that the NOAA BAG service was left out of the library by the user's choice; adding it is a decision to confirm, not implied by this list.
+Research of 2026-12-16. The list is `docs/scripts/fine-wrecks.json`: 42 wrecks, ranked, tier 1 = the 25 to show first, tier 2 = readable but broken, blocky or plain. Every one was rendered from the raw depths and looked at; `lat`/`lng` is the centre of the hull in the grid, not the published position (Wikipedia and AWOIS were up to 150 m or more off). Related: [[shipwrecks-page]].
+
+**In the library since 2026-12-16**, at the user's request: `custom-us-noaa-bag-bathy` and `custom-nl-rws-bathy1`. Both ask the server for bilinear resampling (nearest neighbour drew stair-steps past the grid's own cell size). Rijkswaterstaat stops at z16: at z17 and z18 its bilinear answer loses the first rows of the box, which drew a seam between tiles. Its survey edges also showed a bug in `lib/float32dem-protocol.ts`: when a server's box drifts, the re-grid blended a hole's 0 with its neighbours, and -0.14 m at alpha 254 read back as +255.86 m; holes now go back to the plain fill after the re-grid.
 
 `measuredLengthM` comes from a detection script (part of the hull for broken wrecks); `recordedLengthM` is from the source. `cause: null` means no source was found. Rank 2, two whole cargo ships on their sides in the Mississippi, is the sharpest picture and is unidentified: never give it a name.
 

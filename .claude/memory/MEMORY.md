@@ -98,7 +98,7 @@
 - [Amazon geoglyphs page](amazon-geoglyphs-page.md) — 21 published geoglyphs as hillshade/imagery split links; coordinate sources; no open DEM shows the ditches; GEM-15 caps zoom at 15
 - [Kaggle OpenAI to Z top 5](kaggle-otz-top5.md) — the five winning Amazon writeups (June 2025): data, method, code and licence, what to reuse; shortlist: Amazon known-earthworks overlay, Sustainable Landscapes lidar, Chactun as a detector test set
 - [Large figure geoglyphs page](large-geoglyphs-page.md) — 20 figures (Nazca, hill figures, US effigy mounds, Marree Man): 3 show in terrain (US mounds in 3DEP 1 m), 17 imagery only; OSM via QLever for positions; googlesat over Nazca
-- [Shipwrecks page](shipwrecks-page.md) — 12 wrecks on INFOMAR 10 m and a NOAA BAG grid; which seabed sources stream depths; confirmed, known and proposed kept apart
+- [Shipwrecks page](shipwrecks-page.md) — 42 wrecks on fine grids, 12 from Pelagos, all 608 of INFOMAR on a second page; where cards, links and pictures come from
 - [Amazon lidar access](amazon-lidar-access.md) — Brazil lidar/DTMs are Earthdata-login only; Walker 2023 sites source and limits
 - [Idea: 360 imagery overlay](idea-360-imagery-overlay.md) — Mapillary, Panoramax, later Street View as an overlay; not scheduled
 - [Zoom limits and exclusive click tools](map-zoom-and-click-tools.md) — maxZoom = 1 + max(terrain, drawn basemap) over views, overlays never; click tools exclusive via useTerraDraw arbiter and Terra Draw static mode
@@ -112,5 +112,5 @@
 - [Allmaps patch watch](allmaps-patch-watch.md) — drop the padded-camera pnpm patch on the first @allmaps/maplibre release with PR 914
 - [Attribution page](attribution-page.md) — credits live in the source records, the docs table is generated (`pnpm run attribution`), test and exception list, export credit gaps
 - [Terrain on a removed source](maplibre-terrain-orphan-source.md) — remounting terrainSource leaves the terrain on the old source (missed clicks, wrong maxzoom), rebind with setTerrain; never setSourceTileLodParams on the DEM source
-- [Sprint handoff 2026-12-16](handoff-2026-12-16.md) — round 8 asks with causes traced, major to-dos, upstream, standing rules: start here
+- [Sprint handoff 2026-12-16](handoff-2026-12-16.md) — round 8 shipped, what is left of it, major to-dos, upstream, standing rules: start here
 - [Shipwrecks at 0.25-2 m](fine-bathymetry-wrecks.md) — 42 hulls seen in open raw-depth streams (NOAA BAG, Rijkswaterstaat), both services' facts, everything dropped

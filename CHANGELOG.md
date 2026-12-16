@@ -1,3 +1,32 @@
+# Changelog — Shipwrecks at 50 cm, Every Item on the Timeline
+
+<!-- released: 2026-12-16T12:06 -->
+
+#### TL;DR
+
+- **[Shipwrecks at 25 cm to 2 m](/docs/features/shipwrecks/)**: 42 wrecks where decks and masts show, on NOAA's and Rijkswaterstaat's survey bathymetry, both new in the Library.
+- **[All 608 INFOMAR shipwrecks](/docs/features/infomar-shipwrecks/)**: Ireland's own sonar pictures, 3D models and records, grouped by Pelagos batch.
+- **[Every STAC item on the timeline](/docs/features/historical-sources/)**: no more silent cut at 200 or 600.
+- **[Pick the elevation range on the map](/docs/features/visualization-modes/)**: a pipette beside Min and Max.
+- **[Open in Mapillary and Panoramax](/docs/features/advanced/open-in/)**.
+- **[Credits inside your exports](/docs/features/export-and-share/)**: GeoTIFFs and videos carry their sources, licences and the link of the view.
+
+#### Details
+
+##### App
+
+- Very large views stop at 5,000 items from a STAC API and 10,000 from a static catalog, and the timeline says so. Planet's disaster catalog has no cap any more.
+- Timeline items without a published image are drawn dashed, as well as hollow.
+- A link can set the elevation range from the terrain it opens on (`hypsoRange=view`).
+- Links written in exported files no longer hold API keys.
+- Gaps in some raw elevation services no longer draw specks 256 m high along their edges.
+- Documentation links in the changelog window open the right page on phones.
+
+##### Docs
+
+- Shipwrecks: a section on possible errors in Pelagos, and links to each wreck's Pelagos record.
+- Attribution page: the Library's credits are split into terrain, imagery and vector sources.
+
 # Changelog — Elevation Profile on the Map, in the Theme's Colors
 
 <!-- released: 2026-12-16T11:00 -->

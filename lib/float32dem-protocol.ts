@@ -496,6 +496,15 @@ export async function fetchFloat32Raster(rawUrl: string, signal?: AbortSignal): 
     height = down.height
   }
 
+  // The two steps above blend across a hole's edge, so a hole cell can come out
+  // at, say, -0.14 m. Back to the plain fill: at alpha 254 the browser's
+  // premultiply turns the red byte 127 into 128, and -0.14 m into +255.86 m
+  // (Rijkswaterstaat's WCS, 2026-12-16). A fill of 0 survives it.
+  if (hole && nodata) {
+    const out = elevationData as Float32Array | Float64Array
+    for (let i = 0; i < out.length; i++) if (hole[i]) out[i] = nodata.fill
+  }
+
   return hole ? { data: elevationData, width, height, hole } : { data: elevationData, width, height }
 }
 

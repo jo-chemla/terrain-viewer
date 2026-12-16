@@ -7,7 +7,7 @@
 export const VIEWS = [
   { slug: "marmora", ref: 540, lat: 50.51213, lng: -8.8132, zoom: 15 },
   { slug: "canadian", ref: 122, lat: 51.58657, lng: -10.8056, zoom: 15 },
-  { slug: "uss-s-49", lat: 38.33155, lng: -76.48775, zoom: 17.6, source: "noaa-bag" },
+  { slug: "uss-s-49", lat: 38.33155, lng: -76.48775, zoom: 17.6, source: "custom-us-noaa-bag-bathy", pelagos: "AWOIS_2648" },
   { slug: "lusitania", ref: 155, lat: 51.41242, lng: -8.54783, zoom: 15 },
   { slug: "justicia", ref: 58, lat: 55.66305, lng: -7.72031, zoom: 15 },
   { slug: "audacious", ref: 111, lat: 55.47146, lng: -7.75209, zoom: 15 },
@@ -19,6 +19,11 @@ export const VIEWS = [
   { slug: "canova", ref: 377, lat: 51.7819, lng: -7.4062, zoom: 15 },
 ]
 
+// The wrecks on fine grids are in fine-wrecks.json (what was searched and
+// dropped: .claude/memory/fine-bathymetry-wrecks.md).
+const SERVICES = { "noaa-bag": "custom-us-noaa-bag-bathy", "rws-bodemhoogte": "custom-nl-rws-bathy1" }
+/** A fine-wrecks.json record as a view. */
+export const fineView = ({ slug, lat, lng, zoom, service }) => ({ slug, lat, lng, zoom, source: SERVICES[service] })
 
 /** The app's link to a wreck: hillshade under the color ramp, the range read
  *  from the terrain on arrival (hypsoRange=view).

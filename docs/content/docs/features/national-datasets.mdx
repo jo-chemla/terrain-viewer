@@ -106,6 +106,10 @@ Not every good source belongs to a country. These are worldwide, polar or sea-fl
 
 <OpenInApp href="/?appMode=terrain&terrainSourceA=custom-ie-infomar-bathy10&lat=53.2&lng=-9.25&zoom=11">INFOMAR's 10 m bathymetry of Galway Bay</OpenInApp>
 
+**Survey-grade bathymetry: NOAA (United States) and Rijkswaterstaat (Netherlands).** NOAA's Office of Coast Survey publishes its hydrographic surveys as depth grids (BAG files), and the National Centers for Environmental Information stream them as one Float32 ImageServer with the finest grid on top: 5,846 grids, 1,118 of them at 50 cm or finer, over the US coasts, the Great Lakes, the lower Mississippi, Puerto Rico, Guam and Samoa. Rijkswaterstaat streams the beds of the Dutch rivers, estuaries and coastal channels at 1 m (from zoom 13). Both are open to every site (CORS), in the public domain (CC0), and patchy: land and unsurveyed water read 0. Depths are relative to each survey's own datum for NOAA and to NAP for the Netherlands. Neither is for navigation. Both are fine enough to read a ship's deck: see the [Shipwrecks gallery](/features/shipwrecks).
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&lat=29.96785&lng=-90.28777&zoom=17.5&terrainSourceA=custom-us-noaa-bag-bathy&showHillshade=true&hillshadeMethod=combined&showColorRelief=true&colorReliefOpacity=0.6&colorRamp=viridis&colorRampTab=sdr&hypsoRange=view">Two ships in the bed of the Mississippi, at 50 cm</OpenInApp>
+
 Two things to know. **ArcticDEM and REMA are ellipsoidal**: the Polar Geospatial Center publishes heights above the WGS84 ellipsoid, so summits sit tens of metres off their map values and open sea reads +28 m off Greenland. And the two ML terrain models, GEDTM30 and ANADEM, are explained in the next section.
 
 ### Copernicus GLO-30, the supra-national fallback

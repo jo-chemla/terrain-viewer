@@ -1,12 +1,37 @@
 ---
 title: Shipwrecks
 icon: Ship
-description: "Twelve wrecks, most of them from the Pelagos project, on open bathymetry from INFOMAR and NOAA, in three groups: confirmed, already known, and proposed names that nobody has verified"
+description: "Wrecks on open depth grids: 42 at 25 cm to 2 m from NOAA and Rijkswaterstaat, then the Pelagos project's names on INFOMAR's bathymetry, as confirmed, already known and proposed"
 ---
 
-import { WreckCard, WreckCards } from '@/components/wrecks';
+import { FineWreckCards, FineWreckList, WreckCard, WreckCards } from '@/components/wrecks';
 
-A steel hull on a flat seabed is one of the few man-made things a national bathymetry grid can show. This page opens twelve of them. Nine come from [Pelagos](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/), a catalogue by Michael Sechrest that tries to put names on unnamed wrecks by comparing sonar measurements with wartime loss records. The other three (Lusitania, Justicia, Audacious) are famous wrecks that INFOMAR's inventory names, shown for comparison.
+A steel hull on a flat seabed is one of the few man-made things an open depth grid can show. This page has two parts:
+
+- **[The sharpest](#the-sharpest)**: wrecks on survey grids of 25 cm to 2 m, where decks, hatches and masts can be read.
+- **[Names from Pelagos](#names-from-pelagos)**: twelve wrecks, most of them from a project that tries to put names on unnamed wrecks, nearly all on Ireland's 10 m grid.
+
+All 608 wrecks surveyed by Ireland's INFOMAR, with its own sonar pictures, have [their own page](/features/infomar-shipwrecks).
+
+**Click a card to open the wreck in Terrain Viewer**: hillshade under a colour ramp whose range is read from the depths around the wreck, from the deepest (purple) to the shallowest (yellow). Zoom in and tilt to see it in 3D.
+
+## The sharpest
+
+These come from depth grids that the app streams directly: [NOAA's survey bathymetry](/features/national-datasets), and Rijkswaterstaat's for the two Dutch ones. Both are in the library, so you can look for more. Flat yellow patches are places the survey did not measure, which read 0 m.
+
+<FineWreckCards />
+
+**Seventeen more** are readable but broken up, blocky or plain:
+
+<FineWreckList />
+
+**How they were found:** we took the 8,168 charted wrecks that lie on a NOAA grid of 2.6 m or finer, scored 5,724 of them by script, every named one included, and looked at the best. The rest are unnamed, so other good hulls are probably still out there. Famous wrecks such as the USS Arizona, the Andrea Doria or U-166 are missing because the open grids have a gap or only coarse depths there. Positions are those of the hull in the grid, which can be 150 m from the published one.
+
+**Other countries:** we tried the open services of Canada, Norway, New Zealand, the United Kingdom, France, Belgium, Germany, Denmark, Finland and Australia. Their open depths are coarser than 2 m, do not cover a large wreck, or cannot be streamed. [Tell us](https://github.com/Iconem/terrain-viewer/issues) if you know of one.
+
+## Names from Pelagos
+
+Nine of these twelve wrecks come from [Pelagos](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/), a catalogue by Michael Sechrest that tries to put names on unnamed wrecks by comparing sonar measurements with wartime loss records. The other three (Lusitania, Justicia, Audacious) are famous wrecks that INFOMAR's inventory names, shown for comparison.
 
 **The three groups below do not carry the same weight:**
 
@@ -18,9 +43,9 @@ Pelagos lists 245 wrecks (as of 14 December 2026): 3 confirmed controls, 86 Tier
 
 <OpenInApp href="/?appMode=terrain&viewMode=2d&lat=51.41242&lng=-8.54783&zoom=15&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.75&colorRamp=viridis&colorRampTab=sdr&hypsoRange=view">Open the Lusitania on INFOMAR's 10 m bathymetry</OpenInApp>
 
-**Click a card to open the wreck in Terrain Viewer**: hillshade under a colour ramp whose range is read from the depths around the wreck, from the seabed (purple) to its top (yellow). The sonar pictures on the Irish cards are INFOMAR's own, made from the survey of each wreck: they are sharper than the 10 m grid the app streams. [INFOMAR shipwrecks](/features/infomar-shipwrecks) shows all 608 of them. Depths and lengths are rounded, and "registered" is the ship's length on paper.
+The sonar pictures on the Irish cards are INFOMAR's own, made from the survey of each wreck: they are sharper than the 10 m grid the app streams. Depths and lengths are rounded, and "registered" is the ship's length on paper.
 
-## Confirmed
+### Confirmed
 
 <WreckCards>
 
@@ -37,12 +62,12 @@ Pelagos has a third control, **SS Vedamore** (INFOMAR wreck 551). It is left out
 
 **SS Hartdale** (ADMIRALTY wreck 5086) is a Tier 1 proposal in Pelagos, but [Bangor University had already identified it](https://www.bangor.ac.uk/cse/news/the-discovery-of-ss-hartdale). No open depth grid covers it, so there is no picture.
 
-## Already known
+### Already known
 
 <WreckCards>
 
 <WreckCard slug="uss-s-49" tag="Already known" title="USS S-49" place="Patuxent River, Maryland · 38.3316, -76.4878 · NOAA AWOIS record 2648">
-US Navy submarine, lost on 16 December 1942 during Navy tests, not in combat. Pelagos’s method found this name by itself, and the project sets the wreck aside as already identified. Riverbed at about 41 m. The hull reads about 71 m long in NOAA’s grid, against 73 m (240 ft) built. The only wreck here in fine detail: the survey is gridded at 50 cm. The faceted patch on the left is in NOAA’s own grid. [Independent: Wikipedia](https://en.wikipedia.org/wiki/USS_S-49).
+US Navy submarine, lost on 16 December 1942 during Navy tests, not in combat. Pelagos’s method found this name by itself, and the project sets the wreck aside as already identified. Riverbed at about 41 m. The hull reads about 71 m long in NOAA’s grid, against 73 m (240 ft) built. The faceted patch on the left is in NOAA’s own grid. [Independent: Wikipedia](https://en.wikipedia.org/wiki/USS_S-49).
 </WreckCard>
 <WreckCard slug="lusitania" tag="Already known" title="RMS Lusitania" place="Off the Old Head of Kinsale · 51.4124, -8.5478 · INFOMAR wreck 155">
 Ocean liner, torpedoed by U-20 on 7 May 1915. Seabed at about 87 m. Hull 241 m long in the inventory; the Marine Institute gives the ship as 240 m, lying on its starboard side and standing over 14 m above the seabed. [Independent: Marine Institute](https://marine.ie/site-area/news-events/news/new-sonar-imagery-wreck-rms-lusitania). Not in the Pelagos catalogue.
@@ -59,7 +84,7 @@ Cargo ship, torpedoed by U-28 on 14 September 1939. Seabed at about 83 m. Hull 1
 
 </WreckCards>
 
-## Proposed, not verified
+### Proposed, not verified
 
 <WreckCards>
 
@@ -83,7 +108,7 @@ Cargo liner, sunk by U-105 on 24 December 1917. Seabed at about 74 m. Wreck 128 
 
 **What these pictures prove:** that a wreck of about that size lies there, and nothing about its name. Many ships of similar length were lost in the same waters within a few years. A name needs a dive, a bell, a builder's plate or a detailed survey.
 
-## Possible errors in Pelagos
+### Possible errors in Pelagos
 
 Pelagos says itself that its names are proposals. These are the things to check before repeating one, from comparing its list of 245 wrecks (read on 16 December 2026) with INFOMAR's inventory and the sources on this page.
 
@@ -99,19 +124,19 @@ Found another one, or a source that settles a name? [Tell us](https://github.com
 
 ## Which bathymetry
 
-Pelagos draws on three inventories. Only two come with depth data the app can read, and the views use the finest open grid found for each wreck.
+Pelagos draws on three inventories. Only two come with depth data the app can read, and the twelve views above use the finest open grid found for each wreck.
 
 | Inventory | Depth data | On this page |
 |---|---|---|
 | INFOMAR (Geological Survey Ireland and Marine Institute) | 10 m inshore grid, streamed, already in [the library](/features/national-datasets). Finer grids exist as downloads only | Eleven wrecks. At 10 m a 120 m hull is about 12 cells long: its outline and height show, its structure does not |
-| NOAA Office of Coast Survey | Survey grids (BAG) streamed by NOAA's National Centers for Environmental Information, down to 50 cm | USS S-49. The other NOAA wrecks we checked (USS S-37, USS PC-815 and Bosiljka) have no survey in that service, and NOAA's BlueTopo shows no hull at 4 to 8 m |
+| NOAA Office of Coast Survey | Survey grids (BAG) streamed by NOAA's National Centers for Environmental Information, down to 25 cm, now in the library too | USS S-49. The other NOAA wrecks we checked (USS S-37, USS PC-815 and Bosiljka) have no survey in that service, and NOAA's BlueTopo shows no hull at 4 to 8 m |
 | ADMIRALTY (UK Hydrographic Office) | No open stream of depths found: the Seabed Mapping Service offers a 100 m picture mosaic, and downloads behind its portal | Only the two ADMIRALTY wrecks that fall inside INFOMAR's grid. The others are not shown, because a blurred view would not be evidence |
 
-The NOAA grid is not in the library: the S-49 link carries the service's address. Depths are relative to Lowest Astronomical Tide for INFOMAR and Mean Lower Low Water for NOAA. The depths in Pelagos come from the inventories and can be several metres less than the seabed here, as some give the shallowest point of the wreck.
+Depths are relative to Lowest Astronomical Tide for INFOMAR, to NAP for Rijkswaterstaat, and for NOAA to each survey's own low water: Mean Lower Low Water on most coasts, Low Water Datum on the Great Lakes, and the Low Water Reference Plane on the Mississippi. The depths in Pelagos come from the inventories and can be several metres less than the seabed here, as some give the shallowest point of the wreck.
 
 ## A note on respect and the law
 
-Many of these ships went down with people aboard, and their wrecks are graves. Every position here was already public in the inventories or in Pelagos; this page adds none. Look, and leave them alone: Irish law [protects historic wrecks automatically](https://www.archaeology.ie/underwater-archaeology/legislation/), and diving on or disturbing one can need a licence. Ask the National Monuments Service first.
+Many of these ships went down with people aboard, and their wrecks are graves. The wrecks here were already public in the inventories, on charts or in Pelagos; this page adds none. Look, and leave them alone: Irish law [protects historic wrecks automatically](https://www.archaeology.ie/underwater-archaeology/legislation/), and diving on or disturbing one can need a licence. Ask the National Monuments Service first.
 
 **Not for navigation.** These grids are not charts.
 
@@ -119,7 +144,8 @@ Many of these ships went down with people aboard, and their wrecks are graves. E
 
 - **[Pelagos](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/)** ([code and data](https://github.com/mjsechrest2/pelagos-shipwreck-forensics)), by Michael Sechrest: the catalogue, tiers, percentages and proposed names. It states no licence, so nothing is copied from it but the facts cited on each card.
 - **INFOMAR** [bathymetry](https://www.infomar.ie/data) and [shipwreck inventory](https://gsi.geodata.gov.ie/server/rest/services/Marine/IE_GSI_MI_Shipwrecks_IE_Waters_WGS84_LAT/FeatureServer). Contains Irish Public Sector Data (Geological Survey Ireland & Marine Institute, INFOMAR) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence. The sonar pictures come from the inventory, made smaller.
-- **NOAA** Office of Coast Survey, survey H13519, through the [BAG bathymetry service](https://gis.ngdc.noaa.gov/arcgis/rest/services/bag_bathymetry/ImageServer) of the National Centers for Environmental Information.
+- **NOAA** National Ocean Service, Office of Coast Survey, [NOS Hydrographic Surveys Collection](https://doi.org/10.25921/qh2z-7261), through the [BAG bathymetry service](https://gis.ngdc.noaa.gov/arcgis/rest/services/bag_bathymetry/ImageServer) of the National Centers for Environmental Information. Coast Survey [dedicates its data to the public domain (CC0)](https://nauticalcharts.noaa.gov/data/data-licensing.html). Wreck records: NOAA's AWOIS.
+- **Rijkswaterstaat**, [Bodemhoogte 1 m, February 2026](https://data.overheid.nl/dataset/76878-bathymetrie-nederland---binnenwateren-1-mtr--nederland---februari-2026) (CC0).
 - The independent sources are linked on each card.
 
 ## See also
