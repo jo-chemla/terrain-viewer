@@ -44,3 +44,7 @@ INFOMAR's pictures are gridded for the picture itself: file names say 25 cm to 5
 CC BY 4.0 allows it, with the credit. 600 m square around each wreck, Web Mercator float COG, deflate: 217 kB at 2 m (Lusitania), 32 kB at 5 m (540), so about 41 MB for the 491. Making them means inflating 153 TIFFs, 11 GB of downloads, one at a time (most inflate to under 2.5 GB on disk, the two largest to 10 GB), plus the XYZ zips for 19. Justicia at 2 m from raw pings: 108 kB, but 420 MB of pings for one wreck.
 
 A GitHub release sends no CORS header, so the app cannot read a COG there directly. Use the path the VRT indexes take: `dataset-indexes` release, `datasets.lock.json`, pulled into `public/` at build and served by the site.
+
+The comparison pictures and three sample COGs are on the user's PC in
+`C:/Users/jonathan/t3-worktree-leftovers-20261216/infomar-fine`. Hosting cut-outs (41 MB for 491 wrecks, 11 GB of
+downloads) was proposed to the user on 2026-12-16: wait for their yes.

@@ -16,6 +16,8 @@ type: project
 6. COGs in any projection, then polar and Moon terrain.
 7. Local COGs that survive a reload in every browser.
 
+Proposed, waiting for a yes: our own 2 to 5 m cut-outs around 491 INFOMAR wrecks, [[infomar-fine-grids]].
+
 Dropped the same day: the Terra Draw "faster bulk add" request upstream.
 Watched: mln-rs (night sky, 3D landmarks, true-width streets), plus the Watch table of `docs/dev/upstream-requests.mdx`.
 
