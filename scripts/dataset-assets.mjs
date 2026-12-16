@@ -27,6 +27,11 @@
 // those files on the release without a commit, so a build takes whatever is
 // there, and a local copy is left alone unless `pull --refresh` is asked.
 //
+// DATASETS_SKIP (comma-separated folders, "public/bathymetry") leaves those
+// folders out of a pull: the desktop workflow sets it for the files its bundles
+// do not carry (desktop/gen-config.mjs, WEB_ONLY), so it neither downloads them
+// nor fails when the release is ahead of the lock.
+//
 // A file changed locally and not pushed is never overwritten by a pull: the
 // script remembers the hash it last wrote (.cache/dataset-assets.json) and
 // only replaces a file that still has it. After regenerating a footprint or
@@ -48,6 +53,7 @@ const REPO = "Iconem/terrain-viewer"
 const mode = process.argv[2] ?? "pull"
 const strict = process.argv.includes("--strict")
 const refresh = process.argv.includes("--refresh")
+const skipped = (process.env.DATASETS_SKIP ?? "").split(",").map((d) => d.trim().replace(/\/+$/, "")).filter(Boolean)
 const argOf = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined }
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex")
 const readJson = async (p, d) => (existsSync(p) ? JSON.parse(await readFile(p, "utf8")) : d)
@@ -58,8 +64,9 @@ async function pull() {
   const lock = await readJson(LOCK, null)
   if (!lock) { console.log("datasets: no datasets.lock.json, nothing to pull"); return }
   const seen = await readJson(SEEN, {})
-  let fetched = 0, kept = 0, failed = 0
+  let fetched = 0, kept = 0, failed = 0, left = 0
   for (const f of lock.files) {
+    if (skipped.includes(f.dir)) { left++; continue }
     const path = join(ROOT, f.dir, f.name), key = `${f.dir}/${f.name}`
     const local = await fileSha(path)
     if (local === f.sha256) { seen[key] = local; continue }
@@ -85,7 +92,7 @@ async function pull() {
   }
   await mkdir(dirname(SEEN), { recursive: true })
   await writeFile(SEEN, JSON.stringify(seen, null, 2) + "\n")
-  console.log(`datasets: ${lock.files.length} files in the lock, ${fetched} fetched${kept ? `, ${kept} local changes kept` : ""}${failed ? `, ${failed} FAILED` : ""}`)
+  console.log(`datasets: ${lock.files.length} files in the lock, ${fetched} fetched${left ? `, ${left} left out (DATASETS_SKIP)` : ""}${kept ? `, ${kept} local changes kept` : ""}${failed ? `, ${failed} FAILED` : ""}`)
   if (failed && strict) throw new Error(`${failed} dataset file(s) missing`)
 }
 

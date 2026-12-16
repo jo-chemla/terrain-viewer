@@ -41,7 +41,13 @@ const docsBundled = docsArg === "bundled" || (docsArg === "auto" && docsExported
 // thumbnails (docs/screenshots/thumbs, under a megabyte): the picker is
 // part of the app. Its full-size pictures and the changelog's figures
 // load from the website instead (lib/online-asset-fallback.ts).
-const kept = files.filter((f) => docsBundled || !f.startsWith("docs/") || f.startsWith("docs/screenshots/thumbs/"))
+// Files the app only reads from the website, by absolute address, in the
+// bundles too: INFOMAR's survey grids (lib/custom-sources.json points at
+// https://terrain-viewer.iconem.com/bathymetry/infomar-wrecks.pmtiles; 43 MB
+// on 2026-12-16 and growing). desktop.yml does not even download them
+// (DATASETS_SKIP); a local dist/ may hold them.
+const WEB_ONLY = ["bathymetry/"]
+const kept = files.filter((f) => !WEB_ONLY.some((d) => f.startsWith(d))).filter((f) => docsBundled || !f.startsWith("docs/") || f.startsWith("docs/screenshots/thumbs/"))
 // The app version is the build day as YYYY.M.D (a valid three-part version
 // for the installers; the updater compares bundle hashes, not versions), so
 // the installed app reports the same day the About section shows.
