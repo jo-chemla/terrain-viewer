@@ -50,3 +50,5 @@ INFOMAR's pictures are gridded for the picture itself: file names say 25 cm to 5
 - Not done: the 19 XYZ-only wrecks, Justicia from raw pings (108 kB, but 420 MB of pings for one wreck).
 
 The comparison pictures and three sample COGs are on the user's PC in `C:/Users/jonathan/t3-worktree-leftovers-20261216/infomar-fine`.
+
+**2026-12-16, all wrecks:** the `all` run gave 452 of 468 cut-outs (65 min, 163 MB, z13 alone 42 MB, so z13 is stored to 1/16 m since). `hull()` in the build script finds each hull (322 of 452): the cards open on its centre, zoomed so the hull is about 400 px. Rebuild only: run the workflow with `wrecks=` empty.

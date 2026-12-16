@@ -1,3 +1,22 @@
+# Changelog — 452 Shipwrecks on Their Finest Depths
+
+<!-- released: 2026-12-16T20:29 -->
+
+#### TL;DR
+
+- **[452 INFOMAR wrecks on 2 to 8 m grids](/docs/features/infomar-shipwrecks/#finer-depths)**: each card opens centered on the hull, the 10 m grid on one side of the divider and the survey's own on the other.
+- **Editable search from a link**: the place a link names is now text in the search box, to edit or to look up with Enter.
+
+#### Details
+
+##### App
+
+- A notice says when an elevation server is down, instead of a blank map.
+
+##### Docs
+
+- The Applegate gallery shows the whole sheets. Landmarks and Roofs opens on a live map.
+
 # Changelog — INFOMAR Survey Grids Around the Wrecks, Sharper Tiles with a Narrow Lens
 
 <!-- released: 2026-12-16T16:25 -->

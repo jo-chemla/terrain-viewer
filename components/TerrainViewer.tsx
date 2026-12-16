@@ -5042,8 +5042,8 @@ export function TerrainViewer() {
               {!activeProjectConfig?.hideMapControls?.includes("geocoder") && (
                 <GeocoderControl
                   position="top-left"
-                  placeholder={state.place || "Search and press Enter"}
-                  startExpanded={Boolean(state.place)}
+                  placeholder="Search and press Enter"
+                  initialText={state.place}
                   onSearch={setSearchedPlace}
                   // A small dot instead of maplibre-gl-geocoder's default big pin,
                   // matching the Elevation Picker's point markers for visual consistency.

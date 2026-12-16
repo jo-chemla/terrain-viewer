@@ -42,7 +42,7 @@ That switch is worth understanding: viz modes are computed per pixel in the brow
 
 Two independent switches over what survives a reload:
 
-- **Local COG files** — remember local files between sessions. The file handle is kept, not the file, so the browser may still ask permission again.
+- **Local COG files** — remember local files between sessions, on by default. The file itself is copied into the browser's private storage.
 - **Vector layers (TerraDraw)** — remember drawn and imported layers between sessions. See [Tools](/features/tools).
 
 Both default to on. Turn them off on a shared machine, or when a big local file is making startup slow.

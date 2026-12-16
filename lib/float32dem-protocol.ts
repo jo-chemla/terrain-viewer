@@ -1,4 +1,5 @@
 import { fromArrayBuffer, type GeoTIFFImage } from "geotiff"
+import { noteHostResult } from "./host-health"
 import { NODATA_FILL_PARAM, NODATA_FLOOR_PARAM, resolveNodata, isSentinel } from "./nodata"
 import { toTileImage, type TileImage } from "./tile-image"
 import { pixelView, writeTerrariumPx } from "./elevation-encoding"
@@ -359,6 +360,7 @@ async function fetchGetMapWithRetry(url: string, signal?: AbortSignal): Promise<
       if (response.status === 429 || response.status >= 500) throw new Error(`GetMap answered ${response.status}`)
       const body = await response.arrayBuffer()
       noteHostProtocol(host, url)
+      noteHostResult(host, true)
       return body
     } catch (e) {
       if (signal?.aborted) throw e
@@ -370,6 +372,7 @@ async function fetchGetMapWithRetry(url: string, signal?: AbortSignal): Promise<
     }
     await new Promise((r) => setTimeout(r, 500 * (attempt + 1)))
   }
+  noteHostResult(host, false)
   throw lastError instanceof Error ? lastError : new Error("GetMap failed")
 }
 

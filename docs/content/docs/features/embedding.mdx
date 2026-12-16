@@ -46,7 +46,7 @@ Any view's terrain or basemap can be given as a URL instead of an id. The URL be
 
 `hypsoRange=view` sets Elevation Color's min and max once, on arrival, from the terrain the link opens on: useful when you do not know the elevations there. It is set from the first tiles in, refined as the others arrive, and then leaves the address, which carries the range itself.
 
-`place=Serpent+Mound` writes a name in the search box, like a title over the map. It searches nothing. Your own search writes it too: what you type, then the name of the result you pick, so a link you share says where it is. The links of the [shipwreck](/features/shipwrecks), [geoglyph](/features/large-geoglyphs), [crater](/features/craters) and [river](/features/rems-after-dan-coe) galleries use it.
+`place=Serpent+Mound` writes a name in the search box, like a title over the map. It searches nothing by itself: edit the text, or press Enter to look for it. Your own search writes it too: what you type, then the name of the result you pick, so a link you share says where it is. The links of the [shipwreck](/features/shipwrecks), [geoglyph](/features/large-geoglyphs), [crater](/features/craters) and [river](/features/rems-after-dan-coe) galleries use it.
 
 A link without `lat`/`lng` is framed on view A's COG (its bounds are read from the file). The server hosting the data must allow cross-origin requests, and range requests for COGs. URLs inside the query string must be percent-encoded.
 

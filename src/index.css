@@ -450,12 +450,6 @@
   text-overflow: ellipsis;
 }
 
-/* A link that names its place (?place=): its name reads as a title. */
-.maplibregl-ctrl-geocoder.geocoder-titled .maplibregl-ctrl-geocoder--input::placeholder {
-  color: var(--foreground);
-  opacity: 1;
-}
-
 /* Search/clear glyphs: the vendor's own bold filled path (baked into the
    svg's innerHTML, see maplibre-gl-geocoder's createIcon()) doesn't match
    the thin currentColor-stroke lucide icons used everywhere else in the app

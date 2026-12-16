@@ -27,6 +27,8 @@ function Card({ w }: { w: InfomarWreck }) {
   const title = w.name ?? (p ? `${p.name.replace(/ \((Control|ROV)\)$/, '')}?` : `Wreck ${w.ref}`);
   const place = `${title}${w.name || p ? '' : ', INFOMAR'}`;
   const app = w.grid ? wreckHref({ lat: w.lat, lng: w.lng, zoom: 15, place }) : undefined;
+  const fine = fineLink(w, place);
+  const main = fine?.href ?? app;
   const picture = w.thumb
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={`/docs/screenshots/shipwrecks/infomar/${w.ref}.webp`} alt={`${title}: INFOMAR's sonar picture, wreck ${w.ref}`} loading="lazy" className="aspect-[4/3] w-full object-contain" />
@@ -34,7 +36,7 @@ function Card({ w }: { w: InfomarWreck }) {
   const facts = [w.type, w.length ? `${Math.round(w.length)} m long` : null, w.depth ? `${w.depth} m deep` : null, w.lost ? `lost ${w.lost}` : null].filter(Boolean).join(' · ');
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-      {app ? <a href={app} target="_blank" rel="noopener nofollow" title={`Open ${title} in Terrain Viewer`} className="bg-black">{picture}</a> : <div className="bg-black">{picture}</div>}
+      {main ? <a href={main} target="_blank" rel="noopener nofollow" title={`Open ${title} in Terrain Viewer`} className="bg-black">{picture}</a> : <div className="bg-black">{picture}</div>}
       <div className="flex flex-1 flex-col gap-1 p-3 text-sm">
         <div className="break-words font-semibold">{title}</div>
         <div className="text-xs text-fd-muted-foreground">GSI {w.ref}{facts ? ` · ${facts}` : ''}</div>
@@ -44,7 +46,7 @@ function Card({ w }: { w: InfomarWreck }) {
           </div>
         ) : null}
         {w.grid ? null : <div className="text-xs text-fd-muted-foreground">Outside the streamed depth grids</div>}
-        <WreckLinks app={app} fine={fineLink(w, place)} pelagos={p ? pelagosRecord(p.id) : undefined} infomar={infomarRecord(w.ref)} model={w.model} pdf={w.pdf} image={w.image} />
+        <WreckLinks app={app} fine={fine} pelagos={p ? pelagosRecord(p.id) : undefined} infomar={infomarRecord(w.ref)} model={w.model} pdf={w.pdf} image={w.image} />
       </div>
     </div>
   );

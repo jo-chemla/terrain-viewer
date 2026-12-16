@@ -44,10 +44,16 @@ export function wreckHref({ lat, lng, zoom, source, place }) {
  *  (build-infomar-cutouts.py); which wrecks it holds: src/generated/infomar-cutouts.json. */
 export const CUTOUTS = "custom-ie-infomar-wrecks"
 
-/** The same wreck twice under a slider, close up: the streamed 10 m grid on
- *  the left, the survey's own grid on the right, on one range of colors (read
- *  from the left view). */
-export const compareHref = ({ lat, lng, place }) =>
-  `${wreckHref({ lat, lng, zoom: 16, place })}&${new URLSearchParams({ splitStyle: "overlay", terrainSourceB: CUTOUTS })}`
+/** The zoom at which a hull is some 400 pixels long, so that both halves of a
+ *  split view show a good part of it. */
+const hullZoom = (lat, length) =>
+  Math.round(10 * Math.min(18, Math.max(16, Math.log2(78271.517 * Math.cos((lat * Math.PI) / 180) * 400 / length)))) / 10
+
+/** The same wreck twice under a slider, close up and the hull in the middle:
+ *  the streamed 10 m grid on the left, the survey's own grid on the right, on
+ *  one range of colors (read from the left view).
+ *  @param {{ lat: number, lng: number, place?: string, length?: number }} wreck */
+export const compareHref = ({ lat, lng, place, length }) =>
+  `${wreckHref({ lat, lng, zoom: hullZoom(lat, length || 100), place })}&${new URLSearchParams({ splitStyle: "overlay", terrainSourceB: CUTOUTS })}`
 
 export const hrefOf = wreckHref

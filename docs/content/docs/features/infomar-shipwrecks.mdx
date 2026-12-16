@@ -8,7 +8,7 @@ import { InfomarWreckGallery, PelagosElsewhereTable } from '@/components/wreck-g
 
 INFOMAR, the seabed survey of Geological Survey Ireland and the Marine Institute, lists 608 wrecks in and around Irish waters. This page shows them all: 572 have a sonar picture, 236 a 3D model and 37 a fact sheet. The inventory names 213 of them, among them the [Lusitania](?q=lusitania), the [Carpathia](?q=carpathia), which rescued the Titanic's survivors, and the [Empress of Britain](?q=empress).
 
-**Click a picture to open the wreck in Terrain Viewer**, with hillshade and a color range read from the depths around it. The app streams INFOMAR's 10 m grid, where a 120 m hull is 12 cells long. The pictures come from the wreck surveys themselves, which are far sharper, so expect less detail in the app than in the picture. Where a card has a second link, **Compare with the 2 m grid** (or 5 m), it opens the wreck on [the finer depths of its own survey](#finer-depths).
+**Click a picture to open the wreck in Terrain Viewer**, with hillshade and a color range read from the depths around it. INFOMAR streams a 10 m grid, where a 120 m hull is 12 cells long. The pictures come from the wreck surveys themselves, which are far sharper, so expect less detail in the app than in the picture. 452 wrecks open on [the finer depths of their own survey](#finer-depths) beside that grid: their link reads **Compare with the 2 m grid** (or 5 m). The others open on the 10 m grid alone.
 
 For a dozen wrecks with their story, and for wrecks on 50 cm grids, see [Shipwrecks](/features/shipwrecks).
 
@@ -26,9 +26,9 @@ Pelagos proposes names for 87 more ADMIRALTY wrecks, from the Channel to Malaysi
 
 ## Finer depths
 
-The 10 m grid is the finest INFOMAR streams. The surveys behind it are finer, mostly 2 or 5 m, and free to download under the same licence (CC BY 4.0), but as large zip files that a browser cannot open in place. So we cut a 600 m square around a wreck out of its survey and host the squares, starting with ten famous wrecks and those on a grid under 3 m: 116 wrecks so far.
+The 10 m grid is the finest INFOMAR streams. The surveys behind it are finer, mostly 2 or 5 m, and free to download under the same licence (CC BY 4.0), but as large zip files that a browser cannot open in place. So we cut a 600 m square around a wreck out of its survey and host the squares: 452 of the 608 wrecks.
 
-**Compare with the 2 m grid** on a card opens the wreck twice under a slider: the streamed 10 m grid on the left, the survey's own grid on the right, in the same colors over the same range. Drag the slider across the hull.
+A click on a card's picture, or on **Compare with the 2 m grid**, opens the wreck twice under a slider, centered on the hull: the streamed 10 m grid on the left, the survey's own grid on the right, in the same colors over the same range. Drag the slider across the hull.
 
 <OpenInApp href="/?appMode=terrain&viewMode=2d&lat=51.41242&lng=-8.54783&zoom=16&pitch=0&bearing=0&terrainSourceA=custom-ie-infomar-bathy10&showHillshade=true&hillshadeMethod=combined&hillshadeExag=1&showColorRelief=true&colorReliefOpacity=0.6&colorRamp=viridis&colorRampTab=sdr&hypsoRange=view&place=RMS+Lusitania&splitStyle=overlay&terrainSourceB=custom-ie-infomar-wrecks">The Lusitania at 10 m and at 2 m</OpenInApp>
 
@@ -48,7 +48,7 @@ The squares are one source in the Library, *INFOMAR survey grids 2-5m around shi
 
 Of the other 117 wrecks, 101 have the ship's raw sonar recordings in [NOAA's archive](https://www.ncei.noaa.gov/maps/bathymetry/), which take sonar software to turn into a grid, and 16 have neither.
 
-The counts come from the outline of each survey, not from its pixels: a wreck near the edge of a survey can fall in a gap. We check the pixels before hosting a square, so a wreck without the second link is either in such a gap or not done yet. The full files are on [INFOMAR's download page](https://www.infomar.ie/maps/Data-Access-and-Download).
+The counts come from the outline of each survey, not from its pixels: a wreck near the edge of a survey can fall in a gap. We check the pixels before hosting a square, and 16 of the wrecks with a grid fell in such a gap. The full files are on [INFOMAR's download page](https://www.infomar.ie/maps/Data-Access-and-Download).
 
 ## Credits
 

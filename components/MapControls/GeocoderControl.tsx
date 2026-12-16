@@ -14,9 +14,10 @@ import MaplibreGeocoder, {
 } from '@maplibre/maplibre-gl-geocoder';
 
 type GeocoderControlProps = Omit<MaplibreGeocoderOptions, 'maplibregl' | 'marker'> & {
-  /** Open expanded rather than as the bare search icon: a link that names its
-   *  place (?place=) shows the name as the placeholder straight away. */
-  startExpanded?: boolean;
+  /** The box's text when it opens: the place a link names (?place=). The box
+   *  is then open rather than the bare search icon, and its text can be
+   *  edited, or searched as it is with Enter. Read once. */
+  initialText?: string;
   /** The search as typed ("" once emptied), then the name of the result picked. */
   onSearch?: (text: string) => void;
   marker?: boolean | Omit<MarkerProps, 'longitude' | 'latitude'>;
@@ -35,6 +36,8 @@ type GeocoderControlProps = Omit<MaplibreGeocoderOptions, 'maplibregl' | 'marker
 interface GeocoderSuggestion { place_name?: string; text?: string }
 interface GeocoderInternals {
   _inputEl?: HTMLInputElement;
+  _clearEl?: HTMLElement;
+  _geocode(text: string): Promise<unknown>;
   _onChange(): void;
   _typeahead?: {
     data?: GeocoderSuggestion[];
@@ -255,7 +258,7 @@ export default function GeocoderControl({
   onResults = () => { },
   onResult = () => { },
   onError = () => { },
-  startExpanded = false,
+  initialText = "",
   onSearch,
   ...props
 }: GeocoderControlProps) {
@@ -306,6 +309,7 @@ export default function GeocoderControl({
       // uses for a clicked suggestion: set _typeahead.selected then invoke
       // _onChange(), which runs the full flyTo + "result" event flow.
       let selectFirstOnResults = false;
+      let untouched = Boolean(initialText);
       const selectFirst = () => {
         const g = ctrl as unknown as GeocoderInternals;
         const typeahead = g._typeahead;
@@ -343,7 +347,11 @@ export default function GeocoderControl({
         if (typeof active === "number" && active > 0) return;
         // Suggestions already listed -> commit the top one now; otherwise the
         // user out-typed the debounced search -> commit on the next results.
-        if (!selectFirst()) selectFirstOnResults = true;
+        if (!selectFirst()) {
+          selectFirstOnResults = true;
+          // The text a link came with was never searched.
+          if (untouched && g._inputEl?.value) { untouched = false; void g._geocode(g._inputEl.value); }
+        }
       }, true);
 
       ctrl.on("loading", onLoading);
@@ -437,9 +445,9 @@ export default function GeocoderControl({
       const setExpanded = (next: boolean) => {
         geocoderEl()?.classList.toggle("geocoder-collapsed", !next);
       };
-      // A search replaces the place the link named: no longer its title.
+      // A search replaces the place the link named.
       const searched = (text: string) => {
-        geocoderEl()?.classList.remove("geocoder-titled");
+        untouched = false;
         (ctrl as unknown as GeocoderInternals)._inputEl?.removeAttribute("title");
         onSearchRef.current?.(text.trim());
       };
@@ -483,11 +491,12 @@ export default function GeocoderControl({
           setExpanded(true);
           inputEl?.focus();
         });
-        setExpanded(startExpanded);
-        // The place a link names reads as a title: full ink, whole name on hover.
-        if (startExpanded && inputEl) {
-          container.classList.add("geocoder-titled");
-          inputEl.title = props.placeholder ?? "";
+        setExpanded(Boolean(initialText));
+        if (initialText && inputEl) {
+          inputEl.value = initialText;
+          inputEl.title = initialText; // the whole name on hover
+          const clearEl = (ctrl as unknown as GeocoderInternals)._clearEl;
+          if (clearEl) clearEl.style.display = "block";
         }
         setIcons({
           container,

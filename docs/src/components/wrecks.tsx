@@ -25,9 +25,10 @@ export function WreckCard({ slug, tag, title, place, children }: { slug: string;
   const wreck = (data.wrecks as InfomarWreck[]).find((w) => w.ref === view.ref);
   const href = hrefOf({ ...view, place: title });
   const pelagos = view.pelagos ?? wreck?.pelagos?.id;
+  const fineGrid = fineLink(wreck, title);
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">
-      <a href={href} target="_blank" rel="noopener nofollow" title={`Open ${title} in Terrain Viewer`} className="bg-black">
+      <a href={fineGrid?.href ?? href} target="_blank" rel="noopener nofollow" title={`Open ${title} in Terrain Viewer`} className="bg-black">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={wreck ? `/docs/screenshots/shipwrecks/infomar/${wreck.ref}.webp` : `/docs/screenshots/shipwrecks/${slug}.jpg`}
@@ -41,7 +42,7 @@ export function WreckCard({ slug, tag, title, place, children }: { slug: string;
         <div className="text-xs text-fd-muted-foreground">{place}</div>
         <div className="text-fd-muted-foreground [&_a]:underline [&_p]:m-0">{children}</div>
         <WreckLinks
-          app={href} fine={fineLink(wreck, title)} pelagos={pelagos ? pelagosRecord(pelagos) : undefined}
+          app={href} fine={fineGrid} pelagos={pelagos ? pelagosRecord(pelagos) : undefined}
           infomar={wreck ? infomarRecord(wreck.ref) : undefined} model={wreck?.model} pdf={wreck?.pdf} image={wreck?.image}
         />
       </div>
