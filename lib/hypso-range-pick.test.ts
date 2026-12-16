@@ -6,14 +6,14 @@ import { demTilesElevationAt, type DemTile } from "./maplibre-internals"
 
 const range = { minElevation: 0, maxElevation: 100, hypsoSliderMinBound: -20, hypsoSliderMaxBound: 120 }
 
-test("a pick sets its bound and leaves the other", () => {
-  assert.deepEqual(pickHypsoBound(range, "min", 12.34), { ...range, minElevation: 12.3 })
-  assert.deepEqual(pickHypsoBound(range, "max", 80), { ...range, maxElevation: 80 })
+test("a pick sets its bound and that end of the slider, and leaves the other", () => {
+  assert.deepEqual(pickHypsoBound(range, "min", 12.34), { ...range, minElevation: 12.3, hypsoSliderMinBound: 12.3 })
+  assert.deepEqual(pickHypsoBound(range, "max", 80), { ...range, maxElevation: 80, hypsoSliderMaxBound: 80 })
 })
 
 test("a pick past the other bound moves the whole range, and the track grows", () => {
-  assert.deepEqual(pickHypsoBound(range, "min", 500), { ...range, minElevation: 500, maxElevation: 600, hypsoSliderMaxBound: 600 })
-  assert.deepEqual(pickHypsoBound(range, "max", -80.5), { ...range, minElevation: -180.5, maxElevation: -80.5, hypsoSliderMinBound: -181 })
+  assert.deepEqual(pickHypsoBound(range, "min", 500), { ...range, minElevation: 500, maxElevation: 600, hypsoSliderMinBound: 500, hypsoSliderMaxBound: 600 })
+  assert.deepEqual(pickHypsoBound(range, "max", -80.5), { ...range, minElevation: -180.5, maxElevation: -80.5, hypsoSliderMinBound: -181, hypsoSliderMaxBound: -80.5 })
 })
 
 test("symmetric: the magnitude, whatever the sign", () => {

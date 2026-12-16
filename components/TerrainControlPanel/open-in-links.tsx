@@ -10,6 +10,8 @@ import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -43,6 +45,8 @@ type OpenInDestination = {
    *  the delete icon in the dropdown row; the built-in destinations below
    *  aren't removable. */
   isCustom?: boolean
+  /** Its heading in the menu; a destination of your own has "Yours". */
+  group?: OpenInGroup
   /** Where the destination has data. Outside it the row is greyed out
    *  and, when it is the remembered choice, the main button shows
    *  `unavailableHint` as its tooltip and does
@@ -61,17 +65,29 @@ type OpenInDestination = {
 // blockers only reliably allow ONE window.open() per direct user gesture;
 // looping over several synchronously still got silently blocked for every
 // call after the first in practice.
+/** The menu's headings, in order. */
+type OpenInGroup = "historical" | "3d" | "street" | "other" | "yours"
+const OPEN_IN_GROUPS: { key: OpenInGroup; title: string }[] = [
+  { key: "historical", title: "Historical imagery" },
+  { key: "3d", title: "3D view" },
+  { key: "street", title: "Street level, 360°" },
+  { key: "other", title: "Other maps" },
+  { key: "yours", title: "Yours" },
+]
+
 export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   // Iconem River-REM (rem.prod.heritagewatch.ai) was the first entry until
   // 2026-12-04: the app computes REMs itself now (appMode=rem), so the link
   // out went the way of the older historical imagery viewers.
   {
     id: "iconem-search-eo",
+    group: "historical",
     label: "Iconem Search-EO",
     buildUrl: ({ lat, lng, zoom }) => `https://search-eo-imagery.iconem.com/#${Math.round(zoom)}/${lat}/${lng}`,
   },
   {
     id: "esri-wayback",
+    group: "historical",
     label: "ESRI Wayback Machine",
     // No `&active=<release>`: Wayback opens on its own latest release when
     // none is named, and resolving "the latest release HERE" cost a walk of
@@ -82,6 +98,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   },
   {
     id: "google-maps-3d",
+    group: "3d",
     label: "Google Maps 3D",
     // Same opaque-altitude style as Google Earth Web above, applied to Maps'
     // own `@lat,lng,{altitude}a,{fov}y,{tilt}t/data=!3m1!1e3` 3D-mode URL
@@ -96,6 +113,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   },
   {
     id: "google-earth-web",
+    group: "historical",
     label: "Google Earth Historical (web)",
     // The `data=` payload is opaque protobuf, reverse-engineered from a
     // real Google Earth Web session rather than derived — captured
@@ -108,6 +126,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   },
   {
     id: "google-earth-web-3d",
+    group: "3d",
     label: "Google Earth 3D (web)",
     // Same altitude formula as the Historical destination above; a
     // different (shorter) `data=` payload — the Historical-layer flag isn't
@@ -119,6 +138,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   },
   {
     id: "bing-maps-3d",
+    group: "3d",
     label: "Bing Maps 3D",
     // `style=3d` is Bing's photogrammetry view - the same mesh the Bing Maps 3D
     // coverage overlay maps. The camera carries over in full rather than
@@ -141,6 +161,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   },
   {
     id: "shademap",
+    group: "other",
     label: "ShadeMap (sun and shadows)",
     // shademap.app/@{lat},{lng},{zoom}z,{epoch ms}t,{bearing}b,{pitch}p,{mode}m
     // - read from its bundle's URL parser (main-*.js, Nov 2026): the path
@@ -157,6 +178,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   // (docs, Snow, Avalanche and Weather).
   {
     id: "zoom-earth",
+    group: "other",
     label: "Zoom Earth (live satellite)",
     // zoom.earth/maps/{layer}/#view={lat},{lon},{zoom}z - the hash its own
     // bundle writes (app-pilot.js, Dec 2026: "view="+lat+","+lon+","+zoom+"z").
@@ -179,6 +201,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   // footprints opens that service in Scene Viewer (lib/coverage-overlays.ts).
   {
     id: "openstreetmap",
+    group: "other",
     label: "OpenStreetMap",
     // openstreetmap.org/#map={zoom}/{lat}/{lon}. Its zoom counts 256 px
     // tiles, one more than maplibre's 512 px zoom for the same view, and is
@@ -188,6 +211,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   },
   {
     id: "heritage-map",
+    group: "other",
     label: "Heritage Map",
     // Iconem / HeritageWatch's Heritage map (Iconem/open-geodata-catalog,
     // tools/): OSM heritage, OSM damage and Wikidata heritage on one MapLibre
@@ -212,6 +236,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   },
   {
     id: "mapillary",
+    group: "street",
     label: "Mapillary (street level)",
     // mapillary.com/app/?lat=&lng=&z=: the address the web app writes itself.
     // Its zoom is MapLibre's own (512 px tiles).
@@ -220,6 +245,7 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   },
   {
     id: "panoramax",
+    group: "street",
     label: "Panoramax (street level)",
     // The meta-catalog's viewer, which searches every Panoramax instance (IGN,
     // OpenStreetMap France, ...) at once. map={z}/{lat}/{lng}, MapLibre's zoom.
@@ -228,12 +254,14 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   },
   {
     id: "bbbike-mapcompare",
+    group: "other",
     label: "BBBike MapCompare",
     buildUrl: ({ lat, lng, zoom }) =>
       `https://mc.bbbike.org/mc/?lon=${lng}&lat=${lat}&zoom=${Math.round(zoom)}&num=4&mt0=mapnik-german&mt1=cyclemap&mt2=bing-hybrid`,
   },
   {
     id: "lidarlens",
+    group: "other",
     label: "LiDAR Lens (Britain and Ireland)",
     // Tim Daw's LiDAR Lens (lidarlens.sarsen.org): open-government lidar DTMs
     // of England, Wales, Scotland and Ireland under a movable relief lens.
@@ -388,6 +416,7 @@ export const OpenInLinksButton: React.FC<{
       label: c.name,
       buildUrl: (ctx) => buildCustomUrl(c.template, ctx),
       isCustom: true,
+      group: "yours",
     })),
   ]
 
@@ -499,7 +528,10 @@ export const OpenInLinksButton: React.FC<{
         />
         <DropdownMenuContent align="end" className="w-72">
           <DropdownMenuRadioGroup value={selectedId} onValueChange={selectAndOpen}>
-            {allDestinations.map((dest) => (
+            {OPEN_IN_GROUPS.map((g) => ({ ...g, rows: allDestinations.filter((d) => (d.group ?? "other") === g.key) })).filter((g) => g.rows.length > 0).map((g) => (
+            <DropdownMenuGroup key={g.key}>
+            <DropdownMenuLabel className="text-[11px] font-semibold text-muted-foreground">{g.title}</DropdownMenuLabel>
+            {g.rows.map((dest) => (
               <DropdownMenuRadioItem
                 key={dest.id}
                 value={dest.id}
@@ -525,6 +557,8 @@ export const OpenInLinksButton: React.FC<{
                   </Tooltip>
                 )}
               </DropdownMenuRadioItem>
+            ))}
+            </DropdownMenuGroup>
             ))}
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />

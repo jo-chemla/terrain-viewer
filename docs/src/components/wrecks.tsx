@@ -23,7 +23,7 @@ export function WreckCard({ slug, tag, title, place, children }: { slug: string;
   const view = (VIEWS as View[]).find((v) => v.slug === slug);
   if (!view) throw new Error(`No view named ${slug} in docs/scripts/shipwreck-views.mjs`);
   const wreck = (data.wrecks as InfomarWreck[]).find((w) => w.ref === view.ref);
-  const href = hrefOf(view);
+  const href = hrefOf({ ...view, place: title });
   const pelagos = view.pelagos ?? wreck?.pelagos?.id;
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-card">

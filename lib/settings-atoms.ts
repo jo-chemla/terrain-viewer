@@ -680,6 +680,8 @@ export const vectorLibraryOpenAtom = atom(false)
 /** The filter typed into either Library dialog. One for both, so the
  *  Terrain / Basemap tabs switch libraries with the same search. */
 export const libraryQueryAtom = atom("")
+/** The three libraries' "Open licence only" switch (lib/open-licence.ts). */
+export const libraryOpenOnlyAtom = atomWithStorage("libraryOpenLicenceOnly", false)
 /** The box both libraries portal their content into (LibraryDialogHost in
  *  sample-sources-modal.tsx), null while the dialog is closed. */
 export const libraryDialogHostAtom = atom<HTMLElement | null>(null)

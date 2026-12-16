@@ -137,9 +137,9 @@ Two or three paragraphs and a GIF; happy to fit whatever shape the post takes, o
 ````
 
 </Accordion>
-<Accordion title="Not posted · Terra Draw: a bulk add without the per-call store copy">
+<Accordion title="Dropped · Terra Draw: a bulk add without the per-call store copy">
 
-**Status: not posted** (drafted 2026-12-13; read 2026-12-13: no bulk-add or `addFeatures` performance issue on JamesLMilner/terra-draw; [issue 593](https://github.com/JamesLMilner/terra-draw/issues/593), lag while drawing as the store grows to thousands of polygons, is the closest and is linked). Our workaround, `addFeaturesQuietly` in `lib/terra-draw-bulk.ts`, replaces the private `_store.copyAll` for the length of one call and stays until a public API exists.
+**Status: dropped 2026-12-16**, not to be posted (drafted 2026-12-13; read 2026-12-13: no bulk-add or `addFeatures` performance issue on JamesLMilner/terra-draw; [issue 593](https://github.com/JamesLMilner/terra-draw/issues/593), lag while drawing as the store grows to thousands of polygons, is the closest and is linked). Our workaround, `addFeaturesQuietly` in `lib/terra-draw-bulk.ts`, replaces the private `_store.copyAll` for the length of one call and stays until a public API exists.
 
 Feature request for [JamesLMilner/terra-draw](https://github.com/JamesLMilner/terra-draw/issues), as a new issue.
 
@@ -227,9 +227,9 @@ Happy to open a PR with tests for either or both if this looks right to you, @Na
 ````
 
 </Accordion>
-<Accordion title="Not posted · MapLibre GL JS: terrain keeps a removed DEM source">
+<Accordion title="Posted · MapLibre GL JS: terrain keeps a removed DEM source">
 
-**Status: not posted** (drafted 2026-12-15). A new issue on [maplibre-gl-js](https://github.com/maplibre/maplibre-gl-js/issues); five searches on 2026-12-15 found none. The closest is the closed [issue 8404](https://github.com/maplibre/maplibre-gl-js/issues/8404), on the order of `setTerrain` in the style diff. Background: [MapLibre terrain findings](/dev/maplibre-terrain-findings#stale-height-index).
+**Status: [posted 2026-12-16](https://github.com/maplibre/maplibre-gl-js/issues/9374)**, issue 9374. Five searches on 2026-12-15 found none. The closest is the closed [issue 8404](https://github.com/maplibre/maplibre-gl-js/issues/8404), on the order of `setTerrain` in the style diff. Background: [MapLibre terrain findings](/dev/maplibre-terrain-findings#stale-height-index).
 
 ````md
 Title: Terrain keeps using a removed DEM source after setStyle or removeSource
@@ -288,6 +288,10 @@ Commenting out the `setStyle` call gives the relief and 0 m on both versions.
 2. In `Style.removeSource`, refuse to remove a source the terrain uses, as it already does for a source a layer uses.
 
 I tried both on the 6.22.0 build: with them the page above ends on the new source and draws the relief. The second one can break code that relies on removing the source today; calling `setTerrain(null)` there instead would be gentler.
+
+Once we land on the design of the fix, happy to craft a PR!
+
+_This report was researched and drafted with the help of Claude Opus 5.5._
 ````
 
 </Accordion>

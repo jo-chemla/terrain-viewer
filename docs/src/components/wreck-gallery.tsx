@@ -25,7 +25,7 @@ function Card({ w }: { w: InfomarWreck }) {
   const p = w.pelagos;
   const known = !!w.name;
   const title = w.name ?? (p ? `${p.name.replace(/ \((Control|ROV)\)$/, '')}?` : `Wreck ${w.ref}`);
-  const app = w.grid ? wreckHref({ lat: w.lat, lng: w.lng, zoom: 15 }) : undefined;
+  const app = w.grid ? wreckHref({ lat: w.lat, lng: w.lng, zoom: 15, place: `${title}${w.name || p ? '' : ', INFOMAR'}` }) : undefined;
   const picture = w.thumb
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={`/docs/screenshots/shipwrecks/infomar/${w.ref}.webp`} alt={`${title}: INFOMAR's sonar picture, wreck ${w.ref}`} loading="lazy" className="aspect-[4/3] w-full object-contain" />

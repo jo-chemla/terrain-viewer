@@ -1,5 +1,5 @@
 // Which ticks the timeline draws when more of them stand in the window than
-// the axis has pixels: one mark per pixel and kind (catalog, hollow or not,
+// the axis has pixels: one mark per pixel and kind (catalog, dashed or not,
 // dated or provisional), the one that would be on top anyway. What goes is
 // hidden under a mark of the same look; the arrows, the scrubbing, the
 // outlines and the counts keep every tick. So the axis holds at most its

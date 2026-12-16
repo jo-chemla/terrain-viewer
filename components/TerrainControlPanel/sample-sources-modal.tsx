@@ -5,7 +5,7 @@ import { Braces, Plus, Minus, ChevronDown, ArrowUp, ArrowDown, ArrowRight, Waves
 import { doiUrl, hasEntryKey, type SourceApiKey } from "@/lib/source-schema"
 import { STAC_PRESETS } from "@/lib/stac-presets"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { disabledStacPresetsAtom, savedStacCatalogsAtom, libraryQueryAtom, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, libraryDialogHostAtom, libraryMountedAtom, meteoFranceKeyAtom, mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, cesiumIonKeyAtom, type LibraryStacLink, type LibraryBrowseEntry } from "@/lib/settings-atoms"
+import { disabledStacPresetsAtom, savedStacCatalogsAtom, libraryQueryAtom, libraryOpenOnlyAtom, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, libraryDialogHostAtom, libraryMountedAtom, meteoFranceKeyAtom, mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, cesiumIonKeyAtom, type LibraryStacLink, type LibraryBrowseEntry } from "@/lib/settings-atoms"
 import { sectionOpenAtom, macroGroupOpenAtom } from "./TerrainControlPanel"
 import customSources from "@/lib/custom-sources.json"
 import { Input } from "@/components/ui/input"
@@ -14,6 +14,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { CopyModalLinkButton, ZOOM_TO_EXTENT_TIP } from "./controls-components"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { searchLibrary } from "@/lib/library-search"
+import { isOpenEntry } from "@/lib/open-licence"
+import { Switch } from "@/components/ui/switch"
 import { VECTOR_LIBRARY, vectorSearchText } from "@/lib/vector-sources"
 import { libraryGroup, usedLibraryGroups } from "@/lib/library-groups"
 import { compareWithMapterhorn, resolutionOf, formatRes, type MapterhornComparison, type MapterhornVerdict, type ResolutionMetric } from "@/lib/mapterhorn-compare"
@@ -32,6 +34,7 @@ export interface SampleLike {
   bounds?: [number, number, number, number]
   url?: string
   infoUrl?: string
+  licenseName?: string
   /** The recommended citation and its DOI (lib/source-schema.ts). */
   citation?: string
   doi?: string
@@ -94,9 +97,26 @@ const LIBRARY_ROWS: Record<LibraryKind, readonly (SampleLike | BrowseRow)[]> = {
   basemap: customSources.SAMPLE_BASEMAPS_SOURCES as SampleLike[],
 }
 
+const TERRAIN_ROW_BY_ID = new Map(LIBRARY_ROWS.terrain.map((s) => [s.id, s]))
+/** The rows the "Open licence only" switch leaves: all of them when it is off. */
+export function openRows<T extends { id: string; licenseName?: string }>(rows: readonly T[], openOnly: boolean): readonly T[] {
+  return openOnly ? rows.filter((s) => isOpenEntry(s, (id) => TERRAIN_ROW_BY_ID.get(id))) : rows
+}
+
 /** How many rows of a library a filter keeps: the same search as the list. */
-export function libraryMatchCount(kind: LibraryKind, query: string): number {
-  return searchLibrary(LIBRARY_ROWS[kind], rowText, query.trim().toLowerCase()).length
+export function libraryMatchCount(kind: LibraryKind, query: string, openOnly = false): number {
+  return searchLibrary(openRows<SampleLike | BrowseRow>(LIBRARY_ROWS[kind], openOnly), rowText, query.trim().toLowerCase()).length
+}
+
+/** The "Open licence only" switch, one setting for the three lists. */
+export function OpenLicenceSwitch({ hidden }: { hidden: number }) {
+  const [on, setOn] = useAtom(libraryOpenOnlyAtom)
+  return (
+    <Tip content="Show only the datasets anyone may use, change and share, commercially too, with at most a credit or the same licence. Off: every dataset"><label className="flex items-center gap-2 text-xs cursor-pointer min-w-0">
+      <Switch checked={on} onCheckedChange={(v) => setOn(v === true)} className="cursor-pointer shrink-0" />
+      <span className="min-w-0 break-words">Open licence only{on && hidden > 0 && <span className="text-muted-foreground"> · {hidden} hidden</span>}</span>
+    </label></Tip>
+  )
 }
 
 /** At or under this many matches in the open tab, a search that finds some
@@ -114,13 +134,13 @@ const LIBRARY_TAB: Record<LibraryTabKey, { label: string; plural: string; button
 }
 
 /** How many vector sources a filter keeps (the Vector tab's count). */
-export function vectorLibraryMatchCount(query: string): number {
-  return searchLibrary(VECTOR_LIBRARY, vectorSearchText, query.trim().toLowerCase()).length
+export function vectorLibraryMatchCount(query: string, openOnly = false): number {
+  return searchLibrary(openRows(VECTOR_LIBRARY, openOnly), vectorSearchText, query.trim().toLowerCase()).length
 }
 
 /** The rows of a tab a filter keeps (names, for the cross-library hint). */
-function tabMatches(tab: LibraryTabKey, q: string): readonly { name: string }[] {
-  return tab === "vector" ? searchLibrary(VECTOR_LIBRARY, vectorSearchText, q) : searchLibrary(LIBRARY_ROWS[tab], rowText, q)
+function tabMatches(tab: LibraryTabKey, q: string, openOnly: boolean): readonly { name: string }[] {
+  return tab === "vector" ? searchLibrary(openRows(VECTOR_LIBRARY, openOnly), vectorSearchText, q) : searchLibrary(openRows<SampleLike | BrowseRow>(LIBRARY_ROWS[tab], openOnly), rowText, q)
 }
 
 /** The hint over a library's list when a search finds few rows there and
@@ -133,14 +153,15 @@ export function CrossLibraryHint({ active, query, matchCount, terrainTab = true,
   /** Say "No … match" even when no other tab has matches either. */
   emptyNote?: boolean }) {
   const switchTab = useLibraryTabSwitch()
+  const openOnly = useAtomValue(libraryOpenOnlyAtom)
   const q = query.trim().toLowerCase()
   const others = useMemo(() => {
     if (!q || matchCount > FEW_MATCHES) return []
     return (["terrain", "basemap", "vector"] as const)
       .filter((k) => k !== active && (terrainTab || k !== "terrain"))
-      .map((k) => ({ tab: k, rows: tabMatches(k, q) }))
+      .map((k) => ({ tab: k, rows: tabMatches(k, q, openOnly) }))
       .filter((o) => o.rows.length > 0)
-  }, [q, matchCount, active, terrainTab])
+  }, [q, matchCount, active, terrainTab, openOnly])
   if (!others.length) {
     return emptyNote && q && matchCount === 0
       ? <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground break-words">No {LIBRARY_TAB[active].plural} match “{query.trim()}”.</p>
@@ -459,6 +480,8 @@ export function SampleSourcesModal<T extends SampleLike>({
   // Shared by both libraries, so switching tab keeps the filter.
   const [query, setQuery] = useAtom(libraryQueryAtom)
   const q = query.trim().toLowerCase()
+  const openOnly = useAtomValue(libraryOpenOnlyAtom)
+  const hiddenCount = LIBRARY_ROWS[kind].length - openRows<SampleLike | BrowseRow>(LIBRARY_ROWS[kind], openOnly).length
   const hasBulk = useMemo(() => samples.some((s) => s.bulkResolutionM !== undefined), [samples])
   const browseRows = useMemo<BrowseRow[]>(() => browseOnly.map((s) => ({ ...s, browseOnly: true as const })), [browseOnly])
   const comparisons = useMemo(() => {
@@ -486,6 +509,7 @@ export function SampleSourcesModal<T extends SampleLike>({
     // order, so only their name ("Global - "), bounds and loadWithSamples
     // place them, and they sort after the mosaics of their section.
     const all = [...samples.map((s, i) => [s, i] as const), ...browseRows.map((s) => [s, -1] as const)]
+      .filter(([s]) => openRows<SampleLike | BrowseRow>([s], openOnly).length > 0)
     const groups = new Map<string, Array<T | BrowseRow>>()
     searchLibrary(all, ([s]) => rowText(s), q).forEach(([s, i]) => {
       if (s.libraryGroup) {
@@ -500,7 +524,7 @@ export function SampleSourcesModal<T extends SampleLike>({
       out[tier][sectionOf(s, i, lastGlobal)].push(s)
     })
     return { grouped: out, groups }
-  }, [samples, browseRows, comparisons, compareToMapterhorn, lastGlobal, q, eventOperands])
+  }, [samples, browseRows, comparisons, compareToMapterhorn, lastGlobal, q, eventOperands, openOnly])
   /** The rows that can be added: every one but the Browse-only. */
   // Keys the rows may need: a row whose key is missing is marked, not added.
   const sourceKeys = {
@@ -573,8 +597,8 @@ export function SampleSourcesModal<T extends SampleLike>({
   // libraryMatchCount, which the other tab shows.
   const matchCount = useMemo(() => Object.values(grouped).reduce((n, secs) => n + Object.values(secs).reduce((m, rows) => m + rows.length, 0), 0)
     + [...groups.values()].reduce((n, rows) => n + rows.length, 0), [grouped, groups])
-  const otherCount = useMemo(() => (showTabs && terrainTabAvailable && q ? libraryMatchCount(otherKind, q) : 0), [showTabs, terrainTabAvailable, q, otherKind])
-  const vectorCount = useMemo(() => (showTabs && q ? vectorLibraryMatchCount(q) : 0), [showTabs, q])
+  const otherCount = useMemo(() => (showTabs && terrainTabAvailable && q ? libraryMatchCount(otherKind, q, openOnly) : 0), [showTabs, terrainTabAvailable, q, otherKind, openOnly])
+  const vectorCount = useMemo(() => (showTabs && q ? vectorLibraryMatchCount(q, openOnly) : 0), [showTabs, q, openOnly])
 
   const loadedCount = samples.filter((s) => presentIds.has(s.id)).length
 
@@ -793,15 +817,14 @@ export function SampleSourcesModal<T extends SampleLike>({
             <Input autoFocus placeholder="Filter datasets…" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8 cursor-text h-9" />
           </div>
         </div>
-        {compareToMapterhorn && hasBulk && (
-        <div className="flex items-center gap-2 flex-wrap">
-            <Tip content="Grade by the grid the live API streams (what this viewer renders) or by the finest grid the agency advertises for bulk download (what Mapterhorn would ingest)"><div className="ml-auto flex items-center gap-1 text-xs">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <OpenLicenceSwitch hidden={hiddenCount} />
+            {compareToMapterhorn && hasBulk && <Tip content="Grade by the grid the live API streams (what this viewer renders) or by the finest grid the agency advertises for bulk download (what Mapterhorn would ingest)"><div className="ml-auto flex items-center gap-1 text-xs">
               <span className="text-muted-foreground mr-1">Resolution:</span>
               <Button size="sm" variant={metric === "api" ? "secondary" : "ghost"} className="h-7 cursor-pointer" onClick={() => setMetric("api")}>API-served</Button>
               <Button size="sm" variant={metric === "bulk" ? "secondary" : "ghost"} className="h-7 cursor-pointer" onClick={() => setMetric("bulk")}>Best bulk GSD</Button>
-            </div></Tip>
+            </div></Tip>}
         </div>
-        )}
         <div className="overflow-y-auto pr-1 -mr-1 space-y-4">
           {showTabs && <CrossLibraryHint active={kind} query={query} matchCount={matchCount} terrainTab={terrainTabAvailable} />}
           {compareToMapterhorn

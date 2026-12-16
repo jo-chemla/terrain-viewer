@@ -469,6 +469,11 @@ export default function GeocoderControl({
           inputEl?.focus();
         });
         setExpanded(startExpanded);
+        // The place a link names reads as a title: full ink, whole name on hover.
+        if (startExpanded && inputEl) {
+          container.classList.add("geocoder-titled");
+          inputEl.title = props.placeholder ?? "";
+        }
         setIcons({
           container,
           clearButton: container.querySelector<HTMLElement>(".maplibregl-ctrl-geocoder--button") ?? undefined,

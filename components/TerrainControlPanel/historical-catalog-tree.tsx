@@ -256,12 +256,12 @@ export const HistoricalCatalogTree: React.FC<{
           ? <Tip content={errors[c.id]}><span className="text-[10px] text-destructive shrink-0">error</span></Tip>
           : cuts[c.id]
           // More in view than one view takes: how many are shown, of how many.
-          ? <Tip content={`${stacCutText(cuts[c.id])}.${noImage[c.id] ? " Their images are not published: hollow ticks and footprints, nothing to put on a view." : ""}`}>
+          ? <Tip content={`${stacCutText(cuts[c.id])}.${noImage[c.id] ? " Their images are not published: dashed ticks and footprints, nothing to put on a view." : ""}`}>
               <span className="text-[10px] text-foreground tabular-nums shrink-0">{cuts[c.id].shown.toLocaleString("en")}{cuts[c.id].total ? ` of ${cuts[c.id].total!.toLocaleString("en")}` : "+"}</span>
             </Tip>
           : noImage[c.id]
-          // Items whose image the catalog does not publish: hollow ticks and footprints.
-          ? <Tip content={`${noImage[c.id] === counts[c.id] ? `This catalog lists ${counts[c.id]} acquisitions in view without publishing their images` : `${noImage[c.id]} of the ${counts[c.id]} items in view come without an image`}: hollow ticks and footprints, nothing to put on a view.`}>
+          // Items whose image the catalog does not publish: dashed ticks and footprints.
+          ? <Tip content={`${noImage[c.id] === counts[c.id] ? `This catalog lists ${counts[c.id]} acquisitions in view without publishing their images` : `${noImage[c.id]} of the ${counts[c.id]} items in view come without an image`}: dashed ticks and footprints, nothing to put on a view.`}>
               <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{counts[c.id]} · {noImage[c.id] === counts[c.id] ? "no images" : `${noImage[c.id]} without image`}</span>
             </Tip>
           : <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">{counts[c.id] ?? 0}</span>)}

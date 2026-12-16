@@ -1,5 +1,6 @@
 {
-  "name": "terrain-visualization-modes",
+  "name": "terrain-viewer",
+  "private": true,
   "version": "0.1.0",
   "author": "jochemla",
   "license": "MIT",

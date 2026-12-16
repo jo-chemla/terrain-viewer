@@ -21,7 +21,7 @@ export const ARRIVAL_QUANTILES: [number, number] = [0.0005, 0.9998]
 // whose own lng/lat bounds (derived from their OverscaledTileID — standard
 // XYZ tile math, no internal API needed) don't actually overlap the map's
 // CURRENT bounds, so a tile left over from before the last pan/zoom can't
-// sneak in; (2) among what's left, keep only the finest zoom present (a
+// sneak in; (2) with `anyZoom` off, among what's left, keep only the finest zoom present (a
 // coarser parent is often still standing in for a not-yet-loaded child, and
 // its dem spans a much wider footprint than what's on screen). Tiles whose
 // `.dem` hasn't decoded yet are simply skipped, same as the original code.
@@ -34,8 +34,13 @@ export const ARRIVAL_QUANTILES: [number, number] = [0.0005, 0.9998]
 // API the Elevation Picker tool already relies on) sampled across a grid —
 // it reads whatever's actually drawn on screen right now, with no separate
 // tile cache to fall out of sync with.
+//
+// `anyZoom` is for a view still loading: every decoded tile on screen counts,
+// the coarse parents standing in for children included, so the range is right
+// to within the coarse tiles' detail from the first tile on. Give quantiles
+// with it: a parent's own min and max reach far outside the view.
 export function viewElevationRange(
-  map: MapLibreMap, quantiles?: [number, number], samplesPerTile = 64,
+  map: MapLibreMap, quantiles?: [number, number], samplesPerTile = 64, anyZoom = false,
 ): { min: number; max: number; tilesCount: number } | null {
   const terrain = map.terrain as typeof map.terrain | null | undefined;
   // `map.terrain` only exists once 3D terrain is applied. In 2D there is no
@@ -105,9 +110,9 @@ export function viewElevationRange(
     if (quantiles && count > 0) {
       const samples: number[] = []
       for (const tile of inViewLoaded) {
-        if (tile.tileID.canonical.z !== maxZ || typeof tile.dem.get !== "function") continue
-        const { x, y } = tile.tileID.canonical
-        const n = 2 ** maxZ, dim = tile.dem.dim, step = Math.max(1, Math.floor(dim / samplesPerTile))
+        if ((!anyZoom && tile.tileID.canonical.z !== maxZ) || typeof tile.dem.get !== "function") continue
+        const { x, y, z } = tile.tileID.canonical
+        const n = 2 ** z, dim = tile.dem.dim, step = Math.max(1, Math.floor(dim / samplesPerTile))
         const wrap = tile.tileID.wrap * n
         for (let py = 0; py < dim; py += step) {
           const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + (py + 0.5) / dim)) / n))) * 180) / Math.PI

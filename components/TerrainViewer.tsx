@@ -2059,6 +2059,8 @@ export function TerrainViewer() {
   // shows up in devtools and error messages. See lib/quantized-mesh-protocol.ts.
   const [cesiumIonKey] = useAtom(cesiumIonKeyAtom)
   useEffect(() => { setCesiumIonToken(cesiumIonKey) }, [cesiumIonKey])
+  const hypsoRangeRef = useRef({ min: state.minElevation, max: state.maxElevation })
+  hypsoRangeRef.current = { min: state.minElevation, max: state.maxElevation }
   const [cesiumDetailOffset] = useAtom(cesiumDetailOffsetAtom)
   useEffect(() => { setQuantizedMeshDetailOffset(cesiumDetailOffset) }, [cesiumDetailOffset])
 
@@ -2350,19 +2352,31 @@ export function TerrainViewer() {
     // link opens on, once, when its tiles are there (a docs gallery's link
     // cannot know the depths). Taken off the address before the read range is
     // written to it, so a link shared from there carries the range itself.
+    // While tiles come in, a first range from the ones already there, refined
+    // as the others arrive; a range changed by hand meanwhile is left alone.
     if (searchParams.get("hypsoRange") === "view") {
       let tries = 0
-      const read = () => {
-        const map = mapRefs.A.current?.getMap()
-        const ready = map && styleLoaded(map) && map.areTilesLoaded() && !map.isMoving()
-        const range = ready ? viewElevationRange(map, ARRIVAL_QUANTILES, 256) : null
-        if (!range) { if (++tries < 150) setTimeout(read, 400); return }
+      let written: [number, number] | null = null
+      const dropParam = () => {
         const url = new URL(window.location.href)
         url.searchParams.delete("hypsoRange")
         window.history.replaceState(window.history.state, "", url)
+      }
+      const read = () => {
+        const now = hypsoRangeRef.current
+        if (written && (Math.abs(now.min - written[0]) > 0.05 || Math.abs(now.max - written[1]) > 0.05)) { dropParam(); return }
+        const map = mapRefs.A.current?.getMap()
+        const usable = map && styleLoaded(map) && !map.isMoving()
+        const ready = usable && map.areTilesLoaded()
+        const range = usable ? viewElevationRange(map, ARRIVAL_QUANTILES, ready ? 256 : 64, !ready) : null
+        if (!ready || !range) { if (++tries < 150) setTimeout(read, 400); else dropParam() }
+        if (!range) return
+        if (ready) dropParam()
         // A flat place still gets a metre of range.
         const pad = Math.max(0, (1 - (range.max - range.min)) / 2)
         const min = Math.round((range.min - pad) * 10) / 10, max = Math.round((range.max + pad) * 10) / 10
+        if (!ready && written && Math.abs(min - written[0]) + Math.abs(max - written[1]) < 0.05 * (max - min)) return
+        written = [min, max]
         setState({ customHypsoMinMax: true, hypsoAutoRange: false, minElevation: min, maxElevation: max, hypsoSliderMinBound: Math.floor(min - (max - min) * 0.2), hypsoSliderMaxBound: Math.ceil(max + (max - min) * 0.2) })
       }
       setTimeout(read, 1000)

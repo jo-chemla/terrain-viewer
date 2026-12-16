@@ -19,13 +19,13 @@ import { ChevronDown, ExternalLink, Maximize2, Minus, Plus, Search, Shapes } fro
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
-import { activeViewAtom, libraryQueryAtom, vectorLibraryIdsAtom } from "@/lib/settings-atoms"
+import { activeViewAtom, libraryOpenOnlyAtom, libraryQueryAtom, vectorLibraryIdsAtom } from "@/lib/settings-atoms"
 import { VIEW_IDS, type ViewId } from "@/lib/grid-layouts"
 import { searchLibrary } from "@/lib/library-search"
 import type { VectorSourceEntry } from "@/lib/source-schema"
 import { VECTOR_LIBRARY, appFileUrl, resolveVectorUrl, vectorLibraryGroups, vectorSearchText } from "@/lib/vector-sources"
 import { CopyModalLinkButton, ZOOM_TO_EXTENT_TIP } from "./controls-components"
-import { CrossLibraryHint, LibraryTabBar, libraryMatchCount } from "./sample-sources-modal"
+import { CrossLibraryHint, LibraryTabBar, OpenLicenceSwitch, libraryMatchCount, openRows } from "./sample-sources-modal"
 import { Tip, TruncTip } from "@/components/ui/tooltip"
 import { withRasterBasemapOn } from "@/lib/raster-auto-on"
 import { vectorZoomTarget } from "@/lib/dataset-extent"
@@ -69,7 +69,9 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({})
   const isOpen = (k: string) => (q ? true : openSections[k] ?? true)
   const present = useMemo(() => new Set(listed), [listed])
-  const matches = useMemo(() => searchLibrary(VECTOR_LIBRARY, vectorSearchText, q), [q])
+  const openOnly = useAtomValue(libraryOpenOnlyAtom)
+  const shown = useMemo(() => openRows(VECTOR_LIBRARY, openOnly), [openOnly])
+  const matches = useMemo(() => searchLibrary(shown, vectorSearchText, q), [shown, q])
   const groups = useMemo(() => vectorLibraryGroups(matches), [matches])
   const idsOf = (side: ViewId): string[] => (state && stateField<string[]>(state, vectorOverlayField(side))) || []
   // One row added: listed and switched on in the current view. A whole group
@@ -106,12 +108,13 @@ export const VectorLibraryPanel: React.FC<{ mapRef: React.RefObject<MapRef | nul
       </div>
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2 min-w-0">
         <LibraryTabBar active="vector" terrainTab={terrainTab}
-          count={(k) => (!q ? null : k === "vector" ? matches.length : libraryMatchCount(k, q))} />
+          count={(k) => (!q ? null : k === "vector" ? matches.length : libraryMatchCount(k, q, openOnly))} />
         <div className="relative min-w-0 w-full sm:w-64 sm:ml-auto">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input autoFocus placeholder="Filter datasets…" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8 cursor-text h-9" />
         </div>
       </div>
+      <OpenLicenceSwitch hidden={VECTOR_LIBRARY.length - shown.length} />
       <div className="overflow-y-auto pr-1 -mr-1 space-y-4 min-w-0">
         <CrossLibraryHint active="vector" query={query} matchCount={matches.length} terrainTab={terrainTab} emptyNote />
         {groups.map((g) => {

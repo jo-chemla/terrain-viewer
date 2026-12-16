@@ -22,7 +22,7 @@ import { DiffOffsetControl } from "./diff-auto-offset"
 import { getGradientColors } from "@/lib/controls-utils"
 import { useEffect } from "react"
 import type { MapRef } from "react-map-gl/maplibre"
-import { FOLLOW_QUANTILES, viewElevationRange } from "@/lib/hypso-view-range"
+import { ARRIVAL_QUANTILES, FOLLOW_QUANTILES, viewElevationRange } from "@/lib/hypso-view-range"
 import { HypsoRangePickButton, useHypsoRangePick } from "./hypso-range-pick"
 
 function computeStep(min: number, max: number) {
@@ -206,15 +206,16 @@ export const HypsometricTintOptionsSection: React.FC<{
   }, [setState, symmetric])
 
   // The range of the terrain on screen (lib/hypso-view-range.ts).
-  const getLoadedTilesElevationRange = useCallback((percentiles = false) => {
+  // `partial`: the view is still loading, every decoded tile counts.
+  const getLoadedTilesElevationRange = useCallback((percentiles = false, partial = false) => {
     const map = mapRef.current?.getMap()
-    return map ? viewElevationRange(map, percentiles ? FOLLOW_QUANTILES : undefined) : null
+    return map ? viewElevationRange(map, percentiles ? FOLLOW_QUANTILES : partial ? ARRIVAL_QUANTILES : undefined, 64, partial) : null
   }, [mapRef])
 
   const setElevFromLoadedTiles = useCallback(
-    (percentiles = false) => {
-      const elevationRange = getLoadedTilesElevationRange(percentiles)
-      if (percentiles && !elevationRange) return
+    (percentiles = false, partial = false) => {
+      const elevationRange = getLoadedTilesElevationRange(percentiles, partial)
+      if ((percentiles || partial) && !elevationRange) return
       // Round to 1 decimal — queryTerrainElevation's exaggeration division
       // otherwise leaves a long, meaningless-precision float (e.g.
       // 4155.842954438225) that the plain min/max inputs don't warrant.
@@ -224,9 +225,9 @@ export const HypsometricTintOptionsSection: React.FC<{
       const factor = 0.2
       const hypsoSliderMinBound = Math.floor(minElevation - (maxElevation - minElevation) * factor)
       const hypsoSliderMaxBound = Math.ceil(maxElevation + (maxElevation - minElevation) * factor)
-      // Following the view: skip a change under 2% of the range, so the
-      // idle that follows the repaint does not write again.
-      if (percentiles && state.customHypsoMinMax && Math.abs(minElevation - state.minElevation) + Math.abs(maxElevation - state.maxElevation) < 0.02 * Math.max(1, maxElevation - minElevation)) return
+      // Following the view: skip a change under 2% of the range (5% while
+      // it loads), so the idle that follows the repaint does not write again.
+      if (percentiles && state.customHypsoMinMax && Math.abs(minElevation - state.minElevation) + Math.abs(maxElevation - state.maxElevation) < (partial ? 0.05 : 0.02) * Math.max(1, maxElevation - minElevation)) return
       setState({
         customHypsoMinMax: true,
         minElevation,
@@ -234,6 +235,7 @@ export const HypsometricTintOptionsSection: React.FC<{
         hypsoSliderMinBound,
         hypsoSliderMaxBound,
       })
+      return { minElevation, maxElevation }
     } ,
     [state.minElevation, state.maxElevation, state.customHypsoMinMax, getLoadedTilesElevationRange, setState]
   )
@@ -245,8 +247,10 @@ export const HypsometricTintOptionsSection: React.FC<{
   // It has to POLL rather than read once: the request arrives right after a
   // camera move, and getLoadedTilesElevationRange() only sees tiles that have
   // finished decoding. Reading immediately would find nothing (or the previous
-  // viewport's tiles) and silently keep the old range. Stops at the first
-  // answer, or gives up after ~6 s rather than looping forever over ocean,
+  // viewport's tiles) and silently keep the old range. Every tile decoded
+  // since the last read counts at once (a range from the coarse tiles first,
+  // refined as the others come), until the view is loaded or the range was
+  // changed by hand. Gives up after ~6 s rather than looping forever over ocean,
   // where there genuinely is no DEM tile to read.
   //
   // The sidebar's own button goes through the same request, so a click on a
@@ -255,23 +259,32 @@ export const HypsometricTintOptionsSection: React.FC<{
   // of silently keeping the old range - which read as "auto range does not
   // work with nDSM". If nothing decodes in time, say so.
   const toast = useToast()
+  const followRef = useRef(setElevFromLoadedTiles)
+  followRef.current = setElevFromLoadedTiles
+  const rangeRef = useRef({ minElevation: state.minElevation, maxElevation: state.maxElevation })
+  rangeRef.current = { minElevation: state.minElevation, maxElevation: state.maxElevation }
   const [autoRangeRequest, setAutoRangeRequest] = useAtom(hypsoAutoRangeRequestAtom)
-  // One poll per request id. setElevFromLoadedTiles changes identity every
-  // time the range it just wrote changes state, and an effect keyed on it
-  // re-ran for the same request: the range was re-read and re-written on
-  // every idle, which showed as the symmetric slider snapping back to a value
-  // the user had not set.
+  // One poll per request id, and setElevFromLoadedTiles through a ref: it
+  // changes identity every time the range it just wrote changes state, so an
+  // effect keyed on it would stop the poll at its first write (and, before
+  // the request id, re-read and re-wrote the range on every idle, snapping
+  // the symmetric slider back to a value the user had not set).
   const handledRequestRef = useRef(0)
   useEffect(() => {
     if (!autoRangeRequest || handledRequestRef.current === autoRangeRequest) return
     handledRequestRef.current = autoRangeRequest
     let cancelled = false
     let tries = 0
+    let written: { minElevation: number; maxElevation: number } | undefined
     const tick = () => {
       if (cancelled) return
-      if (getLoadedTilesElevationRange()) { setElevFromLoadedTiles(false); return }
-      if (++tries < 20) timer = setTimeout(tick, 300)
-      else toast({
+      const now = rangeRef.current
+      if (written && (Math.abs(now.minElevation - written.minElevation) > 0.05 || Math.abs(now.maxElevation - written.maxElevation) > 0.05)) return
+      const map = mapRef.current?.getMap()
+      if (map?.areTilesLoaded() && getLoadedTilesElevationRange()) { followRef.current(false); return }
+      written = followRef.current(false, true) ?? written
+      if (++tries < (written ? 100 : 20)) timer = setTimeout(tick, 300)
+      else if (!written) toast({
         key: "hypso-auto-range-no-tiles",
         tone: "warn", title: "No terrain tiles decoded in view yet",
         body: "The elevation range is read from the terrain tiles on screen. Wait for the source to finish loading, then try again.",
@@ -279,26 +292,31 @@ export const HypsometricTintOptionsSection: React.FC<{
     }
     let timer = setTimeout(tick, 300)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [autoRangeRequest, getLoadedTilesElevationRange, setElevFromLoadedTiles, toast])
+  }, [autoRangeRequest, getLoadedTilesElevationRange, toast, mapRef])
 
   // hypsoAutoRange (the third state of the range button): the bounds follow
-  // the view, re-read every time the map settles.
-  const followRef = useRef(setElevFromLoadedTiles)
-  followRef.current = setElevFromLoadedTiles
+  // the view, re-read every time the map settles, and every 300 ms while
+  // tiles come in (not while it moves: the colors would flicker in a drag).
   useEffect(() => {
     if (!state.hypsoAutoRange || !state.showColorRelief) return
     let timer: ReturnType<typeof setTimeout> | undefined
     let map: ReturnType<NonNullable<typeof mapRef.current>["getMap"]> | undefined
-    const onIdle = () => { clearTimeout(timer); timer = setTimeout(() => followRef.current(true), 150) }
+    let loading: ReturnType<typeof setTimeout> | undefined
+    const onIdle = () => { clearTimeout(loading); loading = undefined; clearTimeout(timer); timer = setTimeout(() => followRef.current(true), 150) }
+    const onTile = (e: { tile?: unknown }) => {
+      if (!e.tile || loading) return
+      loading = setTimeout(() => { loading = undefined; if (map && !map.isMoving() && !map.areTilesLoaded()) followRef.current(true, true) }, 300)
+    }
     // On a link the section mounts before the map does: wait for it.
     const attach = () => {
       map = mapRef.current?.getMap()
       if (!map) { timer = setTimeout(attach, 300); return }
       map.on("idle", onIdle)
+      map.on("sourcedata", onTile)
       onIdle()
     }
     attach()
-    return () => { clearTimeout(timer); map?.off("idle", onIdle) }
+    return () => { clearTimeout(timer); clearTimeout(loading); map?.off("idle", onIdle); map?.off("sourcedata", onTile) }
   }, [mapRef, state.hypsoAutoRange, state.showColorRelief])
   // One button, three states: default ramp bounds, set once from the view,
   // following the view.
@@ -579,7 +597,6 @@ export const HypsometricTintOptionsSection: React.FC<{
               // One magnitude M for -M..+M, as the curvature section does for its
               // diverging ramp (height above ground, elevation change).
               <div className="flex-[2] flex items-center gap-0.5 min-w-0">
-                <HypsoRangePickButton bound="magnitude" />
                 <DraftBoundInput
                   value={magnitude}
                   onCommit={(v) => setState({ minElevation: -Math.abs(v ?? 0), maxElevation: Math.abs(v ?? 0), customHypsoMinMax: true })}
@@ -598,10 +615,8 @@ export const HypsometricTintOptionsSection: React.FC<{
                     className="h-8 py-1 px-2 text-sm w-full min-w-0 rounded-md border border-input bg-transparent shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                     step={computeStep(state.hypsoSliderMinBound, state.hypsoSliderMaxBound)}
                   />
-                  <HypsoRangePickButton bound="min" />
                 </div>
                 <div className="flex-1 flex items-center gap-0.5 min-w-0">
-                  <HypsoRangePickButton bound="max" />
                   <DraftBoundInput
                     value={state.maxElevation}
                     onCommit={(v) => setState({ maxElevation: clampMaxCommit(v, state.minElevation), customHypsoMinMax: true })}
@@ -630,12 +645,15 @@ export const HypsometricTintOptionsSection: React.FC<{
                   construction, the right end is the editable slider max. */}
               <div className="flex items-center justify-between gap-2 mt-1">
                 <span className="h-6 py-1 text-xs text-muted-foreground w-16">0</span>
-                <DraftBoundInput
-                  value={state.hypsoSliderMaxBound}
-                  onCommit={(v) => setState({ hypsoSliderMaxBound: v })}
-                  placeholder="Max"
-                  className="h-6 py-1 px-0 text-xs text-muted-foreground bg-transparent border-0 outline-none focus:outline-none text-right w-16"
-                />
+                <div className="flex items-center gap-0.5">
+                  <HypsoRangePickButton bound="magnitude" />
+                  <DraftBoundInput
+                    value={state.hypsoSliderMaxBound}
+                    onCommit={(v) => setState({ hypsoSliderMaxBound: v })}
+                    placeholder="Max"
+                    className="h-6 py-1 px-0 text-xs text-muted-foreground bg-transparent border-0 outline-none focus:outline-none text-right field-sizing-content min-w-4 max-w-14"
+                  />
+                </div>
               </div>
             </div>
           ) : (
@@ -727,18 +745,24 @@ const HypsoDoubleRangeSlider: React.FC<{
         className="w-full cursor-pointer"
       />
         <div className="flex items-center justify-between gap-2 mt-1">
-          <DraftBoundInput
-            value={state.hypsoSliderMinBound}
-            onCommit={(v) => setState({ hypsoSliderMinBound: v })}
-            placeholder="Min"
-            className="h-6 py-1 px-0 text-xs text-muted-foreground bg-transparent border-0 outline-none focus:outline-none text-left w-16"
-          />
-          <DraftBoundInput
-            value={state.hypsoSliderMaxBound}
-            onCommit={(v) => setState({ hypsoSliderMaxBound: v })}
-            placeholder="Max"
-            className="h-6 py-1 px-0 text-xs text-muted-foreground bg-transparent border-0 outline-none focus:outline-none text-right w-16"
-          />
+          <div className="flex items-center gap-0.5">
+            <DraftBoundInput
+              value={state.hypsoSliderMinBound}
+              onCommit={(v) => setState({ hypsoSliderMinBound: v })}
+              placeholder="Min"
+              className="h-6 py-1 px-0 text-xs text-muted-foreground bg-transparent border-0 outline-none focus:outline-none text-left field-sizing-content min-w-4 max-w-14"
+            />
+            <HypsoRangePickButton bound="min" />
+          </div>
+          <div className="flex items-center gap-0.5">
+            <HypsoRangePickButton bound="max" />
+            <DraftBoundInput
+              value={state.hypsoSliderMaxBound}
+              onCommit={(v) => setState({ hypsoSliderMaxBound: v })}
+              placeholder="Max"
+              className="h-6 py-1 px-0 text-xs text-muted-foreground bg-transparent border-0 outline-none focus:outline-none text-right field-sizing-content min-w-4 max-w-14"
+            />
+          </div>
         </div>
     </div>
   )

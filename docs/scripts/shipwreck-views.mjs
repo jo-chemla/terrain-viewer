@@ -23,17 +23,19 @@ export const VIEWS = [
 // dropped: .claude/memory/fine-bathymetry-wrecks.md).
 const SERVICES = { "noaa-bag": "custom-us-noaa-bag-bathy", "rws-bodemhoogte": "custom-nl-rws-bathy1" }
 /** A fine-wrecks.json record as a view. */
-export const fineView = ({ slug, lat, lng, zoom, service }) => ({ slug, lat, lng, zoom, source: SERVICES[service] })
+export const fineView = ({ slug, name, lat, lng, zoom, service }) => ({ slug, place: name, lat, lng, zoom, source: SERVICES[service] })
 
 /** The app's link to a wreck: hillshade under the color ramp, the range read
- *  from the terrain on arrival (hypsoRange=view).
- *  @param {{ lat: number, lng: number, zoom: number, source?: string }} view */
-export function wreckHref({ lat, lng, zoom, source }) {
+ *  from the terrain on arrival (hypsoRange=view), the wreck's name in the
+ *  search box (place).
+ *  @param {{ lat: number, lng: number, zoom: number, source?: string, place?: string }} view */
+export function wreckHref({ lat, lng, zoom, source, place }) {
   const q = new URLSearchParams({
     appMode: "terrain", viewMode: "2d", lat, lng, zoom, pitch: 0, bearing: 0,
     terrainSourceA: source ?? "custom-ie-infomar-bathy10",
     showHillshade: true, hillshadeMethod: "combined", hillshadeExag: 1,
     showColorRelief: true, colorReliefOpacity: 0.6, colorRamp: "viridis", colorRampTab: "sdr", hypsoRange: "view",
+    ...(place ? { place } : {}),
   })
   return `/?${q}`
 }

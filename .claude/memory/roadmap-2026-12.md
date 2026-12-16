@@ -1,10 +1,25 @@
 ---
 name: roadmap-2026-12
-description: Jonathan's verdicts (2026-12-09) on the next major to-dos - what is wanted, later, postponed or dropped
+description: Jonathan's verdicts (2026-12-09 and 2026-12-16) on the next major to-dos - what is wanted, later, postponed or dropped
 type: project
 ---
 
-Verdicts given 2026-12-09 on the to-do list:
+## Approved roadmap, 2026-12-16 (in the order given)
+
+1. Street-level 360 imagery on the map: Mapillary's and Panoramax's vector tile layers, [[idea-360-imagery-overlay]].
+   Panoramax's own viewer (https://api.panoramax.xyz/en/index?focus=map) works in a private window; the user's main
+   Chrome profile breaks it, probably an extension.
+2. First-person, fly and helicopter controls.
+3. MapLibre 6.13 to 6.22+, with blend modes per layer.
+4. The 7146 narrow-lens fix as an advanced camera setting (the comment upstream: "later").
+5. Summit names only, each on a line up from its peak (waits for style-spec 1993, or a custom layer).
+6. COGs in any projection, then polar and Moon terrain.
+7. Local COGs that survive a reload in every browser.
+
+Dropped the same day: the Terra Draw "faster bulk add" request upstream.
+Watched: mln-rs (night sky, 3D landmarks, true-width streets), plus the Watch table of `docs/dev/upstream-requests.mdx`.
+
+## Verdicts given 2026-12-09
 
 - **Wanted:** 360 street-level imagery overlay (Mapillary, Panoramax, later
   Street View), see [[idea-360-imagery-overlay]].

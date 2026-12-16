@@ -5030,6 +5030,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "libraryOpenLicenceOnly",
+      "default": "false",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "settingsDesktopQuickstartOpen",
       "default": "true",
       "note": ""

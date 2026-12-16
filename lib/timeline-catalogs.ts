@@ -305,7 +305,7 @@ export interface TickMeta { gsd?: number; date?: string; licence?: string; url?:
   /** Cloud cover, percent (STAC's eo:cloud_cover). */ cloud?: number
   /** The record the item was made from, elsewhere (a STAC item's `via` link). */ via?: { url: string; title?: string }
   /** The catalog lists the acquisition without publishing its image (a STAC
-   *  item with no assets): a hollow tick and a footprint, never a basemap. */ noImage?: true }
+   *  item with no assets): a dashed tick and a footprint, never a basemap. */ noImage?: true }
 
 /** Whether a tick can go on a view: not when its catalog publishes no image
  *  for it. The steps, the scrubbing, the automatic picks and the links only

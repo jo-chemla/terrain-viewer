@@ -447,6 +447,13 @@
   border-radius: var(--radius) !important;
   height: 32px !important;
   padding: 6px 32px !important;
+  text-overflow: ellipsis;
+}
+
+/* A link that names its place (?place=): its name reads as a title. */
+.maplibregl-ctrl-geocoder.geocoder-titled .maplibregl-ctrl-geocoder--input::placeholder {
+  color: var(--foreground);
+  opacity: 1;
 }
 
 /* Search/clear glyphs: the vendor's own bold filled path (baked into the

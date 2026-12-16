@@ -23,6 +23,7 @@ import { useQueryStates, parseAsBoolean, parseAsString, parseAsFloat, createPars
 import { viewOrigin } from "@/lib/export-origin"
 import { drawnCredits } from "@/lib/stated-credit"
 import { tagVideo } from "@/lib/video-tags"
+import { isRawH264, tagRawH264 } from "@/lib/h264-sei"
 import { CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget } from "mediabunny"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -542,9 +543,11 @@ async function exportVideoMediaBunny(
 
 // Raw WebCodecs fallback tier (no muxing library) — used when MediaBunny throws but
 // the browser still supports VideoEncoder/VideoFrame directly. Encodes a bare H.264
-// elementary stream (no real MP4 container/moov box), so playback compatibility is
-// weaker than MediaBunny's proper muxed output; kept only as a middle rung before
-// falling all the way back to MediaRecorder/WebM.
+// elementary stream (no MP4 container: saved as .h264, which VLC, mpv and ffmpeg
+// open), so playback compatibility is weaker than MediaBunny's proper muxed output;
+// kept only as a middle rung before falling all the way back to MediaRecorder/WebM.
+// "annexb": start codes between the units and the SPS/PPS in the stream, without
+// which no player can read it on its own.
 function getAvcLevel(width: number, height: number): string {
   const area = width * height
   if (area <= 414720) return "avc1.42E01E"
@@ -579,7 +582,7 @@ async function exportVideoWebCodecs(
     width, height,
     bitrate: 8_000_000,
     framerate: fps,
-    avc: { format: "avc" },
+    avc: { format: "annexb" },
   })
 
   for (const run of runs) {
@@ -608,7 +611,7 @@ async function exportVideoWebCodecs(
   const data = new Uint8Array(total)
   let offset = 0
   for (const c of chunks) { data.set(c, offset); offset += c.byteLength }
-  return new Blob([data.buffer as ArrayBuffer], { type: "video/mp4" })
+  return new Blob([data.buffer as ArrayBuffer], { type: "video/h264" })
 }
 
 async function exportVideoMediaRecorder(
@@ -1194,6 +1197,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
           videoBlob = await exportVideoWebCodecs(
             canvas, fps, totalFrames, runs, selectedQuality.extraFrames, onProgress, recordFrame
           )
+          extension = "h264"
         } catch (webCodecsError) {
           console.warn("WebCodecs export failed, falling back to MediaRecorder:", webCodecsError)
           lastAppliedStep.clear()
@@ -1206,11 +1210,12 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
 
       // The credits, the licences and the view's link, in the container's
       // tags. The raw WebCodecs tier writes a bare H.264 stream, with no
-      // container to tag: it is saved as it is, like any file that cannot
-      // be read back.
+      // container to tag: there they go in an SEI unit at its head
+      // (lib/h264-sei.ts). A file that cannot be read back is saved as it is.
       let untagged = false
       try {
-        videoBlob = await tagVideo(videoBlob, viewOrigin("Terrain Viewer animation", [...credits], "Rendered", viewHref))
+        const origin = viewOrigin("Terrain Viewer animation", [...credits], "Rendered", viewHref)
+        videoBlob = isRawH264(videoBlob) ? await tagRawH264(videoBlob, origin) : await tagVideo(videoBlob, origin)
       } catch (error) {
         untagged = true
         console.warn("Video tags not written:", error)
@@ -1239,7 +1244,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
         createdAt,
         durationSec: totalFrames / fps,
         sizeBytes: videoBlob.size,
-        mimeType: videoBlob.type || (extension === "mp4" ? "video/mp4" : "video/webm"),
+        mimeType: videoBlob.type || (extension === "mp4" ? "video/mp4" : extension === "h264" ? "video/h264" : "video/webm"),
         width: targetW, height: targetH, fps,
         corners,
         ...(dates && dates.length === longest!.range.length ? { dates } : {}),
@@ -1535,7 +1540,7 @@ function VideoList({ version, allMaps }: { version: number; allMaps: () => Mapli
     const url = URL.createObjectURL(rec.blob)
     const a = document.createElement("a")
     // The video's name (renamed or not) as the file name, sanitised.
-    const ext = meta.mimeType.includes("webm") ? "webm" : "mp4"
+    const ext = meta.mimeType.includes("webm") ? "webm" : meta.mimeType.includes("h264") ? "h264" : "mp4"
     a.href = url; a.download = `${videoFileName(meta.name, `terrain-${meta.createdAt}`)}.${ext}`; a.click()
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
   }

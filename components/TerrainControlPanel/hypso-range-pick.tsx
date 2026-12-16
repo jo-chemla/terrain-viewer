@@ -17,8 +17,9 @@ import { Tip } from "@/components/ui/tooltip"
 import { track } from "@/lib/analytics"
 import { cn } from "@/lib/utils"
 
-// Elevation Color's range pickers: a button beside the min and the max input
-// arms one click on the map, and the elevation there becomes that bound. One
+// Elevation Color's range pickers: a button at each end of the slider, beside
+// the end's own value, arms one click on the map; the elevation there becomes
+// that bound and that end of the slider. One
 // of the map's click tools (lib/map-click-tools.ts).
 
 const LABEL: Record<HypsoRangePick, string> = {
@@ -35,9 +36,9 @@ export const HypsoRangePickButton: React.FC<{ bound: HypsoRangePick }> = ({ boun
       <Button
         variant="ghost" size="icon" aria-label={LABEL[bound]} aria-pressed={on}
         onClick={() => setPick(on ? null : bound)}
-        className={cn("h-8 w-6 shrink-0 cursor-pointer text-muted-foreground", on && "bg-primary/10 text-primary")}
+        className={cn("h-6 w-6 shrink-0 cursor-pointer text-muted-foreground", on && "bg-primary/10 text-primary")}
       >
-        <Pipette className="h-3.5 w-3.5" />
+        <Pipette className="h-3 w-3" />
       </Button>
     </Tip>
   )

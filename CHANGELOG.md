@@ -1,3 +1,27 @@
+# Changelog — Names on the Map, Open Licences Only
+
+<!-- released: 2026-12-16T15:30 -->
+
+#### TL;DR
+
+- **[Open licence only](/docs/resources/attribution/)**: one switch in the Library keeps the datasets anyone may reuse, commercially too.
+- **[Places named on the map](/docs/features/embedding/)**: shipwreck, geoglyph, crater and river links write the place's name in the search box.
+- **[Elevation range from the first tiles](/docs/features/visualization-modes/)**: the colors fit the view while it loads, then refine.
+
+#### Details
+
+##### App
+
+- The two elevation pickers sit under the slider, at its ends. A pick moves that end of the slider too.
+- Open in: destinations grouped by historical imagery, 3D, street level and other maps.
+- Timeline items without a published image are dashed like Wayback's undated ones, no longer hollow.
+- The last-resort video export writes a file players can open (`.h264`), with its credits and the link of the view.
+
+##### Docs
+
+- Upstream requests: the removed terrain source is reported to MapLibre as issue 9374.
+- DOCS_EXTRA
+
 # Changelog — Shipwrecks at 50 cm, Every Item on the Timeline
 
 <!-- released: 2026-12-16T12:06 -->

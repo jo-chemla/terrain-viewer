@@ -256,7 +256,8 @@ const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Se
 // The pill's own pastel green is too faint for a thin tick, dashed above all.
 const WAYBACK_TICK_COLOR = "#b0d5aa"
 // The dashes run end to end, the middle two shorter: 8-3-7-3-7-3-8 of a 40 px tick.
-const WAYBACK_DASHES = `linear-gradient(to bottom, ${[[0, 8], [11, 18], [21, 28], [31, 39]].map(([a, b], i) => `${i ? `transparent ${a}px, ` : ""}${WAYBACK_TICK_COLOR} ${a}px, ${WAYBACK_TICK_COLOR} ${b}px, transparent ${b}px`).join(", ")})`
+const tickDashes = (color: string) => `linear-gradient(to bottom, ${[[0, 8], [11, 18], [21, 28], [31, 39]].map(([a, b], i) => `${i ? `transparent ${a}px, ` : ""}${color} ${a}px, ${color} ${b}px, transparent ${b}px`).join(", ")})`
+const WAYBACK_DASHES = tickDashes(WAYBACK_TICK_COLOR)
 
 // A Wayback tick's own release/mosaic label (t.label, from releaseDateLabel)
 // is a catalog-wide publish date — the REAL per-tile imagery date can differ
@@ -2791,10 +2792,10 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                     style={{ left: `${tickLeftPct(t)}%` }}
                   >
                     <div
-                      // Hollow and dashed, as Wayback's ticks without a date: an item whose image is
-                      // not published (nothing to put on a view).
-                      className={cn("absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 mx-auto", isPickableTick(t) ? "w-1" : "w-1.5 rounded-[2px] border border-dashed bg-transparent")}
-                      style={isPickableTick(t) ? { backgroundColor: SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)", opacity: 0.85 } : { borderColor: SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)" }}
+                      // Dashed, as Wayback's ticks whose imagery date is not known yet: an item
+                      // whose image is not published (nothing to put on a view).
+                      className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 mx-auto w-1"
+                      style={isPickableTick(t) ? { backgroundColor: SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)", opacity: 0.85 } : { background: tickDashes(SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)") }}
                     />
                     {renderDropRing(t)}
                   </div>
