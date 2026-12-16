@@ -1464,11 +1464,13 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
             </div>
             <div className="flex items-center justify-between gap-2 min-w-0">
               <Tooltip>
-                <TooltipTrigger delay={0} render={<Label htmlFor="camera-narrow-lens-tiles" className="min-w-0 cursor-help">Sharper tiles with a narrow lens</Label>} />
+                <TooltipTrigger delay={0} render={<Label htmlFor="camera-narrow-lens-tiles" className="min-w-0 cursor-help">Sharper terrain when looking along the ground</Label>} />
                 <TooltipContent className="max-w-[min(360px,90vw)]">
-                  Under a {DEFAULT_VERTICAL_FOV.toFixed(2)}° field of view, a tilted map gets coarse tiles: blurred
-                  imagery, flattened relief. This loads much finer ones. It costs more tiles, and 100 to
-                  200 MB more graphics memory per view. No effect at the default field of view or wider.
+                  Close to the horizon (a pitch over about 80°), or with a field of view under{" "}
+                  {DEFAULT_VERTICAL_FOV.toFixed(2)}°, a tilted map gets coarse tiles: blurred imagery, flattened
+                  relief. This loads finer ones. It costs more tiles and graphics memory: about 130 MB
+                  more per view at 85°, up to 300 MB with a narrow lens. Up to 60° pitch at the default
+                  field of view it changes nothing.
                 </TooltipContent>
               </Tooltip>
               <Switch
