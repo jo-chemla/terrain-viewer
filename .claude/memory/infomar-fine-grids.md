@@ -1,6 +1,6 @@
 ---
 name: infomar-fine-grids
-description: Finer depths than the streamed 10 m grid over the 608 INFOMAR wrecks - GSI per-survey 2 to 5 m GeoTIFFs (491 wrecks, CC BY 4.0, zip download only) and raw sonar pings at NCEI; how to read them, what streams and does not help, cost of hosting cut-outs
+description: Finer depths than the streamed 10 m grid over the 608 INFOMAR wrecks - GSI per-survey 2 to 8 m GeoTIFFs, mostly 2 or 5 m (491 wrecks, CC BY 4.0, zip download only) and raw sonar pings at NCEI; how to read them, what streams and does not help, cost of hosting cut-outs
 metadata:
   type: project
 ---
@@ -41,6 +41,6 @@ INFOMAR's pictures are gridded for the picture itself: file names say 25 cm to 5
 
 ## Hosting cut-outs ourselves
 
-CC BY 4.0 allows it, with the credit. 600 m square around each wreck, Web Mercator float COG, deflate: 217 kB at 2 m (Lusitania), 32 kB at 5 m (540), so about 41 MB for the 491. Making them means inflating 153 TIFFs, 11 GB of downloads, one at a time (the largest inflate to 1 to 2 GB on disk), plus the XYZ zips for 19. Justicia at 2 m from raw pings: 108 kB, but 420 MB of pings for one wreck.
+CC BY 4.0 allows it, with the credit. 600 m square around each wreck, Web Mercator float COG, deflate: 217 kB at 2 m (Lusitania), 32 kB at 5 m (540), so about 41 MB for the 491. Making them means inflating 153 TIFFs, 11 GB of downloads, one at a time (most inflate to under 2.5 GB on disk, the two largest to 10 GB), plus the XYZ zips for 19. Justicia at 2 m from raw pings: 108 kB, but 420 MB of pings for one wreck.
 
 A GitHub release sends no CORS header, so the app cannot read a COG there directly. Use the path the VRT indexes take: `dataset-indexes` release, `datasets.lock.json`, pulled into `public/` at build and served by the site.
