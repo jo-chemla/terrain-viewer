@@ -91,6 +91,7 @@ const instructions = [
   { key: "addOverlayUrl", type: "array", items: "string", repeatable: true, note: "URL overlays made available; overlayBasemapIds (state) turns overlays on." },
   { key: "openSections", type: "array", items: "string", note: "Sidebar sections expanded on load (general, terrainSource, hillshade, drawing …; savedViews opens Bookmarks on its Remote group)." },
   { key: "closeSections", type: "array", items: "string", note: "Sidebar sections collapsed on load." },
+  { key: "hypsoRange", type: "string", note: "view: set Elevation Color's min and max once, on arrival, from the terrain the link opens on." },
   { key: "scrollTo", type: "string", note: "Section key (or element id, or lightDirection: the shadows' light pad, or savedViews: the Bookmarks Remote group) the side panel opens and scrolls to." },
   { key: "iteratorSort", type: "string", note: "Feature Iterator order: a numeric property, highest first (<property>:asc for lowest first)." },
   { key: "iteratorFilter", type: "string", note: "Feature Iterator filter: <property>:<value>, walks only the features with that value." },

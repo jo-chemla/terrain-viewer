@@ -266,7 +266,7 @@ return {
         // .cache/slides-site (built by `pnpm slides:static` or
         // `pnpm slides:pdf`), served by the middleware below.
         bypass: (req) =>
-          req.url?.startsWith("/docs/content/")
+          req.url?.startsWith("/docs/content/") || req.url?.startsWith("/docs/src/")
             ? req.url
             : req.url?.startsWith("/docs/screenshots/")
               ? req.url.replace("/docs/screenshots/", "/docs/public/screenshots/")

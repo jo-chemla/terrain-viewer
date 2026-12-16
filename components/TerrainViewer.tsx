@@ -86,7 +86,8 @@ import { GRID_LAYOUTS, visibleViews, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, s
 import { cn } from "@/lib/utils"
 
 import * as maplibregl from 'maplibre-gl'
-import { getTransform, ensureLegacyTransform, terrainTileCache } from '@/lib/maplibre-internals'
+import { getTransform, ensureLegacyTransform, styleLoaded, terrainTileCache } from '@/lib/maplibre-internals'
+import { ARRIVAL_QUANTILES, viewElevationRange } from '@/lib/hypso-view-range'
 import { registerProtocol } from '@/lib/protocol-registry'
 import { GLYPH_SCHEME, glyphProtocol } from '@/lib/style-overlay'
 // Region readers (WMS, VRT, difference) for exports: see lib/region-readers.ts.
@@ -2341,6 +2342,28 @@ export function TerrainViewer() {
       if (missingBasemap.length) {
         setCustomBasemapSources((prev) => [...prev.filter((s) => !missingBasemapIds.has(s.id)), ...missingBasemap])
       }
+    }
+
+    // `?hypsoRange=view`: Elevation Color's range read from the terrain the
+    // link opens on, once, when its tiles are there (a docs gallery's link
+    // cannot know the depths). Taken off the address before the read range is
+    // written to it, so a link shared from there carries the range itself.
+    if (searchParams.get("hypsoRange") === "view") {
+      let tries = 0
+      const read = () => {
+        const map = mapRefs.A.current?.getMap()
+        const ready = map && styleLoaded(map) && map.areTilesLoaded() && !map.isMoving()
+        const range = ready ? viewElevationRange(map, ARRIVAL_QUANTILES, 256) : null
+        if (!range) { if (++tries < 150) setTimeout(read, 400); return }
+        const url = new URL(window.location.href)
+        url.searchParams.delete("hypsoRange")
+        window.history.replaceState(window.history.state, "", url)
+        // A flat place still gets a metre of range.
+        const pad = Math.max(0, (1 - (range.max - range.min)) / 2)
+        const min = Math.round((range.min - pad) * 10) / 10, max = Math.round((range.max + pad) * 10) / 10
+        setState({ customHypsoMinMax: true, hypsoAutoRange: false, minElevation: min, maxElevation: max, hypsoSliderMinBound: Math.floor(min - (max - min) * 0.2), hypsoSliderMaxBound: Math.ceil(max + (max - min) * 0.2) })
+      }
+      setTimeout(read, 1000)
     }
 
     // One-shot sidebar-fold overrides from the URL: `?openSections=a,b` /
