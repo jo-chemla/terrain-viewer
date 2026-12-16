@@ -1266,7 +1266,7 @@
             "minzoom": 7,
             "maxzoom": 16,
             "tileSize": 256,
-            "bounds": [-12, 50.4, -5.2, 56],
+            "bounds": [-12, 49, -5.2, 56],
             "description": "INFOMAR's own survey grids, mostly 2 m, on 600 m squares around Irish shipwrecks, where its streamed grid has 10 m cells. INFOMAR only publishes them as large zip files, so we cut out the wrecks and host the squares: the depths are the surveys', stored to 8 mm. Around a square it shows INFOMAR's 10 m grid, coarser with distance: zoom in on a wreck (the docs' INFOMAR shipwrecks page links to each). Slope and the other computed modes draw only on the tiles that hold a square. Metres from Lowest Astronomical Tide (EPSG:5861), negative below it; land and unsurveyed water read 0. Not for navigation. CC BY 4.0.",
             "keywords": "infomar shipwreck wreck lusitania carpathia laurentic leinster bathymetry multibeam seabed ireland éire marine institute geological survey ireland gsi depth",
             "resolutionM": 2,
