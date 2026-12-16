@@ -174,6 +174,12 @@ Two Windows gotchas, both in `desktop/README.md`: build from a plain folder (a g
 
 When `dist/docs/index.html` exists (the workflow merges the Next.js export there, as the Pages deploy does), `gen-config.mjs` bundles the docs and the sidebar's Documentation button resolves to `views://app/docs/` offline. The main process handles `new-window-open` (links with `target="_blank"`): a `views://` URL opens in a second window, an `http(s)` one in the system browser. Unverified so far: whether the `views://` handler serves `index.html` for a directory URL (the docs export uses trailing-slash URLs); the fallback would be serving the docs from a local port.
 
+## Menu bar and shortcuts on macOS
+
+macOS routes Cmd+C and the other editing shortcuts through the menu bar, and Electrobun sets none by itself. The app therefore has a small one: the app menu (About, Hide, Cmd+H; Quit, Cmd+Q), **Edit** (Undo, Cmd+Z; Redo, Cmd+Shift+Z; Cut, Cmd+X; Copy, Cmd+C; Paste, Cmd+V; Select All, Cmd+A) and **Window** (Minimize, Cmd+M; Close, Cmd+W). Closing the last window quits the app. Outside a text field, Cmd+Z stays the app's own undo. Windows and Linux have no menu bar: their webviews handle these shortcuts themselves.
+
+Added on 2026-12-16 from Electrobun's source, and not yet tried on a Mac.
+
 ## Fullscreen
 
 The map's fullscreen button uses the browser Fullscreen API on the map container. Inside WebView2 or WKWebView the element fills the webview; whether the native window frame goes away as well has not been checked. Electrobun's `BrowserWindow.setFullScreen()` is there if it does not, wired from the main process.

@@ -31,7 +31,7 @@ import {
   isTourOpenAtom, isSettingsTileServiceOpenAtom, tileUrlsBetaEnabledAtom,
   mapBoundsAtom, MAP_BOUNDS_DEFAULTS, type MapBoundsSettings,
   verticalFovAtom, DEFAULT_VERTICAL_FOV, VERTICAL_FOV_MIN, VERTICAL_FOV_MAX, clampVerticalFov,
-  maxPitchAtom, DEFAULT_MAX_PITCH, MAX_PITCH_MIN, MAX_PITCH_MAX, clampMaxPitch, cameraUnderTerrainAtom,
+  maxPitchAtom, DEFAULT_MAX_PITCH, MAX_PITCH_MIN, MAX_PITCH_MAX, clampMaxPitch, cameraUnderTerrainAtom, narrowLensTilesAtom,
 } from "@/lib/settings-atoms"
 import { docsPageHref, CHANGELOG_ENTRIES, LATEST_CHANGELOG_RELEASED_AT, type ChangelogEntry } from "@/lib/changelog"
 import { MAX_BOUNDS_MODES, type MaxBoundsMode } from "@/lib/max-bounds"
@@ -360,6 +360,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [verticalFov, setVerticalFov] = useAtom(verticalFovAtom)
   const [maxPitch, setMaxPitch] = useAtom(maxPitchAtom)
   const [cameraUnderTerrain, setCameraUnderTerrain] = useAtom(cameraUnderTerrainAtom)
+  const [narrowLensTiles, setNarrowLensTiles] = useAtom(narrowLensTilesAtom)
   const [isSaveProjectOpen, setIsSaveProjectOpen] = useAtom(isSettingsSaveProjectOpenAtom)
   const [isResourcesOpen, setIsResourcesOpen] = useAtom(isSettingsResourcesOpenAtom)
   const [isTileServiceOpen, setIsTileServiceOpen] = useAtom(isSettingsTileServiceOpenAtom)
@@ -1460,6 +1461,22 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                   Reset ({DEFAULT_VERTICAL_FOV.toFixed(2)})
                 </Button>
               </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <Tooltip>
+                <TooltipTrigger delay={0} render={<Label htmlFor="camera-narrow-lens-tiles" className="min-w-0 cursor-help">Sharper tiles with a narrow lens</Label>} />
+                <TooltipContent className="max-w-[min(360px,90vw)]">
+                  Under a {DEFAULT_VERTICAL_FOV.toFixed(2)}° field of view, a tilted map gets coarse tiles: blurred
+                  imagery, flattened relief. This loads much finer ones. It costs more tiles, and 100 to
+                  200 MB more graphics memory per view. No effect at the default field of view or wider.
+                </TooltipContent>
+              </Tooltip>
+              <Switch
+                id="camera-narrow-lens-tiles"
+                checked={narrowLensTiles}
+                className="cursor-pointer shrink-0"
+                onCheckedChange={setNarrowLensTiles}
+              />
             </div>
             <div className="space-y-1">
               <Label htmlFor="camera-max-pitch">Max pitch (degrees)</Label>

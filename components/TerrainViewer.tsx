@@ -34,8 +34,9 @@ import {
   mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, customVectorSourcesAtom, highResTerrainAtom,
   viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom,
   appModeAtom, type AppMode, isHistoricalHostname, isRemHostname, isProdHostname,
-  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch, cameraUnderTerrainAtom, coverageVisibleAtom } from "@/lib/settings-atoms"
+  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch, cameraUnderTerrainAtom, narrowLensTilesAtom, coverageVisibleAtom } from "@/lib/settings-atoms"
 import { setCameraUnderTerrain } from "@/lib/camera-under-terrain"
+import { setNarrowLensTiles } from "@/lib/narrow-lens-tiles"
 import { hydrateAllPersistedCogs, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { withTileResultCache, setTileResultCacheEnabled } from "@/lib/tile-result-cache"
 import { withSlowTileStats, resetSlowTileProgress } from "@/lib/tile-timing-stats"
@@ -1260,6 +1261,7 @@ export function TerrainViewer() {
   const verticalFov = clampVerticalFov(useAtomValue(verticalFovAtom))
   const maxPitchSetting = clampMaxPitch(useAtomValue(maxPitchAtom))
   const cameraUnderTerrain = useAtomValue(cameraUnderTerrainAtom)
+  const narrowLensTiles = useAtomValue(narrowLensTilesAtom)
   const [colorizeMapBorders] = useAtom(colorizeMapBordersAtom)
   const [colorizeMapBordersInset] = useAtom(colorizeMapBordersInsetAtom)
   const [sideColorOverrides] = useAtom(sideColorOverridesAtom)
@@ -3233,6 +3235,14 @@ export function TerrainViewer() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cameraUnderTerrain, activeViewsKey, mapLoaded])
+
+  // Settings → Camera → Sharper tiles with a narrow lens, on every view
+  // (lib/narrow-lens-tiles.ts). Chooses the tiles again, moves no camera.
+  useEffect(() => {
+    setNarrowLensTiles(activeViewIds.map((side) => (mapLoaded[side] ? mapRefs[side].current?.getMap() : undefined))
+      .filter((m): m is NonNullable<typeof m> => !!m), narrowLensTiles)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [narrowLensTiles, activeViewsKey, mapLoaded])
 
   const { theme, setTheme } = useTheme()
   // Embedded in the meta-app wrapper: its theme toggle posts the new theme

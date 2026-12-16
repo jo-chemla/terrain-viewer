@@ -142,9 +142,33 @@ The holes are tiles still loading, and all were gone at rest. They depend on loa
 
 On 6.22.0 the same functions are unchanged. Now, the API call on all sources and the change picked the same terrain tiles there as on 6.13.0, at 70° and 80° for 36.87°, 10°, 5° and 2°.
 
+### In the app [#in-the-app]
+
+Since 2026-12-16, Settings → Camera → **Sharper tiles with a narrow lens** (`narrowLensTilesAtom`, local like the field of view, off by default) applies the change at run time, in `lib/narrow-lens-tiles.ts`, with no patch to the package.
+
+`coveringTiles` asks the transform's details provider `allowVariableZoom(transform, options)`, then reads `options.calculateTileZoom`. The app wraps that method on the two provider classes (mercator and globe) and puts its own function in the options when the lens is narrower than the default. Every tile choice passes there: the sources, the DEM, the terrain tiles, the background and `map.coveringTiles()`. The terrain tiles and the DEM therefore stay in step, which `setSourceTileLodParams` does not do. At the default lens or wider, nothing is put there and MapLibre's own function runs. Never switched on, MapLibre is not touched.
+
+Measured in the app on 2026-12-16, in Chrome, a fresh page for each cell: Matterhorn (45.9763, 7.6586), zoom 14, 1600 × 900, Mapterhorn terrain, hillshade and Esri imagery. Tiles are terrain / hillshade / imagery, the zoom is that of the terrain tile under the center, the size is GPU textures without mipmaps.
+
+| Lens | Pitch | Off | On |
+|---|---|---|---|
+| 2° | 70° | 2 / 2 / 3, z10, 48 MB | 5 / 15 / 40, z12, 139 MB |
+| 2° | 80° | 2 / 2 / 2, z9, 48 MB | 5 / 23 / 61, z11, 161 MB |
+| 10° | 70° | 3 / 10 / 23, z11, 88 MB | 6 / 23 / 55, z12, 176 MB |
+| 10° | 80° | 4 / 10 / 16, z11, 107 MB | 13 / 22 / 48, z12, 297 MB |
+| 36.87° | 70° | 17 / 40 / 75, z13, 408 MB | the same |
+| 36.87° | 80° | 17 / 34 / 56, z13, 395 MB | the same |
+
+- **At the default lens it is free.** The terrain tiles are the same, key for key, and the tile counts per zoom of every source too. Switched on in an open page, the map picture did not change by one pixel.
+- **It takes effect without a reload**, in both directions. Switched on live at 2° the map can hold a few more terrain tiles than a fresh page (7, not 5). Switched off, the choice goes back to what it was; the textures of the cached tiles stay a while (103 MB, not 48).
+- **Four views** at 2° and 70°: every view gets the finer tiles, 141 MB off and 473 MB on.
+- **Globe** at 3° and 70°, zoom 10: one z6 terrain tile off, three at z8 on, the same when the map is switched to the globe with the setting already on.
+
+It is off by default because of that memory, on phones above all, and because it relies on MapLibre internals (checked on 6.13.0). If a later release renames them the switch does nothing. `lib/narrow-lens-tiles.test.ts` compares it with the installed MapLibre sources: run it after an upgrade.
+
 ### Which route
 
-**An upstream pull request**, with both lines: the fall-off, and the terrain tiles following the DEM source's function. Until then, leave the app as it is. Do not call `setSourceTileLodParams` on every source. If a narrow lens matters before a release has the fix, call it on every source but `terrainSource`, and expect loading holes while the lens moves. A pnpm patch would also work, but the app loads MapLibre's minified build, so it would have to be redone at each upgrade.
+**An upstream pull request**, with both lines: the fall-off, and the terrain tiles following the DEM source's function. Until then, the setting above; drop it when a release has the fix. Do not call `setSourceTileLodParams` on every source. Called on every source but `terrainSource`, it only sharpens the imagery and leaves loading holes while the lens moves. A pnpm patch would also work, but the app loads MapLibre's minified build, so it would have to be redone at each upgrade.
 
 ## Not covered
 

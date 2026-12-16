@@ -16,3 +16,7 @@ Found 2026-12-15, details and numbers in `docs/content/docs/dev/maplibre-terrain
 - Never call `setSourceTileLodParams` on the terrain's DEM source: the terrain tiles ignore it, miss their DEM tile
   and fall back to a z5 parent (the Matterhorn at 2,758 m).
 - In MapLibre 6 the transform is `map._camera.transform`, not `map.transform`.
+- The narrow-lens fix is a local setting since 2026-12-16 (Settings → Camera, `narrowLensTilesAtom`,
+  `lib/narrow-lens-tiles.ts`): it wraps `allowVariableZoom` on MapLibre's two covering-tiles provider prototypes and puts
+  `options.calculateTileZoom` there, which `coveringTiles` reads next. That reaches the terrain tiles as well as the DEM.
+  Run `node scripts/test-lib.mjs lib/narrow-lens-tiles.test.ts` after a MapLibre upgrade; drop it once upstream has the fix.

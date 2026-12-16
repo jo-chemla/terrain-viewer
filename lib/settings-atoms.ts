@@ -336,6 +336,12 @@ export const maxPitchAtom = atomWithStorage<number>("maxPitch", DEFAULT_MAX_PITC
  *  default: MapLibre keeps the camera above the terrain, and this replaces
  *  that check on each view's camera (lib/camera-under-terrain.ts). Local. */
 export const cameraUnderTerrainAtom = atomWithStorage<boolean>("cameraUnderTerrain", false, undefined, { getOnInit: true })
+/** Settings → Camera: with a field of view under the default 36.87°, make
+ *  tiles get coarser with distance only as fast as the default lens does
+ *  (lib/narrow-lens-tiles.ts). Changes nothing at the default lens. Off by
+ *  default: a narrow lens then takes more tiles and graphics memory. Local,
+ *  like the field of view itself. */
+export const narrowLensTilesAtom = atomWithStorage<boolean>("narrowLensTiles", false, undefined, { getOnInit: true })
 /** A Terrain Viewer tile service (tile-server/, e.g. http://localhost:3400),
  *  empty for none. When it answers, the Share dialog offers the view as a
  *  QGIS project (its /qgis.qgz with the view's parameters). */

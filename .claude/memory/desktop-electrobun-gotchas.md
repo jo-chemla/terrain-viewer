@@ -122,3 +122,16 @@ the updater compares bundle hashes (`2qxajzkz → b4hy1oeq`), not the
 date-only version. The page's error toast used to print the feed version
 instead of the updater's message (`fold` in lib/desktop-bridge.ts); a
 "ready" after a failed swap now carries the reason.
+
+## No Cmd+C on macOS without an application menu (2026-12-16)
+
+Electrobun 2.0.2 calls `NSApp setMainMenu` only from `ApplicationMenu.setApplicationMenu`,
+so an app that never calls it has no menu bar items and WKWebView gets no
+Cmd+C, V, X, A (the context menu's Copy still works). Fix in index.ts, darwin
+only. In `createMenuFromConfig` (nativeWrapper.mm) only the Edit roles get a
+default shortcut; quit, hide, minimize and close need an `accelerator`
+("Command+Q"; the key is lowercased by the parser, so no Shift slips in).
+Quit goes through `applicationShouldTerminate` to the main process's quit
+sequence, so the tile service still stops. On Windows and Linux the same call
+draws a menu bar in the window: keep it behind the platform check. Read from
+the source, not yet run on a Mac.
