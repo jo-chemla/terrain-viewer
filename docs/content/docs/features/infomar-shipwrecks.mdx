@@ -8,7 +8,7 @@ import { InfomarWreckGallery, PelagosElsewhereTable } from '@/components/wreck-g
 
 INFOMAR, the seabed survey of Geological Survey Ireland and the Marine Institute, lists 608 wrecks in and around Irish waters. This page shows them all: 572 have a sonar picture, 236 a 3D model and 37 a fact sheet. The inventory names 213 of them, among them the [Lusitania](?q=lusitania), the [Carpathia](?q=carpathia), which rescued the Titanic's survivors, and the [Empress of Britain](?q=empress).
 
-**Click a picture to open the wreck in Terrain Viewer**, with hillshade and a color range read from the depths around it. The app streams INFOMAR's 10 m grid, where a 120 m hull is 12 cells long. The pictures come from the wreck surveys themselves, which are far sharper, so expect less detail in the app than in the picture.
+**Click a picture to open the wreck in Terrain Viewer**, with hillshade and a color range read from the depths around it. The app streams INFOMAR's 10 m grid, where a 120 m hull is 12 cells long. The pictures come from the wreck surveys themselves, which are far sharper, so expect less detail in the app than in the picture. [Finer depths exist](#finer-depths), as downloads.
 
 For a dozen wrecks with their story, and for wrecks on 50 cm grids, see [Shipwrecks](/features/shipwrecks).
 
@@ -23,6 +23,26 @@ A name with a question mark is a proposal by [Pelagos](https://mjsechrest2.githu
 Pelagos proposes names for 87 more ADMIRALTY wrecks, from the Channel to Malaysia. Pelagos says they have no public sonar model, and we found no open depth grid that shows them, so they are only listed, with their record in Pelagos.
 
 <PelagosElsewhereTable />
+
+## Finer depths
+
+The 10 m grid is the finest INFOMAR streams. The surveys behind it are finer, and free to download under the same licence (CC BY 4.0), but as zip files that a browser cannot open in place, so the app does not show them.
+
+![The wreck of the Lusitania colored by depth, twice: on the 10 m grid some thirty large squares, on the 2 m grid a hull with its edges and its slope](/screenshots/shipwrecks/infomar-lusitania-10m-2m.png)
+
+*The Lusitania on the 10 m grid the app streams, and on the 2 m grid of its survey. Depths: INFOMAR (Geological Survey Ireland & Marine Institute), CC BY 4.0.*
+
+| Finest grid to download | Wrecks |
+|---|---|
+| Under 3 m, mostly 2 m | 126 |
+| 3 to 4.5 m | 37 |
+| 5 to 8 m, mostly 5 m | 309 |
+| As a list of points (XYZ), not a grid | 19 |
+| **Any of these** | **491 of 608** |
+
+Of the other 117 wrecks, 101 have the ship's raw sonar recordings in [NOAA's archive](https://www.ncei.noaa.gov/maps/bathymetry/), which take sonar software to turn into a grid, and 16 have neither.
+
+The counts come from the outline of each survey, not from its pixels: a wreck near the edge of a survey can fall in a gap. The files are on [INFOMAR's download page](https://www.infomar.ie/maps/Data-Access-and-Download).
 
 ## Credits
 

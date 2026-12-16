@@ -1538,7 +1538,9 @@ const catalogQueryCache = createQueryCache<{ ticks: CatalogTick[]; undated?: Und
 export async function loadCatalogTicks(catalog: string, bbox: Bbox, signal?: AbortSignal, range?: [number, number], onPartial?: PartialTicks): Promise<CatalogTick[]> {
   const key = `${catalog}|${bboxKey(bbox)}|${range ? range.join("-") : ""}`
   const partial: PartialTicks | undefined = onPartial ? (list, progress) => { if (!signal?.aborted) onPartial(list, progress) } : undefined
-  const hit = await catalogQueryCache.get(key, async (sig) => {
+  // The whole view's list is here already: the window's items are a part of it.
+  const whole = range ? catalogQueryCache.peek(`${catalog}|${bboxKey(bbox)}|`) : undefined
+  const hit = whole && range && !whole.cut ? { ...whole, ticks: whole.ticks.filter((t) => t.dateMs >= range[0] && t.dateMs <= range[1]) } : await catalogQueryCache.get(key, async (sig) => {
     let cut: StacCut | undefined
     const ticks = await loadCatalogTicksUncached(catalog, bbox, sig, range, partial, (c) => { cut = c })
     return { ticks, undated: undatedInView.get(catalog), cut }

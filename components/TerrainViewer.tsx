@@ -5020,6 +5020,7 @@ export function TerrainViewer() {
                   position="top-left"
                   placeholder={state.place || "Search and press Enter"}
                   startExpanded={Boolean(state.place)}
+                  onSearch={() => { if (state.place) setState({ place: "" }) }}
                   // A small dot instead of maplibre-gl-geocoder's default big pin,
                   // matching the Elevation Picker's point markers for visual consistency.
                   marker={{

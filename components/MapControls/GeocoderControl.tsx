@@ -17,6 +17,8 @@ type GeocoderControlProps = Omit<MaplibreGeocoderOptions, 'maplibregl' | 'marker
   /** Open expanded rather than as the bare search icon: a link that names its
    *  place (?place=) shows the name as the placeholder straight away. */
   startExpanded?: boolean;
+  /** The user typed a search or picked a result. */
+  onSearch?: () => void;
   marker?: boolean | Omit<MarkerProps, 'longitude' | 'latitude'>;
 
   position: ControlPosition;
@@ -254,8 +256,13 @@ export default function GeocoderControl({
   onResult = () => { },
   onError = () => { },
   startExpanded = false,
+  onSearch,
   ...props
 }: GeocoderControlProps) {
+
+  // The control is built once; its listeners read the current callback.
+  const onSearchRef = React.useRef(onSearch);
+  React.useEffect(() => { onSearchRef.current = onSearch; }, [onSearch]);
 
   const [markerEl, setMarkerEl] = useState<React.ReactNode>(null);
   // Vendor's search/clear glyphs are bold filled paths baked into their own
@@ -350,6 +357,7 @@ export default function GeocoderControl({
       ctrl.on("result", evt => {
         selectFirstOnResults = false; // a manual pick supersedes a pending auto-select
         onResult(evt);
+        searched();
         // A picked result sets _inputEl.value directly (both the library's own
         // click-a-suggestion path and selectFirst() above) rather than typing
         // it in, so it never fires a native "input" event — the listener
@@ -429,6 +437,12 @@ export default function GeocoderControl({
       const setExpanded = (next: boolean) => {
         geocoderEl()?.classList.toggle("geocoder-collapsed", !next);
       };
+      // A search replaces the place the link named: no longer its title.
+      const searched = () => {
+        geocoderEl()?.classList.remove("geocoder-titled");
+        (ctrl as unknown as GeocoderInternals)._inputEl?.removeAttribute("title");
+        onSearchRef.current?.();
+      };
       // `_inputEl` doesn't exist yet here — MaplibreGeocoder only builds its
       // DOM inside onAdd(map), which react-map-gl's useControl calls AFTER
       // this factory returns `ctrl`. Wrapping onAdd (rather than attaching
@@ -440,7 +454,9 @@ export default function GeocoderControl({
         const inputEl = (ctrl as unknown as GeocoderInternals)._inputEl;
         inputEl?.addEventListener("focus", () => setExpanded(true));
         inputEl?.addEventListener("input", () => {
-          if (inputEl.value.length > 0) setExpanded(true);
+          if (inputEl.value.length === 0) return;
+          setExpanded(true);
+          searched();
         });
         // Only collapses on blur while empty — picking a suggestion (mousedown
         // on the list before blur) or clicking the Clear (×) button both blur

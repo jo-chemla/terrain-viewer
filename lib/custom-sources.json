@@ -6386,6 +6386,42 @@
             "keywords": "Evan Applegate Casey Handmer map art artwork cartography San Francisco SF California land cover bathymetry",
             "description": "Tomales Point to Pescadero in land cover and 50-foot bathymetry, on a sheet turned 41 degrees. The picture has no transparency: the corners around the turned sheet are black. 0.8 MB, 2921 x 3017 pixels. One picture placed by its corners, not tiles. Placed to about 1 km by Casey Handmer, whose site serves it: artwork on the ground, not for navigation or measurement. Checked 2026-12-16: CORS open.",
             "infoUrl": "https://evanapplegate.com/map-design-files/"
+        },
+        {
+            "id": "applegate-la-vegetation",
+            "name": "USA - Los Angeles Vegetation by Evan Applegate, drawings by Ezra Butt (map art)",
+            "url": "https://maps.caseyhandmer.com/applegate/la-vegetation.webp",
+            "type": "image",
+            "role": "overlay",
+            "stack": "top",
+            "loadWithSamples": false,
+            "bounds": [-118.6060, 33.5259, -118.0369, 34.2616],
+            "coordinates": [[-118.6059668, 34.2615947], [-118.036858, 34.2615947], [-118.036858, 33.525889], [-118.6059668, 33.525889]],
+            "attribution": "Map by Evan Applegate (evanapplegate.com), illustration by Ezra Butt; georeferenced by Casey Handmer (maps.caseyhandmer.com)",
+            "shortAttribution": "Evan Applegate, Ezra Butt",
+            "licenseName": "Not stated for this sheet (the author's public domain design files leave out \"certain illos\", and this one carries another artist's drawings)",
+            "licenseUrl": "https://evanapplegate.com/map-design-files/",
+            "keywords": "Evan Applegate Ezra Butt Casey Handmer map art artwork cartography Los Angeles LA California vegetation trees plants botany illustration dark",
+            "description": "Twenty trees and plants of Los Angeles numbered on a dark relief map of the city, San Fernando Valley to Long Beach, with Ezra Butt's drawings over the sea. 4.9 MB, 3853 x 6000 pixels: a phone whose GPU stops at 4096 pixels may not draw it. One picture placed by its corners, not tiles. Placed to about 500 m by Casey Handmer, whose site serves it: artwork on the ground, not for navigation or measurement. Checked 2026-12-16: CORS open.",
+            "infoUrl": "https://evanapplegate.com/map-design-files/"
+        },
+        {
+            "id": "applegate-maine",
+            "name": "USA - Coastal Maine by Evan Applegate (map art)",
+            "url": "https://maps.caseyhandmer.com/applegate/maine.webp",
+            "type": "image",
+            "role": "overlay",
+            "stack": "top",
+            "loadWithSamples": false,
+            "bounds": [-70.9435, 43.0262, -70.0374, 43.9962],
+            "coordinates": [[-70.9435169, 43.996213], [-70.0374208, 43.996213], [-70.0374208, 43.0262201], [-70.9435169, 43.0262201]],
+            "attribution": "Map by Evan Applegate (evanapplegate.com); georeferenced by Casey Handmer (maps.caseyhandmer.com)",
+            "shortAttribution": "Evan Applegate",
+            "licenseName": "Not stated",
+            "licenseUrl": "https://evanapplegate.com/",
+            "keywords": "Evan Applegate Casey Handmer map art artwork cartography Maine Portland Kennebunkport Casco Bay topographic contour coast",
+            "description": "Portsmouth to Casco Bay in fine brown contours (20 feet on the sheet), with the lakes and the sea in blue lines, at 1:100,000. The picture has no transparency: the corners around the turned sheet are black. 5.6 MB, 4065 x 6000 pixels: a phone whose GPU stops at 4096 pixels may not draw it. One picture placed by its corners, not tiles. Placed to about 20 m by Casey Handmer, whose site serves it: artwork on the ground, not for navigation or measurement. Checked 2026-12-16: CORS open.",
+            "infoUrl": "https://evanapplegate.com/"
         }
     ],
     "SAMPLE_TERRAIN_BROWSE_ONLY": [

@@ -40,6 +40,8 @@ The order of events on the failing view: terrain set, index built with no DEM, s
 
 **What the app does now.** It calls `setTerrain` again when the source bound to the terrain is no longer the one in the style (a `sourcedata` listener in `TerrainViewer.tsx`). Tested from outside on the six views above, all came back to 0 m; with the fix in the app, four of those places and a two-view split are on the right source and 0 m off, without the earlier `resetElevationCache()` workaround. An upgrade to 6.22 alone would fix the clicks and leave the terrain on the wrong source, so the app needs this either way.
 
+**Why not a new id per source?** Naming the source after the DEM and its max zoom (`terrain-mapterhorn-17`) would make `getTerrain()` tell the truth, and would let the new source be added before the old one goes. It would not bind the terrain by itself: MapLibre keeps the terrain on the source it was given until `setTerrain` is called, so the same listener stays, with one more id to pass to the exports and the tile-zoom readout, which look the source up by name. The app keeps one fixed id and compares the source objects.
+
 ## Narrow lens on 3D terrain [#narrow-lens]
 
 [Issue 7146](https://github.com/maplibre/maplibre-gl-js/issues/7146): with a narrow field of view and a high pitch, MapLibre picks very coarse tiles. The proposed change computes the fall-off from the default 36.87° when the lens is narrower.

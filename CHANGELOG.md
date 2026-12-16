@@ -1,3 +1,25 @@
+# Changelog — Finer Shipwreck Depths, Five Maps by Evan Applegate
+
+<!-- released: 2026-12-16T14:25 -->
+
+#### TL;DR
+
+- **[INFOMAR's finer depths](/docs/features/infomar-shipwrecks/#finer-depths)**: which of the 608 wrecks have a 2 to 8 m survey grid to download.
+- **Two more maps by Evan Applegate** in the Library: Los Angeles Vegetation and Coastal Maine.
+
+#### Details
+
+##### App
+
+- Timeline: a zoom stays where you put it when *Within the timeline window* asks a catalog again, and a catalog already read in full is not asked twice.
+- Timeline: dashed ticks (no image published) are lighter.
+- The place a link names leaves the search box, and the address, once you search for another.
+- Open in: OpenStreetMap and the Heritage Map come first among the other maps.
+
+##### Docs
+
+- [Vector Overlays](/docs/features/vector-overlays/): the 3D roof gallery loads by itself when you reach it.
+
 # Changelog — Names on the Map, Open Licences Only
 
 <!-- released: 2026-12-16T13:21 -->

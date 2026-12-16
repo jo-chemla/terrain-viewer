@@ -1240,13 +1240,27 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
     adaptAxisWanted.current = false
     heldDomain.current = { min: items[0].dateMs, max: items[items.length - 1].dateMs }
   }
+  // While the user is zoomed in, the axis keeps every date it had: the ticks at hand
+  // can be a part only (a catalog asked again for the zoomed dates, a list still
+  // loading, another place), and an axis cut to them took the user's zoom with it.
+  // Zooming all the way out reads it from the ticks again; so does another pill.
+  const zoomedDomain = useRef<{ min: number; max: number } | null>(null)
   const pillsKey = `${timelineSourcesForPills.join()}|${selectedCatalogs.join()}|${resolutionClasses.join()}`
   const lastPillsKey = useRef(pillsKey)
   useEffect(() => {
-    if (lastPillsKey.current !== pillsKey) { lastPillsKey.current = pillsKey; adaptAxis() }
-  }, [pillsKey, adaptAxis])
-  const fullMin = waybackWanted ? heldDomain.current.min : items[0]?.dateMs ?? 0
-  const fullMax = waybackWanted ? heldDomain.current.max : items[items.length - 1]?.dateMs ?? fullMin + 1
+    if (lastPillsKey.current === pillsKey) return
+    lastPillsKey.current = pillsKey
+    // With the window filter on, the ticks are the window's only: no axis to read from them.
+    if (!windowFilterOn) zoomedDomain.current = null
+    adaptAxis()
+  }, [pillsKey, adaptAxis, windowFilterOn])
+  const ticksDomain = waybackWanted ? heldDomain.current : items.length ? { min: items[0].dateMs, max: items[items.length - 1].dateMs } : viewWindow ?? { min: 0, max: 1 }
+  if (!viewWindow) zoomedDomain.current = items.length ? ticksDomain : null
+  else {
+    const kept = zoomedDomain.current ?? ticksDomain
+    zoomedDomain.current = { min: Math.min(kept.min, ticksDomain.min), max: Math.max(kept.max, ticksDomain.max) }
+  }
+  const { min: fullMin, max: fullMax } = zoomedDomain.current ?? ticksDomain
   const fullSpan = Math.max(1, fullMax - fullMin)
   const defaultMin = fullMax > DEFAULT_VIEW_FLOOR_MS ? Math.max(fullMin, DEFAULT_VIEW_FLOOR_MS) : fullMin
   // The actual reachable zoom-out/pan boundary — every fullMin/fullMax used
@@ -2794,7 +2808,7 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                     <div
                       // Dashed, as Wayback's ticks whose imagery date is not known yet: an item
                       // whose image is not published (nothing to put on a view).
-                      className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 mx-auto w-1"
+                      className={cn("absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 mx-auto w-1", !isPickableTick(t) && "opacity-45")}
                       style={isPickableTick(t) ? { backgroundColor: SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)", opacity: 0.85 } : { background: tickDashes(SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)") }}
                     />
                     {renderDropRing(t)}

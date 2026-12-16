@@ -4,14 +4,13 @@
 //
 //   <ExternalEmbed href="https://example.org/demo" title="Roof gallery" credit="MapLibre, BSD 2-Clause" creditHref="https://github.com/..." />
 //
-// Nothing is asked of the other site until the reader clicks: these demos
-// are WebGL or WebAssembly, and a page should not pay for one (or send the
-// reader's address to a third party) unasked. Closing it removes the iframe
-// and frees its GPU context. Only for a site whose headers allow framing (no
+// The demo loads by itself once the reader scrolls near it: these are WebGL or
+// WebAssembly, and a reader of the top of the page should not pay for one.
+// Closing it removes the iframe and frees its GPU context. Only for a site whose headers allow framing (no
 // X-Frame-Options, no CSP frame-ancestors) and whose licence is open; the
 // credit is always shown. Our own app has its own component, app-embed.tsx.
 import { ArrowUpRight, Play, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const linkClass = 'font-medium underline underline-offset-4 decoration-fd-primary/40 hover:decoration-fd-primary text-fd-foreground';
 
@@ -30,12 +29,24 @@ export function ExternalEmbed({
 }) {
   const [loaded, setLoaded] = useState(false);
   const host = new URL(href).hostname;
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const seen = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      seen.disconnect();
+      setLoaded(true);
+    }, { rootMargin: '300px' });
+    if (box.current) seen.observe(box.current);
+    return () => seen.disconnect();
+  }, []);
 
   return (
     <figure className="not-prose my-8">
       <div
+        ref={box}
         className="relative w-full overflow-hidden rounded-lg border border-fd-border bg-fd-muted shadow-sm"
-        style={{ height: loaded ? 'clamp(420px, 75vh, 640px)' : '200px' }}
+        // One height, loaded or not: the page must not move under the reader.
+        style={{ height: 'clamp(420px, 75vh, 640px)' }}
       >
         {loaded ? (
           <iframe

@@ -160,6 +160,41 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
     },
   },
   {
+    id: "openstreetmap",
+    group: "other",
+    label: "OpenStreetMap",
+    // openstreetmap.org/#map={zoom}/{lat}/{lon}. Its zoom counts 256 px
+    // tiles, one more than maplibre's 512 px zoom for the same view, and is
+    // a whole number up to 19 on the standard layer.
+    buildUrl: ({ lat, lng, zoom }) =>
+      `https://www.openstreetmap.org/#map=${Math.max(0, Math.min(19, Math.round(zoom + 1)))}/${lat.toFixed(5)}/${lng.toFixed(5)}`,
+  },
+  {
+    id: "heritage-map",
+    group: "other",
+    label: "Heritage Map",
+    // Iconem / HeritageWatch's Heritage map (Iconem/open-geodata-catalog,
+    // tools/): OSM heritage, OSM damage and Wikidata heritage on one MapLibre
+    // map. Its state is in the query (nuqs, tools/src/lib/state.ts): `lat`,
+    // `lng` and `z`, MapLibre's own zoom, written back with 5 and 2 decimals.
+    // Checked on the deployment on 2026-12-04: ?lat=45.4371&lng=12.3326&z=12.5
+    // opened with the map's center and zoom at exactly those values. Since
+    // 2026-12-06 the link also opens its panels (`open`), colors the sites by
+    // source (`color`) and turns on `invBeta`, as the user asked; since
+    // 2026-12-07 the panels are search, sources, state, style, map and filters,
+    // on a satellite basemap (`basemap`) with named sites only (`named`). Until
+    // then this entry opened the TerriaMap at the site's root through Terria's
+    // `#start=` init JSON (an extent, Terria has no center and zoom). Since
+    // 2026-12-08 the camera's `pitch` and `bearing` go too (the tool reads
+    // both, defaulting to 0, and writes them back with 1 decimal, the bearing
+    // signed as MapLibre's): only when not 0 at that rounding.
+    buildUrl: ({ lat, lng, zoom, bearing, pitch }) => {
+      const signedBearing = bearing > 180 ? bearing - 360 : bearing
+      const camera = (+signedBearing.toFixed(1) ? `&bearing=${signedBearing.toFixed(1)}` : "") + (+pitch.toFixed(1) ? `&pitch=${pitch.toFixed(1)}` : "")
+      return `https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&z=${zoom.toFixed(2)}${camera}&open=search,sources,state,style,map,filters&color=source&invBeta=true&basemap=satellite&named=true`
+    },
+  },
+  {
     id: "shademap",
     group: "other",
     label: "ShadeMap (sun and shadows)",
@@ -199,41 +234,6 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
   // which is a coverage question rather than a fixed destination - they are
   // the "Esri Integrated Mesh" coverage overlay, and clicking one of those
   // footprints opens that service in Scene Viewer (lib/coverage-overlays.ts).
-  {
-    id: "openstreetmap",
-    group: "other",
-    label: "OpenStreetMap",
-    // openstreetmap.org/#map={zoom}/{lat}/{lon}. Its zoom counts 256 px
-    // tiles, one more than maplibre's 512 px zoom for the same view, and is
-    // a whole number up to 19 on the standard layer.
-    buildUrl: ({ lat, lng, zoom }) =>
-      `https://www.openstreetmap.org/#map=${Math.max(0, Math.min(19, Math.round(zoom + 1)))}/${lat.toFixed(5)}/${lng.toFixed(5)}`,
-  },
-  {
-    id: "heritage-map",
-    group: "other",
-    label: "Heritage Map",
-    // Iconem / HeritageWatch's Heritage map (Iconem/open-geodata-catalog,
-    // tools/): OSM heritage, OSM damage and Wikidata heritage on one MapLibre
-    // map. Its state is in the query (nuqs, tools/src/lib/state.ts): `lat`,
-    // `lng` and `z`, MapLibre's own zoom, written back with 5 and 2 decimals.
-    // Checked on the deployment on 2026-12-04: ?lat=45.4371&lng=12.3326&z=12.5
-    // opened with the map's center and zoom at exactly those values. Since
-    // 2026-12-06 the link also opens its panels (`open`), colors the sites by
-    // source (`color`) and turns on `invBeta`, as the user asked; since
-    // 2026-12-07 the panels are search, sources, state, style, map and filters,
-    // on a satellite basemap (`basemap`) with named sites only (`named`). Until
-    // then this entry opened the TerriaMap at the site's root through Terria's
-    // `#start=` init JSON (an extent, Terria has no center and zoom). Since
-    // 2026-12-08 the camera's `pitch` and `bearing` go too (the tool reads
-    // both, defaulting to 0, and writes them back with 1 decimal, the bearing
-    // signed as MapLibre's): only when not 0 at that rounding.
-    buildUrl: ({ lat, lng, zoom, bearing, pitch }) => {
-      const signedBearing = bearing > 180 ? bearing - 360 : bearing
-      const camera = (+signedBearing.toFixed(1) ? `&bearing=${signedBearing.toFixed(1)}` : "") + (+pitch.toFixed(1) ? `&pitch=${pitch.toFixed(1)}` : "")
-      return `https://terria-catalog.prod.heritagewatch.ai/tools/heritage-map/?lat=${lat.toFixed(5)}&lng=${lng.toFixed(5)}&z=${zoom.toFixed(2)}${camera}&open=search,sources,state,style,map,filters&color=source&invBeta=true&basemap=satellite&named=true`
-    },
-  },
   {
     id: "mapillary",
     group: "street",
