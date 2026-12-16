@@ -37,7 +37,7 @@ Research of 2026-12-16. The list is `docs/scripts/fine-wrecks.json`: 42 wrecks, 
 | Canada CHS NONNA, WCS `nonna-geoserver.data.chs-shc.ca` | Raw F32, CORS `*`, but 10 m. Empress of Ireland (48.6253, -68.4090) is a hull-shaped strip. Too coarse |
 | Norway Kartverket, `NHM_DTM_TOPOBATHY_25833` ImageServer | Raw 1 m, CORS, but small areas cut at -30 m; only unnamed small boats |
 | New Zealand LINZ, `nz-coastal` COGs on S3 | Raw 1 m, CORS `*`, CC BY 4.0, lidar to about -20 m. Rena: reef only. HMNZS Canterbury and Wellington: no data |
-| AusSeabed | WCS lists no coverage; ZIP downloads, HMAS Canberra's returns 403 |
+| AusSeabed | WCS lists no coverage; ZIP downloads. HMAS Canberra's answers since 2026-12-16: 720 KB, 0.5 m COG inside, very sharp, see [[hostable-datasets]] |
 | EMODnet WCS | 115 m |
 | UK ADMIRALTY | Keyed pictures and downloads, no raw stream |
 | UK Environment Agency multibeam | ZIP downloads; guessed WCS names 404 |

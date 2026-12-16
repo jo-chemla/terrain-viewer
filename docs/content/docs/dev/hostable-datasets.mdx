@@ -1,0 +1,239 @@
+---
+title: Open elevation data worth hosting as small extracts
+sidebarTitle: Hostable datasets
+icon: PackageOpen
+description: Open terrain and seabed grids that no site streams to a browser, ranked by what they would show against what it costs to cut out, convert and host them - Irish monuments, British wreck surveys, Amazon earthworks, Puuc hills lidar, Danube tells - with licences, sizes, build plans, the ones rejected, and whether unknown wrecks can be found in open bathymetry
+---
+
+Some of the best elevation data is open but cannot be opened on the map. It sits in zip archives, in point clouds, or on servers that send no CORS header. For Irish wrecks this was solved by [cutting small squares out of the INFOMAR grids](/dev/dataset-indexes#infomar-cut-outs-around-the-wrecks) and hosting them as one PMTiles archive: 452 wrecks in 163 MB, built in 65 minutes by a GitHub Action.
+
+This page lists what else deserves the same work. Addresses, sizes and licences were checked on 2026-12-16 unless a line says otherwise. Nothing here is built yet.
+
+## The ranking
+
+| Rank | Dataset | What it shows | Finest cell | To host | Licence | Effort |
+|---|---|---|---|---|---|---|
+| 1 | [Irish monuments, both sides of the border](#1-irish-monuments) | Newgrange, Knowth, Navan Fort, Skellig Michael | 0.1 to 2 m | about 120 MB (estimate) | CC BY 4.0 and OGL | One script, one Action of about 1 h |
+| 2 | [British wreck surveys and HMAS Canberra](#2-british-wreck-surveys-and-hmas-canberra) | HMS M2, HMS London, HMS K4, SS Mendi | 0.25 to 2 m | about 50 MB (estimate) | OGL-type, to read at download; CC BY 4.0 for Canberra | The INFOMAR script, after a person downloads 93 files |
+| 3 | [Amazon earthworks](#3-amazon-earthworks) | Ring ditches and roads in Acre | 1 m | under 10 MB (estimate) | CC BY 4.0 | Point cloud to ground model, 3 to 6 places |
+| 4 | [G-LiHT over Kiuic, Yucatán](#4-g-liht-over-kiuic) | Maya settlement in the Puuc hills | 1 m | about 140 MB or less | Public domain (NASA) | Three files to convert |
+| 5 | [Tells of the lower Danube](#5-tells-of-the-lower-danube) | Gumelnița, Sultana and other prehistoric mounds | 1 m | under 350 MB | CC BY 4.0 | Five files to convert |
+
+Two smaller finds need no hosting at all: see [Already streamable](#already-streamable).
+
+## Build plans
+
+### 1. Irish monuments
+
+Ireland has no fine terrain in [Mapterhorn](https://mapterhorn.com), neither the Republic nor Northern Ireland, so the app falls back to 30 m there. Two open surveys fill the gap exactly where the monuments are.
+
+**The Republic.** Geological Survey Ireland and the Discovery Programme publish 605 heritage tiles, listed with their download address, cell and licence in [one open index](https://gsi.geodata.gov.ie/server/rest/services/Lidar/IE_GSI_LiDAR_Coverage_GSI_DCHG_DP_IE26_ITM/MapServer/0). The files are zips of ArcGrid, ASCII or GeoTIFF, in Irish Transverse Mercator (EPSG:2157). No login. The server answers Range requests but sends no CORS header. The licence field of the index reads: "Contains Irish Public Sector Data (Geological Survey Ireland & Discovery Programme) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence." Extracts may be redistributed with that line.
+
+**Northern Ireland.** The Historic Environment Division flew [39 lidar surveys](https://www.data.gov.uk/dataset/cfdad463-3258-4807-a2fe-529feb5ee90c/historic-environment-division-lidar) over archaeological landscapes from 2008 to 2014, about 130 km². The notice says: "The data is provided 'as is' under an Open Government Licence and is not supported." 34 zips were found, 17.9 GB in all. No login, Range requests answered, no CORS header. Each zip holds small ASCII tiles (250 m wide in the Navan one), so a script can read only the tiles around a monument. Cells are 0.2 m, and 0.125 m at Kiltierney and Cornashee. One survey, Mount Stewart, is at 0.5 m.
+
+Test renders of Newgrange, Skellig Michael and Navan Fort are sharp. At Navan the bank, the ditch, the 40 m mound and the ploughed-out ring barrow beside it can all be read.
+
+Places to start with:
+
+| Place | Source file | Cell |
+|---|---|---|
+| Newgrange and Dowth | `700_770.zip` | 1 m |
+| Knowth | `695_770.zip` | 1 m |
+| Skellig Michael | `42455605.zip` and 5 neighbours, 73 MB | 0.1 m |
+| Dún Ailinne | `68107070.zip` and 3 neighbours, 245 MB | 0.25 m |
+| Newtown Jerpoint, deserted medieval town | 6 tiles, 524 MB | 0.14 m |
+| Rathcroghan and Carnfree | `P_578782.zip`, `P_582778.zip` and neighbours | 1 m |
+| Carrowkeel and Heapstown | `P_574812.zip`, `P_576816.zip` and neighbours | 1 m |
+| Tara | `OPW_2790.zip` | 2 m |
+| Hill of Ward (Tlachtga) | `OPW_2482.zip` | 2 m |
+| Carrowmore | `OPW_1067.zip`, `TII_769.zip` | 2 m |
+| Rathcoran, Rathgall, Mooghaun, Faughart, Trim | `OPW_2729`, `2812`, `694`, `3025`, `2613` | 2 m |
+| Navan Fort | `Navan.zip`, tiles by Range | 0.2 m |
+| Tullaghoge, Donegore, Lyles Hill, Dunmull, Giants Sconce | one zip each | 0.2 m |
+| Black Pig's Dyke, Cornashee, Kiltierney, Crossmurrin | one zip each | 0.125 to 0.2 m |
+| Dunseverick, Dundrum, Inch Abbey, Greyabbey, Bonamargy, Scrabo, Struell | one zip each | 0.2 m |
+
+- **Squares:** 1 km; 2 km at the Boyne tombs, Navan and Rathcroghan.
+- **Zooms:** 8 to 18 where the cell is 0.25 m or finer, 8 to 17 at 1 m, 8 to 16 at 2 m.
+- **Height step:** 1/32 m. Measured on Navan, this costs 1.8 MB per km² at zoom 18 alone and 0.55 MB at zoom 17. A step of 1/128 m costs 70 % more and shows mostly lidar noise.
+- **Archive:** one PMTiles, about 120 MB for 40 to 50 places. This is an estimate from the Navan figures.
+- **Action:** about 1 h, for roughly 1.2 GB of zips from Ireland plus the Northern tiles read by Range. Also an estimate.
+- **Page:** a new gallery, "Irish monuments", beside [Large geoglyphs](/features/large-geoglyphs).
+
+Trap: a tile can be half empty. The Rathcroghan one has no data on its eastern side, and whether the main mound is covered is not verified. The script should report the share of empty cells per square and drop the bad ones.
+
+### 2. British wreck surveys and HMAS Canberra
+
+**HMAS Canberra** can be done today. The frigate was sunk as a dive site off Ocean Grove, Australia. AusSeabed serves [a 720 KB zip](https://files.ausseabed.gov.au/survey/HMAS%20Canberra%20Bathymetry%202020%200.5m.zip) with a 0.5 m GeoTIFF inside (EPSG:32755, CC BY 4.0, survey by Deakin University). In a test render the whole hull, the deck and the masts are visible. It fits in one small file on a release.
+
+**The ADMIRALTY Seabed Mapping Service** holds 7,456 surveys. Its [metadata list](https://seabedmappingservice-live.azurewebsites.net/api/featuremetadata) is open. In it, 124 surveys carry a wreck or a ship in their title. 93 of them are at 2 m or finer, and these 93 weigh only 243 MB together. Examples:
+
+| Survey | Cell |
+|---|---|
+| HMS Ludlow | 0.25 m |
+| HMS M2 (submarine with a seaplane hangar) | 0.5 m |
+| HMS K4 | 0.5 m |
+| HMS London, west and east parts | 0.5 m |
+| HMS Drake, Rathlin Island | 2 m |
+| SS Mendi | 2 m |
+| UC-78 | 2 m |
+| Scapa Flow 2009, 374 MB | 2 m |
+
+The catch is the download: it needs a free account. No account was made for this research, so the file format and the exact licence text in the pack are not verified. ADMIRALTY describes the data as ["freely available under the UKHO Bathymetry Data Licence (similar to an Open Government Licence or OGL)"](https://www.admiralty.co.uk/introducing-new-seabed-mapping-service). Read that licence before hosting anything.
+
+- **First step, by a person:** sign in, download the 93 surveys once, keep the licence file.
+- **Squares:** 600 m, as for INFOMAR; the whole grid when the survey is smaller.
+- **Zooms:** 8 to 17, and to 18 for the 0.25 and 0.5 m grids.
+- **Archive:** one PMTiles, about 50 MB. Estimate from INFOMAR's 0.27 MB per wreck at zoom 16, multiplied by about three for one zoom more, with fewer wrecks.
+- **Action:** a few minutes, once the files are on a release.
+- **Page:** [Shipwrecks](/features/shipwrecks), in its table of the sharpest hulls.
+
+Several of these wrecks are war graves. The survey grids are already public; the cards should say so and link to the rules, as the page [already does](/features/shipwrecks#a-note-on-respect-and-the-law).
+
+### 3. Amazon earthworks
+
+No terrain source in the app shows a single Amazon geoglyph: the [gallery](/features/amazon-geoglyphs) is imagery only. One open lidar set changes that for a few places.
+
+INPE's EBA project published 813 lidar transects on Zenodo, in two records: [Mato Grosso, Amazonas and Pará](https://zenodo.org/records/7636454) and [Acre and Rondônia](https://zenodo.org/records/7689909). CC BY 4.0, no login. Each transect is a strip of about 12.5 km by 300 m with at least 4 returns per m². The files are LAZ point clouds inside 13 zips, 181 GB in all, but one transect (160 to 290 MB) can be taken out of its zip by Range.
+
+All 813 outlines were compared with two published site lists ([Peripato et al. 2023](https://zenodo.org/records/10214943), [Walker et al. 2023](https://doi.org/10.7717/peerj.15137)). The strips are narrow, so few sites fall on one:
+
+| Transect | Site | State |
+|---|---|---|
+| `NP_T-0414`, Acre, 221 MB | -9.8548, -67.2714 | Seen: a ring ditch about 90 m across with banked roads leading out |
+| `NP_T-0621`, Amazonas, 278 MB | -3.2595, -58.0195 | 49 m from the strip's centre line, not opened |
+| `NP_T-0333`, Pará, 169 MB | -1.9759, -55.6036 | 252 m from the centre line, may be off the strip, not opened |
+| `NP_T-0359`, `0662`, `0357`, Amazonas | -2.9618, -59.9337 | Dark earth site, little relief expected |
+
+- **Method:** take the LAZ out by Range, classify the ground again with PDAL (the ground class supplied contains canopy under forest), grid at 1 m.
+- **Squares:** 1 km along the strip. The strip is only 300 m wide, so fill the rest with the app's usual global terrain or leave it empty.
+- **Zooms:** 8 to 17.
+- **Archive:** under 10 MB, as one PMTiles or a COG per place.
+- **Action:** about 1 GB to download, under 30 min. Estimate.
+- **Page:** [Amazon geoglyphs](/features/amazon-geoglyphs), as its first terrain views.
+
+Only use sites whose position is already published. Some communities have asked for care with sacred places, and the gallery [says so](/features/amazon-geoglyphs#a-note-on-ethics). A strip that shows something unlisted goes to the authors or to IPHAN, not on the map.
+
+### 4. G-LiHT over Kiuic
+
+The library already has the three Kiuic blocks of NASA's G-LiHT survey, but they only open through a local proxy or a browser extension, and as 8-bit pictures with steps of 0.2 to 0.3 m ([details](/dev/g-liht)). NASA's own Float32 ground models are three `_DTM.tif.gz` files of 104, 13.5 and 20.2 MB. No login, no CORS header, public domain.
+
+- **Build:** unpack, reproject, write three COGs or one PMTiles at zooms 8 to 17 with a 1/128 m step.
+- **Coverage:** all of it, about 93 km². No squares to choose.
+- **Archive:** about 50 to 90 MB as PMTiles, 140 MB or less as COGs. Estimate.
+- **Action:** about 10 min. Estimate.
+- **Page:** the three existing library entries switch address; [Related work](/resources/related-work#archaeology) links the Maya data.
+
+The cheapest of the five after HMAS Canberra, and it removes a setup step for everyone.
+
+### 5. Tells of the lower Danube
+
+[Zenodo 7083094](https://zenodo.org/records/7083094) holds five 1 m ground models of the Mostiștea valley and the Danube plain in Romania: Gumelnița, Sultana, Măriuța, Chiselet and Valea Orbului. These are settlement mounds of the fifth millennium BC. 344 MB in all, 65 to 72 MB each, EPSG:3844, CC BY 4.0. Zenodo sends CORS and answers Range, but the files are Float64 in strips without overviews, so a browser would read most of a file to draw one view.
+
+- **Build:** convert to Float32 COGs, one per site; or cut 2 km squares round each tell into the PMTiles of plan 1.
+- **Zooms:** 8 to 17.
+- **Size:** under 350 MB as COGs, about 15 MB as squares. Estimate.
+- **Action:** under 10 min. Estimate.
+- **Page:** [Large geoglyphs](/features/large-geoglyphs), or a page on tells.
+
+Mapterhorn has a 0.5 m source for parts of Romania, but not here: it serves nothing finer than zoom 12 over the plain between Oltenița and Călărași.
+
+## After the first five
+
+- **Greenland sites.** Drone models at 0.1 m of archaeological sites on [Nuusaq](https://zenodo.org/records/7962385) (170 MB) and at [Atanikerluk](https://zenodo.org/records/7936978) (188 MB). CC BY 4.0, CORS, strips without overviews. Convert to two COGs.
+- **Perry Mesa, Arizona.** 61 km² at 1 m with ancient fields and pueblos, on OpenTopography (`OTSDEM.012013.26912.1`, CC BY 4.0, 617 MB). It streams with CORS, but as ArcGrid, which the browser reader does not open. One COG.
+- **Meteor Crater, Arizona.** 0.25 m on OpenTopography, also ArcGrid. Mapterhorn already has the US survey there, so the gain is small for the [craters gallery](/features/craters).
+- **USGS event models.** Lamplugh 2016 (five dates, 9 to 42 MB each) and the Oso landslide (24 to 346 MB). US public domain, zips without Range. For change over time, not for heritage.
+
+## Already streamable
+
+These only need a library entry.
+
+- **Quiriguá, Guatemala.** A 0.25 m drone lidar ground model round the Maya site's museum, [28.6 MB COG](https://opentopography.s3.sdsc.edu/dataspace/OTDS.072026.32616.7/raster/quirigua_museo_dtm_cog.tif) with overviews, CORS and Range, EPSG:32616, centre 15.2705, -89.0399. CC BY 4.0, [doi 10.5069/G9416V95](https://doi.org/10.5069/G9416V95).
+- **Belo Horizonte, Brazil.** A 1 m city model, 784 MB COG on [Zenodo](https://zenodo.org/records/21626496), EPSG:31983, CC BY 4.0.
+- **Crater Elegante, Mexico.** A volcanic maar at 0.17 m on OpenTopography (`OTDS.122025.6340.1`), several tiled GeoTIFFs with overviews and CORS. It needs a small VRT. Surface model; licence not read.
+
+## Rejected
+
+| Dataset | Reason |
+|---|---|
+| Sustainable Landscapes Brazil ground models (Embrapa) | CC BY-NC 4.0, and mirroring was already declined |
+| Sustainable Landscapes and other Amazon lidar at ORNL DAAC | Earthdata login; forest plots |
+| Brazilian forest concessions on Zenodo, 41 GB | Canopy heights only, no ground |
+| Casarabe, Upano, Peripato's own lidar, Amazônia Revelada | Not public |
+| PACUNAM, Caracol, Angkor (CALI) | Not public, or on request only |
+| Teotihuacan, Angkor, Caracol on OpenTopography | Not in its catalog |
+| Maya lidar on Figshare (30885086) | Outlines only, no elevation |
+| Chactún training set on Figshare (22202395) | Relief pictures, no elevation |
+| Kuélap and Cambolín on Figshare (31215691), 11.1 GB | The zip lists trained models, no ground model |
+| Sacsayhuamán on Zenodo (23139323) | A PDF report |
+| Romanian burial mounds on Zenodo (3628794) | "The DEM is available only by request" |
+| Kostanjevica na Krasu, Slovenia (7357285) | Mapterhorn has Slovenia at 1 m |
+| England, Wales, Scotland, Denmark, Poland, Estonia, Spain and others | Already about 1 m in Mapterhorn or the library |
+| Wessex Archaeology wreck multibeam ([ADS 1000316](https://doi.org/10.5284/1000316)) | Archaeology Data Service terms, not an open licence; the page refused the check |
+| INFOMAR raw pings | Heavy processing; see [INFOMAR shipwrecks](/features/infomar-shipwrecks) |
+| EMODnet (115 m), Canada NONNA (10 m) | Too coarse for hulls |
+| Norway | Detailed depths beyond 30 m are restricted |
+| Vantor, Airbus and other commercial models | No redistribution |
+| USGS Moon and Mars models | Already COGs with CORS; what is missing is [reader work](/dev/planetary-terrain) |
+
+The wider list of national services that cannot be streamed is in [Research: lidar endpoints](/dev/research-lidar-endpoints).
+
+## Could the hull detection find unknown wrecks?
+
+**Yes as a list of candidates to check, no as a finder.** The INFOMAR script has a `hull()` step. It removes the median seabed and keeps the raised, compact patch closest to the position in the inventory. It found the hull of 322 of 452 wrecks, 71 %, and it had the position and often the length to help. Without them it has to judge by shape alone, and it would do worse.
+
+### Which grids are fine enough
+
+A rule of thumb from the wrecks already seen: about ten cells along the hull. A 2 m grid shows a 20 m boat, a 5 m grid a 50 m ship, a 10 m grid only ships of 75 to 100 m.
+
+| Grid | Cell | Open to a script |
+|---|---|---|
+| NOAA BAG surveys (5,846 grids, about 4,000 at 2 m or finer) | 0.5 to 4 m | Yes, streams |
+| Rijkswaterstaat, Dutch coast | 1 m, monthly from 2024-12 to 2026-02 | Yes, streams, CC0 |
+| INFOMAR survey files | 2 to 5 m | Yes, zips |
+| ADMIRALTY (2,848 surveys at 2 m or finer) | 0.25 to 2 m | With an account |
+| AusSeabed | varies, 0.5 m at best | Zips |
+| BlueTopo, NONNA, EMODnet | 4 to 115 m | Too coarse |
+
+### What gets mistaken for a hull
+
+Rocks, boulders left by glaciers, reefs, sand wave crests, the rims of gas pockmarks, steps between survey lines, grid edges, pipelines, dumped rock, anchor blocks and piers. On rocky ground the false alarms win. On flat sand or mud the method is usable. Two things help: repeated surveys, because a wreck stays while sand waves move (the Dutch monthly grids allow this), and sonar backscatter, because steel echoes louder than mud.
+
+### What is published
+
+| Work | Data | Result |
+|---|---|---|
+| [Davis, Buffa and Wrobleski 2020](https://doi.org/10.3390/heritage3020022) | Small area off Long Island, terrain rules | About 75 % of known wrecks |
+| [Character et al. 2021](https://doi.org/10.3390/rs13091759) | NOAA bathymetry and lidar, YOLOv3 | Precision 0.90, recall 0.95, on prepared tiles |
+| [ShipwreckFinder 2025](https://arxiv.org/abs/2509.21386), with a [QGIS plugin](https://github.com/umfieldrobotics/ShipwreckFinderQGISPlugin) | Great Lakes and Irish grids, 0.5 to 10 m | Best networks find 68 to 79 % of wrecks; terrain rules alone 45 %, with precision 0.32 |
+| [Pols et al. 2025](https://eprints.soton.ac.uk/504110/) | Multibeam, slope and curvature filter, then machine learning | Same two-step idea |
+| [NOAA multibeam audit 2026](https://zenodo.org/records/25260357) | 38 BAG tiles, 2,732 km², flat seabed only | 2 unidentified wrecks confirmed by the agency, 1 pending, and 8 known wrecks charted 188 to 662 m off |
+
+The last one is nearly our method: smooth bed removed, then limits on height (1.5 m or more), length (15 to 160 m), length over width (1.9 to 9), edge slope (12° or more) and seabed roughness. It shows that unknown wrecks do turn up, at about one per thousand km². It withheld all coordinates and reported to the agencies.
+
+### A cheap first experiment
+
+Measure the method on wrecks that are already known, before looking for unknown ones.
+
+1. Take a few NOAA BAG grids at 2 m or finer, on flat seabed, round wrecks the [Shipwrecks](/features/shipwrecks) page already shows.
+2. Run `hull()` over the whole grids without the known positions, with the limits listed above.
+3. Compare with the charted wrecks. Count wrecks found, wrecks missed, and false alarms per km².
+4. Stop if it finds under half, or gives more than about one false alarm per km².
+
+It needs a few hundred MB read from the service and an ordinary computer. It was not run. If it passes, try ShipwreckFinder on the same grids before writing more code.
+
+### The law comes first
+
+In Ireland, wrecks over 100 years old are protected. Surveying one needs a licence, and the National Monuments Service notes that surveying "may extend to remote sensing equipment". A newly found wreck must be reported within four days ([advice to the public](https://www.archaeology.ie/app/uploads/2024/12/advice-to-the-public-on-irelands-underwater-archaeological-heritage-1.pdf); the 1987 Act was [still in force](https://archaeology.ie/sites/default/files/media/publications/commencement-of-underwater-cultural-heritage-provisions-Information-note.pdf) in February 2025). Whether reading public grids at a desk counts is not clear: ask the Service before searching Irish waters. That is why the experiment above uses NOAA grids. American, British and Dutch rules were not studied either, and a false alarm may turn out to be a real wreck, so keep the raw list private.
+
+Never publish the position of an unlisted wreck, not even as a candidate. Send it to the agency in charge.
+
+## Sources
+
+- Geological Survey Ireland, [heritage lidar index](https://gsi.geodata.gov.ie/server/rest/services/Lidar/IE_GSI_LiDAR_Coverage_GSI_DCHG_DP_IE26_ITM/MapServer/0)
+- Northern Ireland, [Historic Environment Division lidar](https://www.data.gov.uk/dataset/cfdad463-3258-4807-a2fe-529feb5ee90c/historic-environment-division-lidar) and its [2014 surveys](https://www.data.gov.uk/dataset/88316aa3-6b3a-4369-ae58-8acfb6af5a9f/historic-environment-division-lidar-20141)
+- [ADMIRALTY Seabed Mapping Service](https://seabed.admiralty.co.uk/)
+- INPE, EBA lidar transects: [7636454](https://zenodo.org/records/7636454), [7689909](https://zenodo.org/records/7689909)
+- NASA, [G-LiHT files](https://glihtdata.gsfc.nasa.gov/files/G-LiHT/)
+- [OpenTopography](https://opentopography.org/)
