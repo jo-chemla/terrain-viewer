@@ -11,6 +11,9 @@ import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { exportElevationClientSide, describeRegionRead, tileCountFor, readRgbaRegion } from "@/lib/client-export"
 import { encodeFloat32GeoTiff, encodeRgbaGeoTiff, encodeImageWithWorldFile, toMercatorBbox, type GeoBbox } from "@/lib/float-geotiff"
+import { viewOrigin, type Credit, type FileOrigin } from "@/lib/export-origin"
+import { embedImageMetadata } from "@/lib/image-metadata"
+import { drawnCredits, layerCredits } from "@/lib/stated-credit"
 import { compileRamp, colorize } from "@/lib/color-ramp-eval"
 import { renderLayers, renderExportBlocker, displayedTileZoom, exportOutputSize, MAX_EXPORT_EDGE } from "@/lib/map-render-export"
 import { pickZoomForResolution } from "@/lib/tile-mosaic"
@@ -168,12 +171,14 @@ export const ExportLayersDialog: React.FC<{
   derivedParams: DerivedModeParams
   /** Switches the view to 2D, north up, untilted. */
   onMakeFlat: () => void
+  /** The credit of view A's terrain, for the files computed from it. */
+  terrainCredit: Credit
   /** How the DEM export reads the terrain: its template and tile size, or
    *  null when it goes through titiler. For the tile count. */
   demSource: ClientExportSource | null
   /** Lighting tile settings, and which effects are on. */
   lighting: { params: LightingParams; shown: Record<"matcap" | "phong" | "shadow", boolean> }
-}> = ({ open, onOpenChange, mapRef, getMapBounds, contoursVisible, tellsVisible, onExportContours, onExportDem, upstream, derivedParams, onMakeFlat, demSource, lighting }) => {
+}> = ({ open, onOpenChange, mapRef, getMapBounds, contoursVisible, tellsVisible, onExportContours, onExportDem, upstream, derivedParams, onMakeFlat, terrainCredit, demSource, lighting }) => {
   const [branches, setBranches] = useState<Branch[]>([])
   const groups = branches.flatMap((b) => b.groups)
   const [canvasSize, setCanvasSize] = useState<string>("")
@@ -246,20 +251,32 @@ export const ExportLayersDialog: React.FC<{
 
   // RGBA outputs in the chosen format: GeoTIFF, or PNG/JPEG with a world
   // file and a .prj beside it. The bbox is always the Web Mercator one.
-  const saveRgba = async (rgba: Uint8ClampedArray, width: number, height: number, bbox: GeoBbox, epsg: 3857 | 4326, base: string) => {
+  const saveRgba = async (rgba: Uint8ClampedArray, width: number, height: number, bbox: GeoBbox, epsg: 3857 | 4326, base: string, origin: FileOrigin) => {
     const georef = await georefFor(bbox, width, height)
     if (imageFormat === "tiff") {
-      saveFile(new Blob([encodeRgbaGeoTiff(rgba, width, height, bbox, epsg, georef)], { type: "image/tiff" }), `${base}.tif`)
+      saveFile(new Blob([encodeRgbaGeoTiff(rgba, width, height, bbox, epsg, georef, origin)], { type: "image/tiff" }), `${base}.tif`)
       return
     }
     const f = await encodeImageWithWorldFile(rgba, width, height, bbox, epsg, imageFormat, georef)
     const ext = imageFormat === "png" ? "png" : "jpg"
-    saveFile(f.image, `${base}.${ext}`)
+    saveFile(await embedImageMetadata(f.image, origin), `${base}.${ext}`)
     saveFile(new Blob([f.worldFile], { type: "text/plain" }), `${base}.${ext === "png" ? "pgw" : "jgw"}`)
     saveFile(new Blob([f.prj], { type: "text/plain" }), `${base}.prj`)
     // GDAL (and QGIS through it) takes a PNG/JPEG's CRS from this sidecar,
     // not from the .prj, which other tools read.
     saveFile(new Blob([`<PAMDataset><SRS>${f.prj.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</SRS></PAMDataset>`], { type: "text/xml" }), `${base}.${ext}.aux.xml`)
+  }
+
+  // What a file of one item says about itself (lib/export-origin.ts): the
+  // sources it is made from, not all those on screen. A layer drawn from
+  // elevation tiles is made from view A's terrain; the sources that add
+  // another one (nDSM, River REM) carry its credit.
+  const originFor = (map: maplibregl.Map, item: Item): FileOrigin => {
+    const layers = item.kind === "values" ? [VALUE_MODES.find((m) => m.sourceId === item.sourceId)!.layerId] : item.kind === "basemap" ? ["raster-basemap"] : item.layers ?? []
+    const fromTerrain = item.kind === "values" || item.kind === "lighting" || layers.some((id) => map.getSource(map.getLayer(id)?.source ?? "")?.type === "raster-dem")
+    const credits = item.kind === "composite" ? drawnCredits(map) : [...(fromTerrain ? [terrainCredit] : []), ...layerCredits(map, layers)]
+    const what = item.kind === "composite" ? "every visible layer" : item.detail && item.kind === "values" ? `${item.label} (${item.detail})` : item.label
+    return viewOrigin(`Terrain Viewer export, ${what}`, credits, item.kind === "basemap" ? "Exported" : "Rendered")
   }
 
   const runExport = useCallback(async () => {
@@ -328,11 +345,11 @@ export const ExportLayersDialog: React.FC<{
             // TerrainViewer publishes for every mode (modeColorRampsAtom).
             const ramp = compileRamp((map.getLayer(mode.layerId) ? map.getPaintProperty(mode.layerId, "color-relief-color") : undefined) ?? modeRamps[mode.layerId])
             if (!ramp) throw new Error("no colour ramp for this mode")
-            await saveRgba(colorize(result.data, ramp), result.width, result.height, mercBbox, 3857, `${base}_colormapped`)
+            await saveRgba(colorize(result.data, ramp), result.width, result.height, mercBbox, 3857, `${base}_colormapped`, originFor(map, item))
           }
           if (valueFormat !== "color") {
             const data = mode.scale ? result.data.map((v) => v / mode.scale!) : result.data
-            saveFile(new Blob([encodeFloat32GeoTiff(data, result.width, result.height, mercBbox, 3857, await georefFor(mercBbox, result.width, result.height))], { type: "image/tiff" }), `${base}.tif`)
+            saveFile(new Blob([encodeFloat32GeoTiff(data, result.width, result.height, mercBbox, 3857, await georefFor(mercBbox, result.width, result.height), originFor(map, item))], { type: "image/tiff" }), `${base}.tif`)
           }
         } else if (item.kind === "basemap") {
           const spec = map.getStyle().sources["raster-basemap-source"] as { tiles?: string[]; tileSize?: number; maxzoom?: number } | undefined
@@ -345,7 +362,7 @@ export const ExportLayersDialog: React.FC<{
             ? Math.min(maxzoom, displayedTileZoom(map, ["raster-basemap-source"]) ?? Math.floor(map.getZoom() + Math.log2(512 / tileSize)))
             : undefined
           const rgba = await readRgbaRegion(template, tileSize, maxzoom, [b.west, b.south, b.east, b.north], outputSize.width, outputSize.height, { signal: controller.signal, zoom })
-          await saveRgba(rgba, outputSize.width, outputSize.height, toMercatorBbox(b), 3857, `${name}_basemap`)
+          await saveRgba(rgba, outputSize.width, outputSize.height, toMercatorBbox(b), 3857, `${name}_basemap`, originFor(map, item))
         } else if (item.kind === "lighting") {
           if (!upstream) throw new Error("this terrain source has no client-side tile path")
           const lt = lightingTemplate(item.light!, upstream, lighting.params)
@@ -355,10 +372,10 @@ export const ExportLayersDialog: React.FC<{
             ? Math.min(maxzoom, displayedTileZoom(map, [`${item.light}Source`, "terrainSource", "hillshadeSource"]) ?? Math.floor(map.getZoom() + Math.log2(512 / lt.tileSize)))
             : undefined
           const rgba = await readRgbaRegion(lt.template, lt.tileSize, maxzoom, [b.west, b.south, b.east, b.north], outputSize.width, outputSize.height, { signal: controller.signal, zoom })
-          await saveRgba(rgba, outputSize.width, outputSize.height, toMercatorBbox(b), 3857, `${name}_lighting_${slug(item.label)}`)
+          await saveRgba(rgba, outputSize.width, outputSize.height, toMercatorBbox(b), 3857, `${name}_lighting_${slug(item.label)}`, originFor(map, item))
         } else {
           const r = await renderLayers(map, item.kind === "composite" ? null : new Set(item.layers))
-          await saveRgba(r.rgba, r.width, r.height, r.bbox, 3857, `${name}_${item.kind === "composite" ? "snapshot" : "rendered_" + slug(item.label)}`)
+          await saveRgba(r.rgba, r.width, r.height, r.bbox, 3857, `${name}_${item.kind === "composite" ? "snapshot" : "rendered_" + slug(item.label)}`, originFor(map, item))
         }
         setStatus((s) => ({ ...s, [item.id]: "done" }))
       } catch (e) {
@@ -379,7 +396,7 @@ export const ExportLayersDialog: React.FC<{
     setRunning(false)
     abortRef.current = null
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapRef, running, groups, selected, renderBlocker, exportName, resolutionMode, longestEdge, valueFormat, imageFormat, zipFiles, getMapBounds, onExportContours, onExportDem, upstream, derivedParams, lighting, modeRamps])
+  }, [mapRef, running, groups, selected, renderBlocker, exportName, resolutionMode, longestEdge, valueFormat, imageFormat, zipFiles, getMapBounds, onExportContours, onExportDem, upstream, derivedParams, lighting, modeRamps, terrainCredit])
 
   const statusIcon = (id: string) => {
     const s = status[id]

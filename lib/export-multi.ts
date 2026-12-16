@@ -13,10 +13,11 @@
 import { zipSync } from "fflate"
 import type { GeoJSONFeature, DrawLayer } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import type { Geometry, Position } from "geojson"
-import { EXPORT_SOURCE_IDS, EXPORT_SOURCE_FILE_STEMS, EXPORT_SOURCE_LABELS, listExportTicks, type ExportSourceId, type ExportSourceKeys, type ExportTick } from "./historical-export-sources"
+import { EXPORT_SOURCE_IDS, EXPORT_SOURCE_FILE_STEMS, EXPORT_SOURCE_LABELS, exportSourceCredit, listExportTicks, type ExportSourceId, type ExportSourceKeys, type ExportTick } from "./historical-export-sources"
 import { computeFeaturePaddedExtent, type Bbox4 } from "./feature-extent"
 import { fetchRgbTileMosaic, mosaicPixelWindow } from "./rgb-tile-mosaic"
 import { buildRgbGeoTiff } from "./rgb-geotiff"
+import { viewOrigin } from "./export-origin"
 import { lonLatToTileXY, tileXYToLonLat } from "./tile-mosaic"
 import { affineForGrid, crsLabel, projDef, resolveOutputCrs, residualWarning, type GridGeoref, type OutputCrsChoice } from "./output-crs"
 import { hasGdalTemplate, hasGdalQuadkeyTemplate, buildGdalTranslateCommand, buildGdalSkipComment } from "./gdal-export"
@@ -336,6 +337,8 @@ export async function exportMultiHistorical(opts: ExportMultiOptions): Promise<E
       ? fetchZoomFor(target.paddedBbox, targetResolution, resolution)
       : Math.round(opts.listingZoom)
 
+  // The view the export was started from: the map can move while it runs.
+  const viewHref = window.location.href
   const targets = buildTargets(opts)
   const warnings: string[] = []
   const manifest: ExportMultiManifestEntry[] = []
@@ -462,7 +465,8 @@ export async function exportMultiHistorical(opts: ExportMultiOptions): Promise<E
         const note = `${item.target.label}: ${residual}`
         if (!warnings.includes(note)) warnings.push(note)
       }
-      const tiffBlob = await buildRgbGeoTiff(mosaic.r, mosaic.g, mosaic.b, mosaic.width, mosaic.height, georef, alpha)
+      const tiffBlob = await buildRgbGeoTiff(mosaic.r, mosaic.g, mosaic.b, mosaic.width, mosaic.height, georef, alpha,
+        viewOrigin(`Terrain Viewer export, ${EXPORT_SOURCE_LABELS[item.source]}, ${item.tick.label}`, [exportSourceCredit(item.source)], "Exported", viewHref))
       if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError")
 
       // The viewport target's label and extent descriptor are both

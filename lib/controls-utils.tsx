@@ -1,6 +1,7 @@
 import type { RampColors } from "@/lib/color-ramp-types"
 import { useCallback } from "react"
 import { embedImageMetadata, attributionOnScreen } from "@/lib/image-metadata"
+import { viewOrigin } from "@/lib/export-origin"
 import { useAtom } from "jotai"
 import { useQueryState, parseAsStringLiteral } from "nuqs"
 import { findTerrainSource } from "@/lib/terrain-catalog"
@@ -399,13 +400,7 @@ export async function captureMapScreenshot(
   if (!blob) return blob
   // The file says where it comes from: the link that reopens this view and
   // the data credits on screen (EXIF in a JPEG, text chunks in a PNG).
-  const credits = attributionOnScreen()
-  return embedImageMetadata(blob, {
-    url: window.location.href,
-    description: `Terrain Viewer view: ${window.location.href}`,
-    copyright: credits ? `Map data: ${credits}. Rendered with Terrain Viewer (Iconem CTO, Jonathan Chemla).` : "Rendered with Terrain Viewer (Iconem CTO, Jonathan Chemla). Data credits: see the sources of the linked view.",
-    software: "Terrain Viewer (https://terrain-viewer.iconem.com)",
-  })
+  return embedImageMetadata(blob, viewOrigin("Terrain Viewer view", attributionOnScreen()))
 }
 
 async function captureMapPixels(

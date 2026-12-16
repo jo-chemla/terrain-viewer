@@ -29,6 +29,11 @@ export const EXPORT_SOURCE_FILE_STEMS: Record<ExportSourceId, string> = {
 /** Keys some current basemaps need; a missing key makes that source list nothing. */
 export interface ExportSourceKeys { mapbox?: string; maptiler?: string; here?: string }
 
+/** The credit of a source's files. */
+export function exportSourceCredit(sourceId: ExportSourceId): string | undefined {
+  return builtinBasemap(CURRENT_ENTRY[sourceId] ?? "")?.attribution ?? findDatedImagery(sourceId)?.attribution
+}
+
 export interface ExportTick {
   dateMs: number
   /** yyyy-mm-dd, for filenames — see lib/export-multi.ts. */

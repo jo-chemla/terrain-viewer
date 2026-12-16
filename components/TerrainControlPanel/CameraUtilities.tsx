@@ -20,6 +20,9 @@
 
 import { useRef, useState, useCallback, useEffect, useMemo, type RefObject } from "react"
 import { useQueryStates, parseAsBoolean, parseAsString, parseAsFloat, createParser } from "nuqs"
+import { viewOrigin } from "@/lib/export-origin"
+import { drawnCredits } from "@/lib/stated-credit"
+import { tagVideo } from "@/lib/video-tags"
 import { CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, StreamTarget } from "mediabunny"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -1121,7 +1124,15 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
     const onProgress = (p: number, codec: string) => { setExportProgress(p); setExportCodec(codec) }
     const timeoutMs = Math.max(1, tileTimeoutSec) * 1000
     let timedOutFrames = 0
+    // For the file's tags: the view the export was started from, and every
+    // source view A draws in any of the frames.
+    const viewHref = window.location.href
+    const credits = new Set<string>()
     const recordFrame = async (frameIndex: number, total: number) => {
+      await poseFrame(frameIndex, total)
+      for (const credit of drawnCredits(map)) credits.add(credit)
+    }
+    const poseFrame = async (frameIndex: number, total: number) => {
       const stepped = applyProgress(frameProgress(frameIndex, total), p1, p2, map, appRef.current, cbRef.current, true)
       if (!waitTilesExport) return
       // A new step first has to reach the app: React commits the date, the
@@ -1193,6 +1204,18 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
         }
       }
 
+      // The credits, the licences and the view's link, in the container's
+      // tags. The raw WebCodecs tier writes a bare H.264 stream, with no
+      // container to tag: it is saved as it is, like any file that cannot
+      // be read back.
+      let untagged = false
+      try {
+        videoBlob = await tagVideo(videoBlob, viewOrigin("Terrain Viewer animation", [...credits], "Rendered", viewHref))
+      } catch (error) {
+        untagged = true
+        console.warn("Video tags not written:", error)
+      }
+
       const createdAt = Date.now()
       const fileName = `terrain-${createdAt}.${extension}`
       const url = URL.createObjectURL(videoBlob)
@@ -1222,6 +1245,7 @@ function CameraButtons({ mapRef, viewMapRefs, appState, setAppState, setAppState
         ...(dates && dates.length === longest!.range.length ? { dates } : {}),
         blob: videoBlob,
       })
+      if (untagged) setExportStatus((s) => `${s ? `${s}. ` : ""}Saved without its credits and link in the file`)
       if (!saved) setExportStatus((s) => `${s ? `${s}. ` : ""}Not kept in the video list (browser storage refused it)`)
       setVideoListVersion((v) => v + 1)
     } catch (error) {

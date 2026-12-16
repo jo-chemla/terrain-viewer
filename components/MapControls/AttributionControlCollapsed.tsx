@@ -1,7 +1,7 @@
 import { useControl } from "react-map-gl/maplibre"
 import { AttributionControl as MaplibreAttributionControl, type Map as MaplibreMap } from "maplibre-gl"
 import type { ControlPosition } from "react-map-gl/maplibre"
-import { statedCreditsOf, onStatedCreditChange } from "@/lib/stated-credit"
+import { statedCreditsOf, onStatedCreditChange, drawnCredits } from "@/lib/stated-credit"
 
 /**
  * MapLibre's attribution control, always compact and only ever opened by the
@@ -33,8 +33,6 @@ import { statedCreditsOf, onStatedCreditChange } from "@/lib/stated-credit"
 // Credits stated before a source is in the style: lib/stated-credit.ts.
 export { setStatedCredit } from "@/lib/stated-credit"
 
-type WatchedMap = MaplibreMap & { style?: { tileManagers?: Record<string, { used?: boolean; usedForTerrain?: boolean; getSource(): { attribution?: string } }> } }
-
 class CollapsedAttributionControl extends MaplibreAttributionControl {
   views: () => (MaplibreMap | null | undefined)[] = () => []
   private watched = new Set<MaplibreMap>()
@@ -65,13 +63,7 @@ class CollapsedAttributionControl extends MaplibreAttributionControl {
       for (const credit of statedCreditsOf(m)) if (!credits.includes(credit)) credits.push(credit)
     }
     for (const m of others) {
-      const managers = (m as WatchedMap).style?.tileManagers ?? {}
-      for (const id in managers) {
-        const manager = managers[id]
-        if (!manager.used && !manager.usedForTerrain) continue
-        const credit = manager.getSource()?.attribution
-        if (credit && !credits.includes(credit)) credits.push(credit)
-      }
+      for (const credit of drawnCredits(m)) if (!credits.includes(credit)) credits.push(credit)
     }
     this.options.customAttribution = credits
     super._updateAttributions()

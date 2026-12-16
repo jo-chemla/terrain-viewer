@@ -24,3 +24,5 @@ Built 2026-12-14 (fix/timeline-round4).
 - **Bounds**: cog-protocol reads any file's coordinates as Web Mercator, so the watcher fills `bounds` only for EPSG:3857 files or through titiler. A UTM COG of the Library needs `bounds` in custom-sources.json.
 - There is no drag and drop of a COG in the app (onDrop only reorders rows); local files come through the dialog.
 - Verified in Chrome: OAM footprint (catalog on, off, reload), a COG by link with ACQUISITIONDATETIME, one with only TIFFTAG_DATETIME, one with a STAC sidecar, both through the dialog, the Library's Sentinel COG.
+
+Our own exports (2026-12-16) carry ImageDescription, Copyright and Software (lib/export-origin.ts) but no DateTime (306), which the dialog would offer as a capture date; the description never starts with "{", so it is not read as a STAC JSON. Tested in lib/export-origin.test.ts.

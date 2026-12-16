@@ -14,6 +14,8 @@ import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
 import { buildGdalWmsXml } from "@/lib/build-gdal-xml"
 import { fromArrayBuffer } from "geotiff"
 import { encodeFloat32GeoTiff, toMercatorBbox } from "@/lib/float-geotiff"
+import { viewOrigin } from "@/lib/export-origin"
+import { terrainFileCredit } from "@/lib/terrain-credit"
 import { defaultExportName } from "@/lib/export-names"
 import { ExportLayersDialog } from "./export-layers-dialog"
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu"
@@ -264,11 +266,11 @@ export const DownloadSection: React.FC<{
     // The client path's Web Mercator grid takes the chosen output CRS
     // (lib/output-crs.ts); titiler's lon/lat raster is written as it comes.
     const georef = epsg === 3857 ? await georefForMercatorGrid(toMercatorBbox(bbox), width, height, parseCrsSetting(exportCrs)) : undefined
-    const blob = new Blob([encodeFloat32GeoTiff(elevationData, width, height, epsg === 3857 ? toMercatorBbox(bbox) : bbox, epsg, georef)], { type: "image/tiff" })
+    const blob = new Blob([encodeFloat32GeoTiff(elevationData, width, height, epsg === 3857 ? toMercatorBbox(bbox) : bbox, epsg, georef, viewOrigin("Terrain Viewer export, elevation in metres", [terrainFileCredit(state.sourceA, customTerrainSources)], "Exported"))], { type: "image/tiff" })
     saveFile(blob, `${filename}.tif`)
     const residual = georef ? residualWarning(georef.epsg, georef.maxResidualPx, "view") : null
     if (residual) pushToast({ key: "dem-crs", tone: "warn", title: "Georeferencing is approximate", body: residual })
-  }, [exportCrs])
+  }, [exportCrs, state.sourceA, customTerrainSources])
 
   const exportDTMClientSide = useCallback(async (signal: AbortSignal, filename?: string) => {
     const clientSource = getClientExportSource(state.sourceA, customTerrainSources, { mapboxKey, maptilerKey }, clientUpstream)
@@ -591,6 +593,7 @@ export const DownloadSection: React.FC<{
         contoursVisible={!hideContoursExport && state.showContoursAndGraticules && state.showContours}
         tellsVisible={state.tellsBeta && state.showTellsDetector}
         upstream={clientUpstream}
+        terrainCredit={terrainFileCredit(state.sourceA, customTerrainSources)}
         demSource={useClientExport ? getClientExportSource(state.sourceA, customTerrainSources, { mapboxKey, maptilerKey }, clientUpstream) : null}
         lighting={{
           params: {
