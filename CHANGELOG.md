@@ -1,6 +1,6 @@
 # Changelog — 452 Shipwrecks on Their Finest Depths
 
-<!-- released: 2026-12-16T20:29 -->
+<!-- released: 2026-12-16T21:13 -->
 
 #### TL;DR
 
