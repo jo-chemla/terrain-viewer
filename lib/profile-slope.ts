@@ -175,5 +175,8 @@ export function slopeLineGradient(points: ProfilePoint[], classes: SlopeClass[] 
     band = s.band
     last = p
   }
+  // One band all along (gentle ground, the avalanche classes): a "step" with
+  // no stop is no valid expression, and MapLibre then draws no line at all.
+  if (expr.length === 3) expr.push(1, classes[band].color)
   return expr
 }

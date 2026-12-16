@@ -62,6 +62,11 @@ test("the map line's gradient: the chart's bands per segment, as a sharp step ov
   assert.equal(slopeLineGradient([{ lng: 0, lat: 0, distanceM: 0, elevation: 1 }, { lng: 0, lat: 0, distanceM: 10, elevation: null }]), null)
 })
 
+test("a line in one slope band still gets a valid step expression", () => {
+  const g = slopeLineGradient(line(50, 10, () => 100))!
+  assert.deepEqual(g, ["step", ["line-progress"], SLOPE_CLASSES[0].color, 1, SLOPE_CLASSES[0].color])
+})
+
 test("slope schemes: avalanche bounds are degrees, an unknown id is the default", async () => {
   const { SLOPE_SCHEMES, slopeScheme, formatGrade } = await import("./profile-slope")
   assert.equal(slopeScheme("nope").id, "default")

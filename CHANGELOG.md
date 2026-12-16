@@ -1,3 +1,20 @@
+# Changelog — Elevation Profile on the Map, in the Theme's Colors
+
+<!-- released: 2026-12-16T11:00 -->
+
+#### TL;DR
+
+- **[Elevation pins in your theme](/docs/features/elevation-picker/)**: pins and their elevation labels take the theme's colors, font and corners.
+
+#### Details
+
+##### App, docs
+
+- Profile colored by slope: the line on the map is drawn on gentle ground too (it was missing when the whole line fell in one slope band).
+- Profiles along a parallel or a meridian load several times fewer tiles in 2D.
+- Iconem's own scans state their terms: all rights reserved, on request for research or education.
+- Attribution page: Mapterhorn's own rule.
+
 # Changelog — Shipwrecks, Attribution and True Outlines
 
 <!-- released: 2026-12-15T23:30 -->

@@ -53,6 +53,9 @@ interface PickedPoint {
 }
 
 const MARKER_COLORS = ["#3b82f6", "#ef4444"]
+// The pins, in the theme's main color: the point or a profile's start full,
+// its end with an open centre (the chart's two end dots are the same).
+const PIN_FILLS = ["var(--primary)", "radial-gradient(circle, var(--background) 0 2px, var(--primary) 2.5px)"]
 
 // Perceptual (magma) ramp for coloring the draped line by elevation, normalized
 // to the line's own min/max so even a short line with little relief still shows a
@@ -566,7 +569,7 @@ export const ElevationPickerSection: React.FC<{
   }, [isActive, maps, handleMapClick])
 
   // Keep on-map markers in sync with picked points, each with its elevation
-  // beside it (lib/pin-label.ts): the panel's figure, dark on any imagery, on
+  // beside it (lib/pin-label.ts): the panel's figure in the theme's colors, on
   // every view that shows the pin. It takes no pointer events, so a click or
   // a drag on it reaches the map.
   useEffect(() => {
@@ -577,16 +580,17 @@ export const ElevationPickerSection: React.FC<{
       el.style.width = "14px"
       el.style.height = "14px"
       el.style.borderRadius = "50%"
-      el.style.border = "2px solid white"
+      el.style.border = "2px solid var(--background)"
       el.style.boxShadow = "0 0 4px rgba(0,0,0,0.6)"
-      el.style.background = MARKER_COLORS[idx] || MARKER_COLORS[0]
+      el.style.background = PIN_FILLS[idx] ?? PIN_FILLS[0]
       const label = document.createElement("div")
       label.dataset.elevationLabel = String(idx + 1)
       label.textContent = pinElevationText(point, lrmReference)
       Object.assign(label.style, {
         position: "absolute", top: "50%", transform: "translateY(-50%)", pointerEvents: "none", whiteSpace: "nowrap",
-        padding: "1px 5px", borderRadius: "4px", background: "rgba(17,24,39,0.82)", color: "#ffffff",
-        font: "600 12px/16px ui-sans-serif, system-ui, sans-serif", fontVariantNumeric: "tabular-nums", boxShadow: "0 0 0 1px rgba(255,255,255,0.35)",
+        padding: "1px 6px", borderRadius: "var(--radius-md)", background: "var(--background)", color: "var(--foreground)",
+        fontFamily: "var(--font-sans)", fontSize: "12px", lineHeight: "16px", fontWeight: "500", fontVariantNumeric: "tabular-nums",
+        border: "1px solid var(--border)", boxShadow: "0 1px 3px rgba(0,0,0,0.25)",
       })
       el.appendChild(label)
       labels.push({ map, point, other: points[1 - idx], el: label })
@@ -891,7 +895,7 @@ export const ElevationPickerSection: React.FC<{
               <span className="flex items-center gap-1.5">
                 <span
                   className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ background: MARKER_COLORS[idx] }}
+                  style={{ background: PIN_FILLS[idx] }}
                 />
                 Point {idx + 1}
                 {maps.length > 1 && <Tip content={`Elevation read from view ${p.view ?? "A"}'s terrain source`}><span className="text-xs text-muted-foreground">view {p.view ?? "A"}</span></Tip>}

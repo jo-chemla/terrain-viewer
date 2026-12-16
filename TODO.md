@@ -11,6 +11,18 @@ https://maplibre.org/maplibre-gl-js/docs/examples/walk-around-a-map-in-first-per
 Same family: fly or helicopter controls. Ctrl + right-drag, which rolled the map in
 MapLibre and is switched off since 2026-12-15, is the gesture to reuse for them.
 
+## Summit names on a leader line
+
+Only the names of the summits, each on a thin line rising from the peak to one
+common altitude. MapLibre can already raise a label (symbol elevation); the line
+waits for line elevation, https://github.com/maplibre/maplibre-style-spec/issues/1993
+(open design proposal), or needs a custom layer.
+
+## Sharp tiles with a narrow lens (MapLibre 7146)
+
+The measured fix (docs, Dev, MapLibre terrain findings) as a flag in Settings,
+Camera, advanced. To test on 3D terrain first.
+
 ## Local COG: service worker fallback (option 2)
 
 Context pasted 2026-07-16. Blob URL streaming (already implemented) covers Chromium;

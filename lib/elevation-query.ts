@@ -13,7 +13,7 @@
 
 import type { Map as MapLibreMap } from "maplibre-gl"
 import { terrainrgbToElevation, terrariumToElevation } from "./elevation-encoding"
-import { fetchTileMosaic, pickZoomForResolution, isRetryableTileError } from "./tile-mosaic"
+import { fetchTileMosaic, isRetryableTileError } from "./tile-mosaic"
 import { reprojectBboxToRasterCrs, sampleCogElevations, sampleCogPointElevation, type ClientExportSource } from "./client-export"
 import type { DemWindow } from "./point-metrics"
 
@@ -146,7 +146,11 @@ export async function sampleClientElevationPath(
   const bbox: [number, number, number, number] = [west - eps, south - eps, east + eps, north + eps]
   const decodePixel = source.type === "terrainrgb" ? terrainrgbToElevation : terrariumToElevation
   const targetPx = Math.max(128, Math.min(2048, coords.length * 4))
-  let startZoom = Math.min(source.maxzoom, pickZoomForResolution(bbox, targetPx, targetPx, source.tileSize, source.maxzoom))
+  // By the longer side of the path's box: a line along a parallel or a
+  // meridian has no height or width to reach targetPx with, and asking both
+  // sides for it took the source's deepest level whatever the length.
+  let startZoom = 0
+  while (startZoom < source.maxzoom && boxPixels(bbox, startZoom, source.tileSize) < targetPx) startZoom++
   if (zoom !== undefined) {
     startZoom = Math.max(0, Math.min(source.maxzoom, Math.floor(zoom)))
     while (startZoom > 0 && boxPixels(bbox, startZoom, source.tileSize) > MAX_PATH_MOSAIC_PX) startZoom--

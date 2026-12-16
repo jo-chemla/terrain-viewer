@@ -62,7 +62,7 @@ export function licenceFlags(licence: string | undefined): AttributionFlag[] {
   if (/re-?sale/i.test(l)) out.push("no-resale")
   if (/\bBY(-NC)?-ND\b|no derivatives/i.test(l)) out.push("no-derivatives")
   if (/-SA\b|(?<!or )ODbL/.test(l)) out.push("share-alike")
-  if (/viewing only|no publication/i.test(l)) out.push("viewing-only")
+  if (/viewing only|no publication|^All rights reserved \(ask/i.test(l)) out.push("viewing-only")
   if (/^Restricted/i.test(l)) out.push("restricted")
   if (/^(Esri Master|Google geo|Mapbox Terms|MapTiler terms|Bing Maps terms|HERE platform|Planet terms|Cesium ion Terms|Stadia Maps terms|Yandex Maps terms|Strava terms)/.test(l)) out.push("provider-terms")
   if (!l || /^(Not stated|Not specified|No published)/i.test(l)) out.push("unstated")

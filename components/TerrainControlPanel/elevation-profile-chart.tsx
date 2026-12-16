@@ -274,8 +274,8 @@ export const ElevationProfileChart: React.FC<{
         <path key={i} d={d} fill="none" stroke="#ef4444" strokeWidth={2} vectorEffect="non-scaling-stroke" />
       ))}
       {/* endpoint dots (match the map marker colors) */}
-      <circle cx={x(0)} cy={y(valid[0].elevation as number)} r={3} fill="#3b82f6" />
-      <circle cx={x(totalDistanceM)} cy={y(valid[valid.length - 1].elevation as number)} r={3} fill="#ef4444" />
+      <circle cx={x(0)} cy={y(valid[0].elevation as number)} r={3} fill="var(--primary)" />
+      <circle cx={x(totalDistanceM)} cy={y(valid[valid.length - 1].elevation as number)} r={2.5} fill="var(--background)" stroke="var(--primary)" strokeWidth={1.5} />
       {/* hover: a vertical rule and the sample, mirrored on the map */}
       {hovered && (
         <>

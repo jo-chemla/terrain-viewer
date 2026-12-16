@@ -5,6 +5,7 @@
 // the last N days (default 28) of search analytics by query, by page and by
 // country, and the sitemaps. Usage:
 //   node scripts/search-console.mjs [--days 28] [--site https://terrain-viewer.iconem.com/] [--page <url>] [--json out.json]
+//   node scripts/search-console.mjs --inspect <url>[,<url>…]   # indexed or not, and the last crawl, per page
 import fs from "node:fs"
 import path from "node:path"
 import crypto from "node:crypto"
@@ -45,6 +46,17 @@ const api = async (url, init) => {
   const text = await res.text()
   if (!res.ok) throw new Error(`${url}: ${res.status} ${text.slice(0, 300)}`)
   return text ? JSON.parse(text) : {}
+}
+
+const inspect = opt("--inspect", "").split(",").filter(Boolean)
+if (inspect.length) {
+  for (const inspectionUrl of inspect) {
+    try {
+      const r = (await api("https://searchconsole.googleapis.com/v1/urlInspection/index:inspect", { method: "POST", body: JSON.stringify({ inspectionUrl, siteUrl: site }) })).inspectionResult?.indexStatusResult ?? {}
+      console.log(`${inspectionUrl}  ${r.coverageState ?? "?"}, last crawl ${r.lastCrawlTime?.slice(0, 10) ?? "never"}`)
+    } catch (e) { console.log(`${inspectionUrl}  ${e.message}`) }
+  }
+  process.exit(0)
 }
 
 const out = { site, days, fetchedAt: new Date().toISOString() }
