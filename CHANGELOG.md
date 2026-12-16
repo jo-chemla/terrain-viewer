@@ -1,6 +1,6 @@
 # Changelog — Names on the Map, Open Licences Only
 
-<!-- released: 2026-12-16T15:30 -->
+<!-- released: 2026-12-16T13:21 -->
 
 #### TL;DR
 
