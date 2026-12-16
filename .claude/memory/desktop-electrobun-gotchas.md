@@ -135,3 +135,15 @@ Quit goes through `applicationShouldTerminate` to the main process's quit
 sequence, so the tile service still stops. On Windows and Linux the same call
 draws a menu bar in the window: keep it behind the platform check. Read from
 the source, not yet run on a Mac.
+
+**Updates, 2026-12-16.** `failed during swapping: AccessDenied` with the tile
+service stopped means the app was started again while the helper worked (30 to
+60 s with no window): the old build locks `app/` and the helper gives up after
+30 s. Reproduced with the 2026-12-01 bundle against a local feed; the launch
+guard `updateUnderway()` in src/bun/index.ts leaves when a fresh
+`.electrobun-update-<id>.json` has no `.result.json` (the helper writes the
+result before it relaunches after a failure). Test recipe: desktop/README.md.
+Hutch 0.29 also writes `stable-<platform>-update-v2.json`, read by Electrobun
+2.0.6+; 2.0.2 reads `update.json`. The macOS menu bar (`installMacMenu`) was
+read against nativeWrapper.mm 2.0.2 but never run on a Mac: a marker file
+leaves it out after two launches that died within ten seconds of setting it.
