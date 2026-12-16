@@ -5,8 +5,9 @@
 // (Mapterhorn, basemaps, WMS) still need the network.
 import { ApplicationMenu, BrowserWindow, Utils, Updater } from "electrobun/main";
 import { dlopen, FFIType, ptr } from "bun:ffi";
+import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync, statSync, linkSync, copyFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync, appendFileSync, statSync, linkSync, copyFileSync, rmSync } from "node:fs";
 import { createTileService, type TileServiceStatus } from "./tile-service";
 
 // Windows groups and pins windows by AppUserModelID. The window belongs to
@@ -30,6 +31,67 @@ const channelRoot = join(dirname(process.execPath), "..", "..");
 const selfUpdating = process.platform === "darwin" || basename(dirname(channelRoot)).startsWith("com.iconem.");
 const stateDir = selfUpdating ? channelRoot : join(dirname(process.execPath), "..");
 const appUserModelId = selfUpdating ? `${basename(dirname(channelRoot))}.${basename(channelRoot)}` : "Iconem.TerrainViewer";
+// The bundle's own version.json (written by the build from
+// electrobun.config.ts): the identifier tells the light build (it ends in
+// "-light", desktop/gen-config.mjs; it ships no docs and views://app/docs/
+// holds only a stand-in), and displayName is the app's name per variant
+// ("Terrain Viewer" or "Terrain Viewer Light"), which the window title
+// repeats, as the installer and the shortcuts do.
+const bundleInfo = (() => {
+  try { return JSON.parse(readFileSync(join(dirname(process.execPath), "..", "Resources", "version.json"), "utf8")) as { identifier?: string; displayName?: string; hash?: string }; } catch { return {}; }
+})();
+const docsOnline = String(bundleInfo.identifier ?? "").endsWith("-light");
+const appTitle = bundleInfo.displayName || (docsOnline ? "Terrain Viewer Light" : "Terrain Viewer");
+
+// While an update is being installed on Windows, the app is closed for half a
+// minute to a minute with nothing on screen: the updater's helper unpacks the
+// new build, then renames the app folder. Someone who starts the app again in
+// that time runs the old build from that very folder, which locks it, and the
+// swap gives up after 30 seconds ("failed during swapping: AccessDenied", three
+// times in one install's updater.log between 2026-11-26 and 2026-12-01). So a
+// launch that finds an update under way says so and leaves; the helper opens
+// the new build by itself.
+// The helper's plan (.electrobun-update-<id>.json in the channel root) exists
+// from the handoff until it is done, and its .result.json is written before it
+// starts either build again, so the launch it makes itself is never taken for
+// the user's. A plan older than three minutes was left by a helper that died.
+function updateUnderway(): boolean {
+  if (process.platform !== "win32" || !selfUpdating) return false;
+  try {
+    for (const name of readdirSync(channelRoot)) {
+      const id = /^\.electrobun-update-([0-9a-f]{32})\.json$/.exec(name)?.[1];
+      if (!id || existsSync(join(channelRoot, `.electrobun-update-${id}.result.json`))) continue;
+      const path = join(channelRoot, name);
+      if (Date.now() - statSync(path).mtimeMs > 3 * 60 * 1000) continue;
+      const plan = JSON.parse(readFileSync(path, "utf8")) as { hash?: string };
+      // The build being installed, started by the helper a moment before it
+      // writes the result.
+      if (!plan.hash || plan.hash === bundleInfo.hash) continue;
+      return true;
+    }
+  } catch (e) {
+    console.warn("update under way:", e);
+  }
+  return false;
+}
+if (updateUnderway()) {
+  try { appendFileSync(join(stateDir, "updater.log"), `${new Date().toISOString()} started while an update is being installed: leaving, the new build opens by itself\n`); } catch {}
+  try {
+    // Closes by itself after 8 seconds: this process holds the app folder too,
+    // and the helper retries the swap for 30.
+    const user32 = dlopen("user32.dll", {
+      MessageBoxTimeoutW: { args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.u16, FFIType.u32], returns: FFIType.i32 },
+    });
+    const text = Buffer.from("An update is being installed. The app opens by itself when it is done, in about a minute.\0", "utf16le");
+    const title = Buffer.from(appTitle + "\0", "utf16le");
+    const MB_ICONINFORMATION = 0x40, MB_SETFOREGROUND = 0x10000;
+    user32.symbols.MessageBoxTimeoutW(null, ptr(text), ptr(title), MB_ICONINFORMATION | MB_SETFOREGROUND, 0, 8000);
+  } catch (e) {
+    console.warn("update under way, message:", e);
+  }
+  process.exit(0);
+}
+
 // Version 2 of the migration (2026-11-30): SetValue returns S_FALSE when the
 // id is already there, which version 1 counted as a failure, so its marker was
 // never written once the shortcuts had the id and PowerShell ran at every
@@ -236,17 +298,6 @@ let openFilePath = (() => {
   }
   return "";
 })();
-// The bundle's own version.json (written by the build from
-// electrobun.config.ts): the identifier tells the light build (it ends in
-// "-light", desktop/gen-config.mjs; it ships no docs and views://app/docs/
-// holds only a stand-in), and displayName is the app's name per variant
-// ("Terrain Viewer" or "Terrain Viewer Light"), which the window title
-// repeats, as the installer and the shortcuts do.
-const bundleInfo = (() => {
-  try { return JSON.parse(readFileSync(join(dirname(process.execPath), "..", "Resources", "version.json"), "utf8")) as { identifier?: string; displayName?: string }; } catch { return {}; }
-})();
-const docsOnline = String(bundleInfo.identifier ?? "").endsWith("-light");
-const appTitle = bundleInfo.displayName || (docsOnline ? "Terrain Viewer Light" : "Terrain Viewer");
 // macOS sends Cmd+C, Cmd+V and the rest to the menu bar, and a webview only
 // gets them as copy:, paste:... from a menu item that carries the shortcut.
 // Electrobun sets no menu of its own, so without this one none of them
@@ -257,7 +308,33 @@ const appTitle = bundleInfo.displayName || (docsOnline ? "Terrain Viewer Light" 
 // keys first, so its own Cmd+Z (lib/use-url-state-history.ts) is kept.
 // macOS only: on Windows and Linux the same call would draw a menu bar in the
 // window, and their webviews have these shortcuts built in.
-if (process.platform === "darwin") {
+// An auto-update pushes this to every Mac, so a fault in it must not keep the
+// app (and its updater) from starting. An exception here is caught; one in the
+// native call, which AppKit runs later on the main thread, would end the
+// process, and nothing in JavaScript can catch that. So a marker is written
+// before the call and removed ten seconds later, or when the app quits: two
+// launches of one build that died in between, and that build starts without the
+// menu. It is called once the window exists.
+function installMacMenu() {
+  if (process.platform !== "darwin") return;
+  try {
+    const dir = join(homedir(), "Library", "Application Support", bundleInfo.identifier || "com.iconem.terrain-viewer");
+    const marker = join(dir, "menu-attempt.json");
+    const hash = bundleInfo.hash ?? "";
+    let tries = 0;
+    try { const m = JSON.parse(readFileSync(marker, "utf8")) as { hash?: string; tries?: number }; if (m.hash === hash) tries = Number(m.tries) || 0; } catch {}
+    if (tries >= 2) { console.warn("menu bar: left out, the app stopped right after it at the last two launches"); return; }
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(marker, JSON.stringify({ hash, tries: tries + 1 }));
+    const done = () => { try { rmSync(marker, { force: true }); } catch {} };
+    setTimeout(done, 10_000);
+    process.on("exit", done);
+    setMacMenu();
+  } catch (e) {
+    console.warn("menu bar:", e);
+  }
+}
+function setMacMenu() {
   ApplicationMenu.setApplicationMenu([
     {
       label: appTitle, // macOS shows the app's name for the first menu, whatever the label
@@ -306,6 +383,7 @@ const mainWindow = new BrowserWindow({
     y: 60,
   },
 });
+installMacMenu();
 
 // Windows draws the generic icon in the title bar: Electrobun registers its
 // window class without an icon and its setWindowIcon is a no-op there

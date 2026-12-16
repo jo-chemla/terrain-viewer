@@ -202,12 +202,15 @@ mkdir -p out
 for f in artifacts/*; do
   name=$(basename "$f")
   case "$name" in
-    *.tar.zst|*update.json)
+    *.tar.zst|*update.json|*update-v2.json)
       # The updater feed: names must stay exactly as Hutch wrote them
       # (stable-<platform>-update.json points at the .tar.zst by name). The
       # full build's feed goes to the desktop-latest release, the light
       # build's to desktop-latest-light (gen-config.mjs): kept apart here
       # so the workflow can upload each to its release.
+      # Hutch 0.29 also writes stable-<platform>-update-v2.json (the same plus
+      # the tar's checksum), which Electrobun 2.0.6 and later read; 2.0.2, the
+      # pin, reads update.json.
       if [ "$docs" = "bundled" ]; then mv "$f" "out/$name"; else mkdir -p out/light-feed; mv "$f" "out/light-feed/$name"; fi
       continue ;;
     portable.zip) kind=Portable; ext=zip ;;
