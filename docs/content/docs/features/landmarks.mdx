@@ -1,0 +1,203 @@
+---
+title: Landmarks, Roofs and Trees in 3D
+sidebarTitle: Landmarks and Roofs
+description: "3D models of famous buildings (Open Landmarks), roof shapes from OpenStreetMap and Overture with their English and French names, trees by season, LoD2 buildings with measured roofs (3DBAG, Urbs, CityJSON), the open catalogs of landmark models compared (Barrelman Landmarks, Codriver, ImmersiveMap, 3DMR, PLATEAU LoD3), and the related work in MapLibre."
+---
+
+The 3D side of the buildings: models of landmarks, roofs on ordinary buildings, and trees. The flat and extruded footprints are on [Vector Overlays](/features/vector-overlays), the open building datasets on [3D building datasets](/resources/building-datasets).
+
+## Landmarks: 3D models, roofs and trees
+
+<OpenInApp href="/?appMode=terrain&viewMode=3d&zoom=16.5&lat=48.8583&lng=2.2939&pitch=70&bearing=-20&showLandmarks=true">The Eiffel Tower and the roofs of Paris</OpenInApp>
+
+**Landmarks**, right under the vector overlays in **Bring Your Own Data**, draws three 3D layers of the [maplibre-landmarks](https://github.com/am2222/maplibre-landmarks) library (MIT, experimental), which renders with three.js in the map's own WebGL context. Its switch turns them on (off by default; once on, every layer below is on until you turn it off). Unfolded with its chevron, it shows its settings whether it is on or off, and changing one while it is off turns it on; three.js and the library (about 260 KB compressed) are fetched the first time, never before. Turned off, nothing of it stays on the map: the three.js layers, their renderer, geometries and textures are removed and released, and the map draws only when it moves again.
+
+![The Paris Opéra as an Open Landmarks model with its green dome, among Overture's buildings extruded with flat roofs and street trees, seen at a 60° pitch](/screenshots/landmarks-opera-real.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">Landmarks around the Paris Opéra with <strong>Real roof shapes</strong>: the Opéra is a landmark model; few buildings here state a roof shape, so most stay flat · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=16.6&lat=48.8716&lng=2.3318&pitch=60&bearing=-20&showLandmarks=true&landmarksRoofStyle=real" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
+
+![The same view with inferred roofs: the Haussmann blocks around the Opéra now carry mansard and hipped roofs guessed from their floors and footprints](/screenshots/landmarks-opera-inferred.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">The same view with <strong>Real + inferred (guessed)</strong>: a roof guessed for each building that states none · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=16.6&lat=48.8716&lng=2.3318&pitch=60&bearing=-20&showLandmarks=true&landmarksRoofStyle=inferred" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
+
+- **Landmark models**: the [Open Landmarks](https://open-landmarks.benmaps.fr/) catalog, about 90 hand-made or scripted glTF models of famous buildings, mostly in Paris, San Francisco and London (CC BY 4.0 with OpenStreetMap data under ODbL; the credit joins the attribution line). From zoom 15, with a detailed version closer in. Each model hides the Overture walls under its footprint.
+- **Buildings (Overture)**: Overture's buildings extruded by their height (else 3 m a floor, else **Height when unknown**, shared with the 3D vector overlays; 0 hides them). From zoom 15. Under it:
+  - **Roofs**: **Real roof shapes** (gabled, hipped, mansard, dome, onion …, with the roof color or material) where Overture has one, or **Flat** for every building. Overture takes them from OpenStreetMap's `roof:shape`, which few buildings have: in Paris, 4 % of OSM's 103,467 buildings and 40 % of its 7,102 building parts (2026-12-03); four central z14 tiles of Overture's 2026-11-18 release carry the same, 1 to 3 % of buildings and 25 to 60 % of parts. So with Real most of Paris stays flat-topped, with roofs on monuments, churches and the buildings mapped in parts: in the zoom 14 tile around the Opéra, 55 roofs for 5,317 buildings. The landmark models also hide the buildings under them, roofs included (Notre-Dame, the Opéra). The [3DTiled](https://github.com/jo-chemla/3dtiled-to-3dtiles) demo builds the same stated roofs and leaves the others flat as well.
+  - **Real + inferred (guessed)** keeps the stated roofs and guesses one for each other building from its class, floors and footprint: houses, churches and farm buildings gabled, blocks of 4 to 9 floors mansard (the Paris block; a guess anywhere else), lower buildings hipped, towers (10 floors or more), industry, retail, transport and footprints over 3,000 m² flat, and nothing on a building stating neither height nor floors. Building parts stay as mapped. The guessed roofs are not data; the sidebar says so. The building tiles are rewritten in a worker for it (`tvlandmarks://`, about 50 to 90 ms a zoom 14 tile of central Paris); the Opéra tile then has 3,676 roofs, about 1.4 million triangles, and the library draws the 2,000 nearest.
+  - **Facade colors** paints the walls in Overture's facade color or material, toned down (with any roof choice).
+- **Trees**: the trees mapped in OpenStreetMap (street trees, garden trees), plus trees scattered in parks and woods where few are mapped, from zoom 16. They read the `pois` (points of kind `tree`), `landuse` (forest, wood, park) and `water` layers of [Protomaps](https://protomaps.com)' basemap tiles, which need an API key: the deployed site carries one. Without a key the trees come from Overture's `base` theme instead, keyless (see below), and a field under the switch takes a key if you have one (also in Settings, API keys). The scattered trees are the library's own: seeded points on a jittered grid, one tree per 120 m² in forests and woods and per 400 m² in parks, kept out of water, and only in a piece of park or wood whose mapped trees fall under a quarter of that count. **Tree density** is the share of all trees drawn, mapped and scattered alike (0.6 by default), a fixed subset per tree, so raising it only adds trees; below zoom 16 scattered trees are thinned further (half at 15, a quarter at 14), and past 250 m from the centre of the view they thin out with the square of the distance. The trees stand still: the library's wind sway is off, as it would redraw the whole map 30 times a second while trees are in view. **Season** follows the day of year of the light (Light Direction, date and time) by default, or today's date, or a fixed season: leaves turn in autumn and fall in winter, evergreens get snow.
+- **Lights**: day, dawn, dusk or night, for the three layers (not the terrain).
+
+They follow 3D terrain: models, roofs and trees stand on the surface. Below zoom 15 nothing is drawn. Zoomed in close, the trees and roofs stay: the library's far cutoff (in a tilted view, nothing past three screen heights from the centre) is off, as at zoom 22 it kept 21 m. Past zoom 15, MapLibre 6 cuts each deeper tile out of the zoom 15 one keeping only the layers the map uses, so the app keeps an invisible layer on each of the three the trees read: with only `landuse`, the mapped trees used to vanish from zoom 16.
+
+**Other tree sources.** The library reads the Protomaps names: a `kind` property of `tree`, `forest`, `wood` or `park`, hard-coded in its tree filters (unlike the roofs' field names, which it lets an app rename). A style expression cannot rename a property for it: it reads the tiles' own properties. Two open sources have the trees under other names, checked on the tiles over the Luxembourg Garden in Paris on 2026-12-03:
+
+- OpenFreeMap (OpenMapTiles): woods and parks only, as `class` and `subclass` in `landcover` (`wood/wood`, `wood/forest`, `grass/park` …) and a `park` layer; its `poi` layer has no tree points (0 in the tile, where Protomaps has 1,115). Up to zoom 14.
+- Overture's `base` theme: the trees themselves, as `land` points of subtype and class `tree` (14,750 in that zoom 13 tile) and `tree_row` lines, forests as `land` polygons (`forest/wood`, `forest/forest`), parks in `land_use` (`park/park`), water in `water`. Up to zoom 13, keyless.
+
+Overture's is used without a Protomaps key: a worker rewrites each zoom 13 tile with Protomaps' names (`tvlandmarks://`): the `tree` points as `pois`, the woods, forests, parks, gardens and cemeteries as `landuse`, the water as `water`, everything else dropped (the Luxembourg tile, 17 MB decoded, becomes 391 kB in about 80 ms; it is still about 4 MB to download, against a few hundred kB from Protomaps). With a key, Protomaps' trees alone: Overture's tree points are the same OpenStreetMap trees (99 to 100 % of them within 1 m of a Protomaps tree in three zoom 15 tiles of Paris and New York), so both would draw each tree twice.
+
+**Limits.** Each view of a split draws its own (one three.js renderer per view). The library is young and changes often. The walls are Overture's buildings again: with the Overture vector overlay in 3D, OSM 3D buildings or any other 3D buildings on as well, the buildings are drawn twice, and the group says so under Buildings, with a **Turn it off** button for that layer (nothing is hidden for you). Weather, fog, water, power lines and street furniture of the library are left out. Models stop at the catalog's cities; for other places see [the related work](#related-work-3d-buildings-roofs-and-landmarks-in-maplibre) below.
+
+| Parameter | Value |
+|---|---|
+| `showLandmarks` | `true` turns the group on |
+| `landmarksModels` · `landmarksRoofs` · `landmarksFacades` · `landmarksTrees` | Each layer (all four on by default); `landmarksRoofs` is the Buildings switch (it was named when buildings always had roofs) |
+| `landmarksRoofStyle` | `real` (default): roof shapes where Overture has them; `inferred`: the same, plus a guessed shape on the other buildings; `flat` |
+| `landmarksSeason` | `sun` (default), `today`, `spring`, `summer`, `autumn`, `winter` |
+| `landmarksTreeDensity` | 0 to 1 (0.6) |
+| `landmarksTheme` | `day` (default), `dawn`, `dusk`, `night` |
+
+## Roof shapes
+
+OpenStreetMap states a roof's form in the tag [`roof:shape`](https://wiki.openstreetmap.org/wiki/Key:roof:shape). Overture copies it into `roof_shape`, and the app builds the roof from it: in **Landmarks** (with **Real roof shapes**), and in 3D on an Overture overlay set to **Color by roof shape**.
+
+![Twelve roof shapes drawn on the same small building, each with its English and French name: gabled, hipped, half-hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion](/screenshots/roof-shapes-en-fr.png)
+
+<p className="text-sm text-fd-muted-foreground italic">The twelve common roof shapes, as the 3DTiled server draws them · from the <a href="https://docs.3dtiled.iconem.com/docs/guide/buildings-on-request/#roofs" target="_blank" rel="noopener noreferrer">3DTiled docs</a>. The app's own roofs differ in small ways: its mansard, for example, rises to a ridge where this one has a flat top.</p>
+
+| OSM value | English | French | In short | In the app |
+|---|---|---|---|---|
+| `gabled` | gabled | toit à deux pans (à pignons) | two slopes, a gable wall at each end | Yes |
+| `hipped` | hipped | toit à quatre pans (en croupe) | four slopes, no gable | Yes |
+| `half-hipped` | half-hipped | toit à demi-croupe | a gable whose top is cut by a small slope | Yes |
+| `gambrel` | gambrel | toit brisé à deux pans | two slopes, each in two pitches, with gables | Yes |
+| `mansard` | mansard | toit à la Mansart (brisé à quatre pans) | four slopes, each in two pitches | Yes |
+| `saltbox` | saltbox | toit à deux pans asymétriques | two slopes, the ridge off center | Yes |
+| `round` | round | toit en berceau (cintré) | a barrel vault | Yes |
+| `skillion` | skillion (shed, lean-to) | toit à un pan (monopente, en appentis) | one slope | Yes |
+| `pyramidal` | pyramidal | toit en pavillon (pyramidal) | slopes that meet in a point | Yes |
+| `cone` | cone | toit conique (en poivrière) | a cone | Your own source only |
+| `dome` | dome | dôme (coupole) | a dome (Overture also writes `spherical`) | Yes |
+| `onion` | onion | toit à bulbe | a bulb, wider than its base | Yes |
+| `sawtooth` | sawtooth | toit en dents de scie (en shed) | a row of small slopes, as on factories | Yes |
+| `flat` | flat | toit-terrasse (plat) | no roof to build | Flat top |
+
+**What is drawn, and what is not** (read in the code and run on a 20 × 12 m building, 2026-12-16):
+
+- The library builds 19 shapes: the thirteen above (without `flat`), and `side_hipped`, `side_half-hipped`, `hipped-and-gabled`, `bellcast_gable`, `butterfly` and `crosspitched`. A dash or an underscore makes no difference.
+- Overture has [fourteen values](https://docs.overturemaps.org/schema/reference/buildings/types/roof_shape/) only: the table without `cone`, plus `spherical`. So `cone` and the six others never come from its tiles. They are drawn for a source of your own that has a `roof_shape` or `roof:shape` field and a height.
+- Some other spellings are read as the closest shape: `pitched` is gabled, `lean_to`, `monopitch` and `shed` are skillion, `double_saltbox` and `quadruple_saltbox` are mansard, `gabled_height_moved` is saltbox.
+- Any other value (`many`, `gabled_row` …) leaves the building flat. So does a building with neither a height nor floors, and an outline drawn by its parts, whose parts have their own roofs.
+- A cone and a pyramid follow the outline of the building: on a square footprint, a cone looks like a pyramid.
+- **Real + inferred (guessed)** only guesses three shapes: gabled, hipped and mansard. The French names of `sawtooth` and `flat` are ours, the others come from the 3DTiled docs.
+
+## LoD2 buildings with their roofs (CityJSON)
+
+<OpenInApp href="/?appMode=terrain&zoom=16.5&lat=52.3728&lng=4.8952&pitch=60&vectorOverlayIds=3dbag-lod22">3DBAG over the center of Amsterdam</OpenInApp>
+
+**3DBAG LoD2.2 buildings with roofs (Netherlands)** draws every building of the Netherlands with the shape of its roof, as [3DBAG](https://3dbag.nl/) reconstructs it with [roofer](https://github.com/3DBAG/roofer) from the AHN LiDAR and the BAG footprints. CC BY 4.0, by the 3D geoinformation group of TU Delft and 3DGI.
+
+3DBAG publishes its buildings as CityJSON tiles listed in a tile index (`tile_index.fgb`, 3.3 MB, read once). From zoom 15 the app fetches the six tiles nearest the center of the view (one to a few megabytes each, all levels of detail), keeps the finest (LoD2.2), and turns each **roof surface** into a polygon seen from above, raised from the ground to the height of that surface. Extruded together, the roof parts tile the footprint and stand as the building: a flat roof is exact, a sloped face becomes a step at its mean height. The heights are measured from the building's own ground surface, so the buildings stand on whatever terrain is shown, at any exaggeration, in Mercator and on the globe, and the vertical datum of the file (NAP here) does not matter. A click on a roof part gives its height, slope, the direction it faces, the roof type and the year of construction.
+
+<OpenInApp href="/?appMode=terrain&zoom=16.5&lat=45.7625&lng=4.8275&pitch=60&vectorOverlayIds=urbs-onb-lod22">Urbs's LoD2.2 buildings over Vieux Lyon</OpenInApp>
+
+**Urbs ONB cube LoD2.2 buildings with roofs (Lyon and Loire, France)** reads the same kind of roofer LoD2.2 buildings from [Urbs](https://app.urbs.fr/)'s ONB cube tile server, as a `{z}/{x}/{y}.cityjson` template at zoom 16, open to every site (CORS). Its tiles are Web Mercator (EPSG:3857) and state no CRS, so the entry gives it. In November 2026 they held buildings over the west half of Lyon and the Loire around Saint-Étienne (about 3.95–4.88° E, 45.30–45.80° N), and an empty tile (`{}`) everywhere else, Paris included. Urbs states no licence: the entry credits Urbs and says so; ask them before reusing the data beyond viewing it.
+
+The source is drawn in 3D whatever the shared Footprints / 3D choice (which is about footprints); its own settings can set it flat, which shows the roof faces colored, from above. The building shadows do not read it yet: they read vector tiles.
+
+**Your own CityJSON**: **Add vector** takes a `.city.json` or `.city.jsonl` file (CityJSON 1.0 to 2.0, or CityJSONSeq, as roofer writes it; 200 MB at most, read whole) or a `{z}/{x}/{y}.cityjson` tile template. The file must state its coordinate reference system (`metadata.referenceSystem`); EPSG:28992 (RD New), 2154 (Lambert-93), 3857 and 4326 are known to the app, any other code is looked up on epsg.io. A template's tiles are read at zoom 16 from zoom 15, the twelve nearest the center, their coordinates taken as Web Mercator unless a tile states its CRS.
+
+**Why not 3D Tiles.** 3DBAG also publishes its LoD2.2 as 3D Tiles 1.1 (glTF tiles compressed with meshopt, open to every site), which would draw the true sloped roofs with levels of detail. MapLibre has no 3D Tiles renderer: drawing them takes deck.gl's `Tile3DLayer` in an interleaved overlay (or three.js with 3d-tiles-renderer), a dependency of several hundred kilobytes loaded on demand, with the tiles' ellipsoidal heights brought down to the terrain by the geoid's height (about 43 m in the Netherlands). It is the next step. IGN's [Bâtiments 3D](https://batiment3d.ign.fr/) demonstrator serves France's LoD2 buildings as 3D Tiles too, but to its own site only (no CORS for others) and with no licence stated yet.
+
+## Landmark model sources
+
+Where more landmark models could come from. Everything here was read, counted or downloaded on 2026-12-16. "CORS" means the server lets another website read its files, which a map in the browser needs. **Only Open Landmarks is in the app today.**
+
+### The best three
+
+1. **[Barrelman Landmarks](https://landmarks.barrelman.dev/)** (Alex Wohlbruck and contributors). 3,114 models, CC0, published in the Open Landmarks format. The app's loader reads it with one changed address.
+2. **[Codriver 3D assets](https://3d-assets.codriver.io/)**. 675 landmarks in 217 cities, CC BY 4.0, same axes, two levels of detail. It needs an index in the Open Landmarks format, made by a script.
+3. **[ImmersiveMap](https://immersivemap.dev/models/)**. 1,926 models, 1,754 of them around Moscow. Its list can be translated to the Open Landmarks format in the browser. See [the details](#immersivemap) first: the licence of new models changed.
+
+### Landmark projects
+
+| Source | Models and coverage | Format, size | Licence | CORS | Work to use it here | Verdict |
+|---|---|---|---|---|---|---|
+| [Open Landmarks](https://open-landmarks.benmaps.fr/) (Benjamin Tran Dinh) | 88: Paris 72, San Francisco 11, London 5. 24 are approved, the rest are drafts | glTF, two levels of detail, footprint and replaced building ids | CC BY 4.0, position data ODbL | `*` | None | **In the app** |
+| [Barrelman Landmarks](https://landmarks.barrelman.dev/) ([code](https://github.com/alexwohlbruck/landmarks)) | 3,114 in 235 places: 2,271 in North America, 425 in Europe (London 61, Moscow 54, Amsterdam 44, Barcelona 30, Paris and Île-de-France 19), then Tokyo 49, Istanbul 47, Seoul 38, São Paulo 37, Dubai 30 | glTF in the Open Landmarks format, 2,300 triangles and 110 KB at the median (30 KB compressed); 700 have a finer level | CC0, position data ODbL | `*` | Small: a second address, and the footprints | **First choice** |
+| [Codriver 3D assets](https://github.com/codriver-io/codriver-3d-assets) (Codriver, Québec) | 675 in 217 cities: Paris 42, Montréal 28, San Francisco 25, Amsterdam 25, London 23, Toronto 20 | glTF, near and far versions, 311 MB in all | Models CC BY 4.0, code MIT | `*` | Medium: one position file per model, to gather in an index | **Second** |
+| [ImmersiveMap](https://immersivemap.dev/models/) (Artem Bobkin and contributors) | 1,926: around Moscow 1,754, elsewhere 172 | glTF, up to three levels of detail, 382 KB a file at the median | CC0 for 1,781, CC BY-SA for 135, CC BY 4.0 for 10 | `*` | Medium: translate the list, add footprints | **Third** |
+| [Offlined Landmarks 3D](https://github.com/Aruvaro-Chulvi/OfflinedLandmarks3D) (Álvaro C. Chulvi) | 173, of which 39 in Madrid, then the Colosseum and others | glTF, up to 150,000 triangles, 372 MB | CC BY 4.0 (or CC0) | `*` on the site and the raw files | Medium: each model must be turned to its heading, and some are cut to fit the ground | Good, later |
+| [3D Model Repository](https://3dmr.eu/) (OpenStreetMap, hosted by FOSSGIS) | 138, in about 70 places: Paris 14, Perth 9, Fürth 8. 132 OSM objects carry the `3dmr` tag | glTF, one level of detail, uneven: its Eiffel Tower is 10.7 MB | CC0 for 116, CC BY 4.0 for 22 | `*` | Medium: scale and direction are not checked, and the API does not give them | Too few today |
+| Wikidata and Wikimedia Commons | 5,515 items have a 3D file (`P4896`), 210 of them with coordinates | STL: no color, no stated unit, no direction | Per file | Not tested | Large: each one placed by hand | No |
+
+Two smaller ones: [World Architecture Atlas 3D](https://github.com/hszzhua2/world-architecture-atlas-3d) has ten very simple models (MIT), and [monuments](https://github.com/bilol-makhmudov/monuments) has one mosque in Uzbekistan (CC BY-SA 4.0).
+
+**Barrelman Landmarks, tested.** In Chrome, with the app's own library pointed at `https://landmarks.barrelman.dev`, the Palace of Versailles, and eight towers of Midtown Manhattan (the library shows eight models at once by default) came up at their place, with no error. Three things to know. Its entries have no footprint, so the library hides every building in a rectangle around the model, neighbors included: the project keeps the real outlines in its repository ([replacement-footprints.json](https://github.com/alexwohlbruck/landmarks/blob/main/web/replacement-footprints.json), ODbL) but does not publish them on its site. The models are written as code with the help of AI agents, and all are marked "unreviewed" or "draft". Only 12 of the 88 Open Landmarks models have a counterpart there within 60 m, so the two add up well.
+
+### ImmersiveMap
+
+[ImmersiveMap](https://immersivemap.dev/) is a map engine written from scratch. It is not MapLibre. Its catalog of models is a separate thing, and can be read by anyone through [its API](https://immersivemap.dev/api/models).
+
+**Where the models are.** Counted from the API on 2026-12-16:
+
+| Place | Models |
+|---|---|
+| Moscow 1,665, Reutov 73, Lyubertsy 16 | 1,754 |
+| Jakarta | 50 |
+| Cupertino (Apple Park and around) | 49 |
+| Miami Beach | 26 |
+| New York (Liberty Island, south of Manhattan) | 15 |
+| Saint Petersburg (Saint Isaac's Square) | 12 |
+| Bocholt, Germany | 10 |
+| San Francisco (Steiner Street) | 8 |
+| Paris (Notre-Dame) | 1 |
+| London (one unnamed model) | 1 |
+| **All** | **1,926** |
+
+So 172 are outside the Moscow area. The catalog grows every day: 17 models more than at the previous count, the same day.
+
+**Licence.** The code is MIT. Of the models, 1,781 are CC0. 135 are CC BY-SA (versions 2.0 to 4.0): by the site's terms, a model takes that licence when it carries the picture of a sign or a poster from a photo under it. 10, all in Bocholt, are CC BY 4.0. The [terms](https://immersivemap.dev/terms/) add a change dated 16 December 2026: the maintainer's own new models are no longer open, "all rights in them are reserved", and their files come with a paid API. Models by other users stay CC0, and what is already published stays as it is. So a copy or a loader must read the licence of each model, and the Moscow part may stop growing as open data.
+
+**Format and placement.** One glTF file per model, in metres, X east, Y up, -Z north, already turned to its real direction. The API gives the position of the origin. There is no scale, rotation or altitude to apply. Materials are plain colors with names (`lm_brick`, `lm_copper`); the three files opened had no texture.
+
+**How a model replaces a building.** Each entry lists the OpenStreetMap elements it stands for (ways, relations, nodes). 1,664 models name one element, the others up to 73.
+
+**Is it the Open Landmarks method?** Almost. The models use the same axes, the same unit and the same idea of an anchor. The index is different:
+
+| | Open Landmarks | ImmersiveMap |
+|---|---|---|
+| Finding the models | A catalog, then one small file per zoom 12 tile | One list of the whole world, in pages of 1,000 |
+| Hiding the buildings | A footprint, and the ids of the buildings in Protomaps' tiles | OpenStreetMap ids, no footprint |
+| Levels of detail | `low` and `detail` | `high`; 820 models also have `medium`, 819 of them `low` |
+| Extent of a model | `bounds` | Not given |
+
+The app's loader can read it without a change to the library. A test page gave it a replacement `fetch` function of about 20 lines that turns ImmersiveMap's list into Open Landmarks tiles: Saint Isaac's Cathedral and its square, and the center of Jakarta, were drawn at their place in Chrome. What is missing is the footprint. Without it, the OpenStreetMap towers of the cathedral stayed visible through the model. The outlines would be looked up once from the OpenStreetMap ids and kept in a small file.
+
+**Who makes it.** The [terms](https://immersivemap.dev/terms/) say the site is "made and run by one person, Artem Bobkin", and the repositories say "a single-maintainer project". Where they live or work is not stated on the site, in the repositories or on the [GitHub profile](https://github.com/artembobkin), whose location and company are empty. Their X and Threads pages were not read.
+
+### City models with LoD3 buildings
+
+LoD3 is the level with windows, doors and true roof details. Few cities have it in the open, and almost none as files a web map can read directly.
+
+| Source | Coverage | Format, size | Licence | CORS | Work to use it here | Verdict |
+|---|---|---|---|---|---|---|
+| [PLATEAU LoD3](https://www.mlit.go.jp/plateau/) (MLIT, Japan) | Parts of 18 municipalities, among them Tokyo (Minato, Taito, Sumida), Yokohama, Kyoto, Osaka, Hiroshima and Gifu: 49 tilesets, 45 at LoD3 and 4 at LoD4 | 3D Tiles 1.0 (`b3dm`), 5 to 890 MB each, 5.6 GB in all, with or without textures | [PLATEAU site policy](https://www.mlit.go.jp/plateau/site-policy/), use under CC BY 4.0 allowed | `*` | Large: a 3D Tiles renderer, and heights brought down to the terrain | **The best LoD3**, when the app reads 3D Tiles |
+| [Ingolstadt](https://github.com/savenow/lod3-road-space-models) (TU Munich and partners) | Over 50 buildings of the inner city | CityGML, 47 MB in one file, textures beside it | CC BY-SA 4.0 for the buildings; the roads are non-commercial | `*` (GitHub) | Medium: convert once to glTF | A good small test |
+| [TUM2TWIN](https://tum2t.win/) (TU Munich) | The university's campus in Munich | CityGML | CC BY 4.0 (its repository) | Not tested | Medium: convert | Small area |
+| [Espoo](https://kartat.espoo.fi/3D/services_en.html) (Finland) | Buildings at LoD1 to 3, not all at LoD3 | CityGML from a WFS | CC BY 4.0 | `*` | Large: CityGML in the browser or a conversion | The LoD3 is mostly textured walls |
+| [Hamburg](https://github.com/maplibre/maplibre-tile-spec/pull/2026) (LGV) | The city | LoD3 as meshes in vector tiles, a demo, 338 MB | dl-de/by-2-0 | `*` | Waits for [meshes in MapLibre](/dev/upstream-requests#watch) | Later |
+| [swissBUILDINGS3D](https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta) | Switzerland | LoD2, 3D Tiles 1.1 | Open, with credit | `*` | Large: 3D Tiles | LoD2 only |
+| Zürich, Vienna, The Hague, Helsinki | Whole cities; Helsinki's open folder has only the Kalasatama district | LoD2, CityGML or CityJSON downloads | Zürich CC0, Vienna CC BY 4.0, The Hague and Helsinki *unverified* | No tiles to test | Medium: convert to CityJSON tiles | No LoD3 found |
+| Poznań, Luxembourg | Listed with LoD3 by [Awesome CityGML](https://github.com/OloOcki/awesome-citygml) (Luxembourg: bridges and railways) | CityGML | *Unverified* | Not tested | Not known | *Unverified*: Poznań's download link answers a web page |
+
+One file of each of the first and the Swiss tilesets was downloaded and opened (`b3dm`, 184 KB in Osaka, 4 KB in Switzerland). Neither was drawn in the app. The datasets that are LoD1 or LoD2 are compared on [3D building datasets](/resources/building-datasets).
+
+## Related work: 3D buildings, roofs and landmarks in MapLibre
+
+MapLibre's own work on immersive 3D, which our building shadows and LoD2 roofs do ahead of the style spec (links checked 2026-12-02):
+
+- **[Immersive cartographic 3D map views](https://github.com/maplibre/maplibre/discussions/555)** (discussion #555): the plan for a first version, likely early 2027: LoD2 roof shapes as `fill-extrusion` properties, LoD3 landmarks as a new mesh type in MLT tiles, ambient occlusion and ground shadows, then ambient light and cascaded shadow maps.
+- Style-spec design proposals: [#1797, shadows for fill-extrusion](https://github.com/maplibre/maplibre-style-spec/issues/1797) (`fill-extrusion-shadow-opacity` and `-color`, the sun from `light.position`, ground shadows only), [#1796, ambient occlusion for fill-extrusion](https://github.com/maplibre/maplibre-style-spec/issues/1796) (wall and ground intensity and radius) and [#2013, roof properties](https://github.com/maplibre/maplibre-style-spec/issues/2013) (`fill-extrusion-roof-shape` with OSM's flat, gabled, hipped, dome and others, `-roof-direction`, `-roof-height`, `-roof-color`).
+- **[The MapLibre newsletter's call for submissions](https://github.com/maplibre/maplibre.github.io/issues/946)** and its [Web section](https://github.com/maplibre/maplibre.github.io/issues/946#issuecomment-7311059142): immersive 3D is where the design work is, with these proposals open for input.
+- **[wallabyway/maplibre-building-shadows](https://github.com/wallabyway/maplibre-building-shadows)**: a custom layer that adds ambient occlusion (a signed distance field by jump flooding) and blurred footprint shadows to fill-extrusion buildings, with no shadow map. Ours sweeps footprints away from the sun into a mask instead, and drapes it over terrain ([Sun Position, building shadows](/features/sun-position#building-shadows)).
+- **[am2222/maplibre-landmarks](https://github.com/am2222/maplibre-landmarks)** ([demo](https://am2222.github.io/maplibre-landmarks/demo/), MIT, experimental; its models, roofs and trees are [Landmarks](#landmarks-3d-models-roofs-and-trees) here): a three.js layer with [Open Landmarks](https://open-landmarks.benmaps.fr/) models (hand-made or scripted glTF of famous buildings, CC BY 4.0, served by a keyless API), roof shapes from Overture, trees with seasons, water, power lines, street furniture and weather.
+- **[OSM2World](https://osm2world.org/)**: an open-source converter (LGPL 3.0) from OpenStreetMap to 3D models (glTF, OBJ) and 3D Tiles, roofs, trees and street furniture included. Its command line can serve a tileset as a 3D Tiles server, its [demo viewer](https://wiki.openstreetmap.org/wiki/OSM2World) covers Germany, Austria and Switzerland, and it [runs in the browser](https://osm2world.org/docs/library-web/) as an ECMAScript module. Drawing its output here would take a 3D Tiles renderer (see [Why not 3D Tiles](#lod2-buildings-with-their-roofs-cityjson)).
+- **[mln-rs](https://maplibre.org/mln-rs/)** ([code](https://github.com/maplibre/mln-rs), BSD 2-Clause, experimental): a MapLibre renderer written in Rust, started by Sargun Vohra in November 2026, for native apps and, through WebAssembly, the browser. This app does not use it. Its demo shows where MapLibre is going:
+  - [3D Landmarks](https://maplibre.org/mln-rs/?probe=landmarks): the Open Landmarks models we draw, with the map's own buildings cut out under them.
+  - [True-width streets](https://maplibre.org/mln-rs/?probe=true-width): roads drawn at their width in metres. A width that depends on zoom alone is right at one latitude only: set at 45° N, it is 41 % too wide at the Equator.
+  - [Night sky](https://maplibre.org/mln-rs/?probe=starfield): stars and the Milky Way behind the globe, on [our watch list](/dev/upstream-requests#watch).
+  - [Roof gallery](https://maplibre.org/mln-rs/?probe=roof-gallery): the eleven roof shapes of the style spec, below. Move the sun, the roof height and the ambient occlusion, and click a roof for its details.
+
+<ExternalEmbed href="https://maplibre.org/mln-rs/?probe=roof-gallery" title="Roof gallery: the style spec's roof shapes, live" credit="mln-rs, MapLibre contributors, BSD 2-Clause" creditHref="https://github.com/maplibre/mln-rs" />

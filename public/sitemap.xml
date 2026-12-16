@@ -44,7 +44,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/quantized-mesh-protocol/</loc><lastmod>2026-09-21</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/releases/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/research-lidar-endpoints/</loc><lastmod>2026-12-07</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/dev/roadmap/</loc></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/dev/roadmap/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/search-performance/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/setup/</loc><lastmod>2026-12-03</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/shadow-renderers/</loc><lastmod>2026-12-02</lastmod></url>
@@ -84,12 +84,13 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/features/elevation-picker/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/embedding/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/esri-wayback/</loc><lastmod>2026-12-09</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/features/evan-applegate/</loc></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/evan-applegate/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/export-and-share/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/historical-imagery/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/historical-sources/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/infomar-shipwrecks/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/keyboard-shortcuts/</loc><lastmod>2026-11-19</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/landmarks/</loc></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/large-geoglyphs/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/mcp-server/</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/national-datasets/</loc><lastmod>2026-12-16</lastmod></url>

@@ -6,6 +6,7 @@
 
 - **[Maps by Evan Applegate](/docs/features/evan-applegate/)**: five printed maps, each over satellite imagery with a divider.
 - **[Searches in the link](/docs/features/embedding/)**: the place you search for is written in the address, so a shared link names it.
+- **[Landmarks and Roofs](/docs/features/landmarks/)**: a page of its own, with every roof shape in English and French.
 - **Two Featured bookmarks**: shipwrecks in the Mississippi and in Apra Harbor, Guam, on NOAA's survey bathymetry.
 - **[Roadmap](/docs/dev/roadmap/)**: what comes next, in order.
 
