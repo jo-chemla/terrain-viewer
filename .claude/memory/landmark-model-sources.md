@@ -1,35 +1,47 @@
 ---
 name: landmark-model-sources
-description: Open landmark model catalogs beyond Open Landmarks (2026-12-16) - Barrelman's Landmarks (3,114, CC0, same format, works with baseUrl alone), Codriver, ImmersiveMap (shim works, licence of new models closed), LoD3 cities, what is missing (footprints)
+description: Landmark models merged from Open Landmarks, Barrelman and Codriver (lib/landmark-sources.ts, 2026-12-16) - how the merge, the outlines and the credit work, how to rebuild the index, and the catalogs not used yet (ImmersiveMap, LoD3 cities)
 type: project
 ---
 
-# Landmark model sources (researched 2026-12-16)
+# Landmark model sources (researched and merged 2026-12-16)
 
-Public write-up with the tables: docs/content/docs/features/landmarks.mdx, "Landmark model sources". Nothing is wired
-in the app yet: `LandmarksLayer` (components/LayersAndSources/LandmarksLayers.tsx) reads Open Landmarks only (88).
+Public write-up: docs/content/docs/features/landmarks.mdx, "Where the models come from" and "Landmark model sources".
 
-- **First choice: landmarks.barrelman.dev** (github alexwohlbruck/landmarks, CC0, CORS `*`, GitHub Pages). 3,114
-  models in the Open Landmarks release format. `new LandmarksLayer({ baseUrl: "https://landmarks.barrelman.dev" })`
-  draws them with no other change (tested in Chrome: Versailles, Midtown). No `replacementFootprint` in its entries: the
-  library falls back to the `bounds` rectangle and hides neighbors. Outlines are in the repo's
-  `web/replacement-footprints.json` (ODbL), not on the site. Its `attribution` is OSM only: add the project's name.
-  12 of the 88 Open Landmarks models have a counterpart within 60 m: dedupe by distance.
-- **Second: Codriver** (github codriver-io/codriver-3d-assets, models CC BY 4.0, CORS `*`): 675 in 217 cities, same axes,
-  near and far glTF, one manifest per model (`origin`). Needs an index built by a script.
-- **Third: ImmersiveMap** (immersivemap.dev/api/models, 1,000 per page with `next`, CORS `*`): 1,926, of which 1,754
+**In the app:** one `LandmarksLayer` with `catalogueUrl` and `fetch` from `lib/landmark-sources.ts`, which answers a made-up
+host (`landmarks.terrain-viewer.invalid`) with merged z12 cells. URL field `landmarksSources` (`open,barrelman,codriver`, all by default).
+3,877 models, 3,602 drawn (open 84, barrelman 3,096, codriver 422).
+
+- **Channel:** Open Landmarks' `latest` is 24 approved models, `preview` all 88. The library defaults to `latest`: before this
+  merge the app drew 24 while its docs said 88. We ask for `preview`.
+- **Outlines decide everything:** the library hides buildings whose center or 40 % of area is inside `replacementFootprint`, shrunk
+  1.5 m. `null` means the whole `bounds` rectangle, so "hides nothing" is a point. `basemapReplacement` ids are Protomaps'
+  ids: dropped, our walls are Overture's.
+- **Index:** `node scripts/build-landmark-index.mjs` (`--refresh` asks the servers again; 570 KB, limit 600) writes
+  `lib/landmark-index.json`: Barrelman's outlines (its repo's `web/replacement-footprints.json`, not on its site) and Codriver's
+  list (`/asset-catalog.json`, 8 MB) with outlines drawn from each far GLB seen from above. Checked on Overture's z14 tiles:
+  Barrelman leaves a visible piece in 11 of 363 sampled models, Codriver in 80 of 650. Holes of a drawn outline are filled under 5,000 m2
+  (Overture's Colosseum parts are rings, never inside an outline with a hole).
+- **Order:** Open Landmarks, Barrelman, Codriver (six places compared side by side). Exception: a model of a whole place replaces one under a quarter of it.
+  To eyeball duplicates, print pairs under 60 m that are both kept: none on 2026-12-16.
+- **`maxHeightM` is capped at 330:** the library pads the view by it, and the Burj Khalifa's 828 m loaded 43 detailed models over the Opéra (12 MB).
+- **Credit:** the library links every model to Open Landmarks' licence page. Its text is silenced through a private field
+  (`layer.landmarks.getAttribution`) and ours goes through `setStatedCredit`. After a library update, check the map line shows one landmarks credit.
+- `maxResident` is 48 (library: 8): same frame rate over Midtown with 0, 8, 24 and 48 models.
+
+**Not in the app:**
+
+- **Next: ImmersiveMap** (immersivemap.dev/api/models, 1,000 per page with `next`, CORS `*`): 1,926, of which 1,754
   around Moscow. Same axes. The library's `fetch` and `catalogueUrl` options are enough: a 20-line shim served the
   list as `catalogue.json` and `cell/{x}/{y}` (z12), tested on Saint Isaac's and Jakarta. No footprint and no bounds,
   only OSM ids: without outlines the OSM building parts poke through the model. Since 2026-12-16 the maintainer's
   new models are all rights reserved, files by a paid API: read `license` per model.
-- Two catalogs at once: two `LandmarksLayer`s would both wrap the paint of the same walls. Not tested.
-  One layer with a `fetch` that merges the z12 cells is the safer idea. `maxResident` is 8 by default.
 - Offlined Landmarks 3D (173, CC BY): the loader ignores `heading`, so models must be turned first. 3DMR (138): its API
   gives no scale or rotation.
 - LoD3 cities: PLATEAU (45 LoD3 tilesets in 18 municipalities, b3dm, CORS `*`) waits for a 3D Tiles renderer;
   Ingolstadt (50 buildings, CityGML, CC BY-SA) is the easy conversion test.
 - Roof shapes: the library builds 19, Overture's enum has 14 values, without `cone`.
 
-**Why:** the user asked which other model sources the app could read, ImmersiveMap first.
-**How to apply:** when asked to add models, start with Barrelman's and its footprints; recount before quoting numbers,
-these catalogs change daily. Related: [[watch-roof-shapes-mlt-meshes]], [[maplibre-3d-overlays-idea]].
+**Why:** the user asked to merge all open landmark sources, then keep a choice per source.
+**How to apply:** rebuild the index when Barrelman has grown or Codriver has new models, and recount before quoting numbers. Never fetch an ImmersiveMap
+model without reading its licence. Related: [[watch-roof-shapes-mlt-meshes]], [[maplibre-3d-overlays-idea]].

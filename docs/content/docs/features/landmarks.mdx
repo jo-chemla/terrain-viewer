@@ -1,7 +1,7 @@
 ---
 title: Landmarks, Roofs and Trees in 3D
 sidebarTitle: Landmarks and Roofs
-description: "3D models of famous buildings (Open Landmarks), roof shapes from OpenStreetMap and Overture with their English and French names, trees by season, LoD2 buildings with measured roofs (3DBAG, Urbs, CityJSON), the open catalogs of landmark models compared (Barrelman Landmarks, Codriver, ImmersiveMap, 3DMR, PLATEAU LoD3), and the related work in MapLibre."
+description: "About 3,600 3D models of famous buildings, merged from three open catalogs (Open Landmarks, Barrelman Landmarks, Codriver), roof shapes from OpenStreetMap and Overture with their English and French names, trees by season, LoD2 buildings with measured roofs (3DBAG, Urbs, CityJSON), the other open catalogs compared (ImmersiveMap, 3DMR, PLATEAU LoD3), and the related work in MapLibre."
 ---
 
 The 3D side of the buildings: models of landmarks, roofs on ordinary buildings, and trees. The flat and extruded footprints are on [Vector Overlays](/features/vector-overlays), the open building datasets on [3D building datasets](/resources/building-datasets).
@@ -20,7 +20,7 @@ The 3D side of the buildings: models of landmarks, roofs on ordinary buildings, 
 
 <p className="text-sm text-fd-muted-foreground italic">The same view with <strong>Real + inferred (guessed)</strong>: a roof guessed for each building that states none · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=16.6&lat=48.8716&lng=2.3318&pitch=60&bearing=-20&showLandmarks=true&landmarksRoofStyle=inferred" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
 
-- **Landmark models**: the [Open Landmarks](https://open-landmarks.benmaps.fr/) catalog, about 90 hand-made or scripted glTF models of famous buildings, mostly in Paris, San Francisco and London (CC BY 4.0 with OpenStreetMap data under ODbL; the credit joins the attribution line). From zoom 15, with a detailed version closer in. Each model hides the Overture walls under its footprint.
+- **Landmark models**: about 3,600 glTF models of famous buildings, bridges and monuments, merged from [three open catalogs](#where-the-models-come-from), each with its checkbox. All three are on by default, and a building that two of them have is drawn once. From zoom 15, with a detailed version from zoom 17 where there is one. Each model hides the Overture buildings under its outline, and leaves the neighbors.
 - **Buildings (Overture)**: Overture's buildings extruded by their height (else 3 m a floor, else **Height when unknown**, shared with the 3D vector overlays; 0 hides them). From zoom 15. Under it:
   - **Roofs**: **Real roof shapes** (gabled, hipped, mansard, dome, onion …, with the roof color or material) where Overture has one, or **Flat** for every building. Overture takes them from OpenStreetMap's `roof:shape`, which few buildings have: in Paris, 4 % of OSM's 103,467 buildings and 40 % of its 7,102 building parts (2026-12-03); four central z14 tiles of Overture's 2026-11-18 release carry the same, 1 to 3 % of buildings and 25 to 60 % of parts. So with Real most of Paris stays flat-topped, with roofs on monuments, churches and the buildings mapped in parts: in the zoom 14 tile around the Opéra, 55 roofs for 5,317 buildings. The landmark models also hide the buildings under them, roofs included (Notre-Dame, the Opéra). The [3DTiled](https://github.com/jo-chemla/3dtiled-to-3dtiles) demo builds the same stated roofs and leaves the others flat as well.
   - **Real + inferred (guessed)** keeps the stated roofs and guesses one for each other building from its class, floors and footprint: houses, churches and farm buildings gabled, blocks of 4 to 9 floors mansard (the Paris block; a guess anywhere else), lower buildings hipped, towers (10 floors or more), industry, retail, transport and footprints over 3,000 m² flat, and nothing on a building stating neither height nor floors. Building parts stay as mapped. The guessed roofs are not data; the sidebar says so. The building tiles are rewritten in a worker for it (`tvlandmarks://`, about 50 to 90 ms a zoom 14 tile of central Paris); the Opéra tile then has 3,676 roofs, about 1.4 million triangles, and the library draws the 2,000 nearest.
@@ -37,16 +37,58 @@ They follow 3D terrain: models, roofs and trees stand on the surface. Below zoom
 
 Overture's is used without a Protomaps key: a worker rewrites each zoom 13 tile with Protomaps' names (`tvlandmarks://`): the `tree` points as `pois`, the woods, forests, parks, gardens and cemeteries as `landuse`, the water as `water`, everything else dropped (the Luxembourg tile, 17 MB decoded, becomes 391 kB in about 80 ms; it is still about 4 MB to download, against a few hundred kB from Protomaps). With a key, Protomaps' trees alone: Overture's tree points are the same OpenStreetMap trees (99 to 100 % of them within 1 m of a Protomaps tree in three zoom 15 tiles of Paris and New York), so both would draw each tree twice.
 
-**Limits.** Each view of a split draws its own (one three.js renderer per view). The library is young and changes often. The walls are Overture's buildings again: with the Overture vector overlay in 3D, OSM 3D buildings or any other 3D buildings on as well, the buildings are drawn twice, and the group says so under Buildings, with a **Turn it off** button for that layer (nothing is hidden for you). Weather, fog, water, power lines and street furniture of the library are left out. Models stop at the catalog's cities; for other places see [the related work](#related-work-3d-buildings-roofs-and-landmarks-in-maplibre) below.
+**Limits.** Each view of a split draws its own (one three.js renderer per view). The library is young and changes often. The walls are Overture's buildings again: with the Overture vector overlay in 3D, OSM 3D buildings or any other 3D buildings on as well, the buildings are drawn twice, and the group says so under Buildings, with a **Turn it off** button for that layer (nothing is hidden for you). Weather, fog, water, power lines and street furniture of the library are left out. Models stop at [the catalogs' cities](#where-the-models-come-from); for other places see [the related work](#related-work-3d-buildings-roofs-and-landmarks-in-maplibre) below.
 
 | Parameter | Value |
 |---|---|
 | `showLandmarks` | `true` turns the group on |
 | `landmarksModels` · `landmarksRoofs` · `landmarksFacades` · `landmarksTrees` | Each layer (all four on by default); `landmarksRoofs` is the Buildings switch (it was named when buildings always had roofs) |
+| `landmarksSources` | The catalogs of models, separated by commas: `open`, `barrelman`, `codriver`. All three when absent |
 | `landmarksRoofStyle` | `real` (default): roof shapes where Overture has them; `inferred`: the same, plus a guessed shape on the other buildings; `flat` |
 | `landmarksSeason` | `sun` (default), `today`, `spring`, `summer`, `autumn`, `winter` |
 | `landmarksTreeDensity` | 0 to 1 (0.6) |
 | `landmarksTheme` | `day` (default), `dawn`, `dusk`, `night` |
+
+### Where the models come from
+
+![The Tower of London and Tower Bridge in 3D among the buildings of the City, with the sidebar open on the Landmarks group: three checkboxes under Landmark models, for Open Landmarks, Barrelman Landmarks and Codriver](/screenshots/landmarks-merged-london.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">Three catalogs in one view: the Tower of London is Codriver's, Tower Bridge and the HMS Belfast are Barrelman's, the Gherkin is Open Landmarks' · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=16.2&lat=51.5075&lng=-0.0765&pitch=60&bearing=-40&showRasterBasemap=true&basemapSource=esri&showLandmarks=true&landmarksTrees=false" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
+
+| Catalog | Models | Drawn when all three are on | Where | Licence |
+|---|---|---|---|---|
+| [Open Landmarks](https://open-landmarks.benmaps.fr/) | 88 | 84 | Paris 72, San Francisco 11, London 5 | CC BY 4.0 |
+| [Barrelman Landmarks](https://landmarks.barrelman.dev/) | 3,114 | 3,096 | 235 places, three quarters of the models in North America | CC0 |
+| [Codriver](https://3d-assets.codriver.io/) | 675 | 422 | 217 cities, 99 bridges among them | CC BY 4.0 |
+| **Together** | **3,877** | **3,602** | | |
+
+Counted on 2026-12-16. The first two are read live and grow; Codriver's list is the app's own copy of that day.
+
+**One building, one model.** Two models stand for the same place when their outlines overlap by 30 % of the smaller one. A bridge or a statue has no building under it: there, the position, the size and the name decide. The app then keeps one:
+
+- **Open Landmarks first.** It is the only one with reviewed models (24 approved, the rest drafts), and the one the app has drawn from the start.
+- **Then Barrelman Landmarks.** Compared side by side on six places (the Colosseum, Tower Bridge, the Capitol in Washington, the Shard, Walt Disney Concert Hall, Cologne Cathedral), its models looked better or as good, but for the Shard. They are also lighter, and their outlines come from the mapped buildings themselves.
+- **Then Codriver**, for everything the others do not have: 422 models.
+- **The whole place wins over a small part of it.** Codriver's Tower of London replaces Barrelman's White Tower alone.
+
+To see another catalog's version of a building, uncheck the ones above it. The models of Barrelman and Codriver are generated by code. Barrelman's are written with the help of AI agents and all marked "unreviewed" or "draft". Take them as likenesses, not surveys.
+
+![Midtown Manhattan in 3D: One Vanderbilt, the MetLife Building, the Chrysler Building and Grand Central Terminal as detailed models among plain extruded buildings](/screenshots/landmarks-merged-midtown.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">Midtown Manhattan with Barrelman's models: 48 in view · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=15.9&lat=40.7525&lng=-73.9765&pitch=62&bearing=20&showRasterBasemap=true&basemapSource=esri&showLandmarks=true&landmarksTrees=false" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
+
+**Which buildings are hidden.** The Overture buildings whose center, or 40 % of whose area, is inside the model's outline. Open Landmarks gives its outlines. Barrelman's come from its repository, traced on the OpenStreetMap buildings each model replaces. Codriver gives none: they are drawn from the models, seen from above, without what stays under 2.5 m. Under a bridge, only what its piers and towers stand on is hidden.
+
+**What is downloaded.** Nothing until Landmarks is on. Then, once, a 320 KB index (the outlines, and Codriver's list) and the two live lists. Then only the models around the view, from zoom 15, the 48 nearest to its center: 1.6 MB over Midtown Manhattan. The frame rate there was the same with no model and with 48. The models come straight from the catalogs' own servers.
+
+**The credit** on the map names the catalogs of the models in view, and no other, with their licences and OpenStreetMap (ODbL), where every position comes from.
+
+**Limits.**
+
+- A Codriver model that covers only a part of a large mapped building leaves it standing around the model: 80 of its 675 models have a piece of at least 25 m² showing. The largest are at the ballparks of Baltimore and Anaheim.
+- A Barrelman model published after the index was built has no outline yet: the middle of its rectangle is used until the next build (`node scripts/build-landmark-index.mjs`).
+- In a dense center, only the 48 models nearest to the middle of the view are drawn. Signs and statues count among them.
+- If a catalog's server is down, the others are still drawn.
 
 ## Roof shapes
 
@@ -102,29 +144,23 @@ The source is drawn in 3D whatever the shared Footprints / 3D choice (which is a
 
 ## Landmark model sources
 
-Where more landmark models could come from. Everything here was read, counted or downloaded on 2026-12-16. "CORS" means the server lets another website read its files, which a map in the browser needs. **Only Open Landmarks is in the app today.**
+The catalogs of landmark models we know of: the three the app draws ([how they are merged](#where-the-models-come-from)), then the others. Everything here was read, counted or downloaded on 2026-12-16. "CORS" means the server lets another website read its files, which a map in the browser needs.
 
-### The best three
-
-1. **[Barrelman Landmarks](https://landmarks.barrelman.dev/)** (Alex Wohlbruck and contributors). 3,114 models, CC0, published in the Open Landmarks format. The app's loader reads it with one changed address.
-2. **[Codriver 3D assets](https://3d-assets.codriver.io/)**. 675 landmarks in 217 cities, CC BY 4.0, same axes, two levels of detail. It needs an index in the Open Landmarks format, made by a script.
-3. **[ImmersiveMap](https://immersivemap.dev/models/)**. 1,926 models, 1,754 of them around Moscow. Its list can be translated to the Open Landmarks format in the browser. See [the details](#immersivemap) first: the licence of new models changed.
+The next candidate is **[ImmersiveMap](https://immersivemap.dev/models/)**: 1,926 models, 1,754 of them around Moscow. Its list can be translated to the Open Landmarks format in the browser. See [the details](#immersivemap) first: the licence of new models changed.
 
 ### Landmark projects
 
 | Source | Models and coverage | Format, size | Licence | CORS | Work to use it here | Verdict |
 |---|---|---|---|---|---|---|
 | [Open Landmarks](https://open-landmarks.benmaps.fr/) (Benjamin Tran Dinh) | 88: Paris 72, San Francisco 11, London 5. 24 are approved, the rest are drafts | glTF, two levels of detail, footprint and replaced building ids | CC BY 4.0, position data ODbL | `*` | None | **In the app** |
-| [Barrelman Landmarks](https://landmarks.barrelman.dev/) ([code](https://github.com/alexwohlbruck/landmarks)) | 3,114 in 235 places: 2,271 in North America, 425 in Europe (London 61, Moscow 54, Amsterdam 44, Barcelona 30, Paris and Île-de-France 19), then Tokyo 49, Istanbul 47, Seoul 38, São Paulo 37, Dubai 30 | glTF in the Open Landmarks format, 2,300 triangles and 110 KB at the median (30 KB compressed); 700 have a finer level | CC0, position data ODbL | `*` | Small: a second address, and the footprints | **First choice** |
-| [Codriver 3D assets](https://github.com/codriver-io/codriver-3d-assets) (Codriver, Québec) | 675 in 217 cities: Paris 42, Montréal 28, San Francisco 25, Amsterdam 25, London 23, Toronto 20 | glTF, near and far versions, 311 MB in all | Models CC BY 4.0, code MIT | `*` | Medium: one position file per model, to gather in an index | **Second** |
-| [ImmersiveMap](https://immersivemap.dev/models/) (Artem Bobkin and contributors) | 1,926: around Moscow 1,754, elsewhere 172 | glTF, up to three levels of detail, 382 KB a file at the median | CC0 for 1,781, CC BY-SA for 135, CC BY 4.0 for 10 | `*` | Medium: translate the list, add footprints | **Third** |
+| [Barrelman Landmarks](https://landmarks.barrelman.dev/) ([code](https://github.com/alexwohlbruck/landmarks)) | 3,114 in 235 places: 2,271 in North America, 425 in Europe (London 61, Moscow 54, Amsterdam 44, Barcelona 30, Paris and Île-de-France 19), then Tokyo 49, Istanbul 47, Seoul 38, São Paulo 37, Dubai 30 | glTF in the Open Landmarks format, 2,300 triangles and 110 KB at the median (30 KB compressed); 700 have a finer level | CC0, position data ODbL | `*` | Done: a second address, and the outlines from its repository | **In the app** |
+| [Codriver 3D assets](https://github.com/codriver-io/codriver-3d-assets) (Codriver, Québec) | 675 in 217 cities: Paris 42, Montréal 28, San Francisco 25, Amsterdam 25, London 23, Toronto 20 | glTF, near and far versions, 311 MB in all | Models CC BY 4.0, code MIT | `*` | Done: an index, and outlines drawn from the models | **In the app** |
+| [ImmersiveMap](https://immersivemap.dev/models/) (Artem Bobkin and contributors) | 1,926: around Moscow 1,754, elsewhere 172 | glTF, up to three levels of detail, 382 KB a file at the median | CC0 for 1,781, CC BY-SA for 135, CC BY 4.0 for 10 | `*` | Medium: translate the list, add footprints | **Next candidate** |
 | [Offlined Landmarks 3D](https://github.com/Aruvaro-Chulvi/OfflinedLandmarks3D) (Álvaro C. Chulvi) | 173, of which 39 in Madrid, then the Colosseum and others | glTF, up to 150,000 triangles, 372 MB | CC BY 4.0 (or CC0) | `*` on the site and the raw files | Medium: each model must be turned to its heading, and some are cut to fit the ground | Good, later |
 | [3D Model Repository](https://3dmr.eu/) (OpenStreetMap, hosted by FOSSGIS) | 138, in about 70 places: Paris 14, Perth 9, Fürth 8. 132 OSM objects carry the `3dmr` tag | glTF, one level of detail, uneven: its Eiffel Tower is 10.7 MB | CC0 for 116, CC BY 4.0 for 22 | `*` | Medium: scale and direction are not checked, and the API does not give them | Too few today |
 | Wikidata and Wikimedia Commons | 5,515 items have a 3D file (`P4896`), 210 of them with coordinates | STL: no color, no stated unit, no direction | Per file | Not tested | Large: each one placed by hand | No |
 
 Two smaller ones: [World Architecture Atlas 3D](https://github.com/hszzhua2/world-architecture-atlas-3d) has ten very simple models (MIT), and [monuments](https://github.com/bilol-makhmudov/monuments) has one mosque in Uzbekistan (CC BY-SA 4.0).
-
-**Barrelman Landmarks, tested.** In Chrome, with the app's own library pointed at `https://landmarks.barrelman.dev`, the Palace of Versailles, and eight towers of Midtown Manhattan (the library shows eight models at once by default) came up at their place, with no error. Three things to know. Its entries have no footprint, so the library hides every building in a rectangle around the model, neighbors included: the project keeps the real outlines in its repository ([replacement-footprints.json](https://github.com/alexwohlbruck/landmarks/blob/main/web/replacement-footprints.json), ODbL) but does not publish them on its site. The models are written as code with the help of AI agents, and all are marked "unreviewed" or "draft". Only 12 of the 88 Open Landmarks models have a counterpart there within 60 m, so the two add up well.
 
 ### ImmersiveMap
 

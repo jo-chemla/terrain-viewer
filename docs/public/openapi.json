@@ -954,7 +954,7 @@
             "name": "showLandmarks",
             "in": "query",
             "required": false,
-            "description": "State. Landmarks (components/LayersAndSources/LandmarksLayers.tsx, the maplibre-landmarks library, three.js loaded only when this is on): Open Landmarks 3D models, Overture roofs on extruded Overture walls,…",
+            "description": "State. Landmarks (components/LayersAndSources/LandmarksLayers.tsx, the maplibre-landmarks library, three.js loaded only when this is on): 3D models of open catalogs merged in one, Overture roofs on extruded…",
             "schema": {
               "type": "boolean",
               "default": false
@@ -964,7 +964,7 @@
             "name": "landmarksModels",
             "in": "query",
             "required": false,
-            "description": "State. Open Landmarks models (Paris, San Francisco, London …)",
+            "description": "State. 3D models of landmarks, from the catalogs of landmarksSources",
             "schema": {
               "type": "boolean",
               "default": true
@@ -974,7 +974,7 @@
             "name": "landmarksRoofs",
             "in": "query",
             "required": false,
-            "description": "State. Buildings: Overture buildings extruded (the name predates flat roofs)",
+            "description": "State. Model catalogs merged in one, a building in two drawn once: Open Landmarks, Codriver, Barrelman (all by default)",
             "schema": {
               "type": "boolean",
               "default": true

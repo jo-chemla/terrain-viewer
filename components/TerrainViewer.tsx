@@ -2,6 +2,7 @@
 
 import { BuildingShadowLayer } from "@/components/LayersAndSources/BuildingShadowLayer"
 import { LandmarksLayers } from "@/components/LayersAndSources/LandmarksLayers"
+import { LANDMARK_SOURCE_IDS } from "@/lib/landmark-sources"
 import { CatalogFootprintsLayer } from "@/components/LayersAndSources/CatalogFootprintsLayer"
 import { TimelineItemOutlinesLayer } from "@/components/LayersAndSources/TimelineItemOutlinesLayer"
 import { solarPosition } from "@/lib/solar-position"
@@ -443,10 +444,11 @@ export const QUERY_STATE_PARSERS = {
     vectorOverlayIdsH: parseAsArrayOf(parseAsString).withDefault([]),
     // Landmarks (components/LayersAndSources/LandmarksLayers.tsx, the
     // maplibre-landmarks library, three.js loaded only when this is on):
-    // Open Landmarks 3D models, Overture roofs on extruded Overture walls,
+    // 3D models of open catalogs merged in one, Overture roofs on extruded Overture walls,
     // and trees from Protomaps tiles. Bring Your Own Data, Landmarks.
     showLandmarks: parseAsBoolean.withDefault(false),
-    landmarksModels: parseAsBoolean.withDefault(true), // Open Landmarks models (Paris, San Francisco, London …)
+    landmarksModels: parseAsBoolean.withDefault(true), // 3D models of landmarks, from the catalogs of landmarksSources
+    landmarksSources: parseAsArrayOf(parseAsStringLiteral(LANDMARK_SOURCE_IDS)).withDefault([...LANDMARK_SOURCE_IDS]), // Model catalogs merged in one, a building in two drawn once: Open Landmarks, Codriver, Barrelman (all by default)
     landmarksRoofs: parseAsBoolean.withDefault(true), // Buildings: Overture buildings extruded (the name predates flat roofs)
     landmarksRoofStyle: parseAsStringLiteral(["real", "inferred", "flat"] as const).withDefault("real"), // Roofs of the buildings: real shapes and colors where Overture has them, the same plus a guessed shape on untagged buildings (inferred), or flat
     landmarksFacades: parseAsBoolean.withDefault(true), // Overture facade colors on the walls
@@ -4949,6 +4951,7 @@ export function TerrainViewer() {
           <LandmarksLayers
             enabled={state.showLandmarks}
             models={state.landmarksModels}
+            sources={state.landmarksSources}
             roofs={state.landmarksRoofs}
             roofStyle={state.landmarksRoofStyle}
             facades={state.landmarksFacades}

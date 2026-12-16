@@ -10,7 +10,7 @@ What the app reads, and what it does not:
 
 - **Vector tiles with a height** (`{z}/{x}/{y}` MVT, TileJSON, PMTiles): extruded as LoD1 blocks by the vector overlays, colored by height or roof, and used by the [building shadows](/features/sun-position#building-shadows) when they reach zoom 14.
 - **CityJSON**: tiles from a `{z}/{x}/{y}.cityjson` template, a FlatGeobuf tile index (3DBAG's), or one file up to 200 MB, each roof surface drawn as an extruded part ([LoD2 buildings with their roofs](/features/landmarks#lod2-buildings-with-their-roofs-cityjson)).
-- **Landmarks**: glTF models of the Open Landmarks catalog and Overture's roofs, through maplibre-landmarks ([Landmarks](/features/landmarks#landmarks-3d-models-roofs-and-trees)).
+- **Landmarks**: glTF models of three open catalogs, merged, and Overture's roofs, through maplibre-landmarks ([Landmarks](/features/landmarks#landmarks-3d-models-roofs-and-trees)).
 - **Not read**: OGC 3D Tiles, I3S, CityGML, and MLT v2 meshes. MapLibre has no 3D Tiles renderer: it would take deck.gl's `Tile3DLayer` or three.js with 3d-tiles-renderer, loaded on demand ([Why not 3D Tiles](/features/landmarks#lod2-buildings-with-their-roofs-cityjson)). MLT meshes wait for MapLibre GL JS ([Upstream requests, Watch](/dev/upstream-requests#watch)).
 
 Links and endpoints were opened on 2026-12-13 unless the row says *unverified*. "CORS" means the server answered a request from `https://terrain-viewer.iconem.com`.
@@ -48,7 +48,7 @@ Germany is covered twice: every state's LoD2 roofs are open CityGML downloads, a
 
 ## Landmark models
 
-Hand-made or scripted models of famous buildings, one file each, are compared on [Landmark model sources](/features/landmarks#landmark-model-sources): Open Landmarks (88 models, the one the app draws), Barrelman Landmarks (3,114, CC0, the same format), Codriver (675), ImmersiveMap (1,926, mostly in Moscow), the 3D Model Repository of OpenStreetMap, and the cities with LoD3 buildings.
+Hand-made or scripted models of famous buildings, one file each, are compared on [Landmark model sources](/features/landmarks#landmark-model-sources): Open Landmarks (88 models), Barrelman Landmarks (3,114, CC0) and Codriver (675), which the app merges and draws, ImmersiveMap (1,926, mostly in Moscow), the 3D Model Repository of OpenStreetMap, and the cities with LoD3 buildings.
 
 ## What would bring the rest in
 

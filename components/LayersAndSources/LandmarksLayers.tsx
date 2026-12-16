@@ -1,8 +1,8 @@
 // Landmarks: the maplibre-landmarks library (MIT, github.com/am2222/maplibre-landmarks),
 // three.js custom layers drawn in MapLibre's own WebGL context. Three of its layers:
-//   - Open Landmarks models (open-landmarks.benmaps.fr, CC BY 4.0 + ODbL): about 90
-//     hand-made 3D models of landmarks (Paris, San Francisco, London …), shown from zoom
-//     15, each hiding the Overture walls under its footprint.
+//   - Landmark models, from three open catalogs merged in one (Open Landmarks, Codriver,
+//     Barrelman Landmarks: lib/landmark-sources.ts), shown from zoom 15, the nearest
+//     MODELS_IN_VIEW to the center of the view, each hiding the Overture walls under its outline.
 //   - Buildings: Overture's buildings extruded here (two fill-extrusion layers, buildings
 //     and building parts) with the library's RoofsLayer on top: gabled, hipped, dome …
 //     roofs and roof colors from Overture's attributes ("real" roofs), the same plus a guessed
@@ -55,6 +55,8 @@ import { buildingDefaultHeightAtom, landmarkModelsAtom, landmarksOtherBuildingsA
 import { findVectorSource, resolveVectorUrl, vectorSourceSpec } from "@/lib/vector-sources"
 import { ensureLandmarksProtocol, landmarksTileTemplate } from "@/lib/landmarks-protocol"
 import { ROOF_SHAPE_FIELD } from "@/lib/landmarks-tiles"
+import { landmarksCredit, landmarksFetch, MERGED_CATALOGUE_URL, type LandmarkSourceId } from "@/lib/landmark-sources"
+import { setStatedCredit } from "@/lib/stated-credit"
 
 type LandmarksLib = typeof import("maplibre-landmarks")
 let libPromise: Promise<LandmarksLib> | null = null
@@ -72,6 +74,10 @@ const NO_ROOF_FIELD = "__terrain_viewer_flat_roofs__"
 
 /** Below this zoom the library draws nothing (models from 15, trees from 16). */
 export const LANDMARKS_MIN_ZOOM = 15
+
+/** Models drawn at once. The library's default is 8, for a catalog of 88; city centers have dozens now. The frame rate
+ *  over Midtown Manhattan was the same with 0, 8, 24 and 48: the buildings are what costs (2026-12-16). */
+const MODELS_IN_VIEW = 48
 
 const ROOF_SOURCE = "landmarks-overture"
 const WALLS = "landmarks-walls"
@@ -107,9 +113,11 @@ function treeSeason(lib: LandmarksLib, season: LandmarksSeason, dayOfYear: numbe
   return lib.seasonAt(new Date(Date.UTC(year, 0, Math.round(dayOfYear))), lat)
 }
 
-export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facades, trees, season, dayOfYear, treeDensity, theme }: {
+export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyle, facades, trees, season, dayOfYear, treeDensity, theme }: {
   enabled: boolean
   models: boolean
+  /** The catalogs the models come from. */
+  sources: readonly LandmarkSourceId[]
   /** Overture's buildings (the URL's landmarksRoofs, named before flat roofs existed). */
   roofs: boolean
   /** Real roof shapes, or flat tops. */
@@ -127,6 +135,7 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
   const setModels = useSetAtom(landmarkModelsAtom)
   const setOthers = useSetAtom(landmarksOtherBuildingsAtom)
   const viewKey = useId()
+  const sourcesKey = sources.join(",")
   // The walls are rebuilt with it (the roofs layer wraps their paint): read once dragging stops.
   const defaultHeight = useSettledValue(useAtomValue(buildingDefaultHeightAtom), 300)
   const [lib, setLib] = useState<LandmarksLib | null>(null)
@@ -193,15 +202,29 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
             onError: (err) => console.warn("[landmarks] roofs", err),
           }))
         }
-        if (models && (!roofs || roofUrl)) {
-          addCustom(MODELS, () => new lib.LandmarksLayer({
-            id: MODELS,
-            replaceBuildings: roofs ? [WALLS, WALL_PARTS] : [],
-            // Without walls there is no extrusion layer to wait for: each model's own zoom.
-            showFrom: roofs ? "extrusions" : "catalogue",
-            onModelsChanged: (list) => setModels((all) => ({ ...all, [viewKey]: list.map((m) => ({ id: m.id, name: m.name ?? m.id, lod: String(m.lod) })) })),
-            onError: (err, ctx) => console.warn("[landmarks] models", ctx, err),
-          }))
+        if (models && sourcesKey && (!roofs || roofUrl)) {
+          addCustom(MODELS, () => {
+            const layer = new lib.LandmarksLayer({
+              id: MODELS,
+              catalogueUrl: MERGED_CATALOGUE_URL,
+              fetch: landmarksFetch(sourcesKey.split(",") as LandmarkSourceId[], (err, source) => console.warn(`[landmarks] ${source}`, err)),
+              replaceBuildings: roofs ? [WALLS, WALL_PARTS] : [],
+              showFrom: LANDMARKS_MIN_ZOOM,
+              maxResident: MODELS_IN_VIEW,
+              maxCached: 2 * MODELS_IN_VIEW,
+              maxCacheBytes: 64 * 1024 * 1024,
+              onModelsChanged: (list) => {
+                setModels((all) => ({ ...all, [viewKey]: list.map((m) => ({ id: m.id, name: m.name ?? m.id, lod: String(m.lod) })) }))
+                setStatedCredit(map, "landmarks", landmarksCredit(list) || undefined)
+              },
+              onError: (err, ctx) => console.warn("[landmarks] models", ctx, err),
+            })
+            // The library credits every model under a link to Open Landmarks' licence page: silenced
+            // (a private field, checked), the credit above names each catalog with its own.
+            const module = (layer as unknown as { landmarks?: { getAttribution?: () => string } }).landmarks
+            if (typeof module?.getAttribution === "function") module.getAttribution = () => ""
+            return layer
+          })
         }
         const trees = treeSource === "protomaps" ? TREE_SOURCE : treeSource === "overture" && baseUrl() ? OVERTURE_TREE_SOURCE : null
         if (trees === OVERTURE_TREE_SOURCE && !map.getSource(OVERTURE_TREE_SOURCE)) {
@@ -269,9 +292,10 @@ export const LandmarksLayers = memo(({ enabled, models, roofs, roofStyle, facade
           for (const id of [TREE_SOURCE, OVERTURE_TREE_SOURCE, ROOF_SOURCE]) if (map.getSource(id)) map.removeSource(id)
         } catch { /* the map is being torn down */ }
       }
+      setStatedCredit(map, "landmarks", undefined)
       setModels((all) => { const { [viewKey]: _gone, ...rest } = all; return rest })
     }
-  }, [enabled, mapRef, lib, models, roofs, roofStyle, facades, defaultHeight, treeSource, protomapsKey, setModels, viewKey])
+  }, [enabled, mapRef, lib, models, sourcesKey, roofs, roofStyle, facades, defaultHeight, treeSource, protomapsKey, setModels, viewKey])
 
   // Other 3D buildings under the roofs: read after each style change and when the map settles
   // (a layer shown or hidden changes no style event); the atom is written only on a change.
