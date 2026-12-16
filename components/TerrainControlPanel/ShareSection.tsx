@@ -1,3 +1,4 @@
+import { copyFailedToast } from "@/lib/toast-actions"
 import type { MapRef } from "react-map-gl/maplibre"
 import type React from "react"
 import { useState, useCallback, useRef, useMemo, useEffect, lazy, Suspense } from "react"
@@ -192,11 +193,7 @@ const CopyUrlButton: React.FC<{ pageUrl: string }> = ({ pageUrl }) => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      pushToast({
-        key: "clipboard",
-        tone: "alert", title: "Could not copy to the clipboard",
-        body: "The browser refused the write — this usually means the page is not focused, or clipboard permission is blocked. Select the text and copy it by hand.",
-      })
+      copyFailedToast(pageUrl)
     }
   }, [pageUrl])
 
@@ -245,11 +242,7 @@ const IframeSnippet: React.FC<{ pageUrl: string }> = ({ pageUrl }) => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      pushToast({
-        key: "clipboard",
-        tone: "alert", title: "Could not copy to the clipboard",
-        body: "The browser refused the write — this usually means the page is not focused, or clipboard permission is blocked. Select the text and copy it by hand.",
-      })
+      copyFailedToast(snippet)
     }
   }, [snippet])
   return (
@@ -282,6 +275,7 @@ const CopyUrlWithPanelsButton: React.FC<{ pageUrl: string }> = ({ pageUrl }) => 
   const [sectionOpen] = useAtom(sectionOpenAtom)
 
   const handleCopy = useCallback(async () => {
+    let link = pageUrl
     try {
       const url = new URL(pageUrl)
       const open: string[] = []
@@ -295,16 +289,13 @@ const CopyUrlWithPanelsButton: React.FC<{ pageUrl: string }> = ({ pageUrl }) => 
       url.searchParams.delete("closeSections")
       if (open.length) url.searchParams.set("openSections", open.join(","))
       if (close.length) url.searchParams.set("closeSections", close.join(","))
-      await navigator.clipboard.writeText(url.toString())
+      link = url.toString()
+      await navigator.clipboard.writeText(link)
       track("actions-share", { kind: "copy-url-panels" })
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      pushToast({
-        key: "clipboard",
-        tone: "alert", title: "Could not copy to the clipboard",
-        body: "The browser refused the write — this usually means the page is not focused, or clipboard permission is blocked. Select the text and copy it by hand.",
-      })
+      copyFailedToast(link)
     }
   }, [pageUrl, sectionOpen])
 
@@ -485,11 +476,7 @@ const ShortUrlDisplay: React.FC<{ shortUrl: string }> = ({ shortUrl }) => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      pushToast({
-        key: "clipboard",
-        tone: "alert", title: "Could not copy to the clipboard",
-        body: "The browser refused the write — this usually means the page is not focused, or clipboard permission is blocked. Select the text and copy it by hand.",
-      })
+      copyFailedToast(shortUrl)
     }
   }, [shortUrl])
 

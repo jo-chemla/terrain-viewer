@@ -1,5 +1,7 @@
 "use client"
 
+import { registerHostDownFix } from "@/lib/host-health"
+import { openSettingsAt } from "@/lib/toast-actions"
 import { BuildingShadowLayer } from "@/components/LayersAndSources/BuildingShadowLayer"
 import { LandmarksLayers } from "@/components/LayersAndSources/LandmarksLayers"
 import { CatalogFootprintsLayer } from "@/components/LayersAndSources/CatalogFootprintsLayer"
@@ -34,7 +36,7 @@ import {
   mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, customVectorSourcesAtom, highResTerrainAtom,
   viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom,
   appModeAtom, type AppMode, isHistoricalHostname, isRemHostname, isProdHostname,
-  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch, cameraUnderTerrainAtom, narrowLensTilesAtom, coverageVisibleAtom } from "@/lib/settings-atoms"
+  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch, cameraUnderTerrainAtom, narrowLensTilesAtom, coverageVisibleAtom, isSettingsStreamingOpenAtom, isSettingsBetaOpenAtom } from "@/lib/settings-atoms"
 import { setCameraUnderTerrain } from "@/lib/camera-under-terrain"
 import { setNarrowLensTiles } from "@/lib/narrow-lens-tiles"
 import { hydrateAllPersistedCogs, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
@@ -1456,14 +1458,14 @@ export function TerrainViewer() {
     const q = queryState
     if (q.showTellsDetector && !betaRef.current.tellsBeta) {
       setTellsBeta(true)
-      pushToast({ key: "beta-link-tells", title: "Mound candidates switched on", body: "This link uses the mound detector, a beta mode. It is now on for this browser (Settings → Beta to turn it off).", duration: 9000 })
+      pushToast({ key: "beta-link-tells", title: "Mound candidates switched on", body: "This link uses the mound detector, a beta mode. It is now on for this browser (Settings → Beta to turn it off).", duration: 9000, action: { label: "Turn it off", onClick: () => { setTellsBeta(false); void setQueryState({ showTellsDetector: null }) } } })
     }
     if (q.georefImage && !betaRef.current.georefBeta) {
       setGeorefBeta(true)
-      pushToast({ key: "beta-link-georef", title: "Image Georeferencer switched on", body: "This link places an image, a beta tool. It is now on for this browser (Settings → Beta to turn it off).", duration: 9000 })
+      pushToast({ key: "beta-link-georef", title: "Image Georeferencer switched on", body: "This link places an image, a beta tool. It is now on for this browser (Settings → Beta to turn it off).", duration: 9000, action: { label: "Open Beta Settings", onClick: () => openSettingsAt(isSettingsBetaOpenAtom) } })
     }
     if (q.showTellsDetector && q.tellsFrozen) {
-      pushToast({ key: "tells-frozen-link", title: "Mound candidates are frozen", body: "This link carries a snapshot of the candidates: the detector does not recompute when the view moves. Switch it to Live in the Mound candidates section to search the current view.", duration: 12000 })
+      pushToast({ key: "tells-frozen-link", title: "Mound candidates are frozen", body: "This link carries a snapshot of the candidates: the detector does not recompute when the view moves. Switch it to Live in the Mound candidates section to search the current view.", duration: 12000, action: { label: "Switch to Live", onClick: () => { void setQueryState({ tellsFrozen: null }) } } })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -3134,7 +3136,7 @@ export function TerrainViewer() {
     const status = e?.error?.status
     if (status === 429 && /titiler/i.test(String(url)) && Date.now() - titilerToastRef.current > 60000) {
       titilerToastRef.current = Date.now()
-      pushToast({ key: "titiler-429", tone: "warn", title: "The COG server is rate-limited", body: "titiler.xyz, the default, is Development Seed's public demo and answers 429 when busy. Set your own TiTiler endpoint in Settings → Streaming to draw these tiles.", duration: 12000 })
+      pushToast({ key: "titiler-429", tone: "warn", title: "The COG server is rate-limited", body: "titiler.xyz, the default, is Development Seed's public demo and answers 429 when busy. Set your own TiTiler endpoint in Settings → Streaming to draw these tiles.", duration: 12000, action: { label: "Open Streaming Settings", onClick: () => openSettingsAt(isSettingsStreamingOpenAtom) } })
     }
     if (status === 429 && /^meteofrance:/.test(String(url)) && Date.now() - meteoFranceToastRef.current > 60000) {
       meteoFranceToastRef.current = Date.now()
@@ -3981,6 +3983,25 @@ export function TerrainViewer() {
     return () => registerFenceEscape(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapBounds.mode, state.basemapPerView, isHistoricalMode, activeViewsKey, customTerrainSources, customBasemapSources, perViewResolved])
+
+  // The "elevation server not answering" notice (lib/host-health.ts) offers
+  // another terrain for the views that read from that server: AWS Terrain
+  // Tiles when the source is a seabed one, as they hold the sea floor, else
+  // Mapterhorn.
+  useEffect(() => {
+    registerHostDownFix((host) => {
+      const sides = activeViewIds.filter((side) => findTerrainSource(stateAny[sourceFieldName(side)], customTerrainSources)?.url?.includes(host))
+      if (!sides.length) return undefined
+      const entry = findTerrainSource(stateAny[sourceFieldName(sides[0])], customTerrainSources)
+      const sea = /bathy|seabed|sea floor|shipwreck/i.test(`${entry?.name} ${entry?.keywords ?? ""}`)
+      return {
+        label: sea ? "Switch to AWS terrain (with the sea floor)" : "Switch to Mapterhorn",
+        onClick: () => setState(Object.fromEntries(sides.map((side) => [sourceFieldName(side), sea ? "aws" : "mapterhorn"])) as Partial<typeof state>),
+      }
+    })
+    return () => registerHostDownFix(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeViewsKey, customTerrainSources, ...activeViewIds.map((side) => stateAny[sourceFieldName(side)])])
 
   // The terrain picker's pre-flight fence reaches every active map through
   // this (lib/underzoom.ts's applyBoundedViewAll).

@@ -1,6 +1,7 @@
 import { setHoverCursor, releaseHoverCursor } from "@/lib/map-cursor"
 import { defaultExportName } from '@/lib/export-names'
 import { outsideFence } from '@/lib/max-bounds'
+import { requestFenceEscape } from '@/lib/underzoom'
 import { pushToast, dismissToastByKey } from '@/components/ui/toast'
 import type * as maplibregl from "maplibre-gl"
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
@@ -362,11 +363,14 @@ function buildModeStyles(layersRef: { current: DrawLayer[] }) {
 function fitBoundsWithinFence(map: maplibregl.Map, bounds: number[], options: Parameters<maplibregl.Map["fitBounds"]>[1], what: string) {
     const target: [number, number, number, number] = [bounds[0], bounds[1], bounds[2], bounds[3]]
     if (outsideFence(map, target)) {
+        // As in the geocoder: one button swaps the fencing source and goes there.
+        const escapeLabel = requestFenceEscape(target, false)
         pushToast({
             key: "draw-outside-fence",
             tone: "warn", title: `${what} is outside the map bounds`,
             body: "The current bounds constraint keeps the map from flying there. Settings → Map bounds constraints → None releases it.",
-            duration: 7000,
+            duration: escapeLabel ? 12000 : 7000,
+            action: escapeLabel ? { label: escapeLabel, onClick: () => { requestFenceEscape(target, true) } } : undefined,
         })
         return
     }
@@ -1207,8 +1211,8 @@ function TerraDrawControls({ draw, mapRef }: { draw: TerraDraw | null; mapRef: R
     // would land invisible. The drawing modes are disabled while the active
     // layer is hidden or "Show drawings" is off, and a mode already running
     // goes back to Select.
-    const layers = useAtomValue(drawingLayersAtom)
-    const activeLayerId = useAtomValue(activeLayerIdAtom)
+    const [layers, setLayers] = useAtom(drawingLayersAtom)
+    const [activeLayerId, setActiveLayerId] = useAtom(activeLayerIdAtom)
     const drawingsVisible = useAtomValue(drawingsVisibleAtom)
     const activeLayer = layers.find((l) => l.id === activeLayerId) ?? layers[0]
     // No layer at all (the last one deleted): a drawing would land nowhere.
@@ -1298,7 +1302,7 @@ function TerraDrawControls({ draw, mapRef }: { draw: TerraDraw | null; mapRef: R
                         size="sm"
                         onClick={() => {
                             if (id !== 'select' && noLayer) {
-                                pushToast({ key: 'drawing-no-layer', tone: 'warn', title: 'No drawing layer', body: 'Create a drawing layer first (Add Layer, below), then pick a drawing mode.', duration: 6000 })
+                                pushToast({ key: 'drawing-no-layer', tone: 'warn', title: 'No drawing layer', body: 'Drawings go in a layer: add one, then pick a drawing mode.', duration: 9000, action: { label: 'Add a layer', onClick: () => { const layer = makeLayer(0, 'Layer 1'); setLayers((prev) => (prev.length ? prev : [layer])); setActiveLayerId(layer.id) } } })
                                 return
                             }
                             draw.setMode(id); setActiveDrawMode(id); if (id !== "select") track("tools-drawing", { action: "mode", mode: id })

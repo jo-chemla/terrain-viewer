@@ -746,6 +746,8 @@ const settingsSectionsOpenAtom = atomWithStorage<SettingsSectionsOpenState>("set
   resources: false,
   tileService: true,
 }, undefined, { getOnInit: true })
+/** The Settings dialog itself, so that a notice can open it (lib/toast-actions.ts). */
+export const settingsDialogOpenAtom = atom(false)
 export const isSettingsAppearanceOpenAtom = booleanField(settingsSectionsOpenAtom, "appearance")
 export const isSettingsKeyboardShortcutsOpenAtom = booleanField(settingsSectionsOpenAtom, "keyboardShortcuts")
 export const isSettingsVisualizationModesOpenAtom = booleanField(settingsSectionsOpenAtom, "visualizationModes")

@@ -6,6 +6,7 @@
 // Remote part and the "save to remote" menu of a local bookmark. Loaded on
 // demand (React.lazy in bookmarks-section.tsx and bookmarks-gallery-modal.tsx),
 // with the providers' code, so none of it is in the app's first load.
+import { copyFailedToast } from "@/lib/toast-actions"
 import type React from "react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useAtom } from "jotai"
@@ -46,7 +47,7 @@ async function copyText(text: string): Promise<boolean> {
     await navigator.clipboard.writeText(text)
     return true
   } catch {
-    pushToast({ key: "clipboard", tone: "alert", title: "Could not copy to the clipboard", body: text, duration: 20000 })
+    copyFailedToast(text)
     return false
   }
 }

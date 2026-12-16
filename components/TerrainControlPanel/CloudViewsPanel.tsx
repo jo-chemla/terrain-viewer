@@ -7,6 +7,7 @@
 // whose public id is not in the build has no tab; with the AT Protocol
 // alone there is no tab bar, just its panel. Loaded on demand (React.lazy
 // in ShareSection.tsx), with the providers' code.
+import { copyFailedToast } from "@/lib/toast-actions"
 import type React from "react"
 import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { Bookmark, Check, ExternalLink, FolderOpen, Link, Loader2, LogIn, LogOut, RefreshCw, Trash2 } from "lucide-react"
@@ -49,7 +50,7 @@ async function copyText(text: string): Promise<boolean> {
     await navigator.clipboard.writeText(text)
     return true
   } catch {
-    pushToast({ key: "clipboard", tone: "alert", title: "Could not copy to the clipboard", body: text, duration: 20000 })
+    copyFailedToast(text)
     return false
   }
 }

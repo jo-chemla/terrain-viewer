@@ -1,6 +1,7 @@
 // Everything a custom source carries, as rows: for the row's info button
 // (edit mode off) and for Source info's active basemaps. Nothing is hidden:
 // a field the source has is a field shown, URLs as links.
+import { copyFailedToast } from "@/lib/toast-actions"
 import type React from "react"
 import { useEffect, useState } from "react"
 import { useAtomValue } from "jotai"
@@ -40,7 +41,7 @@ export const CopyableUrl: React.FC<{ value: string; label: string }> = ({ value,
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
-      pushToast({ key: "clipboard", tone: "alert", title: "Could not copy to the clipboard", body: "The browser refused the write. Select the text and copy it by hand." })
+      copyFailedToast(value)
     }
   }
   return (

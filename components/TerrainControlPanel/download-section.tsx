@@ -206,6 +206,7 @@ export const DownloadSection: React.FC<{
           key: "snapshot",
           tone: "alert", title: "Snapshot failed",
           body: "The map canvas could not be read. This usually means the WebGL context was lost — reload and try again.",
+          action: { label: "Reload", onClick: () => window.location.reload() },
         })
         return
       }

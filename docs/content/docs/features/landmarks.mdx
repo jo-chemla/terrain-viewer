@@ -6,8 +6,6 @@ description: "3D models of famous buildings (Open Landmarks), roof shapes from O
 
 The 3D side of the buildings: models of landmarks, roofs on ordinary buildings, and trees. The flat and extruded footprints are on [Vector Overlays](/features/vector-overlays), the open building datasets on [3D building datasets](/resources/building-datasets).
 
-<AppEmbed href="/?appMode=terrain&viewMode=3d&zoom=16.5&lat=48.8583&lng=2.2939&pitch=70&bearing=-20&showLandmarks=true" title="The Eiffel Tower and the roofs of Paris" caption="The Eiffel Tower and the roofs of Paris, with Landmarks on. Drag with the right button to turn." />
-
 ## Landmarks: 3D models, roofs and trees
 
 **Landmarks**, right under the vector overlays in **Bring Your Own Data**, draws three 3D layers of the [maplibre-landmarks](https://github.com/am2222/maplibre-landmarks) library (MIT, experimental), which renders with three.js in the map's own WebGL context. Its switch turns them on (off by default; once on, every layer below is on until you turn it off). Unfolded with its chevron, it shows its settings whether it is on or off, and changing one while it is off turns it on; three.js and the library (about 260 KB compressed) are fetched the first time, never before. Turned off, nothing of it stays on the map: the three.js layers, their renderer, geometries and textures are removed and released, and the map draws only when it moves again.
@@ -19,6 +17,8 @@ The 3D side of the buildings: models of landmarks, roofs on ordinary buildings, 
 ![The same view with inferred roofs: the Haussmann blocks around the Opéra now carry mansard and hipped roofs guessed from their floors and footprints](/screenshots/landmarks-opera-inferred.jpg)
 
 <p className="text-sm text-fd-muted-foreground italic">The same view with <strong>Real + inferred (guessed)</strong>: a roof guessed for each building that states none · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=16.6&lat=48.8716&lng=2.3318&pitch=60&bearing=-20&showLandmarks=true&landmarksRoofStyle=inferred" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
+
+<AppEmbed href="/?appMode=terrain&viewMode=3d&zoom=16.6&lat=48.8716&lng=2.3318&pitch=60&bearing=-20&showLandmarks=true&landmarksRoofStyle=inferred" title="The Paris Opéra, with inferred roofs" image="/screenshots/landmarks-opera-inferred.jpg" caption="The same view, live: the roofs of the pictures above. Drag with the right button to turn." />
 
 - **Landmark models**: the [Open Landmarks](https://open-landmarks.benmaps.fr/) catalog, about 90 hand-made or scripted glTF models of famous buildings, mostly in Paris, San Francisco and London (CC BY 4.0 with OpenStreetMap data under ODbL; the credit joins the attribution line). From zoom 15, with a detailed version closer in. Each model hides the Overture walls under its footprint.
 - **Buildings (Overture)**: Overture's buildings extruded by their height (else 3 m a floor, else **Height when unknown**, shared with the 3D vector overlays; 0 hides them). From zoom 15. Under it:

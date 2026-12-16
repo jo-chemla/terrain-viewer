@@ -3,6 +3,7 @@
 // terrain-source-section.tsx (static .bounds field, tilejson manifest fetch, COG
 // metadata via geomatico's protocol or titiler), but for constraining maplibre's
 // `maxBounds` rather than one-shot flying the camera.
+import { copyFailedToast } from "@/lib/toast-actions"
 import { getCogMetadata } from "@geomatico/maplibre-cog-protocol"
 import { getVrtInfo } from "./vrt-protocol"
 import type { CustomTerrainSource, CustomBasemapSource } from "./settings-atoms"
@@ -215,7 +216,7 @@ export async function resolveCustomSourceBounds(
     const file = getRegisteredLocalFile(localFileId(source.url))
     const check = file ? await validateLocalCogFile(file) : null
     if (check?.epsg != null && check.epsg !== 3857) {
-      pushToast({ key: `local-cog-${source.id}`, tone: "alert", title: "This file will not draw", body: `${source.name} is in EPSG:${check.epsg}, not Web Mercator (EPSG:3857); the in-browser reader does not reproject. Re-export it: gdalwarp -t_srs EPSG:3857 -of COG in.tif out.tif`, duration: 20000 })
+      pushToast({ key: `local-cog-${source.id}`, tone: "alert", title: "This file will not draw", body: `${source.name} is in EPSG:${check.epsg}, not Web Mercator (EPSG:3857); the in-browser reader does not reproject. Re-export it: gdalwarp -t_srs EPSG:3857 -of COG in.tif out.tif`, duration: 20000, action: { label: "Copy the command", onClick: () => { const cmd = `gdalwarp -t_srs EPSG:3857 -of COG "${source.name}.tif" "${source.name}-3857.tif"`; navigator.clipboard.writeText(cmd).catch(() => copyFailedToast(cmd)) } } })
       return null
     }
     try {

@@ -1,3 +1,4 @@
+import { copyFailedToast } from "@/lib/toast-actions"
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useCallback, useRef, useEffect, useMemo } from "react"
@@ -328,7 +329,7 @@ export const TerrainSourceSection: React.FC<{
       const file = getRegisteredLocalFile(localFileId(source.url))
       const check = file ? await validateLocalCogFile(file) : null
       if (check?.epsg != null && check.epsg !== 3857) {
-        pushToast({ key: `local-cog-${source.id}`, tone: "alert", title: "This file will not draw", body: `${source.name} is in EPSG:${check.epsg}, not Web Mercator (EPSG:3857); the in-browser reader does not reproject. Re-export it: gdalwarp -t_srs EPSG:3857 -of COG in.tif out.tif`, duration: 20000 })
+        pushToast({ key: `local-cog-${source.id}`, tone: "alert", title: "This file will not draw", body: `${source.name} is in EPSG:${check.epsg}, not Web Mercator (EPSG:3857); the in-browser reader does not reproject. Re-export it: gdalwarp -t_srs EPSG:3857 -of COG in.tif out.tif`, duration: 20000, action: { label: "Copy the command", onClick: () => { const cmd = `gdalwarp -t_srs EPSG:3857 -of COG "${source.name}.tif" "${source.name}-3857.tif"`; navigator.clipboard.writeText(cmd).catch(() => copyFailedToast(cmd)) } } })
         return
       }
       try {

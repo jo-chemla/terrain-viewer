@@ -1,3 +1,4 @@
+import { copyFailedToast } from "@/lib/toast-actions"
 import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useCallback, useRef, useMemo, useEffect, lazy, Suspense } from "react"
@@ -179,7 +180,7 @@ const CopyLinkButton: React.FC<{ search: string }> = ({ search }) => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      pushToast({ key: "clipboard", tone: "alert", title: "Could not copy to the clipboard", body: link, duration: 20000 })
+      copyFailedToast(link)
     }
   }
   return <TooltipIconButton icon={copied ? Check : Link} tooltip="Copy its link" onClick={() => void copy()} className="h-8 w-8 shrink-0" />

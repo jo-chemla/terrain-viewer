@@ -1,3 +1,4 @@
+import { copyFailedToast } from "@/lib/toast-actions"
 import { stateField, type AppState } from "@/lib/app-state"
 import type React from "react"
 import { useCallback, useEffect, useMemo, useState } from "react"
@@ -213,7 +214,7 @@ const UrlRow: React.FC<{ row: TileServiceRow; test?: TestState }> = ({ row, test
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
-      pushToast({ key: "clipboard", tone: "alert", title: "Could not copy to the clipboard", body: "The browser refused the write. Select the text and copy it by hand." })
+      copyFailedToast(row.template)
     }
   }
   return (

@@ -23,6 +23,14 @@ export const BUILTIN_BASEMAP_SOURCES: RasterSourceEntry[] = [
   // parent tile enlarged rather than drawing the placeholder.
   { id: "esri", name: "ESRI World Imagery", shortName: "ESRI", kind: "raster", section: "defaults", type: "tms", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}.jpg?blankTile=false", tileSize: 256, maxzoom: 19,
     attribution: "Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community", licenseName: "Esri Master License Agreement and terms of use", licenseUrl: "https://goto.arcgis.com/termsofuse/viewsummary" },
+  // One pyramid, as deep as each place's best source: NASA Blue Marble, over it
+  // Copernicus Sentinel-2 (10 m, to z13) and SWISSIMAGE (10 cm, to z20 and
+  // Switzerland only, as of 2026-12-16). Deeper tiles answer 404, so MapLibre
+  // enlarges the parent. Its coverage tiles (single-archive-tiles.mapterhorn.com/
+  // imagery/coverage/{z}/{x}/{y}.mvt, field "source") held one world rectangle
+  // of Blue Marble that day, so there is no coverage overlay yet.
+  { id: "mapterhorn-imagery", name: "Mapterhorn Imagery (Sentinel-2 10 m, Switzerland 10 cm)", shortName: "Mapterhorn", kind: "raster", section: "defaults", type: "tms", url: "https://tiles.mapterhorn.com/imagery/{z}/{x}/{y}.webp", tileSize: 512, maxzoom: 20,
+    attribution: "© Mapterhorn, Copernicus Sentinel data, swisstopo, NASA", licenseName: "Open data: Copernicus, swisstopo OGD, NASA public domain", licenseUrl: "https://mapterhorn.com/attribution", infoUrl: "https://mapterhorn.com/" },
   { id: "mapbox", name: "Mapbox Satellite", shortName: "Mapbox", kind: "raster", section: "defaults", type: "tms", url: "https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}.jpg?access_token={API_KEY}", apiKey: "mapboxKey", tileSize: 256, maxzoom: 22,
     attribution: "© Mapbox © OpenStreetMap", licenseName: "Mapbox Terms of Service (logo and text credit required)", licenseUrl: "https://docs.mapbox.com/help/dive-deeper/attribution/" },
   { id: "maptiler", name: "MapTiler Satellite", shortName: "MapTiler", kind: "raster", section: "defaults", type: "tms", url: "https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key={API_KEY}", apiKey: "maptilerKey", tileSize: 256, maxzoom: 20,

@@ -1,4 +1,6 @@
 import { pushToast } from "@/components/ui/toast"
+import { openSettingsAt } from "./toast-actions"
+import { isSettingsStreamingOpenAtom } from "./settings-atoms"
 
 // Sources that are not already Web Mercator tiles — a COG in a national CRS, a
 // VRT, a raw WMS — are reprojected per tile by titiler (see source-builder.ts).
@@ -33,7 +35,8 @@ export async function ensureTitilerReachable(endpoint: string): Promise<boolean>
       key: "titiler-unreachable",
       tone: "warn", title: "Reprojection service unreachable",
       body: `This source is not in Web Mercator, so its tiles are reprojected by titiler at ${base} — which is not answering. The layer will stay blank. Settings → Streaming Settings lets you point at another endpoint.`,
-      duration: 10000,
+      duration: 12000,
+      action: { label: "Open Streaming Settings", onClick: () => openSettingsAt(isSettingsStreamingOpenAtom) },
     })
   }
   return ok

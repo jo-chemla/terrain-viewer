@@ -6,6 +6,12 @@ import { pushToast } from "@/components/ui/toast"
 // row that failed all their retries, with none that worked in between, say so,
 // once per host.
 
+// The notice's button: TerrainViewer knows which views read from the host and
+// what to show instead.
+type Fix = { label: string; onClick: () => void }
+let fixFor: ((host: string) => Fix | undefined) | null = null
+export function registerHostDownFix(fn: typeof fixFor): void { fixFor = fn }
+
 const FAILURES_BEFORE_NOTICE = 3
 const failures = new Map<string, number>()
 const told = new Set<string>()
@@ -24,7 +30,8 @@ export function noteHostResult(host: string, ok: boolean, notify: typeof pushToa
     title: offline ? "You are offline" : "Elevation server not answering",
     body: offline
       ? `The elevation of this source comes from ${host}, which needs a connection.`
-      : `${host} is refusing this source's elevation, so the map stays blank. It is probably down: try again later, or pick another terrain source.`,
-    duration: 12000,
+      : `${host} is refusing this source's elevation, so the map stays blank. It is probably down: try again later, or use another terrain for now.`,
+    duration: 15000,
+    action: offline ? undefined : fixFor?.(host),
   })
 }

@@ -7,6 +7,7 @@
 // view's own picture (one more permission, asked for on that click). Loaded on demand (React.lazy in
 // ShareSection.tsx), so neither this file nor lib/view-sharing.ts is in the
 // app's first load.
+import { copyFailedToast } from "@/lib/toast-actions"
 import type React from "react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Bookmark, Check, ExternalLink, Link, List, Loader2, LogOut, RefreshCw, Send, Trash2 } from "lucide-react"
@@ -44,7 +45,7 @@ async function copyText(text: string): Promise<boolean> {
     await navigator.clipboard.writeText(text)
     return true
   } catch {
-    pushToast({ key: "clipboard", tone: "alert", title: "Could not copy to the clipboard", body: "Select the link and copy it by hand." })
+    copyFailedToast(text)
     return false
   }
 }

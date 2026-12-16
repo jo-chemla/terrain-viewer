@@ -8,7 +8,7 @@ import { PanelRightOpen, PanelRightClose, PanelBottomOpen, PanelBottomClose, Che
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { transparentUiAtom, activeSliderAtom, activeProjectConfigAtom, vizModePinnedAtom, vizActivationAtom, type AppMode, revealSectionAtom, dataLayersModalOpenAtom, activeViewAtom } from "@/lib/settings-atoms"
+import { transparentUiAtom, activeSliderAtom, activeProjectConfigAtom, vizModePinnedAtom, vizActivationAtom, type AppMode, revealSectionAtom, dataLayersModalOpenAtom, activeViewAtom, settingsDialogOpenAtom } from "@/lib/settings-atoms"
 import { useCoverageUseRequest } from "@/lib/use-coverage-use-request"
 import { ProductTour } from "./product-tour"
 import type { MapRef } from "react-map-gl/maplibre"
@@ -245,7 +245,7 @@ export function TerrainControlPanel({
   viewMapRefs,
 }: TerrainControlPanelProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useAtom(isSidebarOpenAtom)
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [isSettingsOpen, setIsSettingsOpen] = useAtom(settingsDialogOpenAtom)
   const [isDataLayersOpen, setIsDataLayersOpen] = useAtom(dataLayersModalOpenAtom)
   // "Use as terrain / basemap for view A" from the coverage click modal.
   useCoverageUseRequest(setState)

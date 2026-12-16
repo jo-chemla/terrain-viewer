@@ -1,3 +1,4 @@
+import { copyFailedToast } from "@/lib/toast-actions"
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import { SourceGridToggle } from "./controls-components"
 import type React from "react"
@@ -84,7 +85,7 @@ const CopyTileUrlButton: React.FC<{ url: string }> = ({ url }) => {
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
-      pushToast({ key: "clipboard", tone: "alert", title: "Could not copy to the clipboard", body: "The browser refused the write. Select the text and copy it by hand." })
+      copyFailedToast(url)
     }
   }
   return (
