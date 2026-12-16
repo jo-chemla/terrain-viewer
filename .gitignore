@@ -68,3 +68,5 @@ docs/public/screenshots/
 qgis-plugin/out/
 # vector overlay files served from the app's origin (UNESCO lists): on the dataset-indexes release (datasets.lock.json)
 public/vector/*.geojson
+# INFOMAR's survey grids around the wrecks: on the infomar-wrecks release (datasets.lock.json)
+public/bathymetry/

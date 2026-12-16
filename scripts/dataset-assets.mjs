@@ -14,7 +14,13 @@
 //   node scripts/dataset-assets.mjs pull --strict   same, and fail when a file cannot be had (builds)
 //   node scripts/dataset-assets.mjs push <file...>  upload files under public/ to the release (gh), update the lock
 //   node scripts/dataset-assets.mjs pull --refresh  also re-fetch the rolling files
+//   node scripts/dataset-assets.mjs adopt <dir/file...> --release <tag>
+//                                                   take files a workflow put on a release into public/ and the lock
 //   node scripts/dataset-assets.mjs status
+//
+// An entry with its own "release" comes from that release instead of
+// `dataset-indexes` (the INFOMAR wreck cut-outs, made by
+// .github/workflows/infomar-cutouts.yml).
 //
 // An entry marked "rolling": true in the lock is not pinned to its hash: the
 // monthly coverage workflow (.github/workflows/coverage-rebuild.yml) replaces
@@ -42,6 +48,7 @@ const REPO = "Iconem/terrain-viewer"
 const mode = process.argv[2] ?? "pull"
 const strict = process.argv.includes("--strict")
 const refresh = process.argv.includes("--refresh")
+const argOf = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined }
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex")
 const readJson = async (p, d) => (existsSync(p) ? JSON.parse(await readFile(p, "utf8")) : d)
 const fileSha = async (p) => (existsSync(p) ? sha256(await readFile(p)) : null)
@@ -62,7 +69,7 @@ async function pull() {
       kept++; continue
     }
     try {
-      const url = `https://github.com/${REPO}/releases/download/${lock.release}/${f.name}`
+      const url = `https://github.com/${REPO}/releases/download/${f.release ?? lock.release}/${f.name}`
       const res = await fetch(url)
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
       const buf = Buffer.from(await res.arrayBuffer())
@@ -83,8 +90,8 @@ async function pull() {
 }
 
 async function push() {
-  const args = process.argv.slice(3).filter((a) => !a.startsWith("--"))
-  if (!args.length) throw new Error("push needs one or more files under public/ (e.g. public/coverage/esri-3d.geojson)")
+  const args = process.argv.slice(3).filter((a, i, all) => !a.startsWith("--") && all[i - 1] !== "--release")
+  if (!args.length) throw new Error(`${mode} needs one or more files under public/ (e.g. public/coverage/esri-3d.geojson)`)
   const lock = await readJson(LOCK, { release: "dataset-indexes", files: [] })
   const seen = await readJson(SEEN, {})
   for (const a of args) {
@@ -93,15 +100,22 @@ async function push() {
     if (!dir.startsWith("public/")) throw new Error(`${a} is not under public/`)
     const clash = lock.files.find((f) => f.name === name && f.dir !== dir)
     if (clash) throw new Error(`${name} already exists on the release for ${clash.dir}; asset names are flat, rename one`)
+    const i = lock.files.findIndex((f) => f.name === name)
+    const release = argOf("--release") ?? lock.files[i]?.release
+    if (mode === "adopt") {
+      const res = await fetch(`https://github.com/${REPO}/releases/download/${release ?? lock.release}/${name}`)
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${name} on ${release ?? lock.release}`)
+      await mkdir(dirname(path), { recursive: true })
+      await writeFile(path, Buffer.from(await res.arrayBuffer()))
+    }
     const sha = await fileSha(path)
     if (!sha) throw new Error(`${a} does not exist`)
-    execFileSync("gh", ["release", "upload", lock.release, path, "-R", REPO, "--clobber"], { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] })
-    const i = lock.files.findIndex((f) => f.name === name)
-    const entry = { name, dir, size: (await stat(path)).size, sha256: sha }
+    if (mode === "push") execFileSync("gh", ["release", "upload", release ?? lock.release, path, "-R", REPO, "--clobber"], { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] })
+    const entry = { name, dir, size: (await stat(path)).size, sha256: sha, ...(release ? { release } : {}) }
     if (lock.files[i]?.rolling || process.argv.includes("--rolling")) entry.rolling = true
     if (i >= 0) lock.files[i] = entry; else lock.files.push(entry)
     seen[`${dir}/${name}`] = sha
-    console.log(`datasets: uploaded ${dir}/${name} (${Math.round(entry.size / 1e3)} KB)`)
+    console.log(`datasets: ${mode === "adopt" ? "took" : "uploaded"} ${dir}/${name} (${Math.round(entry.size / 1e3)} KB)`)
   }
   lock.files.sort((a, b) => (a.dir + a.name).localeCompare(b.dir + b.name))
   await writeLock(lock)
@@ -121,9 +135,9 @@ async function status() {
 
 try {
   if (mode === "pull") await pull()
-  else if (mode === "push") await push()
+  else if (mode === "push" || mode === "adopt") await push()
   else if (mode === "status") await status()
-  else throw new Error(`unknown mode "${mode}" (pull, push, status)`)
+  else throw new Error(`unknown mode "${mode}" (pull, push, adopt, status)`)
 } catch (e) {
   if (mode === "pull" && !strict) console.warn(`datasets: ${e.message} - continuing without them`)
   else { console.error(`datasets: ${e.message}`); process.exit(1) }

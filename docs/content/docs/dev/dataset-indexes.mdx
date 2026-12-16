@@ -7,13 +7,14 @@ description: The elevation datasets the library streams from other people's buck
 
 The terrain library streams most of its datasets straight from the bucket of whoever publishes them: nothing is re-hosted. What a dataset needs in order to be streamed is an **index**, something that says which file covers which ground. This page lists the indexes the library relies on, where each one lives, and how heavy it is. Every one of them is plain GDAL material, so the same URL opens in QGIS, `gdalinfo` or titiler.
 
-## Four kinds of index
+## Kinds of index
 
 | Kind | When | Where it lives | Examples |
 |---|---|---|---|
 | Upstream VRT | The publisher ships a VRT over its COGs | Their bucket | OpenTopography's global and regional mosaics |
 | Hosted VRT | One CRS, thousands of COGs, no VRT upstream | The [dataset-indexes release](https://github.com/Iconem/terrain-viewer/releases/tag/dataset-indexes), served by this site at `/vrt/` | Scotland LiDAR |
 | Hosted footprints | Where a provider has data, as GeoJSON for the coverage overlays | Same release, served at `/coverage/` | Bing, Google and Esri 3D, FLAI, OpenTopography |
+| Hosted cut-outs | The publisher only offers large zips, and a few hundred small places matter | The [infomar-wrecks release](https://github.com/Iconem/terrain-viewer/releases/tag/infomar-wrecks), served at `/bathymetry/` | INFOMAR's survey grids [around shipwrecks](#infomar-cut-outs-around-the-wrecks) |
 | Committed ledger | Many CRS, so no single VRT can exist; a small list of what covers where | `public/` in the repository | Open Buildings 2.5D (80 KB) |
 | None | The file address follows from the coordinates | Nowhere | GEM-15 |
 
@@ -55,6 +56,36 @@ Files without overviews (phases 1 and 2, all of Orkney, 56 NLP files) are a prob
 | `scotland-dsm-overviews.vrt` | 3.8 MB | 7 360 | Same grid |
 
 `pnpm build` fetches the files `datasets.lock.json` names from that release into `public/vrt/`, and Vite copies them into the build, so the library entries read them from this site: a release asset itself sends no CORS header, the site does, and titiler reads the site too. Any future index too large to commit goes the same way: build once, `pnpm datasets:push <file>`, commit the lock.
+
+## INFOMAR: cut-outs around the wrecks
+
+INFOMAR streams 10 m cells; its survey grids (2 to 8 m) are zips of 5 MB to 1 GB holding one GeoTIFF each, which cannot be read in place. `docs/scripts/build-infomar-cutouts.py` goes through the surveys one at a time: download, cut 600 m around each wreck the survey covers, check from the pixels that at least 70 % of a disc as wide as the hull is long has data, delete, next. It resumes where it stopped, and a survey that does not fit on the disk is skipped and reported. Which survey covers which wreck is in `docs/scripts/infomar-fine-grids.json`.
+
+**One file for all the wrecks** rather than a COG each: one library source, one id in links, range requests on GitHub Pages. It is a PMTiles archive of Terrarium tiles (lossless WebP):
+
+| | |
+|---|---|
+| Zoom | 7 to 16, where a pixel is 1.4 m on the ground. MapLibre magnifies past it |
+| Depths | 1/128 m (8 mm) from zoom 13, 1/16 m below. Metres from Lowest Astronomical Tide, negative down |
+| Beside a cut-out, same tile | INFOMAR's 10 m grid, baked in, so no wall at 0 m |
+| Where there is no tile | The app draws the coarser tile above (`pmtilesTile` in `lib/pmtiles-readers.ts`): 10 m cells within 1 km of a wreck, coarser beyond. The computed modes (slope, openness...) stay empty there |
+| Size | 6.4 MB for 11 wrecks, of which about 0.3 MB per wreck; the rest is the shared low zooms |
+
+It is built by a workflow started by hand, on a standard runner:
+
+```bash
+gh workflow run infomar-cutouts.yml -R Iconem/terrain-viewer -f wrecks=famous,under3m
+```
+
+`wrecks` takes the lists `famous` (ten known wrecks), `under3m` (123 on a grid under 3 m) and `all` (468), in the order given, and GSI numbers. A run adds to the wrecks of the earlier ones. The result goes on the [`infomar-wrecks` release](/dev/releases) and changes nothing on the site until its version is committed:
+
+```bash
+pnpm datasets:adopt public/bathymetry/infomar-wrecks.pmtiles --release infomar-wrecks
+gh release download infomar-wrecks -R Iconem/terrain-viewer -p infomar-cutouts.json -D docs/src/generated --clobber
+git add datasets.lock.json docs/src/generated/infomar-cutouts.json
+```
+
+The second file tells the gallery cards which wrecks have a comparison link. Commit the two together, soon after the run: the build refuses a file on the release that is not the one the lock names. Locally, `pip install numpy rasterio pillow pmtiles inflate64`, then `python -I docs/scripts/build-infomar-cutouts.py --wrecks 307,353`; the result is in `.cache/infomar-cutouts/out/`. The 19 wrecks whose survey is only a list of points are not handled.
 
 ## The same indexes in QGIS and GDAL
 

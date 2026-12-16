@@ -19,6 +19,7 @@
     "docs:build": "pnpm --dir docs build",
     "datasets": "node scripts/dataset-assets.mjs pull",
     "datasets:push": "node scripts/dataset-assets.mjs push",
+    "datasets:adopt": "node scripts/dataset-assets.mjs adopt",
     "docs:media": "node scripts/docs-media.mjs pull",
     "docs:media:push": "node scripts/docs-media.mjs push",
     "docs:preview": "pnpm --dir docs start",
