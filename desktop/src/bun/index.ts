@@ -3,7 +3,7 @@
 // browser's own file picker inside the app (the cog-local source), so no
 // native dialog bridge is needed for the offline case; online sources
 // (Mapterhorn, basemaps, WMS) still need the network.
-import { BrowserWindow, Utils, Updater } from "electrobun/main";
+import { ApplicationMenu, BrowserWindow, Utils, Updater } from "electrobun/main";
 import { dlopen, FFIType, ptr } from "bun:ffi";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, appendFileSync, statSync, linkSync, copyFileSync, rmSync } from "node:fs";
@@ -247,6 +247,55 @@ const bundleInfo = (() => {
 })();
 const docsOnline = String(bundleInfo.identifier ?? "").endsWith("-light");
 const appTitle = bundleInfo.displayName || (docsOnline ? "Terrain Viewer Light" : "Terrain Viewer");
+// macOS sends Cmd+C, Cmd+V and the rest to the menu bar, and a webview only
+// gets them as copy:, paste:... from a menu item that carries the shortcut.
+// Electrobun sets no menu of its own, so without this one none of them
+// worked, while Copy in the context menu did. Its roles map to the standard
+// selectors and go to whatever has the focus, either window's page included.
+// The Edit roles come with their shortcuts; the others need an accelerator
+// (nativeWrapper.mm, createMenuFromConfig, 2.0.2). The page still sees the
+// keys first, so its own Cmd+Z (lib/use-url-state-history.ts) is kept.
+// macOS only: on Windows and Linux the same call would draw a menu bar in the
+// window, and their webviews have these shortcuts built in.
+if (process.platform === "darwin") {
+  ApplicationMenu.setApplicationMenu([
+    {
+      label: appTitle, // macOS shows the app's name for the first menu, whatever the label
+      submenu: [
+        { role: "about", label: `About ${appTitle}` },
+        { type: "divider" },
+        { role: "hide", label: `Hide ${appTitle}`, accelerator: "Command+H" },
+        { role: "hideOthers", accelerator: "Command+Option+H" },
+        { role: "showAll" },
+        { type: "divider" },
+        { role: "quit", label: `Quit ${appTitle}`, accelerator: "Command+Q" },
+      ],
+    },
+    {
+      label: "Edit",
+      submenu: [
+        { role: "undo" },
+        { role: "redo" },
+        { type: "divider" },
+        { role: "cut" },
+        { role: "copy" },
+        { role: "paste" },
+        { role: "selectAll" },
+      ],
+    },
+    {
+      label: "Window",
+      submenu: [
+        { role: "minimize", accelerator: "Command+M" },
+        { role: "zoom" },
+        { role: "close", accelerator: "Command+W" },
+        { type: "divider" },
+        { role: "bringAllToFront" },
+      ],
+    },
+  ]);
+}
+
 const mainWindow = new BrowserWindow({
   title: appTitle,
   url: "views://app/index.html" + startQuery,
