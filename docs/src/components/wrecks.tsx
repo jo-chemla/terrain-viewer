@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 import data from '@/generated/infomar-wrecks.json';
 import fine from '../../scripts/fine-wrecks.json';
 import { VIEWS, fineView, hrefOf } from '../../scripts/shipwreck-views.mjs';
-import { infomarRecord, pelagosRecord, WreckLinks, type InfomarWreck } from './wreck-links';
+import { fineLink, infomarRecord, pelagosRecord, WreckLinks, type InfomarWreck } from './wreck-links';
 
 type View = { slug: string; ref?: number; pelagos?: string; lat: number; lng: number; zoom: number; source?: string };
 
@@ -41,7 +41,7 @@ export function WreckCard({ slug, tag, title, place, children }: { slug: string;
         <div className="text-xs text-fd-muted-foreground">{place}</div>
         <div className="text-fd-muted-foreground [&_a]:underline [&_p]:m-0">{children}</div>
         <WreckLinks
-          app={href} pelagos={pelagos ? pelagosRecord(pelagos) : undefined}
+          app={href} fine={fineLink(wreck, title)} pelagos={pelagos ? pelagosRecord(pelagos) : undefined}
           infomar={wreck ? infomarRecord(wreck.ref) : undefined} model={wreck?.model} pdf={wreck?.pdf} image={wreck?.image}
         />
       </div>
