@@ -11,7 +11,7 @@ type: project
   catalog tick with a ref and bounds in `visibleItems`, republished only when
   the refs change) and `timelineHoveredItemAtom` (a tick's pointerenter/leave).
   `TimelineItemOutlinesLayer` draws one GeoJSON source with three line layers;
-  the hover is a `filter` on the ref, never a data rebuild. Switch:
+  the hover is a one-outline source of its own since 2026-12-16, never a rebuild of the set. Switch:
   `timelineItemOutlinesOnAtom` (storage "timelineItemOutlines", default on),
   and since 2026-12-14 also off with the coverage master switch
   (`coverageVisibleAtom`), like every other coverage layer.

@@ -45,10 +45,22 @@ export interface QueryCache<T> {
   readonly size: number
 }
 
-export function createQueryCache<T>({ ttlMs = 10 * 60_000, max = 300, now = () => Date.now() }: { ttlMs?: number; max?: number; now?: () => number } = {}): QueryCache<T> {
+export function createQueryCache<T>({ ttlMs = 10 * 60_000, max = 300, now = () => Date.now(), weightOf = () => 0, maxWeight = Infinity }: { ttlMs?: number; max?: number; now?: () => number; /** An answer's size, and the most kept in all: the oldest go first, the newest always stays. */ weightOf?: (v: T) => number; maxWeight?: number } = {}): QueryCache<T> {
   const entries = new Map<string, Entry<T>>()
   const values = new Map<string, T>()
   const fresh = (e: Entry<T>) => e.at === undefined || now() - e.at < ttlMs
+  const trimWeight = () => {
+    if (maxWeight === Infinity) return
+    let total = 0
+    for (const v of values.values()) total += weightOf(v)
+    for (const k of [...entries.keys()].slice(0, -1)) {
+      if (total <= maxWeight) break
+      if (!values.has(k)) continue
+      total -= weightOf(values.get(k)!)
+      entries.delete(k)
+      values.delete(k)
+    }
+  }
   const trim = () => {
     // Oldest first (Map keeps insertion order; a hit re-inserts its key).
     while (entries.size > max) {
@@ -70,7 +82,7 @@ export function createQueryCache<T>({ ttlMs = 10 * 60_000, max = 300, now = () =
         const ctrl = new AbortController()
         const entry: Entry<T> = { ctrl, waiting: 0, promise: undefined as unknown as Promise<T> }
         entry.promise = run(ctrl.signal).then(
-          (v) => { entry.at = now(); if (entries.get(key) === entry) values.set(key, v); return v },
+          (v) => { entry.at = now(); if (entries.get(key) === entry) { values.set(key, v); trimWeight() } return v },
           (err) => { if (entries.get(key) === entry) { entries.delete(key); values.delete(key) } throw err },
         )
         // Nobody may be listening by the time it fails.

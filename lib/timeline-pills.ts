@@ -26,8 +26,11 @@ export function overlayPillsByTick<T extends { source?: string; ref?: string }>(
   // The ticks by the item they stand for: a source of the user's, an ELI
   // layer and a catalog's item each name it their own way.
   const refOfItem = new Map<string, string>()
+  const wanted = [...overlays]
+  // Read on every render of the timeline, its ticks by the thousand.
+  if (!wanted.some(([, ids]) => ids.length)) return { byRef, extra }
   for (const t of ticks) { const item = tickItemRef(t); if (item && !refOfItem.has(item)) refOfItem.set(item, t.ref!) }
-  for (const [side, ids] of overlays) {
+  for (const [side, ids] of wanted) {
     for (const id of ids) {
       const own = itemRefOf(id)
       let ref = refOfItem.get(own)

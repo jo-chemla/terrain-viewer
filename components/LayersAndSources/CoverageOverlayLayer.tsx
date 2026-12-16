@@ -52,6 +52,16 @@ const overlayGroup = (overlay: string | undefined, label: string): CoverageHit["
 /** The ELI layer behind a click-list hit, for its thumbnail. */
 const eliIdOf = new WeakMap<CoverageHit, string>()
 
+/** The catalog footprints by item ref, made once per set: a click over a city
+ *  can hit thousands of them, each looking its own outline up. */
+const catalogGeometries = new WeakMap<FeatureCollection, Map<string, Geometry>>()
+const catalogGeometry = (fc: FeatureCollection | null, ref: string): Geometry | undefined => {
+  if (!fc) return undefined
+  let index = catalogGeometries.get(fc)
+  if (!index) { index = new Map(fc.features.map((f) => [String(f.properties?.ref), f.geometry])); catalogGeometries.set(fc, index) }
+  return index.get(ref)
+}
+
 const viewOf = (m: maplibregl.Map): { bbox: ViewBbox; centre: [number, number] } => {
   const b = m.getBounds(), c = m.getCenter()
   return { bbox: [Math.max(-180, b.getWest()), Math.max(-85, b.getSouth()), Math.min(180, b.getEast()), Math.min(85, b.getNorth())], centre: [c.lng, c.lat] }
@@ -345,7 +355,7 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
             hit.stats = pieces?.length ? overlapStats({ type: "MultiPolygon", coordinates: pieces }, bbox, centre) : null
           } else if (f.layer.id === CATALOG_FOOTPRINTS_FILL_ID) {
             // The item's own outline, as drawn (the rendered feature's is cut at its tile).
-            const own = getDefaultStore().get(catalogFootprintsAtom)?.features.find((x) => x.properties?.ref === p.ref)?.geometry
+            const own = catalogGeometry(getDefaultStore().get(catalogFootprintsAtom), String(p.ref))
             hit.stats = itemOverlapStats(hit.bounds!, own?.type === "Polygon" || own?.type === "MultiPolygon" ? own : null, bbox, centre)
           } else {
             const geom = geometryByKey.get(`${p.label}|${p.detail}`)
