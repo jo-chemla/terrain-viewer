@@ -155,6 +155,10 @@ export const sunShadowPicksAtom = atom<{ base: Pick<PickedLngLat, "lng" | "lat">
 // Whether each tool is armed for picking. Lifted for the same reason as the
 // picks themselves: a walkthrough step has to be able to switch the tool on.
 export const elevationPickerActiveAtom = atom(false)
+// Elevation Color's range pickers: which bound the next click on the map sets
+// ("magnitude" in a symmetric range), or null when none is armed.
+export type HypsoRangePick = "min" | "max" | "magnitude"
+export const hypsoRangePickAtom = atom<HypsoRangePick | null>(null)
 // Which Elevation Picker tool the switch arms: "point" (Pick elevation on
 // click: one point, each click replaces it, with the terrain's values there)
 // or "profile" (Profile / route: two points and the profile between them).

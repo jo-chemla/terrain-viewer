@@ -7,7 +7,7 @@ import { useAtomValue } from "jotai"
 import { ExternalLink, Maximize2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { LAYER_SLOTS } from "./MapLayers"
-import { customVectorSourcesAtom, elevationPickerActiveAtom, georefActiveAtom, meteoFranceKeyAtom, sunShadowActiveAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
+import { customVectorSourcesAtom, elevationPickerActiveAtom, georefActiveAtom, hypsoRangePickAtom, meteoFranceKeyAtom, sunShadowActiveAtom, vectorOverlaySharedAtom, vectorOverlayStylesAtom } from "@/lib/settings-atoms"
 import { beraMassifNumber } from "@/lib/meteofrance"
 import { BeraCard } from "./BeraCard"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
@@ -53,8 +53,9 @@ export const VectorFeaturePopup = memo(({ ids }: { ids: string[] }) => {
   const pickerActive = useAtomValue(elevationPickerActiveAtom)
   const sunActive = useAtomValue(sunShadowActiveAtom)
   const georefActive = useAtomValue(georefActiveAtom)
+  const rangePick = useAtomValue(hypsoRangePickAtom)
   const drawMode = useAtomValue(activeDrawModeAtom)
-  const toolActive = anyClickToolActive({ elevationPicker: pickerActive, sunShadow: sunActive, georef: georefActive }, drawMode)
+  const toolActive = anyClickToolActive({ elevationPicker: pickerActive, sunShadow: sunActive, georef: georefActive, hypsoRange: rangePick !== null }, drawMode)
   const toolActiveRef = useRef(toolActive)
   toolActiveRef.current = toolActive
   const [selected, setSelected] = useState<Selected | null>(null)

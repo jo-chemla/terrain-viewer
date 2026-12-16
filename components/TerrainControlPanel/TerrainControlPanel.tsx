@@ -1096,7 +1096,7 @@ export function TerrainControlPanel({
                 mirroring Visualization Modes' own list order (Raster Basemap,
                 the only mode between them there, lives under Sources instead). */}
             <HillshadeOptionsSection state={state} setState={setState} isOpen={sectionOpen.hillshade} onOpenChange={toggle("hillshade")} />
-            <HypsometricTintOptionsSection state={state} setState={setState} isOpen={sectionOpen.hypsometricTint} onOpenChange={toggle("hypsometricTint")} mapRef={mapRef} />
+            <HypsometricTintOptionsSection state={state} setState={setState} isOpen={sectionOpen.hypsometricTint} onOpenChange={toggle("hypsometricTint")} mapRef={mapRef} viewMapRefs={viewMapRefs} />
             {!hiddenSections.includes("reliefVisualization") && (
               <ReliefVisualizationOptionsSection
                 state={state}

@@ -140,9 +140,9 @@ export function attributionRows(): AttributionRow[] {
       id: c.id, name: c.label, kind: "historical", place: c.iso3 ? country(c.iso3) : "World",
       credit: c.attribution, note: c.attributionNote, licence: c.licence, licenceUrl: c.licenceUrl, flags: c.licence || c.attribution ? licenceFlags(c.licence) : [],
     })),
-    ...LIB.SAMPLE_VECTOR_SOURCES.map((e) => fromEntry(e, weather(e) ? "weather" : "vector")),
+    ...LIB.SAMPLE_VECTOR_SOURCES.map((e) => fromEntry(e, "vector")),
   ]
-  const KINDS: AttributionKind[] = ["terrain", "imagery", "historical", "vector", "weather"]
+  const KINDS: AttributionKind[] = ["terrain", "imagery", "historical", "weather", "vector"]
   // World first, then Europe, then the countries by name.
   const rank = (p: string) => (p === "World" ? 0 : p === "Europe" ? 1 : 2)
   return rows.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || rank(a.place) - rank(b.place) || a.place.localeCompare(b.place, "en") || a.name.localeCompare(b.name, "en"))

@@ -33,7 +33,7 @@ import {
   verticalFovAtom, DEFAULT_VERTICAL_FOV, VERTICAL_FOV_MIN, VERTICAL_FOV_MAX, clampVerticalFov,
   maxPitchAtom, DEFAULT_MAX_PITCH, MAX_PITCH_MIN, MAX_PITCH_MAX, clampMaxPitch, cameraUnderTerrainAtom,
 } from "@/lib/settings-atoms"
-import { CHANGELOG_ENTRIES, LATEST_CHANGELOG_RELEASED_AT, type ChangelogEntry } from "@/lib/changelog"
+import { docsPageHref, CHANGELOG_ENTRIES, LATEST_CHANGELOG_RELEASED_AT, type ChangelogEntry } from "@/lib/changelog"
 import { MAX_BOUNDS_MODES, type MaxBoundsMode } from "@/lib/max-bounds"
 import { persistLocalCogsAtom } from "@/lib/local-file-store"
 import { isOpfsSupported, estimateStorage, listPersistedCogs, clearAllPersistedCogs, formatBytes } from "@/lib/opfs-file-store"
@@ -277,7 +277,7 @@ function changelogMarkdownComponents(onImageClick: (src: string, alt?: string) =
     ul: ({ children }) => <ul className="list-disc pl-4 space-y-1.5 text-sm text-muted-foreground">{children}</ul>,
     strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
     code: ({ children }) => <code className="bg-muted px-1 rounded text-xs">{children}</code>,
-    a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="underline">{children}</a>,
+    a: ({ href, children }) => <a href={docsPageHref(href)} target="_blank" rel="noopener noreferrer" className="underline">{children}</a>,
     img: ({ src, alt }) => (
       <img
         src={src}

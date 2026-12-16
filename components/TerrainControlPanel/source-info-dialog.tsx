@@ -177,7 +177,7 @@ export const SourceInfoDialog: React.FC<{ entry: TerrainSourceEntry; getMapBound
 
           <div>
             <a
-              href="/docs/features/terrain-sources"
+              href="/docs/features/terrain-sources/"
               target="_blank"
               rel="noopener noreferrer"
               className="text-blue-600 hover:underline text-xs"

@@ -551,7 +551,7 @@ const KEYBOARD_SHORTCUTS_STEP: TourStepDef = {
             settings-dialog.tsx's Open Documentation button. */}
         <li>
           Full list:{" "}
-          <a href="docs/features/keyboard-shortcuts" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          <a href="docs/features/keyboard-shortcuts/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
             Keyboard Shortcuts docs
           </a>{" "}
           (also in Settings → Keyboard Shortcuts)
@@ -580,7 +580,7 @@ const HISTORICAL_KEYBOARD_SHORTCUTS_STEP: TourStepDef = {
         <li>Esc — cancel the active drawing tool; ←/→/N/P step the drawing Feature Iterator</li>
         <li>
           Full list:{" "}
-          <a href="docs/features/keyboard-shortcuts" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          <a href="docs/features/keyboard-shortcuts/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
             Keyboard Shortcuts docs
           </a>{" "}
           (also in Settings → Keyboard Shortcuts)
@@ -613,9 +613,9 @@ const makeDocsStep = (key: string): TourStepDef => ({
         covers every feature in detail:
       </p>
       <ul className="list-disc pl-4 space-y-1">
-        <li><a href="docs/features" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Features</a> — every visualization mode, split/compare, export &amp; share, bring-your-own-data</li>
-        <li><a href="docs/features/walkthrough" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Walkthrough</a> — this same tour as a screenshot gallery, for later reference</li>
-        <li><a href="docs/changelog" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Changelog</a> — what's new (also in Settings → What's New)</li>
+        <li><a href="docs/features/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Features</a> — every visualization mode, split/compare, export &amp; share, bring-your-own-data</li>
+        <li><a href="docs/features/walkthrough/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Walkthrough</a> — this same tour as a screenshot gallery, for later reference</li>
+        <li><a href="docs/changelog/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Changelog</a> — what's new (also in Settings → What's New)</li>
       </ul>
     </>
   ),

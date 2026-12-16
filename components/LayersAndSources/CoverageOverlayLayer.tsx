@@ -7,7 +7,7 @@ import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection, Geometry, GeoJsonProperties, Position } from "geojson"
 import { getDefaultStore, useAtomValue, useSetAtom } from "jotai"
 import { coverageOverlaysAtom, coverageLoadingAtom, coverageCountsAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
-import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
+import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, hypsoRangePickAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import { anyClickToolActive } from "@/lib/map-click-tools"
 import { coverageUseRequestAtom, coverageUseKind } from "@/lib/use-coverage-use-request"
@@ -216,9 +216,10 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   const pickerActive = useAtomValue(elevationPickerActiveAtom)
   const sunActive = useAtomValue(sunShadowActiveAtom)
   const georefActive = useAtomValue(georefActiveAtom)
+  const rangePick = useAtomValue(hypsoRangePickAtom)
   const drawMode = useAtomValue(activeDrawModeAtom)
   const toolActiveRef = useRef(false)
-  toolActiveRef.current = anyClickToolActive({ elevationPicker: pickerActive, sunShadow: sunActive, georef: georefActive }, drawMode)
+  toolActiveRef.current = anyClickToolActive({ elevationPicker: pickerActive, sunShadow: sunActive, georef: georefActive, hypsoRange: rangePick !== null }, drawMode)
   // "Picks join my sources": an undated catalog map goes on as an overlay.
   const picksKeepRef = useRef(true)
   picksKeepRef.current = useAtomValue(tickPicksKeepAtom)

@@ -11,7 +11,7 @@ type BuiltPaint = Record<string, unknown>
 import * as maplibregl from "maplibre-gl"
 import type { MapMouseEvent } from "maplibre-gl"
 import { useAtom, useAtomValue } from "jotai"
-import { highResTerrainAtom, georefImageAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom } from "@/lib/settings-atoms"
+import { highResTerrainAtom, georefImageAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, hypsoRangePickAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import { anyClickToolActive } from "@/lib/map-click-tools"
 import { fitGeoref, gcpsFromParam, isBendingType, type GeorefType } from "@/lib/georef"
@@ -853,9 +853,10 @@ export const TellsInspectPopup = memo(({ mapRef, active }: { mapRef: RefObject<M
   const pickerActive = useAtomValue(elevationPickerActiveAtom)
   const sunActive = useAtomValue(sunShadowActiveAtom)
   const georefActive = useAtomValue(georefActiveAtom)
+  const rangePick = useAtomValue(hypsoRangePickAtom)
   const drawMode = useAtomValue(activeDrawModeAtom)
   const toolActiveRef = useRef(false)
-  toolActiveRef.current = anyClickToolActive({ elevationPicker: pickerActive, sunShadow: sunActive, georef: georefActive }, drawMode)
+  toolActiveRef.current = anyClickToolActive({ elevationPicker: pickerActive, sunShadow: sunActive, georef: georefActive, hypsoRange: rangePick !== null }, drawMode)
   useEffect(() => {
     const map = mapRef.current?.getMap()
     if (!map || !active) return

@@ -1,4 +1,16 @@
 import raw from "@/CHANGELOG.md?raw"
+import movedPages from "@/docs/src/lib/moved-pages.json"
+
+/** A changelog link to a docs page, pointed at the page's current address with
+ *  its final slash: without it GitHub Pages answers a redirect first, and
+ *  older entries name pages that moved. Files and other sites are left alone.
+ *  (docs/src/components/changelog-list.tsx does the same for the docs.) */
+export function docsPageHref(href: string | undefined): string | undefined {
+  const m = href?.match(/^((?:https:\/\/terrain-viewer\.iconem\.com)?\/docs\/)([^?#]*?)\/?([?#].*)?$/)
+  if (!m || /\.[a-z0-9]+$/i.test(m[2])) return href
+  const slug = (movedPages as Record<string, string>)[m[2]] ?? m[2]
+  return `${m[1]}${slug ? `${slug}/` : ""}${m[3] ?? ""}`
+}
 
 export interface ChangelogEntry {
   /** Display title after "# Changelog — " (e.g. "August 11, 2026: Histogram

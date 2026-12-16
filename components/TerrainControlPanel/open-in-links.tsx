@@ -211,6 +211,22 @@ export const OPEN_IN_DESTINATIONS: OpenInDestination[] = [
     },
   },
   {
+    id: "mapillary",
+    label: "Mapillary (street level)",
+    // mapillary.com/app/?lat=&lng=&z=: the address the web app writes itself.
+    // Its zoom is MapLibre's own (512 px tiles).
+    buildUrl: ({ lat, lng, zoom }) =>
+      `https://www.mapillary.com/app/?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}&z=${zoom.toFixed(2)}`,
+  },
+  {
+    id: "panoramax",
+    label: "Panoramax (street level)",
+    // The meta-catalog's viewer, which searches every Panoramax instance (IGN,
+    // OpenStreetMap France, ...) at once. map={z}/{lat}/{lng}, MapLibre's zoom.
+    buildUrl: ({ lat, lng, zoom }) =>
+      `https://api.panoramax.xyz/?focus=map&map=${zoom.toFixed(2)}/${lat.toFixed(6)}/${lng.toFixed(6)}`,
+  },
+  {
     id: "bbbike-mapcompare",
     label: "BBBike MapCompare",
     buildUrl: ({ lat, lng, zoom }) =>

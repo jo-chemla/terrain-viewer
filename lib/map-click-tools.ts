@@ -4,21 +4,23 @@
 //   - Elevation Picker (elevationPickerActiveAtom)
 //   - Sun Shadow Calculator (sunShadowActiveAtom)
 //   - Georeference, placing control points (georefActiveAtom)
+//   - the range pickers of Elevation Color (hypsoRangePickAtom: one click
+//     sets the min or the max, then the tool goes off by itself)
 //   - the Drawing tools: Select (editing drawings) and every drawing mode
 //     (TerraDrawSystem's activeDrawModeAtom)
 //
 // Terra Draw has a built-in "static" mode that draws the features and
-// ignores the pointer. While one of the three tools above is on, the drawing
+// ignores the pointer. While one of the tools above is on, the drawing
 // tools sit in it, so a click on a drawn feature no longer also selects or
 // drags it; when the tool goes off they return to Select. Picking Select or
-// a drawing mode switches the three tools off.
+// a drawing mode switches them off.
 //
 // The click-to-inspect popups (vector features, coverage footprints, Tells
 // markers) stand aside while any tool is on.
 //
 //   node scripts/test-lib.mjs lib/map-click-tools.test.ts
 
-export const CLICK_TOOLS = ["elevationPicker", "sunShadow", "georef"] as const
+export const CLICK_TOOLS = ["elevationPicker", "sunShadow", "georef", "hypsoRange"] as const
 export type ClickTool = typeof CLICK_TOOLS[number]
 export type ClickToolState = Record<ClickTool, boolean>
 

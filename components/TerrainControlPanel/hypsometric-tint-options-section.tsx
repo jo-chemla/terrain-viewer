@@ -22,7 +22,8 @@ import { DiffOffsetControl } from "./diff-auto-offset"
 import { getGradientColors } from "@/lib/controls-utils"
 import { useEffect } from "react"
 import type { MapRef } from "react-map-gl/maplibre"
-import { tileCachesOf, legacyTerrainCache, terrainTileCache, type DemTile } from "@/lib/maplibre-internals";
+import { drawnDemCache, type DemTile } from "@/lib/maplibre-internals";
+import { HypsoRangePickButton, useHypsoRangePick } from "./hypso-range-pick"
 
 function computeStep(min: number, max: number) {
   // return the magnitude order of the range divided by 100 (to get ~100 steps across the whole range), rounded down to the nearest power of 10
@@ -45,7 +46,9 @@ export const HypsometricTintOptionsSection: React.FC<{
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   mapRef: React.RefObject<MapRef | null>
-}> = ({ state, setState, isOpen, onOpenChange, mapRef }) => {
+  /** Every view's map: a range pick takes its click on any of them. */
+  viewMapRefs?: React.RefObject<MapRef | null>[]
+}> = ({ state, setState, isOpen, onOpenChange, mapRef, viewMapRefs }) => {
   // The tab and the ramp are ONE piece of URL state (colorRampTab,
   // colorRamp), written together. 31 ramp names are in two tabs, and while
   // the tab lived in a jotai atom and the ramp in the URL the two committed
@@ -250,13 +253,7 @@ export const HypsometricTintOptionsSection: React.FC<{
     // the raster-dem tile manager with the most decoded tiles in view. On 6
     // the terrain's own tile manager hands out render tiles without a dem,
     // so it is only a last resort.
-    const managers = tileCachesOf(map);
-    const demCache = Object.values(managers)
-      .filter((tm) => tm?.getSource?.()?.type === "raster-dem" && tm.getVisibleCoordinates)
-      .map((tm) => ({ tm, n: (tm.getVisibleCoordinates?.() ?? []).map((c) => tm.getTile?.(c)).filter((t) => t?.dem).length }))
-      .sort((a, b) => b.n - a.n)[0]?.tm
-      ?? legacyTerrainCache(map);
-    const tileSource = demCache ?? terrainTileCache(map);
+    const tileSource = drawnDemCache(map);
     if (!tileSource) return null;
 
     const bounds = map.getBounds();
@@ -461,6 +458,8 @@ export const HypsometricTintOptionsSection: React.FC<{
     else if (rangeMode === "once") setState({ hypsoAutoRange: true })
     else setState({ hypsoAutoRange: false, customHypsoMinMax: false })
   }
+
+  useHypsoRangePick({ state, setState, mapRef, viewMapRefs })
 
   // All hooks (useRef, useEffect, useCallback, useMemo, useAtom etc) must be above that early return statement
   if (!state.showColorRelief) return null
@@ -729,7 +728,8 @@ export const HypsometricTintOptionsSection: React.FC<{
             {symmetric ? (
               // One magnitude M for -M..+M, as the curvature section does for its
               // diverging ramp (height above ground, elevation change).
-              <div className="flex-[2] flex items-center">
+              <div className="flex-[2] flex items-center gap-0.5 min-w-0">
+                <HypsoRangePickButton bound="magnitude" />
                 <DraftBoundInput
                   value={magnitude}
                   onCommit={(v) => setState({ minElevation: -Math.abs(v ?? 0), maxElevation: Math.abs(v ?? 0), customHypsoMinMax: true })}
@@ -740,7 +740,7 @@ export const HypsometricTintOptionsSection: React.FC<{
               </div>
             ) : (
               <>
-            <div className="flex-1 flex items-center">
+            <div className="flex-1 flex items-center gap-0.5 min-w-0">
                   <DraftBoundInput
                     value={state.minElevation}
                     onCommit={(v) => setState({ minElevation: clampMinCommit(v, state.maxElevation), customHypsoMinMax: true })}
@@ -748,8 +748,10 @@ export const HypsometricTintOptionsSection: React.FC<{
                     className="h-8 py-1 px-2 text-sm w-full min-w-0 rounded-md border border-input bg-transparent shadow-xs outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                     step={computeStep(state.hypsoSliderMinBound, state.hypsoSliderMaxBound)}
                   />
+                  <HypsoRangePickButton bound="min" />
                 </div>
-                <div className="flex-1 flex items-center">
+                <div className="flex-1 flex items-center gap-0.5 min-w-0">
+                  <HypsoRangePickButton bound="max" />
                   <DraftBoundInput
                     value={state.maxElevation}
                     onCommit={(v) => setState({ maxElevation: clampMaxCommit(v, state.minElevation), customHypsoMinMax: true })}

@@ -16,9 +16,7 @@ type Row = {
 };
 type Merged = Omit<Row, "name" | "id" | "infoUrl" | "doi"> & { key: string; sources: { id: string; name: string; infoUrl?: string; doi?: string }[]; haystack: string };
 
-const KINDS: [string, string][] = [
-  ["terrain", "Terrain"], ["imagery", "Imagery and basemaps"], ["historical", "Historical imagery and old maps"], ["vector", "Vector overlays"], ["weather", "Snow and weather"],
-];
+import { ATTRIBUTION_GROUPS, kindHeading } from "./attribution-groups";
 
 // label, what it means, and whether it can stop a publication (amber) or only adds a duty (grey).
 const FLAGS: Record<string, [label: string, title: string, stop: boolean]> = {
@@ -157,7 +155,9 @@ export function AttributionTable() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind of source" className="min-w-0 max-w-full cursor-pointer rounded-md border border-fd-border bg-fd-card px-2 py-1">
             <option value="all">Every kind</option>
-            {KINDS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            {ATTRIBUTION_GROUPS.map((g) => g.kinds.length > 1
+              ? <optgroup key={g.id} label={g.label}>{g.kinds.map(([k, label]) => <option key={k} value={k}>{label}</option>)}</optgroup>
+              : <option key={g.id} value={g.kinds[0][0]}>{g.label}</option>)}
           </select>
           <label className="flex cursor-pointer items-center gap-1.5">
             <input type="checkbox" checked={onlyStops} onChange={(e) => setOnlyStops(e.target.checked)} className="cursor-pointer" />
@@ -167,27 +167,32 @@ export function AttributionTable() {
         </div>
       </div>
       {shown.length ? null : <p className="py-6 text-sm text-fd-muted-foreground">No source matches. Your own source is credited as its provider asks.</p>}
-      {KINDS.map(([k, label]) => {
+      {ATTRIBUTION_GROUPS.filter((g) => shown.some((r) => g.kinds.some(([k]) => k === r.kind))).map((g) => (
+        <section key={g.id} className="mt-8">
+          <h3 id={g.id} className="scroll-mt-48 text-xl font-semibold">{g.label}</h3>
+      {g.kinds.map(([k, label]) => {
         const rows = shown.filter((r) => r.kind === k);
         if (!rows.length) return null;
         const places = [...new Set(rows.map((r) => r.place))];
         return (
-          <section key={k} className="mt-6">
-            <h3 className="mb-2 text-lg font-semibold">{label}</h3>
+          <div key={k} className="mt-3">
+            {g.kinds.length > 1 ? <h4 id={kindHeading(k)} className="mb-2 mt-5 scroll-mt-48 text-base font-semibold">{label}</h4> : null}
             <div className="rounded-lg border border-fd-border">
               <div className={`hidden rounded-t-lg bg-fd-muted px-3 py-2 text-xs font-medium ${GRID}`}>
                 <span>Source</span><span>Credit line</span><span>Licence and conditions</span>
               </div>
               {places.map((p) => (
                 <div key={p}>
-                  <h4 className="border-t border-fd-border bg-fd-muted/50 px-3 py-1.5 text-sm font-medium first:rounded-t-lg">{p}</h4>
+                  <h5 className="border-t border-fd-border bg-fd-muted/50 px-3 py-1.5 text-sm font-medium first:rounded-t-lg">{p}</h5>
                   {rows.filter((r) => r.place === p).map((r) => <RowView key={r.key} r={r} />)}
                 </div>
               ))}
             </div>
-          </section>
+          </div>
         );
       })}
+        </section>
+      ))}
     </div>
   );
 }

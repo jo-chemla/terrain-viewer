@@ -15,6 +15,7 @@ import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { gitConfig } from '@/lib/shared';
 import { StudioLink } from '@/components/studio-link';
 import { changelogToc } from '@/components/changelog-list';
+import { withAttributionToc } from '@/components/attribution-groups';
 import historicalHostPages from '@/lib/historical-host-pages.json';
 
 export default async function Page(props: PageProps<'/[...slug]'>) {
@@ -32,7 +33,9 @@ export default async function Page(props: PageProps<'/[...slug]'>) {
   const markdownUrl = getPageMarkdownUrl(page).url;
   // The changelog's entries come from CHANGELOG.md at build time, not from
   // MDX headings, so its right-hand ToC is built from the same file.
-  const toc = params.slug.join('/') === 'changelog' ? changelogToc() : page.data.toc;
+  // The Attribution page's table renders its own section headings.
+  const slug = params.slug.join('/');
+  const toc = slug === 'changelog' ? changelogToc() : slug === 'resources/attribution' ? withAttributionToc(page.data.toc) : page.data.toc;
 
   return (
     <DocsPage toc={toc} full={page.data.full}>

@@ -67,3 +67,45 @@ export const legacyTerrainCache = (map: MapLibreMap): TileCacheLike | undefined 
 /** The 3D terrain's own tile manager, when terrain is on. */
 export const terrainTileCache = (map: MapLibreMap): TileCacheLike | undefined =>
   (map.terrain as unknown as { tileManager?: TileCacheLike } | null | undefined)?.tileManager
+
+/** The tile cache whose decoded DEM is on screen: the raster-dem one with the
+ *  most decoded tiles in view (terrainSource under 3D terrain, hillshadeSource
+ *  in 2D), else the terrain's own. */
+export function drawnDemCache(map: MapLibreMap): TileCacheLike | undefined {
+  return Object.values(tileCachesOf(map))
+    .filter((tm) => tm?.getSource?.()?.type === "raster-dem" && tm.getVisibleCoordinates)
+    .map((tm) => ({ tm, n: (tm.getVisibleCoordinates?.() ?? []).map((c) => tm.getTile?.(c)).filter((t) => t?.dem).length }))
+    .sort((a, b) => b.n - a.n)[0]?.tm
+    ?? legacyTerrainCache(map) ?? terrainTileCache(map)
+}
+
+/** The elevation (metres, unexaggerated) of a place in the finest of the given
+ *  decoded tiles that holds it, interpolated between its four pixels; null
+ *  when none does. */
+export function demTilesElevationAt(tiles: DemTile[], lng: number, lat: number): number | null {
+  const mx = ((((lng + 180) / 360) % 1) + 1) % 1
+  const my = (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2
+  const at = tiles
+    .filter((t) => {
+      const n = 2 ** t.tileID.canonical.z
+      return typeof t.dem?.get === "function" && Math.floor(mx * n) === t.tileID.canonical.x && Math.floor(my * n) === t.tileID.canonical.y
+    })
+    .sort((a, b) => b.tileID.canonical.z - a.tileID.canonical.z)[0]
+  if (!at?.dem?.get) return null
+  const { dem, tileID: { canonical: { x, y, z } } } = at
+  // Pixel centres; the border pixels (-1 and dim) are there in MapLibre's DEM,
+  // copied from the neighbours, but clamping needs no such promise.
+  const px = Math.min(dem.dim - 1, Math.max(0, (mx * 2 ** z - x) * dem.dim - 0.5))
+  const py = Math.min(dem.dim - 1, Math.max(0, (my * 2 ** z - y) * dem.dim - 0.5))
+  const x0 = Math.floor(px), y0 = Math.floor(py), x1 = Math.min(dem.dim - 1, x0 + 1), y1 = Math.min(dem.dim - 1, y0 + 1)
+  const fx = px - x0, fy = py - y0
+  const v = (dem.get!(x0, y0) * (1 - fx) + dem.get!(x1, y0) * fx) * (1 - fy) + (dem.get!(x0, y1) * (1 - fx) + dem.get!(x1, y1) * fx) * fy
+  return Number.isFinite(v) ? v : null
+}
+
+/** demTilesElevationAt on the tiles the map shows now. */
+export function drawnElevationAt(map: MapLibreMap, lng: number, lat: number): number | null {
+  const cache = drawnDemCache(map)
+  const tiles = cache?.getRenderableTiles?.() ?? (cache?.getVisibleCoordinates?.() ?? []).map((c) => cache?.getTile?.(c)).filter((t): t is DemTile => !!t)
+  return demTilesElevationAt(tiles, lng, lat)
+}

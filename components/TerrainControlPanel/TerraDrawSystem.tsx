@@ -39,7 +39,7 @@ import { persistVectorLayerFeatures, readPersistedVectorLayerFile, deletePersist
 
 import { Tip } from "@/components/ui/tooltip"
 import { styleLoaded } from "@/lib/maplibre-internals"
-import { elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom } from "@/lib/settings-atoms"
+import { elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, hypsoRangePickAtom } from "@/lib/settings-atoms"
 import { exclusiveClickTools, DRAW_IDLE_MODE, type ClickToolState } from "@/lib/map-click-tools"
 import { linkDrawingUrls, pickLinkIteratorLayer } from "@/lib/feature-iterator-link"
 import type { Feature as GeoFeature, FeatureCollection as GeoFeatureCollection, Geometry, LineString, Point, Polygon } from "geojson"
@@ -712,16 +712,19 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
     const [pickerOn, setPickerOn] = useAtom(elevationPickerActiveAtom)
     const [sunOn, setSunOn] = useAtom(sunShadowActiveAtom)
     const [georefOn, setGeorefOn] = useAtom(georefActiveAtom)
-    const clickToolsRef = useRef<ClickToolState>({ elevationPicker: false, sunShadow: false, georef: false })
+    const [rangePick, setRangePick] = useAtom(hypsoRangePickAtom)
+    const rangeOn = rangePick !== null
+    const clickToolsRef = useRef<ClickToolState>({ elevationPicker: false, sunShadow: false, georef: false, hypsoRange: false })
     const anyClickToolOnRef = useRef(false)
     useEffect(() => {
-        const next: ClickToolState = { elevationPicker: pickerOn, sunShadow: sunOn, georef: georefOn }
+        const next: ClickToolState = { elevationPicker: pickerOn, sunShadow: sunOn, georef: georefOn, hypsoRange: rangeOn }
         const fixed = exclusiveClickTools(clickToolsRef.current, next)
         clickToolsRef.current = fixed
         if (fixed.elevationPicker !== pickerOn) setPickerOn(fixed.elevationPicker)
         if (fixed.sunShadow !== sunOn) setSunOn(fixed.sunShadow)
         if (fixed.georef !== georefOn) setGeorefOn(fixed.georef)
-        const anyOn = fixed.elevationPicker || fixed.sunShadow || fixed.georef
+        if (!fixed.hypsoRange && rangeOn) setRangePick(null)
+        const anyOn = fixed.elevationPicker || fixed.sunShadow || fixed.georef || fixed.hypsoRange
         anyClickToolOnRef.current = anyOn
         if (!draw) return
         try {
@@ -729,7 +732,7 @@ export function useTerraDraw(mapRef: RefObject<MapRef | null>, viewMapRefs?: Ref
             if (anyOn && mode !== DRAW_IDLE_MODE) { draw.setMode(DRAW_IDLE_MODE); setActiveDrawMode(DRAW_IDLE_MODE) }
             else if (!anyOn && mode === DRAW_IDLE_MODE) { draw.setMode('select'); setActiveDrawMode('select') }
         } catch { /* not started yet, or stopped */ }
-    }, [pickerOn, sunOn, georefOn, draw, setPickerOn, setSunOn, setGeorefOn, setActiveDrawMode])
+    }, [pickerOn, sunOn, georefOn, rangeOn, draw, setPickerOn, setSunOn, setGeorefOn, setRangePick, setActiveDrawMode])
 
     const persistVectorLayers = useAtomValue(persistVectorLayersAtom)
     // Gates the persist-on-change effect below until the OPFS restore has had

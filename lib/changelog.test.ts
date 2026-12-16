@@ -9,13 +9,22 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
-import { parseChangelog } from "./changelog"
+import { docsPageHref, parseChangelog } from "./changelog"
 
 const entries = parseChangelog(readFileSync("CHANGELOG.md", "utf8").replace(/\r\n/g, "\n"))
 const MARKER = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/
 
 test("CHANGELOG.md parses into entries", () => {
   assert.ok(entries.length > 30, `only ${entries.length} entries parsed`)
+})
+
+test("docs links get their final slash and the page's current address", () => {
+  assert.equal(docsPageHref("/docs/features/shipwrecks"), "/docs/features/shipwrecks/")
+  assert.equal(docsPageHref("/docs/features/shipwrecks/#noaa"), "/docs/features/shipwrecks/#noaa")
+  assert.equal(docsPageHref("/docs/features/open-in"), "/docs/features/advanced/open-in/")
+  assert.equal(docsPageHref("/docs/screenshots/a.jpg"), "/docs/screenshots/a.jpg")
+  assert.equal(docsPageHref("https://example.com/docs/x"), "https://example.com/docs/x")
+  assert.equal(docsPageHref(undefined), undefined)
 })
 
 test("every entry has a released marker", () => {

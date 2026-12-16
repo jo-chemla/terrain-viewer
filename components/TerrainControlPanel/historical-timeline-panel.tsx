@@ -2745,8 +2745,9 @@ export const HistoricalTimelinePanel: React.FC<{ state: AppState; setState: SetA
                     style={{ left: `${tickLeftPct(t)}%` }}
                   >
                     <div
-                      // Hollow: an item whose image is not published (nothing to put on a view).
-                      className={cn("absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 mx-auto", isPickableTick(t) ? "w-1" : "w-1.5 rounded-[2px] border bg-transparent")}
+                      // Hollow and dashed, as Wayback's ticks without a date: an item whose image is
+                      // not published (nothing to put on a view).
+                      className={cn("absolute inset-x-0 top-1/2 -translate-y-1/2 h-10 mx-auto", isPickableTick(t) ? "w-1" : "w-1.5 rounded-[2px] border border-dashed bg-transparent")}
                       style={isPickableTick(t) ? { backgroundColor: SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)", opacity: 0.85 } : { borderColor: SOURCE_CONFIG[t.source]?.color ?? "var(--muted-foreground)" }}
                     />
                     {renderDropRing(t)}
