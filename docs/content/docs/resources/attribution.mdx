@@ -33,12 +33,14 @@ Creative Commons licences ask for four things: the author, the licence with its 
 
 | Output | Credit in it today | What is left to you |
 |---|---|---|
-| [Snapshot](/features/export-and-share#snapshot-to-disk-or-to-the-clipboard) saved to disk | The credits on screen go into the file's metadata (EXIF in a JPEG, text fields in a PNG). On the picture, the credit box is drawn as you see it, and it starts folded to an "i" | Click the "i" to open the credit box **before** saving, or write the caption |
+| [Snapshot](/features/export-and-share#snapshot-to-disk-or-to-the-clipboard) saved to disk | The credits on screen, their licences and the link of the view go into the file's metadata (EXIF in a JPEG, text fields in a PNG). On the picture, the credit box is drawn as you see it, and it starts folded to an "i" | Click the "i" to open the credit box **before** saving, or write the caption |
 | Snapshot copied to the clipboard | The picture only: the browser drops the metadata | Open the credit box first, or write the caption |
-| [Video](/features/tools#animation) | None, neither on the frames nor in the file | Add the credit in your editor |
-| [DEM GeoTIFF and layers](/features/export-and-share#dem-geotiff-export) | None in the file | Keep the line beside the file |
+| [Video](/features/tools#animation) | In the file's tags (title, description, comment, copyright, encoder): the credit and licence of every source shown in any frame, and the link of the view. Nothing on the frames | Add the credit to the picture in your editor. Many editors and most video sites drop the tags |
+| [DEM GeoTIFF and layers](/features/export-and-share#dem-geotiff-export), [historical GeoTIFFs](/features/export-and-share#export-multi-historical) | In the file's metadata: the credit and licence of the sources that file is made from, and the link of the view. The same for a layer saved as PNG or JPEG. None in a GeoJSON | Print the credit with any map you make from the file. Another program may drop the metadata when it writes a new file |
 | [Embed](/features/embedding) | The map's own credit box, always there, folded to an "i" | Nothing for a web page. A screenshot of the embed needs its caption |
 | Bookmark pictures | None | Write the caption if you publish one |
+
+The link in a file never holds a key: API keys, access tokens and signatures inside it are replaced by `KEY_REMOVED`. A licence is written only when it is on record for that credit. A DEM that Titiler could not hand to the app, and opened in a new tab instead, is Titiler's own file and carries nothing.
 
 The credit box on the map uses a short form of some lines ("USGS 3DEP"). The table below has the full ones. Esri, Wayback, Google Earth and Bing change their credit with the place: the sidebar's **Source Info** gives the one for the view.
 

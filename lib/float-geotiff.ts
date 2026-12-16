@@ -21,19 +21,36 @@ const TYPE_SIZE: Record<number, number> = { [SHORT]: 2, [LONG]: 4, [ASCII]: 1, [
 
 export type TiffEntry = { tag: number; type: number; values: number[] | string }
 type Entry = TiffEntry
+/** What a file says about itself (lib/export-origin.ts). */
+export type TiffOrigin = { description: string; copyright: string; software: string }
 export const TIFF_TYPE = { SHORT, LONG, ASCII, DOUBLE } as const
 
+/** ImageDescription, Software and Copyright: GDAL and QGIS show them as
+ *  TIFFTAG_IMAGEDESCRIPTION, TIFFTAG_SOFTWARE and TIFFTAG_COPYRIGHT. No
+ *  DateTime (306): the app would offer it as the picture's capture date. */
+const originTags = (o: TiffOrigin): Entry[] => [
+  { tag: 270, type: ASCII, values: `${o.description}\0` },
+  { tag: 305, type: ASCII, values: `${o.software}\0` },
+  { tag: 33432, type: ASCII, values: `${o.copyright}\0` },
+]
+
 /** Lays out header, one IFD, out-of-line tag values, then the pixel bytes.
- *  `entries` must be sorted by tag and include StripOffsets (273), whose
- *  value is filled in here. */
-export function writeTiff(entries: Entry[], pixels: Uint8Array): ArrayBuffer {
+ *  `tags` must include StripOffsets (273), whose value is filled in here.
+ *  Text goes in as UTF-8: the spec says 7-bit ASCII, but GDAL writes and
+ *  reads UTF-8 there, so "©" and accents show right in QGIS. */
+export function writeTiff(tags: Entry[], pixels: Uint8Array, origin?: TiffOrigin): ArrayBuffer {
+  const utf8 = new TextEncoder()
+  const entries: { tag: number; type: number; values: number[] | Uint8Array }[] = [...tags, ...(origin ? originTags(origin) : [])]
+    .map((e) => ({ ...e, values: typeof e.values === "string" ? utf8.encode(e.values) : e.values }))
+    .sort((a, b) => a.tag - b.tag)
+  type Laid = (typeof entries)[number]
   const ifdOffset = 8
   const ifdSize = 2 + entries.length * 12 + 4
-  const count = (e: Entry) => e.values.length
-  const byteLength = (e: Entry) => count(e) * TYPE_SIZE[e.type]
+  const count = (e: Laid) => e.values.length
+  const byteLength = (e: Laid) => count(e) * TYPE_SIZE[e.type]
 
   let cursor = ifdOffset + ifdSize
-  const outOfLine = new Map<Entry, number>()
+  const outOfLine = new Map<Laid, number>()
   for (const e of entries) {
     if (byteLength(e) > 4) {
       cursor += cursor % 2
@@ -51,11 +68,8 @@ export function writeTiff(entries: Entry[], pixels: Uint8Array): ArrayBuffer {
   view.setUint16(2, 42, true)
   view.setUint32(4, ifdOffset, true)
 
-  const writeValues = (e: Entry, at: number) => {
-    if (typeof e.values === "string") {
-      for (let i = 0; i < e.values.length; i++) view.setUint8(at + i, e.values.charCodeAt(i))
-      return
-    }
+  const writeValues = (e: Laid, at: number) => {
+    if (e.values instanceof Uint8Array) { new Uint8Array(buffer, at, e.values.length).set(e.values); return }
     e.values.forEach((v, i) => {
       if (e.type === SHORT) view.setUint16(at + i * 2, v, true)
       else if (e.type === LONG) view.setUint32(at + i * 4, v, true)
@@ -97,7 +111,7 @@ export function georefTags(g: GridGeoref): Entry[] {
 /** Single band float32, NaN = nodata. EPSG:3857 (bbox in Web Mercator
  *  metres, the grid of the tiles and of every export in the app) or
  *  EPSG:4326 (bbox in degrees, the titiler DEM path). */
-export function encodeFloat32GeoTiff(data: Float32Array, width: number, height: number, bbox: GeoBbox, epsg: 3857 | 4326 = 4326, georef?: GridGeoref): ArrayBuffer {
+export function encodeFloat32GeoTiff(data: Float32Array, width: number, height: number, bbox: GeoBbox, epsg: 3857 | 4326 = 4326, georef?: GridGeoref, origin?: TiffOrigin): ArrayBuffer {
   if (data.length !== width * height) throw new Error(`encodeFloat32GeoTiff: ${data.length} values for ${width}x${height}`)
   return writeTiff([
     { tag: 256, type: LONG, values: [width] },            // ImageWidth
@@ -113,13 +127,13 @@ export function encodeFloat32GeoTiff(data: Float32Array, width: number, height: 
     { tag: 339, type: SHORT, values: [3] },               // SampleFormat: IEEE float
     ...georefTags(georef ?? georefFromBbox(bbox, epsg, width, height)),
     { tag: 42113, type: ASCII, values: "nan\0" },         // GDAL_NODATA
-  ], new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
+  ], new Uint8Array(data.buffer, data.byteOffset, data.byteLength), origin)
 }
 
 /** 8-bit RGBA with alpha as a real band, so transparent areas stay
  *  transparent in GIS. EPSG:3857 (bbox in Web Mercator metres) for renders
  *  of the canvas, EPSG:4326 (degrees) for colour-mapped values. */
-export function encodeRgbaGeoTiff(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, bbox: GeoBbox, epsg: 3857 | 4326 = 3857, georef?: GridGeoref): ArrayBuffer {
+export function encodeRgbaGeoTiff(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number, bbox: GeoBbox, epsg: 3857 | 4326 = 3857, georef?: GridGeoref, origin?: TiffOrigin): ArrayBuffer {
   if (rgba.length !== width * height * 4) throw new Error(`encodeRgbaGeoTiff: ${rgba.length} bytes for ${width}x${height} RGBA`)
   return writeTiff([
     { tag: 256, type: LONG, values: [width] },
@@ -135,7 +149,7 @@ export function encodeRgbaGeoTiff(rgba: Uint8Array | Uint8ClampedArray, width: n
     { tag: 338, type: SHORT, values: [2] },               // ExtraSamples: unassociated alpha
     { tag: 339, type: SHORT, values: [1, 1, 1, 1] },      // SampleFormat: unsigned
     ...georefTags(georef ?? georefFromBbox(bbox, epsg, width, height)),
-  ], new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength))
+  ], new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength), origin)
 }
 
 /** Image + world file + .prj for RGBA outputs, for tools that prefer them

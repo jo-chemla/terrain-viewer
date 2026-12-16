@@ -1,6 +1,6 @@
 ---
 name: attribution-page
-description: The docs Attribution page is built from the source records; where a credit or licence goes, what checks it, and the export credit gaps
+description: The docs Attribution page is built from the source records; where a credit or licence goes, what checks it, and the credits written in exported files
 type: project
 ---
 
@@ -12,4 +12,6 @@ type: project
 - After changing a raster or vector credit, run `python make_app_defaults.py` in `qgis-plugin/`: `app_defaults.json` packages them. `catalog.json` does not.
 - Licences corrected on 2026-12-15 from the publisher's own page: Queensland DEM is CC BY-NC 4.0, Geopera Bhotekoshi is CC BY-NC 4.0, Eaton change is CC0.
 
-**Export gaps, documented but not fixed (2026-12-15):** the credit box on a snapshot is drawn folded to "i" by default; a picture copied to the clipboard loses its metadata; a video has no credit on its frames or in the file; GeoTIFF, DEM and layer exports have no copyright tag.
+**Credits in exported files (2026-12-16), metadata only, nothing drawn (the user's choice):** one builder, `lib/export-origin.ts` (`viewOrigin`), for snapshots, GeoTIFFs (`writeTiff`'s `origin`) and videos (`lib/video-tags.ts`, a copy pass after the recording since the sources of later frames are unknown when the header is written). It takes the map-line credits, adds the licence from the records (none when one credit has two licences, unless the file's own source is given: `terrainFileCredit`) and strips keys from the link (`keylessUrl`). A new writer calls it, never a second builder. A derived source adding data of its own must carry `attribution` on its `<Source>` (nDSM's second terrain, River REM), or no export credits it.
+
+**Gaps left:** the snapshot's credit box is folded to "i"; the clipboard drops metadata; the raw WebCodecs video tier has no container to tag; a Titiler file opened in a new tab, the MCP server's `export_geotiff` and the tile service's `.tif` carry none.

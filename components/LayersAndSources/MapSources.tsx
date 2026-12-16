@@ -13,7 +13,6 @@ import { buildUnpaperUrl, sampleTileFor } from "@/lib/unpaper-protocol"
 import { buildTileTransformUrl, resolveAlphaMode, wantsTileTransform } from "@/lib/tile-transform-protocol"
 import { LIBRARY_BASEMAPS } from "@/lib/source-alpha"
 import type { RasterSourceEntry } from "@/lib/source-schema"
-import customSourcesData from "@/lib/custom-sources.json"
 
 /** A scanned map's tile template through unpaper:// when the paper removal
  *  is on (Allmaps' option, applied to tiled old maps too); anything else
@@ -23,10 +22,6 @@ function withPaperRemoval(built: { url: string } | { tiles: string[]; scheme?: "
     const auto = rc.auto ?? true
     return { ...built, tiles: [buildUnpaperUrl(built.tiles[0], { color: auto ? "auto" : rc.color, threshold: rc.threshold, hardness: rc.hardness, gain: rc.autoGain ?? 0.5, sample: sampleTileFor(source.bounds, source.minzoom) })] }
 }
-
-// The terrain library by id, for the short credit (lib/source-credit.ts);
-// the basemap library (LIBRARY_BASEMAPS) is in lib/source-alpha.ts.
-const LIBRARY_TERRAIN = new Map(((customSourcesData as unknown as { SAMPLE_TERRAIN_SOURCES: RasterSourceEntry[] }).SAMPLE_TERRAIN_SOURCES).map((s) => [s.id, s]))
 
 /** A tile template through tiletx:// when the source asks for an alpha mode
  *  or underzoom (lib/tile-transform-protocol.ts), with the minzoom MapLibre
@@ -72,7 +67,8 @@ import { buildPhongProtocolUrl } from "@/lib/phong-protocol"
 import { buildShadowProtocolUrl, noteMapShadowLight } from "@/lib/shadow-protocol"
 import { useResolvedWaybackRelease } from "@/lib/wayback"
 import { STATIC_BASEMAP_ATTRIBUTIONS } from "@/lib/basemap-attribution"
-import { sourceCredit, withOperandCredits } from "@/lib/source-credit"
+import { sourceCredit } from "@/lib/source-credit"
+import { terrainCredit as terrainCreditOf, terrainCreditById } from "@/lib/terrain-credit"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 // Registers rainviewer:// (the Library's "Rain radar now"): no request until one of its tiles is asked for.
 import "@/lib/rainviewer-protocol"
@@ -382,10 +378,7 @@ export const TerrainSources = memo(({
     // far this pyramid can theoretically go" for the camera zoom UI, a
     // different question from "what does THIS exact viewport have."
     // The terrain's credit in the map's attribution control (lib/source-credit.ts).
-    const terrainCredit = sourceCredit(
-        customSource && withOperandCredits(customSource, (id) => LIBRARY_TERRAIN.get(id) ?? findTerrainSource(id, customTerrainSources)),
-        customSource && LIBRARY_TERRAIN.get(customSource.id),
-    )
+    const terrainCredit = terrainCreditOf(customSource, customTerrainSources)
     const effectiveSourceConfig = useMemo(() => {
         if (!sourceConfig) return sourceConfig
         const credited = terrainCredit ? { ...sourceConfig, attribution: terrainCredit } : sourceConfig
@@ -1126,13 +1119,16 @@ export const NdsmSource = memo(({ enabled, subtrahend, invert, offsetM, deadband
     const sub = useClientDemUpstream(active ? subtrahend : "", sources, mapboxKey, maptilerKey, titilerEndpoint)
     const spec = useMemo(() => (view && sub ? ndsmTileSpec(view, sub, { invert, offsetM, deadbandM }) : null), [view, sub, invert, offsetM, deadbandM])
     if (!active || !spec) return null
+    // The second terrain's credit; the view's own is on its terrain source.
+    const credit = terrainCreditById(subtrahend, sources)
     return (
         <Source
             id="ndsmSource"
             // The whole template in the key (both operands, the direction and
             // the offset and the dead band are in it): react-map-gl does not swap the tiles of
             // a mounted raster-dem source reliably, see NormalDerivedSource.
-            key={`ndsmSource-${spec.template}-z${spec.maxzoom}`}
+            key={`ndsmSource-${spec.template}-z${spec.maxzoom}-${credit ?? ""}`}
+            {...(credit ? { attribution: credit } : {})}
             type="raster-dem"
             tiles={[spec.template]}
             tileSize={spec.tileSize}

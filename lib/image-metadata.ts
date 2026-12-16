@@ -112,7 +112,7 @@ export async function embedImageMetadata(blob: Blob, meta: ImageMetadata): Promi
 }
 
 /** The credits the maps on screen show, each once, in reading order. */
-export function attributionOnScreen(root: ParentNode = document): string {
+export function attributionOnScreen(root: ParentNode = document): string[] {
   const seen = new Set<string>()
   for (const el of root.querySelectorAll(".maplibregl-ctrl-attrib-inner")) {
     for (const part of (el.textContent ?? "").split(/\s*\|\s*/)) {
@@ -120,5 +120,5 @@ export function attributionOnScreen(root: ParentNode = document): string {
       if (t) seen.add(t)
     }
   }
-  return [...seen].join(" | ")
+  return [...seen]
 }

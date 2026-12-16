@@ -40,3 +40,28 @@ export function onStatedCreditChange(listener: () => void): () => void {
   creditListeners.add(listener)
   return () => { creditListeners.delete(listener) }
 }
+
+type ManagedMap = MaplibreMap & { style?: { tileManagers?: Record<string, { used?: boolean; usedForTerrain?: boolean; getSource(): { attribution?: string } }> } }
+
+/** The credits (HTML) of what one map draws now: the stated ones, then those
+ *  of every source a visible layer or the terrain uses (the vendor's rule). */
+export function drawnCredits(map: MaplibreMap): string[] {
+  const credits = new Set(statedCreditsOf(map))
+  for (const manager of Object.values((map as ManagedMap).style?.tileManagers ?? {})) {
+    if (!manager.used && !manager.usedForTerrain) continue
+    const credit = manager.getSource()?.attribution
+    if (credit) credits.add(credit)
+  }
+  return [...credits]
+}
+
+/** The credits of the sources some layers read, shown or not. */
+export function layerCredits(map: MaplibreMap, layerIds: readonly string[]): string[] {
+  const credits = new Set<string>()
+  for (const id of layerIds) {
+    const source = map.getLayer(id)?.source
+    const credit = source ? (map.getSource(source) as { attribution?: string } | undefined)?.attribution : undefined
+    if (credit) credits.add(credit)
+  }
+  return [...credits]
+}

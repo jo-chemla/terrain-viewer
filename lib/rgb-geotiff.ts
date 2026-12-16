@@ -10,13 +10,14 @@
 // It used to go through geotiff.js's writeArrayBuffer, whose multi-band
 // writer wants data[band][row][col]; it has no ModelTransformation, and
 // the app's own writer was already there.
-import { writeTiff, georefTags, TIFF_TYPE } from "./float-geotiff"
+import { writeTiff, georefTags, TIFF_TYPE, type TiffOrigin } from "./float-geotiff"
 import type { GridGeoref } from "./output-crs"
 
 export async function buildRgbGeoTiff(
   r: Uint8Array, g: Uint8Array, b: Uint8Array, width: number, height: number,
   georef: GridGeoref,
   alpha?: Uint8Array,
+  origin?: TiffOrigin,
 ): Promise<Blob> {
   const bands = alpha ? 4 : 3
   const n = width * height
@@ -44,5 +45,5 @@ export async function buildRgbGeoTiff(
     { tag: 339, type: SHORT, values: new Array(bands).fill(1) },
     ...georefTags(georef),
   ]
-  return new Blob([writeTiff(entries, pixels)], { type: "image/tiff" })
+  return new Blob([writeTiff(entries, pixels, origin)], { type: "image/tiff" })
 }
