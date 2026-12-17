@@ -350,7 +350,7 @@ Why seven Library sources were missing until 2026-12-01: [internals](/dev/qgis-p
 
 | Every backend but a remote one with a browser: greyed "needs a tile service with a browser" (4) | Why |
 | --- | --- |
-| G-LiHT Kiuic 1 to 3 (`gliht://`), the `vrt:///vsicurl/` RGE ALTI | No https address: only the app (or a tile service with its browser engine) reads them |
+| Any `gliht://` source, the `vrt:///vsicurl/` RGE ALTI | No https address: only the app (or a tile service with its browser engine) reads them |
 
 Under the packaged tile server these four are the only greyed ones (it has no browser engine); under a remote tile server nothing is greyed by type (it may have a browser), only what that server does not list ("not listed by this tile server", from an older service: the panel adds the snapshot's sources it lacks, and offers the Python backend when that reads them). Not in the plugin at all: the Library's ten **Browse** entries (STAC searches over the view: PGC strips, ...), which only the app runs.
 

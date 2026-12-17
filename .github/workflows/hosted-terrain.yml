@@ -16,9 +16,6 @@ on:
         description: "A folder of hosted-terrain/source-catalog, or all"
         required: true
         default: all
-  push: # test run, to be removed
-    branches: [feat/hosted-terrain]
-    paths: [.github/workflows/hosted-terrain.yml, hosted-terrain/**]
 
 permissions:
   contents: write # the release
@@ -36,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: list
         env:
-          SOURCE: ${{ inputs.source || 'all' }}
+          SOURCE: ${{ inputs.source }}
           GH_TOKEN: ${{ github.token }}
         run: |
           cd hosted-terrain/source-catalog

@@ -1,0 +1,32 @@
+---
+name: hosted-terrain
+description: Elevation archives we host (hosted-terrain/, Mapterhorn's steps made small) - nodata is an odd blue byte, how the app hides it, and what went wrong while building it
+type: project
+---
+
+`hosted-terrain/pipelines/run.py <id>` makes `<id>.pmtiles` from
+`hosted-terrain/source-catalog/<id>/`; `.github/workflows/hosted-terrain.yml`
+runs it and fills the `hosted-terrain` release; `pnpm datasets:adopt` pins it.
+User page: `docs/content/docs/dev/hosted-terrain.mdx`.
+
+- **Nodata = blue odd** (free bit: Mapterhorn's rounding keeps it 0 up to z18).
+  Never alpha: MapLibre ignores it on a DEM and the browser premultiplies.
+  Outside the data the height is a smooth fill, so 3D has no wall.
+- `lib/hosted-terrain.ts` recognises the archives by the path
+  `/hosted-terrain/<name>.pmtiles`. `hillshadeSource` gets `#holes` at the end of
+  its tiles (the pmtiles handler writes -10000 m), `terrainSource` does not.
+  Computed modes are emptied in one place, `withTileResultCache` ->
+  `clipToHostedData`; the live lighting layers in `live-dem-gl-layer.ts`.
+  Contours still run over the fill: maplibre-contour has no nodata.
+- `fetchPaddedElevationGrid`: a missing neighbour tile used to be read from the
+  OPPOSITE side of the centre tile, which drew a steep line at the edge of any
+  small archive. It now repeats the near edge.
+- Zenodo answers 403 to a User-Agent "Mozilla/5.0" from a script; an honest name works.
+- Old links: the three `custom-mx-gliht-kiuic[123]-kmz` ids become
+  `custom-mx-gliht-kiuic` in `migrateLegacyUrlKeys` (there is no alias list since 2026-12-04).
+
+**Why:** the user wants no coarser fallback, so that the extent of the fine data is visible.
+
+**How to apply:** a new source is a catalog folder and an Action run. An earthwork
+that is in no published list stays out of the window, the docs and the commits.
+See [[hostable-datasets]], [[infomar-fine-grids]].
