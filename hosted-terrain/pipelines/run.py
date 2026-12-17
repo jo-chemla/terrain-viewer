@@ -16,7 +16,8 @@
 # - A parent pixel is the mean of its children that have data, not of four
 #   children with 0 m for the missing ones.
 # - Point clouds are gridded first (pointcloud.json).
-import argparse, csv, gzip, io, json, math, shutil, subprocess, time, urllib.request, zipfile
+import argparse, csv, gzip, io, json, math, os, shutil, subprocess, time, urllib.request, zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -45,7 +46,8 @@ def log(*a):
 # --- source_download ---------------------------------------------------------
 
 def open_url(url, start=0, end=""):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Range": f"bytes={start}-{end}"})
+    # An honest name: Zenodo answers 403 to a script that calls itself Mozilla.
+    req = urllib.request.Request(url, headers={"User-Agent": "hosted-terrain-pipeline", "Range": f"bytes={start}-{end}"})
     return urllib.request.urlopen(req, timeout=120)
 
 
@@ -54,7 +56,7 @@ def retry(do, tries=6):
         try:
             return do()
         except Exception as e:
-            if i == tries - 1:
+            if i == tries - 1 or getattr(e, "code", None) in (401, 403, 404):
                 raise
             log(f"  {type(e).__name__}: {e}, again")
             time.sleep(5 * 2 ** i)
@@ -306,9 +308,9 @@ def bundle(tiles, rows, maxzoom, store, path, metadata):
     _, l, b, r, t, _, _ = max(rows, key=lambda r: r[5] * r[6])  # the largest file: its middle is the archive's
     lng, _, _, lat = transform_bounds("EPSG:3857", "EPSG:4326", (l + r) / 2, (b + t) / 2, (l + r) / 2, (b + t) / 2)
     sizes = {}
-    with write_pmtiles(str(path)) as writer:
-        for t in sorted(tiles, key=lambda t: zxy_to_tileid(*t)):
-            body = encode(np.load(filled_path(store, t)), np.isnan(np.load(npy(store, t))), t[0])
+    tiles = sorted(tiles, key=lambda t: zxy_to_tileid(*t))
+    with write_pmtiles(str(path)) as writer, ThreadPoolExecutor(os.cpu_count()) as pool:
+        for t, body in zip(tiles, pool.map(lambda t: encode(np.load(filled_path(store, t)), np.isnan(np.load(npy(store, t))), t[0]), tiles)):
             sizes.setdefault(t[0], []).append(len(body))
             writer.write_tile(zxy_to_tileid(*t), body)
         writer.finalize({

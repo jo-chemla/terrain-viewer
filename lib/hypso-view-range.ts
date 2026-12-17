@@ -1,5 +1,6 @@
 import type { Map as MapLibreMap } from "maplibre-gl"
 import { drawnDemCache, type DemTile } from "./maplibre-internals"
+import { DEM_HOLE_M } from "./layer-paints"
 
 /** Follow the view: one peak or one pit does not flatten the ramp. */
 export const FOLLOW_QUANTILES: [number, number] = [0.01, 0.99]
@@ -107,7 +108,9 @@ export function viewElevationRange(
     // mode, 64 x 64 samples per tile) rather than the tiles' extremes, so
     // one peak or one pit, or relief just outside the view, does not
     // flatten the ramp.
-    if (quantiles && count > 0) {
+    // A tile with holes (DEM_HOLE_M) is sampled too: its minimum is the hole.
+    const asked = quantiles ?? (min <= DEM_HOLE_M + 1 ? [0, 1] : undefined)
+    if (asked && count > 0) {
       const samples: number[] = []
       for (const tile of inViewLoaded) {
         if ((!anyZoom && tile.tileID.canonical.z !== maxZ) || typeof tile.dem.get !== "function") continue
@@ -122,17 +125,17 @@ export function viewElevationRange(
             if (lng < west || lng > east) continue
             const v = tile.dem.get(px, py)
             // An exact 0 is the fill of a tile without data there (or the sea).
-            if (Number.isFinite(v) && v !== 0) samples.push(v)
+            if (Number.isFinite(v) && v !== 0 && v > DEM_HOLE_M + 1) samples.push(v)
           }
         }
       }
       if (samples.length >= 20) {
         const sorted = Float32Array.from(samples).sort()
         const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round(q * (sorted.length - 1))))]
-        return { min: at(quantiles[0]), max: at(quantiles[1]), tilesCount: count };
+        return { min: at(asked[0]), max: at(asked[1]), tilesCount: count };
       }
     }
-    if (count > 0) return { min, max, tilesCount: count };
+    if (count > 0 && min > DEM_HOLE_M + 1) return { min, max, tilesCount: count };
   }
 
   // Fallback: none of the in-view tiles have decoded dem data yet.

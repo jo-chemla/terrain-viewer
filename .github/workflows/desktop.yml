@@ -66,7 +66,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
           # Read from the website by the app, so not in the bundles
           # (desktop/gen-config.mjs, WEB_ONLY).
-          DATASETS_SKIP: public/bathymetry
+          DATASETS_SKIP: public/bathymetry,public/hosted-terrain
         run: |
           pnpm install --frozen-lockfile
           pnpm build

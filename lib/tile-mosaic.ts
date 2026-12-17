@@ -1,4 +1,5 @@
 import { customScheme, dispatchTile, toBitmap } from "./protocol-registry"
+import { isHostedTerrain, isOutsideData } from "./hosted-terrain"
 
 /** Tiles fetched at once by fetchTileMosaic. */
 const MOSAIC_CONCURRENCY = 6
@@ -105,7 +106,7 @@ export function pickZoomForResolution(
  *  (point/path sampling) and lib/client-export.ts (bulk DTM export). */
 export function isRetryableTileError(err: unknown): boolean {
   if (!(err instanceof Error)) return false
-  return /\(404\)/.test(err.message) || /Failed to fetch.*center tile/.test(err.message)
+  return /\(404\)|^No tile in the archive/.test(err.message) || /Failed to fetch.*center tile/.test(err.message)
 }
 
 export async function fetchTileMosaic(opts: FetchTileMosaicOptions): Promise<TileMosaicResult> {
@@ -124,6 +125,7 @@ export async function fetchTileMosaic(opts: FetchTileMosaicOptions): Promise<Til
   const width = cols * tileSize
   const height = rows * tileSize
   const data = new Float32Array(width * height)
+  const hosted = isHostedTerrain(tileUrlTemplate)
 
   let done = 0
   const total = cols * rows
@@ -163,7 +165,7 @@ export async function fetchTileMosaic(opts: FetchTileMosaicOptions): Promise<Til
       const srcRowOffset = py * tileSize
       for (let px = 0; px < tileSize; px++) {
         const i = (srcRowOffset + px) * 4
-        data[rowOffset + px] = decodePixel(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3])
+        data[rowOffset + px] = hosted && isOutsideData(pixels[i + 2]) ? NaN : decodePixel(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3])
       }
     }
 

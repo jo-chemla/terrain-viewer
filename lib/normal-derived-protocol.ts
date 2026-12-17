@@ -1,5 +1,6 @@
 import { customScheme, dispatchTile, toBitmap } from "./protocol-registry"
 import { terrariumTile } from "./elevation-encoding"
+import { isHostedTerrain, isOutsideData } from "./hosted-terrain"
 import { PMTiles } from "pmtiles"
 import { float32demProtocol, fetchFloat32Raster } from "./float32dem-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
@@ -26,7 +27,7 @@ import { toTileImage, type TileImage } from "./tile-image"
 export type UpstreamEncoding = "terrarium" | "mapbox"
 
 /** `valid` is only present when the tile had transparent pixels (titiler
- *  writes nodata as alpha 0): 1 where the sample is real, 0 where it is not.
+ *  writes nodata as alpha 0) or the mark of lib/hosted-terrain.ts: 1 where the sample is real, 0 where it is not.
  *  The elevation array itself is left as decoded, so the neighbourhood
  *  kernels keep their edge-replication behaviour; consumers that must not
  *  mix nodata into arithmetic (lib/demdiff-protocol.ts) check the mask. */
@@ -199,12 +200,13 @@ export async function fetchDecodedTile(
     const elevations = new Float32Array(width * height)
     let valid: Uint8Array | undefined
     const terrarium = encoding === "terrarium"
+    const hosted = isHostedTerrain(url)
     for (let i = 0, j = 0; i < width * height; i++, j += 4) {
       const r = data[j], g = data[j + 1], b = data[j + 2]
       elevations[i] = terrarium
         ? (r * 256 + g + b / 256) - 32768
         : -10000 + (r * 256 * 256 + g * 256 + b) * 0.1
-      if (data[j + 3] < 255) {
+      if (data[j + 3] < 255 || (hosted && isOutsideData(b))) {
         if (!valid) valid = new Uint8Array(width * height).fill(1)
         valid[i] = 0
       }
@@ -239,6 +241,27 @@ export async function fetchDecodedTile(
   cacheSet(cache, url, promise)
   promise.then((result) => { if (!result) cache.delete(url) })
   return promise
+}
+
+/** A computed tile over one of the archives we host (lib/hosted-terrain.ts),
+ *  emptied outside the data: RGBA 0, which a raster layer does not draw and a
+ *  color-relief one reads as the DEM floor or lower, painted transparent. */
+export async function clipToHostedData<T extends { data: Uint8Array | ImageBitmap }>(url: string, result: T, signal: AbortSignal): Promise<T> {
+  const m = /\/([^/]*%2Fhosted-terrain%2F[^/]*)\/(?:.*\/)?(\d+)\/(\d+)\/(\d+)(?:\?|$)/i.exec(url)
+  if (!m || !(result.data instanceof ImageBitmap)) return result
+  const [, template, z, x, y] = m
+  const dem = await fetchDecodedTile(sharedTileCache, decodeURIComponent(template).replace("{z}", z).replace("{x}", x).replace("{y}", y), "terrarium", signal)
+  if (!dem?.valid) return result
+  const { width, height } = result.data
+  const ctx = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true })!
+  ctx.drawImage(result.data, 0, 0)
+  const image = ctx.getImageData(0, 0, width, height)
+  const pixels = new Uint32Array(image.data.buffer)
+  for (let j = 0, p = 0; j < height; j++) {
+    const row = Math.floor((j * dem.height) / height) * dem.width
+    for (let i = 0; i < width; i++, p++) if (!dem.valid[row + Math.floor((i * dem.width) / width)]) pixels[p] = 0
+  }
+  return { ...result, data: await toTileImage(image.data as Uint8ClampedArray<ArrayBuffer>, width, height) }
 }
 
 /** Waiting tiles per shared decoded-tile fetch (see fetchDecodedTile). */
@@ -506,13 +529,14 @@ export async function fetchPaddedElevationGrid(
   const centerTile = resolved.get("0,0")
   if (!centerTile) throw new Error(`Failed to fetch center tile at ${z}/${x}/${y}`)
 
-  // The nine (or 25) sources, a missing neighbour (world edge, failed fetch)
-  // standing in as the centre tile; indexed [tdy + rings][tdx + rings].
+  // The nine (or 25) sources, a missing neighbour (world edge, failed fetch,
+  // the end of a small archive) standing in as the centre tile, whose edge
+  // pixels go on into the halo; indexed [tdy + rings][tdx + rings].
   // Resolved once, not per pixel: the per-pixel Map lookup on a
   // template-string key cost ~44 ms of a 512 px tile (2026-11-16), for every
   // derived mode.
   const offsets = Array.from({ length: 2 * rings + 1 }, (_, i) => i - rings)
-  const sources: DecodedTile[][] = offsets.map((tdy) => offsets.map((tdx) => resolved.get(`${tdx},${tdy}`) ?? centerTile))
+  const sources: (DecodedTile | null)[][] = offsets.map((tdy) => offsets.map((tdx) => resolved.get(`${tdx},${tdy}`) ?? null))
   const anyHoles = Array.from(resolved.values()).some((t) => t?.valid)
 
   const stride = n + 2 * halo
@@ -529,11 +553,12 @@ export async function fetchPaddedElevationGrid(
     const srcRow = globalRow - tdy * n
     const rowBase = pr * stride
     for (const [tdx, pc0, pc1] of spans) {
-      const source = sources[tdy + rings][tdx + rings]
-      const r = Math.min(Math.max(srcRow, 0), source.height - 1)
+      const own = sources[tdy + rings][tdx + rings]
+      const source = own ?? centerTile
+      const r = Math.min(Math.max(own ? srcRow : globalRow, 0), source.height - 1)
       const srcBase = r * source.width
       const maxC = source.width - 1
-      const colShift = halo + tdx * n
+      const colShift = own ? halo + tdx * n : halo
       // Same clamps as before, row and column, but a straight copy where the
       // whole span lies inside the source row (the tile's own n columns).
       const c0 = pc0 - colShift, c1 = pc1 - colShift
