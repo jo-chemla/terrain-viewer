@@ -136,7 +136,8 @@ Mapterhorn has a 0.5 m source for parts of Romania, but not here: it serves noth
 | Brazilian forest concessions on Zenodo, 41 GB | Canopy heights only, no ground |
 | Belo Horizonte city model, 1 m ([Zenodo](https://zenodo.org/records/21626496)) | CC BY 4.0, but Zenodo sends no CORS header for it and the public titiler fails on it (tried on 2026-12-17). Its 784 MB would have to be hosted |
 | Casarabe, Upano, Peripato's own lidar, Amazônia Revelada | Not public |
-| PACUNAM, Caracol, Angkor (CALI) | Not public, or on request only |
+| PACUNAM, Caracol | Not public, or on request only |
+| Angkor, Laos and the rest of Southeast Asia | Not public; see [Angkor and Southeast Asia](#angkor-and-southeast-asia) |
 | Teotihuacan, Angkor, Caracol on OpenTopography | Not in its catalog |
 | Maya lidar on Figshare (30885086) | Outlines only, no elevation |
 | Chactún training set on Figshare (22202395) | Relief pictures, no elevation |
@@ -155,9 +156,89 @@ Mapterhorn has a 0.5 m source for parts of Romania, but not here: it serves noth
 
 The wider list of national services that cannot be streamed is in [Research: lidar endpoints](/dev/research-lidar-endpoints).
 
+## Angkor and Southeast Asia
+
+**Nothing to add to the library.** None of the lidar over Angkor, Laos, Thailand or Indonesia is open, and no public address serves it. The best open elevation there is Copernicus GLO-30, at 30 m, which the app already has. Checked on 2026-12-17.
+
+One laboratory holds almost all of it: [archaeoscape.ai](https://archaeoscape.ai/) at the École française d'Extrême-Orient (EFEO), founded by Damian Evans, who [died in September 2023](https://www.efeo.fr/uploads/2026/01/rapport-annuel-efeo-2024.pdf). Christophe Pottier took over. The [European Commission's project page](https://cordis.europa.eu/project/id/866454/reporting) counts more than 7,500 km² in Cambodia, Laos, Thailand and Indonesia.
+
+| Dataset | What it holds | Status | Licence | In the app |
+|---|---|---|---|---|
+| [Archaeoscape](https://archaeoscape.ai/data/2024/) | 888 km² of Cambodia at 0.5 m: photos, ground height, 31,141 outlined features | On request, on [Zenodo](https://zenodo.org/records/14409524) | [EFEO's own](https://archaeoscape.ai/data/2024/): research only, no sharing, no locating | No |
+| KALC 2012 and [CALI 2015](https://cordis.europa.eu/project/id/639828/reporting) | The full Cambodian surveys. CALI alone is over 2,000 km² | Not public. No download found | None published | No |
+| [CHAMPA](https://www.efeo.fr/uploads/2026/01/rapport-annuel-efeo-2024.pdf) | About 4,000 km² round Champasak and Savannakhet, Laos | Not public | None published | No |
+| [Sukhothai and Mount Penanggungan 2024](https://www.efeo.fr/uploads/2026/01/rapport-annuel-efeo-2024.pdf) | 656 km² in Thailand, 229 km² in East Java | Not public | None published | No |
+| [DEEPFOREST](https://anr.fr/Project-ANR-25-CE56-6071) | A research project that uses the surveys above | Runs to 2029. No data released | None published | No |
+| [Angkor Thom relief map](https://www.arcgis.com/home/item.html?id=345f0ac68a104899b725b0bc739050f9) (Asia Air Survey) | A coloured picture made from lidar, about 1 m per pixel. No heights | Public web map | Terms allow a link with the source named. They grant no reuse | Link only |
+| [Copernicus GLO-30](https://portal.opentopography.org/raster?opentopoID=OTSDEM.032021.4326.3) | Surface heights, 30 m, whole world | Open, streams | [Free use with the notice](https://docs.sentinel-hub.com/api/latest/static/files/data/dem/resources/license/License-COPDEM-30.pdf) | Already there |
+
+### Archaeoscape
+
+This is the one part of the Angkor lidar that people outside the team can get. The [paper](https://arxiv.org/abs/2412.05203) (NeurIPS 2024) calls it "open credentialized access". In practice a person sends their name, employer, supervisor and a promise, and EFEO decides.
+
+It cannot go on a map, for two reasons:
+
+- **The positions were removed on purpose.** The files are GeoTIFFs, but the paper says they are "stripped of georeferencing and absolute elevation information", to protect remote sites from looting.
+- **The [licence](https://archaeoscape.ai/data/2024/) forbids it.** A user "may not attempt to identify the location of any part" of the data, and may not share "any portion" of it. Commercial use is also forbidden.
+
+So this is not a "load it yourself" source either. A researcher who is given access may study the tiles as plain pictures on their own computer. Placing them back on the map would break the licence.
+
+The [code](https://github.com/archaeoscape-ai/archaeoscape) is open (Apache 2.0). The data is not part of it.
+
+### KALC and CALI
+
+KALC (2012) and CALI (2015) are the two helicopter surveys of the Khmer sites. The Commission's page says CALI produced maps of "every major archaeological landscape in Cambodia".
+
+- **Who holds it:** EFEO, whose laboratory [maintains the data](https://archaeoscape.ai/). Who else owns a share is not published. The paper [lists the funders](https://arxiv.org/abs/2412.05203): the ERC, the University of Sydney, the World Monuments Fund, APSARA's Japanese partner team and others.
+- **Searched without result:** Zenodo, Figshare, Harvard Dataverse, Nakala, Hugging Face, OpenAerialMap, OpenTopography, ArcGIS Online and Open Development Mekong.
+- **The old project site**, `angkorlidar.org`, no longer answers.
+- **EFEO's web maps:** the Commission's page says the data is shared "through dedicated web platforms" with partners and researchers. The [published code](https://github.com/archaeoscape-ai/geomaps) of the current viewer asks for a login. An [older viewer](https://archaeoscape-ai.github.io/archweb_maps/) is still online, but its lidar tiles are gone: the store that held them does not exist any more. It drew shaded pictures, never heights.
+
+### DEEPFOREST
+
+It is a French national project (ANR), not a European one. It [started in October 2025 for 48 months](https://anr.fr/Project-ANR-25-CE56-6071), with EFEO, IRD, the LIGM computer science laboratory and LSCE. It trains models on the existing lidar, photos and satellite images, to link old settlements with the forest of today. Its page promises no data release and gives no date.
+
+The name is shared with [DeepForest](https://github.com/weecology/DeepForest), a tree detection library that has nothing to do with it.
+
+### What is open over Angkor
+
+Copernicus GLO-30 is better here than its 30 m suggests, because the ground is flat and the works are huge. In a test picture stretched from 13 to 45 m, these can be read:
+
+- the banks of the West and East Baray;
+- the moats of Angkor Thom and Angkor Wat;
+- the tank of Preah Khan with the Neak Pean island;
+- the hill of Phnom Bakheng;
+- the long dykes south of the East Baray.
+
+Small ponds, streets and house mounds cannot. That is what the lidar added.
+
+To see it, choose "Global - Copernicus GLO-30 DSM 30m" or the default terrain, go to 13.43, 103.87 at zoom 12, and set the colour range to about 12 to 45 m. [Mapterhorn](https://mapterhorn.com) has tiles down to zoom 12 at Angkor, Koh Ker, Sukhothai, Borobudur, Vat Phu, Mỹ Sơn, Bagan and Anuradhapura, and nothing finer.
+
+| Other global or national model | Why not here |
+|---|---|
+| [GEDTM30](https://doi.org/10.5281/zenodo.14900180), CC BY 4.0, in the library | Meant as bare ground, but noisy under the trees of Angkor Thom. GLO-30 shows more |
+| [FABDEM](https://data.bris.ac.uk/data/dataset/s5hqmjcdj8yo2ibzi9b4ew3sn), trees and buildings removed | CC BY-NC-SA 4.0: no commercial use |
+| SRTM and ASTER cut to Cambodia on [Open Development](https://data.opendevelopmentcambodia.net/en/dataset/srtm-shuttle-radar-topography-mission) | The same 30 m global files, older |
+| [DEMNAS](https://tanahair.indonesia.go.id/portal-web/unduh/demnas), Indonesia, about 8 m | Needs an account. Its licence was not found |
+
+### The neighbours
+
+| Place | What was found |
+|---|---|
+| Muara Jambi, Sumatra | [Flown in 2019](https://www.kompas.com/sains/read/2020/11/28/200000523/teknologi-lidar-bantu-arkeolog-ungkap-misteri-percandian-muarajambi?page=all), and [used in a paper](https://iopscience.iop.org/article/10.1088/1755-1315/1127/1/012012). No download found |
+| Bagan, Myanmar | [A GIS package by the Zamani Project](https://zivahub.uct.ac.za/articles/dataset/Geospatial_data_of_Bagan_heritage_site/32789832), 18.4 GB, no login. Photos, plans and temple outlines. Its only elevation is ASTER at 30 m, and the page states no licence |
+| Si Thep, Thailand | [Permission for a drone lidar survey was withdrawn](https://www.southeastasianarchaeology.com/2022/02/01/fine-arts-department-disallows-scanning-of-si-thep-historical-park/) in 2022 |
+| Sambor Prei Kuk, Mỹ Sơn, Vat Phu, Plain of Jars, Borobudur, Trowulan, Anuradhapura | No open elevation finer than 30 m found |
+
+### What would change this
+
+Only an agreement with EFEO, and through EFEO with the authorities of each country. A modest request would be a shaded picture, or a 5 m model, of the parts everybody knows: Angkor Wat, Angkor Thom and the barays. The paper itself notes that famous temples "are already under close protection". Nobody has been contacted.
+
+Someone who already holds such data with permission can open it in the app as their own source: a COG, a PMTiles archive, a tile address or a WMS.
+
 ## Could the hull detection find unknown wrecks?
 
-**Yes as a list of candidates to check, no as a finder.** The INFOMAR script has a `hull()` step. It removes the median seabed and keeps the raised, compact patch closest to the position in the inventory. It found the hull of 322 of 452 wrecks, 71 %, and it had the position and often the length to help. Without them it has to judge by shape alone, and it would do worse.
+**Yes as a list of candidates to check, no as a finder.** The INFOMAR script has a `hull()` step. It removes the median seabed and keeps the raised, compact patch closest to the position in the inventory. It found the hull of 322 of 452 wrecks, 71 %, and it had the position and often the length to help. Without them it has to judge by shape alone, and [it does worse](#the-noaa-multibeam-audit-of-2026-and-our-own-test).
 
 ### Which grids are fine enough
 
@@ -184,16 +265,77 @@ Rocks, boulders left by glaciers, reefs, sand wave crests, the rims of gas pockm
 | [Character et al. 2021](https://doi.org/10.3390/rs13091759) | NOAA bathymetry and lidar, YOLOv3 | Precision 0.90, recall 0.95, on prepared tiles |
 | [ShipwreckFinder 2025](https://arxiv.org/abs/2509.21386), with a [QGIS plugin](https://github.com/umfieldrobotics/ShipwreckFinderQGISPlugin) | Great Lakes and Irish grids, 0.5 to 10 m | Best networks find 68 to 79 % of wrecks; terrain rules alone 45 %, with precision 0.32 |
 | [Pols et al. 2025](https://eprints.soton.ac.uk/504110/) | Multibeam, slope and curvature filter, then machine learning | Same two-step idea |
-| [NOAA multibeam audit 2026](https://zenodo.org/records/25260357) | 38 BAG tiles, 2,732 km², flat seabed only | 2 unidentified wrecks confirmed by the agency, 1 pending, and 8 known wrecks charted 188 to 662 m off |
+| [NOAA multibeam audit 2026](https://zenodo.org/records/25260357) | 38 BAG tiles, 2,732 km², flat seabed only | Claims 2 unidentified wrecks, 1 pending, and 8 known wrecks away from their chart symbol. No false alarm count |
 
-The last one is nearly our method: smooth bed removed, then limits on height (1.5 m or more), length (15 to 160 m), length over width (1.9 to 9), edge slope (12° or more) and seabed roughness. It shows that unknown wrecks do turn up, at about one per thousand km². It withheld all coordinates and reported to the agencies.
+The last one is nearly our method. The next section looks at it closely and tests it on our own cut-outs.
 
-### A cheap first experiment
+### The NOAA multibeam audit of 2026, and our own test
 
-Measure the method on wrecks that are already known, before looking for unknown ones.
+[This audit](https://github.com/rpinho/noaa-seabed-wreck-audit-2026) ([Zenodo record](https://zenodo.org/records/25260357)) searched open American seabed grids for wrecks by shape alone. It came out on 2026-12-15. The method is worth reusing. Its headline claims need care.
+
+**What it is.** Ricardo Pinho, with AI agents doing much of the work (the report says so), ran one detector over 38 NOAA grids: 19 surveys, 2,732 km², cells of 0.5 to 8 m. The code is MIT, the data and figures CC BY 4.0. The repository says nothing about the author's background. Its "independent referee" report is unsigned and names no outside reviewer. It is not a journal's peer review.
+
+**What it says it found**
+
+| Claim | What is published | Our reading |
+|---|---|---|
+| Two unidentified wrecks "confirmed by the agency", off Key West and in the Straits of Mackinac | The names of two officials and a date. No letter, no link | Plausible, not verifiable. "Unidentified" means the ship has no name, not that nobody knew the site. The Mackinac one carries a Michigan site number, and the report does not say when it was given |
+| A third shape in the Gulf of Maine | Reported to the agency, no answer yet | Open. The report says it could be a boulder |
+| 8 charted wrecks 188 to 662 m off | A table of distances to the nearest chart symbol | True as a distance, weak as an error. See below |
+| 6 wrecks missing from the chart | Distances of 2.9 to 7.8 km to the nearest symbol | Not checked |
+
+**Why the offsets say little.** Five of the eight wrecks are in the Straits of Mackinac and Whitefish Bay. There, NOAA's service holds wreck symbols only in its "general" charts, none at a larger scale (checked on 2026-12-17). NOAA [states the scale](https://encdirect.noaa.gov/arcgis/rest/services/encdirect/enc_general/MapServer) of these: 1:600,001 to 1:1,500,000. One millimetre on such a chart is 600 m or more. For six of the eight, the audit's own table shows a published position within 3 to 60 m of the hull. So the wrecks were well located, and only the small-scale symbol is coarse. For the other two, the nearest symbol could belong to another wreck.
+
+**What is withheld.** The positions of the three unidentified shapes, rightly. Also missing, and more of a problem: how many shapes the detector raised in all, and how many were thrown out by hand. Without that, its rate of false alarms is unknown. The script that fetched and scanned the grids is not included either. The six automatic tests pass, but they check the tables and the hidden positions, not the search itself.
+
+**How it works, beside ours**
+
+| Step | The audit | `hull()` in the INFOMAR script |
+|---|---|---|
+| Seabed removed | Gaussian blur, 28 m, then a plane fitted on a ring 16 to 48 m out | Median over 1.6 times the known length, or 96 m |
+| What counts as raised | 0.75 m, then 1.5 m above the ring | 0.5 m, 4 times the noise, or a fifth of the highest point near the known position |
+| Which patch | Every patch that passes the limits | The largest one near the known position |
+| Limits | Length 15 to 160 m, length over width 1.9 to 9, edge slope 12° or more, flat surroundings | Length and distance against the inventory |
+| Length | Principal axes | Principal axes |
+
+Two of its ideas are worth taking: the limits on shape, and sonar backscatter as a second witness, because a steel hull echoes louder than sand. The limit on rough ground (0.35 m) is too strict as published. By the report's own figures (height divided by its signal-to-noise value), three of its fourteen named wrecks exceed it, and the Key West one sits right on it.
+
+**Our test.** The 452 [INFOMAR cut-outs](/dev/dataset-indexes#infomar-cut-outs-around-the-wrecks) are 600 m squares around known wrecks. `hull()` finds a hull on 322 of them when it knows the position. We hid the position and the length, and looked again. Both methods were counted on the same squares, 155 km² in all.
+
+| Without the known position | Right hull ranked first | Right hull found at all | Other patches per km² |
+|---|---|---|---|
+| Our patches, no limits | 271 of 322 (84 %) | 98 % | 5.9 |
+| Our patches, with the audit's size and shape limits | 173 (54 %) | 55 % | 0.5 |
+| The audit's detector as published | 181 (56 %) | 57 % | 0.3 |
+
+A patch picked at random would be right about 1 time in 100.
+
+What this means:
+
+- **The position helps less than expected.** On a small square, the biggest bump is the wreck 84 % of the time.
+- **Length decides.** The audit's detector finds 82 % of hulls over 80 m, 55 % of those from 40 to 80 m, and 26 % of shorter ones.
+- **The limits cost as much as they give.** They remove nine false patches in ten, and almost half the wrecks.
+- **Even 0.3 per km² is a lot.** On an area like the audit's 2,732 km², that rate would give more than 700 patches to check by eye.
+
+Limits of the test:
+
+- The 322 hulls were picked by the same kind of method, so the 98 % is close to certain by design. Counted on all 452 wrecks, the first patch is the right hull in 60 % of cases, and in 38 % with the limits.
+- The audit's detector wants square cells, so some grids were resampled for it.
+- The squares sit around wrecks, so they are not a fair sample of the sea floor.
+- The "other patches" were only counted, not looked at. Some may be wreckage.
+
+The script is `docs/scripts/test-hull-blind.py`. It takes one minute and prints totals only.
+
+**On NOAA's open grids.** This is the next step if we want one, and it was not run. The [inventory](https://github.com/rpinho/noaa-seabed-wreck-audit-2026/blob/main/data/survey_inventory.json) names the 38 files. It would take a small loop to cut each grid into overlapping squares, and charted wrecks from the larger-scale charts as the truth. Count the false alarms first. Keep any unlisted shape private and send it to the agency.
+
+**Worth it?** Yes for the limits, the backscatter check and the habit of reporting first. No as proof that a script finds lost ships on its own: each find still needed an archaeologist.
+
+### The next experiment
+
+The test above ran on small squares around known wrecks. The fair test is on whole grids, still with wrecks that are already known.
 
 1. Take a few NOAA BAG grids at 2 m or finer, on flat seabed, round wrecks the [Shipwrecks](/features/shipwrecks) page already shows.
-2. Run `hull()` over the whole grids without the known positions, with the limits listed above.
+2. Run the detector over the whole grids without the known positions, with the audit's limits.
 3. Compare with the charted wrecks. Count wrecks found, wrecks missed, and false alarms per km².
 4. Stop if it finds under half, or gives more than about one false alarm per km².
 
@@ -201,7 +343,7 @@ It needs a few hundred MB read from the service and an ordinary computer. It was
 
 ### The law comes first
 
-In Ireland, wrecks over 100 years old are protected. Surveying one needs a licence, and the National Monuments Service notes that surveying "may extend to remote sensing equipment". A newly found wreck must be reported within four days ([advice to the public](https://www.archaeology.ie/app/uploads/2024/12/advice-to-the-public-on-irelands-underwater-archaeological-heritage-1.pdf); the 1987 Act was [still in force](https://archaeology.ie/sites/default/files/media/publications/commencement-of-underwater-cultural-heritage-provisions-Information-note.pdf) in February 2025). Whether reading public grids at a desk counts is not clear: ask the Service before searching Irish waters. That is why the experiment above uses NOAA grids. American, British and Dutch rules were not studied either, and a false alarm may turn out to be a real wreck, so keep the raw list private.
+In Ireland, wrecks over 100 years old are protected. Surveying one needs a licence, and the National Monuments Service notes that surveying "may extend to remote sensing equipment". A newly found wreck must be reported within four days ([advice to the public](https://www.archaeology.ie/app/uploads/2024/12/advice-to-the-public-on-irelands-underwater-archaeological-heritage-1.pdf); the 1987 Act was [still in force](https://archaeology.ie/sites/default/files/media/publications/commencement-of-underwater-cultural-heritage-provisions-Information-note.pdf) in February 2025). Whether reading public grids at a desk counts is not clear: ask the Service before searching Irish waters. That is why the next experiment would use NOAA grids. American, British and Dutch rules were not studied either, and a false alarm may turn out to be a real wreck, so keep the raw list private.
 
 Never publish the position of an unlisted wreck, not even as a candidate. Send it to the agency in charge.
 
