@@ -56,6 +56,7 @@ import { findVectorSource, resolveVectorUrl, vectorSourceSpec } from "@/lib/vect
 import { ensureLandmarksProtocol, landmarksTileTemplate } from "@/lib/landmarks-protocol"
 import { ROOF_SHAPE_FIELD } from "@/lib/landmarks-tiles"
 import { landmarksCredit, landmarksFetch, MERGED_CATALOGUE_URL, warmLandmarks, type LandmarkSourceId } from "@/lib/landmark-sources"
+import { cameraPose, modelsInSight, modelView, type WantedModel } from "@/lib/landmark-view"
 import { setStatedCredit } from "@/lib/stated-credit"
 
 type LandmarksLib = typeof import("maplibre-landmarks")
@@ -123,6 +124,22 @@ function hideWallsAtOnce(map: MlMap) {
       queued = false
       try { replacement.apply!() } catch { /* the style was torn down */ }
     })
+  }
+}
+
+/** Loads only the models in sight, the far ones in their light version (lib/landmark-view.ts). Private
+ *  fields, checked: without them the library's own choice stays, the 48 nearest to the center. */
+function loadOnlyInSight(map: MlMap) {
+  type Residency = { setWanted?: (wanted: WantedModel[]) => void; models?: () => { key: string; lod: string }[] }
+  const layer = map.getLayer(MODELS) as unknown as { implementation?: { landmarks?: { residency?: Residency; opts?: { maxResident?: number } } } } | undefined
+  const { residency, opts } = layer?.implementation?.landmarks ?? {}
+  if (typeof residency?.setWanted !== "function" || typeof residency.models !== "function" || opts?.maxResident !== MODELS_IN_VIEW || Object.hasOwn(residency, "setWanted")) return
+  const set = residency.setWanted.bind(residency)
+  // All it finds around, for the choice to be made here.
+  opts.maxResident = Infinity
+  residency.setWanted = (wanted) => {
+    const detailed = new Set(residency.models!().filter((m) => m.lod === "detail").map((m) => m.key))
+    set(modelsInSight(wanted, modelView(cameraPose(map)), MODELS_IN_VIEW, detailed))
   }
 }
 
@@ -260,6 +277,7 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
             return layer
           })
           hideWallsAtOnce(map)
+          loadOnlyInSight(map)
         }
         const trees = treeSource === "protomaps" ? TREE_SOURCE : treeSource === "overture" && baseUrl() ? OVERTURE_TREE_SOURCE : null
         if (trees === OVERTURE_TREE_SOURCE && !map.getSource(OVERTURE_TREE_SOURCE)) {

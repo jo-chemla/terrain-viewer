@@ -17,7 +17,7 @@ User page: `docs/content/docs/dev/hosted-terrain.mdx`.
   its tiles (the pmtiles handler writes -10000 m), `terrainSource` does not.
   Computed modes are emptied in one place, `withTileResultCache` ->
   `clipToHostedData`; the live lighting layers in `live-dem-gl-layer.ts`.
-  Contours still run over the fill: maplibre-contour has no nodata.
+  Contours stop there too: `lib/contour-worker-body.js` writes NaN, which maplibre-contour skips.
 - `fetchPaddedElevationGrid`: a missing neighbour tile used to be read from the
   OPPOSITE side of the centre tile, which drew a steep line at the edge of any
   small archive. It now repeats the near edge.

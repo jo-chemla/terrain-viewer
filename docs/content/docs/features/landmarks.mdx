@@ -90,9 +90,9 @@ To see another catalog's version of a building, uncheck the ones above it. The m
 
 **Which buildings are hidden.** The Overture buildings whose center, or 40 % of whose area, is inside the model's outline. Open Landmarks gives its outlines. Barrelman's come from its repository, traced on the OpenStreetMap buildings each model replaces. Codriver gives none: they are drawn from the models, seen from above, without what stays under 2.5 m. Under a bridge, only what its piers and towers stand on is hidden.
 
-**What is downloaded.** Nothing until Landmarks is on. Then, once, a 320 KB index (the outlines, and Codriver's list) and the two live lists. Then only the models around the view, from zoom 15, the 48 nearest to its center: 1.6 MB over Midtown Manhattan. The frame rate there was the same with no model and with 48. The models come straight from the catalogs' own servers, one file each, and your browser keeps them: Open Landmarks' and Barrelman's are never asked for twice while they stay in its cache.
+**What is downloaded.** Nothing until Landmarks is on. Then, once, a 320 KB index (the outlines, and Codriver's list) and the two live lists. Then, from zoom 15, only the models in front of the camera, with a margin of 15 % of the screen: the 48 nearest at most, 1.5 MB over Midtown Manhattan. Nothing behind or beside the camera is fetched until you turn to it. A tower hidden by another one does count as in view. The frame rate there was the same with no model and with 48. The models come straight from the catalogs' own servers, one file each, and your browser keeps them: Open Landmarks' and Barrelman's are never asked for twice while they stay in its cache.
 
-**From far to near.** From zoom 17, a model that has a finer version is swapped for it in a single frame. The two are never drawn together. The details do change at that moment: the rose window of Notre-Dame appears.
+**From far to near.** From zoom 17, a model that has a finer version is swapped for it in a single frame, if it stands near: the far ones in the same view keep their light version. The two are never drawn together. The details do change at that moment: the rose window of Notre-Dame appears.
 
 **The credit** on the map names the catalogs of the models in view, and no other, with their licences and OpenStreetMap (ODbL), where every position comes from.
 
@@ -100,7 +100,7 @@ To see another catalog's version of a building, uncheck the ones above it. The m
 
 - A Codriver model that covers only a part of a large mapped building leaves it standing around the model: 80 of its 675 models have a piece of at least 25 m² showing. The largest are at the ballparks of Baltimore and Anaheim.
 - A Barrelman model published after the index was built has no outline yet: the middle of its rectangle is used until the next build (`node scripts/build-landmark-index.mjs`).
-- In a dense center, only the 48 models nearest to the middle of the view are drawn. Signs and statues count among them.
+- In a dense center, only the 48 models in view nearest to its middle are drawn. Signs and statues count among them.
 - If a catalog's server is down, the others are still drawn. A slow one is waited for, up to 4 seconds after the first catalog has answered. After that the others take its place, and they keep it until Landmarks is turned off and on, or the page is reloaded.
 
 ## Roof shapes

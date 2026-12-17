@@ -1,3 +1,22 @@
+# Changelog — Contours Everywhere the Terrain Is
+
+<!-- released: 2026-12-17T18:00 -->
+
+#### TL;DR
+
+- **Contours** draw at any zoom, also where the terrain source has no finer tiles.
+
+#### Details
+
+##### App
+
+- Contours use the next coarser tile where a source stops early, as the shading does. They stop at the edge of the data instead of running over empty ground.
+- Landmarks: only the models in front of the camera are downloaded, and far ones stay in their light version.
+
+##### Docs
+
+- Roadmap and upstream requests: MapLibre's terrain redesign, Mapterhorn Imagery's coverage, the awesome-lidar listing.
+
 # Changelog — Lidar of Maya and Amazon Sites, Hosted by Us
 
 <!-- released: 2026-12-17T14:42 -->

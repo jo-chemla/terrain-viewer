@@ -2572,7 +2572,7 @@
             "maxzoom": 17,
             "tileSize": 512,
             "bounds": [-89.583, 20.024, -89.493, 20.152],
-            "description": "NASA Goddard G-LiHT bare earth over the ancient Maya town of Kiuic and the hills around it (Puuc, Yucatan), flown in April 2013: three blocks, about 42 km² of data. Platforms, plazas and farming terraces stand out under the forest. NASA only publishes whole files that a browser cannot read, so we host its three 1 m Float32 grids as tiles, heights kept to 1.6 cm. Outside the blocks nothing is drawn; in 3D the ground goes on smoothly there, and contours do too: those heights are made up. Public domain (NASA).",
+            "description": "NASA Goddard G-LiHT bare earth over the ancient Maya town of Kiuic and the hills around it (Puuc, Yucatan), flown in April 2013: three blocks, about 42 km² of data. Platforms, plazas and farming terraces stand out under the forest. NASA only publishes whole files that a browser cannot read, so we host its three 1 m Float32 grids as tiles, heights kept to 1.6 cm. Outside the blocks nothing is drawn; in 3D the ground goes on smoothly there: those heights are made up. Public domain (NASA).",
             "resolutionM": 1,
             "infoUrl": "https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic1_Apr2013/",
             "attribution": "NASA Goddard G-LiHT (Cook et al. 2013)",

@@ -74,10 +74,11 @@ Written, ready to paste (each block has a copy button), each fold titled with it
 ## Merged, shipped or closed
 
 <details>
-<summary>7 requests, merged, shipped or closed</summary>
+<summary>8 requests, merged, shipped or closed</summary>
 
 | Request | To | Status |
 |---|---|---|
+| Terrain Viewer in the list of LiDAR tools | awesome-lidar, [PR 37](https://github.com/szenergy/awesome-lidar/pull/37) | Merged 2026-12-17 |
 | The launcher's command line handed to the main process (Windows 2.0.2 confirmed, the ntdll workaround, 554 as the Linux twin) | Electrobun, a comment on [issue 483](https://github.com/blackboardsh/electrobun/issues/483#issuecomment-6169050660) | Commented 2026-10-14 Closed 2026-12-02 (completed). |
 | A lightbox and a gallery for prose images (loop, captions, video; a hero plus filmstrip gallery), ours in `lightbox.tsx` and `gallery.tsx` ([Fumadocs integration](/dev/fumadocs-customization#content-components)) | Fumadocs, [issue 3697](https://github.com/fuma-nama/fumadocs/issues/3697) | Shipped 2026-10-14 in [16.17.3](https://github.com/fuma-nama/fumadocs/releases/tag/fumadocs%4016.17.3): a `<Lightbox>` wrapper over `ImageZoom` images (arrow keys, swipe, side buttons, counter, caption from `title` or a `caption` prop), no loop, no video, no gallery component |
 | Bilinear upsampling past the finest overview level (two pictures, a [hosted reproduction](https://terrain-viewer.iconem.com/docs/upstream/cog-upsampling/?mode=protocol)); resolved by declaring the source by `url` with no explicit maxzoom, so the protocol's TileJSON ends the pyramid at the finest level and MapLibre overzooms the last tile ([Oscar Fonts' answer](https://github.com/geomatico/maplibre-cog-protocol/issues/56#issuecomment-6285706300)) | geomatico/maplibre-cog-protocol, [issue 56](https://github.com/geomatico/maplibre-cog-protocol/issues/56) | Posted 2026-10-14, answered 2026-10-20 Closed 2026-10-20. |
@@ -93,10 +94,11 @@ Written, ready to paste (each block has a copy button), each fold titled with it
 Upstream work we wait for, with nothing to post: what we adopt when it lands. Read on 2026-12-16.
 
 <details open>
-<summary>6 to watch: an @allmaps/maplibre release with PR 914, line elevation, a night sky behind the globe, roof shapes on fill-extrusion, MLT meshes for LoD3 landmarks, grouped range reads in loaders.gl</summary>
+<summary>7 to watch: MapLibre's terrain redesign, an @allmaps/maplibre release with PR 914, line elevation, a night sky behind the globe, roof shapes on fill-extrusion, MLT meshes for LoD3 landmarks, grouped range reads in loaders.gl</summary>
 
 | Upstream | State | What we do when it lands |
 |---|---|---|
+| MapLibre's terrain redesign: [PR 9281](https://github.com/maplibre/maplibre-gl-js/pull/9281) (cDurham): every user of a source says which tiles it needs, and `Terrain` only answers for elevation | Open, read on 2026-12-17. It will land as seven small PRs. HarelM hopes it also solves [our issue 9374](https://github.com/maplibre/maplibre-gl-js/issues/9374). It leaves the coarse tiles of issue 7146 [as they are](/dev/maplibre-terrain-findings#narrow-lens) | Test 9374 again, then drop our second `setTerrain` call. Use one elevation source for the 3D ground and the hillshade instead of two. Move the sharper terrain setting to a tile strategy |
 | The padded-camera fix: [Allmaps PR 914](https://github.com/allmaps/allmaps/pull/914) (ours, `WarpedMapLayer` takes the canvas centre) | Merged into `develop` on 2026-12-14; npm `latest` is still 1.0.0-beta.44 (2026-09-22). No fixed cadence: the last five betas came out on 2025-11-27, 2025-12-09, 2026-02-09, 2026-05-28 and 2026-09-22, the last two gaps close to four months | Bump `@allmaps/maplibre` to the first release that has it, drop `patches/@allmaps__maplibre@1.0.0-beta.44.patch` and its entry in `pnpm-workspace.yaml`, check the warped maps with the sidebar open |
 | Lines at a height above the ground: [style-spec issue 1993](https://github.com/maplibre/maplibre-style-spec/issues/1993) (design proposal, after symbol elevation in [gl-js 7827](https://github.com/maplibre/maplibre-gl-js/pull/7827)) | Open, under discussion (updated 2026-12-11) | Summit names only, each on a thin line from the peak up to one common altitude |
 | Stars and a backdrop color behind the sky: [style-spec issue 1889](https://github.com/maplibre/maplibre-style-spec/issues/1889) (design proposal by Birk Skyum: `star-opacity` and `backdrop-color` on `sky`). mln-rs already draws one, as two plugin layers ([PR 1990](https://github.com/maplibre/mln-rs/pull/1990), [PR 1993](https://github.com/maplibre/mln-rs/pull/1993), [demo](https://maplibre.org/mln-rs/?probe=starfield)): seeded stars with density, size and twinkle, and a Milky Way panorama (ESO/S. Brunier, CC BY 4.0) | Proposal open, under discussion (read 2026-12-16); no GL JS pull request found. Both mln-rs pull requests are merged | Turn it on for the globe view, where space is an empty background today. The stars are decorative, not a catalog, so a true sky for the date stays out of scope |

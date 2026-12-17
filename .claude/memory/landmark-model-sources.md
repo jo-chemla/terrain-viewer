@@ -55,3 +55,7 @@ host (`landmarks.terrain-viewer.invalid`) with merged z12 cells. URL field `land
 **Why:** the user asked to merge all open landmark sources, then keep a choice per source.
 **How to apply:** rebuild the index when Barrelman has grown or Codriver has new models, and recount before quoting numbers. Never fetch an ImmersiveMap
 model without reading its licence. Related: [[watch-roof-shapes-mlt-meshes]], [[maplibre-3d-overlays-idea]].
+
+- **What is fetched** (2026-12-17): the library takes the 48 nearest inside the view's lng/lat rectangle padded by up to 5 km,
+  so half to two thirds stood off screen. `lib/landmark-view.ts` picks by the camera's pyramid (15 % margin), and keeps far
+  models light. It wraps the private `residency.setWanted`; if a release renames it, the library's own choice is back.
