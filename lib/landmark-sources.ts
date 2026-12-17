@@ -15,13 +15,14 @@
 // whose center, or 40 % of whose area, is inside. Without one it hides the whole rectangle
 // around the model, neighbors included. The index is built by scripts/build-landmark-index.mjs.
 //
-// The same building in two catalogs is drawn once: see mergeLandmarks.
+// The same building in two catalogs is drawn once: see mergeLandmarks. Which one is settled from
+// the lists, before any model is fetched, and never again while the layer is there: see landmarksFetch.
 //
 //   node scripts/test-lib.mjs lib/landmark-sources.test.ts   (offline)
 
 export type LandmarkSourceId = "open" | "codriver" | "barrelman"
 
-export interface LandmarkSource { id: LandmarkSourceId; name: string; url: string; licence: string; licenceUrl: string; about: string }
+export interface LandmarkSource { id: LandmarkSourceId; name: string; url: string; licence: string; licenceUrl: string; about: string; /** What a person finds at `url`. */ page: string }
 
 /** The catalogs, the preferred one first: it wins a building that two have. Open Landmarks is
  *  the only one with reviewed models. Barrelman before Codriver: side by side on six places (2026-12-16) its models looked
@@ -29,9 +30,9 @@ export interface LandmarkSource { id: LandmarkSourceId; name: string; url: strin
  *  Tower Bridge; Codriver's Shard is the better one), they are lighter (2,300 triangles at the
  *  median against 6,000 far and 18,500 near), and their outlines are the very buildings replaced. */
 export const LANDMARK_SOURCES: readonly LandmarkSource[] = [
-  { id: "open", name: "Open Landmarks", url: "https://open-landmarks.benmaps.fr/", licence: "CC BY 4.0", licenceUrl: "https://open-landmarks.benmaps.fr/licenses/", about: "88 models, mostly Paris, then San Francisco and London" },
-  { id: "barrelman", name: "Barrelman Landmarks", url: "https://landmarks.barrelman.dev/", licence: "CC0", licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/", about: "over 3,100 models, three quarters of them in North America" },
-  { id: "codriver", name: "Codriver", url: "https://3d-assets.codriver.io/", licence: "CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/", about: "675 landmarks and bridges in 217 cities" },
+  { id: "open", name: "Open Landmarks", url: "https://open-landmarks.benmaps.fr/", licence: "CC BY 4.0", licenceUrl: "https://open-landmarks.benmaps.fr/licenses/", about: "88 models, mostly Paris, then San Francisco and London", page: "Gallery of the models" },
+  { id: "barrelman", name: "Barrelman Landmarks", url: "https://landmarks.barrelman.dev/", licence: "CC0", licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/", about: "over 3,100 models, three quarters of them in North America", page: "Map and viewer of the models" },
+  { id: "codriver", name: "Codriver", url: "https://3d-assets.codriver.io/", licence: "CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/", about: "675 landmarks and bridges in 217 cities", page: "Gallery of the models" },
 ]
 export const LANDMARK_SOURCE_IDS = ["open", "barrelman", "codriver"] as const satisfies readonly LandmarkSourceId[]
 
@@ -80,20 +81,39 @@ function boxOf(polygons: Polygons): Bounds {
   return b
 }
 
-/** Share of `a`'s outline inside `b`'s, 0 to 1, sampled on a grid: enough to tell one building from its neighbor. */
-export function shareInside(a: Polygons, b: Polygons): number {
-  if (isNothing(a) || isNothing(b)) return 0
-  const [w, s, e, n] = boxOf(a), bb = boxOf(b)
-  if (w > bb[2] || e < bb[0] || s > bb[3] || n < bb[1]) return 0
-  const N = 32
-  let all = 0, both = 0
+/** `make`'s result for an object, kept as long as the object: the outlines of a tile are compared
+ *  again for each tile around it (470 ms of a blocked page over central Paris before this). */
+function remembered<K extends object, V>(make: (key: K) => V): (key: K) => V {
+  const known = new WeakMap<K, V>()
+  return (key) => {
+    let value = known.get(key)
+    if (value === undefined) known.set(key, (value = make(key)))
+    return value
+  }
+}
+const boxCache = remembered(boxOf)
+/** The points of a 32 by 32 grid that fall inside an outline. */
+const samplesOf = remembered((polygons: Polygons): LngLat[] => {
+  const [w, s, e, n] = boxCache(polygons), N = 32, out: LngLat[] = []
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const x = w + ((i + 0.5) / N) * (e - w), y = s + ((j + 0.5) / N) * (n - s)
-    if (!inPolygons(x, y, a)) continue
-    all++
-    if (inPolygons(x, y, b)) both++
+    if (inPolygons(x, y, polygons)) out.push([x, y])
   }
-  return all ? both / all : 0
+  return out
+})
+const sharesOf = remembered((_: Polygons) => new WeakMap<Polygons, number>())
+
+/** Share of `a`'s outline inside `b`'s, 0 to 1, by samples: enough to tell one building from its neighbor. */
+export function shareInside(a: Polygons, b: Polygons): number {
+  const [w, s, e, n] = boxCache(a), bb = boxCache(b)
+  if (w > bb[2] || e < bb[0] || s > bb[3] || n < bb[1] || isNothing(a) || isNothing(b)) return 0
+  const known = sharesOf(a).get(b)
+  if (known !== undefined) return known
+  const all = samplesOf(a)
+  const both = all.filter(([x, y]) => x >= bb[0] && x <= bb[2] && y >= bb[1] && y <= bb[3] && inPolygons(x, y, b)).length
+  const share = all.length ? both / all.length : 0
+  sharesOf(a).set(b, share)
+  return share
 }
 
 /** Over this share of the smaller outline, two models stand for the same place. */
@@ -174,8 +194,14 @@ export function cellOf([lng, lat]: LngLat, zoom = CELL_ZOOM): string {
 
 interface Catalog { release: string; maxHeightM: number; occupied: Set<string>; cell: (key: string) => Promise<LandmarkAsset[]> }
 
+/** A file named by its own hash, or of one release, never changes. Barrelman's host (GitHub Pages)
+ *  lets a browser keep it for ten minutes only: after that, each of the 48 models in view was asked
+ *  about again before it was drawn. The browser's copy is used as it is, however old. */
+const neverChanges = (url: string) => /\/[0-9a-f]{64}\/|\/api\/v1\/releases\//.test(url)
+const keepCopy = (url: string, init?: RequestInit): RequestInit | undefined => (neverChanges(url) ? { ...init, cache: "force-cache" } : init)
+
 async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url)
+  const res = await fetch(url, keepCopy(url))
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
   return res.json()
 }
@@ -278,6 +304,14 @@ function catalogOf(id: LandmarkSourceId): Promise<Catalog> {
   return p
 }
 
+/** Opens the catalogs, and reads their tiles around `center` if given, before the library (and
+ *  three.js) is there to ask: the same answers serve it. Failures are left to landmarksFetch. */
+export function warmLandmarks(sources: readonly LandmarkSourceId[], center?: LngLat): void {
+  const keys = center ? [cellOf(center), ...neighborsNear(cellOf(center), [center], WARM_M)] : []
+  for (const id of sources) catalogOf(id).then((c) => Promise.all(keys.map(c.cell))).catch(() => {})
+}
+const WARM_M = 2000
+
 // --- The merged catalog the library reads --------------------------------------------------
 
 const MERGED = "https://landmarks.terrain-viewer.invalid"
@@ -291,29 +325,65 @@ const MAX_HEIGHT_M = 330
 const EDGE_M = 400
 
 /** The tiles around `key` that a model of it is near to. */
-export function neighborsNear(key: string, anchors: readonly LngLat[]): string[] {
+export function neighborsNear(key: string, anchors: readonly LngLat[], within = EDGE_M): string[] {
   const out = new Set<string>()
   for (const [lng, lat] of anchors) {
-    const dLat = EDGE_M / M_PER_DEG, dLng = dLat / Math.cos((lat * Math.PI) / 180)
+    const dLat = within / M_PER_DEG, dLng = dLat / Math.cos((lat * Math.PI) / 180)
     for (const dx of [-dLng, 0, dLng]) for (const dy of [-dLat, 0, dLat]) out.add(cellOf([lng + dx, lat + dy]))
   }
   out.delete(key)
   return [...out]
 }
 
-/** A `fetch` for the library: the merged catalogue of `sources`, its tiles, and every other address as it is. */
-export function landmarksFetch(sources: readonly LandmarkSourceId[], onError: (err: unknown, source: LandmarkSourceId) => void = () => {}): typeof fetch {
+/** How long the other catalogs are waited for once one has answered. */
+export const CATALOG_WAIT_MS = 4000
+
+/** Every job's result, null for those that failed or that take over `wait` ms more than the first to succeed. */
+async function together<T>(jobs: readonly Promise<T>[], failed: (err: unknown, i: number) => void, wait: number): Promise<(T | null)[]> {
+  const out: (T | null)[] = jobs.map(() => null)
+  const open = new Set(jobs.keys())
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await new Promise<void>((done) => {
+    const settle = (i: number) => { open.delete(i); if (!open.size) done() }
+    if (!jobs.length) done()
+    jobs.forEach((job, i) => job.then((value) => {
+      if (!open.has(i)) return // too late
+      out[i] = value
+      settle(i)
+      timer ??= setTimeout(() => { for (const late of [...open]) { failed(new Error(`no answer ${wait / 1000} s after the others`), late); settle(late) } }, wait)
+    }, (err) => { if (open.has(i)) { failed(err, i); settle(i) } }))
+  })
+  clearTimeout(timer)
+  return out
+}
+
+/** A `fetch` for the library: the merged catalogue of `sources`, its tiles, and every other address as it is.
+ *
+ *  One per layer, and what it has answered stays: a model drawn is never replaced by another
+ *  catalog's. So a tile is answered once all the catalogs have answered for it, or `wait` ms after
+ *  the first. A catalog that is down or slower than that is left out (of the whole layer if its list
+ *  is missing, else of the tile), the others draw in its place, and it comes back with the next
+ *  layer: Landmarks turned on again, a catalog checked, the page reloaded. */
+export function landmarksFetch(sources: readonly LandmarkSourceId[], onError: (err: unknown, source: LandmarkSourceId) => void = () => {}, wait = CATALOG_WAIT_MS): typeof fetch {
   const ids = LANDMARK_SOURCE_IDS.filter((id) => sources.includes(id))
-  // A server that does not answer leaves the others.
-  const all = () => Promise.all(ids.map((id) => catalogOf(id).catch((err) => { onError(err, id); return null }))).then((list) => list.flatMap((c, i) => (c ? [{ id: ids[i], ...c }] : [])))
+  const all = async () => (await together(ids.map(catalogOf), (err, i) => onError(err, ids[i]), wait)).flatMap((c, i) => (c ? [{ id: ids[i], ...c }] : []))
   let catalogs: ReturnType<typeof all> | null = null
-  const cellOfAll = async (key: string) => (await Promise.all((await (catalogs ??= all())).map((c) => c.cell(key).catch((err) => { onError(err, c.id); return [] })))).flat()
+  // Kept, failures included: a tile is also read for its neighbors, which must see the same models.
+  const cells = new Map<string, Promise<LandmarkAsset[]>>()
+  const cellOfAll = (key: string) => {
+    let job = cells.get(key)
+    if (!job) cells.set(key, (job = (async () => {
+      const list = await (catalogs ??= all())
+      return (await together(list.map((c) => c.cell(key)), (err, i) => onError(err, list[i].id), wait)).flatMap((assets) => assets ?? [])
+    })()))
+    return job
+  }
   const answer = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
   return async (input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
-    if (!url.startsWith(MERGED)) return fetch(input, init)
+    if (!url.startsWith(MERGED)) return fetch(input, keepCopy(url, init))
     if (url === MERGED_CATALOGUE_URL) {
-      const list = await (catalogs = all())
+      const list = await (catalogs ??= all())
       if (!list.length) { catalogs = null; throw new Error("no landmark catalog answered") }
       return answer({
         release: list.map((c) => c.release).join("+"), maxHeightM: Math.min(MAX_HEIGHT_M, Math.max(...list.map((c) => c.maxHeightM))), attribution: "",

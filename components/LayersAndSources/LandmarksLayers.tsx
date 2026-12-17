@@ -41,7 +41,7 @@
 // (map listeners off, timers cleared, geometries, materials and textures disposed) and the
 // last one disposes the view's three.js renderer (its canvas listeners too). MapLibre then
 // draws only on its own demand again. Turned on but idle, nothing repaints: the models and
-// roofs ask for frames only while fading in, the trees only while rising or changing season.
+// roofs ask for frames only as they arrive, the trees only while rising or changing season.
 //
 // Other 3D buildings drawn on the same map (a vector overlay in 3D, OSM 3D buildings) are
 // listed in landmarksOtherBuildingsAtom so the sidebar can say the buildings are drawn twice.
@@ -55,7 +55,7 @@ import { buildingDefaultHeightAtom, landmarkModelsAtom, landmarksOtherBuildingsA
 import { findVectorSource, resolveVectorUrl, vectorSourceSpec } from "@/lib/vector-sources"
 import { ensureLandmarksProtocol, landmarksTileTemplate } from "@/lib/landmarks-protocol"
 import { ROOF_SHAPE_FIELD } from "@/lib/landmarks-tiles"
-import { landmarksCredit, landmarksFetch, MERGED_CATALOGUE_URL, type LandmarkSourceId } from "@/lib/landmark-sources"
+import { landmarksCredit, landmarksFetch, MERGED_CATALOGUE_URL, warmLandmarks, type LandmarkSourceId } from "@/lib/landmark-sources"
 import { setStatedCredit } from "@/lib/stated-credit"
 
 type LandmarksLib = typeof import("maplibre-landmarks")
@@ -105,6 +105,27 @@ export function otherExtrusions(map: MlMap): { layer: string; source: string }[]
   return out
 }
 
+/** Hides the walls under a model as their tile arrives. The library finds them at once, but tells the map
+ *  from a 100 ms timer that every other tile restarts: while a city loaded, the walls stood inside the
+ *  models for over a second. A private field, checked: without it the library's own timing is left. */
+function hideWallsAtOnce(map: MlMap) {
+  type Replacement = { schedule?: () => void; apply?: () => void }
+  const layer = map.getLayer(MODELS) as unknown as { implementation?: { landmarks?: { replacement?: Replacement } } } | undefined
+  const replacement = layer?.implementation?.landmarks?.replacement
+  if (typeof replacement?.schedule !== "function" || typeof replacement.apply !== "function" || Object.hasOwn(replacement, "schedule")) return
+  const later = replacement.schedule.bind(replacement)
+  let queued = false
+  replacement.schedule = () => {
+    later()
+    if (queued) return
+    queued = true
+    queueMicrotask(() => {
+      queued = false
+      try { replacement.apply!() } catch { /* the style was torn down */ }
+    })
+  }
+}
+
 /** The library's season for a setting: the light's day of year at the map's latitude for "sun". */
 function treeSeason(lib: LandmarksLib, season: LandmarksSeason, dayOfYear: number, lat: number): import("maplibre-landmarks").TreeSeason {
   if (season === "today") return "auto"
@@ -150,6 +171,15 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
     loadLandmarksLib().then((l) => { if (!cancelled) setLib(l) }, (err) => console.warn("[landmarks] could not load the library", err))
     return () => { cancelled = true }
   }, [enabled, lib])
+
+  // The models' lists, asked for while the library and three.js load: four requests one after
+  // the other (release, list, tiles, models) were the first second of the wait.
+  useEffect(() => {
+    const map = mapRef?.getMap() as MlMap | undefined
+    if (!enabled || !models || !sourcesKey) return
+    const c = map && map.getZoom() >= LANDMARKS_MIN_ZOOM - 1 ? map.getCenter().wrap() : null
+    warmLandmarks(sourcesKey.split(",") as LandmarkSourceId[], c ? [c.lng, c.lat] : undefined)
+  }, [enabled, models, sourcesKey, mapRef])
 
   // Protomaps' trees with a key, else Overture's (keyless). Not both: Overture's tree points are
   // OpenStreetMap's trees again, the same as Protomaps' (99 to 100 % within 1 m in three z15
@@ -213,6 +243,10 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
               maxResident: MODELS_IN_VIEW,
               maxCached: 2 * MODELS_IN_VIEW,
               maxCacheBytes: 64 * 1024 * 1024,
+              // No fades. The library fades a model in over the one it replaces (its finer version, from
+              // zoom 17) or over the walls still sinking under it, both drawn at once: two versions of
+              // Notre-Dame through each other for half a second. At 0 the swap takes one frame.
+              fadeMs: 0,
               onModelsChanged: (list) => {
                 setModels((all) => ({ ...all, [viewKey]: list.map((m) => ({ id: m.id, name: m.name ?? m.id, lod: String(m.lod) })) }))
                 setStatedCredit(map, "landmarks", landmarksCredit(list) || undefined)
@@ -225,6 +259,7 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
             if (typeof module?.getAttribution === "function") module.getAttribution = () => ""
             return layer
           })
+          hideWallsAtOnce(map)
         }
         const trees = treeSource === "protomaps" ? TREE_SOURCE : treeSource === "overture" && baseUrl() ? OVERTURE_TREE_SOURCE : null
         if (trees === OVERTURE_TREE_SOURCE && !map.getSource(OVERTURE_TREE_SOURCE)) {

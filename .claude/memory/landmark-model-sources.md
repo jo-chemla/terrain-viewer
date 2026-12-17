@@ -27,6 +27,16 @@ host (`landmarks.terrain-viewer.invalid`) with merged z12 cells. URL field `land
 - **`maxHeightM` is capped at 330:** the library pads the view by it, and the Burj Khalifa's 828 m loaded 43 detailed models over the Opéra (12 MB).
 - **Credit:** the library links every model to Open Landmarks' licence page. Its text is silenced through a private field
   (`layer.landmarks.getAttribution`) and ours goes through `setStatedCredit`. After a library update, check the map line shows one landmarks credit.
+- **`fadeMs: 0`, do not bring the fades back** (2026-12-17). Reported as "Notre-Dame from Open Landmarks, then Codriver over it, then Open Landmarks only".
+  Never two catalogs: the library's level-of-detail swap at zoom 17 keeps the coarse model opaque until the fine one has
+  faded in over it, and both of Notre-Dame's versions look different enough to pass for two catalogs. The merge is the same tile by tile as
+  on the whole world at once (3,603 drawn of 3,878, no double, also with any two catalogs).
+- **`hideWallsAtOnce`** (LandmarksLayers.tsx, private `replacement.schedule`): the library hides the walls from a 100 ms timer every
+  arriving tile restarts, so walls stood inside the models 1.1 to 1.5 s while a city loaded. Now none.
+- **Slow or down catalog:** `landmarksFetch` waits 4 s after the first answer, then draws without it. An answer, failures included, is kept for
+  the life of the layer, so nothing is replaced later. The price: the second choice stays until a reload or a toggle.
+- **Speed:** Barrelman is on GitHub Pages (`max-age=600`): files whose address holds a hash are fetched with `force-cache`. `warmLandmarks` asks for the
+  lists while three.js loads. `shareInside` remembers its samples (the merge took 470 ms of central Paris, 118 after).
 - `maxResident` is 48 (library: 8): same frame rate over Midtown with 0, 8, 24 and 48 models.
 
 **Not in the app:**

@@ -90,7 +90,7 @@ test("the merged catalog: both servers read once, duplicates gone, one of them d
     asked.push(input)
     const { host, pathname } = new URL(input)
     if (/latest|preview/.test(pathname)) return Response.json({ catalogue: "/c.json" })
-    if (pathname === "/c.json") return host.startsWith("open") ? Response.json({ release: "o", maxHeightM: 330, index: { zoom: 12, template: "/i/{x}/{y}", occupied: ["2074/1408"] } }) : Response.json({ release: "b", maxHeightM: 828, index: { zoom: 12, template: "/i/{x}/{y}", occupied: ["2074/1408", "1/1"] } })
+    if (pathname === "/c.json") return host.startsWith("open") ? Response.json({ release: "o", maxHeightM: 330, index: { zoom: 12, template: "/i/{x}/{y}", occupied: ["2074/1408", "2074/1409"] } }) : Response.json({ release: "b", maxHeightM: 828, index: { zoom: 12, template: "/i/{x}/{y}", occupied: ["2074/1408", "1/1"] } })
     if (pathname === "/i/2074/1408") return Response.json({ assets: host.startsWith("open") ? [raw("opera", 0)] : [raw("opera-again", 0.00001), raw("new-one", 0.02)] })
     return new Response("", { status: 500 })
   }) as typeof fetch
@@ -98,7 +98,7 @@ test("the merged catalog: both servers read once, duplicates gone, one of them d
     const failures: string[] = []
     const get = landmarksFetch(["barrelman", "open"], (_, source) => failures.push(source))
     const catalogue = await (await get(MERGED_CATALOGUE_URL)).json()
-    assert.deepEqual(catalogue.index.occupied, ["2074/1408", "1/1"])
+    assert.deepEqual(catalogue.index.occupied, ["2074/1408", "2074/1409", "1/1"])
     assert.equal(catalogue.maxHeightM, 330)
     const cell = (key: string) => { const [x, y] = key.split("/"); return get(catalogue.index.template.replace("{x}", x).replace("{y}", y)).then((r) => r.json()) }
     const { assets } = await cell("2074/1408") as { assets: LandmarkAsset[] }
@@ -115,6 +115,47 @@ test("the merged catalog: both servers read once, duplicates gone, one of them d
     assert.deepEqual((await cell("1/1")).assets, [])
     assert.deepEqual(failures, ["barrelman"])
   } finally { globalThis.fetch = real }
+})
+
+async function withServer(serve: (url: URL, init?: RequestInit) => Response | Promise<Response>, run: () => Promise<void>) {
+  const real = globalThis.fetch
+  globalThis.fetch = (async (input: string, init?: RequestInit) => serve(new URL(input), init)) as typeof fetch
+  try { await run() } finally { globalThis.fetch = real }
+}
+
+test("a slow tile: the others are drawn without it, and it never changes what was answered", async () => {
+  // The catalogs are those the test above opened (kept for the page); this tile was not read there.
+  let release = () => {}
+  const held = new Promise<void>((done) => { release = done })
+  await withServer((url) => (url.host.startsWith("open") && url.pathname === "/i/2074/1409" ? held.then(() => Response.json({ assets: [{ id: "notre-dame", name: "Notre-Dame de Paris", revision: "r", anchor: [2.34983, 48.8529], lods: { low: { url: "/l.glb", bytes: 5 } } }] })) : new Response("", { status: 500 })), async () => {
+    const late: string[] = []
+    const make = () => landmarksFetch(["open", "codriver"], (_, source) => late.push(source), 30)
+    const get = make()
+    const { index } = await (await get(MERGED_CATALOGUE_URL)).json() as { index: { occupied: string[] } }
+    assert.ok(index.occupied.length > 100) // Codriver's, from the index
+    const tile = async (from = get) => ids((await (await from("https://landmarks.terrain-viewer.invalid/cell/2074/1409")).json() as { assets: LandmarkAsset[] }).assets)
+    const first = await tile()
+    assert.ok(first.includes("codriver:paris-notre-dame"))
+    release()
+    await held
+    assert.deepEqual(await tile(), first)
+    assert.deepEqual(late, ["open"])
+    // The next layer has both lists: the preferred one wins.
+    const next = make()
+    await next(MERGED_CATALOGUE_URL)
+    const after = await tile(next)
+    assert.ok(after.includes("open:notre-dame") && !after.includes("codriver:paris-notre-dame"))
+  })
+})
+
+test("files named by their hash are read from the browser's own copy", async () => {
+  const modes: Record<string, RequestCache | undefined> = {}
+  await withServer((url, init) => { modes[url.pathname] = init?.cache; return new Response("") }, async () => {
+    const get = landmarksFetch(["barrelman"]), hash = "a".repeat(64), { signal } = new AbortController()
+    await get(`https://landmarks.barrelman.dev/models/x/${hash}/low.glb.gz`, { signal })
+    await get("https://3d-assets.codriver.io/models/buildings/x-far.glb", { signal })
+    assert.deepEqual(modes, { [`/models/x/${hash}/low.glb.gz`]: "force-cache", "/models/buildings/x-far.glb": undefined })
+  })
 })
 
 test("the credit names the catalogs of the models drawn, and no other", () => {
