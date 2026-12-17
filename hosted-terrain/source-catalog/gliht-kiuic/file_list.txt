@@ -1,0 +1,3 @@
+https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic1_Apr2013/lidar/geotiff/Kuiic1_Apr2013_DTM.tif.gz
+https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic2_Apr2013/lidar/geotiff/Kuiic2_Apr2013_DTM.tif.gz
+https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic3_Apr2013/lidar/geotiff/Kuiic3_Apr2013_DTM.tif.gz

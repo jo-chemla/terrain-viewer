@@ -70,3 +70,5 @@ qgis-plugin/out/
 public/vector/*.geojson
 # INFOMAR's survey grids around the wrecks: on the infomar-wrecks release (datasets.lock.json)
 public/bathymetry/
+# heights we host (hosted-terrain/): on the hosted-terrain release (datasets.lock.json)
+public/hosted-terrain/

@@ -1,0 +1,9 @@
+{
+    "name": "G-LiHT lidar DTM, Kiuic (Yucatan), April 2013",
+    "website": "https://glihtdata.gsfc.nasa.gov/",
+    "license": "Public domain (NASA open data)",
+    "producer": "NASA Goddard Space Flight Center, G-LiHT",
+    "producer_short": "NASA G-LiHT",
+    "resolution": 1,
+    "access_year": 2026
+}

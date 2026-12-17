@@ -1,0 +1,103 @@
+# Elevation data we host ourselves because no server streams it: one source of
+# hosted-terrain/source-catalog/ made into one PMTiles archive, with the steps
+# of Mapterhorn's pipelines (docs/content/docs/dev/hosted-terrain.mdx).
+#
+#   gh workflow run hosted-terrain.yml -R Iconem/terrain-viewer -f source=gliht-kiuic
+#
+# Started by hand only. The archive goes on the `hosted-terrain` release.
+# Nothing is committed and the site does not change: the commands that take the
+# result into the repository are printed at the end of the run.
+name: Hosted terrain
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "A folder of hosted-terrain/source-catalog, or all"
+        required: true
+        default: all
+  push: # test run, to be removed
+    branches: [feat/hosted-terrain]
+    paths: [.github/workflows/hosted-terrain.yml]
+
+permissions:
+  contents: write # the release
+
+concurrency:
+  group: hosted-terrain
+
+jobs:
+  list:
+    if: github.repository == 'Iconem/terrain-viewer'
+    runs-on: ubuntu-latest
+    outputs:
+      sources: ${{ steps.list.outputs.sources }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        env:
+          SOURCE: ${{ inputs.source || 'all' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd hosted-terrain/source-catalog
+          if [ "$SOURCE" != all ]; then [ -f "./$SOURCE/metadata.json" ] || { echo "::error::no source $SOURCE"; exit 1; }; fi
+          ls -d */ | tr -d / | jq -Rnc --arg s "$SOURCE" '[inputs | select($s == "all" or . == $s)] | "sources=\(tojson)"' -r >> "$GITHUB_OUTPUT"
+          cd ../..
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Elevation data hosted for Terrain Viewer because no server streams it: one PMTiles archive per source, lossless WebP Terrarium tiles of 512 px, heights in metres.
+
+          An odd blue value marks a pixel outside the data; its height is made up, so that no wall shows.
+
+          | Archive | Data | Licence |
+          |---|---|---|
+          NOTES
+          for f in hosted-terrain/source-catalog/*/metadata.json; do
+            jq -r --arg id "$(basename "$(dirname "$f")")" '"| `\($id).pmtiles` | [\(.name)](\(.website)), \(.producer) | \(.license) |"' "$f" >> "$RUNNER_TEMP/notes.md"
+          done
+          printf '\nMade by `.github/workflows/hosted-terrain.yml`, with the steps of [Mapterhorn](https://github.com/mapterhorn/mapterhorn).\n' >> "$RUNNER_TEMP/notes.md"
+          if gh release view hosted-terrain >/dev/null 2>&1; then
+            gh release edit hosted-terrain --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create hosted-terrain --prerelease --latest=false --title "Data: hosted terrain" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
+  build:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        source: ${{ fromJSON(needs.list.outputs.sources) }}
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: terrain
+          create-args: python=3.12 numpy=2 rasterio=1.4 pillow pdal=2.10 pip
+          condarc: |
+            channels: [conda-forge]
+      - run: pip install 'pmtiles==3.*'
+      - name: Pipeline
+        env:
+          SOURCE: ${{ matrix.source }}
+        run: |
+          set -o pipefail
+          python -I hosted-terrain/pipelines/run.py "$SOURCE" 2>&1 | tee "$RUNNER_TEMP/log.txt"
+      - name: Publish on the release
+        env:
+          SOURCE: ${{ matrix.source }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload hosted-terrain ".cache/hosted-terrain/$SOURCE/bundle-store/$SOURCE.pmtiles" --clobber
+          {
+            echo '```'; cat "$RUNNER_TEMP/log.txt"; echo '```'
+            echo "To take it into the site, on a branch:"
+            echo '```bash'
+            echo "pnpm datasets:adopt public/hosted-terrain/$SOURCE.pmtiles --release hosted-terrain"
+            echo "git add datasets.lock.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
