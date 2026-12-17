@@ -12,5 +12,5 @@ Jacon, A. D. et al.:
   Brazilian Amazon (Mato Grosso, Amazonas e Pará), 2023,
   https://doi.org/10.5281/zenodo.7636454
 
-Our change: two windows of the point clouds, with the ground found again and
+Our change: three windows of the point clouds, with the ground found again and
 gridded at 1 m (pointcloud.json).

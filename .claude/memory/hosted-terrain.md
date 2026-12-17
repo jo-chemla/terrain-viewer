@@ -9,6 +9,9 @@ type: project
 runs it and fills the `hosted-terrain` release; `pnpm datasets:adopt` pins it.
 User page: `docs/content/docs/dev/hosted-terrain.mdx`.
 
+- **The Action replaces `<id>.pmtiles` on the release**, which main's lock pins by hash: main
+  then cannot build until the new lock is merged. For an archive already live, build it locally
+  and `node scripts/dataset-assets.mjs push --by-hash public/hosted-terrain/<id>.pmtiles`.
 - **Nodata = blue odd** (free bit: Mapterhorn's rounding keeps it 0 up to z18).
   Never alpha: MapLibre ignores it on a DEM and the browser premultiplies.
   Outside the data the height is a smooth fill, so 3D has no wall.
@@ -29,4 +32,7 @@ User page: `docs/content/docs/dev/hosted-terrain.mdx`.
 
 **How to apply:** a new source is a catalog folder and an Action run. An earthwork
 that is in no published list stays out of the window, the docs and the commits.
+Exception the user asked for (2026-12-17): the second ditch on NP_T-0333 in Pará is in the archive
+(its own window, so that nothing else new shows) and on the Amazon geoglyphs page. Drafts for IPHAN
+and the authors are outside the repository; if they ask, remove the window, the entry text and the docs part.
 See [[hostable-datasets]], [[infomar-fine-grids]].

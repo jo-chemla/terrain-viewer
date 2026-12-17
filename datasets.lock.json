@@ -79,9 +79,10 @@
     {
       "name": "eba-amazon.pmtiles",
       "dir": "public/hosted-terrain",
-      "size": 2060869,
-      "sha256": "65dc1d420a3736c85c4c93456d2e6f2a63920f24eef07ffef5d46a68e7e197bb",
-      "release": "hosted-terrain"
+      "size": 2229118,
+      "sha256": "932b6e0e76049af0fa5f6e4c4c558ae18765a00a0cd796dd8663b6cd4072079f",
+      "release": "hosted-terrain",
+      "asset": "eba-amazon-932b6e0e7604.pmtiles"
     },
     {
       "name": "gliht-kiuic.pmtiles",
