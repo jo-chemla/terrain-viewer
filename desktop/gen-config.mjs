@@ -44,9 +44,9 @@ const docsBundled = docsArg === "bundled" || (docsArg === "auto" && docsExported
 // Files the app only reads from the website, by absolute address, in the
 // bundles too: INFOMAR's survey grids (lib/custom-sources.json points at
 // https://terrain-viewer.iconem.com/bathymetry/infomar-wrecks.pmtiles; 43 MB
-// on 2026-12-16 and growing). desktop.yml does not even download them
+// on 2026-12-16 and growing), and the heights we host (hosted-terrain/). desktop.yml does not even download them
 // (DATASETS_SKIP); a local dist/ may hold them.
-const WEB_ONLY = ["bathymetry/"]
+const WEB_ONLY = ["bathymetry/", "hosted-terrain/"]
 const kept = files.filter((f) => !WEB_ONLY.some((d) => f.startsWith(d))).filter((f) => docsBundled || !f.startsWith("docs/") || f.startsWith("docs/screenshots/thumbs/"))
 // The app version is the build day as YYYY.M.D (a valid three-part version
 // for the installers; the updater compares bundle hashes, not versions), so

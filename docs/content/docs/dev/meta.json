@@ -31,6 +31,7 @@
     "vrt-protocol",
     "cell-routed-sources",
     "dataset-indexes",
+    "hosted-terrain",
     "hostable-datasets",
     "g-liht",
     "research-lidar-endpoints",

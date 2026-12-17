@@ -77,6 +77,20 @@
       "rolling": true
     },
     {
+      "name": "eba-amazon.pmtiles",
+      "dir": "public/hosted-terrain",
+      "size": 2060869,
+      "sha256": "65dc1d420a3736c85c4c93456d2e6f2a63920f24eef07ffef5d46a68e7e197bb",
+      "release": "hosted-terrain"
+    },
+    {
+      "name": "gliht-kiuic.pmtiles",
+      "dir": "public/hosted-terrain",
+      "size": 77567573,
+      "sha256": "e036585ecfb0b69c589cfabe1e6a105a4eb0cc4eced7ca55321f822e4fa20725",
+      "release": "hosted-terrain"
+    },
+    {
       "name": "amazon-sites-walker2023.geojson",
       "dir": "public/vector",
       "size": 463559,

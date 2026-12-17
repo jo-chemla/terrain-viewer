@@ -1,0 +1,101 @@
+---
+title: Hosted terrain
+icon: Mountain
+description: How we turn open elevation data that no server streams into one small PMTiles archive per source, with the steps of Mapterhorn's pipelines, and how to add a source
+---
+
+Some open elevation data is only published as large files that a browser cannot read. When a small part of it is worth showing, we make tiles of that part and host them with the app. The code is in [`hosted-terrain/`](https://github.com/Iconem/terrain-viewer/tree/main/hosted-terrain), and one [GitHub Action](https://github.com/Iconem/terrain-viewer/blob/main/.github/workflows/hosted-terrain.yml) runs it.
+
+Two sources are made this way:
+
+| Source | Data | What it shows | Finest zoom | Data | Archive |
+|---|---|---|---|---|---|
+| `gliht-kiuic` | NASA G-LiHT, 1 m, public domain | The Maya town of Kiuic and its hills, Yucatan | 17 | 42 km² | 78 MB |
+| `eba-amazon` | INPE's EBA lidar strips, 1 m, CC BY 4.0 | A ring ditch in Acre and a ditched enclosure in Pará | 17 | 1.1 km² | 2.1 MB |
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=14&lat=20.10&lng=-89.557&pitch=0&bearing=0&terrainSourceA=custom-mx-gliht-kiuic&showHillshade=true&showColorRelief=true&hypsoRange=view&showRasterBasemap=false">Kiuic, the hosted lidar</OpenInApp>
+
+## From Mapterhorn
+
+The pipeline is a small copy of [Mapterhorn](https://mapterhorn.com)'s, which makes one terrain map of the world from many open sources ([how it works](https://protomaps.com/blog/mapterhorn-terrain/), [code](https://github.com/mapterhorn/mapterhorn/tree/main/pipelines), BSD 3-Clause, Copyright (c) 2025, mapterhorn). We use its names, its catalog folders and its tile rules, so a source can move from one to the other. The licence text is in `hosted-terrain/README.md`.
+
+| Step in Mapterhorn | Here | Why |
+|---|---|---|
+| `source-catalog/<id>/` with `metadata.json`, `file_list.txt`, `LICENSE.pdf`, `Justfile` | Kept, without the `Justfile`. The licence is a text file | Every source takes the same steps, so there is no recipe to write |
+| `source_download` | Kept. A line can also name one file inside a zip (`<zip>#<file>`): only that file is downloaded, by range requests. A `.gz` is unpacked | Zenodo has the lidar strips in zips of up to 29 GB |
+| Not there | **`source_rasterize`**: finds the ground in a point cloud and grids it, with PDAL | Mapterhorn starts from elevation grids. INPE publishes points |
+| `source_bounds` | Kept, same `bounds.csv` | It gives the zoom |
+| `source_polygonize` | Left out | The tiles that hold data are found from the pixels |
+| `aggregation_covering`: work is cut in zoom 12 tiles, each with its list of sources | Left out | One source, a few hundred tiles, one computer |
+| Zoom rule: the first zoom whose pixels are smaller than the source's | Kept | 1 m data gives zoom 17 |
+| `aggregation_reproject`: cubic spline to Web Mercator | Kept | |
+| `aggregation_merge`: sources on top of each other, with soft edges (a blur over 150 m) | Left out. Where two files of one source overlap, the first one is kept | There is nothing under our data to blend into |
+| `downsampling`: a pixel is the mean of four | Changed: the mean of those that have data | Mapterhorn counts a missing tile as 0 m. That would make a cliff around ours |
+| Rounding: 1.6 cm at zoom 17, twice as much at each lower zoom, at most 1 m | Kept | It makes the files much smaller |
+| Terrarium, lossless WebP, 512 px | Kept | |
+| `bundle`: one archive for the planet, others per region | One archive per source, zoom 6 and up | They are small |
+| Not there | **Check**: every tile is read back and compared | |
+
+## No other terrain around the data
+
+Mapterhorn fills the gaps with a coarser source. We do not: the end of the good data must be easy to see. So the archive holds only the tiles that touch the data, and the app draws nothing outside it.
+
+A tile cannot say "no data" with transparency. MapLibre ignores it in elevation tiles, and browsers change the colours of transparent pixels. So we use one free bit. Because of the rounding, the last bit of the blue value is always 0 up to zoom 18:
+
+- **Blue is even**: a real height.
+- **Blue is odd**: outside the data. The height there is made up: it goes on smoothly from the edge, so it makes no wall. A program that does not know this rule shows a soft slope there, and nothing worse.
+
+In the app ([`lib/hosted-terrain.ts`](https://github.com/Iconem/terrain-viewer/blob/main/lib/hosted-terrain.ts)), any archive under `/hosted-terrain/` is read with this rule:
+
+| Part of the app | Outside the data |
+|---|---|
+| Hillshade, color relief | Nothing, and a thin line along the edge |
+| Slope, openness, local relief and the other computed modes, lighting effects, shadows | Nothing |
+| 3D surface | The smooth, made-up ground, so there is no wall. The basemap lies on it |
+| Elevation picker and export | No value. In 3D the picker reads the 3D surface, so it gives the made-up height |
+| Contours | **They go on over the made-up ground.** The contour library has no "no data" |
+
+## Add a source
+
+1. Check the licence. It must let us publish the data again. Like Mapterhorn, we refuse data that forbids commercial use, or that has no licence.
+2. Add a folder `hosted-terrain/source-catalog/<id>/` with:
+   - `metadata.json`: the same fields as the others (name, website, license, producer, producer_short, resolution, access_year)
+   - `file_list.txt`: one address a line
+   - `LICENSE.md`: the licence and the citation
+   - `pointcloud.json`, only for `.laz` files: the windows to keep, in the file's own coordinates, and the PDAL steps that find the ground
+3. Run the Action, on `main` or on your branch:
+
+   ```bash
+   gh workflow run hosted-terrain.yml -R Iconem/terrain-viewer --ref <branch> -f source=<id>
+   ```
+
+   It puts `<id>.pmtiles` on the [`hosted-terrain` release](/dev/releases). The site does not change yet.
+4. Take the archive into the site, and commit the lock:
+
+   ```bash
+   pnpm datasets:adopt public/hosted-terrain/<id>.pmtiles --release hosted-terrain
+   git add datasets.lock.json
+   ```
+
+5. Add an entry to `lib/custom-sources.json`: copy `custom-mx-gliht-kiuic`, and change the id, the address, the zooms, the bounds and the credit. The end of the Action's log gives the bounds of each file. If the source has places far from each other, add one entry per place, all with the same address: opening an entry then flies to its data.
+
+To run it on your computer (`pip install numpy rasterio pillow pmtiles`, and PDAL for point clouds):
+
+```bash
+python -I hosted-terrain/pipelines/run.py <id>
+```
+
+The archive is in `.cache/hosted-terrain/<id>/bundle-store/`. Downloads are kept for the next run.
+
+## Good to know
+
+- **Commit the lock soon after a run.** The site's build refuses an archive that is not the one named in `datasets.lock.json`.
+- **The website's size.** GitHub Pages allows 1 GB for the whole site. Count about 2 MB per km² of 1 m data.
+- **The desktop app** does not carry these archives. It reads them from the website (`WEB_ONLY` in `desktop/gen-config.mjs`).
+- **Only published places.** Lidar can show an earthwork that no one has published. It must not go on the map: its position would help looters. Cut the window so that it stays out, and tell the researchers.
+- The ground is found by a program. Under thick forest few points reach the ground, and small bumps there are often noise.
+
+## Credits
+
+- **G-LiHT**: NASA Goddard Space Flight Center. Cook et al. 2013, [NASA Goddard's LiDAR, Hyperspectral and Thermal (G-LiHT) Airborne Imager](https://doi.org/10.3390/rs5084045), *Remote Sensing* 5(8). See [NASA G-LiHT](/dev/g-liht).
+- **EBA**: Ometto et al. 2023, lidar transects of the Brazilian Amazon, [Acre and Rondônia](https://doi.org/10.5281/zenodo.7689909) and [Mato Grosso, Amazonas and Pará](https://doi.org/10.5281/zenodo.7636454), CC BY 4.0. We found the ground again and gridded it at 1 m.

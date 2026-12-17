@@ -62,6 +62,6 @@ On Windows run the build from PowerShell or cmd, not Git Bash: the release step 
 
 ## Files left out of the bundles, and testing an update
 
-`gen-config.mjs` leaves out the `dist/` folders listed in `WEB_ONLY` (`bathymetry/`: the app reads INFOMAR's grids from the website by absolute address), and `desktop.yml` sets `DATASETS_SKIP=public/bathymetry` so they are not downloaded either. For a local desktop build: `DATASETS_SKIP=public/bathymetry pnpm build`.
+`gen-config.mjs` leaves out the `dist/` folders listed in `WEB_ONLY` (`bathymetry/` and `hosted-terrain/`: the app reads INFOMAR's grids and the heights we host from the website by absolute address), and `desktop.yml` sets `DATASETS_SKIP=public/bathymetry,public/hosted-terrain` so they are not downloaded either. For a local desktop build: `DATASETS_SKIP=public/bathymetry,public/hosted-terrain pnpm build`.
 
 To test the updater on Windows without touching an installed app or a release: build twice with two `BUILD_VERSION`s after replacing, in the generated `electrobun.config.ts`, the identifier (`com.iconem.<something>`, the prefix `selfUpdating` looks for), the name and `release.baseUrl` (`http://127.0.0.1:<port>`); serve the second build's `artifacts/` there; run the first from `%LOCALAPPDATA%\<identifier>\stable\app`. Limit the local server to about 15 MB/s: the runtime's fetch drops a loopback download that arrives at full speed ("The socket connection was closed unexpectedly").

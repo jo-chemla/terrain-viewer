@@ -5,7 +5,7 @@ icon: DatabaseZap
 description: The elevation datasets the library streams from other people's buckets, the index each one needs (an upstream VRT, a VRT built here and kept on a GitHub release, a small committed ledger, or none), their resolution, extent and size, how to open the same indexes in QGIS or GDAL, and the releases that hold what the repository does not
 ---
 
-The terrain library streams most of its datasets straight from the bucket of whoever publishes them: nothing is re-hosted. What a dataset needs in order to be streamed is an **index**, something that says which file covers which ground. This page lists the indexes the library relies on, where each one lives, and how heavy it is. Every one of them is plain GDAL material, so the same URL opens in QGIS, `gdalinfo` or titiler.
+The terrain library streams most of its datasets straight from the bucket of whoever publishes them. Only a few small ones are [re-hosted](/dev/hosted-terrain). What a dataset needs in order to be streamed is an **index**, something that says which file covers which ground. This page lists the indexes the library relies on, where each one lives, and how heavy it is. Every one of them is plain GDAL material, so the same URL opens in QGIS, `gdalinfo` or titiler.
 
 ## Kinds of index
 
@@ -15,6 +15,7 @@ The terrain library streams most of its datasets straight from the bucket of who
 | Hosted VRT | One CRS, thousands of COGs, no VRT upstream | The [dataset-indexes release](https://github.com/Iconem/terrain-viewer/releases/tag/dataset-indexes), served by this site at `/vrt/` | Scotland LiDAR |
 | Hosted footprints | Where a provider has data, as GeoJSON for the coverage overlays | Same release, served at `/coverage/` | Bing, Google and Esri 3D, FLAI, OpenTopography |
 | Hosted cut-outs | The publisher only offers large zips, and a few hundred small places matter | The [infomar-wrecks release](https://github.com/Iconem/terrain-viewer/releases/tag/infomar-wrecks), served at `/bathymetry/` | INFOMAR's survey grids [around shipwrecks](#infomar-cut-outs-around-the-wrecks) |
+| Hosted terrain | A small survey that nobody streams | The [hosted-terrain release](https://github.com/Iconem/terrain-viewer/releases/tag/hosted-terrain), served at `/hosted-terrain/` | Kiuic, two Amazon earthworks: [Hosted terrain](/dev/hosted-terrain) |
 | Committed ledger | Many CRS, so no single VRT can exist; a small list of what covers where | `public/` in the repository | Open Buildings 2.5D (80 KB) |
 | None | The file address follows from the coordinates | Nowhere | GEM-15 |
 

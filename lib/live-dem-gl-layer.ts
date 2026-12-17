@@ -29,6 +29,7 @@
 // shading on a cached drape).
 import type { CustomLayerInterface, CustomRenderMethodInput, CustomTerrainRenderInput, Map as MapLibreMap } from "maplibre-gl"
 import { createTileMesh } from "maplibre-gl"
+import { isHostedTerrain } from "./hosted-terrain"
 import { computeNormalPixels } from "./normals-protocol"
 import { groundResolutionM, tileRowToLatRad, RAD_TO_DEG, type UpstreamEncoding } from "./normal-derived-protocol"
 
@@ -84,7 +85,8 @@ float demTexel(ivec2 c) {
   // c is a tile-pixel index in [-1, n]; +1 shifts into the padded texture.
   // The clamp only engages for a tile-edge fragment's outer stencil taps —
   // the same positions the CPU pipeline's own edge pixels clamped.
-  return texelFetch(u_dem, clamp(c + ivec2(1), ivec2(0), ivec2(int(u_demDim) + 1)), 0).r;
+  float e = texelFetch(u_dem, clamp(c + ivec2(1), ivec2(0), ivec2(int(u_demDim) + 1)), 0).r;
+  return e > 50000.0 ? e - 100000.0 : e; // OUTSIDE_DATA
 }
 
 // Bilinear elevation at continuous tile-pixel coords p in [0, n].
@@ -121,10 +123,16 @@ vec2 hornDxDy(vec2 p) {
 // (x=east, y=south, z=up) tile-local unit normal — the CPU path's
 // normalize(vec3(-dx, -dy, 1)) with live exaggeration.
 vec3 demNormal(vec2 uv, float exaggeration) {
+  if (texelFetch(u_dem, clamp(ivec2(floor(uv * u_demDim)) + 1, ivec2(0), ivec2(int(u_demDim) + 1)), 0).r > 50000.0) discard;
   vec2 g = hornDxDy(uv * u_demDim);
   return normalize(vec3(-g * exaggeration, 1.0));
 }
 `
+
+/** Added to a height outside the data of an archive we host
+ *  (lib/hosted-terrain.ts): the shader draws nothing there and takes it off
+ *  for the slopes of the pixels beside it. */
+const OUTSIDE_DATA = 100000
 
 // 2D: the tile's mesh through MapLibre's projection prelude. u_uvRect maps
 // the tile onto the DEM texture actually bound (itself, or the matching
@@ -338,6 +346,11 @@ export abstract class LiveDemGlLayer<O extends LiveDemOptions> implements Custom
         this.pending.delete(key)
         if (this.disposed || !this.gl) return
         const gl = this.gl
+        // A copy: the grid is shared with the raster protocols.
+        const { paddedValid } = grid
+        const heights = paddedValid && isHostedTerrain(this.options.upstreamTemplate)
+          ? grid.padded.map((v, i) => (paddedValid[i] ? v : v + OUTSIDE_DATA))
+          : grid.padded
         const texture = gl.createTexture()!
         gl.bindTexture(gl.TEXTURE_2D, texture)
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
@@ -346,7 +359,7 @@ export abstract class LiveDemGlLayer<O extends LiveDemOptions> implements Custom
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, grid.stride, grid.stride, 0, gl.RED, gl.FLOAT, grid.padded)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, grid.stride, grid.stride, 0, gl.RED, gl.FLOAT, heights)
         const latCenterDeg = tileRowToLatRad(y + 0.5, z) * RAD_TO_DEG
         const invGroundRes = 1 / groundResolutionM(latCenterDeg, z, this.options.tileSize)
         this.textures.set(key, { texture, lastUsed: this.frameCounter, invGroundRes })

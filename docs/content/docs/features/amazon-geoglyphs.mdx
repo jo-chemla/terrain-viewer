@@ -10,7 +10,21 @@ Below, 21 of them. **Click a picture to open Terrain Viewer on the site in a 2×
 
 <OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.9608&lng=-67.4983&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=mapterhorn&terrainSourceB=mapterhorn&showRasterBasemap=true&basemapSourceB=esri&vizSync=false&vizViews=showHillshade%3AA%3BshowRasterBasemap%3AB&hillshadeMethod=standard&place=Jac%C3%B3+S%C3%A1">Open Jacó Sá: hillshade beside imagery</OpenInApp>
 
-## The short answer: imagery only
+## One ring ditch in real terrain
+
+Lidar does show these earthworks. Between 2016 and 2018 INPE, Brazil's space research institute, flew narrow strips over the forest with a laser scanner (the EBA project), and published the points. One strip in Acre crosses a ring ditch. It is not one of the 21 below, but it is in the published lists of sites ([Peripato et al. 2023](https://doi.org/10.1126/science.ade2541), [Walker et al. 2023](https://doi.org/10.5281/zenodo.7651334)). We made 1 m terrain from it ([how](/dev/hosted-terrain)).
+
+![Hillshade of a ring ditch in Acre, about 90 m wide: sharp in the 1 m lidar terrain on the left, with a thin dark line where the strip ends, and absent from the 30 m global terrain on the right](/screenshots/amazon-geoglyphs/acre-ring-ditch-lidar.webp)
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=-9.8548&lng=-67.2714&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=2x1&terrainSourceA=custom-br-eba-acre-ring-ditch&terrainSourceB=mapterhorn&showHillshade=true&showRasterBasemap=false&hillshadeMethod=standard">Open the ring ditch: lidar beside the global terrain</OpenInApp>
+
+On the left, the ring is about 90 m wide and its ditch is 1.5 to 2 m deep. Low banks beside it look like old roads. On the right, the same place in the global 30 m terrain shows nothing. The strip is about 500 m wide: outside it there is no data, so the map stays empty.
+
+A second strip, in Pará, crosses a fainter earthwork from Peripato's list: an enclosure with square corners, its ditch only 0.5 m deep. <OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.5&lat=-1.9758&lng=-55.6038&pitch=0&bearing=0&terrainSourceA=custom-br-eba-para-enclosure&showHillshade=true&showRasterBasemap=false&hillshadeMethod=standard">Open the enclosure in Pará</OpenInApp>
+
+Both are in the [Library](/features/terrain-sources) as **BRA - EBA lidar 1m**. Data: Ometto et al. 2023, [Acre and Rondônia](https://doi.org/10.5281/zenodo.7689909), [Mato Grosso, Amazonas and Pará](https://doi.org/10.5281/zenodo.7636454), CC BY 4.0.
+
+## The 21 sites: imagery only
 
 **None of the 21 shows in the terrain.** Every one is plain in Esri's imagery (or faint for a few), as crop marks and ditch lines in the grass, or as a ring of trees left standing in the ditch. In the hillshade, the only shapes are forest edges, tree clumps and valleys.
 
@@ -21,7 +35,7 @@ Finer global terrain does not help here, and Brazil has no open national lidar. 
 - **GEM-15 DSM and DTM** (Google's 15 m stereo-satellite model, in the [Library](/features/terrain-sources)): pasture comes out as flat as in GLO-30, the forest is noisier, and there are void patches (Google masks some Amazon areas). Being a 15 m source, with the basemap hidden it also caps the camera at zoom 14, too far out to frame a 200 m enclosure well (a shown basemap, or a finer source in another view, lifts the cap: see [How far the camera zooms in](/features/byod#how-far-the-camera-zooms-in)).
 - **ANADEM** (an AI bare-earth model derived from GLO-30, South America): smoother still, nothing.
 
-The geoglyphs show in terrain only where airborne lidar has flown, and there they also show those still under forest. That is how [Peripato et al. 2023](https://doi.org/10.1126/science.ade2541) (*Science*) found 24 earthworks no one had seen, under forest, in airborne lidar transects across Amazonia. None of that lidar is streamable as a terrain source today: NASA's Sustainable Landscapes Brazil surveys, the one open 1 m lidar of the Amazon, need an Earthdata login and fly forest plots; their footprints are in [Coverage overlays](/features/coverage-overlays#what-is-offered). The 2,081 sites Walker et al. 2023 compiled, earthworks and dark earths, are in the authors' data release ([Zenodo 10.5281/zenodo.7651334](https://doi.org/10.5281/zenodo.7651334)); converted to GeoJSON they can be added as a [vector overlay of your own](/features/vector-overlays). If a public copy appears, add it under [Bring Your Own Data](/features/byod) and open the same links with it as view A's terrain.
+The geoglyphs show in terrain only where airborne lidar has flown, and there they also show those still under forest. That is how [Peripato et al. 2023](https://doi.org/10.1126/science.ade2541) (*Science*) found 24 earthworks no one had seen, under forest, in airborne lidar transects across Amazonia. No server streams that lidar, so we host two small pieces of it ([above](#one-ring-ditch-in-real-terrain)). NASA's Sustainable Landscapes Brazil surveys, the other open 1 m lidar of the Amazon, need an Earthdata login and fly forest plots; their footprints are in [Coverage overlays](/features/coverage-overlays#what-is-offered). The 2,081 sites Walker et al. 2023 compiled, earthworks and dark earths, are in the authors' data release ([Zenodo 10.5281/zenodo.7651334](https://doi.org/10.5281/zenodo.7651334)); converted to GeoJSON they can be added as a [vector overlay of your own](/features/vector-overlays). If a public copy appears, add it under [Bring Your Own Data](/features/byod) and open the same links with it as view A's terrain.
 
 ![GEM-15 DSM hillshade at Fazenda Iquiri II (left) beside Esri World Imagery (right): the square is sharp in the imagery and absent from the 15 m surface model, whose only relief is the forest to the north](/screenshots/amazon-geoglyphs/gem15-dsm-fazenda-iquiri.png)
 

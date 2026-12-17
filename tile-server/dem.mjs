@@ -251,6 +251,8 @@ export function loadTileUrl(url, enc) {
       if (!bitmap) return null
       const px = await pixelsOf({ data: bitmap })
       data = px.data; width = px.width; height = px.height; holeBelow = 255
+      // The archives we host mark the outside of their data in blue (lib/hosted-terrain.ts).
+      if (/\/hosted-terrain\/[^/]+\.pmtiles\//.test(url)) for (let i = 0; i < data.length; i += 4) if (data[i + 2] & 1) data[i + 3] = 0
     }
     return { width, height, data: decode(data, width * height, enc, holeBelow) }
   })().catch(() => null)

@@ -1,0 +1,15 @@
+{
+    "windows": {
+        "NP_T-0414.laz": [[688857, 8909451, 690211, 8910852]],
+        "NP_T-0333.laz": [[655007, 9781205, 655557, 9781790]]
+    },
+    "stages": [
+        {"type": "filters.assign", "value": ["Classification = 0", "ReturnNumber = 1 WHERE ReturnNumber < 1", "NumberOfReturns = 1 WHERE NumberOfReturns < 1"]},
+        {"type": "filters.outlier", "method": "statistical", "mean_k": 8, "multiplier": 3},
+        {"type": "filters.outlier", "method": "radius", "radius": 3, "min_k": 3, "where": "Classification != 7"},
+        {"type": "filters.smrf", "cell": 1.0, "window": 25, "slope": 0.15, "threshold": 0.25, "scalar": 0.5, "ignore": "Classification[7:7]", "returns": "last,only"},
+        {"type": "filters.expression", "expression": "Classification == 2"},
+        {"type": "filters.delaunay"},
+        {"type": "filters.faceraster", "resolution": 1.0, "max_triangle_edge_length": 40}
+    ]
+}

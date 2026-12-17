@@ -13,6 +13,8 @@
 // "Cache computed viz-mode tiles" switch in Settings (cacheVizTilesAtom),
 // synced here via setTileResultCacheEnabled.
 
+import { clipToHostedData } from "./normal-derived-protocol"
+
 const MAX_BYTES = 96 * 1024 * 1024
 
 // An entry is whatever the protocol produced: raw PNG bytes, or - the normal
@@ -97,7 +99,13 @@ function put(key: string, data: CacheEntry) {
  *  (cacheControl etc.) survive on a miss. */
 export function withTileResultCache<
   T extends (params: { url: string }, abortController: AbortController) => Promise<{ data: Uint8Array | ImageBitmap }>,
->(inner: T): T {
+>(handler: T): T {
+  // Every computed mode comes through here: one place to empty what lies
+  // outside the data of the small archives we host.
+  const inner = async (params: { url: string }, abortController: AbortController) => {
+    const result = await handler(params, abortController)
+    return /%2Fhosted-terrain%2F/i.test(params.url) ? clipToHostedData(params.url, result, abortController.signal) : result
+  }
   const wrapped = async (params: { url: string }, abortController: AbortController) => {
     if (!enabled) return inner(params, abortController)
     const url = params.url

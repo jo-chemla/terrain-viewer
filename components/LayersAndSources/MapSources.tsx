@@ -7,6 +7,7 @@ import { findTerrainSource } from "@/lib/terrain-catalog"
 import { builtinBasemap } from "@/lib/basemap-sources"
 import { findDatedImagery } from "@/lib/dated-imagery"
 import { entryUrl } from "@/lib/source-schema"
+import { HOLES, isHostedTerrain } from "@/lib/hosted-terrain"
 import type { TerrainSource } from "@/lib/terrain-types"
 import { useCogProtocolVsTitilerAtom, highResTerrainAtom, viewportCenterAtom, cesiumDetailOffsetAtom, osmBuildings3dAtom, allmapsRemoveColorAtom, geHiDpiTilesAtom, type CustomTerrainSource, type CustomBasemapSource, type AllmapsRemoveColor } from "@/lib/settings-atoms"
 import { buildUnpaperUrl, sampleTileFor } from "@/lib/unpaper-protocol"
@@ -404,6 +405,11 @@ export const TerrainSources = memo(({
 
     if (!effectiveSourceConfig) return null
 
+    // The archives we host (lib/hosted-terrain.ts): the 2D layers get holes
+    // outside the data, the 3D surface the smooth heights.
+    const hosted = effectiveSourceConfig.tiles?.some(isHostedTerrain)
+    const layersConfig = hosted ? { ...effectiveSourceConfig, tiles: effectiveSourceConfig.tiles!.map((t) => t + HOLES) } : effectiveSourceConfig
+
     return (
         <>
             {/* resolvedCogUrl in the key: re-picking a different file for the same
@@ -417,7 +423,7 @@ export const TerrainSources = memo(({
                 no-op'd with a console warning rather than actually applied, so a
                 probed maxzoom change has to force a remount to take effect. */}
             <Source id="terrainSource"  key={`terrain-${source}-${highResTerrain}-${resolvedCogUrl}-${effectiveSourceConfig.maxzoom}-${JSON.stringify(tilesOrUrl(effectiveSourceConfig))}`}  {...effectiveSourceConfig} />
-            <Source id="hillshadeSource" key={`hillshade-${source}-${highResTerrain}-${resolvedCogUrl}-${effectiveSourceConfig.maxzoom}-${JSON.stringify(tilesOrUrl(effectiveSourceConfig))}`} {...effectiveSourceConfig} />
+            <Source id="hillshadeSource" key={`hillshade-${source}-${highResTerrain}-${resolvedCogUrl}-${effectiveSourceConfig.maxzoom}-${JSON.stringify(tilesOrUrl(layersConfig))}`} {...layersConfig} />
         </>
     )
 })
