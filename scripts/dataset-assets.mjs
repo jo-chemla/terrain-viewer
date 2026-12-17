@@ -13,6 +13,7 @@
 //   node scripts/dataset-assets.mjs pull            fetch what is missing or behind the lock
 //   node scripts/dataset-assets.mjs pull --strict   same, and fail when a file cannot be had (builds)
 //   node scripts/dataset-assets.mjs push <file...>  upload files under public/ to the release (gh), update the lock
+//   node scripts/dataset-assets.mjs push --by-hash <file...>  same, beside the file already there (see below)
 //   node scripts/dataset-assets.mjs pull --refresh  also re-fetch the rolling files
 //   node scripts/dataset-assets.mjs adopt <dir/file...> --release <tag>
 //                                                   take files a workflow put on a release into public/ and the lock
@@ -21,6 +22,12 @@
 // An entry with its own "release" comes from that release instead of
 // `dataset-indexes` (the INFOMAR wreck cut-outs, made by
 // .github/workflows/infomar-cutouts.yml).
+//
+// `push --by-hash` uploads the file under a name that holds its hash
+// (eba-amazon-1a2b3c4d5e6f.pmtiles) and writes that name in the entry's
+// "asset"; the file keeps its own name under public/. Nothing on the release is
+// replaced, so a build of main, whose lock still names the old file, goes on
+// working until the new lock is merged. Use it for a file that is already live.
 //
 // An entry marked "rolling": true in the lock is not pinned to its hash: the
 // monthly coverage workflow (.github/workflows/coverage-rebuild.yml) replaces
@@ -40,9 +47,9 @@
 
 import { createHash } from "node:crypto"
 import { existsSync } from "node:fs"
-import { mkdir, readFile, writeFile, stat } from "node:fs/promises"
+import { copyFile, mkdir, readFile, rm, writeFile, stat } from "node:fs/promises"
 import { execFileSync } from "node:child_process"
-import { basename, dirname, join, relative, resolve } from "node:path"
+import { basename, dirname, extname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -76,7 +83,7 @@ async function pull() {
       kept++; continue
     }
     try {
-      const url = `https://github.com/${REPO}/releases/download/${f.release ?? lock.release}/${f.name}`
+      const url = `https://github.com/${REPO}/releases/download/${f.release ?? lock.release}/${f.asset ?? f.name}`
       const res = await fetch(url)
       if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`)
       const buf = Buffer.from(await res.arrayBuffer())
@@ -117,8 +124,15 @@ async function push() {
     }
     const sha = await fileSha(path)
     if (!sha) throw new Error(`${a} does not exist`)
-    if (mode === "push") execFileSync("gh", ["release", "upload", release ?? lock.release, path, "-R", REPO, "--clobber"], { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] })
-    const entry = { name, dir, size: (await stat(path)).size, sha256: sha, ...(release ? { release } : {}) }
+    const asset = mode === "push" && process.argv.includes("--by-hash") ? `${basename(name, extname(name))}-${sha.slice(0, 12)}${extname(name)}` : undefined
+    if (mode === "push") {
+      const from = asset ? join(ROOT, ".cache", asset) : path
+      if (asset) { await mkdir(dirname(from), { recursive: true }); await copyFile(path, from) }
+      try {
+        execFileSync("gh", ["release", "upload", release ?? lock.release, from, "-R", REPO, "--clobber"], { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] })
+      } finally { if (asset) await rm(from, { force: true }) }
+    }
+    const entry = { name, dir, size: (await stat(path)).size, sha256: sha, ...(release ? { release } : {}), ...(asset ? { asset } : {}) }
     if (lock.files[i]?.rolling || process.argv.includes("--rolling")) entry.rolling = true
     if (i >= 0) lock.files[i] = entry; else lock.files.push(entry)
     seen[`${dir}/${name}`] = sha

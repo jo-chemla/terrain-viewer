@@ -11,7 +11,7 @@ Two sources are made this way:
 | Source | Data | What it shows | Finest zoom | Data | Archive |
 |---|---|---|---|---|---|
 | `gliht-kiuic` | NASA G-LiHT, 1 m, public domain | The Maya town of Kiuic and its hills, Yucatan | 17 | 42 km² | 78 MB |
-| `eba-amazon` | INPE's EBA lidar strips, 1 m, CC BY 4.0 | A ring ditch in Acre and a ditched enclosure in Pará | 17 | 1.1 km² | 2.1 MB |
+| `eba-amazon` | INPE's EBA lidar strips, 1 m, CC BY 4.0 | A ring ditch in Acre, and a ditched enclosure and a second ditch in Pará | 17 | 1.2 km² | 2.2 MB |
 
 <OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=14&lat=20.10&lng=-89.557&pitch=0&bearing=0&terrainSourceA=custom-mx-gliht-kiuic&showHillshade=true&showColorRelief=true&hypsoRange=view&showRasterBasemap=false">Kiuic, the hosted lidar</OpenInApp>
 
@@ -77,6 +77,13 @@ In the app ([`lib/hosted-terrain.ts`](https://github.com/Iconem/terrain-viewer/b
    git add datasets.lock.json
    ```
 
+   When the site already serves an archive of that name, do not run the Action: it replaces the file that the live site's lock names, and `main` cannot build until your lock is merged. Run the pipeline on your computer, copy the archive to `public/hosted-terrain/`, and publish it beside the old one:
+
+   ```bash
+   node scripts/dataset-assets.mjs push --by-hash public/hosted-terrain/<id>.pmtiles
+   git add datasets.lock.json
+   ```
+
 5. Add an entry to `lib/custom-sources.json`: copy `custom-mx-gliht-kiuic`, and change the id, the address, the zooms, the bounds and the credit. The end of the Action's log gives the bounds of each file. If the source has places far from each other, add one entry per place, all with the same address: opening an entry then flies to its data.
 
 To run it on your computer (`pip install numpy rasterio pillow pmtiles`, and PDAL for point clouds):
@@ -92,7 +99,7 @@ The archive is in `.cache/hosted-terrain/<id>/bundle-store/`. Downloads are kept
 - **Commit the lock soon after a run.** The site's build refuses an archive that is not the one named in `datasets.lock.json`.
 - **The website's size.** GitHub Pages allows 1 GB for the whole site. Count about 2 MB per km² of 1 m data.
 - **The desktop app** does not carry these archives. It reads them from the website (`WEB_ONLY` in `desktop/gen-config.mjs`).
-- **Only published places.** Lidar can show an earthwork that no one has published. It must not go on the map: its position would help looters. Cut the window so that it stays out, and tell the researchers.
+- **Only published places.** Lidar can show an earthwork that no one has published. It must not go on the map: its position would help looters. Cut the window so that it stays out, and tell the researchers. One exception was decided by hand, in December 2026: the [second ditch in Pará](/features/amazon-geoglyphs#one-ring-ditch-in-real-terrain), 450 m from a published site.
 - The ground is found by a program. Under thick forest few points reach the ground, and small bumps there are often noise.
 
 ## Credits
