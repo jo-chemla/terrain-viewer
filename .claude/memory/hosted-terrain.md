@@ -35,4 +35,7 @@ that is in no published list stays out of the window, the docs and the commits.
 Exception the user asked for (2026-12-17): the second ditch on NP_T-0333 in Pará is in the archive
 (its own window, so that nothing else new shows) and on the Amazon geoglyphs page. Drafts for IPHAN
 and the authors are outside the repository; if they ask, remove the window, the entry text and the docs part.
+The user is holding the IPHAN and authors emails (2026-12-17): better with more datasets, as IPHAN could
+become a user of the app for its lidar campaigns. Do not ask again at each round.
+Outlines: `node scripts/build-hosted-terrain-coverage.mjs` -> `hosted-terrain.geojson` on the release.
 See [[hostable-datasets]], [[infomar-fine-grids]].

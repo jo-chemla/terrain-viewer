@@ -7,6 +7,7 @@ import type { FeatureCollection, Feature, Polygon, Position } from "geojson"
 import customSources from "./custom-sources.json"
 import { coverageVisibleAtom, type CustomTerrainSource, type CustomBasemapSource } from "./settings-atoms"
 import { loadEliCoverageFeatures } from "./eli-geometry"
+import { isHostedTerrain } from "./hosted-terrain"
 import { QMS_API, QMS_SUPPORTED_TYPES, parseQmsExtent, type QmsSearchResult } from "./qms"
 
 /**
@@ -569,6 +570,17 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
   if (kind === "lib" || kind === "blib") {
     const s = (kind === "lib" ? TERRAIN_LIB : BASEMAP_LIB).find((x) => x.id === key)
     if (!s?.bounds) return empty
+    // An archive we host: the outline of its data, not the box around it
+    // (scripts/build-hosted-terrain-coverage.mjs). The box if the file fails.
+    if (kind === "lib" && isHostedTerrain((s as CustomTerrainSource).url)) {
+      try {
+        const res = await fetch(`${import.meta.env.BASE_URL}coverage/hosted-terrain.geojson`, { cache: "no-cache" })
+        const features = res.ok ? ((await res.json()) as FeatureCollection).features.filter((f) => f.properties?.library === key) : []
+        if (features.length) return { type: "FeatureCollection", features: features.map((f) => ({ ...f, properties: { ...f.properties,
+          overlay: id, hollow: false, color: OVERLAY_COLORS.library, label: s.name,
+          detail: `Terrain library (${s.type}) · outline of the data · ${f.properties?.km2} km²`, url: s.infoUrl ?? "", resolutionM: s.resolutionM, maxzoom: s.maxzoom } })) }
+      } catch { /* the box below */ }
+    }
     return one(id, rect(s.bounds), { color: kind === "lib" ? OVERLAY_COLORS.library : OVERLAY_COLORS.basemapLibrary, label: s.name,
       detail: `${kind === "lib" ? "Terrain library" : "Basemap library"} (${s.type}) · declared bounds`, url: s.infoUrl ?? "",
       resolutionM: s.resolutionM, maxzoom: s.maxzoom })

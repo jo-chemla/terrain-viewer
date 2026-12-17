@@ -56,6 +56,13 @@
       "sha256": "2ebc3616696c53ed5da96748674fb9e507d5af3c0a6ca5b6717245282fd6ee7f"
     },
     {
+      "name": "hosted-terrain.geojson",
+      "dir": "public/coverage",
+      "size": 19226,
+      "sha256": "1d006e749faac038265140ba59bf8e90e3bbb5637a235d35d8c74583baec4324",
+      "release": "hosted-terrain"
+    },
+    {
       "name": "national-lidar.geojson",
       "dir": "public/coverage",
       "size": 334114,

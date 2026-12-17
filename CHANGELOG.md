@@ -1,3 +1,19 @@
+# Changelog — The Outline of Our Own Lidar
+
+<!-- released: 2026-12-17T22:21 -->
+
+#### TL;DR
+
+- **Coverage** of the terrains we host follows the edge of their data instead of a rectangle.
+
+#### Details
+
+##### Docs
+
+- The outlines are a GeoJSON on the hosted terrain release, free to download.
+- INFOMAR shipwrecks shows the Kowloon Bridge on three grids: 10 m, 2 m and INFOMAR's own picture.
+- Roadmap: mapping projects, as in the HOT Tasking Manager and MapRoulette.
+
 # Changelog — Contours Everywhere the Terrain Is
 
 <!-- released: 2026-12-17T17:04 -->

@@ -25,7 +25,7 @@ The pipeline is a small copy of [Mapterhorn](https://mapterhorn.com)'s, which ma
 | `source_download` | Kept. A line can also name one file inside a zip (`<zip>#<file>`): only that file is downloaded, by range requests. A `.gz` is unpacked | Zenodo has the lidar strips in zips of up to 29 GB |
 | Not there | **`source_rasterize`**: finds the ground in a point cloud and grids it, with PDAL | Mapterhorn starts from elevation grids. INPE publishes points |
 | `source_bounds` | Kept, same `bounds.csv` | It gives the zoom |
-| `source_polygonize` | Left out | The tiles that hold data are found from the pixels |
+| `source_polygonize` | After the archive: [outlines of the data](#outlines-of-the-data) | The tiles that hold data are found from the pixels |
 | `aggregation_covering`: work is cut in zoom 12 tiles, each with its list of sources | Left out | One source, a few hundred tiles, one computer |
 | Zoom rule: the first zoom whose pixels are smaller than the source's | Kept | 1 m data gives zoom 17 |
 | `aggregation_reproject`: cubic spline to Web Mercator | Kept | |
@@ -54,6 +54,14 @@ In the app ([`lib/hosted-terrain.ts`](https://github.com/Iconem/terrain-viewer/b
 | 3D surface | The smooth, made-up ground, so there is no wall. The basemap lies on it |
 | Elevation picker and export | No value. In 3D the picker reads the 3D surface, so it gives the made-up height |
 | Contours | Nothing: the lines stop at the edge |
+
+## Outlines of the data
+
+[`hosted-terrain.geojson`](https://github.com/Iconem/terrain-viewer/releases/download/hosted-terrain/hosted-terrain.geojson), on the same release, has one polygon for each separate piece of data: three blocks at Kiuic, and the strips in Acre and Pará. Each one gives its source, producer, licence, web page, resolution and area. In the app, the [coverage](/features/coverage-overlays) of these library entries draws them instead of a rectangle.
+
+`node scripts/build-hosted-terrain-coverage.mjs` makes the file from the archives alone, by reading the mark of the last section. Its edges are 2 to 10 m off at most.
+
+**Why not in the same PMTiles?** An archive holds one type of tile: pictures or vectors, not both. Mapterhorn has the same split, with its coverage in vector tiles of their own. Five polygons take 19 KB, so a GeoJSON is enough. Past a few megabytes we would make vector tiles in a second archive, with Mapterhorn's layer name (`coverage`) and field (`source`).
 
 ## Add a source
 
@@ -85,6 +93,13 @@ In the app ([`lib/hosted-terrain.ts`](https://github.com/Iconem/terrain-viewer/b
    ```
 
 5. Add an entry to `lib/custom-sources.json`: copy `custom-mx-gliht-kiuic`, and change the id, the address, the zooms, the bounds and the credit. The end of the Action's log gives the bounds of each file. If the source has places far from each other, add one entry per place, all with the same address: opening an entry then flies to its data.
+
+6. Make the outlines again, and commit the lock:
+
+   ```bash
+   node scripts/build-hosted-terrain-coverage.mjs
+   pnpm datasets:push public/coverage/hosted-terrain.geojson --release hosted-terrain
+   ```
 
 To run it on your computer (`pip install numpy rasterio pillow pmtiles`, and PDAL for point clouds):
 

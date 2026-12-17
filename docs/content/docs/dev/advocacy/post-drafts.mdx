@@ -182,9 +182,11 @@ Context: https://terrain-viewer.iconem.com (drawing tools, GeoJSON/CSV/KML layer
 </Accordion>
 <Accordion title="Not posted · MapLibre GL JS issue 7146: coarse tiles with a narrow field of view">
 
-**Status: not posted** (drafted 2026-12-15, corrected the same day after measuring with 3D terrain on). A comment on [issue 7146](https://github.com/maplibre/maplibre-gl-js/issues/7146), ours. The first table runs `coveringTiles` from the 6.13.0 sources in Node; the second is a real Chrome with terrain, see [MapLibre terrain findings](/dev/maplibre-terrain-findings#narrow-lens).
+**Status: not posted** (drafted 2026-12-15; reworded 2026-12-17 to point at the terrain redesign and say it should wait for it). A comment on [issue 7146](https://github.com/maplibre/maplibre-gl-js/issues/7146), ours. The first table runs `coveringTiles` from the 6.13.0 sources in Node; the second is a real Chrome with terrain, see [MapLibre terrain findings](/dev/maplibre-terrain-findings#narrow-lens).
 
 ````md
+This should probably wait for the terrain redesign in #9281, which moves the code around it: there each source gets a `CoveringTilesStrategy`, but `defaultCalculateTileZoom` is unchanged, so the coarse tiles stay. I am leaving the analysis here so it can be picked up once that has landed.
+
 I think the cause is one step earlier than the final zoom: `pitchTileLoadingBehavior` is derived from `maxZoomLevelsOnScreen` (9.314) and the field of view, so the same nine zoom levels have to fit in whatever angle the lens covers. The narrower the lens, the steeper the fall-off per degree of pitch, and it applies to the tile under the center too: the exponent is about 1 at the default 36.87°, 2.3 at 10°, 3.7 at 5°.
 
 Deriving that exponent from the default field of view when the lens is narrower keeps the fall-off the default lens has, and leaves the default and wider lenses unchanged:
@@ -221,9 +223,9 @@ Without terrain nothing changes up to 60° of pitch. With 3D terrain the variabl
 
 Once loaded there are no holes, and the tile count of the terrain never exceeds that of the default lens at the same pitch. Results are the same on 6.22.0.
 
-`setSourceTileLodParams`, with a lower `maxZoomLevelsOnScreen` computed from the field of view, gives the same result from outside, but only without terrain. `TerrainTileManager.update` calls `coveringTiles` without the source's `calculateTileZoom`, so the terrain tiles keep the default fall-off. If the DEM source gets the call too, it loads finer tiles than the terrain tiles look for, and those fall back to a distant parent: at 5° and 70° the Matterhorn drops to 2,758 m, from a z5 DEM tile. Passing `calculateTileZoom: this.tileManager._source.calculateTileZoom` there fixes that, and then both routes pick the same terrain tiles.
+`setSourceTileLodParams`, with a lower `maxZoomLevelsOnScreen` computed from the field of view, gives the same result from outside, but today only without terrain: `TerrainTileManager.update` calls `coveringTiles` without the source's `calculateTileZoom`. In #9281 that class is gone, but `TerrainDEMTileStrategy.getTerrainTileIDs` still leaves the function out while `_getTileIDsInView` passes it, so the terrain's grid and its DEM tiles would not match. I will measure again once it has landed.
 
-Happy to open a PR with tests for either or both if this looks right to you, @NathanMOlson.
+Happy to open a PR with tests for the fall-off after that, if it looks right to you, @NathanMOlson and @cDurham.
 ````
 
 </Accordion>

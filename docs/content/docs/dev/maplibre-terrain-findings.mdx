@@ -48,7 +48,7 @@ The order of events on the failing view: terrain set, index built with no DEM, s
 
 **It works on terrain, and it is better than on a flat map**, because today the elevation mesh gets coarse along with the imagery. Nothing broke in the runs below.
 
-**The terrain redesign does not change this.** [PR 9281](https://github.com/maplibre/maplibre-gl-js/pull/9281) (open, read on 2026-12-17) rebuilds which part of MapLibre asks for which tiles. It does not mention 7146, and the function that makes tiles coarser with the lens and the pitch is the same before and after. It does bring an object that answers "which tiles does this view need" (`TileStrategy`), which would be a cleaner place for a fix than the one we patch. The app's own switch stays off by default, everywhere.
+**The terrain redesign does not change this.** [PR 9281](https://github.com/maplibre/maplibre-gl-js/pull/9281) (open, read on 2026-12-17) rebuilds which part of MapLibre asks for which tiles. It does not mention 7146, and the function that makes tiles coarser with the lens and the pitch is the same before and after. It does bring an object that answers "which tiles does this view need" (`CoveringTilesStrategy`), which would be a cleaner place for a fix than the one we patch. The app's own switch stays off by default, everywhere.
 
 ### Four ways compared
 
