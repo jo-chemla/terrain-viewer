@@ -18,8 +18,6 @@ The 3D side of the buildings: models of landmarks, roofs on ordinary buildings, 
 
 <p className="text-sm text-fd-muted-foreground italic">The same view with <strong>Real + inferred (guessed)</strong>: a roof guessed for each building that states none · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=16.6&lat=48.8716&lng=2.3318&pitch=60&bearing=-20&showLandmarks=true&landmarksRoofStyle=inferred" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
 
-<AppEmbed href="/?appMode=terrain&viewMode=3d&zoom=16.6&lat=48.8716&lng=2.3318&pitch=60&bearing=-20&showLandmarks=true&landmarksRoofStyle=inferred" title="The Paris Opéra, with inferred roofs" image="/screenshots/landmarks-opera-inferred.jpg" caption="The same view, live: the roofs of the pictures above. Drag with the right button to turn." />
-
 - **Landmark models**: about 3,600 glTF models of famous buildings, bridges and monuments, merged from [three open catalogs](#where-the-models-come-from), each with its checkbox. All three are on by default, and a building that two of them have is drawn once. From zoom 15, with a detailed version from zoom 17 where there is one. Each model hides the Overture buildings under its outline, and leaves the neighbors.
 - **Buildings (Overture)**: Overture's buildings extruded by their height (else 3 m a floor, else **Height when unknown**, shared with the 3D vector overlays; 0 hides them). From zoom 15. Under it:
   - **Roofs**: **Real roof shapes** (gabled, hipped, mansard, dome, onion …, with the roof color or material) where Overture has one, or **Flat** for every building. Overture takes them from OpenStreetMap's `roof:shape`, which few buildings have: in Paris, 4 % of OSM's 103,467 buildings and 40 % of its 7,102 building parts (2026-12-03); four central z14 tiles of Overture's 2026-11-18 release carry the same, 1 to 3 % of buildings and 25 to 60 % of parts. So with Real most of Paris stays flat-topped, with roofs on monuments, churches and the buildings mapped in parts: in the zoom 14 tile around the Opéra, 55 roofs for 5,317 buildings. The landmark models also hide the buildings under them, roofs included (Notre-Dame, the Opéra). The [3DTiled](https://github.com/jo-chemla/3dtiled-to-3dtiles) demo builds the same stated roofs and leaves the others flat as well.
@@ -97,6 +95,8 @@ OpenStreetMap states a roof's form in the tag [`roof:shape`](https://wiki.openst
 ![Twelve roof shapes drawn on the same small building, each with its English and French name: gabled, hipped, half-hipped, gambrel, mansard, saltbox, round, skillion, pyramidal, cone, dome, onion](/screenshots/roof-shapes-en-fr.png)
 
 <p className="text-sm text-fd-muted-foreground italic">The twelve common roof shapes, as the 3DTiled server draws them · from the <a href="https://docs.3dtiled.iconem.com/docs/guide/buildings-on-request/#roofs" target="_blank" rel="noopener noreferrer">3DTiled docs</a>. The app's own roofs differ in small ways: its mansard, for example, rises to a ridge where this one has a flat top.</p>
+
+<AppEmbed href="/?appMode=terrain&viewMode=3d&zoom=16.6&lat=48.8716&lng=2.3318&pitch=60&bearing=-20&showLandmarks=true&landmarksRoofStyle=inferred" title="The Paris Opéra, with inferred roofs" image="/screenshots/landmarks-opera-inferred.jpg" caption="Live: the guessed roofs of the Opéra quarter. Drag with the right button to turn." />
 
 | OSM value | English | French | In short | In the app |
 |---|---|---|---|---|

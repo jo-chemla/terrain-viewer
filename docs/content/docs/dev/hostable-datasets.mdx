@@ -7,19 +7,28 @@ description: Open terrain and seabed grids that no site streams to a browser, ra
 
 Some of the best elevation data is open but cannot be opened on the map. It sits in zip archives, in point clouds, or on servers that send no CORS header. For Irish wrecks this was solved by [cutting small squares out of the INFOMAR grids](/dev/dataset-indexes#infomar-cut-outs-around-the-wrecks) and hosting them as one PMTiles archive: 452 wrecks in 141 MB, built in 65 minutes by a GitHub Action.
 
-This page lists what else deserves the same work. Addresses, sizes and licences were checked on 2026-12-16 unless a line says otherwise. Nothing here is built yet.
+This page lists what is hosted today, then what else deserves the same work. Addresses, sizes and licences were checked on 2026-12-16 unless a line says otherwise.
+
+## Already hosted
+
+These sources are cut out or indexed by us and served with the app, because the publisher's files cannot be opened in a browser. How each one is built is on [Dataset indexes](/dev/dataset-indexes).
+
+| Source | What we host | Cell | Size | Licence |
+|---|---|---|---|---|
+| [INFOMAR survey grids around 452 Irish wrecks](/features/infomar-shipwrecks#finer-depths) | 600 m squares cut out of each survey, over INFOMAR's 10 m grid, in one PMTiles | 2 to 8 m | 141 MB | CC BY 4.0 |
+| [Scotland LiDAR](/dev/dataset-indexes#scotland-a-vrt-built-once-served-from-a-release) | Only the index (VRT); the heights stay on Scotland's server | 0.5 to 1 m | 17 MB | OGL v3 |
+| Quiriguá (Guatemala), Crater Elegante (Mexico) | Only the index; the heights stay on OpenTopography | 0.25 and 0.17 m | 6 KB | CC BY 4.0, CC0 |
+
+NOAA's own wreck surveys (BAG, 0.5 to 4 m) are not copied: the app reads them live from NOAA's server, so they disappear when that server is down.
 
 ## The ranking
 
 | Rank | Dataset | What it shows | Finest cell | To host | Licence | Effort |
 |---|---|---|---|---|---|---|
 | 1 | [Irish monuments, both sides of the border](#1-irish-monuments) | Newgrange, Knowth, Navan Fort, Skellig Michael | 0.1 to 2 m | about 120 MB (estimate) | CC BY 4.0 and OGL | One script, one Action of about 1 h |
-| 2 | [British wreck surveys and HMAS Canberra](#2-british-wreck-surveys-and-hmas-canberra) | HMS M2, HMS London, HMS K4, SS Mendi | 0.25 to 2 m | about 50 MB (estimate) | OGL-type, to read at download; CC BY 4.0 for Canberra | The INFOMAR script, after a person downloads 93 files |
-| 3 | [Amazon earthworks](#3-amazon-earthworks) | Ring ditches and roads in Acre | 1 m | under 10 MB (estimate) | CC BY 4.0 | Point cloud to ground model, 3 to 6 places |
-| 4 | [G-LiHT over Kiuic, Yucatán](#4-g-liht-over-kiuic) | Maya settlement in the Puuc hills | 1 m | about 140 MB or less | Public domain (NASA) | Three files to convert |
-| 5 | [Tells of the lower Danube](#5-tells-of-the-lower-danube) | Gumelnița, Sultana and other prehistoric mounds | 1 m | under 350 MB | CC BY 4.0 | Five files to convert |
-
-Two smaller finds need no hosting at all: see [Already streamable](#already-streamable).
+| 2 | [Amazon earthworks](#2-amazon-earthworks) | Ring ditches and roads in Acre | 1 m | under 10 MB (estimate) | CC BY 4.0 | Point cloud to ground model, 3 to 6 places |
+| 3 | [G-LiHT over Kiuic, Yucatán](#3-g-liht-over-kiuic) | Maya settlement in the Puuc hills | 1 m | about 140 MB or less | Public domain (NASA) | Three files to convert |
+| 4 | [Tells of the lower Danube](#4-tells-of-the-lower-danube) | Gumelnița, Sultana and other prehistoric mounds | 1 m | under 350 MB | CC BY 4.0 | Five files to convert |
 
 ## Build plans
 
@@ -62,35 +71,7 @@ Places to start with:
 
 Trap: a tile can be half empty. The Rathcroghan one has no data on its eastern side, and whether the main mound is covered is not verified. The script should report the share of empty cells per square and drop the bad ones.
 
-### 2. British wreck surveys and HMAS Canberra
-
-**HMAS Canberra** can be done today. The frigate was sunk as a dive site off Ocean Grove, Australia. AusSeabed serves [a 720 KB zip](https://files.ausseabed.gov.au/survey/HMAS%20Canberra%20Bathymetry%202020%200.5m.zip) with a 0.5 m GeoTIFF inside (EPSG:32755, CC BY 4.0, survey by Deakin University). In a test render the whole hull, the deck and the masts are visible. It fits in one small file on a release.
-
-**The ADMIRALTY Seabed Mapping Service** holds 7,456 surveys. Its [metadata list](https://seabedmappingservice-live.azurewebsites.net/api/featuremetadata) is open. In it, 124 surveys carry a wreck or a ship in their title. 93 of them are at 2 m or finer, and these 93 weigh only 243 MB together. Examples:
-
-| Survey | Cell |
-|---|---|
-| HMS Ludlow | 0.25 m |
-| HMS M2 (submarine with a seaplane hangar) | 0.5 m |
-| HMS K4 | 0.5 m |
-| HMS London, west and east parts | 0.5 m |
-| HMS Drake, Rathlin Island | 2 m |
-| SS Mendi | 2 m |
-| UC-78 | 2 m |
-| Scapa Flow 2009, 374 MB | 2 m |
-
-The catch is the download: it needs a free account. No account was made for this research, so the file format and the exact licence text in the pack are not verified. ADMIRALTY describes the data as ["freely available under the UKHO Bathymetry Data Licence (similar to an Open Government Licence or OGL)"](https://www.admiralty.co.uk/introducing-new-seabed-mapping-service). Read that licence before hosting anything.
-
-- **First step, by a person:** sign in, download the 93 surveys once, keep the licence file.
-- **Squares:** 600 m, as for INFOMAR; the whole grid when the survey is smaller.
-- **Zooms:** 8 to 17, and to 18 for the 0.25 and 0.5 m grids.
-- **Archive:** one PMTiles, about 50 MB. Estimate from INFOMAR's 0.27 MB per wreck at zoom 16, multiplied by about three for one zoom more, with fewer wrecks.
-- **Action:** a few minutes, once the files are on a release.
-- **Page:** [Shipwrecks](/features/shipwrecks), in its table of the sharpest hulls.
-
-Several of these wrecks are war graves. The survey grids are already public; the cards should say so and link to the rules, as the page [already does](/features/shipwrecks#a-note-on-respect-and-the-law).
-
-### 3. Amazon earthworks
+### 2. Amazon earthworks
 
 No terrain source in the app shows a single Amazon geoglyph: the [gallery](/features/amazon-geoglyphs) is imagery only. One open lidar set changes that for a few places.
 
@@ -114,7 +95,7 @@ All 813 outlines were compared with two published site lists ([Peripato et al. 2
 
 Only use sites whose position is already published. Some communities have asked for care with sacred places, and the gallery [says so](/features/amazon-geoglyphs#a-note-on-ethics). A strip that shows something unlisted goes to the authors or to IPHAN, not on the map.
 
-### 4. G-LiHT over Kiuic
+### 3. G-LiHT over Kiuic
 
 The library already has the three Kiuic blocks of NASA's G-LiHT survey, but they only open through a local proxy or a browser extension, and as 8-bit pictures with steps of 0.2 to 0.3 m ([details](/dev/g-liht)). NASA's own Float32 ground models are three `_DTM.tif.gz` files of 104, 13.5 and 20.2 MB. No login, no CORS header, public domain.
 
@@ -124,9 +105,9 @@ The library already has the three Kiuic blocks of NASA's G-LiHT survey, but they
 - **Action:** about 10 min. Estimate.
 - **Page:** the three existing library entries switch address; [Related work](/resources/related-work#archaeology) links the Maya data.
 
-The cheapest of the five after HMAS Canberra, and it removes a setup step for everyone.
+The cheapest of the four, and it removes a setup step for everyone.
 
-### 5. Tells of the lower Danube
+### 4. Tells of the lower Danube
 
 [Zenodo 7083094](https://zenodo.org/records/7083094) holds five 1 m ground models of the Mostiștea valley and the Danube plain in Romania: Gumelnița, Sultana, Măriuța, Chiselet and Valea Orbului. These are settlement mounds of the fifth millennium BC. 344 MB in all, 65 to 72 MB each, EPSG:3844, CC BY 4.0. Zenodo sends CORS and answers Range, but the files are Float64 in strips without overviews, so a browser would read most of a file to draw one view.
 
@@ -138,20 +119,13 @@ The cheapest of the five after HMAS Canberra, and it removes a setup step for ev
 
 Mapterhorn has a 0.5 m source for parts of Romania, but not here: it serves nothing finer than zoom 12 over the plain between Oltenița and Călărași.
 
-## After the first five
+## After the first four
 
+- **HMAS Canberra**, a frigate sunk as a dive site in Australia: [one 0.5 m GeoTIFF in a 720 KB zip](https://files.ausseabed.gov.au/survey/HMAS%20Canberra%20Bathymetry%202020%200.5m.zip), CC BY 4.0. Deck and masts are visible.
 - **Greenland sites.** Drone models at 0.1 m of archaeological sites on [Nuusaq](https://zenodo.org/records/7962385) (170 MB) and at [Atanikerluk](https://zenodo.org/records/7936978) (188 MB). CC BY 4.0, CORS, strips without overviews. Convert to two COGs.
 - **Perry Mesa, Arizona.** 61 km² at 1 m with ancient fields and pueblos, on OpenTopography (`OTSDEM.012013.26912.1`, CC BY 4.0, 617 MB). It streams with CORS, but as ArcGrid, which the browser reader does not open. One COG.
 - **Meteor Crater, Arizona.** 0.25 m on OpenTopography, also ArcGrid. Mapterhorn already has the US survey there, so the gain is small for the [craters gallery](/features/craters).
 - **USGS event models.** Lamplugh 2016 (five dates, 9 to 42 MB each) and the Oso landslide (24 to 346 MB). US public domain, zips without Range. For change over time, not for heritage.
-
-## Already streamable
-
-These only need a library entry.
-
-- **Quiriguá, Guatemala.** A 0.25 m drone lidar ground model round the Maya site's museum, [28.6 MB COG](https://opentopography.s3.sdsc.edu/dataspace/OTDS.072026.32616.7/raster/quirigua_museo_dtm_cog.tif) with overviews, CORS and Range, EPSG:32616, centre 15.2705, -89.0399. CC BY 4.0, [doi 10.5069/G9416V95](https://doi.org/10.5069/G9416V95).
-- **Belo Horizonte, Brazil.** A 1 m city model, 784 MB COG on [Zenodo](https://zenodo.org/records/21626496), EPSG:31983, CC BY 4.0.
-- **Crater Elegante, Mexico.** A volcanic maar at 0.17 m on OpenTopography (`OTDS.122025.6340.1`), several tiled GeoTIFFs with overviews and CORS. It needs a small VRT. Surface model; licence not read.
 
 ## Rejected
 
@@ -160,6 +134,7 @@ These only need a library entry.
 | Sustainable Landscapes Brazil ground models (Embrapa) | CC BY-NC 4.0, and mirroring was already declined |
 | Sustainable Landscapes and other Amazon lidar at ORNL DAAC | Earthdata login; forest plots |
 | Brazilian forest concessions on Zenodo, 41 GB | Canopy heights only, no ground |
+| Belo Horizonte city model, 1 m ([Zenodo](https://zenodo.org/records/21626496)) | CC BY 4.0, but Zenodo sends no CORS header for it and the public titiler fails on it (tried on 2026-12-17). Its 784 MB would have to be hosted |
 | Casarabe, Upano, Peripato's own lidar, Amazônia Revelada | Not public |
 | PACUNAM, Caracol, Angkor (CALI) | Not public, or on request only |
 | Teotihuacan, Angkor, Caracol on OpenTopography | Not in its catalog |
@@ -172,6 +147,7 @@ These only need a library entry.
 | England, Wales, Scotland, Denmark, Poland, Estonia, Spain and others | Already about 1 m in Mapterhorn or the library |
 | Wessex Archaeology wreck multibeam ([ADS 1000316](https://doi.org/10.5284/1000316)) | Archaeology Data Service terms, not an open licence; the page refused the check |
 | INFOMAR raw pings | Heavy processing; see [INFOMAR shipwrecks](/features/infomar-shipwrecks) |
+| British wreck surveys, [ADMIRALTY Seabed Mapping Service](https://www.admiralty.co.uk/introducing-new-seabed-mapping-service) | 93 wreck surveys at 2 m or finer, 243 MB, but the download needs an account. Left out on 2026-12-17 |
 | EMODnet (115 m), Canada NONNA (10 m) | Too coarse for hulls |
 | Norway | Detailed depths beyond 30 m are restricted |
 | Vantor, Airbus and other commercial models | No redistribution |

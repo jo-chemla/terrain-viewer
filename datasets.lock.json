@@ -83,6 +83,18 @@
       "sha256": "38b9c23295688bec032eb20514fcf52d12f1c878654622986cbc425e724f1688"
     },
     {
+      "name": "crater-elegante-dsm.vrt",
+      "dir": "public/vrt",
+      "size": 4801,
+      "sha256": "c76fceec7bdd356116ef47fffda2b7f78d049de9462523b1503aadfb4db56016"
+    },
+    {
+      "name": "quirigua-dtm.vrt",
+      "dir": "public/vrt",
+      "size": 812,
+      "sha256": "07ef48c324dcff878fb6902898545c754f4428ba899ee19176bb4848fb24fddf"
+    },
+    {
       "name": "scotland-dsm-overviews.vrt",
       "dir": "public/vrt",
       "size": 3792276,

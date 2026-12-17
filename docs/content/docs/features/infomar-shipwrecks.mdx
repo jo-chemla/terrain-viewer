@@ -8,21 +8,9 @@ import { InfomarWreckGallery, PelagosElsewhereTable } from '@/components/wreck-g
 
 INFOMAR, the seabed survey of Geological Survey Ireland and the Marine Institute, lists 608 wrecks in and around Irish waters. This page shows them all: 572 have a sonar picture, 236 a 3D model and 37 a fact sheet. The inventory names 213 of them, among them the [Lusitania](?q=lusitania), the [Carpathia](?q=carpathia), which rescued the Titanic's survivors, and the [Empress of Britain](?q=empress).
 
-**Click a picture to open the wreck in Terrain Viewer**, with hillshade and a color range read from the depths around it. INFOMAR streams a 10 m grid, where a 120 m hull is 12 cells long. The pictures come from the wreck surveys themselves, which are far sharper, so expect less detail in the app than in the picture. 452 wrecks open on [the finer depths of their own survey](#finer-depths) beside that grid: their link reads **Compare with the 2 m grid** (or 5 m). The others open on the 10 m grid alone.
+**Click a picture to open the wreck in Terrain Viewer**, with hillshade and a color range read from the depths around it. INFOMAR streams a 10 m grid, where a 120 m hull is 12 cells long. The pictures come from the wreck surveys themselves, which are far sharper, so expect less detail in the app than in the picture ([why](#why-infomars-pictures-are-sharper)). 452 wrecks open on [the finer depths of their own survey](#finer-depths) beside that grid: their link reads **Compare with the 2 m grid** (or 5 m). The others open on the 10 m grid alone.
 
 For a dozen wrecks with their story, and for wrecks on 50 cm grids, see [Shipwrecks](/features/shipwrecks).
-
-## INFOMAR and ADMIRALTY
-
-A name with a question mark is a proposal by [Pelagos](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/), a project that compares unnamed wrecks with wartime loss records. **We did not verify these names**: read [what can be wrong in them](/features/shipwrecks#possible-errors-in-pelagos). Four of them come from ADMIRALTY records (UK Hydrographic Office) that lie on an INFOMAR wreck; two of those wrecks already have a name in INFOMAR.
-
-<InfomarWreckGallery />
-
-## Pelagos wrecks that are not in INFOMAR
-
-Pelagos proposes names for 87 more ADMIRALTY wrecks, from the Channel to Malaysia. Pelagos says they have no public sonar model, and we found no open depth grid that shows them, so they are only listed, with their record in Pelagos.
-
-<PelagosElsewhereTable />
 
 ## Finer depths
 
@@ -50,14 +38,27 @@ Of the other 117 wrecks, 101 have the ship's raw sonar recordings in [NOAA's arc
 
 The counts come from the outline of each survey, not from its pixels: a wreck near the edge of a survey can fall in a gap. We check the pixels before hosting a square, and 16 of the wrecks with a grid fell in such a gap. The full files are on [INFOMAR's download page](https://www.infomar.ie/maps/Data-Access-and-Download).
 
+### Why INFOMAR's pictures are sharper
+
+INFOMAR's picture of the [Kowloon Bridge](?q=kowloon) shows beams and sand ripples. Our square shows the same hull with much less detail. The depths are not the same file:
+
+| | One pixel or cell |
+|---|---|
+| INFOMAR's picture | about 0.25 m |
+| INFOMAR's 3D model on Sketchfab | not stated; view only, no download |
+| The finest depth grid INFOMAR publishes there (survey GEO19_05) | 2 m |
+| Our square, cut from that grid | 2 m, drawn on 1.4 m pixels |
+
+So nothing is lost in our cut-out: the fine grid made for the picture is not published. The list of points of the same survey is at 2 m as well. Only INFOMAR could share the finer grid, or someone could rebuild it from the raw sonar recordings.
+
 ## How the hulls were found
 
 To center each comparison, a script looks for the hull in the 600 m square (`docs/scripts/build-infomar-cutouts.py`). It is plain arithmetic on depths, with no trained model:
 
 1. **Remove the seabed.** The median depth over a window wider than a hull gives the seabed without the wreck. Subtracting it leaves only what stands up.
 2. **Keep what stands out**: more than 0.5 m above the seabed, and more than four times the noise of the survey.
-3. **Group the cells into patches**, and take the large patch nearest to the position in the inventory.
-4. **Measure it**, and reject it if it is too far, too long or too short for a wreck.
+3. **Group the touching cells into patches**, and give each patch a score: its volume above the seabed, which counts less the further it lies from the position in the inventory. The best score wins.
+4. **Measure it** along its main axis, found by principal component analysis (PCA) of its cells, and reject it if it is too far, too long or too short for a wreck.
 
 It found a hull on 322 of the 452 squares, at a median of 8 m from the listed position. The others are broken up, buried or too small for the grid; they stay centered on the listed position.
 
@@ -66,6 +67,18 @@ It found a hull on 322 of the 452 squares, at a median of 8 m from the listed po
 *The 322 hulls, longest first, each on a square of 260 m with its number in the inventory. Some are doubtful, like 516 and 353, where the patch may be rock. Depths: INFOMAR (Geological Survey Ireland & Marine Institute), CC BY 4.0.*
 
 **Could it find unknown wrecks?** It could list candidates, not wrecks. Here the inventory already said where to look, and that did half of the work. Without it, rocks, sand waves and the seams between survey lines also stand out, and each candidate needs a look. The grid must be fine enough too: about 5 m a cell or less, or 10 m for hulls over 100 m. [What others found this way, and a first test](/dev/hostable-datasets#could-the-hull-detection-find-unknown-wrecks).
+
+## INFOMAR and ADMIRALTY
+
+A name with a question mark is a proposal by [Pelagos](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/), a project that compares unnamed wrecks with wartime loss records. **We did not verify these names**: read [what can be wrong in them](/features/shipwrecks#possible-errors-in-pelagos). Four of them come from ADMIRALTY records (UK Hydrographic Office) that lie on an INFOMAR wreck; two of those wrecks already have a name in INFOMAR.
+
+<InfomarWreckGallery />
+
+## Pelagos wrecks that are not in INFOMAR
+
+Pelagos proposes names for 87 more ADMIRALTY wrecks, from the Channel to Malaysia. Pelagos says they have no public sonar model, and we found no open depth grid that shows them, so they are only listed, with their record in Pelagos.
+
+<PelagosElsewhereTable />
 
 ## Credits
 
