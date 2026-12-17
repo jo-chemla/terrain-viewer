@@ -1,3 +1,22 @@
+# Changelog — Lidar of Maya and Amazon Sites, Hosted by Us
+
+<!-- released: 2026-12-17T14:00 -->
+
+#### TL;DR
+
+- **Two new terrains**: the Maya site of Quiriguá at 25 cm, and Crater Elegante in Mexico at 17 cm.
+
+#### Details
+
+##### App
+
+- Mapterhorn Imagery is now in the Library (Raster), no longer in the default basemaps. Links to it still work.
+
+##### Docs
+
+- INFOMAR shipwrecks starts with the finer depths, says how the hulls were found, and why INFOMAR's pictures are sharper than any published grid.
+- The open elevation data page starts with what is already hosted.
+
 # Changelog — 452 Shipwrecks on Their Finest Depths
 
 <!-- released: 2026-12-16T21:13 -->
