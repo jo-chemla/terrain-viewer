@@ -7,7 +7,7 @@
 import { stateField, type AppState, type SetAppState } from "@/lib/app-state"
 import type React from "react"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
-import { ChevronDown, Landmark } from "lucide-react"
+import { ChevronDown, ExternalLink, Landmark } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -119,6 +119,8 @@ export const LandmarksSection: React.FC<{ state: AppState; setState: SetAppState
                     <Checkbox id={`landmarks-source-${s.id}`} checked={checked} className="cursor-pointer"
                       onCheckedChange={(v) => setSub({ landmarksSources: LANDMARK_SOURCE_IDS.filter((id) => (id === s.id ? !!v : state.landmarksSources.includes(id))) })} />
                     <Tip content={`${s.about}. ${s.licence}.`}><Label htmlFor={`landmarks-source-${s.id}`} className="text-xs min-w-0 truncate cursor-pointer">{s.name}</Label></Tip>
+                    <Tip content={s.page}><a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={`${s.name}: ${s.page} (opens in a new tab)`}
+                      className="ml-auto h-6 w-6 shrink-0 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"><ExternalLink className="h-3.5 w-3.5" aria-hidden /></a></Tip>
                   </div>
                 )
               })}
