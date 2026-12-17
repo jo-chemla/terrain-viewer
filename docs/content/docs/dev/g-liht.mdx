@@ -5,7 +5,7 @@ description: What glihtdata.gsfc.nasa.gov and LP DAAC serve, what the KMZ pictur
 
 [G-LiHT](https://gliht.gsfc.nasa.gov/) is NASA Goddard's airborne LiDAR, Hyperspectral and Thermal imager. Its data center, [glihtdata.gsfc.nasa.gov](https://glihtdata.gsfc.nasa.gov/), is a Leaflet webmap over an Apache directory tree (`/files/G-LiHT/<campaign>/`), with no login. Two parts of it are now in the app: the 2013 Yucatan transects OpenTopography re-hosts as COGs (the two **MEX - G-LiHT 2013 Yucatan** library entries, see [Related Work](/resources/related-work#maya-lowlands-lidar-the-petén-paper-and-its-data)), and, since 2026-11-24, any campaign's own DTM KMZ, read in place by the `gliht://` protocol. Tested on 2026-11-24.
 
-**Since 2026-12-17 the Kiuic terrain needs no proxy and no extension.** We host NASA's three Float32 grids as tiles ([Hosted terrain](/dev/hosted-terrain)): one Library entry, **MEX - G-LiHT 2013 Kiuic**, with the real heights instead of 256 grey levels. It replaces the three entries decoded from the KMZs, and old links open it. The greyscale overlays still read NASA's KMZs.
+**Since 2026-12-17 the Kiuic terrain needs no proxy and no extension.** We host NASA's three Float32 grids as tiles ([Hosted terrain](/dev/hosted-terrain)): one Library entry, **MEX - G-LiHT 2013 Kiuic**, with the real heights instead of 256 grey levels. It replaces the three entries decoded from the KMZs; links that named those open on the default terrain, with a warning. The greyscale overlays still read NASA's KMZs.
 
 <OpenInApp href="/?appMode=terrain&coverageOverlays=gliht&lat=20.1&lng=-89.55&zoom=10">G-LiHT coverage over Kiuic and the Puuc, Yucatan</OpenInApp>
 

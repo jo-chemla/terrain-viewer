@@ -3,7 +3,6 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { isHostedTerrain, writeHoles } from "./hosted-terrain"
 import { terrariumToElevation } from "./elevation-encoding"
-import { migrateLegacyUrlKeys } from "./url-keys"
 import lib from "./custom-sources.json"
 
 const hosted = lib.SAMPLE_TERRAIN_SOURCES.filter((s) => isHostedTerrain(s.url))
@@ -27,13 +26,4 @@ test("the Library's hosted entries: 512 px Terrarium, no deeper than the mark al
     assert.equal(s.tileSize, 512)
     assert.ok(s.maxzoom! <= 18 && s.bounds && s.attribution && s.licenseName, s.id)
   }
-})
-
-test("a link to one of the three old Kiuic entries opens the hosted one", () => {
-  const p = new URLSearchParams("sourceA=custom-mx-gliht-kiuic2-kmz&terrainSourceB=custom-mx-gliht-kiuic3-kmz&basemapSourceA=gliht-kiuic1-kmz-grey")
-  assert.ok(migrateLegacyUrlKeys(p))
-  assert.equal(p.get("terrainSourceA"), "custom-mx-gliht-kiuic")
-  assert.equal(p.get("terrainSourceB"), "custom-mx-gliht-kiuic")
-  assert.equal(p.get("basemapSourceA"), "gliht-kiuic1-kmz-grey")
-  assert.ok(hosted.some((s) => s.id === "custom-mx-gliht-kiuic"))
 })

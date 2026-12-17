@@ -22,8 +22,8 @@ User page: `docs/content/docs/dev/hosted-terrain.mdx`.
   OPPOSITE side of the centre tile, which drew a steep line at the edge of any
   small archive. It now repeats the near edge.
 - Zenodo answers 403 to a User-Agent "Mozilla/5.0" from a script; an honest name works.
-- Old links: the three `custom-mx-gliht-kiuic[123]-kmz` ids become
-  `custom-mx-gliht-kiuic` in `migrateLegacyUrlKeys` (there is no alias list since 2026-12-04).
+- The three old `custom-mx-gliht-kiuic[123]-kmz` ids are unknown ids now, like any removed one
+  (the user dropped the alias list on 2026-12-04: do not add rewrites).
 
 **Why:** the user wants no coarser fallback, so that the extent of the fine data is visible.
 

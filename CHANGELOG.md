@@ -1,10 +1,11 @@
 # Changelog — Lidar of Maya and Amazon Sites, Hosted by Us
 
-<!-- released: 2026-12-17T14:00 -->
+<!-- released: 2026-12-17T15:10 -->
 
 #### TL;DR
 
-- **Two new terrains**: the Maya site of Quiriguá at 25 cm, and Crater Elegante in Mexico at 17 cm.
+- **Lidar we host ourselves**: the Maya town of Kiuic and two Amazon earthworks, at 1 m.
+- **Two more terrains**: the Maya site of Quiriguá at 25 cm, and Crater Elegante in Mexico at 17 cm.
 - **3D landmarks** appear two to four times faster.
 
 #### Details
@@ -12,6 +13,7 @@
 ##### App
 
 - Mapterhorn Imagery is now in the Library (Raster), no longer in the default basemaps. Links to it still work.
+- Library: one Kiuic entry replaces the three old ones, which needed a local helper. Nothing is drawn outside the hosted data.
 - Landmarks: a model and its finer version are never drawn together (Notre-Dame flickered at zoom 17), and walls no longer stand inside a model while it loads.
 - Landmarks: each catalog has a link to its gallery or map.
 - Shipwrecks page: the Lusitania button opens both grids side by side.
@@ -20,6 +22,7 @@
 
 - INFOMAR shipwrecks starts with the finer depths, says how the hulls were found, and why INFOMAR's pictures are sharper than any published grid.
 - The open elevation data page starts with what is already hosted, and covers Angkor's lidar (closed) and the 2026 wreck audit, tested on our cut-outs.
+- New page: Hosted terrain, our small copy of Mapterhorn's pipeline, run by a GitHub Action.
 - Landmarks says what Barrelman and Codriver are, and how big.
 
 # Changelog — 452 Shipwrecks on Their Finest Depths

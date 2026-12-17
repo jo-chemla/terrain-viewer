@@ -36,12 +36,6 @@ export function migrateLegacyUrlKeys(params: URLSearchParams): boolean {
     params.delete(legacy)
     changed = true
   }
-  // Until 2026-12 the Kiuic lidar was three entries, one per flight block.
-  for (const key of Object.values(LEGACY_URL_KEYS)) {
-    if (!/^custom-mx-gliht-kiuic[123]-kmz$/.test(params.get(key) ?? "")) continue
-    params.set(key, "custom-mx-gliht-kiuic")
-    changed = true
-  }
   return changed
 }
 

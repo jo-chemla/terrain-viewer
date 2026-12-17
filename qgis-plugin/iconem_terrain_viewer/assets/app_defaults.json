@@ -3972,7 +3972,7 @@
     20.152
    ],
    "libraryGroup": "relief",
-   "description": "NASA's own picture of the Kiuic 1 bare earth, read in place from its DTM KMZ (gliht://): grey is elevation (67.66 m black to 153.42 m white), not a hillshade, so hills are bright. For the relief modes use the terrain entry of the same name, which decodes these heights. Read through the tile service's proxy on this computer by default (Settings > G-LiHT address), else directly with a CORS-unblocking browser extension. Public domain (NASA).",
+   "description": "NASA's own picture of the Kiuic 1 bare earth, read in place from its DTM KMZ (gliht://): grey is elevation (67.66 m black to 153.42 m white), not a hillshade, so hills are bright. For the relief modes use the terrain entry G-LiHT 2013 Kiuic: the heights themselves, which we host. Read through the tile service's proxy on this computer by default (Settings > G-LiHT address), else directly with a CORS-unblocking browser extension. Public domain (NASA).",
    "infoUrl": "https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic1_Apr2013/",
    "attribution": "NASA Goddard G-LiHT (Cook et al. 2013)",
    "licenseName": "Public domain (NASA)",
@@ -3994,7 +3994,7 @@
     20.088
    ],
    "libraryGroup": "relief",
-   "description": "NASA's own picture of the Kiuic 2 bare earth, read in place from its DTM KMZ (gliht://): grey is elevation (92.01 m black to 146.59 m white), not a hillshade, so hills are bright. For the relief modes use the terrain entry of the same name, which decodes these heights. Read through the tile service's proxy on this computer by default (Settings > G-LiHT address), else directly with a CORS-unblocking browser extension. Public domain (NASA).",
+   "description": "NASA's own picture of the Kiuic 2 bare earth, read in place from its DTM KMZ (gliht://): grey is elevation (92.01 m black to 146.59 m white), not a hillshade, so hills are bright. For the relief modes use the terrain entry G-LiHT 2013 Kiuic: the heights themselves, which we host. Read through the tile service's proxy on this computer by default (Settings > G-LiHT address), else directly with a CORS-unblocking browser extension. Public domain (NASA).",
    "infoUrl": "https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic2_Apr2013/",
    "attribution": "NASA Goddard G-LiHT (Cook et al. 2013)",
    "licenseName": "Public domain (NASA)",
@@ -4016,7 +4016,7 @@
     20.099
    ],
    "libraryGroup": "relief",
-   "description": "NASA's own picture of the Kiuic 3 bare earth, read in place from its DTM KMZ (gliht://): grey is elevation (85.71 m black to 152.74 m white), not a hillshade, so hills are bright. For the relief modes use the terrain entry of the same name, which decodes these heights. Read through the tile service's proxy on this computer by default (Settings > G-LiHT address), else directly with a CORS-unblocking browser extension. Public domain (NASA).",
+   "description": "NASA's own picture of the Kiuic 3 bare earth, read in place from its DTM KMZ (gliht://): grey is elevation (85.71 m black to 152.74 m white), not a hillshade, so hills are bright. For the relief modes use the terrain entry G-LiHT 2013 Kiuic: the heights themselves, which we host. Read through the tile service's proxy on this computer by default (Settings > G-LiHT address), else directly with a CORS-unblocking browser extension. Public domain (NASA).",
    "infoUrl": "https://glihtdata.gsfc.nasa.gov/files/G-LiHT/Kuiic3_Apr2013/",
    "attribution": "NASA Goddard G-LiHT (Cook et al. 2013)",
    "licenseName": "Public domain (NASA)",
@@ -6155,101 +6155,6 @@
    "shortAttribution": "Fisk 1944 (USACE), Allmaps",
    "licenseName": "Public domain (US federal government work)",
    "licenseUrl": "https://www.usa.gov/government-copyright"
-  },
-  {
-   "id": "applegate-monterey-bay-topo",
-   "name": "USA - Monterey Bay, topographic map by Evan Applegate, 2024 (map art)",
-   "type": "image",
-   "url": "https://maps.caseyhandmer.com/applegate/monterey-bay-topo.webp",
-   "role": "overlay",
-   "bounds": [
-    -122.2405,
-    36.4482,
-    -121.5558,
-    37.0454
-   ],
-   "description": "Santa Cruz to Point Lobos drawn like a 1915 USGS sheet, with the submarine canyons in 200-foot contours. The sheet itself says \"Public domain'd, have fun\". 5.2 MB, 5513 x 6000 pixels: a phone whose GPU stops at 4096 pixels may not draw it. One picture placed by its corners, not tiles. Placed to about 450 m by Casey Handmer, whose site serves it: artwork on the ground, not for navigation or measurement. Checked 2026-12-16: CORS open.",
-   "infoUrl": "https://evanapplegate.com/map-design-files/",
-   "attribution": "Map by Evan Applegate (evanapplegate.com); georeferenced by Casey Handmer (maps.caseyhandmer.com)",
-   "shortAttribution": "Evan Applegate",
-   "licenseName": "Public domain, as stated by the author (\"My design files, public domain'd except certain illos\")",
-   "licenseUrl": "https://evanapplegate.com/map-design-files/"
-  },
-  {
-   "id": "applegate-monterey-bay-relief",
-   "name": "USA - Monterey Bay, shaded relief by Evan Applegate (map art)",
-   "type": "image",
-   "url": "https://maps.caseyhandmer.com/applegate/monterey-bay-relief.webp",
-   "role": "overlay",
-   "bounds": [
-    -122.2233,
-    36.5117,
-    -121.5769,
-    37.0318
-   ],
-   "description": "The same bay as a shaded relief (Eduard) with land cover over it, land and sea floor together. 1.8 MB, 4325 x 4344 pixels. One picture placed by its corners, not tiles. Placed to about 400 m by Casey Handmer, whose site serves it: artwork on the ground, not for navigation or measurement. Checked 2026-12-16: CORS open.",
-   "infoUrl": "https://evanapplegate.com/map-design-files/",
-   "attribution": "Map by Evan Applegate (evanapplegate.com); georeferenced by Casey Handmer (maps.caseyhandmer.com)",
-   "shortAttribution": "Evan Applegate",
-   "licenseName": "Public domain, as stated by the author (\"My design files, public domain'd except certain illos\")",
-   "licenseUrl": "https://evanapplegate.com/map-design-files/"
-  },
-  {
-   "id": "applegate-bay-area",
-   "name": "USA - San Francisco Bay Area by Evan Applegate (map art)",
-   "type": "image",
-   "url": "https://maps.caseyhandmer.com/applegate/bay-area.webp",
-   "role": "overlay",
-   "bounds": [
-    -123.3827,
-    37.0872,
-    -121.6418,
-    38.5079
-   ],
-   "description": "Tomales Point to Pescadero in land cover and 50-foot bathymetry, on a sheet turned 41 degrees. The picture has no transparency: the corners around the turned sheet are black. 0.8 MB, 2921 x 3017 pixels. One picture placed by its corners, not tiles. Placed to about 1 km by Casey Handmer, whose site serves it: artwork on the ground, not for navigation or measurement. Checked 2026-12-16: CORS open.",
-   "infoUrl": "https://evanapplegate.com/map-design-files/",
-   "attribution": "Map by Evan Applegate (evanapplegate.com); georeferenced by Casey Handmer (maps.caseyhandmer.com)",
-   "shortAttribution": "Evan Applegate",
-   "licenseName": "Public domain, as stated by the author (\"My design files, public domain'd except certain illos\")",
-   "licenseUrl": "https://evanapplegate.com/map-design-files/"
-  },
-  {
-   "id": "applegate-la-vegetation",
-   "name": "USA - Los Angeles Vegetation by Evan Applegate, drawings by Ezra Butt (map art)",
-   "type": "image",
-   "url": "https://maps.caseyhandmer.com/applegate/la-vegetation.webp",
-   "role": "overlay",
-   "bounds": [
-    -118.606,
-    33.5259,
-    -118.0369,
-    34.2616
-   ],
-   "description": "Twenty trees and plants of Los Angeles numbered on a dark relief map of the city, San Fernando Valley to Long Beach, with Ezra Butt's drawings over the sea. 4.9 MB, 3853 x 6000 pixels: a phone whose GPU stops at 4096 pixels may not draw it. One picture placed by its corners, not tiles. Placed to about 500 m by Casey Handmer, whose site serves it: artwork on the ground, not for navigation or measurement. Checked 2026-12-16: CORS open.",
-   "infoUrl": "https://evanapplegate.com/map-design-files/",
-   "attribution": "Map by Evan Applegate (evanapplegate.com), illustration by Ezra Butt; georeferenced by Casey Handmer (maps.caseyhandmer.com)",
-   "shortAttribution": "Evan Applegate, Ezra Butt",
-   "licenseName": "Not stated for this sheet (the author's public domain design files leave out \"certain illos\", and this one carries another artist's drawings)",
-   "licenseUrl": "https://evanapplegate.com/map-design-files/"
-  },
-  {
-   "id": "applegate-maine",
-   "name": "USA - Coastal Maine by Evan Applegate (map art)",
-   "type": "image",
-   "url": "https://maps.caseyhandmer.com/applegate/maine.webp",
-   "role": "overlay",
-   "bounds": [
-    -70.9435,
-    43.0262,
-    -70.0374,
-    43.9962
-   ],
-   "description": "Portsmouth to Casco Bay in fine brown contours (20 feet on the sheet), with the lakes and the sea in blue lines, at 1:100,000. The picture has no transparency: the corners around the turned sheet are black. 5.6 MB, 4065 x 6000 pixels: a phone whose GPU stops at 4096 pixels may not draw it. One picture placed by its corners, not tiles. Placed to about 20 m by Casey Handmer, whose site serves it: artwork on the ground, not for navigation or measurement. Checked 2026-12-16: CORS open.",
-   "infoUrl": "https://evanapplegate.com/",
-   "attribution": "Map by Evan Applegate (evanapplegate.com); georeferenced by Casey Handmer (maps.caseyhandmer.com)",
-   "shortAttribution": "Evan Applegate",
-   "licenseName": "Not stated",
-   "licenseUrl": "https://evanapplegate.com/"
   }
  ]
 }

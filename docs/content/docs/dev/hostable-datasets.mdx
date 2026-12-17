@@ -2,7 +2,7 @@
 title: Open elevation data worth hosting as small extracts
 sidebarTitle: Hostable datasets
 icon: PackageOpen
-description: Open terrain and seabed grids that no site streams to a browser, ranked by what they would show against what it costs to cut out, convert and host them - Irish monuments, British wreck surveys, Amazon earthworks, Puuc hills lidar, Danube tells - with licences, sizes, build plans, the ones rejected, and whether unknown wrecks can be found in open bathymetry
+description: Open terrain and seabed grids that no site streams to a browser, ranked by what they would show against what it costs to cut out, convert and host them - Irish wrecks, Maya and Amazon lidar already hosted, Irish monuments and Danube tells as the next ideas - with licences, sizes, build plans, the ones rejected, and whether unknown wrecks can be found in open bathymetry
 ---
 
 Some of the best elevation data is open but cannot be opened on the map. It sits in zip archives, in point clouds, or on servers that send no CORS header. For Irish wrecks this was solved by [cutting small squares out of the INFOMAR grids](/dev/dataset-indexes#infomar-cut-outs-around-the-wrecks) and hosting them as one PMTiles archive: 452 wrecks in 141 MB, built in 65 minutes by a GitHub Action.
@@ -11,24 +11,26 @@ This page lists what is hosted today, then what else deserves the same work. Add
 
 ## Already hosted
 
-These sources are cut out or indexed by us and served with the app, because the publisher's files cannot be opened in a browser. How each one is built is on [Dataset indexes](/dev/dataset-indexes).
+These sources are cut out or indexed by us and served with the app, because the publisher's files cannot be opened in a browser. How each one is built is on [Dataset indexes](/dev/dataset-indexes) and [Hosted terrain](/dev/hosted-terrain).
 
 | Source | What we host | Cell | Size | Licence |
 |---|---|---|---|---|
 | [INFOMAR survey grids around 452 Irish wrecks](/features/infomar-shipwrecks#finer-depths) | 600 m squares cut out of each survey, over INFOMAR's 10 m grid, in one PMTiles | 2 to 8 m | 141 MB | CC BY 4.0 |
 | [Scotland LiDAR](/dev/dataset-indexes#scotland-a-vrt-built-once-served-from-a-release) | Only the index (VRT); the heights stay on Scotland's server | 0.5 to 1 m | 17 MB | OGL v3 |
+| [G-LiHT over Kiuic](/dev/hosted-terrain), Yucatán | NASA's three ground models as one PMTiles: a Maya town and its hills, 42 km² | 1 m | 78 MB | Public domain (NASA) |
+| [Amazon earthworks](/features/amazon-geoglyphs), Acre and Pará | Two pieces of INPE's EBA lidar strips as one PMTiles: a ring ditch and a ditched enclosure | 1 m | 2 MB | CC BY 4.0 |
 | Quiriguá (Guatemala), Crater Elegante (Mexico) | Only the index; the heights stay on OpenTopography | 0.25 and 0.17 m | 6 KB | CC BY 4.0, CC0 |
 
 NOAA's own wreck surveys (BAG, 0.5 to 4 m) are not copied: the app reads them live from NOAA's server, so they disappear when that server is down.
 
 ## The ranking
 
+Ideas, not planned work. Kiuic and the Amazon earthworks were third and second here, and are now hosted.
+
 | Rank | Dataset | What it shows | Finest cell | To host | Licence | Effort |
 |---|---|---|---|---|---|---|
 | 1 | [Irish monuments, both sides of the border](#1-irish-monuments) | Newgrange, Knowth, Navan Fort, Skellig Michael | 0.1 to 2 m | about 120 MB (estimate) | CC BY 4.0 and OGL | One script, one Action of about 1 h |
-| 2 | [Amazon earthworks](#2-amazon-earthworks) | Ring ditches and roads in Acre | 1 m | under 10 MB (estimate) | CC BY 4.0 | Point cloud to ground model, 3 to 6 places |
-| 3 | [G-LiHT over Kiuic, Yucatán](#3-g-liht-over-kiuic) | Maya settlement in the Puuc hills | 1 m | about 140 MB or less | Public domain (NASA) | Three files to convert |
-| 4 | [Tells of the lower Danube](#4-tells-of-the-lower-danube) | Gumelnița, Sultana and other prehistoric mounds | 1 m | under 350 MB | CC BY 4.0 | Five files to convert |
+| 2 | [Tells of the lower Danube](#2-tells-of-the-lower-danube) | Gumelnița, Sultana and other prehistoric mounds | 1 m | under 350 MB | CC BY 4.0 | Five files to convert |
 
 ## Build plans
 
@@ -71,43 +73,7 @@ Places to start with:
 
 Trap: a tile can be half empty. The Rathcroghan one has no data on its eastern side, and whether the main mound is covered is not verified. The script should report the share of empty cells per square and drop the bad ones.
 
-### 2. Amazon earthworks
-
-No terrain source in the app shows a single Amazon geoglyph: the [gallery](/features/amazon-geoglyphs) is imagery only. One open lidar set changes that for a few places.
-
-INPE's EBA project published 813 lidar transects on Zenodo, in two records: [Mato Grosso, Amazonas and Pará](https://zenodo.org/records/7636454) and [Acre and Rondônia](https://zenodo.org/records/7689909). CC BY 4.0, no login. Each transect is a strip of about 12.5 km by 300 m with at least 4 returns per m². The files are LAZ point clouds inside 13 zips, 181 GB in all, but one transect (160 to 290 MB) can be taken out of its zip by Range.
-
-All 813 outlines were compared with two published site lists ([Peripato et al. 2023](https://zenodo.org/records/10214943), [Walker et al. 2023](https://doi.org/10.7717/peerj.15137)). The strips are narrow, so few sites fall on one:
-
-| Transect | Site | State |
-|---|---|---|
-| `NP_T-0414`, Acre, 221 MB | -9.8548, -67.2714 | Seen: a ring ditch about 90 m across with banked roads leading out |
-| `NP_T-0621`, Amazonas, 278 MB | -3.2595, -58.0195 | 49 m from the strip's centre line, not opened |
-| `NP_T-0333`, Pará, 169 MB | -1.9759, -55.6036 | 252 m from the centre line, may be off the strip, not opened |
-| `NP_T-0359`, `0662`, `0357`, Amazonas | -2.9618, -59.9337 | Dark earth site, little relief expected |
-
-- **Method:** take the LAZ out by Range, classify the ground again with PDAL (the ground class supplied contains canopy under forest), grid at 1 m.
-- **Squares:** 1 km along the strip. The strip is only 300 m wide, so fill the rest with the app's usual global terrain or leave it empty.
-- **Zooms:** 8 to 17.
-- **Archive:** under 10 MB, as one PMTiles or a COG per place.
-- **Action:** about 1 GB to download, under 30 min. Estimate.
-- **Page:** [Amazon geoglyphs](/features/amazon-geoglyphs), as its first terrain views.
-
-Only use sites whose position is already published. Some communities have asked for care with sacred places, and the gallery [says so](/features/amazon-geoglyphs#a-note-on-ethics). A strip that shows something unlisted goes to the authors or to IPHAN, not on the map.
-
-### 3. G-LiHT over Kiuic
-
-The library already has the three Kiuic blocks of NASA's G-LiHT survey, but they only open through a local proxy or a browser extension, and as 8-bit pictures with steps of 0.2 to 0.3 m ([details](/dev/g-liht)). NASA's own Float32 ground models are three `_DTM.tif.gz` files of 104, 13.5 and 20.2 MB. No login, no CORS header, public domain.
-
-- **Build:** unpack, reproject, write three COGs or one PMTiles at zooms 8 to 17 with a 1/128 m step.
-- **Coverage:** all of it, about 93 km². No squares to choose.
-- **Archive:** about 50 to 90 MB as PMTiles, 140 MB or less as COGs. Estimate.
-- **Action:** about 10 min. Estimate.
-- **Page:** the three existing library entries switch address; [Related work](/resources/related-work#archaeology) links the Maya data.
-
-The cheapest of the four, and it removes a setup step for everyone.
-
-### 4. Tells of the lower Danube
+### 2. Tells of the lower Danube
 
 [Zenodo 7083094](https://zenodo.org/records/7083094) holds five 1 m ground models of the Mostiștea valley and the Danube plain in Romania: Gumelnița, Sultana, Măriuța, Chiselet and Valea Orbului. These are settlement mounds of the fifth millennium BC. 344 MB in all, 65 to 72 MB each, EPSG:3844, CC BY 4.0. Zenodo sends CORS and answers Range, but the files are Float64 in strips without overviews, so a browser would read most of a file to draw one view.
 
@@ -119,13 +85,24 @@ The cheapest of the four, and it removes a setup step for everyone.
 
 Mapterhorn has a 0.5 m source for parts of Romania, but not here: it serves nothing finer than zoom 12 over the plain between Oltenița and Călărași.
 
-## After the first four
+## Smaller ideas
 
 - **HMAS Canberra**, a frigate sunk as a dive site in Australia: [one 0.5 m GeoTIFF in a 720 KB zip](https://files.ausseabed.gov.au/survey/HMAS%20Canberra%20Bathymetry%202020%200.5m.zip), CC BY 4.0. Deck and masts are visible.
 - **Greenland sites.** Drone models at 0.1 m of archaeological sites on [Nuusaq](https://zenodo.org/records/7962385) (170 MB) and at [Atanikerluk](https://zenodo.org/records/7936978) (188 MB). CC BY 4.0, CORS, strips without overviews. Convert to two COGs.
 - **Perry Mesa, Arizona.** 61 km² at 1 m with ancient fields and pueblos, on OpenTopography (`OTSDEM.012013.26912.1`, CC BY 4.0, 617 MB). It streams with CORS, but as ArcGrid, which the browser reader does not open. One COG.
 - **Meteor Crater, Arizona.** 0.25 m on OpenTopography, also ArcGrid. Mapterhorn already has the US survey there, so the gain is small for the [craters gallery](/features/craters).
 - **USGS event models.** Lamplugh 2016 (five dates, 9 to 42 MB each) and the Oso landslide (24 to 346 MB). US public domain, zips without Range. For change over time, not for heritage.
+
+## Amazon strips not used
+
+INPE's 813 lidar strips were compared with two published site lists ([Peripato et al. 2023](https://zenodo.org/records/10214943), [Walker et al. 2023](https://doi.org/10.7717/peerj.15137)). They are only 300 m wide, so few sites fall on one. Two are hosted. The others:
+
+| Strip | Why not |
+|---|---|
+| `NP_T-0621`, Amazonas | Opened: too few points reach the ground under the forest |
+| `NP_T-0359`, `0662`, `0357`, Amazonas | Dark earth site, little relief expected; not opened |
+
+A strip that shows something in no published list goes to the authors or to IPHAN, not on the map.
 
 ## Rejected
 

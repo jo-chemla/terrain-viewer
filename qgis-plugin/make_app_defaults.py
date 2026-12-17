@@ -110,6 +110,8 @@ def raster_sources():
     QGIS cannot follow."""
     with open(os.path.join(ROOT, "lib", "custom-sources.json"), encoding="utf-8") as f:
         entries = json.load(f).get("SAMPLE_BASEMAPS_SOURCES", [])
+    # A picture placed by its corners is drawn by the app alone: QGIS has no layer for it.
+    entries = [e for e in entries if e.get("type") != "image"]
     return [{k: e[k] for k in RASTER_FIELDS if k in e} for e in entries
             if "://localhost" not in str(e.get("url", "")) and not str(e.get("url", "")).startswith(VIEW_TIME_SCHEMES)]
 
