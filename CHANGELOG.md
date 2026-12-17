@@ -1,10 +1,11 @@
 # Changelog — Contours Everywhere the Terrain Is
 
-<!-- released: 2026-12-17T18:00 -->
+<!-- released: 2026-12-17T17:04 -->
 
 #### TL;DR
 
 - **Contours** draw at any zoom, also where the terrain source has no finer tiles.
+- **A second ditch in Pará**: an unlisted one, seen in the Amazon lidar we host.
 
 #### Details
 
@@ -15,6 +16,7 @@
 
 ##### Docs
 
+- Amazon geoglyphs shows a ditch near the Pará enclosure that is in no published list we checked. Nobody has verified it on the ground.
 - Roadmap and upstream requests: MapLibre's terrain redesign, Mapterhorn Imagery's coverage, the awesome-lidar listing.
 
 # Changelog — Lidar of Maya and Amazon Sites, Hosted by Us
