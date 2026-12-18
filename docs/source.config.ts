@@ -34,6 +34,7 @@ export default defineConfig({
     // instead of scrolling sideways: the block (its figure) gets the class tv-wrap, styled
     // in app/global.css. Code keeps its lines.
     rehypeCodeOptions: {
+      ...rehypeCodeDefaultOptions,
       transformers: [
         ...(rehypeCodeDefaultOptions.transformers ?? []),
         {
