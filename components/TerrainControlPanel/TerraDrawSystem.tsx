@@ -13,7 +13,7 @@ import {
     TerraDrawPolygonMode, TerraDrawRectangleMode, TerraDrawCircleMode, TerraDrawSelectMode
 } from 'terra-draw'
 import { TerraDrawMultiMapAdapter, drawPerf } from '@/lib/terra-draw-multi-map-adapter'
-import { Download, Upload, Trash2, MousePointer, MapPin, Maximize2, Minus, Pentagon, Square, Circle, Plus, Edit, Layers as LayersIcon, Repeat2, ChevronLeft, ChevronRight, ChevronDown, Target, Link, Loader2, RefreshCw, ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react'
+import { Download, Upload, Trash2, MousePointer, MapPin, Maximize2, Minus, Pentagon, Square, Circle, Plus, Edit, Layers as LayersIcon, Repeat2, ChevronLeft, ChevronRight, ChevronDown, Target, Link, Loader2, RefreshCw, ArrowDownWideNarrow, ArrowUpNarrowWide, FolderInput } from 'lucide-react'
 import { fetchVectorData, nameFromUrl, vectorFormatFromName, VECTOR_FILE_ACCEPT } from '@/lib/remote-vector'
 import { prepareDrawingFeatures, prepareStoredLayer, DRAW_CHUNK_SIZE, type DrawingInput, type PreparedDrawing } from '@/lib/drawing-import-client'
 import { addFeaturesInChunks, LOAD_PROGRESS_MIN, nextPaint, showsLoadProgress } from '@/lib/terra-draw-bulk'
@@ -1665,6 +1665,27 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
         }
     }
 
+    // Move the current feature to another layer: only its `layerId` changes
+    // (never `...properties`, see the 'create' tagging above), so it takes
+    // that layer's style, count, export and stored file. The iterator then
+    // frames what was the next feature, as after a delete. The layer last
+    // moved to is remembered, so M sends the next feature there too: a way
+    // to sort a layer of candidates into "kept" and "rejected".
+    const [lastMoveLayerId, setLastMoveLayerId] = useState<string | null>(null)
+    // Not a linked layer: it is filled again from its address on every load,
+    // so a feature moved there would be gone at the next one.
+    const moveTargets = layers.filter((l) => l.id !== iteratorLayerId && !l.sourceUrl)
+    const lastMoveLayer = moveTargets.find((l) => l.id === lastMoveLayerId) ?? (moveTargets.length === 1 ? moveTargets[0] : null)
+    const moveIteratorFeature = (layerId: string) => {
+        const feature = iteratorFeatures[iteratorIndex]
+        if (!feature?.id || layerId === iteratorLayerId || !moveTargets.some((l) => l.id === layerId)) return
+        try { draw?.updateFeatureProperties(feature.id, { layerId }) } catch (e) { console.error('Error moving feature to layer:', e); return }
+        setFeatures((prev) => prev.map((f) => (f.id === feature.id ? { ...f, properties: { ...f.properties, layerId } } : f)))
+        setLastMoveLayerId(layerId)
+        const remaining = iteratorFeatures.filter((f) => f.id !== feature.id)
+        if (remaining.length > 0) flyToIteratorFeature(remaining[Math.min(iteratorIndex, remaining.length - 1)])
+    }
+
     // D or Delete deletes the currently-framed feature; Right/N step to the
     // next one, Left/P to the previous — active only while the iterator
     // is open, and only when focus isn't in a text field (so typing a layer
@@ -1680,11 +1701,12 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
             if (e.key === 'ArrowRight' || e.key === 'n' || e.key === 'N') { e.preventDefault(); e.stopPropagation(); goToIteratorIndex(iteratorIndex + 1) }
             else if (e.key === 'ArrowLeft' || e.key === 'p' || e.key === 'P') { e.preventDefault(); e.stopPropagation(); goToIteratorIndex(iteratorIndex - 1) }
             else if (e.key === 'd' || e.key === 'D' || e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); deleteIteratorFeature() }
+            else if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && lastMoveLayer) { e.preventDefault(); e.stopPropagation(); moveIteratorFeature(lastMoveLayer.id) }
         }
         window.addEventListener('keydown', handler, true)
         return () => window.removeEventListener('keydown', handler, true)
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [iteratorLayerId, iteratorIndex, iteratorTotal])
+    }, [iteratorLayerId, iteratorIndex, iteratorTotal, lastMoveLayer?.id])
 
     return (
         <div className="space-y-2">
@@ -1904,7 +1926,7 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
                                             {iteratorLayerId === layer.id ? <p>Stop Feature Iterator</p> : (
                                                 <p>
                                                     <span className="font-medium">Feature Iterator</span> — loop through this layer's features one at a time, auto-framing each on the map.<br />
-                                                    Use ←/→ (N for next, or the index field) to navigate, D to delete the current feature.
+                                                    Use ←/→ (N for next, or the index field) to navigate, D to delete the current feature, M to move it to the layer last moved to.
                                                 </p>
                                             )}
                                         </TooltipContent>
@@ -1979,6 +2001,33 @@ function TerraDrawLayers({ draw, mapRef }: { draw: TerraDraw | null; mapRef: Ref
                                     />
                                     <TooltipContent><p>Zoom to this feature again (e.g. after panning away)</p></TooltipContent>
                                 </Tooltip>
+                                {moveTargets.length > 0 && (
+                                    <DropdownMenu>
+                                        <Tooltip>
+                                            <TooltipTrigger
+                                                render={
+                                                    <DropdownMenuTrigger
+                                                        render={
+                                                            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Move this feature to another layer">
+                                                                <FolderInput className="h-3.5 w-3.5" />
+                                                            </Button>
+                                                        }
+                                                    />
+                                                }
+                                            />
+                                            <TooltipContent><p>Move this feature to another layer{lastMoveLayer ? <> (M: to "{lastMoveLayer.name}")</> : null}</p></TooltipContent>
+                                        </Tooltip>
+                                        <DropdownMenuContent align="end" className="w-56 max-w-[calc(100vw-2rem)]">
+                                            {moveTargets.map((l) => (
+                                                <DropdownMenuItem key={l.id} className="cursor-pointer min-w-0" onClick={() => moveIteratorFeature(l.id)}>
+                                                    <span className="h-3 w-3 shrink-0 rounded-sm border" style={{ backgroundColor: l.strokeColor }} />
+                                                    <span className="truncate" title={l.name}>{l.name}</span>
+                                                    <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">{featureCount(l.id)}</span>
+                                                </DropdownMenuItem>
+                                            ))}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                )}
                                 <Tooltip>
                                     <TooltipTrigger
                                         render={

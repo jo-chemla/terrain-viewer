@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds public/coverage/hosted-terrain.geojson: the outline of the data in each archive this
-// project hosts itself (public/hosted-terrain/*.pmtiles), one polygon per separate piece.
+// project hosts itself (public/hosted-terrain/*.pmtiles), one polygon per separate piece, and the
+// squares of INFOMAR's survey grids around the Irish wrecks (public/bathymetry/infomar-wrecks.pmtiles).
 //
 // It is read from the archives, so it needs none of the original files: the last bit of blue says
 // whether a pixel lies outside the data (lib/hosted-terrain.ts). What a piece is (name, licence,
@@ -75,6 +76,28 @@ for (const file of (await readdir(ARCHIVES)).filter((f) => f.endsWith(".pmtiles"
     features.push(f)
   }
   console.log(`${id}: read at zoom ${z}, ${cells.length} pixels, ${features.filter((f) => f.properties.source === id).map((f) => `${f.properties.km2} km2 (${f.geometry.coordinates.length - 1} holes, ${f.geometry.coordinates.flat().length} points)`).join(", ")}`)
+}
+
+// The INFOMAR archive (public/bathymetry/infomar-wrecks.pmtiles, release infomar-wrecks) has no
+// outside mark: around each square it holds INFOMAR's 10 m grid. Its squares come from the list the
+// build wrote (docs/scripts/build-infomar-cutouts.py): 600 m around each wreck, north up here (the
+// cut is on the survey's UTM grid, a few degrees off north, so a corner can be 15 m away).
+{
+  const cut = JSON.parse(await readFile(join(ROOT, "docs/src/generated/infomar-cutouts.json"), "utf8")).wrecks
+  const wrecks = new Map(JSON.parse(await readFile(join(ROOT, "docs/src/generated/infomar-wrecks.json"), "utf8")).wrecks.map((w) => [String(w.ref), w]))
+  const entry = Object.values(JSON.parse(await readFile(join(ROOT, "lib/custom-sources.json"), "utf8"))).flat().find((s) => s?.id === "custom-ie-infomar-wrecks")
+  const HALF = 300, r6 = (v) => Math.round(v * 1e6) / 1e6
+  let n = 0
+  for (const [ref, c] of Object.entries(cut)) {
+    const w = wrecks.get(ref)
+    if (!w) continue
+    const dy = HALF / 111_320, dx = HALF / (111_320 * Math.cos((w.lat * Math.PI) / 180))
+    const ring = [[w.lng - dx, w.lat - dy], [w.lng + dx, w.lat - dy], [w.lng + dx, w.lat + dy], [w.lng - dx, w.lat + dy], [w.lng - dx, w.lat - dy]].map(([x, y]) => [r6(x), r6(y)])
+    features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [ring] }, properties: { source: "infomar-wrecks", library: entry.id, name: w.name || `Wreck ${ref}`, wreck: Number(ref), survey: c.survey,
+      producer: "Geological Survey Ireland & Marine Institute (INFOMAR)", license: entry.licenseName, website: entry.infoUrl, resolution: `${c.cell} m`, maxzoom: entry.maxzoom, km2: 0.36 } })
+    n++
+  }
+  console.log(`infomar-wrecks: ${n} squares of 600 m`)
 }
 const json = JSON.stringify({ type: "FeatureCollection", features })
 await writeFile(OUT, json)

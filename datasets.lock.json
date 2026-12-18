@@ -58,8 +58,8 @@
     {
       "name": "hosted-terrain.geojson",
       "dir": "public/coverage",
-      "size": 19226,
-      "sha256": "1d006e749faac038265140ba59bf8e90e3bbb5637a235d35d8c74583baec4324",
+      "size": 247976,
+      "sha256": "e4d6d8c40ced4616fbad08f847d7532a3d92eb838810db39424872cf962aac4c",
       "release": "hosted-terrain"
     },
     {

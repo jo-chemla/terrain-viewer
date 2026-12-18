@@ -1,3 +1,21 @@
+# Changelog — Sort Features Between Layers
+
+<!-- released: 2026-12-18T10:32 -->
+
+#### TL;DR
+
+- **Feature Iterator** moves the current feature to another layer: a folder button, then `M` for each next one.
+- **Coverage** of INFOMAR's survey grids draws the 452 squares around the Irish wrecks.
+
+#### Details
+
+##### Docs
+
+- The outlines file on the hosted terrain release now holds the INFOMAR squares too.
+- Shipwrecks shows the Kowloon Bridge on three grids.
+- Roadmap: our own mapping projects come first; a coverage of NOAA's survey grids.
+- References: maplibre-gl-shading. Upstream: the email to INFOMAR, a drafted note for MapLibre's terrain redesign.
+
 # Changelog — The Outline of Our Own Lidar
 
 <!-- released: 2026-12-17T22:21 -->

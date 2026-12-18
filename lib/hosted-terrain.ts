@@ -10,6 +10,11 @@
 /** Whether a tile address or template reads one of these archives. */
 export const isHostedTerrain = (url: string): boolean => /\/hosted-terrain\/[^/]+\.pmtiles(\/|$)/.test(url)
 
+/** Whether coverage/hosted-terrain.geojson outlines the data of this address: the archives
+ *  above, and INFOMAR's survey squares around the Irish wrecks (no outside mark in that one:
+ *  its squares come from the build's own list, scripts/build-hosted-terrain-coverage.mjs). */
+export const hasHostedOutline = (url: string): boolean => isHostedTerrain(url) || /\/bathymetry\/infomar-wrecks\.pmtiles(\/|$)/.test(url)
+
 /** Whether a pixel of such an archive lies outside the data. */
 export const isOutsideData = (blue: number): boolean => (blue & 1) === 1
 

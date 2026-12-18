@@ -57,11 +57,13 @@ In the app ([`lib/hosted-terrain.ts`](https://github.com/Iconem/terrain-viewer/b
 
 ## Outlines of the data
 
-[`hosted-terrain.geojson`](https://github.com/Iconem/terrain-viewer/releases/download/hosted-terrain/hosted-terrain.geojson), on the same release, has one polygon for each separate piece of data: three blocks at Kiuic, and the strips in Acre and Pará. Each one gives its source, producer, licence, web page, resolution and area. In the app, the [coverage](/features/coverage-overlays) of these library entries draws them instead of a rectangle.
+[`hosted-terrain.geojson`](https://github.com/Iconem/terrain-viewer/releases/download/hosted-terrain/hosted-terrain.geojson), on the same release, has one polygon for each separate piece of data: three blocks at Kiuic, the strips in Acre and Pará, and the 452 squares of INFOMAR's survey grids around the Irish wrecks. Each one gives its source, producer, licence, web page, resolution and area; a wreck square also gives the wreck's name and number and the survey. In the app, the [coverage](/features/coverage-overlays) of these library entries draws them instead of a rectangle.
 
-`node scripts/build-hosted-terrain-coverage.mjs` makes the file from the archives alone, by reading the mark of the last section. Its edges are 2 to 10 m off at most.
+`node scripts/build-hosted-terrain-coverage.mjs` makes the file. The lidar outlines are read from the archives alone, by the mark of the last section, and their edges are 2 to 10 m off at most. The INFOMAR archive is on [its own release](/dev/releases) and has no such mark, since INFOMAR's 10 m grid fills the tiles around each square. Its squares come from the list its build wrote: 600 m around each wreck, drawn north up, so a corner can be 15 m off.
 
-**Why not in the same PMTiles?** An archive holds one type of tile: pictures or vectors, not both. Mapterhorn has the same split, with its coverage in vector tiles of their own. Five polygons take 19 KB, so a GeoJSON is enough. Past a few megabytes we would make vector tiles in a second archive, with Mapterhorn's layer name (`coverage`) and field (`source`).
+**What is not in it.** Only data we host. NOAA's survey bathymetry is streamed from NOAA's own server, and the footprints of its 5,846 grids are NOAA's to publish. A coverage overlay made from them is on the [roadmap](/dev/roadmap); it waits for that server, which has been down since 16 December 2026.
+
+**Why not in the same PMTiles?** An archive holds one type of tile: pictures or vectors, not both. Mapterhorn has the same split, with its coverage in vector tiles of their own. 457 polygons take 242 KB (about 30 KB compressed), so a GeoJSON is enough. Past a few megabytes we would make vector tiles in a second archive, with Mapterhorn's layer name (`coverage`) and field (`source`).
 
 ## Add a source
 
