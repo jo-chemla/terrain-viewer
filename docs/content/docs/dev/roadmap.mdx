@@ -14,14 +14,17 @@ The order is the order of work. It was set on 16 December 2026.
 5. **COGs in any projection**, then polar and Moon terrain.
 6. **Local COGs in Firefox and Safari**: they survive a reload already (**Settings → Browser Local Storage Persistence → Local COG Files**, on by default). What is left is reading them through a service worker where `blob:` addresses do not take range requests.
 
-## Waiting for someone else
-
-- **Where Mapterhorn Imagery has pictures**, drawn on the map like the other coverages. Its [coverage tiles](/dev/coverage-footprints) hold a single rectangle, the whole world (17 December 2026). It can be added once they hold the real outlines.
-
 ## Larger ideas
 
 - **Mapping projects, as in OpenStreetMap's tools.** A team splits an area into squares, each person takes one, draws what they see on the terrain, and someone else validates it. Made for archaeologists with a new lidar survey, such as a heritage agency. Two parts. The second is the one we want most, and it comes first; the first is easier and can follow:
   1. **Show the projects that exist** for the view: those of the [HOT Tasking Manager](https://tasks.hotosm.org/) and the challenges of [MapRoulette](https://maproulette.org/), with their squares or tasks, how far they are, and a link to take part. MapRoulette's API answers to a web page. HOT's is public, but sends no permission for other sites (checked on 17 December 2026), so it needs a small relay or a word with them.
   2. **Our own projects**: squares to take, the drawing tools the app has, a state for each square (to do, mapped, validated), and an export. This needs accounts and a server, which the app does not have. OpenStreetMap is not the place for unpublished sites: everything there is public.
-- **Where NOAA's survey grids are.** A coverage overlay of the 5,846 grids behind the NOAA survey bathymetry source, each with its survey number and cell size, built from the footprints NOAA's server lists. It waits for that server, down since 16 December 2026. Our own hosted data already has [its outlines](/dev/hosted-terrain#outlines-of-the-data).
+- **Our tile protocols as npm packages.** [maplibre-gl-shading](https://github.com/FreemapSlovakia/maplibre-gl-shading) shows the appetite: relief modes that any MapLibre map can add as a source and a layer. Most of ours are `addProtocol` handlers that already stand apart from the app. In the order we would publish them:
+  1. **Relief visualization for archaeology**: sky-view factor, openness, local dominance and the local relief model. Nothing on npm does them in the browser, and they read beyond the tile's edge through coarser tiles, which is the hard part.
+  2. **Terrain analysis**: slope, aspect, curvatures, TPI, TRI and roughness, matching `gdaldem` pixel for pixel. Useful, but the closest to what maplibre-gl-shading already offers.
+  3. **Lighting**: cast shadows for a sun position, Phong and matcap.
+  4. **Elevation formats as raster-dem**: Float32 GeoTIFF and ArcGIS ImageServer, LERC, quantized mesh and VRT mosaics, each turned into Terrarium tiles.
+  5. **Smaller pieces**: the River REM, the Terra Draw adapter that draws on several synced maps, and the sharper tiles at a narrow lens until MapLibre has its fix.
+
+  To do first: one shared core (tile fetch, cache, neighbours, worker) so that each package stays small; a plain options object in place of the app's state; a demo page and tests for each. The app would then use the packages itself.
 - **Place a perspective photo on the terrain.** The [Image Georeferencer](/features/tools) places vertical pictures and scans with control points. A photo taken from the ground or a plane needs the same tool in 3D: click a summit in the photo, then the same summit on the terrain, and the app works out where the camera stood, where it looked and its lens. The map then takes that exact view, and the photo lies over it with the same overlay divider as a split view. The same viewer takes a photo whose camera is already known (an orbit photo, a drone picture, a camera from a 3D reconstruction) without any control point, and an image overlay that was not shot straight down. Tools to learn from: the [Allmaps](https://allmaps.org/) editor and Iconem's own camera localizer.

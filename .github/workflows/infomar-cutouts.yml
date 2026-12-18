@@ -1,7 +1,7 @@
 # INFOMAR's survey grids around the Irish shipwrecks: the surveys come as zips
 # of 5 MB to 1 GB, one at a time, and only a 600 m square around each wreck is
 # kept (docs/scripts/build-infomar-cutouts.py). The result goes on the
-# `infomar-wrecks` release: the archive the app reads, the list of wrecks in
+# `hosted-terrain` release (with the lidar archives since 2026-12-18): the archive the app reads, the list of wrecks in
 # it, and the cut-outs themselves as GeoTIFFs, which the next run starts from.
 #
 #   gh workflow run infomar-cutouts.yml -R Iconem/terrain-viewer -f wrecks=famous
@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 350
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: infomar-wrecks
+      TAG: hosted-terrain
       WORK: ${{ github.workspace }}/.cache/infomar-cutouts
     steps:
       - uses: actions/checkout@v4
@@ -72,20 +72,10 @@ jobs:
           [ "$code" = 0 ] || [ "$code" = 2 ]
       - name: Publish on the release
         run: |
-          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
-          INFOMAR's own survey grids (2 to 8 m) on 600 m squares around Irish shipwrecks, for Terrain Viewer. Metres from Lowest Astronomical Tide, negative down. Not for navigation.
-
-          - `infomar-wrecks.pmtiles`: Terrarium tiles, the archive the app reads
-          - `infomar-cutouts.tar`: the squares as GeoTIFFs on the surveys' own grids, and a report
-          - `infomar-cutouts.json`: the wrecks in the archive
-
-          Contains Irish Public Sector Data (Geological Survey Ireland & Marine Institute, INFOMAR) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence.
-
-          Made by `.github/workflows/infomar-cutouts.yml`.
-          NOTES
+          # The release's notes are written by hosted-terrain.yml, with a line for these files.
           tar -cf "$RUNNER_TEMP/infomar-cutouts.tar" -C "$WORK" cutouts report.json
           gh release view "$TAG" >/dev/null 2>&1 ||
-            gh release create "$TAG" --prerelease --latest=false --title "Data: INFOMAR survey grids around shipwrecks" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" --prerelease --latest=false --title "Data: hosted terrain" --notes "Elevation data hosted for Terrain Viewer."
           gh release upload "$TAG" "$RUNNER_TEMP/infomar-cutouts.tar" "$WORK/out/infomar-wrecks.pmtiles" "$WORK/out/infomar-cutouts.json" --clobber
           {
             echo '```'; sed -n '/cut-outs, .* tiles/,$p' "$RUNNER_TEMP/log.txt"; echo '```'

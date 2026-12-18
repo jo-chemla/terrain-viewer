@@ -349,6 +349,10 @@ check(bool(hp.source_item("ge-historical").flags() & Qt.ItemFlag.ItemIsEnabled) 
 backend_before = dock.backend
 hp.choose(["ge-historical"])
 spin(50)
+# 0.12.32 (issue 42): docked, the panel asks little of QGIS's window, whatever the page holds.
+_mins = dock.minimumSizeHint()
+check(_mins.height() <= 220 and _mins.width() <= 260 and dock.widget() is dock.body_scroll and dock.body_scroll.widgetResizable(),
+      f"docked with Google Earth historical ticked, the panel scrolls instead of forcing the window larger (minimum {_mins.width()}x{_mins.height()})")
 check(hp.needs_backend() and hp.backend_slot.indexOf(dock.backend_box) == 0 and dock.terrain_layout.indexOf(dock.backend_box) < 0
       and not dock.backend_box.isHidden() and dock.backend_picker.parent() is dock.backend_box and dock.status.parent() is dock.backend_box
       and "Pick Packaged tile server or Remote tile server below" in hp.origin.text() and not hp.layers()

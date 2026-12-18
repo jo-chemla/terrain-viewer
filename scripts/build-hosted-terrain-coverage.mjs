@@ -78,7 +78,7 @@ for (const file of (await readdir(ARCHIVES)).filter((f) => f.endsWith(".pmtiles"
   console.log(`${id}: read at zoom ${z}, ${cells.length} pixels, ${features.filter((f) => f.properties.source === id).map((f) => `${f.properties.km2} km2 (${f.geometry.coordinates.length - 1} holes, ${f.geometry.coordinates.flat().length} points)`).join(", ")}`)
 }
 
-// The INFOMAR archive (public/bathymetry/infomar-wrecks.pmtiles, release infomar-wrecks) has no
+// The INFOMAR archive (public/bathymetry/infomar-wrecks.pmtiles, on the same release) has no
 // outside mark: around each square it holds INFOMAR's 10 m grid. Its squares come from the list the
 // build wrote (docs/scripts/build-infomar-cutouts.py): 600 m around each wreck, north up here (the
 // cut is on the survey's UTM grid, a few degrees off north, so a corner can be 15 m away).

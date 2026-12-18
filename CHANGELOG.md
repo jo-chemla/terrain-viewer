@@ -1,3 +1,24 @@
+# Changelog — A QGIS Panel That Scrolls
+
+<!-- released: 2026-12-18T15:21 -->
+
+#### TL;DR
+
+- **QGIS plugin 0.12.32**: the docked panel scrolls, so Google Earth historical no longer pushes QGIS past the screen.
+- **Coverage** of Mapterhorn Imagery follows its real sources: Sentinel-2, SWISSIMAGE, Blue Marble.
+- **Docs**: prose in a snippet wraps instead of scrolling sideways.
+
+#### Details
+
+##### Data
+
+- INFOMAR's wreck squares are on the hosted terrain release, with the lidar archives.
+
+##### Docs
+
+- Roadmap: our tile protocols as npm packages.
+- Upstream: our note on MapLibre's terrain redesign is posted.
+
 # Changelog — Sort Features Between Layers
 
 <!-- released: 2026-12-18T10:32 -->

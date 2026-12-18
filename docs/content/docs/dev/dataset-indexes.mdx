@@ -14,7 +14,7 @@ The terrain library streams most of its datasets straight from the bucket of who
 | Upstream VRT | The publisher ships a VRT over its COGs | Their bucket | OpenTopography's global and regional mosaics |
 | Hosted VRT | One CRS, thousands of COGs, no VRT upstream | The [dataset-indexes release](https://github.com/Iconem/terrain-viewer/releases/tag/dataset-indexes), served by this site at `/vrt/` | Scotland LiDAR |
 | Hosted footprints | Where a provider has data, as GeoJSON for the coverage overlays | Same release, served at `/coverage/` | Bing, Google and Esri 3D, FLAI, OpenTopography |
-| Hosted cut-outs | The publisher only offers large zips, and a few hundred small places matter | The [infomar-wrecks release](https://github.com/Iconem/terrain-viewer/releases/tag/infomar-wrecks), served at `/bathymetry/` | INFOMAR's survey grids [around shipwrecks](#infomar-cut-outs-around-the-wrecks) |
+| Hosted cut-outs | The publisher only offers large zips, and a few hundred small places matter | The [hosted-terrain release](https://github.com/Iconem/terrain-viewer/releases/tag/hosted-terrain), served at `/bathymetry/` | INFOMAR's survey grids [around shipwrecks](#infomar-cut-outs-around-the-wrecks) |
 | Hosted terrain | A small survey that nobody streams | The [hosted-terrain release](https://github.com/Iconem/terrain-viewer/releases/tag/hosted-terrain), served at `/hosted-terrain/` | Kiuic, two Amazon earthworks: [Hosted terrain](/dev/hosted-terrain) |
 | Committed ledger | Many CRS, so no single VRT can exist; a small list of what covers where | `public/` in the repository | Open Buildings 2.5D (80 KB) |
 | None | The file address follows from the coordinates | Nowhere | GEM-15 |
@@ -80,11 +80,11 @@ It is built by a workflow started by hand, on a standard runner:
 gh workflow run infomar-cutouts.yml -R Iconem/terrain-viewer -f wrecks=famous,under3m
 ```
 
-`wrecks` takes the lists `famous` (ten known wrecks), `under3m` (123 on a grid under 3 m) and `all` (468), in the order given, and GSI numbers. A run adds to the wrecks of the earlier ones. The result goes on the [`infomar-wrecks` release](/dev/releases) and changes nothing on the site until its version is committed:
+`wrecks` takes the lists `famous` (ten known wrecks), `under3m` (123 on a grid under 3 m) and `all` (468), in the order given, and GSI numbers. A run adds to the wrecks of the earlier ones. The result goes on the [`hosted-terrain` release](/dev/releases) and changes nothing on the site until its version is committed:
 
 ```bash
-pnpm datasets:adopt public/bathymetry/infomar-wrecks.pmtiles --release infomar-wrecks
-gh release download infomar-wrecks -R Iconem/terrain-viewer -p infomar-cutouts.json -D docs/src/generated --clobber
+pnpm datasets:adopt public/bathymetry/infomar-wrecks.pmtiles --release hosted-terrain
+gh release download hosted-terrain -R Iconem/terrain-viewer -p infomar-cutouts.json -D docs/src/generated --clobber
 git add datasets.lock.json docs/src/generated/infomar-cutouts.json
 ```
 

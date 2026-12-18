@@ -51,6 +51,9 @@ jobs:
           for f in hosted-terrain/source-catalog/*/metadata.json; do
             jq -r --arg id "$(basename "$(dirname "$f")")" '"| `\($id).pmtiles` | [\(.name)](\(.website)), \(.producer) | \(.license) |"' "$f" >> "$RUNNER_TEMP/notes.md"
           done
+          cat >> "$RUNNER_TEMP/notes.md" <<'NOTES'
+          | `infomar-wrecks.pmtiles` | [INFOMAR survey grids (2 to 8 m) on 600 m squares around Irish shipwrecks](https://www.infomar.ie/maps/Data-Access-and-Download), Geological Survey Ireland & Marine Institute. Metres from Lowest Astronomical Tide; no outside mark, INFOMAR's 10 m grid around each square. With `infomar-cutouts.tar` (the squares as GeoTIFFs, and a report) and `infomar-cutouts.json` (the wrecks). Made by `.github/workflows/infomar-cutouts.yml` | CC BY 4.0 |
+          NOTES
           printf '\n`hosted-terrain.geojson`: the outline of the data in each archive, one polygon per piece, with its source and licence (`scripts/build-hosted-terrain-coverage.mjs`).\n' >> "$RUNNER_TEMP/notes.md"
           printf '\nMade by `.github/workflows/hosted-terrain.yml`, with the steps of [Mapterhorn](https://github.com/mapterhorn/mapterhorn).\n' >> "$RUNNER_TEMP/notes.md"
           if gh release view hosted-terrain >/dev/null 2>&1; then

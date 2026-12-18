@@ -44,7 +44,7 @@ concurrency:
 
 env:
   SOURCE_REPO: Iconem/terrain-viewer
-  TAGS: slide-decks docs-media dataset-indexes infomar-wrecks hosted-terrain
+  TAGS: slide-decks docs-media dataset-indexes hosted-terrain
 
 jobs:
   mirror:

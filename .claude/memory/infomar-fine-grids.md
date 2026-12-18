@@ -41,7 +41,7 @@ INFOMAR's pictures are gridded for the picture itself: file names say 25 cm to 5
 
 ## Hosted cut-outs (approved and built 2026-12-16)
 
-`docs/scripts/build-infomar-cutouts.py`, run by `.github/workflows/infomar-cutouts.yml` (by hand, Iconem only), result on the `infomar-wrecks` release, taken into the site by `pnpm datasets:adopt` (docs: `dev/dataset-indexes.mdx`). `docs/src/generated/infomar-cutouts.json` says which wrecks have one; the cards' "Compare with the N m grid" link follows it.
+`docs/scripts/build-infomar-cutouts.py`, run by `.github/workflows/infomar-cutouts.yml` (by hand, Iconem only), result on the `hosted-terrain` release (on `infomar-wrecks` until 2026-12-18), taken into the site by `pnpm datasets:adopt` (docs: `dev/dataset-indexes.mdx`). `docs/src/generated/infomar-cutouts.json` says which wrecks have one; the cards' "Compare with the N m grid" link follows it.
 
 - **One PMTiles of Terrarium WebP, not a COG per wreck**: one id in links. About 0.27 MB a wreck, plus the shared low zooms. Finest zoom 16 for every wreck, 5 m ones too: the app has one maxzoom per source, and the computed modes draw nothing when the tiles at it are missing.
 - **Missing tiles**: pmtiles' Protocol answers `data: null` for one, MapLibre counts that as a loaded tile and draws a hole. `pmtilesTile` (`lib/pmtiles-readers.ts`) throws instead, as a 404 would, and MapLibre draws the parent tile. So the archive is deep at the wrecks only, with the 10 m grid baked in below and beside them. Do not write holes as alpha 0 or 254: MapLibre reads RGB only, and premultiplied alpha corrupts the red byte (256 m a step).

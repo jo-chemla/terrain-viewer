@@ -182,7 +182,7 @@ Context: https://terrain-viewer.iconem.com (drawing tools, GeoJSON/CSV/KML layer
 </Accordion>
 <Accordion title="Not posted · MapLibre GL JS issue 7146: coarse tiles with a narrow field of view">
 
-**Status: not posted** (drafted 2026-12-15; reworded 2026-12-17 to point at the terrain redesign and say it should wait for it; 2026-12-18 it opens with our workaround and says how the analysis was made). A few days after it is posted, ask on PR 9281 whether the redesign fixes it. A comment on [issue 7146](https://github.com/maplibre/maplibre-gl-js/issues/7146), ours. The first table runs `coveringTiles` from the 6.13.0 sources in Node; the second is a real Chrome with terrain, see [MapLibre terrain findings](/dev/maplibre-terrain-findings#narrow-lens).
+**Status: not posted** (drafted 2026-12-15; reworded 2026-12-17 to point at the terrain redesign and say it should wait for it; 2026-12-18 it opens with our workaround and says how the analysis was made). **On hold**: the nudge went into the [comment on PR 9281](https://github.com/maplibre/maplibre-gl-js/pull/9281#issuecomment-7842519485) on 2026-12-18, and this waits for feedback there. A comment on [issue 7146](https://github.com/maplibre/maplibre-gl-js/issues/7146), ours. The first table runs `coveringTiles` from the 6.13.0 sources in Node; the second is a real Chrome with terrain, see [MapLibre terrain findings](/dev/maplibre-terrain-findings#narrow-lens).
 
 ````md
 We hit this in [Terrain Viewer](https://terrain-viewer.iconem.com) and work around it for now, without patching the package: an opt-in setting wraps `allowVariableZoom` on the two covering-tiles details providers (mercator and globe) and puts our own `calculateTileZoom` in the options, with the fall-off below. Every tile choice passes there, so the terrain tiles and the DEM stay in step.
@@ -233,20 +233,23 @@ Happy to open a PR with tests for the fall-off after that, if it looks right to 
 ````
 
 </Accordion>
-<Accordion title="Not posted · MapLibre GL JS PR 9281: what an app reads from the terrain's internals">
+<Accordion title="Posted · MapLibre GL JS PR 9281: what an app reads from the terrain's internals">
 
-**Status: not posted** (drafted 2026-12-18). A comment on [PR 9281](https://github.com/maplibre/maplibre-gl-js/pull/9281), the terrain redesign, while `ElevationProvider` is still being shaped. It lists uses, not demands: each is something the app does today by reading internals (`lib/maplibre-internals.ts`), and would drop.
+**Status: [posted 2026-12-18](https://github.com/maplibre/maplibre-gl-js/pull/9281#issuecomment-7842519485)** by Jonathan, on the terrain redesign, while `ElevationProvider` is still being shaped. It lists uses, not demands: each is something the app does today by reading internals (`lib/maplibre-internals.ts`), and would drop. Point 5 is the nudge for issue 7146.
 
 ````md
-A note from an app that leans on terrain a lot ([Terrain Viewer](https://terrain-viewer.iconem.com)), in case it helps decide what `ElevationProvider` exposes. Nothing here asks to grow this PR. These are the things we do today by reading internals, and would gladly do through a public API:
+Hi there, amazing effort, looking forward for where you'll land with this redesign!
+
+Here are some notes from [Terrain Viewer](https://terrain-viewer.iconem.com), an app that leans on terrain a lot, in case it helps decide what `ElevationProvider` exposes. Nothing here asks to grow this PR. These are the things we do today by reading internals, and would gladly do through a public API! The list was agrgegated with an agent on the codebase, for user-facing features:
 
 1. **Elevation at a point, with or without 3D terrain.** In 2D with a hillshade we read the decoded tiles of the raster-dem source's tile manager (`tile.dem.get(x, y)`), because `queryTerrainElevation` needs terrain on and answers exaggerated and relative to the center. Wished: metres or `null` at a `LngLat`, for any raster-dem source, with the zoom of the tile it came from.
 2. **Along a line.** Elevation profiles sample hundreds of points. The same call does it, plus a way to know that finer DEM tiles have arrived (`demRevision`, or an event), so a profile can refine itself.
 3. **Lowest and highest elevation in view.** We stretch a color relief ramp to the view. The per-tile minimum and maximum of `TileElevation` is most of it; a public range over the visible tiles, or over bounds, would replace our scan of every pixel.
 4. **The decoded DEM, for other consumers.** Contours and our computed modes (slope, curvature, sky-view factor) go through `addProtocol`, so each DEM tile is fetched and decoded a second time. A successor to `getTerrainData` that returns a loaded tile's elevations with its border, by tile id, would let them share the tiles. A strategy on the DEM source, as you describe for contours, would too.
-5. **The terrain following its source** when it is replaced (#9374): already covered, thank you.
+5. #7146 a fix in MapLibre should probably wait for this terrain redesign in #9281, which moves the code around it: there each source gets a `CoveringTilesStrategy`, but `defaultCalculateTileZoom` is unchanged, so the coarse tiles stay.
+6. **The terrain following its source** when it is replaced (#9374): already covered, thank you.
 
-Happy to test a branch against the app at any step.
+Happy to test a branch against the app at any step!
 ````
 
 </Accordion>

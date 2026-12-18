@@ -1,5 +1,5 @@
 import { defineConfig } from 'fumadocs-mdx/config';
-import { remarkMdxMermaid } from 'fumadocs-core/mdx-plugins';
+import { remarkMdxMermaid, rehypeCodeDefaultOptions } from 'fumadocs-core/mdx-plugins';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 
@@ -30,5 +30,20 @@ export default defineConfig({
     // public/; components/mdx.tsx adds the basePath, which next/image does
     // not do for a plain string src.
     remarkImageOptions: { useImport: false },
+    // Prose in a code block (the drafts of posts, in ```md) wraps
+    // instead of scrolling sideways: the block (its figure) gets the class tv-wrap, styled
+    // in app/global.css. Code keeps its lines.
+    rehypeCodeOptions: {
+      transformers: [
+        ...(rehypeCodeDefaultOptions.transformers ?? []),
+        {
+          name: 'tv-wrap-prose',
+          pre(node) {
+            if (['md', 'markdown', 'mdx'].includes(this.options.lang)) this.addClassToHast(node, 'tv-wrap');
+          },
+        },
+      ],
+    },
+
   },
 });

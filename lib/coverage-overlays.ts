@@ -70,16 +70,30 @@ export const MAPTERHORN_COVERAGE_TILES = "https://single-archive-tiles.mapterhor
 export const MAPTERHORN_COVERAGE_LAYER = "coverage"
 
 export interface MapterhornSourceMeta { source: string; name: string; producer: string; resolution: number; website?: string }
-let mapterhornMeta: Promise<Record<string, MapterhornSourceMeta>> | null = null
+/** The coverages drawn straight from vector tiles, not from GeoJSON: Mapterhorn's elevation and,
+ *  since its tiles list their sources (2026-12-18: Sentinel-2, SWISSIMAGE, Blue Marble under
+ *  them), Mapterhorn Imagery, which is the basemap library entry's own leaf. `fallback` is the
+ *  source under all the others, drawn hollow. */
+export interface TileCoverage { id: string; tiles: string; meta: string; fallback: string; fallbackDetail: string; label: string; color: string; useAs: "terrain" | "basemap"; group: { key: string; label: string }; url: (source: string) => string }
+export const TILE_COVERAGES: TileCoverage[] = [
+  { id: "mapterhorn", tiles: MAPTERHORN_COVERAGE_TILES, meta: "https://download.mapterhorn.com/attribution.json", fallback: "glo30", fallbackDetail: "Copernicus GLO-30 fallback (30 m)",
+    label: "Mapterhorn", color: "#8b5cf6", useAs: "terrain", group: { key: "mapterhorn", label: "Mapterhorn" }, url: (src) => `https://mapterhorn.com/attribution/#${src}` },
+  { id: "blib:mapterhorn-imagery", tiles: "https://single-archive-tiles.mapterhorn.com/imagery/coverage/{z}/{x}/{y}.mvt", meta: "https://download.mapterhorn.com/imagery/attribution.json", fallback: "zzbluemarble", fallbackDetail: "Blue Marble fallback (500 m)",
+    label: "Mapterhorn Imagery", color: "#f59e0b", useAs: "basemap", group: { key: "basemapLibrary", label: "Basemap library" }, url: () => "https://mapterhorn.com/attribution/" },
+]
+export const isTileCoverage = (id: string): boolean => TILE_COVERAGES.some((c) => c.id === id)
+const mapterhornMetas = new Map<string, Promise<Record<string, MapterhornSourceMeta>>>()
 /** Mapterhorn's source catalog (download.mapterhorn.com/attribution.json):
  *  per-source grid resolution, product name and producer, keyed by the
  *  "source" id the coverage tiles carry. Fetched once, on first use. */
-export function getMapterhornSourceMeta(): Promise<Record<string, MapterhornSourceMeta>> {
-  if (!mapterhornMeta) {
-    mapterhornMeta = fetch("https://download.mapterhorn.com/attribution.json").then((r) => r.json()).then((rows: MapterhornSourceMeta[]) =>
-      Object.fromEntries(rows.map((r) => [r.source, r]))).catch((e) => { mapterhornMeta = null; throw e })
+export function getMapterhornSourceMeta(url = "https://download.mapterhorn.com/attribution.json"): Promise<Record<string, MapterhornSourceMeta>> {
+  let meta = mapterhornMetas.get(url)
+  if (!meta) {
+    meta = fetch(url).then((r) => r.json()).then((rows: MapterhornSourceMeta[]) =>
+      Object.fromEntries(rows.map((r) => [r.source, r]))).catch((e) => { mapterhornMetas.delete(url); throw e })
+    mapterhornMetas.set(url, meta)
   }
-  return mapterhornMeta
+  return meta
 }
 
 export interface CoverageLeaf { id: string; label: string; color: string; detail?: string; /** The dataset's own page (the label links there). */ url?: string; /** [west, south, east, north], for the zoom-to-fit button. */ bounds?: [number, number, number, number]; /** Left off when its group or section is ticked: only its own box turns it on (the 3DTiled large footprints and by-set leaves). */ optIn?: boolean }

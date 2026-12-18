@@ -6,7 +6,7 @@
       "dir": "public/bathymetry",
       "size": 141416454,
       "sha256": "8f4b0cc4c5401a7f7b53b6eb53e04c980e4a5bd7dd9eb66390bcd152b0033f2b",
-      "release": "infomar-wrecks"
+      "release": "hosted-terrain"
     },
     {
       "name": "3dtiled.geojson",

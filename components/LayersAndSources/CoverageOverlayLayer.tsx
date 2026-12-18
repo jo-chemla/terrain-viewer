@@ -6,7 +6,7 @@ import type { MapLayerMouseEvent, ExpressionSpecification, MapSourceDataEvent } 
 import type * as maplibregl from "maplibre-gl"
 import type { FeatureCollection, Geometry, GeoJsonProperties, Position } from "geojson"
 import { getDefaultStore, useAtomValue, useSetAtom } from "jotai"
-import { coverageOverlaysAtom, coverageLoadingAtom, coverageCountsAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_TILES, MAPTERHORN_COVERAGE_LAYER, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
+import { coverageOverlaysAtom, coverageLoadingAtom, coverageCountsAtom, loadCoverageFeatures, VIEW_COVERAGE_LEAVES, getMapterhornSourceMeta, coverageGsd, coverageGsdMeters, MAPTERHORN_COVERAGE_LAYER, TILE_COVERAGES, isTileCoverage, type TileCoverage, OVERLAY_COLORS, type MapterhornSourceMeta } from "@/lib/coverage-overlays"
 import { customBasemapSourcesAtom, customTerrainSourcesAtom, elevationPickerActiveAtom, sunShadowActiveAtom, georefActiveAtom, hypsoRangePickAtom, coverageVisibleAtom, coverageFootprintsDrawnAtom, coverageOutlineOnlyAtom, coverageLineWidthAtom, COVERAGE_LINE_WIDTH_DEFAULT, tickPicksKeepAtom } from "@/lib/settings-atoms"
 import { activeDrawModeAtom } from "@/components/TerrainControlPanel/TerraDrawSystem"
 import { anyClickToolActive } from "@/lib/map-click-tools"
@@ -34,9 +34,12 @@ const LINE_ID = "coverage-overlays-line"
 // The footprints geojson-vt cuts away at this zoom, as dots (lib/coverage-dots.ts).
 const DOT_SOURCE_ID = "coverage-overlays-dots"
 const DOT_ID = "coverage-overlays-dot"
-const MH_SOURCE_ID = "mapterhorn-coverage"
-const MH_FILL_ID = "mapterhorn-coverage-fill"
-const MH_LINE_ID = "mapterhorn-coverage-line"
+// One source and two layers per coverage drawn from vector tiles (TILE_COVERAGES):
+// "mapterhorn-coverage", "blib:mapterhorn-imagery-coverage".
+const tcSource = (c: TileCoverage) => `${c.id}-coverage`
+const tcFill = (c: TileCoverage) => `${c.id}-coverage-fill`
+const tcLine = (c: TileCoverage) => `${c.id}-coverage-line`
+const TC_BY_FILL = new Map(TILE_COVERAGES.map((c) => [tcFill(c), c]))
 
 type Hit = CoverageHit
 
@@ -174,15 +177,19 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   const catalogFc = useAtomValue(catalogFootprintsAtom)
   const activeExtentIds = useAtomValue(activeExtentIdsAtom)
   const catalogOn = coverageVisible && !!catalogFc?.features.length
-  const showMapterhorn = ids.includes("mapterhorn")
-  const [mhMeta, setMhMeta] = useState<Record<string, MapterhornSourceMeta> | null>(null)
+  const tileCoverageKey = TILE_COVERAGES.filter((c) => ids.includes(c.id)).map((c) => c.id).join("|")
+  const tileCoverages = useMemo(() => TILE_COVERAGES.filter((c) => tileCoverageKey.split("|").includes(c.id)), [tileCoverageKey])
+  // Each one's source catalog, by coverage id.
+  const [mhMeta, setMhMeta] = useState<Record<string, Record<string, MapterhornSourceMeta>>>({})
   useEffect(() => {
-    if (!showMapterhorn || mhMeta) return
     let cancelled = false
-    getMapterhornSourceMeta().then((m) => { if (!cancelled) setMhMeta(m) }).catch(() => {})
+    for (const c of tileCoverages) {
+      if (mhMeta[c.id]) continue
+      getMapterhornSourceMeta(c.meta).then((m) => { if (!cancelled) setMhMeta((prev) => ({ ...prev, [c.id]: m })) }).catch(() => {})
+    }
     return () => { cancelled = true }
-  }, [showMapterhorn, mhMeta])
-  const geoIds = useMemo(() => ids.filter((id) => id !== "mapterhorn"), [ids])
+  }, [tileCoverages, mhMeta])
+  const geoIds = useMemo(() => ids.filter((id) => !isTileCoverage(id)), [ids])
   // Leaves drawn from a per-view query (Allmaps, QMS): refetched on moveend.
   const viewIds = useMemo(() => geoIds.filter((id) => id in VIEW_COVERAGE_LEAVES), [geoIds])
   const viewKey = viewIds.join(",")
@@ -281,11 +288,11 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
   }, [data])
   // Mapterhorn's coverage is vector tiles: its pieces in the loaded tiles,
   // per national source, stand in for the footprint.
-  const mapterhornPieces = (m: maplibregl.Map) => {
+  const mapterhornPieces = (m: maplibregl.Map, c: TileCoverage) => {
     // Polygon rings per national source (a MultiPolygon's coordinates).
     const bySource = new Map<string, Position[][][]>()
-    if (!m.getSource(MH_SOURCE_ID)) return bySource
-    for (const f of m.querySourceFeatures(MH_SOURCE_ID, { sourceLayer: MAPTERHORN_COVERAGE_LAYER })) {
+    if (!m.getSource(tcSource(c))) return bySource
+    for (const f of m.querySourceFeatures(tcSource(c), { sourceLayer: MAPTERHORN_COVERAGE_LAYER })) {
       const src = String(f.properties?.source ?? "")
       if (!src) continue
       if (!bySource.has(src)) bySource.set(src, [])
@@ -295,29 +302,30 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
     }
     return bySource
   }
-  const mapterhornHit = (src: string, _lat: number): Hit => {
-    const meta = mhMeta?.[src]
-    const mhRes = src === "glo30" ? 30 : Number(meta?.resolution)
-    return { gsdM: Number.isFinite(mhRes) ? mhRes : Infinity, useAs: "terrain", label: "Mapterhorn", group: { key: "mapterhorn", label: "Mapterhorn" },
-      detail: src === "glo30" ? "Copernicus GLO-30 fallback (30 m)"
+  const mapterhornHit = (c: TileCoverage, src: string, _lat: number): Hit => {
+    const meta = mhMeta[c.id]?.[src]
+    const mhRes = Number(meta?.resolution ?? (src === "glo30" ? 30 : NaN))
+    return { gsdM: Number.isFinite(mhRes) ? mhRes : Infinity, useAs: c.useAs, label: c.label, group: c.group,
+      detail: src === c.fallback ? c.fallbackDetail
         : meta ? `${meta.resolution} m · ${meta.name} (${meta.producer}) · "${src}"`
-        : `national source "${src}"`,
-      url: `https://mapterhorn.com/attribution/#${src}`, overlay: "mapterhorn" }
+        : `source "${src}"`,
+      url: c.url(src), overlay: c.id }
   }
 
   useEffect(() => {
     const m = map?.getMap()
     if (!m || (ids.length === 0 && !catalogOn)) return
     const hitsAt = (e: MapLayerMouseEvent, withStats = false): Hit[] => {
-      const layers = [FILL_ID, DOT_ID, MH_FILL_ID, CATALOG_FOOTPRINTS_FILL_ID].filter((l) => m.getLayer(l))
+      const layers = [FILL_ID, DOT_ID, ...TC_BY_FILL.keys(), CATALOG_FOOTPRINTS_FILL_ID].filter((l) => m.getLayer(l))
       if (!layers.length) return []
       const seen = new Set<string>()
       const out: Hit[] = []
       for (const f of m.queryRenderedFeatures(e.point, { layers })) {
         const p = f.properties
         const gsd = coverageGsd(p, e.lngLat.lat)
-        const hit: Hit = f.layer.id === MH_FILL_ID
-          ? mapterhornHit(String(p.source), e.lngLat.lat)
+        const tc = TC_BY_FILL.get(f.layer.id)
+        const hit: Hit = tc
+          ? mapterhornHit(tc, String(p.source), e.lngLat.lat)
           : f.layer.id === CATALOG_FOOTPRINTS_FILL_ID
           // An undated map (Map Warper) has no tick for the timeline to pick:
           // it goes on the view as the text search's undated hits do.
@@ -350,8 +358,8 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
         }
         if (withStats) {
           const { bbox, centre } = viewOf(m)
-          if (f.layer.id === MH_FILL_ID) {
-            const pieces = mapterhornPieces(m).get(String(p.source))
+          if (tc) {
+            const pieces = mapterhornPieces(m, tc).get(String(p.source))
             hit.stats = pieces?.length ? overlapStats({ type: "MultiPolygon", coordinates: pieces }, bbox, centre) : null
           } else if (f.layer.id === CATALOG_FOOTPRINTS_FILL_ID) {
             // The item's own outline, as drawn (the rendered feature's is cut at its tile).
@@ -438,42 +446,45 @@ export const CoverageOverlayLayer: React.FC<{ publishInView?: boolean }> = ({ pu
             needsKey: p.needsKey === true || p.needsKey === "true", gsdM: coverageGsdMeters(p, lat) ?? Infinity, stats, thumb: p.thumb || undefined })
         }
       }
-      if (showMapterhorn) {
-        for (const [src, pieces] of mapterhornPieces(m)) {
+      for (const c of tileCoverages) {
+        for (const [src, pieces] of mapterhornPieces(m, c)) {
           const stats = overlapStats({ type: "MultiPolygon", coordinates: pieces }, bbox, centre)
           if (!stats || stats.cover <= 0) continue
-          items.push({ leaf: "mapterhorn", ...mapterhornHit(src, lat), stats })
+          items.push({ leaf: c.id, ...mapterhornHit(c, src, lat), stats })
         }
       }
       setInView({ items: items.sort(byOverlap), at: Date.now() })
     }
     const schedule = () => { if (timer) clearTimeout(timer); timer = setTimeout(publish, 300) }
-    const onData = (e: MapSourceDataEvent) => { if (e.sourceId === MH_SOURCE_ID && e.isSourceLoaded) schedule() }
+    const onData = (e: MapSourceDataEvent) => { if (e.isSourceLoaded && tileCoverages.some((c) => tcSource(c) === e.sourceId)) schedule() }
     schedule()
     m.on("moveend", schedule)
     m.on("sourcedata", onData)
     return () => { m.off("moveend", schedule); m.off("sourcedata", onData); if (timer) clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, publishInView, ids.length, geoIds, collections, showMapterhorn, mhMeta])
+  }, [map, publishInView, ids.length, geoIds, collections, tileCoverages, mhMeta])
   useEffect(() => () => { if (publishInView) setInView(null) }, [publishInView, setInView])
 
   if (ids.length === 0 && !catalogOn) return null
-  const isGlo30: ExpressionSpecification = ["==", ["get", "source"], "glo30"]
   return (
     <>
-      {showMapterhorn && (
-        <Source id={MH_SOURCE_ID} type="vector" tiles={[MAPTERHORN_COVERAGE_TILES]} minzoom={0} maxzoom={14}>
-          <Layer id={MH_FILL_ID} type="fill" source-layer={MAPTERHORN_COVERAGE_LAYER} paint={{
-            "fill-color": OVERLAY_COLORS.mapterhorn,
-            "fill-opacity": outlineOnly || !drawn ? 0 : ["case", isGlo30, 0.03, 0.22],
-          }} />
-          <Layer id={MH_LINE_ID} type="line" source-layer={MAPTERHORN_COVERAGE_LAYER} paint={{
-            "line-color": OVERLAY_COLORS.mapterhorn,
-            "line-width": ["*", widthScale, outlineOnly ? ["case", isGlo30, 0.8, 2.4] : ["case", isGlo30, 0.4, 1.2]],
-            "line-opacity": drawn ? ["case", isGlo30, 0.4, 0.9] : 0,
-          }} />
-        </Source>
-      )}
+      {tileCoverages.map((c) => {
+        // The source under all the others (GLO-30, Blue Marble): hollow.
+        const isFallback: ExpressionSpecification = ["==", ["get", "source"], c.fallback]
+        return (
+          <Source key={c.id} id={tcSource(c)} type="vector" tiles={[c.tiles]} minzoom={0} maxzoom={14}>
+            <Layer id={tcFill(c)} type="fill" source-layer={MAPTERHORN_COVERAGE_LAYER} paint={{
+              "fill-color": c.color,
+              "fill-opacity": outlineOnly || !drawn ? 0 : ["case", isFallback, 0.03, 0.22],
+            }} />
+            <Layer id={tcLine(c)} type="line" source-layer={MAPTERHORN_COVERAGE_LAYER} paint={{
+              "line-color": c.color,
+              "line-width": ["*", widthScale, outlineOnly ? ["case", isFallback, 0.8, 2.4] : ["case", isFallback, 0.4, 1.2]],
+              "line-opacity": drawn ? ["case", isFallback, 0.4, 0.9] : 0,
+            }} />
+          </Source>
+        )
+      })}
       {geoIds.length > 0 && (
         <Source id={SOURCE_ID} type="geojson" data={data} tolerance={COVERAGE_TOLERANCE_PX} maxzoom={COVERAGE_MAX_ZOOM}>
           <Layer id={FILL_ID} type="fill" paint={{

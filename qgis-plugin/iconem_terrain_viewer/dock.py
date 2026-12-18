@@ -102,6 +102,8 @@ APP_MODES = (
     ("historical", "Historical", "Dated satellite and aerial imagery: a source, the dates at the map's centre, and "
      "QGIS's Temporal Controller stepping through them (the app's Historical Imagery mode)", "clock.svg"),
 )
+# The least the docked panel asks of QGIS's window; under it, it scrolls.
+MIN_PANEL_W, MIN_PANEL_H = 220, 160
 BACKENDS = (
     ("python", "Python backend",
      "The modes computed in QGIS's own Python with numpy, no tile service at all; it starts when picked. Every mode, "
@@ -1406,7 +1408,18 @@ class TerrainViewerDock(QDockWidget):
         page.addWidget(self.terrain_page, 1)
         self.historical = HistoricalPanel(self)
         page.addWidget(self.historical, 1)
-        self.setWidget(body)
+        # 0.12.32 (issue 42): the whole panel in a scroll area. A dock's
+        # minimum size is its content's, and a docked panel passes it on to
+        # QGIS's window: with Google Earth historical ticked, the backend
+        # control joins the Historical page, which had no scroll area, and
+        # the window grew past the screen (floating, the panel has a window
+        # of its own). Too short or too narrow, the panel now scrolls.
+        self.body_scroll = QScrollArea()
+        self.body_scroll.setWidgetResizable(True)
+        self.body_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.body_scroll.setWidget(body)
+        self.body_scroll.setMinimumSize(MIN_PANEL_W, MIN_PANEL_H)
+        self.setWidget(self.body_scroll)
 
         # The tree from the packaged snapshot until a service answers.
         snap = assets.catalog()
