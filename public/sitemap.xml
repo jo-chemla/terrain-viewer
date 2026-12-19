@@ -15,7 +15,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/copernicus-marine/</loc><lastmod>2026-11-26</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/coverage-footprints/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/custom-protocols/</loc><lastmod>2026-12-07</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/dev/dataset-indexes/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/dev/dataset-indexes/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/demdiff-protocol/</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/demo-videos/</loc><lastmod>2026-10-15</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/draping/</loc><lastmod>2026-12-02</lastmod></url>
@@ -40,6 +40,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/planetary-terrain/</loc><lastmod>2026-11-25</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/post-crisis-response/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/product-tour/</loc><lastmod>2026-11-26</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/dev/protocol-packages/</loc></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/qgis-live-compute/</loc><lastmod>2026-12-07</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/qgis-plugin/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/qgis-plugin-internals/</loc><lastmod>2026-12-04</lastmod></url>

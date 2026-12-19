@@ -1,0 +1,157 @@
+---
+title: Protocols as npm Packages
+description: "A design draft: our relief modes and elevation formats as packages any MapLibre map can install, on one shared core"
+---
+
+This is a draft, written on 19 December 2026. Nothing here is built yet. It says what we would publish, how the packages share one core, and in what order to do the work.
+
+## The goal
+
+Someone with a MapLibre map installs one package and gets a relief mode or an elevation format as a source and a layer. The app then uses the same packages, so there is one copy of the code.
+
+## What to publish
+
+In the order of interest:
+
+| | Package part | What it gives | Our code today |
+|---|---|---|---|
+| 1 | Relief visualization for archaeology | Sky-view factor, positive and negative openness, local dominance, local relief model | `svf`, `openness`, `local-dominance`, `lrm` protocols, `horizon-kernel.ts`, `local-dominance-kernel.ts` |
+| 2 | Terrain analysis | Slope, aspect, six curvatures, TPI, TRI, roughness, blobness | `slope`, `aspect`, `curvature`, `tpi`, `tri`, `roughness`, `blobness` protocols |
+| 3 | Lighting | Cast shadows for a sun position, normals, Phong, matcap | `shadow`, `normals`, `phong`, `matcap` protocols, `shadow-kernel.ts`, `gpu-*-compute.ts` |
+| 4a | Float32 GeoTIFF as terrain | A COG, a WMS or an ArcGIS ImageServer that answers in Float32, as `raster-dem` tiles | `float32dem-protocol.ts` |
+| 4b | Other elevation formats | LERC, quantized mesh, VRT mosaics | `lerc`, `quantized-mesh`, `vrt` protocols |
+| 5 | Smaller pieces, later | River REM, DEM difference, iso-lines as vector tiles, the Terra Draw adapter for several synced maps | `river-rem`, `demdiff`, `isoband` protocols |
+
+## What maplibre-gl-shading does, and what we take from it
+
+[maplibre-gl-shading](https://github.com/FreemapSlovakia/maplibre-gl-shading) (Freemap Slovakia, Apache-2.0) was created on 17 December 2026. It installs from GitHub; it is not on npm yet. It draws hillshades, slope, aspect, colour relief, TPI, roughness, curvature, local dominance, sky view and contour lines.
+
+Ideas worth taking:
+
+- **One object, not a URL.** `new ShadedTerrain({ tiles, shading })` gives a `source` to add, and `setShading` redraws from the elevation already loaded. Our modes carry their options in the tile URL, which only our app knows how to build.
+- **The GPU, in one pass.** It shades a tile in a WebGL 2 context of its own and mixes up to 8 components there. Our kernels run on the CPU, in workers, except normals, Phong and matcap.
+- **Reading pixels without noise.** It reads a tile through a `VideoFrame`, because browsers that resist fingerprinting add noise to a canvas read back. It also decodes with `colorSpaceConversion: "none"` and `premultiplyAlpha: "none"`. Our decoder (`fetchDecodedTile`) reads a canvas and sets neither option. This one is worth doing in the app now, before any package.
+- **Ramps that suit every zoom.** TPI, roughness and curvature are divided by the size of a DEM pixel.
+- **Sixteen directions for the sky view**, with steps that are denser near the pixel. Ours uses eight.
+- **An aborted tile gives its request slot back at once.**
+
+Where ours goes further:
+
+- **Values, not colours.** Each mode writes its measure as a Terrarium tile. So the user colours it with MapLibre's own `color-relief` ramps, reads the number under the cursor, cuts an iso-line at a value, and exports a GeoTIFF. Theirs returns a coloured picture.
+- **A wide radius.** Theirs reads up to 64 pixels, from the 8 neighbouring tiles. Local dominance, the local relief model and the fast sky view of ours read coarser tiles for what lies further out, and the shadows reach 512 pixels.
+- **Any source.** Theirs takes Terrarium or Mapbox tiles without a border of their own. Ours read a COG, a VRT, LERC, quantized mesh or a WMS through the [registry](/dev/custom-protocols#the-registry), and keep a mask of the pixels without data.
+- **Outside the browser.** The [tile service](/dev/tile-service) already runs the same protocols in Node.
+- **Modes it does not have**: the local relief model, cast shadows, Phong, matcap, blobness, the mound detector, River REM, DEM difference.
+
+So parts 1, 2 and 3 are worth publishing even beside it. An npm search for "maplibre sky view factor" on 19 December 2026 returns no package for it.
+
+## The shared core
+
+Most of the core exists. It is `lib/normal-derived-protocol.ts` and the files around it:
+
+| Piece | File today | What it does |
+|---|---|---|
+| Fetch and decode | `fetchDecodedTile` | A tile as a `Float32Array` of metres, with a mask where it has holes |
+| Cache | `sharedTileCache` | 400 decoded tiles, shared by every mode, so two modes decode a tile once |
+| Tile-edge pixels | `fetchPaddedElevationGrid` | The tile with a border of `halo` pixels from its 8 neighbours |
+| Coarser levels | inside `lrm`, `local-dominance`, `horizon-angle` | Ancestor tiles, for a radius wider than a tile |
+| Workers | `raster-compute-pool.ts` | Runs a kernel off the main thread |
+| Encoding | `elevation-encoding.ts`, `tile-image.ts` | Values to Terrarium, pixels to what MapLibre takes |
+| Nested schemes | `protocol-registry.ts` | A mode reads a source that is itself a protocol |
+
+What ties it to the app, and must be cut:
+
+- **The hosted terrain mark** (`isHostedTerrain`, `clipToHostedData`) and the host health notes. They become hooks the app passes in.
+- **Module-level state**: one cache, one registry, one worker pool for the page. They become instances, with a default one.
+- **Options in the URL**, parsed by a regular expression in each protocol. They move to the instance.
+- **Vite-only imports**, such as `lerc-wasm.wasm?url`. They become `new URL(…, import.meta.url)` with a `wasmUrl` option.
+- **The PMTiles and Float32 readers imported by the core.** They become sources that plug into it.
+
+### Tile-edge pixels, once
+
+Every mode needs pixels beyond its tile: 1 for a slope, 64 or more for a sky view, 512 for a shadow. The core has one function for that, and each kernel only says how many it needs:
+
+```ts
+const grid = await dem.padded(z, x, y, { halo: kernel.halo(options), signal })
+// grid.data: (n + 2·halo)² metres; grid.valid: the mask, when a tile had holes
+```
+
+The border comes from three places, in this order:
+
+1. **The source's own border**, when its tiles carry one (Mapbox's 514 px tiles, a WMS asked for a wider box).
+2. **The 8 neighbours at the same zoom**, each fetched once and shared through the cache.
+3. **Ancestor tiles**, for what lies further than one tile: one coarse sample per octave, as local dominance does today.
+
+A neighbour that is missing costs only the edge: its pixels repeat the nearest ones and the mask says so.
+
+## Packages
+
+Three, in one folder of this repository's pnpm workspace (`packages/`, as `theme-editor/` is today):
+
+| Package | Holds | Depends on |
+|---|---|---|
+| `dem-core` | The table above, and the kernels as plain functions (`Float32Array` in, `Float32Array` out). No MapLibre | nothing |
+| `maplibre-dem-modes` | Parts 1, 2 and 3, each under its own entry: `/relief`, `/analysis`, `/lighting` | `dem-core`; MapLibre as a peer |
+| `maplibre-dem-formats` | Part 4, one entry per format (`/geotiff`, `/lerc`, `/quantized-mesh`, `/vrt`), because each brings a heavy library | `dem-core`; `geotiff`, `lerc` or loaders.gl per entry |
+
+Three packages and not ten: they share a version, and a bundler drops the entries an app does not import. The names and the npm scope are to decide.
+
+### How it would read
+
+```ts
+import maplibregl from "maplibre-gl"
+import { demSource } from "@scope/dem-core"
+import { reliefMode } from "@scope/maplibre-dem-modes/relief"
+
+const dem = demSource({ tiles: "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp", encoding: "terrarium", tileSize: 512, maxzoom: 12 })
+const svf = reliefMode(maplibregl, dem, { type: "sky-view-factor", radius: 32 })
+
+map.addSource("svf", svf.source) // raster-dem: the measure as Terrarium
+map.addLayer({ id: "svf", type: "color-relief", source: "svf", paint: { "color-relief-color": svf.ramp("greys") } })
+
+svf.set({ radius: 64 })  // new tiles, from the elevation already loaded
+svf.valueAt(lngLat)      // the number under a point
+svf.remove()
+```
+
+A format gives terrain, and is also the input of a mode:
+
+```ts
+import { geotiffDem } from "@scope/maplibre-dem-formats/geotiff"
+
+const cog = geotiffDem(maplibregl, { url: "https://example.org/dem.tif" })
+map.addSource("dem", cog.source)
+map.setTerrain({ source: "dem" })
+const slope = analysisMode(maplibregl, cog.dem, { type: "slope" })
+```
+
+Choices behind it:
+
+- **MapLibre is passed in**, not imported. The package then works with the copy the app has.
+- **Each instance claims a scheme of its own** with `addProtocol`, and keeps its options. A revision number in the URL makes MapLibre ask again after `set`.
+- **Values by default, colours on request.** `color-relief` needs a recent MapLibre. For an older one, `colored: true` returns a painted raster with a ramp.
+- **The CPU kernels stay the reference.** They are what the tests compare with `gdaldem`, and what Node runs. A WebGL 2 path can come later, per kernel, behind the same options.
+
+## Order of work
+
+1. **Decode fixes in the app**: `VideoFrame`, no colour conversion, no premultiplied alpha. Small, and useful by itself.
+2. **`dem-core` in the workspace.** Move the core files, replace the app's imports with hooks, keep every existing test green. The app and the tile service import the package.
+3. **Kernels as plain functions.** Several already are (`horizon-kernel.ts`, `shadow-kernel.ts`, `local-dominance-kernel.ts`, `tpiValue`, `computeCombined`). The rest come out of their protocol files.
+4. **`maplibre-dem-modes`**, part 1 first, then 2 and 3. The app's protocols become thin wrappers that turn URL state into options.
+5. **A demo page and tests for each entry**, run by CI, with a size limit per entry.
+6. **Publish.** On npmjs, from a GitHub Action with provenance, at version 0.x. Not on GitHub Packages: installing from it needs a token even for a public package.
+7. **`maplibre-dem-formats`**, the Float32 GeoTIFF first.
+8. **A WebGL 2 path** for the kernels that gain from it, and sixteen directions for the sky view.
+
+## Risks
+
+- **Workers across bundlers.** Vite, webpack and esbuild each load a worker differently. The pool needs a fallback that runs on the main thread, which it has today.
+- **Wasm files** (LERC) need an address the app's bundler can serve.
+- **The main thread.** A protocol handler runs there. A package user without workers gets slow tiles at a wide radius. The defaults must be modest.
+- **Support.** A public package brings issues and versions to keep. Starting at 0.x and with one part keeps that small.
+
+## To decide
+
+- The npm scope and the names.
+- The licence. The app is MIT; the packages would be too.
+- Whether the packages stay in this repository or get one of their own once they are stable.
