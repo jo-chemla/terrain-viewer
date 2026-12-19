@@ -4,6 +4,7 @@ import { isHostedTerrain, isOutsideData } from "./hosted-terrain"
 import { PMTiles } from "pmtiles"
 import { float32demProtocol, fetchFloat32Raster } from "./float32dem-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
+import { readBitmapPixels, RAW_BITMAP } from "./bitmap-pixels"
 
 // Shared scaffolding behind the `aspect://`, `tri://` and `curvature://` maplibre
 // custom protocols — the same tile-fetch/neighbor-stitch/re-encode pipeline
@@ -129,7 +130,7 @@ async function loadPmtilesBitmap(url: string): Promise<ImageBitmap | null> {
   if (!reader) { reader = new PMTiles(archive); pmtilesReaders.set(archive, reader) }
   const tile = await reader.getZxy(Number(z), Number(x), Number(y))
   if (!tile?.data) return null
-  return createImageBitmap(new Blob([tile.data]))
+  return createImageBitmap(new Blob([tile.data]), RAW_BITMAP)
 }
 
 /** Any upstream tile URL as a bitmap: pmtiles:// and the float32dem-bbox://
@@ -148,7 +149,7 @@ export async function loadTileBitmap(url: string, signal: AbortSignal): Promise<
     // float32dem:// hands back a bitmap now (see lib/tile-image.ts), which is
     // exactly what this wants - the round trip through PNG bytes was pure loss
     // on both sides.
-    if (result.data instanceof Uint8Array) return createImageBitmap(new Blob([result.data.buffer as ArrayBuffer], { type: "image/png" }))
+    if (result.data instanceof Uint8Array) return createImageBitmap(new Blob([result.data.buffer as ArrayBuffer], { type: "image/png" }), RAW_BITMAP)
     return result.data
   }
   // Every other scheme of ours - cog, lerc, quantized-mesh, vrt, demdiff and
@@ -161,7 +162,7 @@ export async function loadTileBitmap(url: string, signal: AbortSignal): Promise<
   const response = await fetch(url, { signal })
   if (!response.ok) return null
   const blob = await response.blob()
-  return createImageBitmap(blob)
+  return createImageBitmap(blob, RAW_BITMAP)
 }
 
 export async function fetchDecodedTile(
@@ -189,13 +190,8 @@ export async function fetchDecodedTile(
   const decode = async (): Promise<DecodedTile | null> => {
     const bitmap = await loadTileBitmap(url, fetchSignal)
     if (!bitmap) return null
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    // willReadFrequently keeps the canvas in memory: the pixels are read
-    // straight back, and a GPU-backed canvas would upload then download them
-    // (4 ms against 2 ms per 512 px tile, 2026-11-17).
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!
-    ctx.drawImage(bitmap, 0, 0)
-    const { data, width, height } = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+    // Through a VideoFrame where there is one: see lib/bitmap-pixels.ts.
+    const { data, width, height } = await readBitmapPixels(bitmap)
 
     const elevations = new Float32Array(width * height)
     let valid: Uint8Array | undefined

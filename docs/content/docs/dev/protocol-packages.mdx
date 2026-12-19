@@ -3,7 +3,7 @@ title: Protocols as npm Packages
 description: "A design draft: our relief modes and elevation formats as packages any MapLibre map can install, on one shared core"
 ---
 
-This is a draft, written on 19 December 2026. Nothing here is built yet. It says what we would publish, how the packages share one core, and in what order to do the work.
+This is a draft, written on 19 December 2026. Only the first step of the [order of work](#order-of-work) is done. It says what we would publish, how the packages share one core, and in what order to do the work.
 
 ## The goal
 
@@ -24,13 +24,13 @@ In the order of interest:
 
 ## What maplibre-gl-shading does, and what we take from it
 
-[maplibre-gl-shading](https://github.com/FreemapSlovakia/maplibre-gl-shading) (Freemap Slovakia, Apache-2.0) was created on 17 December 2026. It installs from GitHub; it is not on npm yet. It draws hillshades, slope, aspect, colour relief, TPI, roughness, curvature, local dominance, sky view and contour lines.
+[maplibre-gl-shading](https://github.com/FreemapSlovakia/maplibre-gl-shading) (Freemap Slovakia, Apache-2.0) was created on 17 December 2026 by Martin Ždila, who also wrote MapLibre's `zoomSnapOffset`. It installs from GitHub; it is not on npm yet. It shares no code with ours: it is one GLSL shader, where ours are CPU kernels in TypeScript, and its repository does not mention this app. The modes are the same because both follow the same published methods. It draws hillshades, slope, aspect, colour relief, TPI, roughness, curvature, local dominance, sky view and contour lines.
 
 Ideas worth taking:
 
 - **One object, not a URL.** `new ShadedTerrain({ tiles, shading })` gives a `source` to add, and `setShading` redraws from the elevation already loaded. Our modes carry their options in the tile URL, which only our app knows how to build.
 - **The GPU, in one pass.** It shades a tile in a WebGL 2 context of its own and mixes up to 8 components there. Our kernels run on the CPU, in workers, except normals, Phong and matcap.
-- **Reading pixels without noise.** It reads a tile through a `VideoFrame`, because browsers that resist fingerprinting add noise to a canvas read back. It also decodes with `colorSpaceConversion: "none"` and `premultiplyAlpha: "none"`. Our decoder (`fetchDecodedTile`) reads a canvas and sets neither option. This one is worth doing in the app now, before any package.
+- **Reading pixels without noise.** An elevation tile that comes as a picture (Terrarium or Mapbox colours in a PNG or WebP, as Mapterhorn's) has to be turned back into numbers. Our decoder drew it on a canvas and read the canvas. Brave, Firefox with `resistFingerprinting`, Tor Browser and Safari's private windows add noise to what a canvas reads back, and one changed bit of red is 256 m in Terrarium. It reads the tile through a `VideoFrame` instead, as MapLibre does for its own terrain, and decodes with `colorSpaceConversion: "none"` and `premultiplyAlpha: "none"`. Sources we read as raw numbers (a Float32 GeoTIFF, LERC) reach the modes as a Terrarium bitmap too, so they pass the same reader. **Done in the app on 19 December 2026** (`lib/bitmap-pixels.ts`).
 - **Ramps that suit every zoom.** TPI, roughness and curvature are divided by the size of a DEM pixel.
 - **Sixteen directions for the sky view**, with steps that are denser near the pixel. Ours uses eight.
 - **An aborted tile gives its request slot back at once.**
@@ -94,14 +94,28 @@ Three, in one folder of this repository's pnpm workspace (`packages/`, as `theme
 | `maplibre-dem-modes` | Parts 1, 2 and 3, each under its own entry: `/relief`, `/analysis`, `/lighting` | `dem-core`; MapLibre as a peer |
 | `maplibre-dem-formats` | Part 4, one entry per format (`/geotiff`, `/lerc`, `/quantized-mesh`, `/vrt`), because each brings a heavy library | `dem-core`; `geotiff`, `lerc` or loaders.gl per entry |
 
-Three packages and not ten: they share a version, and a bundler drops the entries an app does not import. The names and the npm scope are to decide.
+Three packages and not ten: they share a version, and a bundler drops the entries an app does not import. The scope is `@iconem`: `@iconem/dem-core`, `@iconem/maplibre-dem-modes`, `@iconem/maplibre-dem-formats`. No package exists under that scope on npm yet, so the organisation has to be created there.
+
+### The core without a map
+
+The kernels are plain functions. Give one a raw elevation buffer and the size of a pixel, and it returns the real values, in the unit of the measure:
+
+```ts
+import { slope, skyViewFactor } from "@iconem/dem-core"
+
+// heights: Float32Array of metres, row by row from the north-west
+const degrees = slope({ data: heights, width, height, pixelSizeM: 5 })          // Float32Array, degrees
+const svf = skyViewFactor({ data: heights, width, height, pixelSizeM: 5 }, { radius: 32 }) // Float32Array, 0 to 1
+```
+
+This serves a GeoTIFF read with `geotiff.js`, a Node script or a test, with no tiles and no MapLibre. On a single buffer the edges have no neighbours: the outer `radius` pixels repeat the border, and a mask says which values are exact.
 
 ### How it would read
 
 ```ts
 import maplibregl from "maplibre-gl"
-import { demSource } from "@scope/dem-core"
-import { reliefMode } from "@scope/maplibre-dem-modes/relief"
+import { demSource } from "@iconem/dem-core"
+import { reliefMode } from "@iconem/maplibre-dem-modes/relief"
 
 const dem = demSource({ tiles: "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp", encoding: "terrarium", tileSize: 512, maxzoom: 12 })
 const svf = reliefMode(maplibregl, dem, { type: "sky-view-factor", radius: 32 })
@@ -117,7 +131,7 @@ svf.remove()
 A format gives terrain, and is also the input of a mode:
 
 ```ts
-import { geotiffDem } from "@scope/maplibre-dem-formats/geotiff"
+import { geotiffDem } from "@iconem/maplibre-dem-formats/geotiff"
 
 const cog = geotiffDem(maplibregl, { url: "https://example.org/dem.tif" })
 map.addSource("dem", cog.source)
@@ -130,18 +144,42 @@ Choices behind it:
 - **MapLibre is passed in**, not imported. The package then works with the copy the app has.
 - **Each instance claims a scheme of its own** with `addProtocol`, and keeps its options. A revision number in the URL makes MapLibre ask again after `set`.
 - **Values by default, colours on request.** `color-relief` needs a recent MapLibre. For an older one, `colored: true` returns a painted raster with a ramp.
-- **The CPU kernels stay the reference.** They are what the tests compare with `gdaldem`, and what Node runs. A WebGL 2 path can come later, per kernel, behind the same options.
+- **The CPU kernels stay the reference.** They are what the tests compare with `gdaldem`, and what Node runs. A WebGL 2 path comes per kernel, behind the same options, and only where a measure shows a gain: that is the rule the app follows today, with normals, Phong and matcap on the GPU and the rest in workers.
 
 ## Order of work
 
-1. **Decode fixes in the app**: `VideoFrame`, no colour conversion, no premultiplied alpha. Small, and useful by itself.
-2. **`dem-core` in the workspace.** Move the core files, replace the app's imports with hooks, keep every existing test green. The app and the tile service import the package.
-3. **Kernels as plain functions.** Several already are (`horizon-kernel.ts`, `shadow-kernel.ts`, `local-dominance-kernel.ts`, `tpiValue`, `computeCombined`). The rest come out of their protocol files.
-4. **`maplibre-dem-modes`**, part 1 first, then 2 and 3. The app's protocols become thin wrappers that turn URL state into options.
-5. **A demo page and tests for each entry**, run by CI, with a size limit per entry.
-6. **Publish.** On npmjs, from a GitHub Action with provenance, at version 0.x. Not on GitHub Packages: installing from it needs a token even for a public package.
-7. **`maplibre-dem-formats`**, the Float32 GeoTIFF first.
-8. **A WebGL 2 path** for the kernels that gain from it, and sixteen directions for the sky view.
+1. **Decode fix in the app. Done.** `lib/bitmap-pixels.ts` reads a tile through a `VideoFrame`, with the canvas as a fallback, and the three decodes of elevation pictures turn colour conversion and premultiplied alpha off. Checked in Chrome: the same bytes as the canvas on a Mapterhorn WebP, a Terrarium PNG and a PNG with transparent and half-transparent pixels; 0.8 ms against 0.6 ms for a 512 px tile. Not tested in a browser that adds noise.
+2. **`dem-core` in the workspace.**
+   - Create `packages/dem-core` and add it to `pnpm-workspace.yaml`. The app imports it as TypeScript source, as it does `theme-editor`.
+   - Move `normal-derived-protocol.ts` (without the URL parsing), `elevation-encoding.ts`, `tile-image.ts`, `bitmap-pixels.ts`, `raster-compute-pool.ts` and its worker.
+   - Replace what belongs to the app with hooks given at creation: `loadTile(url, signal)` (the app passes its registry, so a mode can still read `vrt://` or `cog://`), `isNoData(url, r, g, b, a)` (the hosted terrain mark), `onHostResult`.
+   - Turn the cache, the worker pool and the shared fetches into one `createDemSource()` instance, with a default one for the app.
+   - Write `padded()` once, with the three sources of border, and move the ancestor-tile reads of the local relief model, local dominance and the fast sky view onto it.
+   - Done when: every `lib/*.test.ts` passes unchanged, the tile service builds on the package, and a tile of each mode is the same bytes as before on a fixed set of tiles.
+3. **Kernels as plain functions.**
+   - Already plain: `horizon-kernel.ts`, `shadow-kernel.ts`, `local-dominance-kernel.ts`, `tpiValue`, `triValue`, `roughnessValue`, `aspectCompassDeg`, the curvature functions, the structure tensor.
+   - To take out of their protocol file: slope, the local relief model, normals.
+   - One shape for all: `(grid, options) → Float32Array`, plus `halo(options)`, the unit, and a default range for a ramp.
+   - Done when: each kernel has a test against a `gdaldem` or RVT output on a small fixture kept in the repository.
+4. **`maplibre-dem-modes`.**
+   - `reliefMode`, `analysisMode`, `lightingMode`: each registers a scheme, builds the `source`, and has `set`, `valueAt`, `ramp` and `remove`.
+   - The app's protocol files become wrappers of about ten lines: URL state in, options out. The app's URLs and shared links do not change.
+   - Part 1 first (sky view, openness, local dominance, local relief model), then 2, then 3.
+   - Done when: the app runs on the package with no visible change, checked in Chrome on each mode.
+5. **A demo page and tests.**
+   - One static page per entry, on Mapterhorn tiles, published with the docs.
+   - CI runs the unit tests, builds the demo, and fails when an entry grows past its size limit.
+6. **Publish.**
+   - Create the `iconem` organisation on npmjs and turn on trusted publishing for this repository, so that no token is stored.
+   - Build with `tsdown` or `tsc` to ES modules with types; the worker is a separate file with an inline fallback.
+   - A GitHub Action publishes on a tag, with provenance. Versions start at 0.1.0 and follow semver; a changelog per package.
+   - npmjs is the registry that npm, pnpm, Yarn and Bun all read by default, and unpkg, jsDelivr and esm.sh serve from it. GitHub Packages is a separate registry: each user has to point the `@iconem` scope at it and log in with a GitHub token, even for a public package.
+7. **`maplibre-dem-formats`.**
+   - `/geotiff` first: `float32dem-protocol.ts` without the app's no-data settings and host notes, which become options.
+   - Then `/lerc` (with a `wasmUrl` option), `/quantized-mesh`, `/vrt`. The VRT entry is the largest and leaves the cell-routed sources (GEM-15 and the like) in the app.
+8. **Quality and speed.**
+   - Sixteen directions for the sky view and openness, as an option, with the eight of today as the default until compared with RVT.
+   - A WebGL 2 path, kernel by kernel, kept only when measured faster on a mid-range laptop.
 
 ## Risks
 
@@ -152,6 +190,6 @@ Choices behind it:
 
 ## To decide
 
-- The npm scope and the names.
+- Who owns the `iconem` organisation on npmjs.
 - The licence. The app is MIT; the packages would be too.
 - Whether the packages stay in this repository or get one of their own once they are stable.
