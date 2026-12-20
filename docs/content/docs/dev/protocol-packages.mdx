@@ -29,8 +29,8 @@ In the order of interest:
 Ideas worth taking:
 
 - **One object, not a URL.** `new ShadedTerrain({ tiles, shading })` gives a `source` to add, and `setShading` redraws from the elevation already loaded. Our modes carry their options in the tile URL, which only our app knows how to build.
-- **The GPU, in one pass.** It shades a tile in a WebGL 2 context of its own and mixes up to 8 components there. Our kernels run on the CPU, in workers, except normals, Phong and matcap.
-- **Reading pixels without noise.** An elevation tile that comes as a picture (Terrarium or Mapbox colours in a PNG or WebP, as Mapterhorn's) has to be turned back into numbers. Our decoder drew it on a canvas and read the canvas. Brave, Firefox with `resistFingerprinting`, Tor Browser and Safari's private windows add noise to what a canvas reads back, and one changed bit of red is 256 m in Terrarium. It reads the tile through a `VideoFrame` instead, as MapLibre does for its own terrain, and decodes with `colorSpaceConversion: "none"` and `premultiplyAlpha: "none"`. Sources we read as raw numbers (a Float32 GeoTIFF, LERC) reach the modes as a Terrarium bitmap too, so they pass the same reader. **Done in the app on 19 December 2026** (`lib/bitmap-pixels.ts`).
+- **The GPU, in one pass.** It shades a tile in a WebGL 2 context of its own and mixes up to 8 components there. Our kernels run on the CPU, in workers, except normals, Phong and matcap. Measured in its demo on 20 December 2026 (Chrome, a laptop with an NVIDIA RTX A1000, 512 px tiles, the draw and a one-pixel read to wait for the GPU): sky view 8 to 17 ms a tile, local dominance and openness about 8 ms, slope about 6 ms. Ours, from [Tile Performance](/dev/performance) on a faster desktop: sky view 116 ms at radius 8 and 242 ms at radius 32, local dominance 262 ms, slope 8.8 ms. So the GPU wins by ten times or more on the wide-radius modes and by nothing on the small kernels. The two are not the same computation (its radius stops at 64 pixels and it returns colours), but the gain is large enough to plan a GPU path for sky view, openness and local dominance.
+- **Reading pixels without noise.** It reads a tile through a `VideoFrame`, not a canvas, because some browsers change what a canvas reads back. We measured it and did the same in the app: see [Reading the pixels exactly](/dev/terrain-analysis-pipeline#reading-the-pixels-exactly). Brave changed 240 pixels of a tile by up to 256 m, and the `VideoFrame` read is exact there.
 - **Ramps that suit every zoom.** TPI, roughness and curvature are divided by the size of a DEM pixel.
 - **Sixteen directions for the sky view**, with steps that are denser near the pixel. Ours uses eight.
 - **An aborted tile gives its request slot back at once.**
@@ -144,6 +144,7 @@ Choices behind it:
 - **MapLibre is passed in**, not imported. The package then works with the copy the app has.
 - **Each instance claims a scheme of its own** with `addProtocol`, and keeps its options. A revision number in the URL makes MapLibre ask again after `set`.
 - **Values by default, colours on request.** `color-relief` needs a recent MapLibre. For an older one, `colored: true` returns a painted raster with a ramp.
+- **WebGL 2 before WebGPU.** A protocol handler is a plain function: it can compute with anything, WebGPU included, and MapLibre does not need to know. WebGPU is not in every browser yet, so the GPU path is WebGL 2 first, as maplibre-gl-shading does, with WebGPU compute as a later option for the kernels that do not fit a fragment shader.
 - **The CPU kernels stay the reference.** They are what the tests compare with `gdaldem`, and what Node runs. A WebGL 2 path comes per kernel, behind the same options, and only where a measure shows a gain: that is the rule the app follows today, with normals, Phong and matcap on the GPU and the rest in workers.
 
 ## Order of work
@@ -178,8 +179,9 @@ Choices behind it:
    - `/geotiff` first: `float32dem-protocol.ts` without the app's no-data settings and host notes, which become options.
    - Then `/lerc` (with a `wasmUrl` option), `/quantized-mesh`, `/vrt`. The VRT entry is the largest and leaves the cell-routed sources (GEM-15 and the like) in the app.
 8. **Quality and speed.**
+   - A WebGL 2 path for sky view, openness and local dominance first: that is where the measure above shows ten times or more. Each must return values, not colours, and match the CPU kernel within a stated tolerance on the golden tiles.
    - Sixteen directions for the sky view and openness, as an option, with the eight of today as the default until compared with RVT.
-   - A WebGL 2 path, kernel by kernel, kept only when measured faster on a mid-range laptop.
+   - The small kernels (slope, aspect, curvature) stay on the CPU: the GPU gains nothing there.
 
 ## Risks
 

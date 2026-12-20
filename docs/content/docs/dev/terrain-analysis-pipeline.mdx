@@ -45,6 +45,28 @@ $$
 h_{\text{mapbox}} = -10000 + (R \cdot 256^2 + G \cdot 256 + B) \cdot 0.1
 $$
 
+### Reading the pixels exactly
+
+A tile's numbers are packed in colours, so one changed bit of red is 256 m in Terrarium and 6,553.6 m in Mapbox Terrain-RGB. The browser's decoder is exact: a lossless WebP or a PNG decodes to the bytes that were encoded. What can change them is the way a page gets the decoded pixels back. A page has no direct "give me the pixels" call: it draws the picture on a canvas and reads the canvas, and some browsers change that read on purpose, so that a site cannot recognise a device by how it draws.
+
+Measured on 20 December 2026 on this project's PC, with a 256 px Terrarium PNG whose bytes are known (65,280 opaque pixels):
+
+| Browser | Canvas read | `VideoFrame` read | What the app does |
+|---|---|---|---|
+| Chrome 159, Edge 159 | exact | exact | reads the `VideoFrame` |
+| Firefox 161, also in a private window | exact | exact | reads the `VideoFrame` |
+| Brave 148, default shields | 240 pixels off by one, up to 256 m | exact | reads the `VideoFrame`: exact |
+| Firefox 161 with `privacy.resistFingerprinting` | every pixel random | no `VideoFrame` | warns the user |
+| LibreWolf 151 (that setting is its default) | every pixel random | no `VideoFrame` | warns the user |
+
+Not tested, because they are not on this PC: Tor Browser, which is Firefox with the same setting, and Safari, whose private windows are reported to add noise to canvas reads.
+
+So `lib/bitmap-pixels.ts` reads a tile through a [`VideoFrame`](https://developer.mozilla.org/en-US/docs/Web/API/VideoFrame), which is not a canvas and is read as it is, and falls back to the canvas where there is none. It also decodes with `colorSpaceConversion: "none"` and `premultiplyAlpha: "none"`. The cost is small: 0.8 ms against 0.6 ms for a 512 px tile in Chrome, and 0.17 ms against 0.22 ms at 256 px.
+
+Where this comes from: MapLibre reads its own terrain tiles this way (`readImageUsingVideoFrame` in its `src/util/util.ts`), so its hillshade and 3D terrain were already exact in Brave, while our computed modes read a canvas. [maplibre-gl-shading](https://github.com/FreemapSlovakia/maplibre-gl-shading) does the same in its decoder, and that is where we noticed it.
+
+With `resistFingerprinting` nothing in the page can read a decoded picture: there is no `VideoFrame` and no `ImageDecoder`, and WebGL's `readPixels` is random too (measured). MapLibre's own terrain is wrong there as well. The app checks that a small canvas gives back what was put on it, and shows a warning once when it does not: the user can allow canvas data for the site from the picture icon in the address bar. The only fix without the user would be to decode PNG and WebP in our own code, which costs a decoder to ship and is slower than the browser's.
+
 ## 3. Stitching a padded neighborhood grid
 
 The 9 decoded tiles are stitched into one padded `(n + 2·halo) × (n + 2·halo)` grid, edge-replicated where a neighbor is missing (world edges, poles, a failed fetch). Most modes use `halo = 1` — a plain 3×3 window (`a0..a8`, GDAL's row-major convention). Blobness uses `halo = 2` (5×5) because its structure tensor needs a Horn gradient computed *at each of the 9 sub-cells* around the output pixel, not just once at the center. SVF/Openness/Local Dominance instead march rays outward up to a user-set search radius (see below), so their halo is that radius, not a fixed 1 or 2.

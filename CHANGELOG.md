@@ -1,3 +1,29 @@
+# Changelog — Land Cover at Several Dates
+
+<!-- released: 2026-12-20T15:02 -->
+
+#### TL;DR
+
+- **Land cover by date** in the Basemap library: Esri 10 m for each year 2017 to 2025, and for France CORINE 1990 to 2018, CoSIA and OCS GE by edition.
+- **Exact terrain numbers in Brave**: computed modes read tiles past its canvas protection.
+
+#### Details
+
+##### Data
+
+- 30 dated land cover entries: 9 Esri / Impact Observatory years, 21 IGN layers (CoSIA, OCS GE cover, use and artificialised land, CORINE and its changes).
+
+##### Fixes
+
+- Elevation tiles are read through a `VideoFrame`. Brave changed 240 pixels of a tile by up to 256 m.
+- A warning in Firefox with `resistFingerprinting` and in LibreWolf, where a page cannot read a tile's pixels.
+
+##### Docs
+
+- A design draft for our protocols as npm packages, under `@iconem`.
+- Which browsers change canvas reads, measured.
+- Roadmap: MapLibre 6.23 notes, land cover change.
+
 # Changelog — A QGIS Panel That Scrolls
 
 <!-- released: 2026-12-18T15:21 -->
