@@ -24,12 +24,14 @@ import { computeNormalPixels } from "./normals-protocol"
 import { buildProtocolUrl, formatUrlNumber, type UpstreamEncoding } from "./normal-derived-protocol"
 import { computePhongPixelsGPU } from "./gpu-phong-compute"
 import { toTileImage, type TileImage } from "./tile-image"
+import { lightVector, shadePhong, type PhongFresnel } from "@iconem/maplibre-dem-modes/lighting"
+
+export type { PhongFresnel }
 
 const PHONG_URL_RE = /^phong:\/\/(-?[\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)(?:\?f=(-?[\d.]+)&p=(-?[\d.]+)&d=([01]))?$/
 
-/** The Fresnel rim the live renderer draws (strength, falloff exponent,
- *  dark or white rim), for the raster tiles too. */
-export interface PhongFresnel { strength: number; power: number; dark: boolean }
+// PhongFresnel: the Fresnel rim the live renderer draws (strength, falloff
+// exponent, dark or white rim), for the raster tiles too.
 
 export function buildPhongProtocolUrl(
   diffuseStrength: number, specularStrength: number, lightDir: number, lightAlt: number, exaggeration: number,
@@ -39,9 +41,6 @@ export function buildPhongProtocolUrl(
   const f = fresnel && fresnel.strength > 0 ? `?f=${formatUrlNumber(fresnel.strength)}&p=${formatUrlNumber(fresnel.power)}&d=${fresnel.dark ? 1 : 0}` : ""
   return base.replace("phong://", `phong://${formatUrlNumber(diffuseStrength)}/${formatUrlNumber(specularStrength)}/${formatUrlNumber(lightDir)}/${formatUrlNumber(lightAlt)}/${formatUrlNumber(exaggeration)}/`) + f
 }
-
-const AMBIENT = 0.35
-const SHININESS = 32
 
 // maplibre's own request layer (util/ajax.ts's makeRequest) calls this
 // function directly and applies WHATEVER it resolves with — it never checks
@@ -70,61 +69,9 @@ const SHININESS = 32
 // AbortController says.
 let __currentParamsKey = ""
 
-// Only reached if computePhongPixelsGPU returns null (no WebGL2) — same
-// math, same output layout, just the original per-pixel JS loop.
-function shadePhongCPU(
-  normalPixels: Uint8ClampedArray, n: number,
-  diffuseStrength: number, specularStrength: number, lightDir: [number, number, number], exaggeration: number,
-  fresnel: PhongFresnel = { strength: 0, power: 3, dark: false },
-): Uint8ClampedArray {
-  const [lx, ly, lz] = lightDir
-  const vx = 0, vy = 0, vz = 1
-  let hx = lx + vx, hy = ly + vy, hz = lz + vz
-  const hLen = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1
-  hx /= hLen; hy /= hLen; hz /= hLen
-
-  const out = new Uint8ClampedArray(n * n * 4)
-  for (let i = 0; i < n * n; i++) {
-    const idx = i * 4
-    let nx = (normalPixels[idx] / 255) * 2 - 1
-    let ny = (normalPixels[idx + 1] / 255) * 2 - 1
-    let nz = (normalPixels[idx + 2] / 255) * 2 - 1
-
-    if (exaggeration !== 1) {
-      const sx = (nx / nz) * exaggeration
-      const sy = (ny / nz) * exaggeration
-      const len = Math.sqrt(sx * sx + sy * sy + 1) || 1
-      nx = sx / len
-      ny = sy / len
-      nz = 1 / len
-    }
-
-    const diffuse = diffuseStrength * Math.max(nx * lx + ny * ly + nz * lz, 0)
-    let diffuseIntensity = Math.min(Math.max(AMBIENT + diffuse, 0), 1)
-
-    const specDot = Math.max(nx * hx + ny * hy + nz * hz, 0)
-    const specular = specularStrength * Math.pow(specDot, SHININESS)
-    // Schlick rim, the viewer straight above: (1 - n.v)^p with n.v = nz.
-    const rim = fresnel.strength > 0 ? fresnel.strength * Math.pow(1 - Math.min(Math.max(nz, 0), 1), fresnel.power) : 0
-    if (fresnel.dark) diffuseIntensity *= 1 - Math.min(rim, 1)
-    const total = diffuseIntensity + specular + (fresnel.dark ? 0 : rim)
-
-    if (total <= 1) {
-      const alpha = Math.round((1 - total) * 255)
-      out[idx] = 0
-      out[idx + 1] = 0
-      out[idx + 2] = 0
-      out[idx + 3] = alpha
-    } else {
-      const alpha = Math.round(Math.min(total - 1, 1) * 255)
-      out[idx] = 255
-      out[idx + 1] = 255
-      out[idx + 2] = 255
-      out[idx + 3] = alpha
-    }
-  }
-  return out
-}
+// The CPU loop, reached only if computePhongPixelsGPU returns null (no
+// WebGL2), is shadePhong of @iconem/maplibre-dem-modes/lighting: same math,
+// same output layout.
 
 export async function phongProtocol(
   params: { url: string },
@@ -169,10 +116,7 @@ export async function phongProtocol(
   // (north/south) was already correct (flipping it too broke due-north light
   // the same way, r ≈ -0.89 there instead) — flipping x alone gives r ≈ +0.93
   // at both due-east and due-north against maplibre's own shader.
-  const azRad = (lightDir * Math.PI) / 180
-  const elRad = (lightAlt * Math.PI) / 180
-  const cosEl = Math.cos(elRad)
-  const lightVec: [number, number, number] = [-Math.sin(azRad) * cosEl, -Math.cos(azRad) * cosEl, Math.sin(elRad)]
+  const lightVec = lightVector(lightDir, lightAlt)
 
   // A raster layer only composites via standard "over" alpha blending — no
   // multiply *and* screen blend mode exists in the style spec — so this
@@ -193,7 +137,7 @@ export async function phongProtocol(
   // (See gpu-phong-compute.ts's fragment shader for the GPU version of this
   // exact same encoding.)
   const out = computePhongPixelsGPU(normalPixels, n, diffuseStrength, specularStrength, lightVec, exaggeration, fresnel)
-    ?? shadePhongCPU(normalPixels, n, diffuseStrength, specularStrength, lightVec, exaggeration, fresnel)
+    ?? shadePhong(normalPixels, n, diffuseStrength, specularStrength, lightVec, exaggeration, fresnel)
   if (abortController.signal.aborted || myParamsKey !== __currentParamsKey) throw new DOMException("Aborted", "AbortError")
 
   const image = await toTileImage(out as unknown as Uint8ClampedArray<ArrayBuffer>, n)

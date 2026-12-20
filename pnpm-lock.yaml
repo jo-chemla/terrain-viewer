@@ -48,6 +48,9 @@ importers:
       '@iconem/dem-core':
         specifier: workspace:*
         version: link:packages/dem-core
+      '@iconem/maplibre-dem-modes':
+        specifier: workspace:*
+        version: link:packages/maplibre-dem-modes
       '@loaders.gl/core':
         specifier: ^4.5.3
         version: 4.5.3
@@ -463,6 +466,15 @@ importers:
         version: 6.0.3
 
   packages/dem-core: {}
+
+  packages/maplibre-dem-modes:
+    dependencies:
+      '@iconem/dem-core':
+        specifier: workspace:*
+        version: link:../dem-core
+      maplibre-gl:
+        specifier: '>=4'
+        version: 6.13.0
 
   slides:
     dependencies:

@@ -25,28 +25,12 @@
 // native halo. The observer's own elevation is still read at full (native)
 // resolution so local highs/lows aren't washed out.
 
-import {
-  sharedTileCache, fetchDecodedTile, fetchAncestorGrid,
-  buildProtocolUrl, groundResolutionM, tileRowToLatRad,
-  YIELD_EVERY_ROWS, yieldToMainThread, type UpstreamEncoding,
-} from "./normal-derived-protocol"
-import { RAD_TO_DEG } from "./horizon-angle"
-import { computeLocalDominanceRows, type LocalDominanceKernelInput } from "./local-dominance-kernel"
-import { computeInWorker, rasterComputeInWorker } from "./raster-compute-pool"
+import { localDominanceTile } from "@iconem/maplibre-dem-modes/relief"
+import { appDemCore, buildProtocolUrl, type UpstreamEncoding } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
 
 const LD_URL_RE = /^local-dominance:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?rmin=(\d+)&rmax=(\d+)$/
 
-/** Nearest power-of-two octave exponent for a pixel radius, clamped so the UI's
- *  2..64 px range maps to octaves 1..6. */
-function radiusToOctave(radiusPx: number): number {
-  return Math.min(6, Math.max(1, Math.round(Math.log2(Math.max(2, radiusPx)))))
-}
-
-// minRadiusPx/maxRadiusPx are the inner/outer edges of the viewing annulus in
-// native pixels; only their power-of-two octaves actually matter (see above), so
-// the UI snaps them to powers of two. Baked into the tile URL so a change forces
-// a fresh Source/tile cache (see the keySuffix on LocalDominanceSource).
 export function buildLocalDominanceProtocolUrl(
   upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number,
   minRadiusPx = 8, maxRadiusPx = 32,
@@ -69,57 +53,11 @@ export async function localDominanceProtocol(
   const y = parseInt(yStr, 10)
   const signal = abortController.signal
 
-  const octaveMin = radiusToOctave(parseInt(rminStr, 10))
-  const octaveMax = Math.max(octaveMin, radiusToOctave(parseInt(rmaxStr, 10)))
-
-  const upstreamUrl = (tz: number, tx: number, ty: number) =>
-    upstreamTemplate.replace("{z}", String(tz)).replace("{x}", String(tx)).replace("{y}", String(ty))
-
-  // Mercator-corrected ground size of one native pixel — one 1-pixel step at
-  // octave L covers 2^L of these.
-  const latDeg = tileRowToLatRad(y + 0.5, z) * RAD_TO_DEG
-  const nativeGroundRes = groundResolutionM(latDeg, z, n)
-
-  // Observer elevation is read at full native resolution (its own tile only).
-  const centerTilePromise = fetchDecodedTile(sharedTileCache, upstreamUrl(z, x, y), encoding, signal)
-
-  // One coarse ancestor grid per octave level (capped at the world root, like LRM).
-  // Each is fetched once via the shared cache and reused across every fine sibling
-  // tile that falls within its footprint.
-  const levelPromises = []
-  for (let L = octaveMin; L <= octaveMax; L++) {
-    levelPromises.push(
-      fetchAncestorGrid(upstreamTemplate, encoding, z, x, y, n, L, signal)
-        .then((ancestor) => ({
-          ...ancestor,
-          // Ground distance of a 1-coarse-pixel step at this level.
-          dist: ancestor.scale * nativeGroundRes,
-        })),
-    )
-  }
-
-  const centerTile = await centerTilePromise
-  if (!centerTile) throw new Error(`Failed to fetch Local Dominance center tile at ${z}/${x}/${y}`)
-  const levels = await Promise.all(levelPromises)
-  const input: LocalDominanceKernelInput = {
-    center: centerTile.data, centerWidth: centerTile.width, n,
-    levels: levels.map((level) => ({
-      padded: level.grid.padded, stride: level.grid.stride, scale: level.scale,
-      xOffsetTiles: level.xOffsetTiles, yOffsetTiles: level.yOffsetTiles, invDist: 1 / level.dist,
-    })),
-  }
-
-  // Settings → Streaming → Raster Compute in a Worker: the whole tile in the pool.
-  if (rasterComputeInWorker()) return { data: await toTileImage(await computeInWorker("localDominance", input), n, n) }
-
-  const outData = new Uint8ClampedArray(n * n * 4)
-  for (let row = 0; row < n; row += YIELD_EVERY_ROWS) {
-    if (row > 0) {
-      if (signal.aborted) throw new Error("Aborted")
-      await yieldToMainThread()
-    }
-    computeLocalDominanceRows(input, row, Math.min(n, row + YIELD_EVERY_ROWS), outData)
-  }
-
-  return { data: await toTileImage(outData, n, n) }
+  // The tile (the observer's own tile, one ancestor per octave, the worker
+  // pool or the main thread in slices): @iconem/maplibre-dem-modes/relief.
+  const pixels = await localDominanceTile(
+    { core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y,
+    { minRadiusPx: parseInt(rminStr, 10), maxRadiusPx: parseInt(rmaxStr, 10) }, signal,
+  )
+  return { data: await toTileImage(pixels, n, n) }
 }
