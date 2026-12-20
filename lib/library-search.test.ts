@@ -14,6 +14,12 @@ const LAND_COVER = [
   "nasa-gibs-modis-igbp-landcover", "eea-corine-land-cover-2018", "usgs-nlcd-2021-land-cover",
   "custom-basemap-ign-ocsge-couverture", "custom-basemap-ign-ocsge-usage", "custom-basemap-ign-cosia",
   "copernicus-lcfm-lcm10-2020", "copernicus-cgls-lc100-2019", "copernicus-cgls-lc100-2015",
+  // One entry per date, for comparing two dates.
+  "esri-io-landcover-10m-2017", "esri-io-landcover-10m-2025",
+  "custom-basemap-ign-cosia-2017-2020", "custom-basemap-ign-cosia-2024-2026",
+  "custom-basemap-ign-ocsge-couverture-2017-2020", "custom-basemap-ign-ocsge-usage-2024-2026",
+  "custom-basemap-ign-ocsge-artif-2016-2017", "custom-basemap-ign-ocsge-artif-2024-2026",
+  "custom-basemap-ign-clc-1990", "custom-basemap-ign-clc-2018", "custom-basemap-ign-clc-changes-2012-2018",
 ]
 
 for (const q of ["landcover", "land cover", "land-cover", "landuse", "land use", "land-use", "LandCover", " Land  Cover ", "lancover", "landcovr", "land covre", "lulc"]) {
