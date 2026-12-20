@@ -3,7 +3,31 @@ title: Protocols as npm Packages
 description: "A design draft: our relief modes and elevation formats as packages any MapLibre map can install, on one shared core"
 ---
 
-This is a draft, written on 19 December 2026. Only the first step of the [order of work](#order-of-work) is done. It says what we would publish, how the packages share one core, and in what order to do the work.
+This was a draft on 19 December 2026. Since 20 December the first two packages exist in the repository, under `packages/`, and the app runs on them. Nothing is published on npm yet.
+
+## Where it stands
+
+| Step | State on 20 December 2026 |
+|---|---|
+| 1. Decode fix | Done |
+| 2. `@iconem/dem-core` | Done: `packages/dem-core`. The app and the tile service use it |
+| 3. Kernels as plain functions | Done, with tests on raw buffers and against `gdaldem` |
+| 4. `@iconem/maplibre-dem-modes` | Done on the CPU paths: `packages/maplibre-dem-modes`, entries `/relief`, `/analysis`, `/lighting` |
+| 5. Demo pages and tests | Done: one demo page per entry on Mapterhorn tiles, a README per package, a build to `dist/` |
+| 6. Publish | Not done. Both packages are marked private until the `iconem` organisation exists on npmjs |
+| 7. `@iconem/maplibre-dem-formats` | Not started |
+| 8. GPU path, sixteen directions | Not started |
+
+How it was kept safe: before any code moved, a test recorded the bytes every mode produces on a synthetic terrain (642 tiles: each mode, several zooms, a missing neighbour, a hole). The same test passes, byte for byte, after each step. It covers the CPU paths in Node. The GPU paths (normals, Phong, matcap) and the workers were checked by eye in the app in Chrome.
+
+What differs from the draft below:
+
+- MapLibre 6 has no default export: `import * as maplibregl from "maplibre-gl"`, and a bundled page calls `setWorkerUrl`.
+- A mode also has `addTo(map, id)`. `set({ colored })` changes the source's type, so the caller removes and adds the source and its layer again.
+- A plain kernel on one buffer is not the same as the tile path for the wide modes: sky view and openness have no far rings there, and the local relief model and local dominance average over boxes. The READMEs say so.
+- The mask of a padded grid does not flag the pixels that stand in for a missing neighbour. It stays so to keep the bytes identical.
+- In the app, aspect, TPI, TRI, roughness, curvature and blobness still run through the app's own runner, which uses the core. Sky view, openness, local dominance, the local relief model, slope, shadows, normals, Phong and matcap call the package.
+- The default ramp ranges are first guesses. It says what we would publish, how the packages share one core, and in what order to do the work.
 
 ## The goal
 
