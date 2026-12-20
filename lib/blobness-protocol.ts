@@ -46,9 +46,9 @@ import {
 } from "./normal-derived-protocol"
 import { terrariumTile } from "./elevation-encoding"
 import { toTileImage, type TileImage } from "./tile-image"
-import { computeStructureTensorValues, type BlobnessMode } from "./kernels/structure-tensor"
+import { computeStructureTensorValues, type BlobnessMode } from "@iconem/dem-core"
 
-export { computeStructureTensor, computeBlobness, eigenRatioFromTensor, orientationFromTensor, type BlobnessMode } from "./kernels/structure-tensor"
+export { computeStructureTensor, computeBlobness, eigenRatioFromTensor, orientationFromTensor, type BlobnessMode } from "@iconem/dem-core"
 
 const BLOBNESS_URL_RE = /^blobness:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?mode=(blobness|eigen-ratio|orientation)$/
 
@@ -58,7 +58,7 @@ export function buildBlobnessProtocolUrl(
   return `${buildProtocolUrl("blobness", upstreamTileTemplate, encoding, tileSize)}?mode=${mode}`
 }
 
-// The tile's pixel loop is a plain function (lib/kernels/structure-tensor.ts);
+// The tile's pixel loop is a plain function (packages/dem-core, src/kernels/structure-tensor.ts);
 // values first, pixels after (terrariumTile: the bytes writeTerrariumPx wrote).
 export async function blobnessProtocol(
   params: { url: string },

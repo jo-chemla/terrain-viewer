@@ -2,7 +2,7 @@
 // signs: lib/curvature-protocol.ts in the app, and the docs' Visualization
 // Modes page. Scales: "combined", "profile", "plan" and "casorati" are
 // 1/m x 100; "det-hessian" is 1/m² x 10000; "shape-index" is -1 to 1.
-import type { ElevationWindow } from "./window"
+import type { ElevationWindow } from "./window.ts"
 
 export type CurvatureMode = "combined" | "profile" | "plan" | "det-hessian" | "casorati" | "shape-index"
 

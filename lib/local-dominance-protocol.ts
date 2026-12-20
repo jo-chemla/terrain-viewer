@@ -26,7 +26,7 @@
 // resolution so local highs/lows aren't washed out.
 
 import {
-  sharedTileCache, fetchDecodedTile, fetchPaddedElevationGrid,
+  sharedTileCache, fetchDecodedTile, fetchAncestorGrid,
   buildProtocolUrl, groundResolutionM, tileRowToLatRad,
   YIELD_EVERY_ROWS, yieldToMainThread, type UpstreamEncoding,
 } from "./normal-derived-protocol"
@@ -88,23 +88,12 @@ export async function localDominanceProtocol(
   // tile that falls within its footprint.
   const levelPromises = []
   for (let L = octaveMin; L <= octaveMax; L++) {
-    const levels = Math.min(L, z)
-    const scale = 1 << levels
-    const ancestorZ = z - levels
-    const ancestorX = x >> levels
-    const ancestorY = y >> levels
     levelPromises.push(
-      fetchPaddedElevationGrid(sharedTileCache, upstreamTemplate, encoding, ancestorZ, ancestorX, ancestorY, n, signal, 1)
-        .then((grid) => ({
-          grid,
-          scale,
-          // This fine tile's position within the ancestor's footprint, in
-          // ancestor-tile units — maps a fine pixel into the ancestor's own pixel
-          // space below (with LRM's half-pixel box-center recentering).
-          xOffsetTiles: x - (ancestorX << levels),
-          yOffsetTiles: y - (ancestorY << levels),
+      fetchAncestorGrid(upstreamTemplate, encoding, z, x, y, n, L, signal)
+        .then((ancestor) => ({
+          ...ancestor,
           // Ground distance of a 1-coarse-pixel step at this level.
-          dist: scale * nativeGroundRes,
+          dist: ancestor.scale * nativeGroundRes,
         })),
     )
   }

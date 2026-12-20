@@ -1,6 +1,6 @@
 // Measures of one 3 x 3 window: aspect, the topographic position index, the
 // terrain ruggedness index, roughness. `gdaldem` gives the same numbers.
-import type { ElevationWindow } from "./window"
+import type { ElevationWindow } from "./window.ts"
 
 const RAD_TO_DEG = 180 / Math.PI
 

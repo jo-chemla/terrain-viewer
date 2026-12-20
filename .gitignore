@@ -72,3 +72,6 @@ public/vector/*.geojson
 public/bathymetry/
 # heights we host (hosted-terrain/): on the hosted-terrain release (datasets.lock.json)
 public/hosted-terrain/
+
+# The elevation packages' builds (pnpm --filter "./packages/*" build)
+packages/*/dist/

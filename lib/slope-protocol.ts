@@ -1,7 +1,7 @@
 import { pixelView, writeTerrainrgbPx } from "./elevation-encoding"
 import { sharedTileCache, fetchPaddedElevationGrid } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
-import { computeSlopeDegrees } from "./kernels/slope"
+import { computeSlopeDegrees } from "@iconem/dem-core"
 
 // Client-side slope-angle tile computation, registered as the `slope://` maplibre
 // custom protocol — a from-scratch equivalent of PlanTopo's server-side slope-server
@@ -81,7 +81,7 @@ export async function slopeProtocol(
   const invEwresXscale = 1 / (groundResolutionM * scale)
   const invNsresYscale = 1 / (groundResolutionM * scale)
 
-  // The Horn kernel is a plain function (lib/kernels/slope.ts): degrees
+  // The Horn kernel is a plain function (packages/dem-core): degrees
   // first, pixels after.
   const degrees = new Float64Array(n * n)
   computeSlopeDegrees(padded, stride, n, n, invEwresXscale, invNsresYscale, degrees)

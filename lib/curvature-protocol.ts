@@ -36,10 +36,10 @@ import {
   sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl, type UpstreamEncoding,
 } from "./normal-derived-protocol"
 import type { TileImage } from "./tile-image"
-// The formulas are plain functions of a 3 x 3 window (lib/kernels/curvature.ts).
-import { computeCombined, computeDetHessian, computeCasorati, computeShapeIndex, computeProfile, computePlan, type CurvatureMode } from "./kernels/curvature"
+// The formulas are plain functions of a 3 x 3 window (packages/dem-core, src/kernels/curvature.ts).
+import { computeCombined, computeDetHessian, computeCasorati, computeShapeIndex, computeProfile, computePlan, type CurvatureMode } from "@iconem/dem-core"
 
-export { computeCombined, computeProfileAndPlan, computeDetHessian, type CurvatureMode } from "./kernels/curvature"
+export { computeCombined, computeProfileAndPlan, computeDetHessian, type CurvatureMode } from "@iconem/dem-core"
 
 const CURVATURE_URL_RE = /^curvature:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?mode=(combined|profile|plan|det-hessian|casorati|shape-index)$/
 

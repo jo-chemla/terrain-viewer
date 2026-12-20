@@ -23,7 +23,7 @@
 import { sharedTileCache, fetchPaddedElevationGrid, tileRowToLatRad, groundResolutionM, RAD_TO_DEG, yieldToMainThread, YIELD_EVERY_ROWS, type UpstreamEncoding, type PaddedElevationGrid } from "./normal-derived-protocol"
 import { computeNormalPixelsGPU } from "./gpu-normal-compute"
 import { toTileImage, type TileImage } from "./tile-image"
-import { computeNormalRows } from "./kernels/normals"
+import { computeNormalRows } from "@iconem/dem-core"
 
 const NORMALS_URL_RE = /^normals:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
 
@@ -46,7 +46,7 @@ async function computeNormalPixelsUncached(
   const gpuPixels = computeNormalPixelsGPU(padded, stride, n, invScale)
   if (gpuPixels) return { pixels: gpuPixels, grid }
 
-  // The normals are a plain function (lib/kernels/normals.ts), a band of
+  // The normals are a plain function (packages/dem-core), a band of
   // rows at a time so the page keeps answering; the bytes are written here.
   const pixels = new Uint8ClampedArray(n * n * 4)
   const band = new Float64Array(YIELD_EVERY_ROWS * n * 3)

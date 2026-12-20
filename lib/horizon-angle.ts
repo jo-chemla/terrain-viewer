@@ -55,7 +55,7 @@ import type { TileImage } from "./tile-image"
 // tradeoff, not a replacement for "precise".
 
 import {
-  sharedTileCache, fetchPaddedElevationGrid,
+  sharedTileCache, fetchPaddedElevationGrid, fetchAncestorGrid,
   tileRowToLatRad, groundResolutionM as groundResolutionAtLat, YIELD_EVERY_ROWS, yieldToMainThread,
   type UpstreamEncoding,
 } from "./normal-derived-protocol"
@@ -118,19 +118,14 @@ export async function runHorizonAngleProtocol(params: RunHorizonAngleProtocolPar
     const octaveMin = octaveOf(nearRadiusPx) + 1
     const octaveMax = Math.max(octaveMin, octaveOf(radiusPx))
     for (let L = octaveMin; L <= octaveMax; L++) {
-      const levels = Math.min(L, z)
-      const scale = 1 << levels
-      const ancestorZ = z - levels
-      const ancestorX = x >> levels
-      const ancestorY = y >> levels
       farRingPromises.push(
-        fetchPaddedElevationGrid(sharedTileCache, upstreamTemplate, encoding, ancestorZ, ancestorX, ancestorY, n, signal, 1)
-          .then((grid) => ({
+        fetchAncestorGrid(upstreamTemplate, encoding, z, x, y, n, L, signal)
+          .then(({ grid, scale, xOffsetTiles, yOffsetTiles }) => ({
             padded: grid.padded,
             stride: grid.stride,
             scale,
-            xOffsetTiles: x - (ancestorX << levels),
-            yOffsetTiles: y - (ancestorY << levels),
+            xOffsetTiles,
+            yOffsetTiles,
             distM: scale * nativeGroundRes,
           })),
       )

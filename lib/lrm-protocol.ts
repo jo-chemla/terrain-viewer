@@ -25,11 +25,11 @@
 
 import { pixelView, writeTerrariumPx } from "./elevation-encoding"
 import {
-  sharedTileCache, fetchDecodedTile, fetchPaddedElevationGrid,
+  sharedTileCache, fetchDecodedTile, fetchAncestorGrid,
   buildProtocolUrl, type UpstreamEncoding, type DecodedTile,
 } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
-import { computeLocalRelief, radiusToLevels } from "./kernels/local-relief"
+import { computeLocalRelief, radiusToLevels } from "@iconem/dem-core"
 
 export { radiusToLevels }
 
@@ -124,7 +124,6 @@ export async function lrmProtocol(
   // the zoom range (small z), fewer than `k` levels may be available.
   const levels = Math.min(k, z)
   const scale = 1 << levels
-  const ancestorZ = z - levels
   const ancestorX = x >> levels
   const ancestorY = y >> levels
   // This tile's position within its ancestor's footprint, in ancestor-tile units —
@@ -150,10 +149,11 @@ export async function lrmProtocol(
         return tile ? upsampleDecodedTile(tile, n) : null
       }
 
-  const [centerTile, ancestorGrid] = await Promise.all([
+  const [centerTile, ancestor] = await Promise.all([
     fetchDecodedTile(sharedTileCache, upstreamUrl(z, x, y), encoding, signal),
-    fetchPaddedElevationGrid(sharedTileCache, rewrittenAncestorTemplate, encoding, ancestorZ, ancestorX, ancestorY, n, signal, 1, ancestorFetchTile),
+    fetchAncestorGrid(rewrittenAncestorTemplate, encoding, z, x, y, n, k, signal, ancestorFetchTile),
   ])
+  const ancestorGrid = ancestor.grid
   if (!centerTile) throw new Error(`Failed to fetch LRM center tile at ${z}/${x}/${y}`)
 
   // bilinearSamplePadded (and the ancestor grid it reads) index pixels by position,
@@ -173,7 +173,7 @@ export async function lrmProtocol(
   // column and once per row instead of once per pixel, with the same
   // arithmetic in the same order (identical tiles, 2026-11-17).
   // The fine tile minus the ancestor read with a bilinear blend: a plain
-  // function (lib/kernels/local-relief.ts). Values first, pixels after.
+  // function (packages/dem-core). Values first, pixels after.
   const { padded, stride } = ancestorGrid
   const values = new Float64Array(n * n)
   computeLocalRelief(centerTile.data, centerTile.width, n, n, padded, stride, stride, scale, xOffsetTiles * n, yOffsetTiles * n, values)

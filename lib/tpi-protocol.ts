@@ -16,7 +16,7 @@ export function buildTpiProtocolUrl(upstreamTileTemplate: string, encoding: Upst
   return buildProtocolUrl("tpi", upstreamTileTemplate, encoding, tileSize)
 }
 
-import { tpiValue } from "./kernels/terrain"
+import { tpiValue } from "@iconem/dem-core"
 export { tpiValue }
 
 export async function tpiProtocol(

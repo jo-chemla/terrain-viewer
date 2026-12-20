@@ -16,7 +16,7 @@ export function buildRoughnessProtocolUrl(upstreamTileTemplate: string, encoding
   return buildProtocolUrl("roughness", upstreamTileTemplate, encoding, tileSize)
 }
 
-import { roughnessValue } from "./kernels/terrain"
+import { roughnessValue } from "@iconem/dem-core"
 export { roughnessValue }
 
 export async function roughnessProtocol(

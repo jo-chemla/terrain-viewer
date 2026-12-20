@@ -1,14 +1,14 @@
-// node scripts/test-lib.mjs lib/kernels/kernels.test.ts
+// node scripts/test-lib.mjs packages/dem-core/test/kernels.test.ts
 // The kernels as plain functions, on raw buffers (no tiles): shapes whose
 // answer is known, and `gdaldem`'s own outputs on a small fixture DEM
-// (lib/kernels/fixtures/, written by make-gdaldem-fixture.mjs).
+// (test/fixtures/, written by make-gdaldem-fixture.mjs).
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import {
   slope, aspect, tpi, tri, roughness, curvature, blobness, skyViewFactor, openness, localDominance, localReliefModel,
   normals, castShadow, exactMask, padGrid, coarseLevel, KERNELS, type DemGrid,
-} from "./index"
+} from "../src/kernels/index.ts"
 
 const PX = 5
 function grid(width: number, height: number, f: (xEast: number, yNorth: number, col: number, row: number) => number, pixelSizeM = PX): DemGrid {
@@ -211,7 +211,7 @@ test("every kernel tells its halo, unit and range; the padding repeats the edge"
 })
 
 test("gdaldem gives the same slope, aspect, TRI, TPI and roughness", () => {
-  const dir = "lib/kernels/fixtures"
+  const dir = "packages/dem-core/test/fixtures"
   const meta = JSON.parse(readFileSync(`${dir}/gdaldem.json`, "utf8")) as { width: number; height: number; pixelSizeM: number }
   const read = (name: string) => { const b = readFileSync(`${dir}/gdaldem-${name}.f32`); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)) }
   const g: DemGrid = { data: read("dem"), width: meta.width, height: meta.height, pixelSizeM: meta.pixelSizeM }

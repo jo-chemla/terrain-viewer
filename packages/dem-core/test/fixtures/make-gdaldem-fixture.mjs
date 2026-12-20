@@ -1,5 +1,5 @@
-// Writes the gdaldem comparison fixture of lib/kernels/kernels.test.ts:
-//   node lib/kernels/fixtures/make-gdaldem-fixture.mjs
+// Writes the gdaldem comparison fixture of packages/dem-core/test/kernels.test.ts:
+//   node packages/dem-core/test/fixtures/make-gdaldem-fixture.mjs
 // A 48 x 40 synthetic DEM, 10 m pixels, as raw Float32 (ENVI: dem.bil and its
 // header), then `gdaldem` slope, aspect, TRI, TPI and roughness on it, each
 // kept as raw Float32 too (little endian, row by row from the north-west).

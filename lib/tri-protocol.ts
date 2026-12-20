@@ -16,7 +16,7 @@ export function buildTriProtocolUrl(upstreamTileTemplate: string, encoding: Upst
   return buildProtocolUrl("tri", upstreamTileTemplate, encoding, tileSize)
 }
 
-import { triValue } from "./kernels/terrain"
+import { triValue } from "@iconem/dem-core"
 export { triValue }
 
 export async function triProtocol(

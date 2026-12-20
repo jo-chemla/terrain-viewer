@@ -8,10 +8,10 @@ import {
   sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl,
   type UpstreamEncoding,
 } from "./normal-derived-protocol"
-import { aspectValue } from "./kernels/terrain"
+import { aspectValue } from "@iconem/dem-core"
 import type { TileImage } from "./tile-image"
 
-export { aspectCompassDeg } from "./kernels/terrain"
+export { aspectCompassDeg } from "@iconem/dem-core"
 
 const ASPECT_URL_RE = /^aspect:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
 
