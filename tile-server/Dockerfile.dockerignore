@@ -9,6 +9,9 @@
 !docs/package.json
 !slides/package.json
 !theme-editor/package.json
+!packages
+packages/*/dist
+packages/*/node_modules
 !docs/src/generated/url-params.json
 !lib
 !components

@@ -39,6 +39,8 @@
   ],
   "exclude": ["desktop", 
     "node_modules",
+    "packages/*/dist",
+    "packages/*/demo",
     "docs",
     "slides",
     "video"

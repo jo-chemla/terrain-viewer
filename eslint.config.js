@@ -32,7 +32,7 @@ export default tseslint.config(
     ],
   },
   {
-    files: ["components/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}", "hooks/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
+    files: ["components/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}", "hooks/**/*.{ts,tsx}", "src/**/*.{ts,tsx}", "packages/**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: {
       ecmaVersion: 2022,

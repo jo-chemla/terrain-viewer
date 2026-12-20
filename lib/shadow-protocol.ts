@@ -14,10 +14,9 @@
 // default radius is 256 px (it was 32) and the cap 512: a halo above one tile
 // comes from a second ring of same-zoom neighbours (fetchPaddedElevationGrid).
 // Why not a lower zoom for the far part: docs/content/docs/dev/shadow-renderers.mdx.
-import { sharedTileCache, fetchPaddedElevationGrid, tileRowToLatRad, groundResolutionM, buildProtocolUrl, formatUrlNumber, type UpstreamEncoding } from "./normal-derived-protocol"
+import { appDemCore, buildProtocolUrl, formatUrlNumber, type UpstreamEncoding } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
-import { computeShadowTile, type ShadowKernelInput } from "./shadow-kernel"
-import { computeInWorker, rasterComputeInWorker } from "./raster-compute-pool"
+import { shadowTile } from "@iconem/maplibre-dem-modes/lighting"
 
 const SHADOW_URL_RE = /^shadow:\/\/(-?[\d.]+)\/(-?[\d.]+)\/(\d+)\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
 
@@ -87,36 +86,12 @@ export async function shadowProtocol(
   const lightKey = lightKeyOf(azimuthDegStr, altitudeDegStr, radiusStr)
   const stale = () => signal.aborted || (latestLightOnly && !!currentLightKey && lightKey !== currentLightKey)
 
-  const { padded, stride } = await fetchPaddedElevationGrid(sharedTileCache, upstreamTemplate, encoding, z, x, y, n, signal, radiusPx)
-
-  const latDeg = tileRowToLatRad(y + 0.5, z) * (180 / Math.PI)
-  const groundResM = groundResolutionM(latDeg, z, n)
-
-  // Direction TOWARD the sun in (row=south-component, col=east-component)
-  // pixel-step space — azimuth 0 (north) should step toward negative row
-  // (northward, i.e. up-tile), matching phong-live-gl-layer.ts's own
-  // az->vector sign convention for the same compass/tile-space pairing.
-  const azimuthRad = (azimuthDeg * Math.PI) / 180
-  const altitudeRad = (altitudeDeg * Math.PI) / 180
-  const dCol = Math.sin(azimuthRad)
-  const dRow = -Math.cos(azimuthRad)
-
-  const input: ShadowKernelInput = { padded, stride, n, radiusPx, dRow, dCol, groundResM, altitudeRad }
-
-  // Settings, Streaming, Raster Compute in a Worker: the whole tile in the
-  // pool. With the old march a screenful at radius 64 froze the page for
-  // 100 ms at a time on the main thread (2026-11-18: 12 tiles, 19 frames
-  // missed); the sweep takes a few ms a tile, in one piece (it is not
-  // row-separable, so no yielding inside a tile).
-  if (stale()) throw new DOMException("Aborted", "AbortError")
-  if (rasterComputeInWorker()) {
-    const pixels = await computeInWorker("shadow", input)
-    if (stale()) throw new DOMException("Aborted", "AbortError")
-    return { data: await toTileImage(pixels, n, n) }
-  }
-
-  const outData = new Uint8ClampedArray(n * n * 4)
-  computeShadowTile(input, outData)
-
-  return { data: await toTileImage(outData, n, n) }
+  // The tile (the grid with its halo toward the sun, the sweep in the worker
+  // pool or here) is shadowTile of @iconem/maplibre-dem-modes/lighting; this
+  // protocol keeps the address and the newest-light guard.
+  const pixels = await shadowTile(
+    { core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y,
+    { azimuthDeg, altitudeDeg, radiusPx, stale }, signal,
+  )
+  return { data: await toTileImage(pixels, n, n) }
 }

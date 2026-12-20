@@ -25,10 +25,14 @@
 
 import { pixelView, writeTerrariumPx } from "./elevation-encoding"
 import {
-  sharedTileCache, fetchDecodedTile, fetchPaddedElevationGrid,
+  appDemCore, sharedTileCache, fetchDecodedTile,
   buildProtocolUrl, type UpstreamEncoding, type DecodedTile,
 } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
+import { radiusToLevels } from "@iconem/dem-core"
+import { localReliefValues } from "@iconem/maplibre-dem-modes/relief"
+
+export { radiusToLevels }
 
 const LRM_URL_RE = /^lrm:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?k=(\d+)$/
 
@@ -91,9 +95,6 @@ function upsampleDecodedTile(tile: DecodedTile, targetSize: number): DecodedTile
 // (pyramid levels to go up) since that's what actually determines which ancestor
 // tile gets fetched. Clamped to [1, 6]: k=1 is barely more than a 3x3 blur, k=6
 // (~64px radius) is already a broad regional trend for a 256px tile.
-export function radiusToLevels(radiusPx: number): number {
-  return Math.min(6, Math.max(1, Math.round(Math.log2(Math.max(2, radiusPx)))))
-}
 
 export function buildLrmProtocolUrl(
   upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number, radiusPx = 16,
@@ -117,22 +118,6 @@ export async function lrmProtocol(
   const k = parseInt(kStr, 10)
   const signal = abortController.signal
 
-  const upstreamUrl = (tz: number, tx: number, ty: number) =>
-    upstreamTemplate.replace("{z}", String(tz)).replace("{x}", String(tx)).replace("{y}", String(ty))
-
-  // Can't go higher in the pyramid than the world's own root (z=0) — near the top of
-  // the zoom range (small z), fewer than `k` levels may be available.
-  const levels = Math.min(k, z)
-  const scale = 1 << levels
-  const ancestorZ = z - levels
-  const ancestorX = x >> levels
-  const ancestorY = y >> levels
-  // This tile's position within its ancestor's footprint, in ancestor-tile units —
-  // both in [0, scale), used below to map this tile's pixels into the ancestor's
-  // own local pixel space.
-  const xOffsetTiles = x - (ancestorX << levels)
-  const yOffsetTiles = y - (ancestorY << levels)
-
   // For a WMS-raw upstream, request the ancestor at a genuinely smaller
   // pixel size (honestly matching how much detail a `scale`×-coarser area
   // needs) instead of asking for n×n and trusting the server's own
@@ -141,61 +126,31 @@ export async function lrmProtocol(
   // theoretical minimum; the 32px floor avoids a degenerate request at very
   // large radii; the n ceiling means a barely-coarser ancestor (small scale)
   // just requests full size as before (upsampleDecodedTile no-ops on it).
-  const ancestorRequestSize = Math.max(32, Math.min(n, Math.round((n / scale) * 4)))
-  const rewrittenAncestorTemplate = rewriteWmsRequestSize(upstreamTemplate, ancestorRequestSize)
-  const ancestorFetchTile = rewrittenAncestorTemplate === upstreamTemplate
-    ? undefined
-    : async (url: string, tileSignal: AbortSignal) => {
-        const tile = await fetchDecodedTile(sharedTileCache, url, encoding, tileSignal)
-        return tile ? upsampleDecodedTile(tile, n) : null
-      }
+  const ancestorOf = (scale: number) => {
+    const ancestorRequestSize = Math.max(32, Math.min(n, Math.round((n / scale) * 4)))
+    const rewrittenAncestorTemplate = rewriteWmsRequestSize(upstreamTemplate, ancestorRequestSize)
+    const ancestorFetchTile = rewrittenAncestorTemplate === upstreamTemplate
+      ? undefined
+      : async (url: string, tileSignal: AbortSignal) => {
+          const tile = await fetchDecodedTile(sharedTileCache, url, encoding, tileSignal)
+          return tile ? upsampleDecodedTile(tile, n) : null
+        }
 
-  const [centerTile, ancestorGrid] = await Promise.all([
-    fetchDecodedTile(sharedTileCache, upstreamUrl(z, x, y), encoding, signal),
-    fetchPaddedElevationGrid(sharedTileCache, rewrittenAncestorTemplate, encoding, ancestorZ, ancestorX, ancestorY, n, signal, 1, ancestorFetchTile),
-  ])
-  if (!centerTile) throw new Error(`Failed to fetch LRM center tile at ${z}/${x}/${y}`)
-
-  // bilinearSamplePadded (and the ancestor grid it reads) index pixels by position,
-  // i.e. ancestor pixel `i` is assumed to sit at coordinate `i`. But ancestor pixel
-  // `i` is really the box-average of fine pixels [i*scale, (i+1)*scale) — its true
-  // center of mass is at fine-position i*scale + scale/2, i.e. ancestor-coordinate
-  // i + 0.5, not i. Omitting that half-pixel recentering (`+0.5` before dividing,
-  // `-0.5` after) shifts every sample by up to half an *ancestor* pixel toward
-  // larger x/y (south-east) — negligible at k=1 but up to ~scale/2 fine pixels at
-  // k=6, which on steep terrain reads as a strong, aspect-correlated relief bias
-  // rather than genuine local relief (confirmed empirically: this fix takes the
-  // correlation between LRM and local slope gradient from -0.3..-0.6 to ~0).
-  //
-  // The bilinear read is bilinearSamplePadded (normal-derived-protocol.ts)
-  // unrolled: where a pixel lands in the ancestor grid depends on its column
-  // or its row alone, so the two cells and the weight are worked out once per
-  // column and once per row instead of once per pixel, with the same
-  // arithmetic in the same order (identical tiles, 2026-11-17).
-  const { padded, stride } = ancestorGrid
-  const maxIndex = stride - 1
-  const clampIndex = (v: number) => Math.min(Math.max(v, 0), maxIndex)
-  const colX0 = new Int32Array(n), colX1 = new Int32Array(n), colFx = new Float64Array(n)
-  for (let col = 0; col < n; col++) {
-    const gx = (xOffsetTiles * n + col + 0.5) / scale - 0.5 + 1
-    const x0 = Math.floor(gx)
-    colX0[col] = clampIndex(x0); colX1[col] = clampIndex(x0 + 1); colFx[col] = gx - x0
+    return rewrittenAncestorTemplate === upstreamTemplate ? undefined : { tiles: rewrittenAncestorTemplate, fetchTile: ancestorFetchTile }
   }
-  const fine = centerTile.data, fineWidth = centerTile.width
+
+  // The tile minus its ancestor `k` zooms up, read back with a bilinear blend
+  // recentred by half an ancestor pixel (without it every sample is shifted
+  // toward the south-east, which on steep ground reads as relief): the local
+  // relief kernel of @iconem/dem-core, through localReliefValues.
+  const values = await localReliefValues(
+    { core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y,
+    { levels: k, ancestor: ancestorOf }, signal,
+  )
+
   const outData = new Uint8ClampedArray(n * n * 4)
   const out32 = pixelView(outData)
-  for (let row = 0; row < n; row++) {
-    const gy = (yOffsetTiles * n + row + 0.5) / scale - 0.5 + 1
-    const y0 = Math.floor(gy)
-    const fy = gy - y0
-    const row0 = clampIndex(y0) * stride, row1 = clampIndex(y0 + 1) * stride
-    for (let col = 0; col < n; col++) {
-      const x0 = colX0[col], x1 = colX1[col], fx = colFx[col]
-      const coarseElevation = padded[row0 + x0] * (1 - fx) * (1 - fy) + padded[row0 + x1] * fx * (1 - fy)
-        + padded[row1 + x0] * (1 - fx) * fy + padded[row1 + x1] * fx * fy
-      writeTerrariumPx(outData, out32, row * n + col, fine[row * fineWidth + col] - coarseElevation)
-    }
-  }
+  for (let p = 0; p < n * n; p++) writeTerrariumPx(outData, out32, p, values[p])
 
   return { data: await toTileImage(outData, n, n) }
 }

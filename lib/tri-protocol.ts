@@ -6,7 +6,7 @@
 // (meters).
 
 import {
-  sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl, type UpstreamEncoding, type ElevationWindow,
+  sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl, type UpstreamEncoding
 } from "./normal-derived-protocol"
 import type { TileImage } from "./tile-image"
 
@@ -16,14 +16,8 @@ export function buildTriProtocolUrl(upstreamTileTemplate: string, encoding: Upst
   return buildProtocolUrl("tri", upstreamTileTemplate, encoding, tileSize)
 }
 
-/** TRI of one 3x3 window (m): also read by lib/point-metrics.ts. */
-export function triValue(w: ElevationWindow): number {
-  const d0 = w.a0 - w.a4, d1 = w.a1 - w.a4, d2 = w.a2 - w.a4
-  const d3 = w.a3 - w.a4, d5 = w.a5 - w.a4
-  const d6 = w.a6 - w.a4, d7 = w.a7 - w.a4, d8 = w.a8 - w.a4
-  const sumSquares = d0 * d0 + d1 * d1 + d2 * d2 + d3 * d3 + d5 * d5 + d6 * d6 + d7 * d7 + d8 * d8
-  return Math.sqrt(sumSquares)
-}
+import { triValue } from "@iconem/dem-core"
+export { triValue }
 
 export async function triProtocol(
   params: { url: string },

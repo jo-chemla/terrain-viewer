@@ -1,7 +1,7 @@
 // The warning for a browser that randomises what a page reads from a canvas
 // and has no VideoFrame either (Firefox with resistFingerprinting, LibreWolf,
 // Tor Browser): every mode computed in the page would be noise. See
-// lib/bitmap-pixels.ts for what was measured.
+// packages/dem-core/src/bitmap-pixels.ts for what was measured.
 import { pushToast } from "@/components/ui/toast"
 import { setNoisyCanvasListener } from "./bitmap-pixels"
 

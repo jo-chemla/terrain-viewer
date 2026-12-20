@@ -54,34 +54,19 @@ import type { TileImage } from "./tile-image"
 // does — both are an approximation offered as an opt-in speed/precision
 // tradeoff, not a replacement for "precise".
 
-import {
-  sharedTileCache, fetchPaddedElevationGrid,
-  tileRowToLatRad, groundResolutionM as groundResolutionAtLat, YIELD_EVERY_ROWS, yieldToMainThread,
-  type UpstreamEncoding,
-} from "./normal-derived-protocol"
-import { computeHorizonRows, type HorizonAggregate, type HorizonFarRing, type HorizonKernelInput } from "./horizon-kernel"
-import { computeInWorker, rasterComputeInWorker } from "./raster-compute-pool"
+import { horizonTile, type HorizonPrecision } from "@iconem/maplibre-dem-modes/relief"
+import { appDemCore, type UpstreamEncoding } from "./normal-derived-protocol"
+import type { HorizonAggregate } from "./horizon-kernel"
 import { toTileImage } from "./tile-image"
 
-export type HorizonPrecision = "precise" | "fast"
-export type { HorizonAggregate }
+export type { HorizonAggregate, HorizonPrecision }
 
-// The per-pixel loop (8 directions; per direction the horizon angle, signed and
-// NOT clamped to >= 0, so Openness can read above and below 90 degrees; `sign`
-// -1 mirrors the surface for Negative Openness) lives in lib/horizon-kernel.ts,
-// shared with the raster compute worker.
+// The tile itself (the near grid, the far rings of "fast" precision, the
+// worker pool or the main thread in slices) is horizonTile of
+// @iconem/maplibre-dem-modes/relief; the per-pixel loop is the horizon kernel
+// of @iconem/dem-core.
 
 export const RAD_TO_DEG = 180 / Math.PI
-
-/** Beyond this native-pixel radius, "fast" precision switches from marching
- *  every pixel to sampling one coarse pyramid ancestor ring per octave — see
- *  this file's header. Fixed rather than radius-dependent so the near field's
- *  accuracy guarantee doesn't shrink as the user drags the radius slider up. */
-const FAST_NATIVE_RADIUS_PX = 8
-
-function octaveOf(radiusPx: number): number {
-  return Math.min(6, Math.max(1, Math.round(Math.log2(Math.max(2, radiusPx)))))
-}
 
 export interface RunHorizonAngleProtocolParams {
   upstreamTemplate: string
@@ -101,68 +86,9 @@ export interface RunHorizonAngleProtocolParams {
 
 export async function runHorizonAngleProtocol(params: RunHorizonAngleProtocolParams): Promise<{ data: TileImage }> {
   const { upstreamTemplate, encoding, n, z, x, y, signal, radiusPx, precision, sign, aggregate } = params
-
-  const nearRadiusPx = precision === "fast" ? Math.min(radiusPx, FAST_NATIVE_RADIUS_PX) : radiusPx
-
-  const nearGridPromise = fetchPaddedElevationGrid(
-    sharedTileCache, upstreamTemplate, encoding, z, x, y, n, signal, nearRadiusPx,
+  const pixels = await horizonTile(
+    { core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y,
+    { radiusPx, precision, sign, aggregate }, signal,
   )
-
-  // Far rings only exist in "fast" precision, and only once the radius actually
-  // reaches past the near field — a small radius stays exactly the same as
-  // "precise" (just the one native grid, no ancestor fetches at all).
-  const farRingPromises: Promise<HorizonFarRing>[] = []
-  if (precision === "fast" && radiusPx > nearRadiusPx) {
-    const latDeg = tileRowToLatRad(y + 0.5, z) * RAD_TO_DEG
-    const nativeGroundRes = groundResolutionAtLat(latDeg, z, n)
-    const octaveMin = octaveOf(nearRadiusPx) + 1
-    const octaveMax = Math.max(octaveMin, octaveOf(radiusPx))
-    for (let L = octaveMin; L <= octaveMax; L++) {
-      const levels = Math.min(L, z)
-      const scale = 1 << levels
-      const ancestorZ = z - levels
-      const ancestorX = x >> levels
-      const ancestorY = y >> levels
-      farRingPromises.push(
-        fetchPaddedElevationGrid(sharedTileCache, upstreamTemplate, encoding, ancestorZ, ancestorX, ancestorY, n, signal, 1)
-          .then((grid) => ({
-            padded: grid.padded,
-            stride: grid.stride,
-            scale,
-            xOffsetTiles: x - (ancestorX << levels),
-            yOffsetTiles: y - (ancestorY << levels),
-            distM: scale * nativeGroundRes,
-          })),
-      )
-    }
-  }
-
-  const [nearGrid, farRings] = await Promise.all([nearGridPromise, Promise.all(farRingPromises)])
-
-  // Same Mercator-corrected per-tile ground resolution tileGroundResolutionM computes.
-  const EARTH_CIRCUMFERENCE_M = 2 * Math.PI * 6378137
-  const worldSize = 1 << z
-  const groundResolutionM = (EARTH_CIRCUMFERENCE_M / (n * worldSize)) * Math.cos(tileRowToLatRad(y + 0.5, z))
-
-  const input: HorizonKernelInput = {
-    padded: nearGrid.padded, stride: nearGrid.stride, n, nearRadiusPx, groundResolutionM,
-    sign, fast: precision === "fast", aggregate, farRings,
-  }
-
-  // Settings → Streaming → Raster Compute in a Worker: the whole tile in the pool.
-  if (rasterComputeInWorker()) return { data: await toTileImage(await computeInWorker("horizon", input), n, n) }
-
-  // Deliberately NOT bailing out on signal.aborted below (unlike the fetch
-  // phase above, which still honors it): by this point the upstream fetch is
-  // already done, so all that's left is bounded CPU work over data already in
-  // hand. Throwing it away on abort made withTileResultCache (lib/tile-result-
-  // cache.ts) look like it was not caching these modes at all: a rejected
-  // promise is never cached, and a toggle-off routinely landed mid-tile. Still
-  // yields every YIELD_EVERY_ROWS rows for responsiveness.
-  const outData = new Uint8ClampedArray(n * n * 4)
-  for (let row = 0; row < n; row += YIELD_EVERY_ROWS) {
-    if (row > 0) await yieldToMainThread()
-    computeHorizonRows(input, row, Math.min(n, row + YIELD_EVERY_ROWS), outData)
-  }
-  return { data: await toTileImage(outData, n, n) }
+  return { data: await toTileImage(pixels, n, n) }
 }

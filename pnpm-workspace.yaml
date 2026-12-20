@@ -10,10 +10,15 @@
 # settings dialog opens): the app imports it by its package name as TypeScript
 # source, React and lucide-react are its peers, so the folder can be copied or
 # published for another app as it is.
+# packages/* are the elevation packages meant for npm (@iconem/dem-core,
+# @iconem/maplibre-dem-modes, ...): the app imports them by name as
+# TypeScript source too; each builds to its own dist/ for publishing
+# (docs/content/docs/dev/protocol-packages.mdx).
 packages:
   - docs
   - slides
   - theme-editor
+  - packages/*
 
 patchedDependencies:
   '@allmaps/maplibre@1.0.0-beta.44': patches/@allmaps__maplibre@1.0.0-beta.44.patch

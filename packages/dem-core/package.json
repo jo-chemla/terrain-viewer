@@ -1,0 +1,49 @@
+{
+  "name": "@iconem/dem-core",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Elevation tiles as numbers, the pixels beyond a tile's edge, and terrain kernels (slope, curvatures, sky-view factor, openness, local dominance, local relief model, cast shadows) as plain functions. No MapLibre.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./kernels": "./src/kernels/index.ts",
+    "./worker": "./src/worker.ts"
+  },
+  "types": "./src/index.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./kernels": {
+        "types": "./dist/kernels/index.d.ts",
+        "default": "./dist/kernels/index.js"
+      },
+      "./worker": {
+        "types": "./dist/worker.d.ts",
+        "default": "./dist/worker.js"
+      }
+    },
+    "types": "./dist/index.d.ts"
+  },
+  "scripts": {
+    "build": "node ../build-package.mjs",
+    "demo": "node ../../node_modules/vite/bin/vite.js -c demo/vite.config.ts",
+    "demo:build": "node ../../node_modules/vite/bin/vite.js build -c demo/vite.config.ts",
+    "test": "cd ../.. && node scripts/test-lib.mjs packages/dem-core/test/kernels.test.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Iconem/terrain-viewer.git",
+    "directory": "packages/dem-core"
+  }
+}

@@ -1,6 +1,7 @@
 import { pixelView, writeTerrainrgbPx } from "./elevation-encoding"
-import { sharedTileCache, fetchPaddedElevationGrid } from "./normal-derived-protocol"
+import { appDemCore } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
+import { slopeValues } from "@iconem/maplibre-dem-modes/analysis"
 
 // Client-side slope-angle tile computation, registered as the `slope://` maplibre
 // custom protocol — a from-scratch equivalent of PlanTopo's server-side slope-server
@@ -38,18 +39,6 @@ export function buildSlopeProtocolUrl(upstreamTileTemplate: string, encoding: "t
 
 // Web Mercator tile-row -> latitude (radians) of the tile's top edge; standard inverse
 // Mercator formula. y+0.5 gives the tile's vertical center.
-function tileRowToLatRad(y: number, z: number): number {
-  const n = Math.PI - (2 * Math.PI * y) / (1 << z)
-  return Math.atan(Math.sinh(n))
-}
-
-const EARTH_CIRCUMFERENCE_M = 2 * Math.PI * 6378137
-const RAD_TO_DEG = 180 / Math.PI
-
-// -------------------------
-// Protocol handler
-// -------------------------
-
 export async function slopeProtocol(
   params: { url: string },
   abortController: AbortController,
@@ -63,51 +52,14 @@ export async function slopeProtocol(
   const z = parseInt(zStr, 10)
   const x = parseInt(xStr, 10)
   const y = parseInt(yStr, 10)
-  const worldSize = 1 << z
-
-  // Centre tile + 8 neighbours, stitched into a padded (n+2)x(n+2) buffer by
-  // the pipeline every other derived mode uses (shared decoded-tile cache,
-  // edge replication where a neighbour is missing, one GetMap for a WMS).
-  const { padded, stride } = await fetchPaddedElevationGrid(sharedTileCache, upstreamTemplate, encoding, z, x, y, n, abortController.signal)
-
-  // Mercator scale correction: ground distance per pixel shrinks by cos(lat) away
-  // from the equator. gdaldem's xscale/yscale are "ratio of vertical to horizontal
-  // units" — feeding cos(lat_center) makes the Horn kernel divide by true ground
-  // distance instead of the nominal (equator-only) pixel size. Neighbor tiles reuse
-  // the center tile's scale (negligible error at the zoom levels this targets).
-  const groundResolutionM = EARTH_CIRCUMFERENCE_M / (n * worldSize)
-  const latCenterRad = tileRowToLatRad(y + 0.5, z)
-  const scale = Math.cos(latCenterRad)
-  const invEwresXscale = 1 / (groundResolutionM * scale)
-  const invNsresYscale = 1 / (groundResolutionM * scale)
+  // The measure (Horn's slope in degrees, Mercator-corrected) is slopeValues
+  // of @iconem/maplibre-dem-modes/analysis; only the writing as terrain-rgb
+  // is this protocol's.
+  const degrees = await slopeValues({ core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y, abortController.signal)
 
   const outData = new Uint8ClampedArray(n * n * 4)
   const out32 = pixelView(outData)
-  for (let row = 0; row < n; row++) {
-    const pr = row + 1
-    for (let col = 0; col < n; col++) {
-      const pc = col + 1
-      // 3x3 window indexed 0 1 2 / 3 4 5 / 6 7 8, matching GDAL's convention.
-      const a0 = padded[(pr - 1) * stride + (pc - 1)]
-      const a1 = padded[(pr - 1) * stride + pc]
-      const a2 = padded[(pr - 1) * stride + (pc + 1)]
-      const a3 = padded[pr * stride + (pc - 1)]
-      const a5 = padded[pr * stride + (pc + 1)]
-      const a6 = padded[(pr + 1) * stride + (pc - 1)]
-      const a7 = padded[(pr + 1) * stride + pc]
-      const a8 = padded[(pr + 1) * stride + (pc + 1)]
-
-      // Ported directly from GDAL's GDALSlopeHornAlg (apps/gdaldem_lib.cpp, GDAL 3.9).
-      // The 1/8 normalization is folded into the atan call rather than into the
-      // inverse-resolution factors, matching upstream.
-      const dx = (a0 + a3 + a3 + a6 - (a2 + a5 + a5 + a8)) * invEwresXscale
-      const dy = (a6 + a7 + a7 + a8 - (a0 + a1 + a1 + a2)) * invNsresYscale
-      const key = dx * dx + dy * dy
-      const slopeDegrees = Math.atan(Math.sqrt(key) * (1 / 8)) * RAD_TO_DEG
-
-      writeTerrainrgbPx(outData, out32, row * n + col, slopeDegrees)
-    }
-  }
+  for (let p = 0; p < n * n; p++) writeTerrainrgbPx(outData, out32, p, degrees[p])
 
   return { data: await toTileImage(outData, n, n) }
 }

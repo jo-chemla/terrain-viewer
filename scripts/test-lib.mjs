@@ -8,10 +8,11 @@
 //   node scripts/test-lib.mjs lib/stac-dated.test.ts
 import { createRequire } from "node:module"
 import { spawnSync } from "node:child_process"
-import { mkdirSync } from "node:fs"
+import { globSync, mkdirSync } from "node:fs"
 import { basename } from "node:path"
 
-const files = process.argv.slice(2)
+// A pattern is expanded here (`pnpm test` on Windows hands it over as typed).
+const files = process.argv.slice(2).flatMap((f) => (f.includes("*") ? globSync(f).map((p) => p.replaceAll("\\", "/")).sort() : [f]))
 if (!files.length) { console.error("usage: node scripts/test-lib.mjs lib/<name>.test.ts ..."); process.exit(2) }
 // esbuild is not a direct dependency of the root: tsx carries it.
 const require = createRequire(createRequire(import.meta.url).resolve("tsx/package.json"))

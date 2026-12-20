@@ -13,7 +13,8 @@
     "seo": "node scripts/build-seo.mjs",
     "zip": "del dist.zip && vite build && \"C:\\Program Files\\7-Zip\\7z.exe\" a dist.zip dist",
     "preview": "vite preview",
-    "lint": "eslint components lib hooks src",
+    "test": "node scripts/test-lib.mjs lib/*.test.ts packages/*/test/*.test.ts",
+    "lint": "eslint components lib hooks src packages",
     "shadcn:add": "shadcn add -b base",
     "docs:dev": "pnpm --dir docs dev",
     "docs:build": "pnpm --dir docs build",
@@ -47,6 +48,8 @@
   },
   "packageManager": "pnpm@10.20.0",
   "dependencies": {
+    "@iconem/dem-core": "workspace:*",
+    "@iconem/maplibre-dem-modes": "workspace:*",
     "@allmaps/maplibre": "1.0.0-beta.44",
     "@allmaps/transform": "1.0.0-beta.53",
     "@atcute/identity-resolver": "2.0.3",

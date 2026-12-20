@@ -24,6 +24,7 @@ import { computeNormalPixels } from "./normals-protocol"
 import { buildProtocolUrl, formatUrlNumber, type UpstreamEncoding } from "./normal-derived-protocol"
 import { computeMatcapPixelsGPU } from "./gpu-matcap-compute"
 import { toTileImage, type TileImage } from "./tile-image"
+import { shadeMatcap } from "@iconem/maplibre-dem-modes/lighting"
 
 const MATCAP_URL_RE = /^matcap:\/\/([^/]+)\/(-?[\d.]+)\/(-?[\d.]+)\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
 
@@ -64,70 +65,12 @@ export function buildMatcapProtocolUrl(
 // otherwise resolve, no matter what maplibre's own AbortController says.
 let __currentParamsKey = ""
 
-interface MatcapPixels { data: Uint8ClampedArray; width: number; height: number }
-
-// CPU fallback only (GPU path uploads its own WebGL texture directly, see
-// gpu-matcap-compute.ts's getMatcapTexture) — still a fixed curated list
-// (lib/matcap-textures.ts), so this cache never meaningfully grows either.
-const matcapPixelCache = new Map<string, Promise<MatcapPixels>>()
-
-async function loadMatcapPixels(url: string): Promise<MatcapPixels> {
-  const cached = matcapPixelCache.get(url)
-  if (cached) return cached
-  const promise = (async () => {
-    const res = await fetch(url)
-    const blob = await res.blob()
-    const bitmap = await createImageBitmap(blob)
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const ctx = canvas.getContext("2d")!
-    ctx.drawImage(bitmap, 0, 0)
-    bitmap.close()
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
-    return { data: imageData.data, width: canvas.width, height: canvas.height }
-  })()
-  matcapPixelCache.set(url, promise)
-  return promise
-}
-
-// Only reached if computeMatcapPixelsGPU returns null (no WebGL2) — same
-// math, same output layout, just the original per-pixel JS loop.
-async function shadeMatcapCPU(
-  normalPixels: Uint8ClampedArray, n: number, matcapUrl: string, rotationRad: number, exaggeration: number,
-): Promise<Uint8ClampedArray> {
-  const matcap = await loadMatcapPixels(matcapUrl)
-  const cosR = Math.cos(rotationRad)
-  const sinR = Math.sin(rotationRad)
-  const out = new Uint8ClampedArray(n * n * 4)
-  for (let i = 0; i < n * n; i++) {
-    const idx = i * 4
-    let nx = (normalPixels[idx] / 255) * 2 - 1
-    let ny = (normalPixels[idx + 1] / 255) * 2 - 1
-    const nz = (normalPixels[idx + 2] / 255) * 2 - 1
-
-    if (exaggeration !== 1) {
-      const sx = (nx / nz) * exaggeration
-      const sy = (ny / nz) * exaggeration
-      const len = Math.sqrt(sx * sx + sy * sy + 1) || 1
-      nx = sx / len
-      ny = sy / len
-    }
-
-    const rx = nx * cosR + ny * sinR
-    const ry = -nx * sinR + ny * cosR
-
-    const u = rx * 0.5 + 0.5
-    const v = ry * 0.5 + 0.5
-    const mx = Math.min(matcap.width - 1, Math.max(0, Math.round(u * (matcap.width - 1))))
-    const my = Math.min(matcap.height - 1, Math.max(0, Math.round(v * (matcap.height - 1))))
-    const mIdx = (my * matcap.width + mx) * 4
-
-    out[idx] = matcap.data[mIdx]
-    out[idx + 1] = matcap.data[mIdx + 1]
-    out[idx + 2] = matcap.data[mIdx + 2]
-    out[idx + 3] = 255
-  }
-  return out
-}
+// The CPU loop, reached only if computeMatcapPixelsGPU returns null (no
+// WebGL2), is shadeMatcap of @iconem/maplibre-dem-modes/lighting: same math,
+// same output layout. It keeps the pictures' pixels per address (the GPU path
+// uploads its own WebGL texture, see gpu-matcap-compute.ts's
+// getMatcapTexture); the list is a fixed curated one (lib/matcap-textures.ts),
+// so that cache never meaningfully grows.
 
 export async function matcapProtocol(
   params: { url: string },
@@ -154,7 +97,7 @@ export async function matcapProtocol(
   if (abortController.signal.aborted || myParamsKey !== __currentParamsKey) throw new DOMException("Aborted", "AbortError")
 
   const out = (await computeMatcapPixelsGPU(normalPixels, n, matcapUrl, rotationRad, exaggeration))
-    ?? (await shadeMatcapCPU(normalPixels, n, matcapUrl, rotationRad, exaggeration))
+    ?? (await shadeMatcap(normalPixels, n, matcapUrl, rotationRad, exaggeration))
   if (abortController.signal.aborted || myParamsKey !== __currentParamsKey) throw new DOMException("Aborted", "AbortError")
 
   const image = await toTileImage(out as unknown as Uint8ClampedArray<ArrayBuffer>, n)

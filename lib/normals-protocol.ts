@@ -20,71 +20,12 @@
 // the column axis (increasing eastward, standard XYZ tile scheme), ny follows
 // the row axis (increasing southward) — i.e. (x=east, y=south, z=up), which
 // matcap-protocol.ts/phong-protocol.ts both rely on directly.
-import { sharedTileCache, fetchPaddedElevationGrid, tileRowToLatRad, groundResolutionM, RAD_TO_DEG, yieldToMainThread, YIELD_EVERY_ROWS, type UpstreamEncoding, type PaddedElevationGrid } from "./normal-derived-protocol"
+import { appDemCore, type UpstreamEncoding, type PaddedElevationGrid } from "./normal-derived-protocol"
 import { computeNormalPixelsGPU } from "./gpu-normal-compute"
 import { toTileImage, type TileImage } from "./tile-image"
+import { normalPixels } from "@iconem/maplibre-dem-modes/lighting"
 
 const NORMALS_URL_RE = /^normals:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
-
-async function computeNormalPixelsUncached(
-  upstreamTemplate: string, encoding: UpstreamEncoding, z: number, x: number, y: number, n: number, signal: AbortSignal,
-): Promise<{ pixels: Uint8ClampedArray; grid: PaddedElevationGrid }> {
-  const grid = await fetchPaddedElevationGrid(sharedTileCache, upstreamTemplate, encoding, z, x, y, n, signal)
-  const { padded, stride } = grid
-
-  const latCenterDeg = tileRowToLatRad(y + 0.5, z) * RAD_TO_DEG
-  const groundResM = groundResolutionM(latCenterDeg, z, n)
-  const invScale = 1 / groundResM
-
-  // GPU path: one WebGL2 draw call does every pixel's Horn-gradient +
-  // normalize + encode at once, instead of a JS loop doing a sqrt and
-  // several multiplies per pixel — see gpu-normal-compute.ts's header for
-  // why this is correct (row-order, texel addressing) and how it was
-  // verified against this exact CPU loop. Falls through to CPU if WebGL2
-  // isn't available for any reason (old browser, context creation failure).
-  const gpuPixels = computeNormalPixelsGPU(padded, stride, n, invScale)
-  if (gpuPixels) return { pixels: gpuPixels, grid }
-
-  const pixels = new Uint8ClampedArray(n * n * 4)
-  for (let row = 0; row < n; row++) {
-    // See normal-derived-protocol.ts's yieldToMainThread for why this
-    // matters: addProtocol handlers (and this direct-call equivalent) run on
-    // the main thread, and a matcap/Phong layer can need several new tiles
-    // computed back-to-back right when the user zooms/pans — without
-    // yielding, that's one long uninterrupted synchronous burst per tile.
-    if (row > 0 && row % YIELD_EVERY_ROWS === 0) {
-      if (signal.aborted) throw new Error("Aborted")
-      await yieldToMainThread()
-    }
-    const pr = row + 1
-    for (let col = 0; col < n; col++) {
-      const pc = col + 1
-      const up = (pr - 1) * stride + pc, mid = pr * stride + pc, down = (pr + 1) * stride + pc
-      const a0 = padded[up - 1], a1 = padded[up], a2 = padded[up + 1]
-      const a3 = padded[mid - 1], a5 = padded[mid + 1]
-      const a6 = padded[down - 1], a7 = padded[down], a8 = padded[down + 1]
-
-      // Standard heightfield-to-normal formula: a surface z = f(col, row) has
-      // (unnormalized) normal (-dz/dcol, -dz/drow, 1); dx/dy are hornGradient's
-      // (dz/d(ground distance) along those two pixel axes), inlined: a window
-      // object and a {dx, dy} per pixel made this loop twice as slow.
-      const dx = (a0 + a3 + a3 + a6 - (a2 + a5 + a5 + a8)) * invScale
-      const dy = (a6 + a7 + a7 + a8 - (a0 + a1 + a1 + a2)) * invScale
-      const invLen = 1 / Math.sqrt(dx * dx + dy * dy + 1)
-      const nx = -dx * invLen
-      const ny = -dy * invLen
-      const nz = invLen
-
-      const idx = (row * n + col) * 4
-      pixels[idx] = Math.round((nx * 0.5 + 0.5) * 255)
-      pixels[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255)
-      pixels[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255)
-      pixels[idx + 3] = 255
-    }
-  }
-
-  return { pixels, grid }
-}
 
 // Cache keyed WITHOUT any matcap/phong-specific parameter (rotation, light
 // direction, diffuse/specular strength) — matcap-protocol.ts and
@@ -95,19 +36,6 @@ async function computeNormalPixelsUncached(
 // cheap final per-pixel step (a matcap lookup, or a light dot-product),
 // instead of re-fetching/re-decoding the DEM and rerunning Horn-gradient math
 // on every slider tick.
-const NORMAL_PIXELS_CACHE_MAX = 200
-interface NormalPixelsCacheEntry {
-  promise: Promise<{ pixels: Uint8ClampedArray; grid: PaddedElevationGrid }>
-  /** This entry's OWN AbortController — never the same object as any single
-   *  caller's signal, so one caller's cancellation can't poison the entry
-   *  for others sharing it (see computeNormalPixels's doc comment). */
-  controller: AbortController
-  /** How many callers currently await this entry — the shared computation
-   *  is only aborted once this reaches zero. */
-  refCount: number
-}
-const normalPixelsCache = new Map<string, NormalPixelsCacheEntry>()
-
 /** The shared per-pixel work behind normalsProtocol (PNG bytes, for the
  *  `normals://` addProtocol registration / debug-via-raster-Source path) and
  *  the matcap:// / phong:// protocols (lib/matcap-protocol.ts,
@@ -138,38 +66,11 @@ const normalPixelsCache = new Map<string, NormalPixelsCacheEntry>()
 export function computeNormalPixels(
   upstreamTemplate: string, encoding: UpstreamEncoding, z: number, x: number, y: number, n: number, signal: AbortSignal,
 ): Promise<{ pixels: Uint8ClampedArray; grid: PaddedElevationGrid }> {
-  const key = `${upstreamTemplate}|${encoding}|${z}|${x}|${y}|${n}`
-  let entry = normalPixelsCache.get(key)
-  if (!entry) {
-    const internalController = new AbortController()
-    const promise = computeNormalPixelsUncached(upstreamTemplate, encoding, z, x, y, n, internalController.signal)
-    entry = { promise, controller: internalController, refCount: 0 }
-    // A rejected promise (internal abort, network failure) shouldn't poison
-    // the cache for a subsequent, potentially-successful retry of the same tile.
-    promise.catch(() => normalPixelsCache.delete(key))
-    if (normalPixelsCache.size >= NORMAL_PIXELS_CACHE_MAX) {
-      const oldestKey = normalPixelsCache.keys().next().value
-      if (oldestKey !== undefined) normalPixelsCache.delete(oldestKey)
-    }
-    normalPixelsCache.set(key, entry)
-  } else {
-    // Bump to most-recently-used (Map preserves insertion order, so
-    // delete+re-set moves this key to the end).
-    normalPixelsCache.delete(key)
-    normalPixelsCache.set(key, entry)
-  }
-
-  entry.refCount++
-  const onCallerAbort = () => {
-    entry!.refCount--
-    // Only abort the shared computation once NO caller (across matcap,
-    // phong, normals, or a future consumer) is still waiting on it.
-    if (entry!.refCount <= 0) entry!.controller.abort()
-  }
-  if (signal.aborted) onCallerAbort()
-  else signal.addEventListener("abort", onCallerAbort, { once: true })
-
-  return entry.promise
+  // The work and its cache are normalPixels of
+  // @iconem/maplibre-dem-modes/lighting; the app adds its WebGL2 path (one
+  // draw call for the whole tile, see gpu-normal-compute.ts; the package
+  // falls back to its own loop when that returns null).
+  return normalPixels({ core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y, signal, computeNormalPixelsGPU)
 }
 
 export async function normalsProtocol(

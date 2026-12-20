@@ -1,0 +1,48 @@
+{
+  "name": "@iconem/maplibre-dem-modes",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Relief and terrain modes for MapLibre GL JS, computed in the browser from any elevation tiles: sky-view factor, openness, local dominance, local relief model, slope, aspect, curvatures, TPI, TRI, roughness, cast shadows, normals, Phong, matcap.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./relief": "./src/relief.ts",
+    "./analysis": "./src/analysis.ts",
+    "./lighting": "./src/lighting.ts"
+  },
+  "types": "./src/index.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+      "./relief": { "types": "./dist/relief.d.ts", "default": "./dist/relief.js" },
+      "./analysis": { "types": "./dist/analysis.d.ts", "default": "./dist/analysis.js" },
+      "./lighting": { "types": "./dist/lighting.d.ts", "default": "./dist/lighting.js" }
+    },
+    "types": "./dist/index.d.ts"
+  },
+  "scripts": {
+    "build": "node ../build-package.mjs",
+    "demo": "node ../../node_modules/vite/bin/vite.js -c demo/vite.config.ts",
+    "demo:build": "node ../../node_modules/vite/bin/vite.js build -c demo/vite.config.ts",
+    "test": "cd ../.. && node scripts/test-lib.mjs packages/maplibre-dem-modes/test/modes.test.ts"
+  },
+  "dependencies": {
+    "@iconem/dem-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "maplibre-gl": ">=4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Iconem/terrain-viewer.git",
+    "directory": "packages/maplibre-dem-modes"
+  }
+}
