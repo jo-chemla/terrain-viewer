@@ -5,6 +5,7 @@ import { PMTiles } from "pmtiles"
 import { float32demProtocol, fetchFloat32Raster } from "./float32dem-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
 import { readBitmapPixels, RAW_BITMAP } from "./bitmap-pixels"
+import "./canvas-noise-notice"
 
 // Shared scaffolding behind the `aspect://`, `tri://` and `curvature://` maplibre
 // custom protocols — the same tile-fetch/neighbor-stitch/re-encode pipeline

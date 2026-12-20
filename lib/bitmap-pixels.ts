@@ -5,11 +5,19 @@
 // Two things can change them:
 // - Colour management and alpha premultiplying at decode. RAW_BITMAP turns
 //   both off.
-// - Fingerprinting protection. Brave, Firefox with resistFingerprinting (and
-//   Tor Browser), and Safari's private windows add noise to what a canvas
-//   reads back. A VideoFrame is not a canvas and is read as it is, which is
-//   also how MapLibre reads its own DEM tiles. The idea of applying it to a
-//   derived-mode decoder comes from FreemapSlovakia/maplibre-gl-shading.
+// - Fingerprinting protection, which changes what a canvas reads back.
+//   Measured on 2026-12-20 on a 256 px Terrarium PNG:
+//     Chrome 159, Edge 159, Firefox 161 (also in a private window): exact.
+//     Brave 148, default shields: 240 of 65,280 pixels off by one, which is
+//       up to 256 m. A VideoFrame is read as it is: exact.
+//     Firefox 161 with privacy.resistFingerprinting, LibreWolf 151: every
+//       pixel random. No VideoFrame and no ImageDecoder there, and WebGL
+//       readPixels is random too: nothing in the page can read a decoded
+//       picture until the user allows canvas data for the site.
+//   So: a VideoFrame where there is one (which is also how MapLibre reads its
+//   own DEM tiles, readImageUsingVideoFrame in its util.ts; the idea of doing
+//   it in a derived-mode decoder is from FreemapSlovakia/maplibre-gl-shading),
+//   a canvas otherwise, and a check that says when that canvas lies.
 
 export const RAW_BITMAP: ImageBitmapOptions = { colorSpaceConversion: "none", premultiplyAlpha: "none" }
 
@@ -53,7 +61,40 @@ export function readCanvasPixels(bitmap: ImageBitmap): BitmapPixels {
   return { data, width, height }
 }
 
+let canvasExact = false
+let canvasCheckedAt = -Infinity
+/** Whether a canvas gives back the pixels put on it. False under a
+ *  fingerprinting protection that randomises the read. A true answer is
+ *  kept; a false one is tried again after two seconds, since the user can
+ *  allow canvas data for the site at any time. */
+export function canvasReadIsExact(now = Date.now()): boolean {
+  if (canvasExact || now - canvasCheckedAt < 2000) return canvasExact
+  canvasCheckedAt = now
+  try {
+    const n = 16
+    const ctx = new OffscreenCanvas(n, n).getContext("2d", { willReadFrequently: true })!
+    const put = ctx.createImageData(n, n)
+    for (let i = 0; i < n * n; i++) { put.data[4 * i] = (i * 37) & 255; put.data[4 * i + 1] = (i * 101) & 255; put.data[4 * i + 2] = (i * 173) & 255; put.data[4 * i + 3] = 255 }
+    ctx.putImageData(put, 0, 0)
+    const got = ctx.getImageData(0, 0, n, n).data
+    let same = true
+    for (let i = 0; i < got.length; i++) if (got[i] !== put.data[i]) { same = false; break }
+    canvasExact = same
+  } catch {
+    canvasExact = true // no canvas to test: nothing to say
+  }
+  return canvasExact
+}
+
+let onNoisyCanvas: (() => void) | null = null
+let noisyCanvasSaid = false
+/** Called once, the first time a tile had to be read from a canvas that does not give its pixels back. */
+export function setNoisyCanvasListener(listener: (() => void) | null): void { onNoisyCanvas = listener }
+
 /** The bitmap's RGBA, through a VideoFrame where there is one, a canvas otherwise. */
 export async function readBitmapPixels(bitmap: ImageBitmap): Promise<BitmapPixels> {
-  return (await readVideoFrame(bitmap)) ?? readCanvasPixels(bitmap)
+  const frame = await readVideoFrame(bitmap)
+  if (frame) return frame
+  if (!canvasReadIsExact() && !noisyCanvasSaid) { noisyCanvasSaid = true; onNoisyCanvas?.() }
+  return readCanvasPixels(bitmap)
 }
