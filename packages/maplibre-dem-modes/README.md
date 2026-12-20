@@ -1,0 +1,99 @@
+# @iconem/maplibre-dem-modes
+
+Relief and terrain modes for MapLibre GL JS, computed in the browser from any elevation tiles (Terrarium or Mapbox terrain-rgb). Each mode is a source you add to the map.
+
+Not published yet: the package is `private` in this repository (`packages/maplibre-dem-modes`). The terrain viewer's own protocols call its tile functions.
+
+```sh
+npm install @iconem/maplibre-dem-modes @iconem/dem-core maplibre-gl
+```
+
+| Entry | Modes |
+|---|---|
+| `@iconem/maplibre-dem-modes/relief` | sky-view factor, positive and negative openness, local dominance, local relief model |
+| `@iconem/maplibre-dem-modes/analysis` | slope, aspect, six curvatures, TPI, TRI, roughness, structure tensor (blobness) |
+| `@iconem/maplibre-dem-modes/lighting` | cast shadows, normal map, Phong, matcap |
+
+## Usage
+
+```ts
+import * as maplibregl from "maplibre-gl" // before MapLibre 6: import maplibregl from "maplibre-gl"
+import { demSource } from "@iconem/dem-core"
+import { reliefMode } from "@iconem/maplibre-dem-modes/relief"
+
+const dem = demSource({
+  tiles: "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp",
+  encoding: "terrarium",
+  tileSize: 512,
+  maxzoom: 12,
+})
+
+const svf = reliefMode(maplibregl, dem, { type: "sky-view-factor", radius: 32 })
+
+svf.addTo(map, "svf") // map.addSource("svf", svf.source), remembered for set()
+map.addLayer({ id: "svf", type: "color-relief", source: "svf", paint: { "color-relief-color": svf.ramp("greys") } })
+
+svf.set({ radius: 64 })                          // the tiles are computed again; the elevation is not fetched again
+const value = await svf.valueAt(map.getCenter()) // 0 to 1, in the measure's unit
+svf.remove()                                     // after map.removeLayer / map.removeSource
+```
+
+`maplibregl` is passed as an argument (only `addProtocol` and `removeProtocol` are called): the package imports no MapLibre of its own. Each mode registers a tile scheme of its own, so several can be on a map at once, on the same `dem` (whose decoded tiles they share).
+
+```ts
+import { analysisMode } from "@iconem/maplibre-dem-modes/analysis"
+const slope = analysisMode(maplibregl, dem, { type: "slope" })
+const curvature = analysisMode(maplibregl, dem, { type: "curvature", curvature: "profile" })
+
+import { lightingMode } from "@iconem/maplibre-dem-modes/lighting"
+const shadow = lightingMode(maplibregl, dem, { type: "shadow", azimuth: 135, altitude: 20 })
+shadow.addTo(map, "shadow")
+map.addLayer({ id: "shadow", type: "raster", source: "shadow", paint: { "raster-opacity": 0.45 } })
+```
+
+## What a mode is
+
+| | |
+|---|---|
+| `source` | The source to add: `raster-dem` (Terrarium) for a measure, `raster` for a picture. Its tile address changes after each `set`. |
+| `addTo(map, id)` | Adds the source and remembers it, so that `set` refreshes it (`setTiles`). |
+| `set(options)` | Changes options. Tiles of the previous options still in flight are refused. |
+| `valueAt(lngLat, zoom?)` | A promise of the number under a point, in the measure's unit, from the tile at `zoom` (default: the DEM's `maxzoom`). For cast shadows: 1 in shadow, 0 lit. |
+| `measure` | `{ unit, range, scale, offset, ramp }`: a tile carries `(value - offset) × scale`. Null for normals, Phong, matcap and shadows. |
+| `ramp(name?, { min, max, reverse })` | A `color-relief-color` expression over the measure's range. Names: greys, viridis, magma, rdbu, ylorrd. |
+| `remove()` | Unregisters the scheme. |
+
+A measure's tiles are Terrarium `raster-dem` tiles: draw them with a `color-relief` layer. For a MapLibre without that layer type, or to skip the layer's ramp, ask for a painted picture:
+
+```ts
+const slope = analysisMode(maplibregl, dem, { type: "slope", colored: { ramp: "ylorrd", min: 0, max: 50 } })
+map.addSource("slope", slope.source) // a `raster` source
+map.addLayer({ id: "slope", type: "raster", source: "slope" })
+```
+
+Switching `colored` on or off changes the source's type: remove the layer and the source, then add them again.
+
+## Options
+
+**relief** `type`: `sky-view-factor`, `openness`, `local-dominance`, `local-relief-model`. `radius` in tile pixels (sky-view factor and openness: default 8; local relief model: a power of two from 2 to 64, default 16). `precision`: `fast` (default; powers of two up to 8 pixels, then coarser tiles of the pyramid) or `precise` (every pixel of the radius). `negative` for negative openness. `minRadius`, `maxRadius` for local dominance (defaults 8 and 32).
+
+**analysis** `type`: `slope`, `aspect`, `curvature`, `tpi`, `tri`, `roughness`, `blobness`. `curvature`: `combined`, `profile`, `plan`, `casorati`, `det-hessian`, `shape-index`. `blobness`: `blobness`, `eigen-ratio`, `orientation`.
+
+**lighting** `type`: `shadow`, `normals`, `phong`, `matcap`. `azimuth` (degrees clockwise from north, default 315), `altitude` (default 45), `radius` (shadow search, tile pixels, default 256, at most two tiles), `diffuse`, `specular`, `fresnel`, `exaggeration`, `texture` and `rotation` (matcap). Computed on the CPU; the shadows, the sky-view factor, openness and local dominance in workers (see `@iconem/dem-core`).
+
+The tile functions behind the modes are exported too (`reliefTile`, `horizonTile`, `slopeValues`, `shadowTile`, `normalPixels`, …) for a protocol of your own.
+
+## With a bundler
+
+Nothing to configure for these modes with Vite, webpack 5 or Rollup (the worker of `@iconem/dem-core` is found through `new URL(…, import.meta.url)`). MapLibre 6 itself needs its worker's address from a bundled page: see `demo/shared.ts` (`setWorkerUrl`).
+
+## Demo, tests, build
+
+```sh
+pnpm --filter @iconem/maplibre-dem-modes demo        # relief.html, analysis.html, lighting.html
+pnpm --filter @iconem/maplibre-dem-modes demo:build  # static files in demo/dist
+pnpm --filter @iconem/maplibre-dem-modes test
+pnpm --filter @iconem/dem-core build && pnpm --filter @iconem/maplibre-dem-modes build   # ES modules and .d.ts in dist/
+```
+
+MIT.

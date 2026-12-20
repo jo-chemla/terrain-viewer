@@ -30,8 +30,8 @@
   },
   "scripts": {
     "build": "node ../build-package.mjs",
-    "demo": "vite demo",
-    "demo:build": "vite build demo",
+    "demo": "node ../../node_modules/vite/bin/vite.js -c demo/vite.config.ts",
+    "demo:build": "node ../../node_modules/vite/bin/vite.js build -c demo/vite.config.ts",
     "test": "cd ../.. && node scripts/test-lib.mjs packages/maplibre-dem-modes/test/modes.test.ts"
   },
   "dependencies": {

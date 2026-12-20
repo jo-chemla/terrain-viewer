@@ -76,3 +76,4 @@ public/hosted-terrain/
 # The elevation packages' builds (pnpm --filter "./packages/*" build)
 packages/*/dist/
 packages/*/node_modules/
+packages/*/demo/dist/

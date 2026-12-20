@@ -42,6 +42,9 @@ export interface Measure {
   ramp: RampName
 }
 
+/** A `color-relief-color` expression: stops of tile numbers and colours. */
+export type RampExpression = ["interpolate", ["linear"], ["elevation"], ...(number | string)[]]
+
 export interface ColoredOptions extends RampOptions {
   ramp?: RampName
 }
@@ -71,7 +74,7 @@ export interface DemMode<O> {
    *  `zoom` (default: the DEM's deepest). Null for a picture mode. */
   valueAt(lngLat: { lng: number; lat: number } | [number, number], zoom?: number): Promise<number | null>
   /** A `color-relief-color` expression over the measure's range. */
-  ramp(name?: RampName, options?: RampOptions): unknown[]
+  ramp(name?: RampName, options?: RampOptions): RampExpression
   /** Unregisters the scheme. Remove the layers and the source from the map first. */
   remove(): void
 }
@@ -195,7 +198,7 @@ export function createMode<O extends CommonModeOptions>(maplibregl: MapLibreProt
       if (!m) throw new Error(`${definition.kind}: a picture mode has no ramp`)
       const colors = rampColors(name ?? m.ramp, rampOptions?.reverse)
       const min = rampOptions?.min ?? m.range[0], max = rampOptions?.max ?? m.range[1]
-      const expression: unknown[] = ["interpolate", ["linear"], ["elevation"]]
+      const expression: RampExpression = ["interpolate", ["linear"], ["elevation"]]
       colors.forEach((color, i) => {
         const value = min + ((max - min) * i) / (colors.length - 1)
         expression.push((value - m.offset) * m.scale, color)

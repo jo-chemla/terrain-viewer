@@ -72,5 +72,5 @@ export function analysisMode(maplibregl: MapLibreProtocols, dem: DemSource, opti
 }
 
 export * from "./analysis-tiles.ts"
-export type { DemMode, Measure, ModeSource, MapLibreProtocols, CommonModeOptions, ColoredOptions } from "./mode.ts"
+export type { DemMode, Measure, ModeSource, RampExpression, MapLibreProtocols, CommonModeOptions, ColoredOptions } from "./mode.ts"
 export { RAMPS, type RampName, type RampOptions } from "./ramps.ts"

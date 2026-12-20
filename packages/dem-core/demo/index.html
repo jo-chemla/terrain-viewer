@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@iconem/dem-core demo</title>
+    <style>
+      body { margin: 24px; font: 14px/1.4 system-ui, sans-serif; color: #1c1c1c; }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      p { margin: 0 0 14px; color: #555; max-width: 70ch; }
+      .row { display: flex; flex-wrap: wrap; gap: 16px; }
+      figure { margin: 0; }
+      canvas { display: block; width: 384px; height: 384px; max-width: 100%; image-rendering: pixelated; background: #eee; }
+      figcaption { margin-top: 4px; font-size: 12px; color: #444; font-variant-numeric: tabular-nums; }
+      label { margin-right: 14px; }
+    </style>
+  </head>
+  <body>
+    <h1>@iconem/dem-core, without a map</h1>
+    <p>One elevation tile of the Mont Blanc massif (Mapterhorn, Terrarium, 512 px) read as metres with a border from its
+      neighbours, then three kernels run on the numbers and drawn on plain canvases. No MapLibre on this page.</p>
+    <p>
+      <label>Zoom <select id="zoom"><option>9</option><option>10</option><option selected>11</option><option>12</option></select></label>
+      <label>Sky-view radius <select id="radius"><option>8</option><option selected>16</option><option>32</option></select> px</label>
+      <span id="status"></span>
+    </p>
+    <div class="row" id="figures"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

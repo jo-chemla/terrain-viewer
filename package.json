@@ -13,6 +13,7 @@
     "seo": "node scripts/build-seo.mjs",
     "zip": "del dist.zip && vite build && \"C:\\Program Files\\7-Zip\\7z.exe\" a dist.zip dist",
     "preview": "vite preview",
+    "test": "node scripts/test-lib.mjs lib/*.test.ts packages/*/test/*.test.ts",
     "lint": "eslint components lib hooks src packages",
     "shadcn:add": "shadcn add -b base",
     "docs:dev": "pnpm --dir docs dev",

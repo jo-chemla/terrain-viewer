@@ -2,7 +2,7 @@
 // factor, positive and negative openness, local dominance, the local relief
 // model.
 //
-//   import maplibregl from "maplibre-gl"
+//   import * as maplibregl from "maplibre-gl"   // before MapLibre 6: import maplibregl from "maplibre-gl"
 //   import { demSource } from "@iconem/dem-core"
 //   import { reliefMode } from "@iconem/maplibre-dem-modes/relief"
 //
@@ -64,5 +64,5 @@ export function reliefMode(maplibregl: MapLibreProtocols, dem: DemSource, option
 }
 
 export * from "./relief-tiles.ts"
-export type { DemMode, Measure, ModeSource, MapLibreProtocols, CommonModeOptions, ColoredOptions } from "./mode.ts"
+export type { DemMode, Measure, ModeSource, RampExpression, MapLibreProtocols, CommonModeOptions, ColoredOptions } from "./mode.ts"
 export { RAMPS, type RampName, type RampOptions } from "./ramps.ts"
