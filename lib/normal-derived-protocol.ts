@@ -5,6 +5,7 @@ import { PMTiles } from "pmtiles"
 import { float32demProtocol, fetchFloat32Raster } from "./float32dem-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
 import { readBitmapPixels, RAW_BITMAP } from "./bitmap-pixels"
+import { computeWindowValues, type ElevationWindow } from "./kernels/window"
 
 // Shared scaffolding behind the `aspect://`, `tri://` and `curvature://` maplibre
 // custom protocols — the same tile-fetch/neighbor-stitch/re-encode pipeline
@@ -305,20 +306,7 @@ export function groundResolutionM(latDeg: number, zoom: number, tileSize = 256):
 // Shared 3x3 window passed to each protocol's compute function
 // -------------------------
 
-export interface ElevationWindow {
-  /** Indexed 0 1 2 / 3 4 5 / 6 7 8, matching GDAL's convention — a4 is the center pixel. */
-  a0: number; a1: number; a2: number
-  a3: number; a4: number; a5: number
-  a6: number; a7: number; a8: number
-  /** 1 / (ground resolution in meters, Mercator-corrected) — multiply a raw elevation
-   *  difference by this to get "per meter of ground distance". */
-  invEwresXscale: number
-  invNsresYscale: number
-  /** Ground resolution in meters (Mercator-corrected) — the reciprocal of the above,
-   *  handed over pre-computed for formulas (e.g. curvature) that want distance
-   *  rather than inverse-distance. */
-  groundResolutionM: number
-}
+export type { ElevationWindow } from "./kernels/window"
 
 export interface PaddedElevationGrid {
   /** (n+2*halo)x(n+2*halo) elevation grid: the tile's own n x n pixels plus a
@@ -648,31 +636,12 @@ export async function runNormalDerivedProtocol(
   const latCenterRad = tileRowToLatRad(y + 0.5, z)
   const scale = Math.cos(latCenterRad)
   const scaledGroundResolutionM = groundResolutionM * scale
-  const invEwresXscale = 1 / scaledGroundResolutionM
-  const invNsresYscale = 1 / scaledGroundResolutionM
 
   // Values first, pixels after: the encode is then one tight loop on its own
-  // (terrariumTile) instead of sitting behind a per-mode callback.
+  // (terrariumTile) instead of sitting behind a per-mode callback. The walk
+  // over the 3 x 3 windows is a plain function (lib/kernels/window.ts).
   const values = new Float64Array(n * n)
-  // One window object refilled per pixel, not one allocated per pixel:
-  // computeValue reads it synchronously and keeps nothing.
-  const window: ElevationWindow = {
-    a0: 0, a1: 0, a2: 0, a3: 0, a4: 0, a5: 0, a6: 0, a7: 0, a8: 0,
-    invEwresXscale,
-    invNsresYscale,
-    groundResolutionM: scaledGroundResolutionM,
-  }
-  for (let row = 0; row < n; row++) {
-    const pr = row + 1
-    for (let col = 0; col < n; col++) {
-      const pc = col + 1
-      const up = (pr - 1) * stride + pc, mid = pr * stride + pc, down = (pr + 1) * stride + pc
-      window.a0 = padded[up - 1]; window.a1 = padded[up]; window.a2 = padded[up + 1]
-      window.a3 = padded[mid - 1]; window.a4 = padded[mid]; window.a5 = padded[mid + 1]
-      window.a6 = padded[down - 1]; window.a7 = padded[down]; window.a8 = padded[down + 1]
-      values[row * n + col] = computeValue(window)
-    }
-  }
+  computeWindowValues(padded, stride, n, n, scaledGroundResolutionM, computeValue, values)
 
   // `values` rides along unencoded: the map reads only `data`, while the tile
   // service's values endpoints (tile-server/direct.mjs) read these, so they
@@ -713,13 +682,7 @@ export function tileGroundResolutionM(n: number, z: number, y: number): number {
   return groundResolutionM * Math.cos(tileRowToLatRad(y + 0.5, z))
 }
 
-/** Ported from lib/slope-protocol.ts's Horn-kernel dx/dy — shared by aspect (which
- *  needs the same gradient, just fed through atan2 instead of atan(sqrt(dx²+dy²))). */
-export function hornGradient(w: ElevationWindow): { dx: number; dy: number } {
-  const dx = (w.a0 + w.a3 + w.a3 + w.a6 - (w.a2 + w.a5 + w.a5 + w.a8)) * w.invEwresXscale
-  const dy = (w.a6 + w.a7 + w.a7 + w.a8 - (w.a0 + w.a1 + w.a1 + w.a2)) * w.invNsresYscale
-  return { dx, dy }
-}
+export { hornGradient } from "./kernels/window"
 
 export function buildProtocolUrl(
   scheme: string,

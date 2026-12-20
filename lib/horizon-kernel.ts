@@ -89,6 +89,23 @@ function buildRays(stride: number, radiusPx: number, fast: boolean, groundResolu
 
 /** Fills rows [row0, row1) of `out` (n x n RGBA, Terrarium-encoded values). */
 export function computeHorizonRows(input: HorizonKernelInput, row0: number, row1: number, out: Uint8ClampedArray): void {
+  const values = new Float64Array((row1 - row0) * input.n)
+  computeHorizonValues(input, row0, row1, values)
+  for (let i = 0, idx = row0 * input.n * 4; i < values.length; i++, idx += 4) {
+    // Terrarium, same arithmetic as elevationToTerrarium.
+    const v = values[i] + 32768
+    out[idx] = Math.floor(v / 256)
+    out[idx + 1] = Math.floor(v % 256)
+    out[idx + 2] = Math.floor((v - Math.floor(v)) * 256)
+    out[idx + 3] = 255
+  }
+}
+
+/** The values of rows [row0, row1), `n` a row, from index 0 of `values`:
+ *  sky view factor x 100 (0 to 100), or minus the mean horizon angle in
+ *  degrees (openness minus 90). `n` is the number of columns; the grid may
+ *  have any number of rows. */
+export function computeHorizonValues(input: HorizonKernelInput, row0: number, row1: number, values: Float64Array | Float32Array): void {
   const { padded, stride, n, nearRadiusPx, groundResolutionM, sign, fast, aggregate, farRings } = input
   const rays = buildRays(stride, nearRadiusPx, fast, groundResolutionM)
   const angles = new Float64Array(DIRECTIONS)
@@ -189,13 +206,7 @@ export function computeHorizonRows(input: HorizonKernelInput, row0: number, row1
         for (let i = 0; i < DIRECTIONS; i++) s += Math.atan(angles[i])
         value = -(s / DIRECTIONS) * RAD_TO_DEG
       }
-      // Terrarium, same arithmetic as elevationToTerrarium.
-      const v = value + 32768
-      const idx = (row * n + col) * 4
-      out[idx] = Math.floor(v / 256)
-      out[idx + 1] = Math.floor(v % 256)
-      out[idx + 2] = Math.floor((v - Math.floor(v)) * 256)
-      out[idx + 3] = 255
+      values[(row - row0) * n + col] = value
     }
   }
 }

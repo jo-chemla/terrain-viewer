@@ -23,6 +23,7 @@
 import { sharedTileCache, fetchPaddedElevationGrid, tileRowToLatRad, groundResolutionM, RAD_TO_DEG, yieldToMainThread, YIELD_EVERY_ROWS, type UpstreamEncoding, type PaddedElevationGrid } from "./normal-derived-protocol"
 import { computeNormalPixelsGPU } from "./gpu-normal-compute"
 import { toTileImage, type TileImage } from "./tile-image"
+import { computeNormalRows } from "./kernels/normals"
 
 const NORMALS_URL_RE = /^normals:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
 
@@ -45,40 +46,21 @@ async function computeNormalPixelsUncached(
   const gpuPixels = computeNormalPixelsGPU(padded, stride, n, invScale)
   if (gpuPixels) return { pixels: gpuPixels, grid }
 
+  // The normals are a plain function (lib/kernels/normals.ts), a band of
+  // rows at a time so the page keeps answering; the bytes are written here.
   const pixels = new Uint8ClampedArray(n * n * 4)
-  for (let row = 0; row < n; row++) {
-    // See normal-derived-protocol.ts's yieldToMainThread for why this
-    // matters: addProtocol handlers (and this direct-call equivalent) run on
-    // the main thread, and a matcap/Phong layer can need several new tiles
-    // computed back-to-back right when the user zooms/pans — without
-    // yielding, that's one long uninterrupted synchronous burst per tile.
-    if (row > 0 && row % YIELD_EVERY_ROWS === 0) {
+  const band = new Float64Array(YIELD_EVERY_ROWS * n * 3)
+  for (let row0 = 0; row0 < n; row0 += YIELD_EVERY_ROWS) {
+    if (row0 > 0) {
       if (signal.aborted) throw new Error("Aborted")
       await yieldToMainThread()
     }
-    const pr = row + 1
-    for (let col = 0; col < n; col++) {
-      const pc = col + 1
-      const up = (pr - 1) * stride + pc, mid = pr * stride + pc, down = (pr + 1) * stride + pc
-      const a0 = padded[up - 1], a1 = padded[up], a2 = padded[up + 1]
-      const a3 = padded[mid - 1], a5 = padded[mid + 1]
-      const a6 = padded[down - 1], a7 = padded[down], a8 = padded[down + 1]
-
-      // Standard heightfield-to-normal formula: a surface z = f(col, row) has
-      // (unnormalized) normal (-dz/dcol, -dz/drow, 1); dx/dy are hornGradient's
-      // (dz/d(ground distance) along those two pixel axes), inlined: a window
-      // object and a {dx, dy} per pixel made this loop twice as slow.
-      const dx = (a0 + a3 + a3 + a6 - (a2 + a5 + a5 + a8)) * invScale
-      const dy = (a6 + a7 + a7 + a8 - (a0 + a1 + a1 + a2)) * invScale
-      const invLen = 1 / Math.sqrt(dx * dx + dy * dy + 1)
-      const nx = -dx * invLen
-      const ny = -dy * invLen
-      const nz = invLen
-
-      const idx = (row * n + col) * 4
-      pixels[idx] = Math.round((nx * 0.5 + 0.5) * 255)
-      pixels[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255)
-      pixels[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255)
+    const row1 = Math.min(n, row0 + YIELD_EVERY_ROWS)
+    computeNormalRows(padded, stride, n, row0, row1, invScale, band)
+    for (let i = 0, count = (row1 - row0) * n, idx = row0 * n * 4; i < count; i++, idx += 4) {
+      pixels[idx] = Math.round((band[i * 3] * 0.5 + 0.5) * 255)
+      pixels[idx + 1] = Math.round((band[i * 3 + 1] * 0.5 + 0.5) * 255)
+      pixels[idx + 2] = Math.round((band[i * 3 + 2] * 0.5 + 0.5) * 255)
       pixels[idx + 3] = 255
     }
   }

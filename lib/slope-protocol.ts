@@ -1,6 +1,7 @@
 import { pixelView, writeTerrainrgbPx } from "./elevation-encoding"
 import { sharedTileCache, fetchPaddedElevationGrid } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
+import { computeSlopeDegrees } from "./kernels/slope"
 
 // Client-side slope-angle tile computation, registered as the `slope://` maplibre
 // custom protocol — a from-scratch equivalent of PlanTopo's server-side slope-server
@@ -44,7 +45,6 @@ function tileRowToLatRad(y: number, z: number): number {
 }
 
 const EARTH_CIRCUMFERENCE_M = 2 * Math.PI * 6378137
-const RAD_TO_DEG = 180 / Math.PI
 
 // -------------------------
 // Protocol handler
@@ -81,33 +81,13 @@ export async function slopeProtocol(
   const invEwresXscale = 1 / (groundResolutionM * scale)
   const invNsresYscale = 1 / (groundResolutionM * scale)
 
+  // The Horn kernel is a plain function (lib/kernels/slope.ts): degrees
+  // first, pixels after.
+  const degrees = new Float64Array(n * n)
+  computeSlopeDegrees(padded, stride, n, n, invEwresXscale, invNsresYscale, degrees)
   const outData = new Uint8ClampedArray(n * n * 4)
   const out32 = pixelView(outData)
-  for (let row = 0; row < n; row++) {
-    const pr = row + 1
-    for (let col = 0; col < n; col++) {
-      const pc = col + 1
-      // 3x3 window indexed 0 1 2 / 3 4 5 / 6 7 8, matching GDAL's convention.
-      const a0 = padded[(pr - 1) * stride + (pc - 1)]
-      const a1 = padded[(pr - 1) * stride + pc]
-      const a2 = padded[(pr - 1) * stride + (pc + 1)]
-      const a3 = padded[pr * stride + (pc - 1)]
-      const a5 = padded[pr * stride + (pc + 1)]
-      const a6 = padded[(pr + 1) * stride + (pc - 1)]
-      const a7 = padded[(pr + 1) * stride + pc]
-      const a8 = padded[(pr + 1) * stride + (pc + 1)]
-
-      // Ported directly from GDAL's GDALSlopeHornAlg (apps/gdaldem_lib.cpp, GDAL 3.9).
-      // The 1/8 normalization is folded into the atan call rather than into the
-      // inverse-resolution factors, matching upstream.
-      const dx = (a0 + a3 + a3 + a6 - (a2 + a5 + a5 + a8)) * invEwresXscale
-      const dy = (a6 + a7 + a7 + a8 - (a0 + a1 + a1 + a2)) * invNsresYscale
-      const key = dx * dx + dy * dy
-      const slopeDegrees = Math.atan(Math.sqrt(key) * (1 / 8)) * RAD_TO_DEG
-
-      writeTerrainrgbPx(outData, out32, row * n + col, slopeDegrees)
-    }
-  }
+  for (let p = 0; p < n * n; p++) writeTerrainrgbPx(outData, out32, p, degrees[p])
 
   return { data: await toTileImage(outData, n, n) }
 }

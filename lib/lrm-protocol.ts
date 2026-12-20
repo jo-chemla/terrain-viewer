@@ -29,6 +29,9 @@ import {
   buildProtocolUrl, type UpstreamEncoding, type DecodedTile,
 } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
+import { computeLocalRelief, radiusToLevels } from "./kernels/local-relief"
+
+export { radiusToLevels }
 
 const LRM_URL_RE = /^lrm:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?k=(\d+)$/
 
@@ -91,9 +94,6 @@ function upsampleDecodedTile(tile: DecodedTile, targetSize: number): DecodedTile
 // (pyramid levels to go up) since that's what actually determines which ancestor
 // tile gets fetched. Clamped to [1, 6]: k=1 is barely more than a 3x3 blur, k=6
 // (~64px radius) is already a broad regional trend for a 256px tile.
-export function radiusToLevels(radiusPx: number): number {
-  return Math.min(6, Math.max(1, Math.round(Math.log2(Math.max(2, radiusPx)))))
-}
 
 export function buildLrmProtocolUrl(
   upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number, radiusPx = 16,
@@ -172,30 +172,14 @@ export async function lrmProtocol(
   // or its row alone, so the two cells and the weight are worked out once per
   // column and once per row instead of once per pixel, with the same
   // arithmetic in the same order (identical tiles, 2026-11-17).
+  // The fine tile minus the ancestor read with a bilinear blend: a plain
+  // function (lib/kernels/local-relief.ts). Values first, pixels after.
   const { padded, stride } = ancestorGrid
-  const maxIndex = stride - 1
-  const clampIndex = (v: number) => Math.min(Math.max(v, 0), maxIndex)
-  const colX0 = new Int32Array(n), colX1 = new Int32Array(n), colFx = new Float64Array(n)
-  for (let col = 0; col < n; col++) {
-    const gx = (xOffsetTiles * n + col + 0.5) / scale - 0.5 + 1
-    const x0 = Math.floor(gx)
-    colX0[col] = clampIndex(x0); colX1[col] = clampIndex(x0 + 1); colFx[col] = gx - x0
-  }
-  const fine = centerTile.data, fineWidth = centerTile.width
+  const values = new Float64Array(n * n)
+  computeLocalRelief(centerTile.data, centerTile.width, n, n, padded, stride, stride, scale, xOffsetTiles * n, yOffsetTiles * n, values)
   const outData = new Uint8ClampedArray(n * n * 4)
   const out32 = pixelView(outData)
-  for (let row = 0; row < n; row++) {
-    const gy = (yOffsetTiles * n + row + 0.5) / scale - 0.5 + 1
-    const y0 = Math.floor(gy)
-    const fy = gy - y0
-    const row0 = clampIndex(y0) * stride, row1 = clampIndex(y0 + 1) * stride
-    for (let col = 0; col < n; col++) {
-      const x0 = colX0[col], x1 = colX1[col], fx = colFx[col]
-      const coarseElevation = padded[row0 + x0] * (1 - fx) * (1 - fy) + padded[row0 + x1] * fx * (1 - fy)
-        + padded[row1 + x0] * (1 - fx) * fy + padded[row1 + x1] * fx * fy
-      writeTerrariumPx(outData, out32, row * n + col, fine[row * fineWidth + col] - coarseElevation)
-    }
-  }
+  for (let p = 0; p < n * n; p++) writeTerrariumPx(outData, out32, p, values[p])
 
   return { data: await toTileImage(outData, n, n) }
 }

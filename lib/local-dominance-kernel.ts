@@ -4,6 +4,8 @@
 export interface LocalDominanceLevel {
   padded: Float32Array
   stride: number
+  /** Rows of `padded`; a tile's level is square, so `stride` when absent. */
+  rows?: number
   scale: number
   xOffsetTiles: number
   yOffsetTiles: number
@@ -35,6 +37,21 @@ const DIR_COLS = Float64Array.from({ length: DIR_COUNT }, (_, i) => Math.cos((2 
  *  per pixel (bilinearSamplePadded's arithmetic and clamps, in its order:
  *  the same bytes). What is left is the arctangent. */
 export function computeLocalDominanceRows(input: LocalDominanceKernelInput, row0: number, row1: number, out: Uint8ClampedArray): void {
+  const values = new Float64Array((row1 - row0) * input.n)
+  computeLocalDominanceValues(input, row0, row1, values)
+  for (let i = 0, idx = row0 * input.n * 4; i < values.length; i++, idx += 4) {
+    // Terrarium, same arithmetic as elevationToTerrarium.
+    const v = values[i] + 32768
+    out[idx] = Math.floor(v / 256)
+    out[idx + 1] = Math.floor(v % 256)
+    out[idx + 2] = Math.floor((v - Math.floor(v)) * 256)
+    out[idx + 3] = 255
+  }
+}
+
+/** The values of rows [row0, row1), `n` a row, from index 0 of `values`:
+ *  degrees. `n` is the number of columns; the grid may have any number of rows. */
+export function computeLocalDominanceValues(input: LocalDominanceKernelInput, row0: number, row1: number, values: Float64Array | Float32Array): void {
   const { center, centerWidth, n, levels } = input
   const levelCount = levels.length
   const m = levelCount * DIR_COUNT
@@ -58,7 +75,7 @@ export function computeLocalDominanceRows(input: LocalDominanceKernelInput, row0
   }
   for (let row = row0; row < row1; row++) {
     for (let li = 0; li < levelCount; li++) {
-      const level = levels[li], max = level.stride - 1, stride = level.stride
+      const level = levels[li], max = (level.rows ?? level.stride) - 1, stride = level.stride
       const pcy = (level.yOffsetTiles * n + row + 0.5) / level.scale - 0.5
       for (let d = 0; d < DIR_COUNT; d++) {
         const gy = pcy + DIR_ROWS[d] + 1
@@ -85,13 +102,7 @@ export function computeLocalDominanceRows(input: LocalDominanceKernelInput, row0
       }
       const count = levelCount * DIR_COUNT
       const value = count > 0 ? (sum / count) * RAD_TO_DEG : 0
-      // Terrarium, same arithmetic as elevationToTerrarium.
-      const v = value + 32768
-      const idx = (row * n + col) * 4
-      out[idx] = Math.floor(v / 256)
-      out[idx + 1] = Math.floor(v % 256)
-      out[idx + 2] = Math.floor((v - Math.floor(v)) * 256)
-      out[idx + 3] = 255
+      values[(row - row0) * n + col] = value
     }
   }
 }

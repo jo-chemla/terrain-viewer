@@ -1,0 +1,7 @@
+{
+  "width": 48,
+  "height": 40,
+  "pixelSizeM": 10,
+  "gdal": "GDAL 3.11.4 \"Eganville\"",
+  "note": "gdaldem <mode> dem out -of ENVI; the outer ring is gdaldem's no-data (-9999)"
+}

@@ -6,7 +6,7 @@
 // below it (valleys/pits), and values near zero are flat or mid-slope ground.
 
 import {
-  sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl, type UpstreamEncoding, type ElevationWindow,
+  sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl, type UpstreamEncoding
 } from "./normal-derived-protocol"
 import type { TileImage } from "./tile-image"
 
@@ -16,12 +16,8 @@ export function buildTpiProtocolUrl(upstreamTileTemplate: string, encoding: Upst
   return buildProtocolUrl("tpi", upstreamTileTemplate, encoding, tileSize)
 }
 
-/** TPI of one 3x3 window (m): also read by the Elevation Picker's point
- *  table (lib/point-metrics.ts). */
-export function tpiValue(w: ElevationWindow): number {
-  const neighborMean = (w.a0 + w.a1 + w.a2 + w.a3 + w.a5 + w.a6 + w.a7 + w.a8) / 8
-  return w.a4 - neighborMean
-}
+import { tpiValue } from "./kernels/terrain"
+export { tpiValue }
 
 export async function tpiProtocol(
   params: { url: string },
