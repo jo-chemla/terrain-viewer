@@ -217,9 +217,10 @@ export async function localDominanceInput(dem: DemAddress, z: number, x: number,
     )
   }
 
-  const centerTile = await centerTilePromise
+  // Awaited together: a cancelled tile rejects every read, and one left
+  // un-awaited would surface as an unhandled rejection in the page.
+  const [centerTile, levels] = await Promise.all([centerTilePromise, Promise.all(levelPromises)])
   if (!centerTile) throw new Error(`Failed to fetch Local Dominance center tile at ${z}/${x}/${y}`)
-  const levels = await Promise.all(levelPromises)
   return {
     center: centerTile.data, centerWidth: centerTile.width, n,
     levels: levels.map((level) => ({

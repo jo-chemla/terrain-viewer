@@ -1,3 +1,31 @@
+# Changelog — GPU Relief Modes (Beta)
+
+<!-- released: 2026-12-21T15:44 -->
+
+#### TL;DR
+
+- **GPU compute for relief modes (beta)**: sky view, openness and local dominance 4 to 40 times faster per tile, in WebGL 2 or WebGPU. Settings > Beta, default CPU.
+- **Three packages in the repository**: `@iconem/dem-core`, `@iconem/maplibre-dem-modes`, `@iconem/maplibre-dem-formats`. Not on npm yet.
+
+#### Details
+
+##### Features
+
+- Beta setting "GPU compute for relief modes": CPU, WebGL 2 or WebGPU. GPU tiles hold values like CPU tiles, so ramps, the value under the pointer, iso-lines and GeoTIFF export work unchanged. A tile falls back to the CPU when the GPU is missing or lost.
+- Sixteen directions for sky view and openness, in the packages (eight stays the default).
+- New package `@iconem/maplibre-dem-formats`: GeoTIFF, LERC, quantized mesh and VRT as `raster-dem` sources, a demo page each.
+- Every terrain-analysis mode is now computed by the modes package.
+
+##### Fixes
+
+- A compute worker that fails to load no longer leaves tiles unanswered.
+- Shape index wording corrected: +1 is a bowl, −1 a dome. No value changed.
+
+##### Docs
+
+- [Tile Performance](/docs/dev/performance): GPU against CPU timings.
+- [Reading the pixels exactly](/docs/dev/terrain-analysis-pipeline#reading-the-pixels-exactly): MapLibre's own history of the noisy canvas, Firefox on Strict tested.
+
 # Changelog — Land Cover at Several Dates
 
 <!-- released: 2026-12-20T15:02 -->
