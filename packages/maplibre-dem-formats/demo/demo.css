@@ -1,0 +1,15 @@
+html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; color: #1c1c1c; }
+#map { position: absolute; inset: 0; }
+#panel {
+  position: absolute; top: 12px; left: 12px; z-index: 2; width: 250px; padding: 12px 14px;
+  background: rgb(255 255 255 / 0.94); border-radius: 8px; box-shadow: 0 1px 6px rgb(0 0 0 / 0.25);
+}
+#panel h1 { margin: 0 0 2px; font-size: 15px; }
+#panel p { margin: 0 0 10px; color: #555; font-size: 12px; }
+#panel label { display: block; margin-top: 8px; font-size: 12px; color: #444; }
+#panel select, #panel input[type="range"] { display: block; width: 100%; margin-top: 2px; box-sizing: border-box; }
+#panel label.check { display: flex; align-items: center; gap: 6px; }
+#value { margin-top: 10px; padding-top: 8px; border-top: 1px solid #ddd; font-variant-numeric: tabular-nums; min-height: 1.4em; }
+#panel nav { margin-top: 8px; font-size: 12px; }
+#panel nav a { margin-right: 8px; }
+main.list { max-width: 520px; margin: 60px auto; padding: 0 20px; }

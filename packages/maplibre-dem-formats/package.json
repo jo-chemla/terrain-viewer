@@ -1,0 +1,72 @@
+{
+  "name": "@iconem/maplibre-dem-formats",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Elevation formats as MapLibre GL JS raster-dem sources, read in the browser: Float32 GeoTIFF (a COG, a WMS, a WCS or an ArcGIS ImageServer), LERC tiles, Cesium quantized mesh, GDAL VRT mosaics.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./geotiff": "./src/geotiff.ts",
+    "./lerc": "./src/lerc.ts",
+    "./quantized-mesh": "./src/quantized-mesh.ts",
+    "./vrt": "./src/vrt.ts"
+  },
+  "types": "./src/index.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./geotiff": {
+        "types": "./dist/geotiff.d.ts",
+        "default": "./dist/geotiff.js"
+      },
+      "./lerc": {
+        "types": "./dist/lerc.d.ts",
+        "default": "./dist/lerc.js"
+      },
+      "./quantized-mesh": {
+        "types": "./dist/quantized-mesh.d.ts",
+        "default": "./dist/quantized-mesh.js"
+      },
+      "./vrt": {
+        "types": "./dist/vrt.d.ts",
+        "default": "./dist/vrt.js"
+      }
+    },
+    "types": "./dist/index.d.ts"
+  },
+  "scripts": {
+    "build": "node ../build-package.mjs",
+    "demo": "node ../../node_modules/vite/bin/vite.js -c demo/vite.config.ts",
+    "demo:build": "node ../../node_modules/vite/bin/vite.js build -c demo/vite.config.ts",
+    "test": "cd ../.. && node scripts/test-lib.mjs packages/maplibre-dem-formats/test/formats.test.ts"
+  },
+  "dependencies": {
+    "@iconem/dem-core": "workspace:*",
+    "@loaders.gl/terrain": "^4.5.3",
+    "geotiff": "^3.0.5",
+    "lerc": "^4.2.0",
+    "proj4": "^2.22.0"
+  },
+  "devDependencies": {
+    "@iconem/maplibre-dem-modes": "workspace:*"
+  },
+  "peerDependencies": {
+    "maplibre-gl": ">=4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Iconem/terrain-viewer.git",
+    "directory": "packages/maplibre-dem-formats"
+  }
+}

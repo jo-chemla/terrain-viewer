@@ -1,13 +1,17 @@
 ---
 name: dem-packages
-description: packages/dem-core and packages/maplibre-dem-modes (private workspace packages the app's protocols call), the golden test that guards their outputs, and the traps met building them
+description: packages/dem-core, maplibre-dem-modes and maplibre-dem-formats (private workspace packages the app's protocols call), the two golden tests that guard their outputs, and the traps met building them
 type: project
 ---
 
-The elevation core and the mode tiles live in two workspace packages, consumed as TypeScript source (like `theme-editor/`), `private: true`, never published so far:
+The elevation core, the mode tiles and the elevation formats live in three workspace packages, consumed as TypeScript source (like `theme-editor/`), `private: true`, never published so far:
 
 - `packages/dem-core` (`@iconem/dem-core`): decode, tile cache, padded grid, ancestor grid, worker pool, kernels as plain functions. No MapLibre. The app's one core is `appDemCore` in `lib/normal-derived-protocol.ts` (hooks: `loadTile`, `noData`, `paddedTile`); `lib/elevation-encoding.ts`, `tile-image.ts`, `bitmap-pixels.ts`, `*-kernel.ts`, `raster-compute-*.ts` are re-exporting shims.
 - `packages/maplibre-dem-modes` (`@iconem/maplibre-dem-modes`): `reliefMode` / `analysisMode` / `lightingMode(maplibregl, dem, options)` and the tile functions (`horizonTile`, `localDominanceTile`, `localReliefValues`, `slopeValues`, `shadowTile`, `normalPixels`, `shadePhong`, `shadeMatcap`). The app's protocol files keep their URL formats, GPU paths and stale-request guards and call these for the tile.
+- `packages/maplibre-dem-formats` (`@iconem/maplibre-dem-formats`, 2026-12-21): `geotiffDem` (`/geotiff`: a file, or a WMS / WCS / ImageServer answering Float32), `lercDem` (`/lerc`, `wasmUrl`), `quantizedMeshDem` (`/quantized-mesh`), `vrtDem` (`/vrt`), all built on `createFormat`: `{ source, dem, tile, addTo, remove }`, `dem` a dem-core source read through `decodedTileLoader` (the heights, no Terrarium round trip). `lib/float32dem-protocol.ts`, `lerc-protocol.ts`, `quantized-mesh-protocol.ts` and `vrt-protocol.ts` keep the app's URL schemes, settings, host health, EPSG database and the cell-routed sources (GEM-15, Open Buildings, canopy height, titiler) and call the package. The app's `cog://` is still the patched `@geomatico/maplibre-cog-protocol`; the package's COG reader (`geotiff-file.ts`) is new code, used by the package only.
+- The window modes (aspect, TPI, TRI, roughness, curvature, blobness) call the modes package's tile functions like slope; `runNormalDerivedProtocol` is gone (`parseModeUrl` and `valuesTile` in `lib/normal-derived-protocol.ts`; `valuesTile` keeps the unencoded `values` the tile service reads).
+
+**Formats golden test:** `node scripts/test-lib.mjs lib/formats-golden.test.ts` compares 56 outputs of the four format protocols (bytes, holes, the addresses asked) on fixtures in `packages/maplibre-dem-formats/test/fixtures` with `lib/fixtures/formats-golden.json`, recorded before the move; `UPDATE_FORMATS_GOLDEN=1` re-records. `scripts/test-lib.mjs` resolves `*.wasm?url` to the file on disk so LERC loads in Node.
 
 **Golden test:** `node scripts/test-lib.mjs lib/dem-golden.test.ts` hashes 642 tiles of every mode on a synthetic DEM (`lib/fixtures/dem-golden.json`). A refactor must leave it identical; `UPDATE_DEM_GOLDEN=1` re-records and is only for an intended change of output. It covers the CPU paths in Node (no WebGL, no worker).
 
@@ -16,4 +20,7 @@ The elevation core and the mode tiles live in two workspace packages, consumed a
 - Inside a package, imports carry the `.ts` extension (tsc rewrites them for `dist/`); a package never imports from the app.
 - `packages/*/node_modules` is a link into the store: it is ignored in `.gitignore`; never `git add` a package folder that is not.
 - MapLibre 6 has no default export (`import * as maplibregl from "maplibre-gl"`), and a bundled page must call `setWorkerUrl` (see `src/main.tsx`, `packages/maplibre-dem-modes/demo/shared.ts`).
+- The working copy is CRLF (autocrlf): a script that edits files must split on `/\r?\n/`.
+- The compute pool falls back to the calling thread when a worker fails to load (`worker.onerror`), pending tiles included; `runRasterKernel` (`run-kernel.ts`) is what both run.
+- The shape index is +1 in a bowl and -1 on a dome (positive concave, the reverse of Koenderink's convention); the QGIS plugin's label (`live/modes.py`, `assets/catalog.json`) still says the opposite.
 - The padded grid's `valid` mask does not flag the stand-in pixels of a missing neighbour (the design page says it should); kept as is for byte identity.

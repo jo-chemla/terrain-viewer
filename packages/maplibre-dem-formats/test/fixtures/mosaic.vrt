@@ -1,0 +1,20 @@
+<VRTDataset rasterXSize="192" rasterYSize="96">
+  <SRS>EPSG:3857</SRS>
+  <GeoTransform>802283.0488812104, 101.91603771356556, 0, 5811660.13457852, 0, -101.91603771356556</GeoTransform>
+  <VRTRasterBand dataType="Float32" band="1">
+    <NoDataValue>-9999</NoDataValue>
+    <SimpleSource>
+      <SourceFilename relativeToVRT="1">vrt-a.tif</SourceFilename>
+      <SourceBand>1</SourceBand>
+      <SrcRect xOff="0" yOff="0" xSize="96" ySize="96" />
+      <DstRect xOff="0" yOff="0" xSize="96" ySize="96" />
+    </SimpleSource>
+    <ComplexSource>
+      <SourceFilename relativeToVRT="1">vrt-b.tif</SourceFilename>
+      <SourceBand>1</SourceBand>
+      <SrcRect xOff="0" yOff="0" xSize="96" ySize="96" />
+      <DstRect xOff="96" yOff="0" xSize="96" ySize="96" />
+      <NODATA>-9999</NODATA>
+    </ComplexSource>
+  </VRTRasterBand>
+</VRTDataset>

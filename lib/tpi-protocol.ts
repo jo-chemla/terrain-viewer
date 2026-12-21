@@ -6,7 +6,7 @@
 // below it (valleys/pits), and values near zero are flat or mid-slope ground.
 
 import {
-  sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl, type UpstreamEncoding
+  parseModeUrl, valuesTile, buildProtocolUrl, type UpstreamEncoding
 } from "./normal-derived-protocol"
 import type { TileImage } from "./tile-image"
 
@@ -16,18 +16,15 @@ export function buildTpiProtocolUrl(upstreamTileTemplate: string, encoding: Upst
   return buildProtocolUrl("tpi", upstreamTileTemplate, encoding, tileSize)
 }
 
-import { tpiValue } from "@iconem/dem-core"
-export { tpiValue }
+import { windowValues, WINDOW_MEASURES } from "@iconem/maplibre-dem-modes/analysis"
+export { tpiValue } from "@iconem/dem-core"
 
 export async function tpiProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
-  return runNormalDerivedProtocol({
-    url: params.url,
-    urlRegex: TPI_URL_RE,
-    abortController,
-    cache: sharedTileCache,
-    computeValue: tpiValue,
-  })
+  // The measure is the package's (windowValues of @iconem/maplibre-dem-modes/analysis);
+  // the address and the writing as Terrarium are this protocol's.
+  const { dem, z, x, y } = parseModeUrl(params.url, TPI_URL_RE)
+  return valuesTile(await windowValues(dem, z, x, y, WINDOW_MEASURES.tpi, abortController.signal), dem.tileSize)
 }

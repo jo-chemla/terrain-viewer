@@ -4,7 +4,7 @@
 // aggregations), blobness needs the Horn gradient *at* each of the 9 cells of a
 // 3x3 neighborhood, and each of those gradients itself needs its own 3x3
 // neighborhood — so it reads a 5x5 (halo=2) window (its own tile loop,
-// blobnessProtocol below) rather than runNormalDerivedProtocol's fixed 3x3 ElevationWindow.
+// structureTensorValues of the modes package) rather than the fixed 3x3 ElevationWindow.
 //
 // This is the Förstner/Harris-style structure tensor: J = [[Ixx, Ixy], [Ixy, Iyy]]
 // where Ixx/Iyy/Ixy are the 3x3-box-averaged gx², gy², gx·gy (gx, gy the Horn
@@ -41,12 +41,11 @@
 //    Most meaningful where eigen-ratio is low (a coherent edge) and closer
 //    to noise where it's high (an isotropic blob has no dominant axis).
 
-import {
-  sharedTileCache, fetchPaddedElevationGrid, tileGroundResolutionM, buildProtocolUrl, type UpstreamEncoding,
-} from "./normal-derived-protocol"
+import { parseModeUrl, buildProtocolUrl, type UpstreamEncoding } from "./normal-derived-protocol"
 import { terrariumTile } from "./elevation-encoding"
 import { toTileImage, type TileImage } from "./tile-image"
-import { computeStructureTensorValues, type BlobnessMode } from "@iconem/dem-core"
+import type { BlobnessMode } from "@iconem/dem-core"
+import { structureTensorValues } from "@iconem/maplibre-dem-modes/analysis"
 
 export { computeStructureTensor, computeBlobness, eigenRatioFromTensor, orientationFromTensor, type BlobnessMode } from "@iconem/dem-core"
 
@@ -58,23 +57,14 @@ export function buildBlobnessProtocolUrl(
   return `${buildProtocolUrl("blobness", upstreamTileTemplate, encoding, tileSize)}?mode=${mode}`
 }
 
-// The tile's pixel loop is a plain function (packages/dem-core, src/kernels/structure-tensor.ts);
-// values first, pixels after (terrariumTile: the bytes writeTerrariumPx wrote).
+// The measure is the package's (structureTensorValues of @iconem/maplibre-dem-modes/analysis,
+// over a halo of two pixels); the address and the writing as Terrarium
+// (terrariumTile: the bytes writeTerrariumPx wrote) are this protocol's.
 export async function blobnessProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
-  const match = params.url.match(BLOBNESS_URL_RE)
-  if (!match) throw new Error(`Invalid blobness protocol URL: ${params.url}`)
-  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, modeRaw] = match
-  const mode = (modeRaw as BlobnessMode) ?? "blobness"
-  const n = parseInt(tileSizeStr, 10)
-  const z = parseInt(zStr, 10), x = parseInt(xStr, 10), y = parseInt(yStr, 10)
-  const HALO = 2
-  const { padded, stride } = await fetchPaddedElevationGrid(
-    sharedTileCache, decodeURIComponent(encodedTemplate), encodingRaw as UpstreamEncoding, z, x, y, n, abortController.signal, HALO,
-  )
-  const values = new Float64Array(n * n)
-  computeStructureTensorValues(padded, stride, n, n, 1 / tileGroundResolutionM(n, z, y), mode, values)
-  return { data: await toTileImage(terrariumTile(values), n, n) }
+  const { dem, z, x, y, match } = parseModeUrl(params.url, BLOBNESS_URL_RE)
+  const values = await structureTensorValues(dem, z, x, y, match[7] as BlobnessMode, abortController.signal)
+  return { data: await toTileImage(terrariumTile(values), dem.tileSize, dem.tileSize) }
 }

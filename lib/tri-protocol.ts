@@ -6,7 +6,7 @@
 // (meters).
 
 import {
-  sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl, type UpstreamEncoding
+  parseModeUrl, valuesTile, buildProtocolUrl, type UpstreamEncoding
 } from "./normal-derived-protocol"
 import type { TileImage } from "./tile-image"
 
@@ -16,18 +16,15 @@ export function buildTriProtocolUrl(upstreamTileTemplate: string, encoding: Upst
   return buildProtocolUrl("tri", upstreamTileTemplate, encoding, tileSize)
 }
 
-import { triValue } from "@iconem/dem-core"
-export { triValue }
+import { windowValues, WINDOW_MEASURES } from "@iconem/maplibre-dem-modes/analysis"
+export { triValue } from "@iconem/dem-core"
 
 export async function triProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
-  return runNormalDerivedProtocol({
-    url: params.url,
-    urlRegex: TRI_URL_RE,
-    abortController,
-    cache: sharedTileCache,
-    computeValue: triValue,
-  })
+  // The measure is the package's (windowValues of @iconem/maplibre-dem-modes/analysis);
+  // the address and the writing as Terrarium are this protocol's.
+  const { dem, z, x, y } = parseModeUrl(params.url, TRI_URL_RE)
+  return valuesTile(await windowValues(dem, z, x, y, WINDOW_MEASURES.tri, abortController.signal), dem.tileSize)
 }

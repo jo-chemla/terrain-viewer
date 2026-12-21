@@ -95,11 +95,12 @@ export const DEFAULT_SLOPE_CUSTOM_STOPS: CustomRampStop[] = [
 // stops, discrete" mechanism this is meant to default into, not a new
 // colorRampsClassic key.
 export const DEFAULT_SHAPE_INDEX_CUSTOM_STOPS: CustomRampStop[] = [
-  { value: -1, color: "#2166ac" },   // pit/bowl
-  { value: -0.5, color: "#92c5de" }, // valley
+  // The value is positive where the ground is concave (computeShapeIndex).
+  { value: -1, color: "#2166ac" },   // dome/peak
+  { value: -0.5, color: "#92c5de" }, // ridge
   { value: 0, color: "#ffffff" },    // saddle
-  { value: 0.5, color: "#f4a582" },  // ridge
-  { value: 1, color: "#b2182b" },    // dome/peak
+  { value: 0.5, color: "#f4a582" },  // valley
+  { value: 1, color: "#b2182b" },    // pit/bowl
 ]
 
 // Builds a plain "interpolate" color-relief expression directly from
