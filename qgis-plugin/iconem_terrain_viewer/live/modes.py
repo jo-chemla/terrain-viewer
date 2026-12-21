@@ -349,7 +349,7 @@ MODES = {
             "defaults": {}},
     "tri": {"label": "Terrain ruggedness (TRI)", "unit": "m", "kind": "ramp", "ramp": "Magma", "range": (0, 50), "defaults": {}},
     "roughness": {"label": "Roughness", "unit": "m", "kind": "ramp", "ramp": "Magma", "range": (0, 50), "defaults": {}},
-    "shapeIndex": {"label": "Shape index", "unit": "-1 bowl, 0 saddle, 1 dome", "kind": "ramp", "ramp": "RdBu", "invert": True,
+    "shapeIndex": {"label": "Shape index", "unit": "-1 dome, 0 saddle, 1 bowl", "kind": "ramp", "ramp": "RdBu", "invert": True,
                    "range": (-1, 1), "stops": SHAPE_INDEX_STOPS, "discrete": True, "defaults": {},
                    "outputs": ("colour", "values"), "python_supported": True, "service": "shapeIndex"},
     "blobness": {"label": "Blobness", "unit": "det/trace of the structure tensor", "kind": "ramp", "ramp": "Greens",

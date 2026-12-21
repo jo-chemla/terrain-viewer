@@ -3,19 +3,19 @@ title: Protocols as npm Packages
 description: "A design draft: our relief modes and elevation formats as packages any MapLibre map can install, on one shared core"
 ---
 
-This was a draft on 19 December 2026. Since 20 December the first two packages exist in the repository, under `packages/`, and the app runs on them. Nothing is published on npm yet.
+This was a draft on 19 December 2026. Since 21 December the three packages exist in the repository, under `packages/`, and the app runs on them. Nothing is published on npm yet.
 
 ## Where it stands
 
-| Step | State on 20 December 2026 |
+| Step | State on 21 December 2026 |
 |---|---|
 | 1. Decode fix | Done |
 | 2. `@iconem/dem-core` | Done: `packages/dem-core`. The app and the tile service use it |
 | 3. Kernels as plain functions | Done, with tests on raw buffers and against `gdaldem` |
 | 4. `@iconem/maplibre-dem-modes` | Done on the CPU paths: `packages/maplibre-dem-modes`, entries `/relief`, `/analysis`, `/lighting` |
 | 5. Demo pages and tests | Done: one demo page per entry on Mapterhorn tiles, a README per package, a build to `dist/` |
-| 6. Publish | Not done. Both packages are marked private until the `iconem` organisation exists on npmjs |
-| 7. `@iconem/maplibre-dem-formats` | Not started |
+| 6. Publish | Not done. The packages stay marked private until the owner of the `iconem` organisation on npmjs says to publish |
+| 7. `@iconem/maplibre-dem-formats` | Done: `packages/maplibre-dem-formats`, entries `/geotiff`, `/lerc`, `/quantized-mesh`, `/vrt`, a demo page each. The app's `float32dem://`, `lerc://`, `quantized-mesh://` and `vrt://` call it |
 | 8. GPU path, sixteen directions | Not started |
 
 How it was kept safe: before any code moved, a test recorded the bytes every mode produces on a synthetic terrain (642 tiles: each mode, several zooms, a missing neighbour, a hole). The same test passes, byte for byte, after each step. It covers the CPU paths in Node. The GPU paths (normals, Phong, matcap) and the workers were checked by eye in the app in Chrome.
@@ -26,7 +26,11 @@ What differs from the draft below:
 - A mode also has `addTo(map, id)`. `set({ colored })` changes the source's type, so the caller removes and adds the source and its layer again.
 - A plain kernel on one buffer is not the same as the tile path for the wide modes: sky view and openness have no far rings there, and the local relief model and local dominance average over boxes. The READMEs say so.
 - The mask of a padded grid does not flag the pixels that stand in for a missing neighbour. It stays so to keep the bytes identical.
-- In the app, aspect, TPI, TRI, roughness, curvature and blobness still run through the app's own runner, which uses the core. Sky view, openness, local dominance, the local relief model, slope, shadows, normals, Phong and matcap call the package.
+- Every mode of the app now calls the package. The app's own runner (`runNormalDerivedProtocol`) is removed.
+- The formats were moved under a second recorded test (`lib/formats-golden.test.ts`, 56 outputs: bytes, holes, samples and the addresses asked), identical after the move.
+- The cell-routed VRT sources (GEM-15, Open Buildings, canopy height), the titiler routes and the EPSG database stay in the app. The app's `cog://` still uses the geomatico protocol; the package has a COG reader of its own, and moving the app to it is a next step.
+- A compute worker that cannot load sends the pool to the calling thread, so no tile stays unanswered.
+- Built sizes, minified without MapLibre: `/geotiff` 312 KB (117 KB gzipped), `/lerc` 22 KB plus a 117 KB wasm file, `/quantized-mesh` 31 KB, `/vrt` 694 KB (254 KB gzipped, with geotiff.js and proj4).
 - The default ramp ranges are first guesses. It says what we would publish, how the packages share one core, and in what order to do the work.
 
 ## The goal
@@ -216,6 +220,7 @@ Choices behind it:
 
 ## To decide
 
-- Who owns the `iconem` organisation on npmjs.
+- Whether the shape index flips to Koenderink's sign (+1 on a dome). Today it is +1 in a bowl and −1 on a dome; flipping changes outputs.
+- Whether the app's `cog://` moves to the package's reader before publishing.
 - The licence. The app is MIT; the packages would be too.
 - Whether the packages stay in this repository or get one of their own once they are stable.
