@@ -75,11 +75,13 @@ Switching `colored` on or off changes the source's type: remove the layer and th
 
 ## Options
 
-**relief** `type`: `sky-view-factor`, `openness`, `local-dominance`, `local-relief-model`. `radius` in tile pixels (sky-view factor and openness: default 8; local relief model: a power of two from 2 to 64, default 16). `precision`: `fast` (default; powers of two up to 8 pixels, then coarser tiles of the pyramid) or `precise` (every pixel of the radius). `negative` for negative openness. `minRadius`, `maxRadius` for local dominance (defaults 8 and 32).
+**relief** `type`: `sky-view-factor`, `openness`, `local-dominance`, `local-relief-model`. `radius` in tile pixels (sky-view factor and openness: default 8; local relief model: a power of two from 2 to 64, default 16). `precision`: `fast` (default; powers of two up to 8 pixels, then coarser tiles of the pyramid) or `precise` (every pixel of the radius). `negative` for negative openness. `minRadius`, `maxRadius` for local dominance (defaults 8 and 32). `directions`: 8 (default) or 16, for the sky-view factor and openness. `compute`: `cpu` (default), `webgl2`, `webgpu` or `auto` (beta, see below).
 
 **analysis** `type`: `slope`, `aspect`, `curvature`, `tpi`, `tri`, `roughness`, `blobness`. `curvature`: `combined`, `profile`, `plan`, `casorati`, `det-hessian`, `shape-index`. `blobness`: `blobness`, `eigen-ratio`, `orientation`.
 
-**lighting** `type`: `shadow`, `normals`, `phong`, `matcap`. `azimuth` (degrees clockwise from north, default 315), `altitude` (default 45), `radius` (shadow search, tile pixels, default 256, at most two tiles), `diffuse`, `specular`, `fresnel`, `exaggeration`, `texture` and `rotation` (matcap). Computed on the CPU; the shadows, the sky-view factor, openness and local dominance in workers (see `@iconem/dem-core`).
+**lighting** `type`: `shadow`, `normals`, `phong`, `matcap`. `azimuth` (degrees clockwise from north, default 315), `altitude` (default 45), `radius` (shadow search, tile pixels, default 256, at most two tiles), `diffuse`, `specular`, `fresnel`, `exaggeration`, `texture` and `rotation` (matcap). Computed on the CPU; the shadows, the sky-view factor, openness and local dominance in workers (see `@iconem/dem-core`). `compute` on `shadow` as on relief.
+
+**compute** (beta): `webgl2` and `webgpu` compute the tile's values on the GPU, `auto` takes WebGL 2 when the page has it, then WebGPU. The tile is the same kind of tile (values, not colours), within 2 × 10⁻⁵ of the CPU's values; a path the page lacks, or a lost context, falls back to the CPU tile by tile. A gain for the sky-view factor, openness and local dominance; not for the local relief model nor for shadows. `onTile({ z, x, y, ms })` on any mode reports each tile's time. Demo: `demo/gpu.html`.
 
 The tile functions behind the modes are exported too (`reliefTile`, `horizonTile`, `slopeValues`, `shadowTile`, `normalPixels`, …) for a protocol of your own.
 

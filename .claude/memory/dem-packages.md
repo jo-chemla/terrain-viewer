@@ -11,6 +11,14 @@ The elevation core and the mode tiles live in two workspace packages, consumed a
 
 **Golden test:** `node scripts/test-lib.mjs lib/dem-golden.test.ts` hashes 642 tiles of every mode on a synthetic DEM (`lib/fixtures/dem-golden.json`). A refactor must leave it identical; `UPDATE_DEM_GOLDEN=1` re-records and is only for an intended change of output. It covers the CPU paths in Node (no WebGL, no worker).
 
+**GPU paths (beta, 2026-12-21):** `packages/dem-core/src/gpu`: a job per tile (`jobs.ts`, built from the CPU kernel's input and sampling pattern), run by a WebGL 2 fragment shader (`glsl.ts`, `webgl2.ts`), a WebGPU compute shader (`wgsl.ts`, `webgpu.ts`) or a float32 plain function (`reference.ts`, what Node tests). Values out, never colours. App setting: `betaEnabledAtom.gpuCompute`, module copy in `lib/relief-compute.ts`, `compute=` in the tile address. Measurements: `docs/content/docs/dev/performance.mdx`. Traps met:
+- Never poll a WebGL fence with `scheduler.yield()`: the fence is never seen signalled and the tab hangs. Poll from `MessageChannel` tasks.
+- After `webglcontextrestored` the extensions are gone too: ask `EXT_color_buffer_float` again, or every tile silently falls back to the CPU (and a benchmark then times the CPU under the name WebGL 2; check `gpuStats`).
+- A sample offset in float32 texel units loses the fraction (4.8e-4 off, 1.2 % of pixels): pass the whole part and the fraction apart (`splitOffset`), in the three implementations alike.
+- The GPU shadow is a march, the CPU a sweep: they agree exactly only with the sun on a diagonal (azimuth 135), so never compare them there.
+- A change of shader maths is made three times: GLSL, WGSL and `reference.ts`.
+- The frame-gap numbers of 2026-12-21 are polluted by the machine (450 ms stalls in any WebGL page); time "last tile computed" instead.
+
 **How to apply:**
 - All tests: `pnpm test` (lib and packages). Build a package: `pnpm --filter <name> build` (tsc to `dist/`, dem-core first). Demos: `pnpm --filter <name> demo`.
 - Inside a package, imports carry the `.ts` extension (tsc rewrites them for `dist/`); a package never imports from the app.

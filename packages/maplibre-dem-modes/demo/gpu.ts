@@ -16,6 +16,7 @@ const timing = document.getElementById("timing")!
 // The time of each tile since the last change, and which path answered.
 let times: number[] = []
 let since = performance.now(), lastTile = since
+let asked: ComputePath = "cpu"
 function onTile({ ms }: { ms: number }) {
   times.push(ms)
   lastTile = performance.now()
@@ -25,7 +26,7 @@ function show() {
   if (!times.length) { timing.textContent = "…"; return }
   const sorted = [...times].sort((a, b) => a - b)
   const median = sorted[sorted.length >> 1]
-  timing.textContent = `${times.length} tiles, median ${median.toFixed(1)} ms a tile\nall drawn after ${(lastTile - since).toFixed(0)} ms\nanswered by: ${gpuStats.lastPath} (handed back to the CPU: ${gpuStats.fallback})`
+  timing.textContent = `${times.length} tiles, median ${median.toFixed(1)} ms a tile\nall drawn after ${(lastTile - since).toFixed(0)} ms\nanswered by: ${asked === "cpu" ? "cpu" : gpuStats.lastPath} (GPU tiles handed back to the CPU: ${gpuStats.fallback})`
 }
 function restart() { times = []; since = performance.now(); show() }
 
@@ -53,6 +54,7 @@ function setRelief(options: Partial<ReliefOptions>) {
   map.setPaintProperty("relief", "color-relief-color", relief.ramp())
 }
 function setBoth(options: { compute?: ComputePath; radius?: number }) {
+  if (options.compute) asked = options.compute
   restart()
   relief.set(options)
   // The shadows reach further than a relief radius: eight times it, 512 at most.
@@ -77,6 +79,7 @@ showValueUnderPointer(map, async (lngLat, zoom) => {
 function screen(type: ReliefOptions["type"] | "shadow", options: { radius: number; compute: ComputePath; precision?: "fast" | "precise"; directions?: HorizonDirections }): Promise<ScreenResult> {
   const shadows = type === "shadow"
   return screenTest(map, async () => {
+    asked = options.compute
     // A cold switch: the tiles of the mode are not in MapLibre's cache.
     map.setLayoutProperty("relief", "visibility", shadows ? "none" : "visible")
     map.setLayoutProperty("shadow", "visibility", shadows ? "visible" : "none")

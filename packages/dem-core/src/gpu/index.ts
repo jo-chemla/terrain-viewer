@@ -36,8 +36,8 @@ export async function gpuSupport(): Promise<{ webgl2: boolean; webgpu: boolean }
 /** Runs a job on a path: n × n values, or null (compute on the CPU). */
 export async function runGpuJob(path: GpuPath | "auto", job: GpuJob | null): Promise<Float32Array | null> {
   if (!job) { gpuStats.fallback++; gpuStats.lastPath = "cpu"; return null }
-  // WebGL 2 first for "auto": the faster of the two on the tiles measured
-  // (docs: dev/performance), and the one every current browser has.
+  // WebGL 2 first for "auto": every current browser has it, and it was as
+  // fast as WebGPU on the tiles measured (docs: dev/performance).
   const order: GpuPath[] = path === "auto" ? ["webgl2", "webgpu"] : [path]
   for (const p of order) {
     let values: Float32Array | null = null
