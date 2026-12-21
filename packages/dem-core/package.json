@@ -39,7 +39,7 @@
     "build": "node ../build-package.mjs",
     "demo": "node ../../node_modules/vite/bin/vite.js -c demo/vite.config.ts",
     "demo:build": "node ../../node_modules/vite/bin/vite.js build -c demo/vite.config.ts",
-    "test": "cd ../.. && node scripts/test-lib.mjs packages/dem-core/test/kernels.test.ts"
+    "test": "cd ../.. && node scripts/test-lib.mjs packages/dem-core/test/kernels.test.ts packages/dem-core/test/gpu.test.ts"
   },
   "repository": {
     "type": "git",

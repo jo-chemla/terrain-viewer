@@ -5,7 +5,8 @@
 import {
   fetchAncestorGrid, fetchDecodedTile, fetchPaddedElevationGrid, groundResolutionM as groundResolutionAtLat, tileRowToLatRad,
   RAD_TO_DEG, YIELD_EVERY_ROWS, yieldToMainThread, computeHorizonRows, computeLocalDominanceRows, computeLocalRelief,
-  type DecodedTile, type HorizonAggregate, type HorizonFarRing, type HorizonKernelInput, type LocalDominanceKernelInput,
+  gpuHorizonValues, gpuLocalDominanceValues, gpuLocalReliefValues, terrariumTile,
+  type ComputePath, type DecodedTile, type HorizonAggregate, type HorizonDirections, type HorizonFarRing, type HorizonKernelInput, type LocalDominanceKernelInput,
 } from "@iconem/dem-core"
 import type { DemAddress } from "./address.ts"
 
@@ -71,6 +72,12 @@ export interface HorizonTileOptions {
   /** "svf": `(1 - mean(sin(clamp(angle, >=0)))) * 100`; "openness":
    *  `-mean(angle)` in degrees (openness minus 90). */
   aggregate: HorizonAggregate
+  /** Compass directions searched: 8 (default) or 16. */
+  directions?: HorizonDirections
+  /** Where the tile is computed (default "cpu"). A GPU path computes in
+   *  32-bit floats: the values are the CPU's within the tolerance stated in
+   *  the package's README, not its bytes. */
+  compute?: ComputePath
 }
 
 /** How many pixels beyond the tile the horizon needs at its own zoom. */
@@ -78,7 +85,10 @@ export function horizonHalo(options: Pick<HorizonTileOptions, "radiusPx" | "prec
   return options.precision === "fast" ? Math.min(options.radiusPx, FAST_NATIVE_RADIUS_PX) : options.radiusPx
 }
 
-export async function horizonTile(dem: DemAddress, z: number, x: number, y: number, options: HorizonTileOptions, signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>> {
+/** What the horizon kernel is given for one tile: the near grid with its
+ *  halo and, in "fast" precision, the far rings. The CPU kernel and the GPU
+ *  paths take the same input. */
+export async function horizonInput(dem: DemAddress, z: number, x: number, y: number, options: HorizonTileOptions, signal: AbortSignal): Promise<HorizonKernelInput> {
   const { core, tiles: upstreamTemplate, encoding, tileSize: n } = dem
   const { radiusPx, precision, sign, aggregate } = options
 
@@ -117,9 +127,20 @@ export async function horizonTile(dem: DemAddress, z: number, x: number, y: numb
   const worldSize = 1 << z
   const groundResolutionM = (EARTH_CIRCUMFERENCE_M / (n * worldSize)) * Math.cos(tileRowToLatRad(y + 0.5, z))
 
-  const input: HorizonKernelInput = {
+  return {
     padded: nearGrid.padded, stride: nearGrid.stride, n, nearRadiusPx, groundResolutionM,
-    sign, fast: precision === "fast", aggregate, farRings,
+    sign, fast: precision === "fast", aggregate, farRings, directions: options.directions,
+  }
+}
+
+export async function horizonTile(dem: DemAddress, z: number, x: number, y: number, options: HorizonTileOptions, signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>> {
+  const { core, tileSize: n } = dem
+  const input = await horizonInput(dem, z, x, y, options, signal)
+
+  // A GPU path, when asked for and when it runs here; else the CPU below.
+  if (options.compute && options.compute !== "cpu") {
+    const values = await gpuHorizonValues(options.compute, input)
+    if (values) return terrariumTile(values)
   }
 
   // The whole tile in the worker pool, where there is one.
@@ -159,9 +180,13 @@ export interface LocalDominanceTileOptions {
    *  power-of-two octaves matter. */
   minRadiusPx: number
   maxRadiusPx: number
+  /** Where the tile is computed (default "cpu"): see HorizonTileOptions. */
+  compute?: ComputePath
 }
 
-export async function localDominanceTile(dem: DemAddress, z: number, x: number, y: number, options: LocalDominanceTileOptions, signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>> {
+/** What the local dominance kernel is given for one tile: the tile itself
+ *  and one ancestor per octave. */
+export async function localDominanceInput(dem: DemAddress, z: number, x: number, y: number, options: LocalDominanceTileOptions, signal: AbortSignal): Promise<LocalDominanceKernelInput> {
   const { core, tiles: upstreamTemplate, encoding, tileSize: n } = dem
   const octaveMin = radiusToOctave(options.minRadiusPx)
   const octaveMax = Math.max(octaveMin, radiusToOctave(options.maxRadiusPx))
@@ -195,12 +220,22 @@ export async function localDominanceTile(dem: DemAddress, z: number, x: number, 
   const centerTile = await centerTilePromise
   if (!centerTile) throw new Error(`Failed to fetch Local Dominance center tile at ${z}/${x}/${y}`)
   const levels = await Promise.all(levelPromises)
-  const input: LocalDominanceKernelInput = {
+  return {
     center: centerTile.data, centerWidth: centerTile.width, n,
     levels: levels.map((level) => ({
       padded: level.grid.padded, stride: level.grid.stride, scale: level.scale,
       xOffsetTiles: level.xOffsetTiles, yOffsetTiles: level.yOffsetTiles, invDist: 1 / level.dist,
     })),
+  }
+}
+
+export async function localDominanceTile(dem: DemAddress, z: number, x: number, y: number, options: LocalDominanceTileOptions, signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>> {
+  const { core, tileSize: n } = dem
+  const input = await localDominanceInput(dem, z, x, y, options, signal)
+
+  if (options.compute && options.compute !== "cpu") {
+    const values = await gpuLocalDominanceValues(options.compute, input)
+    if (values) return terrariumTile(values)
   }
 
   // The whole tile in the worker pool, where there is one.
@@ -224,6 +259,8 @@ export interface LocalReliefTileOptions {
   /** Reads the ancestor another way than the tile: its own address and
    *  per-tile fetch (an app asking a WMS for a smaller picture). */
   ancestor?: (scale: number) => { tiles: string; fetchTile?: (url: string, signal: AbortSignal) => Promise<DecodedTile | null> } | undefined
+  /** Where the tile is computed (default "cpu"): see HorizonTileOptions. */
+  compute?: ComputePath
 }
 
 /** The local relief model of one tile, in metres: the tile minus its
@@ -241,6 +278,13 @@ export async function localReliefValues(dem: DemAddress, z: number, x: number, y
   ])
   if (!centerTile) throw new Error(`Failed to fetch LRM center tile at ${z}/${x}/${y}`)
   const { padded, stride } = ancestor.grid
+  if (options.compute && options.compute !== "cpu") {
+    const gpu = await gpuLocalReliefValues(options.compute, {
+      fine: centerTile.data, fineWidth: centerTile.width, n, coarse: padded, coarseStride: stride, coarseRows: stride,
+      scale: ancestor.scale, xOffsetPx: ancestor.xOffsetTiles * n, yOffsetPx: ancestor.yOffsetTiles * n,
+    })
+    if (gpu) return Float64Array.from(gpu)
+  }
   const values = new Float64Array(n * n)
   computeLocalRelief(centerTile.data, centerTile.width, n, n, padded, stride, stride, ancestor.scale, ancestor.xOffsetTiles * n, ancestor.yOffsetTiles * n, values)
   return values

@@ -41,26 +41,47 @@ export interface HorizonKernelInput {
   fast: boolean
   aggregate: HorizonAggregate
   farRings: HorizonFarRing[]
+  /** Compass directions searched: 8 (default) or 16. */
+  directions?: HorizonDirections
 }
 
-const DIRECTIONS = 8
-const RAD_TO_DEG = 180 / Math.PI
-/** N/NE/E/SE/S/SW/W/NW as (dRow, dCol) unit vectors. */
-const DIR_VECTORS: readonly (readonly [number, number])[] = Array.from({ length: DIRECTIONS }, (_, i) => {
-  const angle = (2 * Math.PI * i) / DIRECTIONS
-  return [Math.sin(angle), Math.cos(angle)] as const
-})
-/** Far rings check each direction rotated by these spreads (radians). */
-const FAR_SUB_ANGLES = [-0.3, 0, 0.3]
-const FAR_DIR_OFFSETS: readonly (readonly [number, number])[][] = DIR_VECTORS.map(([dRow, dCol]) =>
-  FAR_SUB_ANGLES.map((spread) => {
-    const cosA = Math.cos(spread), sinA = Math.sin(spread)
-    return [dRow * cosA + dCol * sinA, dCol * cosA - dRow * sinA] as const
-  }),
-)
+export type HorizonDirections = 8 | 16
 
-/** Per direction: index offsets into the padded grid and 1/distance (m). */
-function buildRays(stride: number, radiusPx: number, fast: boolean, groundResolutionM: number) {
+const RAD_TO_DEG = 180 / Math.PI
+/** Far rings check each direction rotated by these spreads (radians). */
+export const FAR_SUB_ANGLES = [-0.3, 0, 0.3]
+
+export interface HorizonDirectionTable {
+  count: number
+  /** The directions as (dRow, dCol) unit vectors: 8 are N/NE/E/SE/S/SW/W/NW. */
+  vectors: readonly (readonly [number, number])[]
+  /** Per direction, the vector rotated by each of FAR_SUB_ANGLES. */
+  farOffsets: readonly (readonly [number, number])[][]
+}
+const DIRECTION_TABLES = new Map<number, HorizonDirectionTable>()
+export function horizonDirections(count: HorizonDirections = 8): HorizonDirectionTable {
+  let table = DIRECTION_TABLES.get(count)
+  if (!table) {
+    const vectors = Array.from({ length: count }, (_, i) => {
+      const angle = (2 * Math.PI * i) / count
+      return [Math.sin(angle), Math.cos(angle)] as const
+    })
+    const farOffsets = vectors.map(([dRow, dCol]) =>
+      FAR_SUB_ANGLES.map((spread) => {
+        const cosA = Math.cos(spread), sinA = Math.sin(spread)
+        return [dRow * cosA + dCol * sinA, dCol * cosA - dRow * sinA] as const
+      }),
+    )
+    DIRECTION_TABLES.set(count, (table = { count, vectors, farOffsets }))
+  }
+  return table
+}
+
+/** Per direction: the steps of a ray as pixel offsets (rows, columns, and the
+ *  index offset into the padded grid) and 1/distance (m). The one sampling
+ *  pattern of the CPU loop below and of the GPU paths (src/gpu). */
+export function buildHorizonRays(stride: number, radiusPx: number, fast: boolean, groundResolutionM: number, directions: HorizonDirections = 8) {
+  const DIR_VECTORS = horizonDirections(directions).vectors
   const steps: number[] = []
   if (fast) {
     for (let r = 1; r <= radiusPx; r *= 2) steps.push(r)
@@ -71,6 +92,7 @@ function buildRays(stride: number, radiusPx: number, fast: boolean, groundResolu
   return DIR_VECTORS.map(([dRow, dCol]) => {
     const offsets: number[] = []
     const invDist: number[] = []
+    const dRows: number[] = [], dCols: number[] = []
     for (const r of steps) {
       const rr = Math.round(r * dRow)
       const rc = Math.round(r * dCol)
@@ -82,8 +104,9 @@ function buildRays(stride: number, radiusPx: number, fast: boolean, groundResolu
       if (offsets.includes(rr * stride + rc)) continue
       offsets.push(rr * stride + rc)
       invDist.push(1 / dist)
+      dRows.push(rr); dCols.push(rc)
     }
-    return { offsets: Int32Array.from(offsets), invDist: Float64Array.from(invDist) }
+    return { offsets: Int32Array.from(offsets), invDist: Float64Array.from(invDist), dRows: Int32Array.from(dRows), dCols: Int32Array.from(dCols) }
   })
 }
 
@@ -107,7 +130,8 @@ export function computeHorizonRows(input: HorizonKernelInput, row0: number, row1
  *  have any number of rows. */
 export function computeHorizonValues(input: HorizonKernelInput, row0: number, row1: number, values: Float64Array | Float32Array): void {
   const { padded, stride, n, nearRadiusPx, groundResolutionM, sign, fast, aggregate, farRings } = input
-  const rays = buildRays(stride, nearRadiusPx, fast, groundResolutionM)
+  const { count: DIRECTIONS, farOffsets: FAR_DIR_OFFSETS } = horizonDirections(input.directions)
+  const rays = buildHorizonRays(stride, nearRadiusPx, fast, groundResolutionM, input.directions)
   const angles = new Float64Array(DIRECTIONS)
   const svf = aggregate === "svf"
   // The steepest ratio of every pixel of the row, direction after direction:
