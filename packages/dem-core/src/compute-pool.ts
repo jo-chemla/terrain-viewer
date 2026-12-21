@@ -1,4 +1,4 @@
-import type { RasterComputeRequest, RasterComputeResponse, RasterKernel, RasterKernelInputs } from "./worker.ts"
+import { runRasterKernel, type RasterComputeRequest, type RasterComputeResponse, type RasterKernel, type RasterKernelInputs } from "./run-kernel.ts"
 
 /**
  * Raster compute in workers.
@@ -20,16 +20,25 @@ import type { RasterComputeRequest, RasterComputeResponse, RasterKernel, RasterK
  * Where that does not work, pass `createWorker`, or switch the pool off
  * (`setEnabled(false)`): the callers then run the same kernels on the calling
  * thread. Without a `Worker` global (Node) the pool is off by itself.
+ *
+ * A worker that cannot load (its file not served, a content security policy,
+ * a bundler that did not follow the address) says so only through its
+ * `error` event, with no message for the tiles it was sent. The pool then
+ * stops for good: `inWorker()` answers false, and the tiles already sent,
+ * like any sent later, are computed on the calling thread.
  */
 export interface ComputePoolOptions {
   /** Makes one worker running this package's `worker` entry. */
   createWorker?: () => Worker
   /** Workers at most. Default: the cores minus two, between 1 and 4. */
   size?: number
+  /** Told once when a worker failed and the pool went to the calling thread.
+   *  Default: a console warning. */
+  onFallback?: (reason: string) => void
 }
 
 export interface ComputePool {
-  /** Whether a kernel should be sent to the pool (on, and workers exist). */
+  /** Whether a kernel should be sent to the pool (on, workers exist and none failed). */
   inWorker(): boolean
   setEnabled(on: boolean): void
   /** Runs a whole tile of a kernel in a worker: RGBA pixels back. */
@@ -43,7 +52,10 @@ interface Slot { worker: Worker; busy: number }
 export function createComputePool(options: ComputePoolOptions = {}): ComputePool {
   let enabled = true
   const slots: Slot[] = []
-  const pending = new Map<number, { resolve: (p: Uint8ClampedArray<ArrayBuffer>) => void; reject: (e: Error) => void; slot: Slot }>()
+  type Job = { [K in RasterKernel]: { kind: K; input: RasterKernelInputs[K] } }[RasterKernel]
+  const pending = new Map<number, { resolve: (p: Uint8ClampedArray<ArrayBuffer>) => void; reject: (e: Error) => void; slot: Slot; job: Job }>()
+  /** Set when a worker failed: the kernels run on the calling thread from then on. */
+  let failed = false
   let nextId = 1
   const createWorker = options.createWorker ?? (() => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }))
 
@@ -51,6 +63,27 @@ export function createComputePool(options: ComputePoolOptions = {}): ComputePool
     if (options.size) return options.size
     const cores = typeof navigator !== "undefined" ? navigator.hardwareConcurrency || 4 : 4
     return Math.max(1, Math.min(4, cores - 2))
+  }
+
+  /** One tile on the calling thread, in a task of its own (the caller's turn ends first). */
+  function runHere(job: Job): Promise<Uint8ClampedArray<ArrayBuffer>> {
+    return new Promise((resolve, reject) => setTimeout(() => {
+      try { resolve(runRasterKernel(job)) } catch (error) { reject(error instanceof Error ? error : new Error(String(error))) }
+    }, 0))
+  }
+
+  /** A worker failed: no more workers, and what they were sent is computed here. */
+  function fallBack(reason: string): void {
+    if (failed) return
+    failed = true
+    if (options.onFallback) options.onFallback(reason)
+    else console.warn(`[dem-core] a compute worker failed (${reason}): computing on the main thread`)
+    for (const slot of slots) { slot.worker.onmessage = null; slot.worker.onerror = null; slot.worker.terminate() }
+    slots.length = 0
+    const waiting = [...pending.values()]
+    pending.clear()
+    // One after the other, so the page breathes between two tiles.
+    void (async () => { for (const entry of waiting) await runHere(entry.job).then(entry.resolve, entry.reject) })()
   }
 
   function pickSlot(): Slot {
@@ -65,6 +98,9 @@ export function createComputePool(options: ComputePoolOptions = {}): ComputePool
         if (e.data.pixels) entry.resolve(e.data.pixels)
         else entry.reject(new Error(e.data.error ?? "raster compute failed"))
       }
+      // A worker that could not load, or that died: never a message, only this.
+      worker.onerror = (event) => { event.preventDefault?.(); fallBack(event.message || "it could not load") }
+      worker.onmessageerror = () => fallBack("a message could not be read")
       slots.push(slot)
       // A fresh worker is idle: use it now rather than queueing on a busy one.
       return slot
@@ -73,14 +109,21 @@ export function createComputePool(options: ComputePoolOptions = {}): ComputePool
   }
 
   return {
-    inWorker: () => enabled && typeof Worker !== "undefined",
+    inWorker: () => enabled && !failed && typeof Worker !== "undefined",
     setEnabled(on) { enabled = on },
     compute(kind, input) {
+      const job = { kind, input } as Job
+      if (failed) return runHere(job)
+      let slot: Slot
+      try { slot = pickSlot() } catch (error) {
+        // The worker could not even be made (a security error, no such file).
+        fallBack(error instanceof Error ? error.message : String(error))
+        return runHere(job)
+      }
       return new Promise((resolve, reject) => {
-        const slot = pickSlot()
         const id = nextId++
         slot.busy++
-        pending.set(id, { resolve, reject, slot })
+        pending.set(id, { resolve, reject, slot, job })
         slot.worker.postMessage({ id, kind, input } as RasterComputeRequest)
       })
     },
