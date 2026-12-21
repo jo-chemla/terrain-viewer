@@ -16,7 +16,7 @@ import { computeSlopeDegrees } from "./slope.ts"
 import { aspectValue, tpiValue, triValue, roughnessValue } from "./terrain.ts"
 import { curvatureOfWindow, type CurvatureMode } from "./curvature.ts"
 import { computeStructureTensorValues, type BlobnessMode } from "./structure-tensor.ts"
-import { computeHorizonValues } from "./horizon.ts"
+import { computeHorizonValues, type HorizonDirections } from "./horizon.ts"
 import { computeLocalDominanceValues, type LocalDominanceLevel } from "./local-dominance.ts"
 import { computeLocalRelief, radiusToLevels } from "./local-relief.ts"
 import { computeNormalRows } from "./normals.ts"
@@ -102,6 +102,8 @@ export interface HorizonOptions {
   /** "precise" (default) marches every pixel of the radius; "fast" only the
    *  powers of two (1, 2, 4, …) and the radius itself. */
   precision?: "precise" | "fast"
+  /** Compass directions searched: 8 (default) or 16. */
+  directions?: HorizonDirections
 }
 function horizon(grid: DemGrid, options: HorizonOptions | undefined, aggregate: "svf" | "openness", sign: 1 | -1): Float64Array {
   const radius = Math.max(0, Math.round(options?.radius ?? 8))
@@ -109,13 +111,13 @@ function horizon(grid: DemGrid, options: HorizonOptions | undefined, aggregate: 
   const values = new Float64Array(grid.width * grid.height)
   computeHorizonValues({
     padded, stride, n: grid.width, nearRadiusPx: radius, groundResolutionM: grid.pixelSizeM,
-    sign, fast: options?.precision === "fast", aggregate, farRings: [],
+    sign, fast: options?.precision === "fast", aggregate, farRings: [], directions: options?.directions,
   }, 0, grid.height, values)
   return values
 }
 
 /** Sky view factor, 0 (closed in) to 1 (open sky): one minus the mean sine
- *  of the horizon angle in eight directions. */
+ *  of the horizon angle in eight directions (or sixteen). */
 export const skyViewFactor = defineKernel<HorizonOptions>((grid, options) => {
   const values = horizon(grid, options, "svf", 1)
   const out = new Float32Array(values.length)

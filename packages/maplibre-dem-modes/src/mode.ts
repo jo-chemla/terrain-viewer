@@ -53,6 +53,9 @@ export interface CommonModeOptions {
   /** Tiles as a painted picture (a `raster` source) instead of values: for a
    *  MapLibre without `color-relief`. `true` uses the mode's ramp and range. */
   colored?: boolean | ColoredOptions
+  /** Called after each tile is computed, with the time it took (its
+   *  elevation read, the kernel and, on a GPU path, the read back). */
+  onTile?: (timing: { z: number; x: number; y: number; ms: number }) => void
 }
 
 export interface DemMode<O> {
@@ -132,7 +135,10 @@ export function createMode<O extends CommonModeOptions>(maplibregl: MapLibreProt
     // A tile of options since replaced: MapLibre does not always cancel it,
     // and it must not be drawn over a newer one.
     if (stale()) throw new DOMException("Aborted", "AbortError")
-    const pixels = await compute(Number(m[2]), Number(m[3]), Number(m[4]), abortController.signal)
+    const z = Number(m[2]), x = Number(m[3]), y = Number(m[4])
+    const started = performance.now()
+    const pixels = await compute(z, x, y, abortController.signal)
+    options.onTile?.({ z, x, y, ms: performance.now() - started })
     if (stale()) throw new DOMException("Aborted", "AbortError")
     const n = dem.tileSize
     return { data: await toTileImage((painted() ? paint(pixels) : pixels) as Uint8ClampedArray<ArrayBuffer>, n, n) }

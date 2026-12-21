@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GPU compute (beta) · @iconem/maplibre-dem-modes</title>
+  </head>
+  <body>
+    <div id="map"></div>
+    <div id="panel">
+      <h1>GPU compute (beta)</h1>
+      <p>The same tiles of values computed on the CPU (in workers), in WebGL 2 or in WebGPU. A path this browser lacks falls back on the CPU.</p>
+      <div id="controls"></div>
+      <div id="timing"></div>
+      <div id="value"></div>
+      <button id="bench" type="button">Measure every mode on this computer</button>
+      <nav><a href="./index.html">All demos</a></nav>
+    </div>
+    <div id="results" hidden></div>
+    <script type="module" src="./gpu.ts"></script>
+  </body>
+</html>

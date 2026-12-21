@@ -18,6 +18,8 @@ select("Mode", TYPES, "shadow", (type) => {
 slider("Light azimuth (degrees from north)", 0, 359, 1, 135, (azimuth) => mode.set({ azimuth }))
 slider("Light altitude (degrees)", 1, 89, 1, 20, (altitude) => mode.set({ altitude }))
 slider("Shadow search radius (pixels)", 16, 512, 16, 256, (radius) => mode.set({ radius }))
+// Beta: the shadows on the GPU (see gpu.html for the times).
+select("Shadows computed on", ["cpu", "webgl2", "webgpu", "auto"] as const, "cpu", (compute) => mode.set({ compute }))
 
 showValueUnderPointer(map, async (lngLat, zoom) => {
   if (mode.options.type !== "shadow") return ""

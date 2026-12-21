@@ -7,7 +7,7 @@
 //   shadow.addTo(map, "shadow")
 //   map.addLayer({ id: "shadow", type: "raster", source: "shadow", paint: { "raster-opacity": 0.5 } })
 //   shadow.set({ azimuth: 250 })
-import type { DemSource } from "@iconem/dem-core"
+import type { ComputePath, DemSource } from "@iconem/dem-core"
 import { createMode, type CommonModeOptions, type DemMode, type MapLibreProtocols } from "./mode.ts"
 import { lightVector, normalPixels, shadeMatcap, shadePhong, shadowTile, type PhongFresnel } from "./lighting-tiles.ts"
 
@@ -30,6 +30,11 @@ export interface LightingOptions extends CommonModeOptions {
   /** Matcap: the picture's address (a lit sphere), and its rotation in degrees. */
   texture?: string
   rotation?: number
+  /** Shadow: where the tiles are computed, "cpu" (default), "webgl2",
+   *  "webgpu" or "auto". Beta: see ReliefOptions. A GPU path marches each
+   *  pixel toward the sun; shadow edges can differ from the CPU's by about
+   *  a pixel. */
+  compute?: ComputePath
 }
 
 /** One tile of a lighting mode, RGBA. */
@@ -39,7 +44,7 @@ export async function lightingTile(dem: DemSource, z: number, x: number, y: numb
     case "shadow":
       return shadowTile(dem, z, x, y, {
         azimuthDeg: options.azimuth ?? 315, altitudeDeg: options.altitude ?? 45,
-        radiusPx: Math.min(Math.round(options.radius ?? 256), 512, 2 * n),
+        radiusPx: Math.min(Math.round(options.radius ?? 256), 512, 2 * n), compute: options.compute,
       }, signal)
     case "normals": return (await normalPixels(dem, z, x, y, signal)).pixels
     case "phong": {

@@ -11,7 +11,7 @@
 //   svf.addTo(map, "svf")
 //   map.addLayer({ id: "svf", type: "color-relief", source: "svf", paint: { "color-relief-color": svf.ramp("greys") } })
 //   svf.set({ radius: 64 })
-import { terrariumTile, radiusToLevels, type DemSource } from "@iconem/dem-core"
+import { terrariumTile, radiusToLevels, type ComputePath, type DemSource, type HorizonDirections } from "@iconem/dem-core"
 import { createMode, type CommonModeOptions, type DemMode, type MapLibreProtocols, type Measure } from "./mode.ts"
 import { horizonTile, localDominanceTile, localReliefValues, type HorizonPrecision } from "./relief-tiles.ts"
 
@@ -31,6 +31,14 @@ export interface ReliefOptions extends CommonModeOptions {
    *  snapped to powers of two. Defaults 8 and 32. */
   minRadius?: number
   maxRadius?: number
+  /** Sky-view factor, openness: compass directions searched, 8 (default) or 16. */
+  directions?: HorizonDirections
+  /** Where the tiles are computed: "cpu" (default, in workers), "webgl2",
+   *  "webgpu", or "auto" (WebGL 2 where it runs, else WebGPU, else the CPU).
+   *  Beta. A GPU path that cannot run in this browser falls back on the CPU.
+   *  It computes in 32-bit floats: the same values within 1/256 of a tile
+   *  unit, not the same bytes. */
+  compute?: ComputePath
 }
 
 const MEASURES: Record<ReliefOptions["type"], Measure> = {
@@ -46,13 +54,13 @@ const MEASURES: Record<ReliefOptions["type"], Measure> = {
 export function reliefTile(dem: DemSource, z: number, x: number, y: number, options: ReliefOptions, signal: AbortSignal): Promise<Uint8ClampedArray> {
   switch (options.type) {
     case "sky-view-factor":
-      return horizonTile(dem, z, x, y, { radiusPx: Math.round(options.radius ?? 8), precision: options.precision ?? "fast", sign: 1, aggregate: "svf" }, signal)
+      return horizonTile(dem, z, x, y, { radiusPx: Math.round(options.radius ?? 8), precision: options.precision ?? "fast", sign: 1, aggregate: "svf", directions: options.directions, compute: options.compute }, signal)
     case "openness":
-      return horizonTile(dem, z, x, y, { radiusPx: Math.round(options.radius ?? 8), precision: options.precision ?? "fast", sign: options.negative ? -1 : 1, aggregate: "openness" }, signal)
+      return horizonTile(dem, z, x, y, { radiusPx: Math.round(options.radius ?? 8), precision: options.precision ?? "fast", sign: options.negative ? -1 : 1, aggregate: "openness", directions: options.directions, compute: options.compute }, signal)
     case "local-dominance":
-      return localDominanceTile(dem, z, x, y, { minRadiusPx: options.minRadius ?? 8, maxRadiusPx: options.maxRadius ?? 32 }, signal)
+      return localDominanceTile(dem, z, x, y, { minRadiusPx: options.minRadius ?? 8, maxRadiusPx: options.maxRadius ?? 32, compute: options.compute }, signal)
     case "local-relief-model":
-      return localReliefValues(dem, z, x, y, { levels: radiusToLevels(options.radius ?? 16) }, signal).then(terrariumTile)
+      return localReliefValues(dem, z, x, y, { levels: radiusToLevels(options.radius ?? 16), compute: options.compute }, signal).then(terrariumTile)
     default:
       throw new Error(`reliefMode: unknown type "${(options as { type: string }).type}"`)
   }

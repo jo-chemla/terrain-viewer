@@ -85,6 +85,27 @@ const core = createDemCore({ pool })
 
 The worker's entry is `@iconem/dem-core/worker`. Without `Worker` (Node) everything runs on the calling thread.
 
+## GPU paths (beta)
+
+The horizon kernel (sky-view factor, openness), local dominance, the local relief model and cast shadows also exist as a WebGL 2 fragment shader and as a WebGPU compute shader, in `src/gpu`. They answer values (a `Float32Array` in the kernel's own units; the shadow mask as pixels, like its kernel), not colours, from the same input as the CPU kernel:
+
+```ts
+import { computeHorizonValues, gpuHorizonValues } from "@iconem/dem-core"
+let values = await gpuHorizonValues("auto", input)          // input: a HorizonKernelInput
+if (!values) {                                              // null: compute on the CPU
+  values = new Float32Array(input.n * input.n)
+  computeHorizonValues(input, 0, input.n, values)
+}
+```
+
+- `gpuHorizonValues`, `gpuLocalDominanceValues`, `gpuLocalReliefValues`, `gpuShadowPixels`: `("webgl2" | "webgpu" | "auto", input)`. `"auto"` tries WebGL 2, then WebGPU.
+- They answer `null` when the path is absent (no float render target, no `navigator.gpu`, Node), when the context or the device is lost, or when the input does not fit the shader; the caller then runs the CPU kernel. `await gpuSupport()` tells what the page has, `gpuStats` counts the tiles of each path and the fallbacks.
+- The CPU kernels are the reference. Measured in Chrome on an NVIDIA laptop card: values within 2 × 10⁻⁵ of the CPU's (sky-view factor × 100, degrees), about one pixel in a thousand one Terrarium step away; cast shadows differ on about 0.2 % of the pixels, at shadow edges, because the GPU marches each pixel's own line where the CPU sweep blends two.
+- Worth it for the sky-view factor, openness and local dominance (5 to 40 times faster a tile). The local relief model and cast shadows are faster on the CPU. Numbers: the Performance page of the docs.
+- One WebGL 2 context and one WebGPU device serve every tile. The values are read back through a pixel buffer and a fence, so the page is not blocked; `setWebgl2Readback("sync")` reads at once.
+
+`directions: 16` on the horizon kernel's input doubles the directions searched (eight is the default); it works on the CPU and on both GPU paths.
+
 ## Demo, tests, build
 
 ```sh

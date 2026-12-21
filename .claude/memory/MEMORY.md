@@ -119,4 +119,4 @@
 - [Hosted terrain](hosted-terrain.md) — our small copy of Mapterhorn's pipeline: odd blue byte = nodata, how the app hides it, small-archive edge bug, Zenodo refuses a fake Mozilla
 - [Datasets worth hosting as extracts](hostable-datasets.md) — ranked 2026-12-16; Kiuic and Amazon built, the rest are ideas (Irish monuments first); access traps of GSI, NI, UKHO, EBA, Zenodo; archive MB per km²
 - [Angkor lidar and the NOAA wreck audit](angkor-lidar-wreck-audit.md) — EFEO, Archaeoscape, DEEPFOREST all closed, nothing to add, GLO-30 is the best open terrain; hull() without the position: 84 % right, 5.9 other patches per km²
-- [DEM packages](dem-packages.md) — packages/dem-core, maplibre-dem-modes and maplibre-dem-formats, the golden tests (642 hashes; 56 format outputs) that guard outputs, traps
+- [DEM packages](dem-packages.md) — packages/dem-core, maplibre-dem-modes and maplibre-dem-formats, the golden tests (642 hashes; 56 format outputs) that guard outputs, the beta GPU paths (WebGL 2, WebGPU) and their traps

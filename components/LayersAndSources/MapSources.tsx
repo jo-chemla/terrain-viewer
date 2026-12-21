@@ -9,7 +9,7 @@ import { findDatedImagery } from "@/lib/dated-imagery"
 import { entryUrl } from "@/lib/source-schema"
 import { HOLES, isHostedTerrain } from "@/lib/hosted-terrain"
 import type { TerrainSource } from "@/lib/terrain-types"
-import { useCogProtocolVsTitilerAtom, highResTerrainAtom, viewportCenterAtom, cesiumDetailOffsetAtom, osmBuildings3dAtom, allmapsRemoveColorAtom, geHiDpiTilesAtom, type CustomTerrainSource, type CustomBasemapSource, type AllmapsRemoveColor } from "@/lib/settings-atoms"
+import { useCogProtocolVsTitilerAtom, highResTerrainAtom, viewportCenterAtom, cesiumDetailOffsetAtom, osmBuildings3dAtom, allmapsRemoveColorAtom, geHiDpiTilesAtom, reliefComputeAtom, type CustomTerrainSource, type CustomBasemapSource, type AllmapsRemoveColor } from "@/lib/settings-atoms"
 import { buildUnpaperUrl, sampleTileFor } from "@/lib/unpaper-protocol"
 import { buildTileTransformUrl, resolveAlphaMode, wantsTileTransform } from "@/lib/tile-transform-protocol"
 import { LIBRARY_BASEMAPS } from "@/lib/source-alpha"
@@ -1199,37 +1199,49 @@ OrientationSource.displayName = "OrientationSource"
 // radius (the "Search Radius" control) is a literal same-zoom pixel count baked
 // into the tile URL (unlike LrmSource's radius, which maps to a pyramid level) —
 // same keySuffix reasoning as LrmSource/CurvatureSource above.
-export const SvfSource = memo(({ radius, precision, ...props }: Omit<NormalDerivedSourceProps, "sourceId" | "buildUrl" | "keySuffix"> & { radius: number; precision: HorizonPrecision }) => (
-    <NormalDerivedSource
-        {...props}
-        sourceId="svfSource"
-        keySuffix={`-${radius}-${precision}`}
-        buildUrl={(template, encoding, tileSize) => buildSvfProtocolUrl(template, encoding, tileSize, radius, precision)}
-    />
-))
+// The beta GPU path (lib/relief-compute.ts) is part of the address the
+// builder writes: reading the setting here draws the source again when it
+// changes, and the key gives the new path a source and tile cache of its own.
+export const SvfSource = memo(({ radius, precision, ...props }: Omit<NormalDerivedSourceProps, "sourceId" | "buildUrl" | "keySuffix"> & { radius: number; precision: HorizonPrecision }) => {
+    const compute = useAtomValue(reliefComputeAtom)
+    return (
+        <NormalDerivedSource
+            {...props}
+            sourceId="svfSource"
+            keySuffix={`-${radius}-${precision}-${compute}`}
+            buildUrl={(template, encoding, tileSize) => buildSvfProtocolUrl(template, encoding, tileSize, radius, precision)}
+        />
+    )
+})
 SvfSource.displayName = "SvfSource"
 
-export const OpennessSource = memo(({ radius, mode, precision, ...props }: Omit<NormalDerivedSourceProps, "sourceId" | "buildUrl" | "keySuffix"> & { radius: number; mode: OpennessMode; precision: HorizonPrecision }) => (
-    <NormalDerivedSource
-        {...props}
-        sourceId="opennessSource"
-        keySuffix={`-${radius}-${mode}-${precision}`}
-        buildUrl={(template, encoding, tileSize) => buildOpennessProtocolUrl(template, encoding, tileSize, radius, mode, precision)}
-    />
-))
+export const OpennessSource = memo(({ radius, mode, precision, ...props }: Omit<NormalDerivedSourceProps, "sourceId" | "buildUrl" | "keySuffix"> & { radius: number; mode: OpennessMode; precision: HorizonPrecision }) => {
+    const compute = useAtomValue(reliefComputeAtom)
+    return (
+        <NormalDerivedSource
+            {...props}
+            sourceId="opennessSource"
+            keySuffix={`-${radius}-${mode}-${precision}-${compute}`}
+            buildUrl={(template, encoding, tileSize) => buildOpennessProtocolUrl(template, encoding, tileSize, radius, mode, precision)}
+        />
+    )
+})
 OpennessSource.displayName = "OpennessSource"
 
 // minRadius/maxRadius are literal same-zoom pixel counts baked into the tile URL
 // (the [min,max] viewing annulus — see lib/local-dominance-protocol.ts); same
 // keySuffix reasoning as SvfSource/OpennessSource above.
-export const LocalDominanceSource = memo(({ minRadius, maxRadius, ...props }: Omit<NormalDerivedSourceProps, "sourceId" | "buildUrl" | "keySuffix"> & { minRadius: number; maxRadius: number }) => (
-    <NormalDerivedSource
-        {...props}
-        sourceId="localDominanceSource"
-        keySuffix={`-${minRadius}-${maxRadius}`}
-        buildUrl={(template, encoding, tileSize) => buildLocalDominanceProtocolUrl(template, encoding, tileSize, minRadius, maxRadius)}
-    />
-))
+export const LocalDominanceSource = memo(({ minRadius, maxRadius, ...props }: Omit<NormalDerivedSourceProps, "sourceId" | "buildUrl" | "keySuffix"> & { minRadius: number; maxRadius: number }) => {
+    const compute = useAtomValue(reliefComputeAtom)
+    return (
+        <NormalDerivedSource
+            {...props}
+            sourceId="localDominanceSource"
+            keySuffix={`-${minRadius}-${maxRadius}-${compute}`}
+            buildUrl={(template, encoding, tileSize) => buildLocalDominanceProtocolUrl(template, encoding, tileSize, minRadius, maxRadius)}
+        />
+    )
+})
 LocalDominanceSource.displayName = "LocalDominanceSource"
 
 // ─── Matcap / Phong sources ─────────────────────────────────────────────────────
@@ -1335,6 +1347,8 @@ export const ShadowSource = memo(({
     titilerEndpoint: string
 }) => {
     const clientUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint)
+    // The beta GPU path is part of the address buildShadowProtocolUrl writes.
+    const compute = useAtomValue(reliefComputeAtom)
     const drawn = enabled && !!clientUpstream
     useEffect(() => { if (!drawn) noteMapShadowLight(null) }, [drawn])
     useEffect(() => () => noteMapShadowLight(null), [])
@@ -1345,7 +1359,7 @@ export const ShadowSource = memo(({
     return (
         <Source
             id="shadowSource"
-            key={`shadowSource-${terrainSource}-${clientUpstream.template}-z${clientUpstream.maxzoom}`}
+            key={`shadowSource-${terrainSource}-${clientUpstream.template}-z${clientUpstream.maxzoom}-${compute}`}
             type="raster"
             tiles={[url]}
             tileSize={clientUpstream.tileSize}

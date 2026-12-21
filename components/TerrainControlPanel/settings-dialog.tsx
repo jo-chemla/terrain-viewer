@@ -28,7 +28,7 @@ import {
   isSettingsApiKeysOpenAtom, isSettingsMapBoundsOpenAtom, isSettingsCameraOpenAtom,
   isSettingsSaveProjectOpenAtom, isSettingsResourcesOpenAtom,
   isSettingsWhatsNewOpenAtom, lastSeenChangelogAtAtom, changelogViewAtom, changelogEntriesOpenAtom,
-  isTourOpenAtom, isSettingsTileServiceOpenAtom, tileUrlsBetaEnabledAtom,
+  isTourOpenAtom, isSettingsTileServiceOpenAtom, tileUrlsBetaEnabledAtom, reliefComputeAtom,
   mapBoundsAtom, MAP_BOUNDS_DEFAULTS, type MapBoundsSettings,
   verticalFovAtom, DEFAULT_VERTICAL_FOV, VERTICAL_FOV_MIN, VERTICAL_FOV_MAX, clampVerticalFov,
   maxPitchAtom, DEFAULT_MAX_PITCH, MAX_PITCH_MIN, MAX_PITCH_MAX, clampMaxPitch, cameraUnderTerrainAtom, narrowLensTilesAtom,
@@ -365,6 +365,7 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
   const [isResourcesOpen, setIsResourcesOpen] = useAtom(isSettingsResourcesOpenAtom)
   const [isTileServiceOpen, setIsTileServiceOpen] = useAtom(isSettingsTileServiceOpenAtom)
   const [tileUrlsBeta, setTileUrlsBeta] = useAtom(tileUrlsBetaEnabledAtom)
+  const [reliefCompute, setReliefCompute] = useAtom(reliefComputeAtom)
   const settingsSectionOpenStates = [
     isWhatsNewOpen, isAppearanceOpen, isKeyboardShortcutsOpen, isVisualizationModesOpen, isStreamingOpen,
     isStoragePersistenceOpen, isBetaOpen, isTileServiceOpen,
@@ -1151,6 +1152,34 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
                 the tile addresses that draw the current view from a Terrain Viewer tile service: each terrain
                 mode, the modes blended, the terrain as quantized mesh (Cesium), the basemap and the old maps,
                 each with a copy button, to paste into QGIS, Cesium or a desktop 3D app.
+              </p>
+            </div>
+
+            <Separator />
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <h4 className="text-sm font-semibold min-w-0 break-words">GPU compute for relief modes (beta)</h4>
+                <SegmentedToggle
+                  value={reliefCompute}
+                  onChange={setReliefCompute}
+                  className="shrink-0"
+                  options={[
+                    { value: "cpu", label: "CPU" },
+                    { value: "webgl2", label: "WebGL 2" },
+                    { value: "webgpu", label: "WebGPU" },
+                  ]}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Where the tiles of <span className="font-semibold text-foreground">Sky View Factor</span>,{" "}
+                <span className="font-semibold text-foreground">Openness</span>,{" "}
+                <span className="font-semibold text-foreground">Local Dominance</span> and{" "}
+                <span className="font-semibold text-foreground">Hard Shadows</span> are computed: on the CPU
+                (the default, in background workers), or on the graphics card with WebGL 2 or WebGPU.
+                The graphics card computes the same values in 32-bit numbers (within 1/256 of a tile unit
+                of the CPU's; shadow edges can move by a pixel). A browser without the chosen path
+                computes on the CPU. The other modes are not affected.
               </p>
             </div>
 

@@ -17,8 +17,10 @@
 import { appDemCore, buildProtocolUrl, formatUrlNumber, type UpstreamEncoding } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
 import { shadowTile } from "@iconem/maplibre-dem-modes/lighting"
+import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
-const SHADOW_URL_RE = /^shadow:\/\/(-?[\d.]+)\/(-?[\d.]+)\/(\d+)\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
+// The end, `?compute=webgl2` or `?compute=webgpu`, is the beta GPU path (lib/relief-compute.ts).
+const SHADOW_URL_RE = new RegExp(String.raw`^shadow:\/\/(-?[\d.]+)\/(-?[\d.]+)\/(\d+)\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 /** `azimuthDeg`/`altitudeDeg` — same compass-clockwise-from-north / degrees-
  *  above-horizon convention as state.illuminationDir/illuminationAlt (shared
@@ -36,7 +38,7 @@ export function buildShadowProtocolUrl(
   upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number,
 ): string {
   const base = buildProtocolUrl("shadow", upstreamTileTemplate, encoding, tileSize)
-  return base.replace("shadow://", `shadow://${formatUrlNumber(azimuthDeg)}/${formatUrlNumber(altitudeDeg)}/${radiusPx}/`)
+  return base.replace("shadow://", `shadow://${formatUrlNumber(azimuthDeg)}/${formatUrlNumber(altitudeDeg)}/${radiusPx}/`) + reliefComputeQuery("?")
 }
 
 // The light the map's shadow source draws now (noteMapShadowLight, called by
@@ -72,7 +74,7 @@ export async function shadowProtocol(
 ): Promise<{ data: TileImage }> {
   const match = params.url.match(SHADOW_URL_RE)
   if (!match) throw new Error(`Invalid shadow protocol URL: ${params.url}`)
-  const [, azimuthDegStr, altitudeDegStr, radiusStr, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr] = match
+  const [, azimuthDegStr, altitudeDegStr, radiusStr, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, computeRaw] = match
   const azimuthDeg = parseFloat(azimuthDegStr)
   const altitudeDeg = parseFloat(altitudeDegStr)
   // Capped where the fetch stops (two rings of neighbours) and the kernel
@@ -91,7 +93,7 @@ export async function shadowProtocol(
   // protocol keeps the address and the newest-light guard.
   const pixels = await shadowTile(
     { core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y,
-    { azimuthDeg, altitudeDeg, radiusPx, stale }, signal,
+    { azimuthDeg, altitudeDeg, radiusPx, stale, compute: reliefComputeOf(computeRaw) }, signal,
   )
   return { data: await toTileImage(pixels, n, n) }
 }

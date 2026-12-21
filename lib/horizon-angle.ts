@@ -57,6 +57,7 @@ import type { TileImage } from "./tile-image"
 import { horizonTile, type HorizonPrecision } from "@iconem/maplibre-dem-modes/relief"
 import { appDemCore, type UpstreamEncoding } from "./normal-derived-protocol"
 import type { HorizonAggregate } from "./horizon-kernel"
+import type { ComputePath } from "@iconem/dem-core"
 import { toTileImage } from "./tile-image"
 
 export type { HorizonAggregate, HorizonPrecision }
@@ -82,13 +83,15 @@ export interface RunHorizonAngleProtocolParams {
   /** "svf": `(1 - mean(sin(clamp(angle, >=0)))) * 100`; "openness":
    *  `-mean(angle) * RAD_TO_DEG`. The one piece that differs between them. */
   aggregate: HorizonAggregate
+  /** Where the tile is computed (the beta GPU paths). Default "cpu". */
+  compute?: ComputePath
 }
 
 export async function runHorizonAngleProtocol(params: RunHorizonAngleProtocolParams): Promise<{ data: TileImage }> {
-  const { upstreamTemplate, encoding, n, z, x, y, signal, radiusPx, precision, sign, aggregate } = params
+  const { upstreamTemplate, encoding, n, z, x, y, signal, radiusPx, precision, sign, aggregate, compute } = params
   const pixels = await horizonTile(
     { core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y,
-    { radiusPx, precision, sign, aggregate }, signal,
+    { radiusPx, precision, sign, aggregate, compute }, signal,
   )
   return { data: await toTileImage(pixels, n, n) }
 }

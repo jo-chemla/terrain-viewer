@@ -63,7 +63,7 @@ export function writeTerrariumPx(out: Uint8ClampedArray, out32: Uint32Array | nu
 
 /** A whole tile of values as Terrarium RGBA, alpha 255: one tight loop with
  *  the pixel writer inlined, for kernels that fill a value grid first. */
-export function terrariumTile(values: Float64Array): Uint8ClampedArray<ArrayBuffer> {
+export function terrariumTile(values: Float64Array | Float32Array): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(values.length * 4)
   const out32 = pixelView(out)
   for (let p = 0; p < values.length; p++) {

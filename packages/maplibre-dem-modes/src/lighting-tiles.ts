@@ -4,8 +4,8 @@
 // own passes it in and keeps these as the fallback.
 import {
   fetchPaddedElevationGrid, groundResolutionM, tileRowToLatRad, RAD_TO_DEG, YIELD_EVERY_ROWS, yieldToMainThread,
-  computeNormalRows, computeShadowTile,
-  type DemCore, type PaddedElevationGrid, type ShadowKernelInput,
+  computeNormalRows, computeShadowTile, gpuShadowPixels,
+  type ComputePath, type DemCore, type PaddedElevationGrid, type ShadowKernelInput,
 } from "@iconem/dem-core"
 import type { DemAddress } from "./address.ts"
 
@@ -22,6 +22,10 @@ export interface ShadowTileOptions {
   /** Whether the request has been superseded: checked before the kernel runs
    *  and after a worker answers. Default: the signal alone. */
   stale?: () => boolean
+  /** Where the tile is computed (default "cpu"). A GPU path marches each
+   *  pixel toward the sun instead of the sweep: shadow edges can differ by
+   *  about a pixel. */
+  compute?: ComputePath
 }
 
 /** Plain dark, opaque in shadow and transparent where lit: the layer's
@@ -32,10 +36,11 @@ export interface ShadowTileOptions {
  *  toward the sun rises above the sun's own angle in the sky. The kernel
  *  answers that with a shadow-height sweep (cost independent of the radius);
  *  a halo above one tile comes from a second ring of same-zoom neighbours. */
-export async function shadowTile(dem: DemAddress, z: number, x: number, y: number, options: ShadowTileOptions, signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>> {
+/** What the shadow kernel is given for one tile: the grid with a halo of
+ *  the radius, the step toward the sun and its height. */
+export async function shadowInput(dem: DemAddress, z: number, x: number, y: number, options: ShadowTileOptions, signal: AbortSignal): Promise<ShadowKernelInput> {
   const { core, tiles, encoding, tileSize: n } = dem
   const { azimuthDeg, altitudeDeg, radiusPx } = options
-  const stale = options.stale ?? (() => signal.aborted)
 
   const { padded, stride } = await fetchPaddedElevationGrid(core, tiles, encoding, z, x, y, n, signal, radiusPx)
 
@@ -50,12 +55,23 @@ export async function shadowTile(dem: DemAddress, z: number, x: number, y: numbe
   const dCol = Math.sin(azimuthRad)
   const dRow = -Math.cos(azimuthRad)
 
-  const input: ShadowKernelInput = { padded, stride, n, radiusPx, dRow, dCol, groundResM, altitudeRad }
+  return { padded, stride, n, radiusPx, dRow, dCol, groundResM, altitudeRad }
+}
+
+export async function shadowTile(dem: DemAddress, z: number, x: number, y: number, options: ShadowTileOptions, signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>> {
+  const { core, tileSize: n } = dem
+  const stale = options.stale ?? (() => signal.aborted)
+  const input = await shadowInput(dem, z, x, y, options, signal)
 
   // The whole tile in the worker pool, where there is one: the sweep takes a
   // few ms a tile, in one piece (it is not row-separable, so no yielding
   // inside a tile).
   if (stale()) throw new DOMException("Aborted", "AbortError")
+  if (options.compute && options.compute !== "cpu") {
+    const pixels = await gpuShadowPixels(options.compute, input)
+    if (stale()) throw new DOMException("Aborted", "AbortError")
+    if (pixels) return pixels
+  }
   if (core.pool.inWorker()) {
     const pixels = await core.pool.compute("shadow", input)
     if (stale()) throw new DOMException("Aborted", "AbortError")

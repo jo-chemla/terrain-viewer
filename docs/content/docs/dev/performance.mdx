@@ -81,6 +81,134 @@ The cap stays at four rather than, say, `cores - 8`, because the gain flattens: 
 
 The DEM itself is always fetched and decoded on the main thread: that is where MapLibre calls a custom protocol and where the tile caches live. Only the pixel loop moves.
 
+## On the GPU (beta)
+
+Since 21 December 2026 the heavy modes also have two GPU paths, in `packages/dem-core/src/gpu`: a WebGL 2 fragment shader and a WebGPU compute shader. Both are off by default. In the app: **Settings > Beta > GPU compute for relief modes** (CPU, WebGL 2 or WebGPU; kept in the browser, not in the URL). In the packages: `compute: "cpu" | "webgl2" | "webgpu" | "auto"` on a mode.
+
+A GPU tile holds values, as a CPU tile does: the shader writes the measure as 32-bit floats, they are read back, and the same code writes the Terrarium bytes. So `color-relief`, the value under the pointer, iso-lines and the GeoTIFF export work unchanged. A float target is used and not a colour, because a colour would have to be decoded again and would lose bits. The path is part of the tile address, so the tile cache never mixes two paths, and a change of the setting draws the tiles again.
+
+The CPU kernels stay the reference. A GPU path takes the kernel's own input and its own sampling pattern (the same pixels along each ray, the same far rings), so the only difference is 32-bit arithmetic. A browser without WebGL 2 float targets or without `navigator.gpu`, a lost context or a lost device: the tile is computed on the CPU.
+
+### Time per tile
+
+Measured on 21 December 2026 in Chrome 159 (not headless) on a laptop with an NVIDIA RTX A1000 and 20 logical cores, shared with other work. Mapterhorn tiles, z12, Mont Blanc, 512 px. Each number is the median of 20 tiles, one after the other, after a warm-up of 3, with the elevation already decoded. It is the whole tile: the padded grid put together (0.5 to 10 ms, the same on every path, the most for the far rings and for local dominance), the kernel, the values read back, the Terrarium bytes written. "Fast" and "precise" are the two precisions of the horizon search. Run it again with the button of the package's demo page (`pnpm --filter @iconem/maplibre-dem-modes demo`, `gpu.html`).
+
+| Time per tile (ms) | CPU, one worker | WebGL 2 | WebGL 2, blocking read | WebGPU | CPU / WebGL 2 |
+|---|---|---|---|---|---|
+| Sky view, fast, radius 8, 8 directions | 63.4 | 11.4 | 8.4 | 9.5 | 5.6x |
+| Sky view, fast, radius 8, 16 directions | 110.3 | 11.5 | 7.5 | 8.9 | 9.6x |
+| Openness, fast, radius 8, 8 directions | 63.8 | 9.7 | 5.9 | 7.2 | 6.6x |
+| Sky view, precise, radius 8, 8 directions | 70.8 | 10.7 | 6.8 | 7.5 | 6.6x |
+| Sky view, precise, radius 8, 16 directions | 138.4 | 12.4 | 8.7 | 9.0 | 11.2x |
+| Openness, precise, radius 8, 8 directions | 93.2 | 11.1 | 6.9 | 8.9 | 8.4x |
+| Negative openness, precise, radius 8, 16 directions | 180.6 | 12.9 | 9.0 | 10.1 | 14.0x |
+| Sky view, fast, radius 32, 8 directions | 161.3 | 16.4 | 13.0 | 13.0 | 9.8x |
+| Sky view, fast, radius 32, 16 directions | 331.4 | 22.9 | 15.7 | 15.2 | 14.5x |
+| Openness, fast, radius 32, 8 directions | 190.5 | 18.0 | 13.4 | 13.6 | 10.6x |
+| Sky view, precise, radius 32, 8 directions | 192.6 | 17.2 | 10.9 | 11.0 | 11.2x |
+| Sky view, precise, radius 32, 16 directions | 415.3 | 20.4 | 12.2 | 10.2 | 20.4x |
+| Openness, precise, radius 32, 8 directions | 280.6 | 17.7 | 12.1 | 11.1 | 15.9x |
+| Negative openness, precise, radius 32, 16 directions | 461.8 | 23.5 | 12.6 | 11.1 | 19.7x |
+| Sky view, fast, radius 64, 8 directions | 255.5 | 16.8 | 11.9 | 17.1 | 15.2x |
+| Sky view, fast, radius 64, 16 directions | 468.3 | 29.2 | 22.9 | 23.4 | 16.0x |
+| Openness, fast, radius 64, 8 directions | 273.5 | 25.0 | 23.3 | 21.0 | 10.9x |
+| Sky view, precise, radius 64, 8 directions | 345.5 | 24.7 | 15.5 | 11.6 | 14.0x |
+| Sky view, precise, radius 64, 16 directions | 816.4 | 25.0 | 10.5 | 19.6 | 32.7x |
+| Openness, precise, radius 64, 8 directions | 337.1 | 22.6 | 14.9 | 11.9 | 14.9x |
+| Negative openness, precise, radius 64, 16 directions | 618.2 | 15.3 | 16.7 | 11.0 | 40.4x |
+| Local dominance, radius 8 to 8 | 50.5 | 12.0 | 8.7 | 10.0 | 4.2x |
+| Local dominance, radius 8 to 32 | 146.1 | 19.6 | 15.6 | 18.1 | 7.5x |
+| Local dominance, radius 8 to 64 | 194.4 | 24.3 | 19.9 | 21.9 | 8.0x |
+| Local relief model, radius 8 | 5.4 | 13.2 | 8.9 | 10.0 | 0.4x |
+| Local relief model, radius 32 | 5.1 | 12.2 | 8.8 | 10.4 | 0.4x |
+| Local relief model, radius 64 | 4.9 | 12.9 | 9.0 | 10.2 | 0.4x |
+| Cast shadows, radius 64 | 9.7 | 12.2 | 9.2 | 12.4 | 0.8x |
+| Cast shadows, radius 256 | 12.2 | 19.0 | 14.2 | 16.3 | 0.6x |
+| Cast shadows, radius 512 | 16.9 | 18.7 | 14.9 | 19.0 | 0.9x |
+
+- **Sky view and openness: 5 to 40 times faster.** The GPU time hardly grows with the radius or with sixteen directions, where the CPU time does.
+- **Local dominance: 4 to 8 times faster.**
+- **The local relief model loses**: 5 ms on the CPU, 9 to 13 ms on the GPU. Its kernel is one blend a pixel; sending the grids and reading the values back costs more than computing them.
+- **Cast shadows lose a little**: the CPU sweep costs 10 to 17 ms whatever the radius, the GPU march 9 to 19 ms.
+- **A GPU tile costs 9 to 13 ms even when the shader has almost nothing to compute** (the local relief model): the grids are put together and sent, the values read back (1 MB) and encoded. That is why nothing under 10 ms on the CPU gains.
+- "Blocking read" is `readPixels` straight into memory. It is the fastest for one tile, but the page waits for the GPU meanwhile. The default reads through a pixel buffer and a fence, and costs 3 to 5 ms more on most lines.
+
+### A whole screen
+
+A 1920 × 1080 map at zoom 11 is 12 tiles. The mode is switched with the elevation already decoded, and the time runs until the last tile is computed. Median of 5 switches, the best in brackets. The CPU uses its four workers here, so it gains less than in the table above.
+
+| Twelve tiles, cold (ms: median, best) | CPU, four workers | WebGL 2 | WebGL 2, blocking read | WebGPU |
+|---|---|---|---|---|
+| Sky view, fast, radius 8 | 156 (150) | 61 (60) | 69 (66) | 81 (50) |
+| Sky view, fast, radius 32 | 567 (554) | 75 (71) | 119 (76) | 65 (61) |
+| Sky view, fast, radius 32, 16 directions | 1165 (1107) | 74 (73) | 149 (83) | 106 (99) |
+| Sky view, fast, radius 64 | 831 (794) | 503 (79) | 91 (86) | 120 (92) |
+| Sky view, precise, radius 32 | 659 (657) | 64 (62) | 108 (106) | 54 (52) |
+| Sky view, precise, radius 64, 16 directions | 2350 (2205) | 115 (109) | 131 (124) | 106 (105) |
+| Openness, fast, radius 32 | 683 (660) | 77 (72) | 123 (76) | 154 (92) |
+| Local dominance, radius 8 to 32 | 505 (485) | 76 (72) | 124 (98) | 84 (76) |
+| Local relief model, radius 32 | 54 (52) | 72 (65) | 92 (89) | 93 (82) |
+| Cast shadows, radius 256 | 68 (61) | 86 (77) | 106 (83) | 474 (82) |
+| Cast shadows, radius 512 | 97 (93) | 123 (98) | 163 (158) | 113 (103) |
+
+During the measurement the computer stopped drawing frames for about 450 ms roughly once a second, in any page that draws with WebGL (a canvas that only clears showed the same). A switch that met such a stop reads 400 to 500 ms longer: that is the 503 and the 474 above, whose best run is the honest one. For the same reason the frames missed by the CPU path could not be told from the computer's own stops. Between the GPU paths, the longest gap between two frames in the best run was 18 to 35 ms with the default read and with WebGPU, and 35 to 142 ms with the blocking read.
+
+In the app the same switch (sky view, fast, radius about 30, 15 tiles, until the map is at rest) took 1368 ms on the CPU, 523 ms with WebGL 2 and 597 ms with WebGPU (medians of 5; best 982, 315 and 415). The app adds its own fixed time to each switch.
+
+### How close the values are
+
+The GPU values against the CPU kernel on the same input, 3 tiles per line (786,432 pixels). The unit is the tile's: sky view factor times 100, degrees for openness and local dominance, metres for the local relief model. "Pixels that differ" is the share whose Terrarium bytes are not the CPU's; they differ by one step, 1/256 of the unit.
+
+| Against the CPU kernel | Largest, WebGL 2 | Mean, WebGL 2 | Pixels that differ, WebGL 2 | Largest, WebGPU | Mean, WebGPU | Pixels that differ, WebGPU |
+|---|---|---|---|---|---|---|
+| Sky view, fast, radius 8, 8 directions | 1.2 × 10⁻⁵ | 2.4 × 10⁻⁶ | 0.103 % | 1.3 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.102 % |
+| Sky view, fast, radius 8, 16 directions | 1.5 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.099 % | 1.4 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.100 % |
+| Openness, fast, radius 8, 8 directions | 1.0 × 10⁻⁵ | 4.6 × 10⁻⁷ | 0.011 % | 1.0 × 10⁻⁵ | 4.7 × 10⁻⁷ | 0.011 % |
+| Sky view, precise, radius 8, 8 directions | 1.2 × 10⁻⁵ | 2.4 × 10⁻⁶ | 0.107 % | 1.2 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.107 % |
+| Sky view, precise, radius 8, 16 directions | 1.4 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.107 % | 1.5 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.107 % |
+| Openness, precise, radius 8, 8 directions | 9.6 × 10⁻⁶ | 4.7 × 10⁻⁷ | 0.012 % | 9.6 × 10⁻⁶ | 4.8 × 10⁻⁷ | 0.012 % |
+| Negative openness, precise, radius 8, 16 directions | 1.2 × 10⁻⁵ | 6.0 × 10⁻⁷ | 0.014 % | 1.2 × 10⁻⁵ | 6.0 × 10⁻⁷ | 0.014 % |
+| Sky view, fast, radius 32, 8 directions | 1.4 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.100 % | 1.3 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.098 % |
+| Sky view, fast, radius 32, 16 directions | 1.7 × 10⁻⁵ | 2.7 × 10⁻⁶ | 0.093 % | 1.6 × 10⁻⁵ | 2.7 × 10⁻⁶ | 0.092 % |
+| Openness, fast, radius 32, 8 directions | 1.3 × 10⁻⁵ | 8.1 × 10⁻⁷ | 0.017 % | 1.3 × 10⁻⁵ | 8.1 × 10⁻⁷ | 0.016 % |
+| Sky view, precise, radius 32, 8 directions | 1.3 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.106 % | 1.3 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.105 % |
+| Sky view, precise, radius 32, 16 directions | 1.7 × 10⁻⁵ | 2.6 × 10⁻⁶ | 0.104 % | 1.7 × 10⁻⁵ | 2.6 × 10⁻⁶ | 0.104 % |
+| Openness, precise, radius 32, 8 directions | 9.4 × 10⁻⁶ | 6.0 × 10⁻⁷ | 0.013 % | 9.4 × 10⁻⁶ | 6.0 × 10⁻⁷ | 0.013 % |
+| Negative openness, precise, radius 32, 16 directions | 1.4 × 10⁻⁵ | 7.2 × 10⁻⁷ | 0.017 % | 1.4 × 10⁻⁵ | 7.2 × 10⁻⁷ | 0.017 % |
+| Sky view, fast, radius 64, 8 directions | 1.4 × 10⁻⁵ | 2.6 × 10⁻⁶ | 0.092 % | 1.3 × 10⁻⁵ | 2.6 × 10⁻⁶ | 0.092 % |
+| Sky view, fast, radius 64, 16 directions | 1.7 × 10⁻⁵ | 2.7 × 10⁻⁶ | 0.089 % | 1.6 × 10⁻⁵ | 2.7 × 10⁻⁶ | 0.091 % |
+| Openness, fast, radius 64, 8 directions | 1.3 × 10⁻⁵ | 9.3 × 10⁻⁷ | 0.018 % | 1.3 × 10⁻⁵ | 9.3 × 10⁻⁷ | 0.019 % |
+| Sky view, precise, radius 64, 8 directions | 1.3 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.102 % | 1.2 × 10⁻⁵ | 2.5 × 10⁻⁶ | 0.101 % |
+| Sky view, precise, radius 64, 16 directions | 1.7 × 10⁻⁵ | 2.6 × 10⁻⁶ | 0.110 % | 1.7 × 10⁻⁵ | 2.6 × 10⁻⁶ | 0.111 % |
+| Openness, precise, radius 64, 8 directions | 9.4 × 10⁻⁶ | 6.9 × 10⁻⁷ | 0.015 % | 9.4 × 10⁻⁶ | 6.9 × 10⁻⁷ | 0.015 % |
+| Negative openness, precise, radius 64, 16 directions | 1.8 × 10⁻⁵ | 7.9 × 10⁻⁷ | 0.016 % | 1.8 × 10⁻⁵ | 7.9 × 10⁻⁷ | 0.016 % |
+| Local dominance, radius 8 to 8 | 1.0 × 10⁻⁵ | 6.0 × 10⁻⁷ | 0.014 % | 1.0 × 10⁻⁵ | 6.1 × 10⁻⁷ | 0.016 % |
+| Local dominance, radius 8 to 32 | 1.6 × 10⁻⁵ | 6.3 × 10⁻⁷ | 0.019 % | 1.5 × 10⁻⁵ | 6.3 × 10⁻⁷ | 0.019 % |
+| Local dominance, radius 8 to 64 | 1.5 × 10⁻⁵ | 5.5 × 10⁻⁷ | 0.013 % | 1.5 × 10⁻⁵ | 5.5 × 10⁻⁷ | 0.013 % |
+| Local relief model, radius 8 | 0 | 0 | 0.000 % | 0 | 0 | 0.000 % |
+| Local relief model, radius 32 | 0 | 0 | 0.000 % | 0 | 0 | 0.000 % |
+| Local relief model, radius 64 | 0 | 0 | 0.000 % | 0 | 0 | 0.000 % |
+| Cast shadows, radius 64 |  |  | 0.247 % |  |  | 0.247 % |
+| Cast shadows, radius 256 |  |  | 0.215 % |  |  | 0.215 % |
+| Cast shadows, radius 512 |  |  | 0.214 % |  |  | 0.214 % |
+
+- **Tolerance: 1 × 10⁻⁴ of the tile unit.** The largest difference measured is 1.8 × 10⁻⁵, the mean 3 × 10⁻⁶ or less. A Terrarium step is 3.9 × 10⁻³: about one pixel in a thousand falls on the other side of a step.
+- The local relief model came out equal to the last bit on these tiles: their heights are whole fractions of a metre, which 32 bits hold exactly.
+- Cast shadows are not the same computation: the GPU follows each pixel's own line toward the sun, the CPU sweep blends two neighbouring lines. About 0.2 % of the pixels, at shadow edges, change side. With the sun on a diagonal the two agree on every pixel.
+- The shaders use their own arctangent (the Cephes `atanf`, within 3 × 10⁻⁷ radians), so the angle does not depend on the graphics driver.
+- In Node there is no GPU. `packages/dem-core/test/gpu.test.ts` runs the shader arithmetic written as a plain 32-bit function against the CPU kernels, and checks the fallbacks.
+
+### Lost context
+
+Checked in Chrome with `WEBGL_lose_context` and `device.destroy()`: a tile in flight when the context or the device goes, and a tile asked while it is gone, come back computed by the CPU (the same bytes as a CPU tile). After the context is restored, or at the next tile for WebGPU, the GPU answers again with the same bytes as before.
+
+### What it means
+
+- A GPU path is worth it for sky view, openness and local dominance, and more so as the radius and the number of directions grow. It is not for the local relief model nor for cast shadows.
+- WebGL 2 and WebGPU are as fast as each other here. WebGL 2 is in every current browser, so `"auto"` tries it first.
+- The compute runs on the page's own thread: the GPU does the work, but sending and reading back are not in a worker.
+- Not measured: another browser, another graphics card, a phone, a computer with no separate graphics card.
+
 ## How to measure
 
 Absolute times move two to five times with the browser and with what else the machine is doing; a hidden tab throttles timers. Compare two builds in the same page: open the new build and import the old build's modules from its own dev server (`import("http://localhost:5192/lib/slope-protocol.ts")`, in a second git worktree), call both protocol handlers on the same tile, and hash the pixels of both. Use a real browser that draws frames; frame gaps (`requestAnimationFrame`) show what a timing alone hides.
