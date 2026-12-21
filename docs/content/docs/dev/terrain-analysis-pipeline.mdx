@@ -54,7 +54,7 @@ Measured on 20 December 2026 on this project's PC, with a 256 px Terrarium PNG w
 | Browser | Canvas read | `VideoFrame` read | What the app does |
 |---|---|---|---|
 | Chrome 159, Edge 159 | exact | exact | reads the `VideoFrame` |
-| Firefox 161, also in a private window | exact | exact | reads the `VideoFrame` |
+| Firefox 161, also in a private window, also with Enhanced Tracking Protection on Strict (tested 21 December) | exact | exact | reads the `VideoFrame` |
 | Brave 148, default shields | 240 pixels off by one, up to 256 m | exact | reads the `VideoFrame`: exact |
 | Firefox 161 with `privacy.resistFingerprinting` | every pixel random | no `VideoFrame` | warns the user |
 | LibreWolf 151 (that setting is its default) | every pixel random | no `VideoFrame` | warns the user |
@@ -64,6 +64,8 @@ Not tested, because they are not on this PC: Tor Browser, which is Firefox with 
 So `lib/bitmap-pixels.ts` reads a tile through a [`VideoFrame`](https://developer.mozilla.org/en-US/docs/Web/API/VideoFrame), which is not a canvas and is read as it is, and falls back to the canvas where there is none. It also decodes with `colorSpaceConversion: "none"` and `premultiplyAlpha: "none"`. The cost is small: 0.8 ms against 0.6 ms for a 512 px tile in Chrome, and 0.17 ms against 0.22 ms at 256 px.
 
 Where this comes from: MapLibre reads its own terrain tiles this way (`readImageUsingVideoFrame` in its `src/util/util.ts`), so its hillshade and 3D terrain were already exact in Brave, while our computed modes read a canvas. [maplibre-gl-shading](https://github.com/FreemapSlovakia/maplibre-gl-shading) does the same in its decoder, and that is where we noticed it.
+
+MapLibre's team has known this since 2023. Safari 17 began to add noise in private windows, hillshade and 3D terrain broke ([issue 3110](https://github.com/maplibre/maplibre-gl-js/issues/3110)), and [pull request 3185](https://github.com/maplibre/maplibre-gl-js/pull/3185) added the `VideoFrame` read in October 2023. MapLibre uses it only when a 5 by 5 canvas does not give back what was drawn on it; that test does see Brave's noise (measured: 36 of its 75 bytes changed). The Firefox case is still open as [issue 3537](https://github.com/maplibre/maplibre-gl-js/issues/3537) since January 2024, with a matching [Mozilla bug](https://bugzilla.mozilla.org/show_bug.cgi?id=1913052). It was reported for Firefox 121 on Strict protection, which had no `VideoFrame` then; Firefox 161 on Strict reads exactly here.
 
 With `resistFingerprinting` nothing in the page can read a decoded picture: there is no `VideoFrame` and no `ImageDecoder`, and WebGL's `readPixels` is random too (measured). MapLibre's own terrain is wrong there as well. The app checks that a small canvas gives back what was put on it, and shows a warning once when it does not: the user can allow canvas data for the site from the picture icon in the address bar. The only fix without the user would be to decode PNG and WebP in our own code, which costs a decoder to ship and is slower than the browser's.
 
