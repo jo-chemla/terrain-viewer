@@ -29,10 +29,11 @@ import { PMTiles } from "pmtiles"
 import { float32demProtocol, fetchFloat32Raster } from "./float32dem-protocol"
 import {
   createDemCore, fetchDecodedTile as coreFetchDecodedTile, fetchPaddedElevationGrid as coreFetchPaddedElevationGrid,
-  fetchAncestorGrid as coreFetchAncestorGrid, computeWindowTile, terrariumTile, toTileImage, RAW_BITMAP,
-  type DecodedTile, type DecodedTileLoader, type ElevationWindow, type PaddedElevationGrid, type PaddedTileRead,
+  fetchAncestorGrid as coreFetchAncestorGrid, terrariumTile, toTileImage, RAW_BITMAP,
+  type DecodedTile, type DecodedTileLoader, type PaddedElevationGrid, type PaddedTileRead,
   type TileImage, type UpstreamEncoding, type AncestorGrid,
 } from "@iconem/dem-core"
+import type { DemAddress } from "@iconem/maplibre-dem-modes"
 
 export type { UpstreamEncoding, DecodedTile, DecodedTileLoader, PaddedElevationGrid, ElevationWindow, AncestorGrid } from "@iconem/dem-core"
 export {
@@ -252,36 +253,26 @@ export function fetchAncestorGrid(
   return coreFetchAncestorGrid(appDemCore, upstreamTemplate, encoding, z, x, y, n, levels, signal, fetchTile)
 }
 
-export interface RunNormalDerivedProtocolParams {
-  url: string
-  urlRegex: RegExp
-  abortController: AbortController
-  cache: Map<string, Promise<DecodedTile | null>>
-  computeValue: (window: ElevationWindow) => number
+/** The tile a mode address asks and the DEM it reads:
+ *  `{proto}://{encoding}/{tileSize}/{encodedTemplate}/{z}/{x}/{y}` (what
+ *  buildProtocolUrl writes) as the address the tile functions of
+ *  @iconem/maplibre-dem-modes take, read through the app's core. `match` is
+ *  the whole match, for a protocol with groups of its own (`?mode=`). */
+export function parseModeUrl(url: string, urlRegex: RegExp): { dem: DemAddress; z: number; x: number; y: number; match: RegExpMatchArray } {
+  const match = url.match(urlRegex)
+  if (!match) throw new Error(`Invalid ${url.split("://")[0]} protocol URL: ${url}`)
+  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr] = match
+  return {
+    dem: { core: appDemCore, tiles: decodeURIComponent(encodedTemplate), encoding: encodingRaw as UpstreamEncoding, tileSize: parseInt(tileSizeStr, 10) },
+    z: parseInt(zStr, 10), x: parseInt(xStr, 10), y: parseInt(yStr, 10), match,
+  }
 }
 
-/** Parses a `{proto}://{encoding}/{tileSize}/{encodedTemplate}/{z}/{x}/{y}` URL (the
- *  same scheme buildSlopeProtocolUrl uses), fetches the center tile + 8 neighbors,
- *  and calls `computeValue` once per output pixel (the core's computeWindowTile). */
-export async function runNormalDerivedProtocol(
-  params: RunNormalDerivedProtocolParams,
-): Promise<{ data: TileImage; values: Float64Array }> {
-  const { url, urlRegex, abortController, computeValue } = params
-  const match = url.match(urlRegex)
-  if (!match) throw new Error(`Invalid normal-derived protocol URL: ${url}`)
-  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr] = match
-  const encoding = encodingRaw as UpstreamEncoding
-  const n = parseInt(tileSizeStr, 10)
-  const upstreamTemplate = decodeURIComponent(encodedTemplate)
-  const z = parseInt(zStr, 10)
-  const x = parseInt(xStr, 10)
-  const y = parseInt(yStr, 10)
-
-  const values = await computeWindowTile(appDemCore, upstreamTemplate, encoding, z, x, y, n, abortController.signal, computeValue)
-
-  // `values` rides along unencoded: the map reads only `data`, while the tile
-  // service's values endpoints (tile-server/direct.mjs) read these, so they
-  // are neither clamped to Terrarium's ±32768 nor rounded to its 1/256 step.
+/** A tile of values as the Terrarium tile the map reads. `values` rides
+ *  along unencoded: the map reads only `data`, while the tile service's
+ *  values endpoints (tile-server/direct.mjs) read these, so they are neither
+ *  clamped to Terrarium's ±32768 nor rounded to its 1/256 step. */
+export async function valuesTile(values: Float64Array, n: number): Promise<{ data: TileImage; values: Float64Array }> {
   return { data: await toTileImage(terrariumTile(values), n, n), values }
 }
 

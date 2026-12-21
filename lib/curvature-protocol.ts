@@ -33,11 +33,12 @@
 // read positive = bowl/dome extremum, negative = saddle; Casorati is unsigned.
 
 import {
-  sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl, type UpstreamEncoding,
+  parseModeUrl, valuesTile, buildProtocolUrl, type UpstreamEncoding,
 } from "./normal-derived-protocol"
 import type { TileImage } from "./tile-image"
 // The formulas are plain functions of a 3 x 3 window (packages/dem-core, src/kernels/curvature.ts).
-import { computeCombined, computeDetHessian, computeCasorati, computeShapeIndex, computeProfile, computePlan, type CurvatureMode } from "@iconem/dem-core"
+import type { CurvatureMode } from "@iconem/dem-core"
+import { curvatureValues } from "@iconem/maplibre-dem-modes/analysis"
 
 export { computeCombined, computeProfileAndPlan, computeDetHessian, type CurvatureMode } from "@iconem/dem-core"
 
@@ -67,20 +68,9 @@ export async function curvatureProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
-  const modeMatch = params.url.match(CURVATURE_URL_RE)
-  const mode = (modeMatch?.[7] as CurvatureMode) ?? "combined"
-
-  return runNormalDerivedProtocol({
-    url: params.url,
-    urlRegex: CURVATURE_URL_RE,
-    abortController,
-    cache: sharedTileCache,
-    // The formula is picked once per tile, not once per pixel.
-    computeValue: mode === "combined" ? (w) => computeCombined(w) * CURVATURE_ENCODE_SCALE
-      : mode === "det-hessian" ? (w) => computeDetHessian(w) * CURVATURE_ENCODE_SCALE
-      : mode === "casorati" ? (w) => computeCasorati(w) * CURVATURE_ENCODE_SCALE
-      : mode === "shape-index" ? (w) => computeShapeIndex(w) * CURVATURE_ENCODE_SCALE
-      : mode === "profile" ? (w) => computeProfile(w) * CURVATURE_ENCODE_SCALE
-      : (w) => computePlan(w) * CURVATURE_ENCODE_SCALE,
-  })
+  // The measure is the package's (curvatureValues of @iconem/maplibre-dem-modes/analysis:
+  // the formula picked once per tile, its numbers times the wire scale);
+  // the address and the writing as Terrarium are this protocol's.
+  const { dem, z, x, y, match } = parseModeUrl(params.url, CURVATURE_URL_RE)
+  return valuesTile(await curvatureValues(dem, z, x, y, match[7] as CurvatureMode, CURVATURE_ENCODE_SCALE, abortController.signal), dem.tileSize)
 }

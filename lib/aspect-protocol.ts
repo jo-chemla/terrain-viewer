@@ -5,10 +5,10 @@
 // GDAL's aspect algorithm (apps/gdaldem_lib.cpp, GDALAspectAlg).
 
 import {
-  sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl,
+  parseModeUrl, valuesTile, buildProtocolUrl,
   type UpstreamEncoding,
 } from "./normal-derived-protocol"
-import { aspectValue } from "@iconem/dem-core"
+import { windowValues, WINDOW_MEASURES } from "@iconem/maplibre-dem-modes/analysis"
 import type { TileImage } from "./tile-image"
 
 export { aspectCompassDeg } from "@iconem/dem-core"
@@ -23,11 +23,8 @@ export async function aspectProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
-  return runNormalDerivedProtocol({
-    url: params.url,
-    urlRegex: ASPECT_URL_RE,
-    abortController,
-    cache: sharedTileCache,
-    computeValue: aspectValue,
-  })
+  // The measure is the package's (windowValues of @iconem/maplibre-dem-modes/analysis);
+  // the address and the writing as Terrarium are this protocol's.
+  const { dem, z, x, y } = parseModeUrl(params.url, ASPECT_URL_RE)
+  return valuesTile(await windowValues(dem, z, x, y, WINDOW_MEASURES.aspect, abortController.signal), dem.tileSize)
 }

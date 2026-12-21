@@ -2,7 +2,7 @@
 // maplibre custom protocol. Reuses lib/normal-derived-protocol.ts's shared
 // tile-fetch/neighbor-stitch pipeline and its Horn-kernel gradient (the exact
 // same dx/dy every other derived mode — slope, aspect, curvature — already
-// computes), but does NOT go through runNormalDerivedProtocol: that helper
+// computes), but does NOT go through valuesTile (once runNormalDerivedProtocol): that helper
 // always re-packs its per-pixel scalar as a Terrarium-encoded pseudo-elevation
 // (so it can drop into maplibre's raster-dem/color-relief pipeline), which
 // isn't what a normal map is — this needs the raw (nx, ny, nz) unit vector

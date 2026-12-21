@@ -425,7 +425,7 @@ function protocolTile(p, z, x, y, side) {
   const promise = (async () => {
     try {
       const r = await p.run({ url }, new AbortController())
-      // The protocols built on runNormalDerivedProtocol hand back their
+      // The protocols that answer with valuesTile (lib/normal-derived-protocol.ts) hand back their
       // values unencoded beside the tile: read those, not the Terrarium
       // packing, which clamps at ±32768 and steps by 1/256.
       if (!p.rgba && r?.values?.length === side * side) return { values: r.values }

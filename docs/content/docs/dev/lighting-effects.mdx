@@ -35,7 +35,7 @@ $$
 </Tab>
 </Tabs>
 
-This is an **object-space** normal map (not tangent-space — a heightfield has no per-vertex tangent-basis ambiguity): `R/G/B = (nx, ny, nz) * 0.5 + 0.5`, with `nx` along the tile's column axis (east), `ny` along the row axis (south), `nz` up. It does **not** go through `runNormalDerivedProtocol` (which always re-packs as Terrarium pseudo-elevation) — Matcap and Phong both need the raw normal vector, not an elevation-shaped scalar.
+This is an **object-space** normal map (not tangent-space — a heightfield has no per-vertex tangent-basis ambiguity): `R/G/B = (nx, ny, nz) * 0.5 + 0.5`, with `nx` along the tile's column axis (east), `ny` along the row axis (south), `nz` up. It does **not** go through `valuesTile` of `lib/normal-derived-protocol.ts` (which always re-packs as Terrarium pseudo-elevation) — Matcap and Phong both need the raw normal vector, not an elevation-shaped scalar.
 
 Computation runs on the GPU via WebGL2 (`computeNormalPixelsGPU` in `gpu-normal-compute.ts` — one draw call does every pixel's gradient+normalize+encode at once) with a CPU-loop fallback if WebGL2 is unavailable. Results are cached **without** any matcap/phong-specific parameter (rotation, light direction, strength) — both protocols call `computeNormalPixels(upstreamTemplate, encoding, z, x, y, n, signal)` with identical arguments regardless of their own params, so dragging a rotation or light-direction slider reuses the already-computed normal map and only redoes that protocol's own cheap final step.
 

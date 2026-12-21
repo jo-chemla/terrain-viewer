@@ -6,7 +6,7 @@
 // terrain is large.
 
 import {
-  sharedTileCache, runNormalDerivedProtocol, buildProtocolUrl, type UpstreamEncoding
+  parseModeUrl, valuesTile, buildProtocolUrl, type UpstreamEncoding
 } from "./normal-derived-protocol"
 import type { TileImage } from "./tile-image"
 
@@ -16,18 +16,15 @@ export function buildRoughnessProtocolUrl(upstreamTileTemplate: string, encoding
   return buildProtocolUrl("roughness", upstreamTileTemplate, encoding, tileSize)
 }
 
-import { roughnessValue } from "@iconem/dem-core"
-export { roughnessValue }
+import { windowValues, WINDOW_MEASURES } from "@iconem/maplibre-dem-modes/analysis"
+export { roughnessValue } from "@iconem/dem-core"
 
 export async function roughnessProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
-  return runNormalDerivedProtocol({
-    url: params.url,
-    urlRegex: ROUGHNESS_URL_RE,
-    abortController,
-    cache: sharedTileCache,
-    computeValue: roughnessValue,
-  })
+  // The measure is the package's (windowValues of @iconem/maplibre-dem-modes/analysis);
+  // the address and the writing as Terrarium are this protocol's.
+  const { dem, z, x, y } = parseModeUrl(params.url, ROUGHNESS_URL_RE)
+  return valuesTile(await windowValues(dem, z, x, y, WINDOW_MEASURES.roughness, abortController.signal), dem.tileSize)
 }
