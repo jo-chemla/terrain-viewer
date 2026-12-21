@@ -17,6 +17,7 @@ if (!files.length) { console.error("usage: node scripts/test-lib.mjs lib/<name>.
 // esbuild is not a direct dependency of the root: tsx carries it.
 const require = createRequire(createRequire(import.meta.url).resolve("tsx/package.json"))
 const { build } = require("esbuild")
+const rootRequire = createRequire(import.meta.url)
 mkdirSync(".cache/lib-tests", { recursive: true })
 const outs = []
 for (const f of files) {
@@ -26,8 +27,15 @@ for (const f of files) {
     tsconfig: "tsconfig.json", logLevel: "error", packages: "bundle",
     define: { "import.meta.env": "{}" },
     loader: { ".gz": "empty", ".png": "empty", ".jpg": "empty", ".svg": "empty", ".css": "empty", ".mdx": "empty", ".wasm": "empty" },
-    // Vite's `?url` and `?raw` imports: nothing a test reads.
-    plugins: [{ name: "vite-suffixes", setup(b) { b.onResolve({ filter: /\?(url|raw)$/ }, (a) => ({ path: a.path, namespace: "empty" })); b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "export default ''", loader: "js" })) } }],
+    // Vite's `?url` and `?raw` imports: nothing a test reads, except a wasm
+    // file (the LERC decoder's), which becomes its path on disk: the decoder
+    // reads it with fs in Node (as tile-server/build.mjs does).
+    plugins: [{ name: "vite-suffixes", setup(b) {
+      b.onResolve({ filter: /\.wasm\?url$/ }, (a) => ({ path: rootRequire.resolve(a.path.replace(/\?url$/, "")), namespace: "wasm-path" }))
+      b.onLoad({ filter: /.*/, namespace: "wasm-path" }, (a) => ({ contents: `export default ${JSON.stringify(a.path)}`, loader: "js" }))
+      b.onResolve({ filter: /\?(url|raw)$/ }, (a) => ({ path: a.path, namespace: "empty" }))
+      b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "export default ''", loader: "js" }))
+    } }],
   })
   outs.push(outfile)
 }
