@@ -1,70 +1,16 @@
-import { fromArrayBuffer, type GeoTIFFImage } from "geotiff"
+// float32dem://: a WMS, a WCS or an ArcGIS ImageServer that answers a
+// Float32 GeoTIFF, as raster-dem tiles. The reading itself (the request, its
+// retries, sparse files, an extent that drifted, the no-data fill) is
+// @iconem/maplibre-dem-formats/geotiff (packages/maplibre-dem-formats); this
+// file keeps what belongs to the app: the address format and its markers,
+// and the note to lib/host-health.ts when a server stops answering.
+import { fetchFloat32Raster as fetchFloat32Request, readRastersSparse, type Float32RequestOptions } from "@iconem/maplibre-dem-formats/geotiff"
+import { terrariumPixels } from "@iconem/maplibre-dem-formats"
 import { noteHostResult } from "./host-health"
-import { NODATA_FILL_PARAM, NODATA_FLOOR_PARAM, resolveNodata, isSentinel } from "./nodata"
+import { NODATA_FILL_PARAM, NODATA_FLOOR_PARAM } from "./nodata"
 import { toTileImage, type TileImage } from "./tile-image"
-import { pixelView, writeTerrariumPx } from "./elevation-encoding"
 
-/**
- * geotiff's readRasters, tolerant of SPARSE tiled/stripped files. ArcGIS
- * (WCSServer and ImageServer alike) writes the parts of a window that fall
- * outside the coverage extent as tiles with TileOffsets = TileByteCounts = 0 —
- * GDAL's SPARSE_OK convention — and geotiff.js then throws "Offset is outside
- * the bounds of the DataView" for the whole read. That is every tile that
- * crosses the border, i.e. at country-fit zoom for a small extent like Tirol or
- * Czechia it is every tile there is, so the country rendered blank exactly when
- * the map had just been fenced to it.
- *
- * Missing blocks are synthesised as NaN (float) or the GDAL_NODATA value (int)
- * so the ordinary hole handling downstream (isSentinel treats non-finite as a
- * hole; the Terrarium encoder maps it to 0) does the rest. Files with no empty
- * block go straight through untouched.
- */
-export async function readRastersSparse(image: GeoTIFFImage) {
-  // geotiff 3 reads the offset/byte-count arrays lazily (ImageFileDirectory
-  // deferred arrays) and already synthesises blocks whose byte count is 0, but
-  // fills them with GDAL_NODATA || 0: a float hole then reads as 0 m (or as the
-  // sentinel) instead of NaN, and a zero OFFSET with a non-zero count still
-  // throws. So the block lookup is still shadowed, one index at a time.
-  const fd = image.fileDirectory
-  const offsetsTag = image.isTiled ? "TileOffsets" : "StripOffsets"
-  const countsTag = image.isTiled ? "TileByteCounts" : "StripByteCounts"
-  if (!fd.hasTag(offsetsTag) || !fd.hasTag(countsTag)) return image.readRasters()
-
-  const tileW = image.getTileWidth()
-  const tileH = image.getTileHeight()
-  const perRow = Math.ceil(image.getWidth() / tileW)
-  const perCol = Math.ceil(image.getHeight() / tileH)
-  const bytesPerPixel = image.getBytesPerPixel()
-  const bits: number = (fd.getValue("BitsPerSample") ?? [32])[0]
-  const isFloat = image.getSampleFormat() === 3
-  const nodataTag = image.getGDALNoData() ?? NaN
-  const fill = isFloat ? NaN : Number.isFinite(nodataTag) ? nodataTag : 0
-  const { littleEndian } = image
-  const blank = new ArrayBuffer(tileW * tileH * bytesPerPixel)
-  if (fill !== 0) {
-    const view = new DataView(blank)
-    for (let off = 0; off < blank.byteLength; off += bytesPerPixel) {
-      if (isFloat && bits === 32) view.setFloat32(off, fill, littleEndian)
-      else if (isFloat && bits === 64) view.setFloat64(off, fill, littleEndian)
-      else if (bits === 16) view.setInt16(off, fill, littleEndian)
-      else if (bits === 32) view.setInt32(off, fill, littleEndian)
-      else if (bits === 8) view.setInt8(off, fill)
-    }
-  }
-
-  const original = image.getTileOrStrip.bind(image)
-  // Instance-level override — geotiff reads through this.getTileOrStrip, so
-  // shadowing it on the one image is enough and nothing else is affected.
-  ;(image as unknown as { getTileOrStrip: typeof original }).getTileOrStrip = async (x, y, sample, poolOrDecoder, signal) => {
-    const index = image.planarConfiguration === 2 ? sample * perRow * perCol + y * perRow + x : y * perRow + x
-    const [offset, count] = await Promise.all([fd.loadValueIndexed(offsetsTag, index), fd.loadValueIndexed(countsTag, index)])
-    if (!Number(count) || !Number(offset)) {
-      return { x, y, sample, data: blank.slice(0) } as Awaited<ReturnType<typeof original>>
-    }
-    return original(x, y, sample, poolOrDecoder, signal)
-  }
-  return image.readRasters()
-}
+export { readRastersSparse }
 
 /**
  * Ported from public/maplibre-raster-dem-wms-float32-generic.html (the IGN LidarHD
@@ -165,215 +111,27 @@ const NODATAFLOOR_RE = new RegExp(`[?&]${NODATA_FLOOR_PARAM}=(-?\\d+(?:\\.\\d+)?
 //   ij             - bare grid labels, i(W),j(H). GeoServer (Helsinki,
 //                    Rijkswaterstaat) answers ScaleAxisUndefined to both others.
 const WCS2SUBSET_RE = /[?&]__wcs2subset=([A-Za-z]+),([A-Za-z]+)(?:,(ogc|axis|ij))?/i
-const OGC_AXIS = "http://www.opengis.net/def/axis/OGC/1"
 
-// Some WCS servers honour the requested BBOX only approximately: they reproject
-// it into their native CRS, snap to their own grid, and hand back a raster whose
-// real extent is LARGER than what was asked for — correctly georeferenced, just
-// not the rectangle we wanted. Measured on a z12 tile: Finland's Paituli returns
-// 10400 m for a 9784 m tile, England's EA 10282 m. Packing those pixels as if
-// they covered the tile exactly shifts and scales the terrain by ~3-6%, which
-// reads as "the tiles are weird" rather than as an outright failure. (Adding
-// RESPONSE_CRS changes nothing — verified both ways.)
-//
-// So: believe the GeoTIFF's georeferencing over the request, and resample onto
-// the grid actually asked for. Servers that already answer with the requested
-// extent (Norway, Tirol, Czechia, IGN) skip this entirely.
-//
-// BILINEAR, not nearest-neighbour. The drift is a non-integer fraction of a
-// pixel — TINITALY is off by a steady 5.3% at every zoom — so nearest-neighbour
-// duplicates and drops whole rows/columns on a regular beat, which reads as a
-// grid of ridges once hillshade amplifies the derivative. Bilinear is only safe
-// because the nodata fill has already run by this point (see the call site), so
-// there are no sentinels left to smear into their neighbours; the isSentinel
-// fallback covers sources that never opted into nodata handling at all.
-function resampleToBbox(
-  src: ArrayLike<number>, sw: number, sh: number,
-  srcBbox: [number, number, number, number], dstBbox: [number, number, number, number],
-  dw: number, dh: number,
-): Float64Array {
-  const [sx0, sy0, sx1, sy1] = srcBbox
-  const [dx0, dy0, dx1, dy1] = dstBbox
-  const out = new Float64Array(dw * dh)
-  const sxSpan = sx1 - sx0, sySpan = sy1 - sy0
-  const at = (x: number, y: number) =>
-    src[Math.min(sh - 1, Math.max(0, y)) * sw + Math.min(sw - 1, Math.max(0, x))]
-  for (let y = 0; y < dh; y++) {
-    // Row centre in world coords; raster rows run north -> south.
-    const wy = dy1 - ((y + 0.5) * (dy1 - dy0)) / dh
-    const fy = ((sy1 - wy) * sh) / sySpan - 0.5
-    const y0 = Math.floor(fy), ty = fy - y0
-    for (let x = 0; x < dw; x++) {
-      const wx = dx0 + ((x + 0.5) * (dx1 - dx0)) / dw
-      const fx = ((wx - sx0) * sw) / sxSpan - 0.5
-      const x0 = Math.floor(fx), tx = fx - x0
-      const v00 = at(x0, y0), v10 = at(x0 + 1, y0), v01 = at(x0, y0 + 1), v11 = at(x0 + 1, y0 + 1)
-      out[y * dw + x] = isSentinel(v00) || isSentinel(v10) || isSentinel(v01) || isSentinel(v11)
-        ? at(Math.round(fx), Math.round(fy))
-        : v00 * (1 - tx) * (1 - ty) + v10 * tx * (1 - ty) + v01 * (1 - tx) * ty + v11 * tx * ty
-    }
+/** A float32dem:// address as the request to make and the package's options:
+ *  https, the three markers taken out of the address. */
+export function float32Request(rawUrl: string): { url: string; options: Float32RequestOptions } {
+  let url = "https://" + rawUrl.replace(/^float32dem:\/\//, "")
+  const options: Float32RequestOptions = {}
+  const ssMatch = url.match(SUPERSAMPLE_RE)
+  if (ssMatch) {
+    options.supersample = Math.max(1, Math.min(4, parseInt(ssMatch[1], 10) || 1))
+    url = url.replace(SUPERSAMPLE_RE, "")
   }
-  return out
-}
-
-function boxDownsample(src: ArrayLike<number>, width: number, height: number, factor: number, holeFloor: number): { data: Float64Array; width: number; height: number } {
-  const outW = Math.floor(width / factor)
-  const outH = Math.floor(height / factor)
-  const out = new Float64Array(outW * outH)
-  for (let oy = 0; oy < outH; oy++) {
-    for (let ox = 0; ox < outW; ox++) {
-      let sum = 0
-      let count = 0
-      for (let dy = 0; dy < factor; dy++) {
-        const row = (oy * factor + dy) * width + ox * factor
-        for (let dx = 0; dx < factor; dx++) {
-          const v = src[row + dx]
-          // Average only valid samples — a nodata cell shouldn't drag its whole
-          // block down. holeFloor is -Infinity for sources that haven't opted
-          // into nodata handling, leaving this a bare finite check as before.
-          if (!isSentinel(v) && v > holeFloor) { sum += v; count++ }
-        }
-      }
-      // NaN, not 0, for an all-hole block: it stays flagged as a hole so the
-      // fill pass below resolves it, instead of silently becoming sea level.
-      out[oy * outW + ox] = count > 0 ? sum / count : NaN
-    }
+  const wcs2Match = url.match(WCS2SUBSET_RE)
+  if (wcs2Match) {
+    options.wcs2 = { x: wcs2Match[1], y: wcs2Match[2], scale: wcs2Match[3]?.toLowerCase() as "ogc" | "axis" | "ij" | undefined }
+    url = url.replace(WCS2SUBSET_RE, "")
   }
-  return { data: out, width: outW, height: outH }
-}
-
-/** The hole mask carried through resampleToBbox: a cell is a hole if any of
- *  the four source cells its bilinear sample reads is. */
-function resampleMaskToBbox(
-  mask: Uint8Array, sw: number, sh: number,
-  srcBbox: [number, number, number, number], dstBbox: [number, number, number, number],
-  dw: number, dh: number,
-): Uint8Array {
-  const [sx0, sy0, sx1, sy1] = srcBbox
-  const [dx0, dy0, dx1, dy1] = dstBbox
-  const out = new Uint8Array(dw * dh)
-  const at = (x: number, y: number) => mask[Math.min(sh - 1, Math.max(0, y)) * sw + Math.min(sw - 1, Math.max(0, x))]
-  for (let y = 0; y < dh; y++) {
-    const fy = ((sy1 - (dy1 - ((y + 0.5) * (dy1 - dy0)) / dh)) * sh) / (sy1 - sy0) - 0.5
-    const y0 = Math.floor(fy)
-    for (let x = 0; x < dw; x++) {
-      const fx = ((dx0 + ((x + 0.5) * (dx1 - dx0)) / dw - sx0) * sw) / (sx1 - sx0) - 0.5
-      const x0 = Math.floor(fx)
-      out[y * dw + x] = at(x0, y0) | at(x0 + 1, y0) | at(x0, y0 + 1) | at(x0 + 1, y0 + 1)
-    }
-  }
-  return out
-}
-
-/** The hole mask carried through boxDownsample: a block is a hole if any cell in it is. */
-function downsampleMask(mask: Uint8Array, width: number, height: number, factor: number): Uint8Array {
-  const outW = Math.floor(width / factor), outH = Math.floor(height / factor)
-  const out = new Uint8Array(outW * outH)
-  for (let oy = 0; oy < outH; oy++) {
-    for (let ox = 0; ox < outW; ox++) {
-      let on = 0
-      for (let dy = 0; dy < factor && !on; dy++) {
-        const row = (oy * factor + dy) * width + ox * factor
-        for (let dx = 0; dx < factor && !on; dx++) if (mask[row + dx]) on = 1
-      }
-      out[oy * outW + ox] = on
-    }
-  }
-  return out
-}
-
-// A GetMap that has not answered in this long is asked again. A slow WMS
-// (IGN LiDAR HD, whose 1026 px tiles usually take 1 to 5 s) sometimes leaves
-// a request hanging for minutes while the same tile, asked again, comes back
-// at once: the server has rendered and cached it meanwhile. Waiting on the
-// first request is what left tiles missing until a pan re-requested them, and
-// the stalled-tiles toast up.
-const GETMAP_ATTEMPT_TIMEOUT_MS = 25_000
-const GETMAP_ATTEMPTS = 3
-
-// Our own queue, six GetMaps at a time per host: a browser runs at most six
-// HTTP/1.1 requests per host (IGN's data.geopf.fr is HTTP/1.1) and queues the
-// rest where no timer can see them, so a request that merely waited its turn
-// would time out and retry for nothing. The attempt timer starts once a
-// request holds one of these slots.
-const GETMAP_PER_HOST = 6
-// An HTTP/2 or HTTP/3 host multiplexes, and the browser's six-per-host rule
-// does not apply: once a host's first answer says so (the Resource Timing
-// entry's nextHopProtocol), its limit rises to this.
-const GETMAP_PER_HOST_MULTIPLEXED = 24
-const hostSlots = new Map<string, { active: number; limit: number; waiting: (() => void)[] }>()
-async function acquireSlot(host: string, signal?: AbortSignal): Promise<() => void> {
-  let h = hostSlots.get(host)
-  if (!h) { h = { active: 0, limit: GETMAP_PER_HOST, waiting: [] }; hostSlots.set(host, h) }
-  const slots = h
-  if (slots.active >= slots.limit) {
-    await new Promise<void>((resolve, reject) => {
-      const go = () => { signal?.removeEventListener("abort", cancel); resolve() }
-      const cancel = () => { slots.waiting = slots.waiting.filter((w) => w !== go); reject(new DOMException("Aborted", "AbortError")) }
-      slots.waiting.push(go)
-      signal?.addEventListener("abort", cancel, { once: true })
-    })
-  }
-  slots.active++
-  let released = false
-  return () => {
-    if (released) return
-    released = true
-    slots.active--
-    slots.waiting.shift()?.()
-  }
-}
-
-/** Reads the protocol the host answered with, once, and widens its slots
- *  when it is not HTTP/1.1. */
-function noteHostProtocol(host: string, url: string) {
-  const slots = hostSlots.get(host)
-  if (!slots || slots.limit !== GETMAP_PER_HOST || typeof performance === "undefined") return
-  const entry = performance.getEntriesByName(url).at(-1) as (PerformanceEntry & { nextHopProtocol?: string }) | undefined
-  const proto = entry?.nextHopProtocol
-  if (!proto) return
-  if (proto === "h2" || proto === "h3" || proto.startsWith("h3")) {
-    slots.limit = GETMAP_PER_HOST_MULTIPLEXED
-    // Let the queue catch up to the new limit (each woken waiter takes its
-    // own slot when it resumes).
-    let woken = 0
-    while (slots.active + woken < slots.limit && slots.waiting.length) { slots.waiting.shift()?.(); woken++ }
-  } else {
-    slots.limit = GETMAP_PER_HOST + 0.5 // marks "checked": still six, never re-read
-  }
-}
-
-/** The GetMap body, with a per-attempt timeout and a retry on a hang, a
- *  network error, a 429 or a 5xx. The caller's signal still aborts it all. */
-async function fetchGetMapWithRetry(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
-  let lastError: unknown
-  const host = new URL(url).host
-  for (let attempt = 0; attempt < GETMAP_ATTEMPTS; attempt++) {
-    if (signal?.aborted) throw new DOMException("Aborted", "AbortError")
-    const release = await acquireSlot(host, signal)
-    const controller = new AbortController()
-    const onAbort = () => controller.abort()
-    signal?.addEventListener("abort", onAbort, { once: true })
-    const timer = setTimeout(() => controller.abort(), GETMAP_ATTEMPT_TIMEOUT_MS)
-    try {
-      const response = await fetch(url, { signal: controller.signal })
-      if (response.status === 429 || response.status >= 500) throw new Error(`GetMap answered ${response.status}`)
-      const body = await response.arrayBuffer()
-      noteHostProtocol(host, url)
-      noteHostResult(host, true)
-      return body
-    } catch (e) {
-      if (signal?.aborted) throw e
-      lastError = e
-    } finally {
-      clearTimeout(timer)
-      signal?.removeEventListener("abort", onAbort)
-      release()
-    }
-    await new Promise((r) => setTimeout(r, 500 * (attempt + 1)))
-  }
-  noteHostResult(host, false)
-  throw lastError instanceof Error ? lastError : new Error("GetMap failed")
+  const fillMatch = url.match(NODATAFILL_RE)
+  const floorMatch = url.match(NODATAFLOOR_RE)
+  if (fillMatch) { options.nodataFill = parseFloat(fillMatch[1]); url = url.replace(NODATAFILL_RE, "") }
+  if (floorMatch) { options.nodataFloor = parseFloat(floorMatch[1]); url = url.replace(NODATAFLOOR_RE, "") }
+  return { url, options }
 }
 
 /** Fetches and decodes one float32 GeoTIFF GetMap/WCS response into
@@ -382,154 +140,15 @@ async function fetchGetMapWithRetry(url: string, signal?: AbortSignal): Promise<
  *  (lib/region-readers.ts) uses the floats directly, for a whole area in one
  *  request. */
 export async function fetchFloat32Raster(rawUrl: string, signal?: AbortSignal): Promise<{ data: ArrayLike<number>; width: number; height: number; hole?: Uint8Array }> {
-  let url = "https://" + rawUrl.replace(/^float32dem:\/\//, "")
-
-  // Captured before any marker rewriting, since the WCS 2.0 branch below removes
-  // BBOX outright. Used after decode to detect a server that answered with a
-  // different extent than we asked for (see resampleToBbox).
-  const requestedBboxMatch = url.match(/[?&]BBOX=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)/i)
-  const requestedBbox: [number, number, number, number] | null = requestedBboxMatch
-    ? [parseFloat(requestedBboxMatch[1]), parseFloat(requestedBboxMatch[2]), parseFloat(requestedBboxMatch[3]), parseFloat(requestedBboxMatch[4])]
-    : null
-
-  // Supersampling marker (see SUPERSAMPLE_RE's comment): strip it and
-  // scale the GetMap's own WIDTH/HEIGHT up by the factor.
-  const ssMatch = url.match(SUPERSAMPLE_RE)
-  const supersample = ssMatch ? Math.max(1, Math.min(4, parseInt(ssMatch[1], 10) || 1)) : 1
-  if (ssMatch) {
-    url = url.replace(SUPERSAMPLE_RE, "")
-      .replace(/([?&]WIDTH=)(\d+)/i, (_, k, v) => `${k}${parseInt(v, 10) * supersample}`)
-      .replace(/([?&]HEIGHT=)(\d+)/i, (_, k, v) => `${k}${parseInt(v, 10) * supersample}`)
-  }
-
-  // WCS 2.0 rewrite (see WCS2SUBSET_RE's comment). Runs AFTER the supersample
-  // block so it converts the already-scaled WIDTH/HEIGHT, not the original.
-  const wcs2Match = url.match(WCS2SUBSET_RE)
-  if (wcs2Match) {
-    const [, xAxis, yAxis, scaleStyle] = wcs2Match
-    url = url.replace(WCS2SUBSET_RE, "")
-    const bboxMatch = url.match(/[?&]BBOX=(-?[\d.]+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)/i)
-    if (bboxMatch) {
-      const [, minX, minY, maxX, maxY] = bboxMatch
-      url = url.replace(/[?&]BBOX=[^&]*/i, "") +
-        `&subset=${xAxis}(${minX},${maxX})&subset=${yAxis}(${minY},${maxY})`
-    }
-    const wMatch = url.match(/[?&]WIDTH=(\d+)/i)
-    const hMatch = url.match(/[?&]HEIGHT=(\d+)/i)
-    if (wMatch && hMatch) {
-      const style = scaleStyle?.toLowerCase()
-      const scale = style === "axis"
-        ? `${xAxis}(${wMatch[1]}),${yAxis}(${hMatch[1]})`
-        : style === "ij"
-        ? `i(${wMatch[1]}),j(${hMatch[1]})`
-        : `${OGC_AXIS}/i(${wMatch[1]}),${OGC_AXIS}/j(${hMatch[1]})`
-      url = url.replace(/[?&]WIDTH=\d+/i, "").replace(/[?&]HEIGHT=\d+/i, "") + `&scaleSize=${scale}`
-    }
-  }
-
-  // Nodata fill marker (see NODATAFILL_RE's comment): strip it before the
-  // GetMap, same as __supersample. null = source hasn't opted in.
-  const fillMatch = url.match(NODATAFILL_RE)
-  const floorMatch = url.match(NODATAFLOOR_RE)
-  if (fillMatch) url = url.replace(NODATAFILL_RE, "")
-  if (floorMatch) url = url.replace(NODATAFLOOR_RE, "")
-  // resolveNodata applies the "either one implies the other" rule, so a single
-  // marker is the plain single-knob clamp.
-  const nodata = resolveNodata({
-    nodataFill: fillMatch ? parseFloat(fillMatch[1]) : undefined,
-    nodataFloor: floorMatch ? parseFloat(floorMatch[1]) : undefined,
-  })
-  const holeFloor = nodata?.floor ?? -Infinity
-
-  const arrayBuffer = await fetchGetMapWithRetry(url, signal)
-
-  const tiff = await fromArrayBuffer(arrayBuffer)
-  const image = await tiff.getImage()
-  const rasters = await readRastersSparse(image)
-  let width = image.getWidth()
-  let height = image.getHeight()
-  let elevationData = rasters[0] as ArrayLike<number>
-
-  // Replace holes + reprojection smear with the fill level, in place. Writable in
-  // both branches: geotiff's own Float32Array, or boxDownsample's Float64Array.
-  // A substitution rather than a clamp — when floor sits below fill, a valid cell
-  // between the two keeps its own value; when they're equal the two are identical.
-  //
-  // Runs FIRST, before the re-grid below, because that step interpolates: filling
-  // here means there is no -9999 left to smear into its valid neighbours. Doing it
-  // the other way round would reintroduce exactly the fringe this exists to kill.
-  //
-  // The holes are also kept as a mask: the tile is encoded with those cells
-  // marked as nodata, so a difference or a derived mode skips them instead of
-  // reading the fill as ground. (A band grown around the holes to catch smear
-  // that lands above the floor was measured unnecessary on IGN LiDAR HD once
-  // every reader carries the floor: no cell over 60 m in an nDSM without it.)
-  let hole: Uint8Array | undefined
-  if (nodata) {
-    const out = elevationData as Float32Array | Float64Array
-    for (let i = 0; i < out.length; i++) {
-      const v = out[i]
-      if (isSentinel(v) || v <= nodata.floor) {
-        (hole ??= new Uint8Array(out.length))[i] = 1
-        out[i] = nodata.fill
-      }
-    }
-  }
-
-  // Re-grid onto the requested extent if the server drifted (see resampleToBbox).
-  // Tolerance is 0.5% of the tile span: comfortably above float/grid-snap noise,
-  // well below the 3-6% drift that actually causes visible misregistration.
-  if (requestedBbox) {
-    const got = image.getBoundingBox() as [number, number, number, number]
-    const spanX = requestedBbox[2] - requestedBbox[0]
-    const spanY = requestedBbox[3] - requestedBbox[1]
-    const tol = Math.max(Math.abs(spanX), Math.abs(spanY)) * 0.005
-    const drifted = got.some((v, i) => Math.abs(v - requestedBbox[i]) > tol)
-    if (drifted && isFinite(got[0]) && got[2] !== got[0] && got[3] !== got[1]) {
-      elevationData = resampleToBbox(elevationData, width, height, got, requestedBbox, width, height)
-      if (hole) hole = resampleMaskToBbox(hole, width, height, got, requestedBbox, width, height)
-    }
-  }
-
-  if (supersample > 1) {
-    const down = boxDownsample(elevationData, width, height, supersample, holeFloor)
-    if (hole) hole = downsampleMask(hole, width, height, supersample)
-    elevationData = down.data
-    width = down.width
-    height = down.height
-  }
-
-  // The two steps above blend across a hole's edge, so a hole cell can come out
-  // at, say, -0.14 m. Back to the plain fill: at alpha 254 the browser's
-  // premultiply turns the red byte 127 into 128, and -0.14 m into +255.86 m
-  // (Rijkswaterstaat's WCS, 2026-12-16). A fill of 0 survives it.
-  if (hole && nodata) {
-    const out = elevationData as Float32Array | Float64Array
-    for (let i = 0; i < out.length; i++) if (hole[i]) out[i] = nodata.fill
-  }
-
-  return hole ? { data: elevationData, width, height, hole } : { data: elevationData, width, height }
+  const { url, options } = float32Request(rawUrl)
+  return fetchFloat32Request(url, { ...options, signal, onHostResult: (host, ok) => noteHostResult(host, ok) })
 }
 
 export async function float32demProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
-  const { data: elevationData, width, height, hole } = await fetchFloat32Raster(params.url, abortController.signal)
-
-  // Encode to Terrarium (same formula as elevationToTerrarium in MapSources.tsx):
-  // height = (R*256 + G + B/256) - 32768, so R/G pack the integer meters (16-bit split
-  // across two bytes) and B packs the sub-meter fraction at 1/256m resolution.
-  const rgbaData = new Uint8ClampedArray(width * height * 4)
-  const rgba32 = pixelView(rgbaData)
-  for (let i = 0; i < elevationData.length; i++) {
-    let elevation = elevationData[i]
-    if (!isFinite(elevation)) elevation = 0
-    // A hole keeps the fill height (MapLibre reads only the colour channels, so
-    // terrain stays level there) with alpha 254, which the app's own decoders
-    // read as nodata - the convention of the COG reader and demdiff tiles.
-    writeTerrariumPx(rgbaData, rgba32, i, elevation, hole?.[i] ? 254 : 255)
-  }
-
-  return { data: await toTileImage(rgbaData, width, height) }
+  const raster = await fetchFloat32Raster(params.url, abortController.signal)
+  // Terrarium, a hole at its fill height with alpha 254 (terrariumPixels).
+  return { data: await toTileImage(terrariumPixels(raster), raster.width, raster.height) }
 }
