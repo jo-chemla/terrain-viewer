@@ -360,7 +360,7 @@ One mode at a time; its own parameters count (`curvatureMode`, `lrmRadius`, `svf
 | `tpi` | m | Elevation minus the mean of the 8 neighbours |
 | `roughness` | m | Largest difference in the 3x3 window |
 | `curvature` | 1/m | By `curvatureMode`: combined (Laplacian), profile, plan, casorati in 1/m; det-hessian in 1/m²; shape-index without unit |
-| `shapeIndex` | none | -1 bowl, -0.5 valley, 0 saddle, 0.5 ridge, 1 dome |
+| `shapeIndex` | none | -1 dome, -0.5 ridge, 0 saddle, 0.5 valley, 1 bowl |
 | `blobness` | none | det/trace of the gradient's structure tensor (a squared slope) |
 | `eigenRatio` | none | λmin/λmax of that tensor, 0 linear (slope, ridge, valley) to 1 isotropic (peak, pit, saddle) |
 | `orientation` | degree | The direction a ridge or valley runs (the dominant gradient's axis turned by 90°), clockwise from north, 0 to 180: north-south 0, east-west 90 |
@@ -801,7 +801,7 @@ Run on 2026-11-21, the rows with contours, the iso-line teeth and the mound dete
 What the remaining differences are:
 
 - **Contour labels are not measured**: every case with contours is compared with `showContourLabels=false`. The labels are placed every 250 px from where a line enters each tile, as MapLibre does, but without its collision over the whole block or its letters bent along the line. What is left is the anti-aliasing of thin lines where they crowd, most at the local relief model.
-- **Shape index**: in Paris, every difference is a pixel at exactly +1 (a dome), drawn transparent by the app and dark red by the direct engine. That is an app bug, fixed in this release (see the changelog): MapLibre rounds a ramp's stops to the elevation's encoding, so the last pair of a discrete ramp became one value and the shader divided 0 by 0. Once the fix is deployed both engines draw it dark red.
+- **Shape index**: in Paris, every difference is a pixel at exactly +1 (a bowl), drawn transparent by the app and dark red by the direct engine. That is an app bug, fixed in this release (see the changelog): MapLibre rounds a ramp's stops to the elevation's encoding, so the last pair of a discrete ramp became one value and the shader divided 0 by 0. Once the fix is deployed both engines draw it dark red.
 - **Iso-line cliff teeth**: placed as MapLibre places them; a few teeth are kept on one side only near the ends of short lines.
 - **Mound markers**: the same circles; MapLibre's circle shader smooths a ring's edges inside it, which the server's rings now follow (half a pixel inward), from 11 to 2.
 - **Hillshade** on flat ground: the gradient is kept in 8 bits, as in MapLibre's own texture, and a tiny slope rounds one way or the other.

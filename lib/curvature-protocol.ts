@@ -25,12 +25,16 @@
 //    sqrt((κ1²+κ2²)/2), is an always-positive "how curved, regardless of shape"
 //    magnitude (RMS of the two principal curvatures); Shape Index (Koenderink &
 //    van Doorn 1992), (2/π)·atan2(κ1+κ2, κ1-κ2), is shape-only and scale-free —
-//    always in [-1, 1] regardless of how strongly curved the surface is (+1 dome,
-//    +0.5 ridge, 0 saddle, -0.5 valley, -1 bowl) — the two are complementary the
-//    same way a vector splits into magnitude and direction.
+//    always in [-1, 1] regardless of how strongly curved the surface is (+1 bowl,
+//    +0.5 valley, 0 saddle, -0.5 ridge, -1 dome: κ1 and κ2 are the eigenvalues
+//    of the Hessian of the HEIGHT, both negative on a dome, so the sign is the
+//    reverse of Koenderink's, whose curvatures are counted towards the inside
+//    of the solid; checked in packages/dem-core/test/kernels.test.ts) — the
+//    two are complementary the same way a vector splits into magnitude and direction.
 // All modes share this file's sign convention (matching "combined"): positive =
-// concave (valleys), negative = convex (ridges) — det-hessian/shape-index instead
-// read positive = bowl/dome extremum, negative = saddle; Casorati is unsigned.
+// concave (valleys, bowls), negative = convex (ridges, domes), shape-index
+// included — det-hessian instead reads positive = bowl/dome extremum,
+// negative = saddle; Casorati is unsigned.
 
 import {
   parseModeUrl, valuesTile, buildProtocolUrl, type UpstreamEncoding,

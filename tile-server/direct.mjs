@@ -564,7 +564,7 @@ export const VALUE_MODES = {
     },
     unitOf: (s) => ({ "shape-index": "1", "det-hessian": "1/m^2" })[s.curvatureMode ?? "combined"] ?? "1/m",
   },
-  shapeIndex: { unit: "1", description: "Shape index (Koenderink and van Doorn): -1 bowl, -0.5 valley, 0 saddle, 0.5 ridge, 1 dome", to: () => ({ a: 1 / CURV_SCALE, b: 0 }) },
+  shapeIndex: { unit: "1", description: "Shape index (after Koenderink and van Doorn, positive concave): -1 dome, -0.5 ridge, 0 saddle, 0.5 valley, 1 bowl", to: () => ({ a: 1 / CURV_SCALE, b: 0 }) },
   blobness: { unit: "1", description: "Blobness: det/trace of the gradient structure tensor (a squared slope, unitless); the app's ramp reads it ×100", to: () => ({ a: 1 / 100, b: 0 }) },
   eigenRatio: { unit: "1", description: "Eigenvalue ratio λmin/λmax of the gradient structure tensor, 0 (linear: slope, ridge, valley) to 1 (isotropic: peak, pit, saddle); the app's ramp reads it as a percentage", to: () => ({ a: 1 / 100, b: 0 }) },
   orientation: { unit: "degree", description: "Direction a ridge or valley runs (the dominant gradient axis turned by 90 degrees), clockwise from north, 0 to 180" },

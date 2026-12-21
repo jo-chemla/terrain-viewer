@@ -82,7 +82,10 @@ export function computeCasorati(w: ElevationWindow): number {
 
 // (2/π)·atan2(κ1+κ2, κ1-κ2) — Koenderink & van Doorn (1992)'s shape index: shape-
 // only and scale-free, always in [-1, 1] no matter how strongly curved the surface
-// is (+1 dome/peak, +0.5 ridge, 0 saddle, -0.5 valley, -1 pit/bowl). κ1-κ2 (the
+// is (+1 pit/bowl, +0.5 valley, 0 saddle, -0.5 ridge, -1 dome/peak: positive is
+// concave, as for the other curvatures here, since κ1 and κ2 are the Hessian
+// of the height's eigenvalues, both negative on a dome; Koenderink counts
+// them the other way and has +1 for a cap). κ1-κ2 (the
 // eigengap) is never negative, so atan2's result — and this — never leaves
 // [-1, 1]; deliberately NOT given the other modes' ×100 bake-in (it's already
 // dimensionless and bounded, unlike their raw 1/m-scale curvatures) — the outer
