@@ -25,6 +25,7 @@ interface GpuCommandEncoder {
 }
 interface GpuDevice {
   lost: Promise<{ message: string }>
+  destroy(): void
   queue: { writeBuffer(buffer: GpuBuffer, offset: number, data: ArrayBufferView, dataOffset?: number, size?: number): void; submit(commands: unknown[]): void }
   createBuffer(descriptor: { size: number; usage: number }): GpuBuffer
   createShaderModule(descriptor: { code: string }): unknown
@@ -84,6 +85,11 @@ function ready(): Promise<State | null> {
 /** Whether `navigator.gpu` gives a device (asks for it). */
 export async function webgpuSupported(): Promise<boolean> {
   return (await ready()) !== null
+}
+
+/** The page's device, for a test that loses it (`destroy()`). */
+export async function webgpuDevice(): Promise<{ destroy(): void } | null> {
+  return (await ready())?.device ?? null
 }
 
 function pipelineOf(s: State, kind: GpuKernel): Promise<GpuComputePipeline> {

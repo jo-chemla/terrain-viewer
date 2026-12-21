@@ -283,7 +283,7 @@ export async function localReliefValues(dem: DemAddress, z: number, x: number, y
       fine: centerTile.data, fineWidth: centerTile.width, n, coarse: padded, coarseStride: stride, coarseRows: stride,
       scale: ancestor.scale, xOffsetPx: ancestor.xOffsetTiles * n, yOffsetPx: ancestor.yOffsetTiles * n,
     })
-    if (gpu) return Float64Array.from(gpu)
+    if (gpu) return new Float64Array(gpu)
   }
   const values = new Float64Array(n * n)
   computeLocalRelief(centerTile.data, centerTile.width, n, n, padded, stride, stride, ancestor.scale, ancestor.xOffsetTiles * n, ancestor.yOffsetTiles * n, values)

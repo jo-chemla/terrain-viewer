@@ -34,17 +34,24 @@ fn atanf(x: f32) -> f32 {
   return r;
 }
 
-// The bilinear blend of (level - c): the differences are exact on Terrarium
-// heights, so the blend loses no bits to the height of the ground.
-fn bilinearDiff(layer: i32, gx: f32, gy: f32, c: f32) -> f32 {
+// The bilinear blend of (level - c) around a position of the level: a base
+// coordinate (levelCoord, exact) plus an offset given as its whole part and
+// its fraction, per axis (ox, oy). The cell and the weights come from the
+// fractions alone and the differences are exact on Terrarium heights: the
+// blend loses no bits to the size of the level nor to the height of the ground.
+fn bilinearDiff(layer: i32, bx: f32, ox: vec2f, by: f32, oy: vec2f, c: f32) -> f32 {
   let maxX = i32(P[${I.LEVEL_W}]) - 1;
   let maxY = i32(P[${I.LEVEL_H}]) - 1;
-  let fx0 = floor(gx);
-  let fy0 = floor(gy);
-  let fx = gx - fx0;
-  let fy = gy - fy0;
-  let ix = i32(fx0);
-  let iy = i32(fy0);
+  let bxi = floor(bx);
+  let byi = floor(by);
+  let sx = (bx - bxi) + ox.y;
+  let sy = (by - byi) + oy.y;
+  let cx = floor(sx);
+  let cy = floor(sy);
+  let fx = sx - cx;
+  let fy = sy - cy;
+  let ix = i32(bxi + ox.x + cx);
+  let iy = i32(byi + oy.x + cy);
   let x0 = clamp(ix, 0, maxX);
   let x1 = clamp(ix + 1, 0, maxX);
   let y0 = clamp(iy, 0, maxY);
@@ -58,10 +65,10 @@ fn bilinearDiff(layer: i32, gx: f32, gy: f32, c: f32) -> f32 {
   return a + b + d + e;
 }
 
-// A pixel of the tile in a level's own pixels (a coarse pixel i is the mean
-// of the fine pixels centred at i + 0.5).
+// Pixel i of the tile in a level's padded pixels (a coarse pixel j is the
+// mean of the fine pixels centred at j + 0.5; plus 1 for the border).
 fn levelCoord(base: i32, offset: i32, i: i32) -> f32 {
-  return (P[base + offset] + f32(i) + 0.5) / P[base] - 0.5;
+  return (P[base + offset] + f32(i) + 0.5) / P[base] + 0.5;
 }
 `
 
@@ -102,7 +109,7 @@ const HORIZON = main(`
       var md = -3.0e38;
       for (var s = 0; s < 3; s++) {
         let sub = aux(s, D + d);
-        md = max(md, bilinearDiff(r, ax + sub.x + 1.0, ay + sub.y + 1.0, c) * sgn);
+        md = max(md, bilinearDiff(r, ax, sub.xy, ay, sub.zw, c) * sgn);
       }
       t = max(t, md / P[lb + 3]);
     }
@@ -124,7 +131,7 @@ const LOCAL_DOMINANCE = main(`
     let pcy = levelCoord(lb, 2, row);
     for (var d = 0; d < D; d++) {
       let dir = aux(d, 0);
-      let diff = bilinearDiff(li, pcx + dir.x + 1.0, pcy + dir.y + 1.0, c);
+      let diff = bilinearDiff(li, pcx, dir.xy, pcy, dir.zw, c);
       // The observer stands 1.6 m above the pixel.
       sum += atanf((1.6 - diff) * P[lb + 3]);
     }
@@ -132,9 +139,9 @@ const LOCAL_DOMINANCE = main(`
   O[row * n + col] = sum / f32(count * D) * RAD_TO_DEG;`)
 
 const LOCAL_RELIEF = main(`
-  let gx = levelCoord(${I.LEVEL}, 1, col) + 1.0;
-  let gy = levelCoord(${I.LEVEL}, 2, row) + 1.0;
-  O[row * n + col] = -bilinearDiff(0, gx, gy, grid(col, row));`)
+  let gx = levelCoord(${I.LEVEL}, 1, col);
+  let gy = levelCoord(${I.LEVEL}, 2, row);
+  O[row * n + col] = -bilinearDiff(0, gx, vec2f(0.0), gy, vec2f(0.0), grid(col, row));`)
 
 const SHADOW = main(`
   let halo = i32(P[${I.HALO}]);

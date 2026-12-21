@@ -1,6 +1,7 @@
 import { atomWithStorage } from "jotai/utils"
 import type { TerrainSourceEntry, RasterSourceEntry } from "./source-schema"
-import { atom } from "jotai"
+import { atom, getDefaultStore } from "jotai"
+import { setReliefComputePath, type ReliefComputePath } from "./relief-compute"
 import { applyNewDefaults } from "./default-list"
 import { embedSafeStorage } from "./embed-storage"
 import { GLIHT_DEFAULT_BASE } from "./gliht-kmz"
@@ -835,7 +836,7 @@ export const changelogEntriesOpenAtom = atomWithStorage<Record<string, boolean>>
 // above — these are read synchronously in TerrainViewer's first-load
 // stateOverrides effect, which would otherwise see the pre-hydration default
 // instead of the real stored value.
-const betaEnabledAtom = atomWithStorage<{ tells: boolean; georef: boolean; atproto?: boolean; tileUrls?: boolean }>("betaEnabled", { tells: false, georef: false, atproto: false }, undefined, { getOnInit: true })
+const betaEnabledAtom = atomWithStorage<{ tells: boolean; georef: boolean; atproto?: boolean; tileUrls?: boolean; gpuCompute?: ReliefComputePath }>("betaEnabled", { tells: false, georef: false, atproto: false }, undefined, { getOnInit: true })
 export const tellsBetaEnabledAtom = booleanField(betaEnabledAtom, "tells")
 // The historical imagery sources left beta on 2026-10-08 (always on; a stored
 // `historical` key from before is ignored).
@@ -856,6 +857,21 @@ export const tileUrlsBetaEnabledAtom = atom(
   (get) => !!get(betaEnabledAtom).tileUrls,
   (get, set, on: boolean) => set(betaEnabledAtom, { ...get(betaEnabledAtom), tileUrls: on }),
 )
+/** Settings > Beta, "GPU compute for relief modes": where the tiles of sky
+ *  view, openness, local dominance and cast shadows are computed, the CPU
+ *  (default, in workers), WebGL 2 or WebGPU. Local only. The tile-address
+ *  builders read the choice from lib/relief-compute.ts, kept in step here;
+ *  a component that builds such an address reads this atom to draw again
+ *  when it changes. */
+export const reliefComputeAtom = atom(
+  (get) => get(betaEnabledAtom).gpuCompute ?? "cpu",
+  (get, set, path: ReliefComputePath) => {
+    setReliefComputePath(path)
+    set(betaEnabledAtom, { ...get(betaEnabledAtom), gpuCompute: path })
+  },
+)
+// The stored choice, before the first tile address is built.
+try { setReliefComputePath(getDefaultStore().get(betaEnabledAtom).gpuCompute ?? "cpu") } catch { /* no storage (Node): the CPU */ }
 
 // Bookmarks gallery modal: on (default) flattens every group's cards into one
 // continuous grid (each card's label prefixed with its project name) so

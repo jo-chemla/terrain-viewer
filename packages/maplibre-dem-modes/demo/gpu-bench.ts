@@ -134,9 +134,10 @@ function cases(dem: DemSource): Case[] {
     })
   }
   for (const radiusPx of [64, 256, 512]) {
-    const options = { azimuthDeg: 135, altitudeDeg: 20, radiusPx }
+    // Not a diagonal: there the march and the sweep read the same pixels.
+    const options = { azimuthDeg: 160, altitudeDeg: 20, radiusPx }
     list.push({
-      mode: `cast shadows, sun 135/20, r ${radiusPx}`,
+      mode: `cast shadows, sun 160/20, r ${radiusPx}`,
       tile: (compute, z, x, y) => shadowTile(dem, z, x, y, { ...options, compute }, never),
       input: (z, x, y) => shadowInput(dem, z, x, y, options, never),
       async compare(path, z, x, y) {
@@ -216,6 +217,8 @@ export async function runBenchmark(dem: DemSource, options: BenchOptions = {}, p
 export interface ScreenResult {
   /** From the change to the map at rest with every tile drawn. */
   ms: number
+  /** From the change to the last tile computed (no frame needed for it). */
+  computedMs: number
   tiles: number
   /** The longest time between two frames meanwhile. */
   longestFrameMs: number
@@ -225,7 +228,7 @@ export interface ScreenResult {
 /** Times a change that asks every tile on screen again. */
 export async function screenTest(
   map: { once(type: string, listener: () => void): unknown; triggerRepaint(): void },
-  change: () => void | Promise<void>, tilesDone: () => number,
+  change: () => void | Promise<void>, tilesDone: () => number, lastTileAt: () => number,
 ): Promise<ScreenResult> {
   let last = performance.now(), longest = 0, running = true
   const frame = (now: number) => {
@@ -244,7 +247,7 @@ export async function screenTest(
   await new Promise<void>((resolve) => map.once("idle", resolve))
   const ms = performance.now() - started
   running = false
-  return { ms, tiles: tilesDone(), longestFrameMs: longest, answeredBy: gpuStats.lastPath }
+  return { ms, computedMs: lastTileAt() - started, tiles: tilesDone(), longestFrameMs: longest, answeredBy: gpuStats.lastPath }
 }
 
 const fixed = (v: number | undefined, digits: number) => (v === undefined ? "" : v.toFixed(digits))

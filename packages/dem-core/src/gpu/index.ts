@@ -17,7 +17,7 @@ import type { ShadowKernelInput } from "../kernels/shadow.ts"
 export { horizonJob, localDominanceJob, localReliefJob, shadowJob, type GpuJob, type GpuKernel, type LocalReliefGpuInput } from "./jobs.ts"
 export { runReference, atanf } from "./reference.ts"
 export { runWebgl2, webgl2Supported, webgl2Context, setWebgl2Readback, type Webgl2Readback } from "./webgl2.ts"
-export { runWebgpu, webgpuSupported } from "./webgpu.ts"
+export { runWebgpu, webgpuSupported, webgpuDevice } from "./webgpu.ts"
 
 export type GpuPath = "webgl2" | "webgpu"
 /** Where a tile is computed. "auto": WebGL 2 where it runs, else WebGPU,

@@ -28,14 +28,16 @@
 import { localDominanceTile } from "@iconem/maplibre-dem-modes/relief"
 import { appDemCore, buildProtocolUrl, type UpstreamEncoding } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
+import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
-const LD_URL_RE = /^local-dominance:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?rmin=(\d+)&rmax=(\d+)$/
+// The end, `&compute=webgl2` or `&compute=webgpu`, is the beta GPU path (lib/relief-compute.ts).
+const LD_URL_RE = new RegExp(String.raw`^local-dominance:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?rmin=(\d+)&rmax=(\d+)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 export function buildLocalDominanceProtocolUrl(
   upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number,
   minRadiusPx = 8, maxRadiusPx = 32,
 ): string {
-  return `${buildProtocolUrl("local-dominance", upstreamTileTemplate, encoding, tileSize)}?rmin=${minRadiusPx}&rmax=${maxRadiusPx}`
+  return `${buildProtocolUrl("local-dominance", upstreamTileTemplate, encoding, tileSize)}?rmin=${minRadiusPx}&rmax=${maxRadiusPx}${reliefComputeQuery("&")}`
 }
 
 export async function localDominanceProtocol(
@@ -44,7 +46,7 @@ export async function localDominanceProtocol(
 ): Promise<{ data: TileImage }> {
   const match = params.url.match(LD_URL_RE)
   if (!match) throw new Error(`Invalid Local Dominance protocol URL: ${params.url}`)
-  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, rminStr, rmaxStr] = match
+  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, rminStr, rmaxStr, computeRaw] = match
   const encoding = encodingRaw as UpstreamEncoding
   const n = parseInt(tileSizeStr, 10)
   const upstreamTemplate = decodeURIComponent(encodedTemplate)
@@ -57,7 +59,7 @@ export async function localDominanceProtocol(
   // pool or the main thread in slices): @iconem/maplibre-dem-modes/relief.
   const pixels = await localDominanceTile(
     { core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y,
-    { minRadiusPx: parseInt(rminStr, 10), maxRadiusPx: parseInt(rmaxStr, 10) }, signal,
+    { minRadiusPx: parseInt(rminStr, 10), maxRadiusPx: parseInt(rmaxStr, 10), compute: reliefComputeOf(computeRaw) }, signal,
   )
   return { data: await toTileImage(pixels, n, n) }
 }

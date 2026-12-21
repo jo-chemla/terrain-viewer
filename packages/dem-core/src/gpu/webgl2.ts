@@ -76,6 +76,8 @@ function makeTexture(gl: WebGL2RenderingContext, target: number): WebGLTexture |
 /** Everything that lives in the context: made at start and after a restore. */
 function makeResources(s: State): void {
   const gl = s.gl
+  // Extensions go with the context: asked for again after a restore.
+  gl.getExtension("EXT_color_buffer_float")
   s.programs = new Map()
   s.packBuffers = []
   s.vao = gl.createVertexArray()

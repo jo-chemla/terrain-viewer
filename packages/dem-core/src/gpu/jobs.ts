@@ -82,6 +82,18 @@ export const P = {
 
 const EMPTY = new Float32Array(4)
 
+/** An offset in a level's pixels (columns, rows) as four floats: the whole
+ *  part and the fraction of each. A position in a level is a few hundred
+ *  pixels: added whole in 32 bits, its fraction would keep 1e-5 of a pixel,
+ *  which on steep ground is a visible part of a metre. The shaders add the
+ *  whole parts and the fractions apart and keep 1e-7. */
+function splitOffset(aux: Float32Array, at: number, dCol: number, dRow: number): void {
+  aux[at] = Math.floor(dCol)
+  aux[at + 1] = dCol - Math.floor(dCol)
+  aux[at + 2] = Math.floor(dRow)
+  aux[at + 3] = dRow - Math.floor(dRow)
+}
+
 function baseParams(n: number, gridW: number, auxW: number, levelW: number, levelH: number): Float32Array {
   const params = new Float32Array(PARAM_COUNT)
   params[P.N] = n
@@ -108,7 +120,8 @@ export function horizonJob(input: HorizonKernelInput): GpuJob | null {
   const S = FAR_SUB_ANGLES.length
   const auxW = Math.max(S, 1, ...rays.map((ray) => ray.offsets.length))
   // Rows 0 to D - 1: the steps of each ray (columns, rows, signed 1/distance).
-  // Rows D to 2 D - 1: the three spread directions of the far rings.
+  // Rows D to 2 D - 1: the three spread directions of the far rings, each
+  // offset as its whole part and its fraction (see splitOffset).
   const aux = new Float32Array(auxW * directions * 2 * 4)
   const params = baseParams(n, stride, auxW, levelW, levelW)
   for (let d = 0; d < directions; d++) {
@@ -121,9 +134,7 @@ export function horizonJob(input: HorizonKernelInput): GpuJob | null {
       aux[p + 2] = sign * ray.invDist[j]
     }
     for (let s = 0; s < S; s++) {
-      const p = ((directions + d) * auxW + s) * 4
-      aux[p] = table.farOffsets[d][s][1]
-      aux[p + 1] = table.farOffsets[d][s][0]
+      splitOffset(aux, ((directions + d) * auxW + s) * 4, table.farOffsets[d][s][1], table.farOffsets[d][s][0])
     }
   }
   params[P.STRIDE] = stride
@@ -156,8 +167,7 @@ export function localDominanceJob(input: LocalDominanceKernelInput): GpuJob | nu
   const aux = new Float32Array(LD_DIRECTIONS * 4)
   for (let d = 0; d < LD_DIRECTIONS; d++) {
     // The kernel's DIR_COLS and DIR_ROWS.
-    aux[d * 4] = Math.cos((2 * Math.PI * d) / LD_DIRECTIONS)
-    aux[d * 4 + 1] = Math.sin((2 * Math.PI * d) / LD_DIRECTIONS)
+    splitOffset(aux, d * 4, Math.cos((2 * Math.PI * d) / LD_DIRECTIONS), Math.sin((2 * Math.PI * d) / LD_DIRECTIONS))
   }
   const params = baseParams(n, centerWidth, LD_DIRECTIONS, levelW, levelH)
   params[P.STRIDE] = centerWidth

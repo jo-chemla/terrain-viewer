@@ -1,7 +1,7 @@
 // The GPU paths beside the CPU: one switch, the time of each tile, and a
 // benchmark of every heavy mode on the computer that opens the page.
-import { gpuStats, gpuSupport, type ComputePath, type HorizonDirections } from "@iconem/dem-core"
-import { reliefMode, type ReliefOptions } from "@iconem/maplibre-dem-modes/relief"
+import { gpuStats, gpuSupport, setWebgl2Readback, webgl2Context, webgpuDevice, type ComputePath, type HorizonDirections } from "@iconem/dem-core"
+import { reliefMode, reliefTile, type ReliefOptions } from "@iconem/maplibre-dem-modes/relief"
 import { lightingMode } from "@iconem/maplibre-dem-modes/lighting"
 import { dem, makeMap, maplibregl, select, slider, showValueUnderPointer } from "./shared.ts"
 import { runBenchmark, screenTest, renderRows, type ScreenResult } from "./gpu-bench.ts"
@@ -81,9 +81,9 @@ function screen(type: ReliefOptions["type"] | "shadow", options: { radius: numbe
     map.setLayoutProperty("relief", "visibility", shadows ? "none" : "visible")
     map.setLayoutProperty("shadow", "visibility", shadows ? "visible" : "none")
     restart()
-    if (shadows) shadow.set({ radius: options.radius, compute: options.compute, azimuth: 135 + Math.random() * 0.01 })
+    if (shadows) shadow.set({ radius: options.radius, compute: options.compute, azimuth: 160 })
     else relief.set({ type, ...options })
-  }, () => times.length)
+  }, () => times.length, () => lastTile)
 }
 
 const results = document.getElementById("results")!
@@ -94,4 +94,4 @@ document.getElementById("bench")!.addEventListener("click", async () => {
   results.replaceChildren(renderRows(rows))
 })
 
-Object.assign(window, { __demo: { map, relief, shadow, dem, runBenchmark, renderRows, screen, gpuStats, support } })
+Object.assign(window, { __demo: { map, relief, shadow, dem, runBenchmark, renderRows, screen, gpuStats, support, setWebgl2Readback, webgl2Context, webgpuDevice, reliefTile } })

@@ -34,13 +34,19 @@ export function runReference(job: GpuJob): Float32Array {
   const maxX = levelW - 1, maxY = levelH - 1
   const clamp = (v: number, hi: number) => (v < 0 ? 0 : v > hi ? hi : v)
 
-  /** The bilinear blend of (level - c) at (gx, gy): the four differences
-   *  are exact on Terrarium heights, so the blend loses no bits to the
-   *  height of the ground. */
-  function bilinearDiff(layer: number, gx: number, gy: number, c: number): number {
+  /** The bilinear blend of (level - c) around a position of the level: a
+   *  base coordinate (levelCoord, exact: halves of a power of two) plus an
+   *  offset given as its whole part and its fraction, per axis. The cell and
+   *  the weights come from the fractions alone, and the four differences are
+   *  exact on Terrarium heights: the blend loses no bits to the size of the
+   *  level nor to the height of the ground. */
+  function bilinearDiff(layer: number, bx: number, oxi: number, oxf: number, by: number, oyi: number, oyf: number, c: number): number {
     const L = levels[layer]
-    const fx0 = Math.floor(gx), fy0 = Math.floor(gy)
-    const fx = f(gx - fx0), fy = f(gy - fy0)
+    const bxi = Math.floor(bx), byi = Math.floor(by)
+    const sx = f(f(bx - bxi) + oxf), sy = f(f(by - byi) + oyf)
+    const cx = Math.floor(sx), cy = Math.floor(sy)
+    const fx0 = bxi + oxi + cx, fy0 = byi + oyi + cy
+    const fx = f(sx - cx), fy = f(sy - cy)
     const x0 = clamp(fx0, maxX), x1 = clamp(fx0 + 1, maxX)
     const y0 = clamp(fy0, maxY) * levelW, y1 = clamp(fy0 + 1, maxY) * levelW
     const ux = f(1 - fx), uy = f(1 - fy)
@@ -50,8 +56,10 @@ export function runReference(job: GpuJob): Float32Array {
     const e = f(f(f(L[y1 + x1] - c) * fx) * fy)
     return f(f(f(a + b) + d) + e)
   }
+  /** Pixel i of the tile in a level's padded pixels: (offset + i + 0.5) /
+   *  scale - 0.5, plus 1 for the level's border. */
   const levelCoord = (base: number, offset: number, i: number) =>
-    f(f(f(f(p[base + offset] + i) + 0.5) / p[base]) - 0.5)
+    f(f(f(f(p[base + offset] + i) + 0.5) / p[base]) + 0.5)
 
   if (job.kind === "horizon") {
     const halo = p[P.HALO], D = p[P.DIRS], svf = p[P.SVF] > 0.5, sign = p[P.SIGN], rings = p[P.LEVELS]
@@ -75,7 +83,7 @@ export function runReference(job: GpuJob): Float32Array {
             let md = -3e38
             for (let s = 0; s < 3; s++) {
               const q = ((D + d) * auxW + s) * 4
-              const v = f(bilinearDiff(r, f(f(ax + aux[q]) + 1), f(f(ay + aux[q + 1]) + 1), c) * sign)
+              const v = f(bilinearDiff(r, ax, aux[q], aux[q + 1], ay, aux[q + 2], aux[q + 3], c) * sign)
               if (v > md) md = v
             }
             const tr = f(md / p[lb + 3])
@@ -97,7 +105,7 @@ export function runReference(job: GpuJob): Float32Array {
           const lb = P.LEVEL + 4 * li
           const pcx = levelCoord(lb, 1, col), pcy = levelCoord(lb, 2, row)
           for (let d = 0; d < D; d++) {
-            const diff = bilinearDiff(li, f(f(pcx + aux[d * 4]) + 1), f(f(pcy + aux[d * 4 + 1]) + 1), c)
+            const diff = bilinearDiff(li, pcx, aux[d * 4], aux[d * 4 + 1], pcy, aux[d * 4 + 2], aux[d * 4 + 3], c)
             // The observer stands 1.6 m above the pixel.
             sum = f(sum + atanf(f(f(f(1.6) - diff) * p[lb + 3])))
           }
@@ -107,10 +115,10 @@ export function runReference(job: GpuJob): Float32Array {
     }
   } else if (job.kind === "localRelief") {
     for (let row = 0; row < n; row++) {
-      const gy = f(levelCoord(P.LEVEL, 2, row) + 1)
+      const gy = levelCoord(P.LEVEL, 2, row)
       for (let col = 0; col < n; col++) {
-        const gx = f(levelCoord(P.LEVEL, 1, col) + 1)
-        out[row * n + col] = -bilinearDiff(0, gx, gy, grid[row * gridW + col])
+        const gx = levelCoord(P.LEVEL, 1, col)
+        out[row * n + col] = -bilinearDiff(0, gx, 0, 0, gy, 0, 0, grid[row * gridW + col])
       }
     }
   } else {

@@ -45,13 +45,18 @@ float atanf(float x) {
   return x < 0.0 ? -r : r;
 }
 
-// The bilinear blend of (level - c): the differences are exact on Terrarium
-// heights, so the blend loses no bits to the height of the ground.
-float bilinearDiff(int layer, float gx, float gy, float c) {
+// The bilinear blend of (level - c) around a position of the level: a base
+// coordinate (levelCoord, exact) plus an offset given as its whole part and
+// its fraction, per axis (ox, oy). The cell and the weights come from the
+// fractions alone and the differences are exact on Terrarium heights: the
+// blend loses no bits to the size of the level nor to the height of the ground.
+float bilinearDiff(int layer, float bx, vec2 ox, float by, vec2 oy, float c) {
   int maxX = int(u_p[${P.LEVEL_W}]) - 1, maxY = int(u_p[${P.LEVEL_H}]) - 1;
-  float fx0 = floor(gx), fy0 = floor(gy);
-  float fx = gx - fx0, fy = gy - fy0;
-  int ix = int(fx0), iy = int(fy0);
+  float bxi = floor(bx), byi = floor(by);
+  float sx = (bx - bxi) + ox.y, sy = (by - byi) + oy.y;
+  float cx = floor(sx), cy = floor(sy);
+  float fx = sx - cx, fy = sy - cy;
+  int ix = int(bxi + ox.x + cx), iy = int(byi + oy.x + cy);
   int x0 = clamp(ix, 0, maxX), x1 = clamp(ix + 1, 0, maxX);
   int y0 = clamp(iy, 0, maxY), y1 = clamp(iy + 1, 0, maxY);
   float ux = 1.0 - fx, uy = 1.0 - fy;
@@ -62,10 +67,10 @@ float bilinearDiff(int layer, float gx, float gy, float c) {
   return a + b + d + e;
 }
 
-// A pixel of the tile in a level's own pixels (a coarse pixel i is the mean
-// of the fine pixels centred at i + 0.5).
+// Pixel i of the tile in a level's padded pixels (a coarse pixel j is the
+// mean of the fine pixels centred at j + 0.5; plus 1 for the border).
 float levelCoord(int base, int offset, int i) {
-  return (u_p[base + offset] + float(i) + 0.5) / u_p[base] - 0.5;
+  return (u_p[base + offset] + float(i) + 0.5) / u_p[base] + 0.5;
 }
 `
 
@@ -92,7 +97,7 @@ void main() {
       float md = -3.0e38;
       for (int s = 0; s < 3; s++) {
         vec4 sub = aux(s, D + d);
-        md = max(md, bilinearDiff(r, ax + sub.x + 1.0, ay + sub.y + 1.0, c) * sgn);
+        md = max(md, bilinearDiff(r, ax, sub.xy, ay, sub.zw, c) * sgn);
       }
       t = max(t, md / u_p[lb + 3]);
     }
@@ -115,7 +120,7 @@ void main() {
     float pcx = levelCoord(lb, 1, col), pcy = levelCoord(lb, 2, row);
     for (int d = 0; d < D; d++) {
       vec4 dir = aux(d, 0);
-      float diff = bilinearDiff(li, pcx + dir.x + 1.0, pcy + dir.y + 1.0, c);
+      float diff = bilinearDiff(li, pcx, dir.xy, pcy, dir.zw, c);
       // The observer stands 1.6 m above the pixel.
       sum += atanf((1.6 - diff) * u_p[lb + 3]);
     }
@@ -127,8 +132,8 @@ void main() {
 const LOCAL_RELIEF = `${COMMON}
 void main() {
   int row = int(gl_FragCoord.y), col = int(gl_FragCoord.x);
-  float gx = levelCoord(${P.LEVEL}, 1, col) + 1.0, gy = levelCoord(${P.LEVEL}, 2, row) + 1.0;
-  o_value = vec4(-bilinearDiff(0, gx, gy, grid(col, row)), 0.0, 0.0, 1.0);
+  float gx = levelCoord(${P.LEVEL}, 1, col), gy = levelCoord(${P.LEVEL}, 2, row);
+  o_value = vec4(-bilinearDiff(0, gx, vec2(0.0), gy, vec2(0.0), grid(col, row)), 0.0, 0.0, 1.0);
 }
 `
 

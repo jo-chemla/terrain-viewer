@@ -17,8 +17,10 @@
 import { type UpstreamEncoding, buildProtocolUrl } from "./normal-derived-protocol"
 import { runHorizonAngleProtocol, type HorizonPrecision } from "./horizon-angle"
 import type { TileImage } from "./tile-image"
+import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
-const SVF_URL_RE = /^svf:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?r=(\d+)&precision=(precise|fast)$/
+// The end, `&compute=webgl2` or `&compute=webgpu`, is the beta GPU path (lib/relief-compute.ts).
+const SVF_URL_RE = new RegExp(String.raw`^svf:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?r=(\d+)&precision=(precise|fast)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 // `radiusPx` is the user-facing "Search Radius" control — how many same-zoom
 // pixels each of the 8 rays marches outward (in "precise" precision — see
@@ -26,7 +28,7 @@ const SVF_URL_RE = /^svf:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\
 export function buildSvfProtocolUrl(
   upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number, radiusPx = 8, precision: HorizonPrecision = "precise",
 ): string {
-  return `${buildProtocolUrl("svf", upstreamTileTemplate, encoding, tileSize)}?r=${radiusPx}&precision=${precision}`
+  return `${buildProtocolUrl("svf", upstreamTileTemplate, encoding, tileSize)}?r=${radiusPx}&precision=${precision}${reliefComputeQuery("&")}`
 }
 
 export async function svfProtocol(
@@ -35,7 +37,7 @@ export async function svfProtocol(
 ): Promise<{ data: TileImage }> {
   const match = params.url.match(SVF_URL_RE)
   if (!match) throw new Error(`Invalid SVF protocol URL: ${params.url}`)
-  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, radiusStr, precisionRaw] = match
+  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, radiusStr, precisionRaw, computeRaw] = match
   const encoding = encodingRaw as UpstreamEncoding
   const n = parseInt(tileSizeStr, 10)
   const upstreamTemplate = decodeURIComponent(encodedTemplate)
@@ -50,5 +52,6 @@ export async function svfProtocol(
     signal: abortController.signal,
     radiusPx, precision, sign: 1,
     aggregate: "svf",
+    compute: reliefComputeOf(computeRaw),
   })
 }
