@@ -38,6 +38,8 @@ import { terrainTileSpec, terrainTileInputs, terrainTileExtras, makeElevationCol
 export { terrainTileSpec, terrainTileInputs, terrainTileExtras, dispatchTile, customScheme, loadTileBitmap }
 // The tile service hands the protocols its own decoded-tile cache (dem.mjs).
 export { setDecodedTileLoader } from "../lib/normal-derived-protocol"
+// The two packings read back (dem.mjs and direct.mjs decode tiles with them).
+export { terrariumToElevation, terrainrgbToElevation } from "../lib/elevation-encoding"
 export type { TerrainTileSpec }
 
 let registered = false

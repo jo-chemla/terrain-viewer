@@ -172,15 +172,16 @@ function tileUrl(template, z, x, y) {
     .replace("{bbox-epsg-3857}", [-ORIGIN + x * span, ORIGIN - (y + 1) * span, -ORIGIN + (x + 1) * span, ORIGIN - y * span].join(","))
 }
 
-/** RGBA to elevations, with the source's packing. `holeBelow`: alpha under
+/** RGBA to elevations, with the source's packing (the two named packings are
+ *  dem-core's functions, through the bundle `A`). `holeBelow`: alpha under
  *  which a pixel is a hole (the app's protocols write holes with 254). */
-function decode(data, n, dem, holeBelow) {
+function decode(data, n, dem, holeBelow, A) {
   const out = new Float32Array(n)
   const c = dem.customEncoding, mapbox = dem.encoding === "mapbox"
   for (let i = 0, o = 0; i < n; i++, o += 4) {
     const r = data[o], g = data[o + 1], b = data[o + 2]
     const v = c ? r * c.redFactor + g * c.greenFactor + b * c.blueFactor - c.baseShift
-      : mapbox ? -10000 + (r * 65536 + g * 256 + b) * 0.1 : r * 256 + g + b / 256 - 32768
+      : mapbox ? A.terrainrgbToElevation(r, g, b) : A.terrariumToElevation(r, g, b)
     out[i] = data[o + 3] < holeBelow || v < -12000 ? NaN : v
   }
   return out
@@ -238,6 +239,7 @@ export function loadTileUrl(url, enc) {
   demStats.loads++
   const promise = (async () => {
     let data, width, height, holeBelow
+    const A = await app()
     if (/^https?:\/\//.test(url)) {
       const res = await fetchTile(url)
       if (res.status === 401 || res.status === 403) refused.set(enc.tiles ?? url, res.status)
@@ -246,7 +248,6 @@ export function loadTileUrl(url, enc) {
       data = r.data; width = r.info.width; height = r.info.height; holeBelow = 1
     } else {
       // One of the app's schemes, through its own reader (lib/normal-derived-protocol.ts).
-      const A = await app()
       const bitmap = await A.loadTileBitmap(url, AbortSignal.timeout(60000))
       if (!bitmap) return null
       const px = await pixelsOf({ data: bitmap })
@@ -254,7 +255,7 @@ export function loadTileUrl(url, enc) {
       // The archives we host mark the outside of their data in blue (lib/hosted-terrain.ts).
       if (/\/hosted-terrain\/[^/]+\.pmtiles\//.test(url)) for (let i = 0; i < data.length; i += 4) if (data[i + 2] & 1) data[i + 3] = 0
     }
-    return { width, height, data: decode(data, width * height, enc, holeBelow) }
+    return { width, height, data: decode(data, width * height, enc, holeBelow, A) }
   })().catch(() => null)
   const entry = { promise, bytes: 0 }
   tiles.set(key, entry)

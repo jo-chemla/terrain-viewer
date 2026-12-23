@@ -454,6 +454,7 @@ function protocolTile(p, z, x, y, side) {
  *  Every tile the rectangle overlaps is computed whole: callers ask for the
  *  pixels they read (readRange), not a margin. */
 async function protocolWindow(p, z, side, x0, y0, w, h) {
+  const { terrainrgbToElevation, terrariumToElevation } = await app()
   const ch = p.rgba ? 4 : 1
   const out = new Float32Array(w * h * ch).fill(p.rgba ? 0 : NaN)
   const n = 2 ** z
@@ -475,7 +476,7 @@ async function protocolWindow(p, z, side, x0, y0, w, h) {
         if (p.rgba) { const a = d[o + 3] / 255; out[q * 4] = (d[o] / 255) * a; out[q * 4 + 1] = (d[o + 1] / 255) * a; out[q * 4 + 2] = (d[o + 2] / 255) * a; out[q * 4 + 3] = a }
         // `holes`: a difference writes a pixel missing from either side as
         // 0 m with alpha 254 (demdiff-protocol.ts); here it is no data.
-        else if (d[o + 3] !== 0 && !(p.holes && d[o + 3] === 254)) out[q] = mapbox ? -10000 + (d[o] * 65536 + d[o + 1] * 256 + d[o + 2]) * 0.1 : d[o] * 256 + d[o + 1] + d[o + 2] / 256 - 32768
+        else if (d[o + 3] !== 0 && !(p.holes && d[o + 3] === 254)) out[q] = mapbox ? terrainrgbToElevation(d[o], d[o + 1], d[o + 2]) : terrariumToElevation(d[o], d[o + 1], d[o + 2])
       }
     }))
   }

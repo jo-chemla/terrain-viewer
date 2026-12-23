@@ -14,6 +14,7 @@ import { useClientDemUpstream } from "@/components/LayersAndSources/MapSources"
 import { buildGdalWmsXml } from "@/lib/build-gdal-xml"
 import { fromArrayBuffer } from "geotiff"
 import { encodeFloat32GeoTiff, toMercatorBbox } from "@/lib/float-geotiff"
+import { terrainrgbToElevation, terrariumToElevation } from "@/lib/elevation-encoding"
 import { viewOrigin } from "@/lib/export-origin"
 import { terrainFileCredit } from "@/lib/terrain-credit"
 import { defaultExportName } from "@/lib/export-names"
@@ -351,9 +352,9 @@ export const DownloadSection: React.FC<{
 
     for (let i = 0; i < width * height; i++) {
       if (encoding === "terrainrgb") {
-        elevationData[i] = -10000 + (r[i] * 256 * 256 + g[i] * 256 + b[i]) * 0.1
+        elevationData[i] = terrainrgbToElevation(r[i], g[i], b[i])
       } else {
-        elevationData[i] = r[i] * 256 + g[i] + b[i] / 256 - 32768
+        elevationData[i] = terrariumToElevation(r[i], g[i], b[i])
       }
     }
 
