@@ -27,7 +27,7 @@ import {
 } from "@/lib/river-rem"
 import { sampleRiverLines, riverTrendPoints, trendPointsExtent, fillRiverTrend, type RiverSamples } from "@/lib/river-rem-pipeline"
 import { boxFitsQuery, fetchWaterways, OverpassError, type WaterwayKinds } from "@/lib/overpass-rivers"
-import { jumpFloodLabels } from "@/lib/river-rem-gpu"
+import { jumpFloodLabels } from "@iconem/maplibre-dem-modes/hydrology"
 import { buildRiverRemProtocolUrl, setRiverRemTrend, onRiverRemTile, riverRemElevationRange } from "@/lib/river-rem-protocol"
 import { buildRemColorExpression, type RemStretch } from "@/lib/river-rem-style"
 import {

@@ -12,7 +12,9 @@
     "./analysis": "./src/analysis.ts",
     "./lighting": "./src/lighting.ts",
     "./difference": "./src/difference.ts",
-    "./isolines": "./src/isolines.ts"
+    "./isolines": "./src/isolines.ts",
+    "./hydrology": "./src/hydrology.ts",
+    "./hydrology/river-rem": "./src/hydrology/river-rem.ts"
   },
   "types": "./src/index.ts",
   "files": [
@@ -28,7 +30,9 @@
       "./analysis": { "types": "./dist/analysis.d.ts", "default": "./dist/analysis.js" },
       "./lighting": { "types": "./dist/lighting.d.ts", "default": "./dist/lighting.js" },
       "./difference": { "types": "./dist/difference.d.ts", "default": "./dist/difference.js" },
-      "./isolines": { "types": "./dist/isolines.d.ts", "default": "./dist/isolines.js" }
+      "./isolines": { "types": "./dist/isolines.d.ts", "default": "./dist/isolines.js" },
+      "./hydrology": { "types": "./dist/hydrology.d.ts", "default": "./dist/hydrology.js" },
+      "./hydrology/river-rem": { "types": "./dist/hydrology/river-rem.d.ts", "default": "./dist/hydrology/river-rem.js" }
     },
     "types": "./dist/index.d.ts"
   },
