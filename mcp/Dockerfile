@@ -26,6 +26,8 @@ COPY patches ./patches
 COPY docs/package.json docs/package.json
 COPY slides/package.json slides/package.json
 COPY theme-editor/package.json theme-editor/package.json
+# The elevation packages the app's protocols are built on (workspace packages, read as source).
+COPY packages ./packages
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter .
 COPY lib ./lib
 COPY components ./components

@@ -12,6 +12,7 @@ on:
       - "mcp/**"
       - "tile-server/**"
       - "lib/**"
+      - "packages/**"
       - ".github/workflows/docker-publish.yml"
   workflow_dispatch:
 
