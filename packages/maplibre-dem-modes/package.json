@@ -10,7 +10,9 @@
     ".": "./src/index.ts",
     "./relief": "./src/relief.ts",
     "./analysis": "./src/analysis.ts",
-    "./lighting": "./src/lighting.ts"
+    "./lighting": "./src/lighting.ts",
+    "./difference": "./src/difference.ts",
+    "./isolines": "./src/isolines.ts"
   },
   "types": "./src/index.ts",
   "files": [
@@ -24,7 +26,9 @@
       ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
       "./relief": { "types": "./dist/relief.d.ts", "default": "./dist/relief.js" },
       "./analysis": { "types": "./dist/analysis.d.ts", "default": "./dist/analysis.js" },
-      "./lighting": { "types": "./dist/lighting.d.ts", "default": "./dist/lighting.js" }
+      "./lighting": { "types": "./dist/lighting.d.ts", "default": "./dist/lighting.js" },
+      "./difference": { "types": "./dist/difference.d.ts", "default": "./dist/difference.js" },
+      "./isolines": { "types": "./dist/isolines.d.ts", "default": "./dist/isolines.js" }
     },
     "types": "./dist/index.d.ts"
   },
@@ -35,7 +39,12 @@
     "test": "cd ../.. && node scripts/test-lib.mjs packages/maplibre-dem-modes/test/modes.test.ts"
   },
   "dependencies": {
-    "@iconem/dem-core": "workspace:*"
+    "@iconem/dem-core": "workspace:*",
+    "d3-contour": "^4.0.2",
+    "pbf": "4.0.1"
+  },
+  "devDependencies": {
+    "@types/d3-contour": "^3.0.6"
   },
   "peerDependencies": {
     "maplibre-gl": ">=4"

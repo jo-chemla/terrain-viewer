@@ -500,9 +500,19 @@ importers:
       '@iconem/dem-core':
         specifier: workspace:*
         version: link:../dem-core
+      d3-contour:
+        specifier: ^4.0.2
+        version: 4.0.2
       maplibre-gl:
         specifier: '>=4'
         version: 6.13.0
+      pbf:
+        specifier: 4.0.1
+        version: 4.0.1
+    devDependencies:
+      '@types/d3-contour':
+        specifier: ^3.0.6
+        version: 3.0.6
 
   slides:
     dependencies:
