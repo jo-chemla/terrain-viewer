@@ -47,10 +47,10 @@ In the order of interest:
 |---|---|---|---|
 | 1 | Relief visualization for archaeology | Sky-view factor, positive and negative openness, local dominance, local relief model | `svf`, `openness`, `local-dominance`, `lrm` protocols, `horizon-kernel.ts`, `local-dominance-kernel.ts` |
 | 2 | Terrain analysis | Slope, aspect, six curvatures, TPI, TRI, roughness, blobness | `slope`, `aspect`, `curvature`, `tpi`, `tri`, `roughness`, `blobness` protocols |
-| 3 | Lighting | Cast shadows for a sun position, normals, Phong, matcap | `shadow`, `normals`, `phong`, `matcap` protocols, `shadow-kernel.ts`, `gpu-*-compute.ts` |
+| 3 | Lighting | Cast shadows for a sun position, normals, Phong, matcap | `shadow`, `normals`, `phong`, `matcap` protocols, `shadow-kernel.ts`, the WebGL shaders of normals, Phong and matcap (in the package since 2026-12-24: `src/gpu`) |
 | 4a | Float32 GeoTIFF as terrain | A COG, a WMS or an ArcGIS ImageServer that answers in Float32, as `raster-dem` tiles | `float32dem-protocol.ts` |
 | 4b | Other elevation formats | LERC, quantized mesh, VRT mosaics | `lerc`, `quantized-mesh`, `vrt` protocols |
-| 5 | Smaller pieces, later | River REM, DEM difference, iso-lines as vector tiles, the Terra Draw adapter for several synced maps | `river-rem`, `demdiff`, `isoband` protocols |
+| 5 | Smaller pieces, later | River REM, DEM difference, iso-lines as vector tiles, the Terra Draw adapter for several synced maps | `river-rem`, `demdiff`, `isoband` protocols: in `maplibre-dem-modes` since 2026-12-24 as `/hydrology`, `/difference` and `/isolines`, with the mound detector as `/mounds` |
 
 ## What maplibre-gl-shading does, and what we take from it
 
@@ -121,8 +121,10 @@ Three, in one folder of this repository's pnpm workspace (`packages/`, as `theme
 | Package | Holds | Depends on |
 |---|---|---|
 | `dem-core` | The table above, and the kernels as plain functions (`Float32Array` in, `Float32Array` out). No MapLibre | nothing |
-| `maplibre-dem-modes` | Parts 1, 2 and 3, each under its own entry: `/relief`, `/analysis`, `/lighting` | `dem-core`; MapLibre as a peer |
+| `maplibre-dem-modes` | Parts 1, 2 and 3, each under its own entry: `/relief`, `/analysis`, `/lighting`; of part 5, `/difference`, `/isolines`, `/hydrology` (River REM), and `/mounds` (the mound and pit detector) | `dem-core`; MapLibre as a peer |
 | `maplibre-dem-formats` | Part 4, one entry per format (`/geotiff`, `/lerc`, `/quantized-mesh`, `/vrt`), because each brings a heavy library | `dem-core`; `geotiff`, `lerc` or loaders.gl per entry |
+
+A fourth, small one since 2026-12-24: `@iconem/maplibre-tile-grids` (`packages/maplibre-tile-grids`, no dependency), imagery tiles cut in EPSG:3395 or EPSG:4326 warped to Web Mercator (`epsg3395://`, `epsg4326://`). It reads pictures, not elevation, so it fits none of the three; whether it is published, and under that name, is to decide.
 
 Three packages and not ten: they share a version, and a bundler drops the entries an app does not import. The scope is `@iconem`: `@iconem/dem-core`, `@iconem/maplibre-dem-modes`, `@iconem/maplibre-dem-formats`. No package exists under that scope on npm yet, so the organisation has to be created there.
 
