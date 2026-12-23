@@ -6,7 +6,7 @@
 // Rows: the grids are uploaded as stored (row 0 = north) and a fragment's row
 // is gl_FragCoord.y. The render and readPixels are both bottom-up, which
 // cancels: the values read back are row by row from the north (the same
-// trick as the app's lib/gpu-normal-compute.ts).
+// trick as the app's packages/maplibre-dem-modes/src/gpu/normals.ts).
 import { P, PARAM_COUNT, type GpuKernel } from "./jobs.ts"
 
 export const VERTEX_GLSL = `#version 300 es

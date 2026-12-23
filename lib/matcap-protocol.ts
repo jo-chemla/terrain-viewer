@@ -14,7 +14,7 @@
 // this app shares, cached independent of rotation/exaggeration — dragging
 // the "Sphere Rotation" slider never re-derives it). The matcap lookup
 // itself (rotate the normal's (x, y), use the rotated (x, y) as a UV into
-// the matcap material image) runs on the GPU via gpu-matcap-compute.ts —
+// the matcap material image) runs on the GPU via computeMatcapPixelsGPU (packages/maplibre-dem-modes/src/gpu/matcap.ts) —
 // this is real per-tile recompute work (MapLibre's raster-source model has
 // no live-uniform hook, so every rotation/exaggeration change still costs a
 // full tile round-trip through addProtocol → PNG encode → async decode →
@@ -22,9 +22,8 @@
 // back to an equivalent CPU loop if WebGL2 is ever unavailable.
 import { computeNormalPixels } from "./normals-protocol"
 import { buildProtocolUrl, formatUrlNumber, type UpstreamEncoding } from "./normal-derived-protocol"
-import { computeMatcapPixelsGPU } from "./gpu-matcap-compute"
 import { toTileImage, type TileImage } from "./tile-image"
-import { shadeMatcap } from "@iconem/maplibre-dem-modes/lighting"
+import { shadeMatcap, computeMatcapPixelsGPU } from "@iconem/maplibre-dem-modes/lighting"
 
 const MATCAP_URL_RE = /^matcap:\/\/([^/]+)\/(-?[\d.]+)\/(-?[\d.]+)\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
 
@@ -68,7 +67,7 @@ let __currentParamsKey = ""
 // The CPU loop, reached only if computeMatcapPixelsGPU returns null (no
 // WebGL2), is shadeMatcap of @iconem/maplibre-dem-modes/lighting: same math,
 // same output layout. It keeps the pictures' pixels per address (the GPU path
-// uploads its own WebGL texture, see gpu-matcap-compute.ts's
+// uploads its own WebGL texture, see computeMatcapPixelsGPU (packages/maplibre-dem-modes/src/gpu/matcap.ts)'s
 // getMatcapTexture); the list is a fixed curated one (lib/matcap-textures.ts),
 // so that cache never meaningfully grows.
 

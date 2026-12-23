@@ -20,7 +20,7 @@
 //    left-handed tile frame that mirrored the matcap's U axis facing
 //    east/west.
 //  - "Absolute": the tile-space orthographic lookup, UV = N.xy*0.5+0.5 —
-//    identical to the raster pipeline (gpu-matcap-compute.ts /
+//    identical to the raster pipeline (computeMatcapPixelsGPU (packages/maplibre-dem-modes/src/gpu/matcap.ts) /
 //    matcap-protocol.ts), pinned to compass directions and unaffected by
 //    camera orientation. The two conventions coincide exactly at a
 //    top-down, north-up camera.
@@ -101,7 +101,7 @@ export type MatcapLiveOptions = {
   matcapUrl: string
   /** Spins the material's apparent orientation only (never the surface
    *  geometry) — same "Sphere Rotation" convention as matcap-protocol.ts /
-   *  gpu-matcap-compute.ts. */
+   *  computeMatcapPixelsGPU (packages/maplibre-dem-modes/src/gpu/matcap.ts). */
   rotationDeg: number
   exaggeration: number
   opacity: number
@@ -196,7 +196,7 @@ void main() {
               0.5 - 0.5 * dot(nGeo, u_cameraUp));
   } else {
     // "Absolute": tile-space orthographic lookup, byte-identical in
-    // convention to gpu-matcap-compute.ts / matcap-protocol.ts — pinned to
+    // convention to computeMatcapPixelsGPU (packages/maplibre-dem-modes/src/gpu/matcap.ts) / matcap-protocol.ts — pinned to
     // compass directions (east slopes sample the sphere's right, south its
     // bottom), unaffected by camera orientation.
     uv = rotatedN.xy * 0.5 + 0.5;
@@ -514,7 +514,7 @@ export class MatcapLiveLayer implements CustomLayerInterface {
   }
 
   /** Fetches + uploads the material image for a new matcapUrl — mirrors
-   *  gpu-matcap-compute.ts's getMatcapTexture, instance-scoped here (rather
+   *  computeMatcapPixelsGPU (packages/maplibre-dem-modes/src/gpu/matcap.ts)'s getMatcapTexture, instance-scoped here (rather
    *  than that module's shared cache) since this layer already owns its own
    *  GL resources end-to-end. */
   private loadMatcapTexture(gl: WebGL2RenderingContext, url: string) {

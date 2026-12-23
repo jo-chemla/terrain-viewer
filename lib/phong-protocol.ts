@@ -5,7 +5,7 @@
 // exact same automatic way the raster basemap already is. See
 // lib/matcap-protocol.ts's header for why this is a plain raster tile
 // rather than a custom WebGL layer with its own mesh, and for why the
-// shading math below runs on the GPU (gpu-phong-compute.ts) rather than a
+// shading math below runs on the GPU (computePhongPixelsGPU (packages/maplibre-dem-modes/src/gpu/phong.ts)) rather than a
 // JS loop — every light-direction/strength change still costs a full tile
 // round-trip through addProtocol (MapLibre's raster-source model has no
 // live-uniform hook), so accelerating the actual per-pixel math matters even
@@ -22,9 +22,8 @@
 // that same space with no rotation needed.
 import { computeNormalPixels } from "./normals-protocol"
 import { buildProtocolUrl, formatUrlNumber, type UpstreamEncoding } from "./normal-derived-protocol"
-import { computePhongPixelsGPU } from "./gpu-phong-compute"
 import { toTileImage, type TileImage } from "./tile-image"
-import { lightVector, shadePhong, type PhongFresnel } from "@iconem/maplibre-dem-modes/lighting"
+import { lightVector, shadePhong, computePhongPixelsGPU, type PhongFresnel } from "@iconem/maplibre-dem-modes/lighting"
 
 export type { PhongFresnel }
 
@@ -134,7 +133,7 @@ export async function phongProtocol(
   // however brightly lit, is never a "highlight") — only specular can push
   // the total past 1 into the highlight regime, so regular sunlit slopes
   // stay in the ordinary shadow/neutral range and only sharp glints whiten.
-  // (See gpu-phong-compute.ts's fragment shader for the GPU version of this
+  // (See computePhongPixelsGPU (packages/maplibre-dem-modes/src/gpu/phong.ts)'s fragment shader for the GPU version of this
   // exact same encoding.)
   const out = computePhongPixelsGPU(normalPixels, n, diffuseStrength, specularStrength, lightVec, exaggeration, fresnel)
     ?? shadePhong(normalPixels, n, diffuseStrength, specularStrength, lightVec, exaggeration, fresnel)

@@ -1,9 +1,9 @@
 // GPU-accelerated replacement for the per-pixel JS loop in
-// lib/matcap-protocol.ts — same math (rotate the normal's xy, look up the
+// a matcap tile — same math (rotate the normal's xy, look up the
 // matcap material by the rotated (x, y) as UV), run once per pixel in a
 // WebGL2 fragment shader instead of a JS `for` loop. This is the shading
 // step ONLY — the per-tile normal map itself is still computed (and cached,
-// independent of rotation) by lib/gpu-normal-compute.ts / normals-protocol.ts;
+// independent of rotation) by ./normals.ts / normals-protocol.ts;
 // this module just consumes that already-computed Uint8ClampedArray as its
 // input texture, so dragging the "Sphere Rotation" slider never re-derives
 // the surface normal, only re-shades from it.
@@ -12,7 +12,7 @@
 // (now-deleted) MatcapGlLayer fragment shader already had verified working —
 // see git history for that file if the derivation ever needs re-checking.
 //
-// Row-order: identical reasoning to gpu-normal-compute.ts's header comment —
+// Row-order: identical reasoning to ./normals.ts's header comment —
 // the input normal texture is uploaded un-flipped (row 0 = north/top,
 // matching computeNormalPixels's own array layout), and `gl_FragCoord.y`
 // used directly as the texel row index — render's bottom-up viewport-Y and

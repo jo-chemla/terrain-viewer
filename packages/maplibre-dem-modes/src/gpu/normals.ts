@@ -1,9 +1,9 @@
 // GPU-accelerated replacement for the per-pixel JS loop in
-// lib/normals-protocol.ts's computeNormalPixels — same Horn-gradient math,
+// the lighting tiles (../lighting-tiles.ts)'s computeNormalPixels — same Horn-gradient math,
 // same output encoding (R/G/B = nx/ny/nz * 0.5 + 0.5), just run once per
 // pixel in a WebGL2 fragment shader instead of a JS `for` loop with a
 // sqrt+several multiplies per pixel. This is the expensive, shared step
-// behind both lib/matcap-protocol.ts and lib/phong-protocol.ts, so
+// behind both a matcap tile and a Phong tile, so
 // accelerating it here speeds up both.
 //
 // Row-order note (the one genuinely easy way to get this wrong): the
