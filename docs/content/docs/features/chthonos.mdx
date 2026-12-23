@@ -1,0 +1,220 @@
+---
+title: CHTHONOS earthwork candidates
+icon: ScanSearch
+description: "CHTHONOS lists 267 unverified candidates for unrecorded structures, 29 of them from open lidar. Its lidar views redone in Terrain Viewer on eleven candidates, what each shows, and what of the method can be reproduced"
+---
+
+[CHTHONOS](https://mjsechrest2.github.io/chthonos-archaeological-forensics/) is a project by Michael Sechrest that looks for unrecorded archaeological structures in open data: lidar terrain in Europe and the United States, satellite images in the deserts of Jordan and Saudi Arabia. Its code and its results are [on GitHub](https://github.com/mjsechrest2/chthonos-archaeological-forensics). It is the land part of a trilogy with [Pelagos](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/), whose proposed wreck names we looked at on the [Shipwrecks](/features/shipwrecks#names-from-pelagos) page.
+
+This page redoes the project's lidar views with our own modes on eleven of its candidates, says honestly what we see at each, and then answers: [can the method be reproduced here?](#can-the-method-be-reproduced-here)
+
+**Every place on this page is a candidate, not a discovery.** The project says so itself: each is "a Candidate Uncharted Archaeological Structure derived from open remote-sensing physics, not a confirmed excavation discovery". Nobody has checked any of them on the ground, and the open registers the project compares with are not the archaeologists' own records.
+
+## Where the candidates are, and what we do not show
+
+The author publishes the position of every candidate, in his [catalog](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/data/chthonos_ironclad_catalog.csv) and on his map. We do not repeat them. These places are in no public register, and a position on a map is an invitation to dig. So this page names each candidate by the author's identifier and by its region only, shows pictures of the terrain, and has no coordinates, no place names below the region, no map and no link that opens the app on a candidate. To see where one is, follow the link to the author's own record.
+
+The lidar views below are easy to make again for anyone who has the position: the [recipe](#the-views-and-their-settings) is given in full.
+
+## What the project claims
+
+The numbers differ from one page of the project to the next. As read on 23 December 2026:
+
+| Where | Version | Candidates called "verified" | Other numbers |
+|---|---|---|---|
+| The [README](https://github.com/mjsechrest2/chthonos-archaeological-forensics#readme), first paragraph | v6.6 | 267 (264 Tier 1 and 3 Tier 2) | 2,567 km² screened, 3,548 tiles, 19 "theaters", 2,609 plates looked at, 2,314 rejected (88.7%) |
+| The same README, the scorecard's heading | "v1.0 → v2.0 → v6.4" | 267 | Cross-check with the literature: "265/265" |
+| The same README, further down | not stated | 41 (38 Tier 1 and 3 Tier 2) | 623 plates looked at, 564 rejected (90.5%), 11 active theaters |
+| The same README, the file list | v3.3 | | a "13-theater" map, a v3.3 dossier |
+| The repository's description on GitHub | v6.4 | 265 (262 Tier 1 and 3 Tier 2) | 2,529 km², 3,500 tiles, 2,581 plates |
+| The [portal](https://mjsechrest2.github.io/chthonos-archaeological-forensics/) | v6.6 | 267 | Cross-check: "258/258" |
+| The catalog file | | 267 rows | see below |
+
+So the project grew fast and its pages were not all updated together. The catalog file is the one thing that can be counted, and it holds 267 rows:
+
+- **238 in the deserts** (236 in Jordan, 2 in Saudi Arabia): stone enclosures seen in satellite images and radar, not in lidar. That is nine in ten.
+- **29 from lidar**: 8 in the Netherlands, 6 in France, 3 in England, 3 in Switzerland, 2 in Wales, 2 in North Rhine-Westphalia, 2 in the United States, and 1 each in Scotland, Estonia and Flanders.
+
+"Verified" in these pages means that the author's own second look at a picture did not reject the candidate. It does not mean that anyone else checked it.
+
+The project also tests itself on 140 known places: 69 real monuments and 71 modern or natural shapes that look like them. At its own threshold it accepts 40 of the 69 monuments and 4 of the 71 look-alikes ([validation summary](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/data/chthonos_validation_summary.json)). That is a careful step, and its result is modest: four monuments in ten are missed, and in Flanders all five are.
+
+## The method
+
+From the code in [`src/core`](https://github.com/mjsechrest2/chthonos-archaeological-forensics/tree/main/src/core):
+
+- **Terrain views** ([`lidar_viz.py`](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/src/core/lidar_viz.py)). A simple local relief model: the terrain minus a Gaussian blur of itself, at three scales, 8, 18 and 35 m (the blur's sigma is half of each), mixed with weights 0.45, 0.35 and 0.20. A sky-view factor over 16 directions and 20 pixels. Positive and negative openness over 8 directions and 15 pixels. One hillshade, from the north-west at 35°. Then a blend after [Kokalj and Somrak](https://doi.org/10.3390/rs11070747): hillshade multiplied by slope, overlaid with positive openness, multiplied by sky-view factor.
+- **Detectors** ([`detectors.py`](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/src/core/detectors.py)). Matched filters run over the relief model at about 1 m: rings of 16 to 110 m across, mounds of 14 to 52 m, platforms of 46 to 150 m, rectangles at several angles, and straight banks. A candidate needs a signal 3.2 times the noise of its tile.
+- **Satellite evidence**: crop marks in Sentinel-2 (differences of NDVI and NDRE between a dry summer and a wet season) and roughness in Sentinel-1 radar. In the deserts these, and sharp optical images, are all there is.
+- **Registers** ([`registry_vetting.py`](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/src/core/registry_vetting.py)). A candidate is dropped when a record lies within 500 m in Historic England's list, the US National Register or Wikidata, or within 350 m in OpenStreetMap; Pleiades is checked too.
+- **A score** ([`bayesian_fusion.py`](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/src/core/bayesian_fusion.py)). The evidence is added up as a Bayes factor and turned into a probability. The gate is a log factor of 12.09 and a probability of 0.765.
+- **A second look**: the author looks at a six-panel picture of every candidate that passes, and rejects most.
+
+The registers are the weak point, and the project says it: they "cannot replace" the county records in England, Archis in the Netherlands, Patriarche in France, and the others. Where forests have been surveyed with lidar by archaeologists, their results are in those records, not in Wikidata. One forest of Lorraine was flown in 2007 and its Roman field systems and farms published ([Georges-Leroy et al. 2011](https://doi.org/10.4000/archeosciences.3015)). So "not in the open registers" does not mean "unknown".
+
+## The views and their settings
+
+Terrain Viewer has the lidar of every country in the list but one:
+
+| The project's source | In our Library | |
+|---|---|---|
+| France, LiDAR HD | FRA - IGN Lidar HD DTM, 0.5 m | Yes |
+| Netherlands, AHN4 | NLD - AHN DTM 0.5m | Yes; it has holes under dense trees, drawn black |
+| England, Environment Agency 1 m | GBR - England EA LIDAR Composite DTM 1m | Yes, but the service refuses many requests in a row |
+| Wales 1 m | GBR - Wales WG LiDAR DTM 1m | Yes |
+| Scotland 1 m | GBR - Scotland LiDAR DTM 0.5-1m | Yes |
+| North Rhine-Westphalia, DGM1 | DEU - Geobasis NRW DGM1 1m | Yes |
+| United States, 3DEP | USA - USGS 3DEP | Yes; slow, and it came back partly empty on the candidate we tried |
+| Flanders, DHMV II | BEL - Flanders DHMV II DTM 1m | Yes |
+| Estonia, Maa-amet 1 m | EST - Maa-amet LiDAR DTM 1m | Yes |
+| Switzerland, swissALTI3D 0.5 m | Only swissALTIRegio at 10 m, and a mesh | No: too coarse for a 16 m mound |
+
+Each strip below is the same square of ground, 320 m across (400 m for the enclosures), north up, in four views:
+
+| Panel | Mode and settings | What it stands for |
+|---|---|---|
+| Local relief | [Local Relief Model](/features/visualization-modes#relief-visualization), radius 16 px, ±0.6 m | The project's SLRM. Ours subtracts a mean, not a Gaussian, and has one scale, not three |
+| Sky-view factor | Sky-View Factor, radius 32 px | The same measure. Ours uses 8 directions, theirs 16 |
+| Positive openness | Openness, positive, radius 24 px | The same measure |
+| Stacked | Hillshade (Standard, sun at 35°), with slope (ramp from clear to black, 0 to 45°) at 50%, openness at 50% and sky-view factor at 50% over it | The project's blend. Ours only darkens: the app has no multiply or overlay [blend modes](/dev/layer-blend-modes) yet |
+
+The pictures were made by the [tile service](/dev/tile-service), one request per panel, of the form `/bbox/{west},{south},{east},{north}/800x800.png?terrainSource=…&modes=lrm&lrmRadius=16&lrmMin=-0.6&lrmMax=0.6`. The stack is `modes=hillshade,slope,openness,svf` with `slopeColorRamp=transparent-black`, `opennessColorRamp=openness-transparent`, `svfColorRamp=svf-transparent` and the three opacities.
+
+We do not copy the author's own six-panel plates, since the project states no licence: each identifier below links to its plate.
+
+## Eleven candidates, and what we see
+
+Red is higher than the ground around, blue is lower.
+
+### Two enclosures that are plainly there
+
+![Four views of a forest floor in Burgundy: a four-sided enclosure about 90 m across with a mound and a hollow inside, among straight banks](/screenshots/chthonos/cht-fr-301.webp)
+
+*[CHT-FR-301](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-FR-301.jpg), a forest in Burgundy. The author: a walled enclosure of 90 m by 80 m in two parts, with a central mound. Terrain: IGN, LiDAR HD.*
+
+**What we see**: the same. A four-sided bank about 90 m across, a mound and a hollow inside, and a later track cutting through. It sits among straight banks of old fields. This is built, and the views support the candidate fully.
+
+![Four views of a forest floor in Lorraine: a rectangle about 50 m across divided into rooms, inside a grid of long straight banks](/screenshots/chthonos/cht-fr-020.webp)
+
+*[CHT-FR-020](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-FR-020.jpg), a forest in Lorraine. The author: a stone-walled enclosure of 90 m by 55 m with several rooms. Terrain: IGN, LiDAR HD.*
+
+**What we see**: a rectangle with inner divisions, inside a grid of field banks. Built, beyond doubt. But this is the kind of forest where archaeologists have already mapped Roman fields and farms from lidar (see [above](#the-method)): we would expect the regional service to know it. Whether it does is exactly what an open register cannot tell.
+
+### Mounds that are plainly mounds
+
+![Four views of heath in Hampshire: a round mound about 30 m across with a faint ring around it, at the end of a low ridge](/screenshots/chthonos/cht-uk-034.webp)
+
+*[CHT-UK-034](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-UK-034.jpg), Hampshire. The author: a barrow 34 m across with a ring ditch. Terrain: Environment Agency.*
+
+![Four views of a sandy training ground in North Rhine-Westphalia: a round mound about 34 m across with a hollow ring, crossed by straight vehicle tracks](/screenshots/chthonos/cht-de-013.webp)
+
+*[CHT-DE-013](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-DE-013.jpg), North Rhine-Westphalia. The author: a barrow 34 m across with a ring ditch, nicked by vehicle tracks. Terrain: Geobasis NRW.*
+
+![Four views of hummocky wooded ground in Gelderland: a round mound about 24 m across with a hollow around it](/screenshots/chthonos/cht-nl-004.webp)
+
+*[CHT-NL-004](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-NL-004.jpg), Gelderland. The author: a barrow 24 m across with a ring ditch. Terrain: AHN.*
+
+**What we see**: in all three, a round mound of the stated size with a hollow around it, standing clear of the ground. The shape fits a barrow. It also fits other things: the German one is on ground the author describes as a military training area, and all three regions hold hundreds of barrows that the national services already record. A mound this clear on open heath is unlikely to have gone unnoticed. These are good candidates for "is it in the official record?", weak ones for "is it new?".
+
+![Four views of wooded ground in Gelderland: a bank about 60 m long and two round mounds about 20 m across beside it](/screenshots/chthonos/cht-nl-015.webp)
+
+*[CHT-NL-015](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-NL-015.jpg), Gelderland. The author: two ring banks and a long oval one, a prehistoric barrow group or a military earthwork. Terrain: AHN.*
+
+**What we see**: a bank about 60 m long and two round mounds. Built, and the author's own doubt is fair: the views cannot choose between a long barrow and a later earthwork.
+
+### Shapes with a simpler reading
+
+![Four views of ground in Gelderland: a ring about 36 m across with a hollow middle, at the corner of a rectangular plot with parallel ridges](/screenshots/chthonos/cht-nl-003.webp)
+
+*[CHT-NL-003](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-NL-003.jpg), Gelderland. The author: a ringwork 36 m across, a bank of 60 cm around an interior 75 cm lower. Terrain: AHN; the black dots are holes in the data.*
+
+**What we see**: the ring is there. But its middle is lower than the ground outside, and it sits at the corner of a rectangular plot with planting ridges. A pit with its spoil thrown up around it looks exactly like this: a pond, a sand pit, a crater. A ringwork usually encloses ground at the level of its surroundings.
+
+![Four views of a common in South Wales: a small mound about 14 m across with a ring, and several similar pits and mounds beside a straight double ditch](/screenshots/chthonos/cht-wa-202.webp)
+
+*[CHT-WA-202](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-WA-202.jpg), South Wales. The author: a conical barrow 14 m across and 1.5 m high with a ring ditch. Terrain: Welsh Government.*
+
+**What we see**: a small steep mound with a ring, as described. Around it are several other small pits and mounds, and a straight double ditch. A cone 14 m wide and 1.5 m high is steep for a barrow that has stood for three thousand years. With its neighbours it could as well be recent: a spoil heap, a firing butt, something military.
+
+![Four views of a conifer plantation in the Scottish Borders: a small ring about 16 m across with a dip in the middle, among the straight ridges of forestry ploughing](/screenshots/chthonos/cht-sc-004.webp)
+
+*[CHT-SC-004](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-SC-004.jpg), Scottish Borders. The author: a round barrow or ring cairn of 16 m by 15 m. Terrain: Scottish Government.*
+
+**What we see**: a ring about 16 m across with a dip in the middle, in forestry ploughing, near old field walls. It is real and round. In these hills a ring of that size is very often a sheepfold, and the views cannot tell a fold from a cairn.
+
+![Four views of a clay plain in Lorraine under forest: two oval hollows about 50 m long, each with a rough floor and a faint rim](/screenshots/chthonos/cht-fr-1203.webp)
+
+*[CHT-FR-1203](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-FR-1203.jpg), Lorraine. The author: an oval ditched platform of 52 m by 35 m. Terrain: IGN, LiDAR HD.*
+
+**What we see**: two oval hollows, lower than the ground around them, not platforms. Closed hollows of this size are common on the clay plains of Lorraine, where they hold water. We read them as ponds, natural or dug.
+
+### A candidate we cannot see
+
+![Four views of flat plantation ground in Alsace: two broad low rises about 100 m wide beside a stream and straight drainage ditches, and no round mound](/screenshots/chthonos/cht-fr-006.webp)
+
+*[CHT-FR-006](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-FR-006.jpg), Alsace. The author: a tumulus 28 to 34 m across, 40 to 61 cm high. Terrain: IGN, LiDAR HD.*
+
+**What we see**: no round mound of 30 m. There are two broad, low rises about 100 m wide beside a stream, and drainage ditches. A rise of half a metre over that width is the shape of a river plain, not of a barrow. Our local relief model is coarser than the author's, so a faint dome may escape it; but nothing in the four views points to one.
+
+### The other candidates we drew
+
+| Candidate | Region | The author | What we see |
+|---|---|---|---|
+| [CHT-FR-1411](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-FR-1411.jpg) | Lorraine | A barrow of 23 m by 16 m, 65 cm high | An oval bump of that size, alone, with small pits around it. A 16 m bump can be a spoil heap or an uprooted tree's mound as well as a barrow |
+| [CHT-FR-016](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-FR-016.jpg) | Hauts-de-France | A barrow 16 m across, 25 to 42 cm high, with a ring ditch | Nothing we can separate from the natural rises around it |
+| [CHT-UK-029](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-UK-029.jpg) | Norfolk | The corner of a rectilinear double bank and ditch | A long straight bank with ditches, and a deep pit nearby. It reads as a boundary or an old road as easily as an enclosure. Two of our four views failed: the English service refused the requests |
+| [CHT-UK-036](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-UK-036.jpg) | Dorset | A barrow 22 m across with a ring barrow to the north | Hummocky heath with many knolls and a curving track. We cannot pick the candidate out. Two views failed, as above |
+| [CHT-BE-008](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-BE-008.jpg) | Flanders | A rounded enclosure of 96 m by 80 m | A curved sandy ridge under plantation rows. It looks like a dune to us |
+| [CHT-EE-010](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-EE-010.jpg) | Estonia | A dry-stone enclosure of 80 m by 65 m with a cairn | Irregular low relief. No enclosure that we can follow |
+| [CHT-US-024](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-US-024.jpg) | Alabama | A conical mound 22 m across | Old river channels. The terrain came back partly empty, so this one is not judged |
+
+The three Swiss candidates were not drawn, for want of fine terrain. The other five Dutch ones and the 238 desert ones were not looked at.
+
+### The count
+
+Of the eighteen lidar candidates we drew: **six are built structures or clear mounds** as the author describes them (FR-301, FR-020, UK-034, DE-013, NL-004, NL-015). **Five are real shapes with a simpler reading** (NL-003, WA-202, SC-004, FR-1203, FR-1411). **Four we cannot see** as described (FR-006, FR-016, BE-008, EE-010). **Three are not judged**, for failed or partial data (UK-029, UK-036, US-024).
+
+That is one reading by people who are not archaeologists, from four pictures each. It says nothing about whether the six clear ones are new. It does say that a probability of 0.8 in the catalog should not be read as "eight chances in ten that this is an unknown monument".
+
+## Can the method be reproduced here?
+
+The looking, yes. The detecting and the scoring, no.
+
+| Step | In Terrain Viewer | Verdict |
+|---|---|---|
+| Open lidar terrain of each country | In the Library for nine of the ten sources, see [above](#the-views-and-their-settings) | Yes, but Switzerland |
+| Local relief model at 8, 18 and 35 m | One [Local Relief Model](/dev/lrm) at a time, its radius in pixels of the tile, so its scale in metres changes with the zoom. A mean, not a Gaussian | Close |
+| Sky-view factor, positive and negative openness | Both are modes, with a radius setting; 8 directions | Yes |
+| The VAT blend | Modes stack by opacity only. The result is greyer and flatter than a true multiply and overlay | Partly |
+| Elevation profiles across a candidate | The [Elevation Picker](/features/elevation-picker) draws a profile along a line | Yes |
+| Matched filters for rings, mounds and rectangles | The app has one detector, for mounds: [Mound Candidates](/features/visualization-modes#tells-mound-candidate-detection--beta), in beta. It finds bumps by difference of Gaussians, either on the local relief model or across scales. Nothing for rings, ditched enclosures, rectangles or straight banks | Mounds only |
+| Signal against the noise of the tile | The mound detector has thresholds on height and shape, no noise estimate | No |
+| Crop marks in Sentinel-2 over several years | The [timeline](/features/historical-imagery) shows Sentinel-2 by date as pictures. No index (NDVI, NDRE) and no difference between dates | No |
+| Sentinel-1 radar | Not in the app | No |
+| Sharp optical images, by date | Esri Wayback, Google Earth historical and others, on the timeline and side by side | Yes |
+| Cross-check with registers | UNESCO's lists and a known-mounds overlay only. Historic England's list, the US National Register, Wikidata and OpenStreetMap could be added as [vector overlays](/features/vector-overlays); none is there | No |
+| Bayes factor, calibration, gate | Not in the app | No |
+| A second look at each candidate | The [Feature Iterator](/features/tools#feature-iterator) walks a list of points on up to eight linked views, which is what this step needs | Yes |
+| A plate per candidate | The tile service draws any box in any mode: that is how this page was made | Yes |
+
+### Related work in this app
+
+The mound detector was scored against known barrows and tells in December 2026: on 1 m lidar in England its best setting found 51% of the barrows mapped in OpenStreetMap, and 64% of its candidates were known mounds ([the tables](/features/visualization-modes#measured-against-known-mounds)). We ran it on no candidate of this page. Its lesson matches what we saw here: on lidar, a detector of round bumps returns many of them, and most are not monuments. The same section compares it with [megalith-lidar](/features/visualization-modes#compared-with-megalith-lidar), which trains networks on England's scheduled monuments.
+
+Our own look for unrecorded earthworks is on the [Amazon geoglyphs](/features/amazon-geoglyphs#a-second-ditch-not-in-the-lists) page: one ditch, in a strip of open lidar, with the same caution. For the same question under French forests, see [Earthworks under French forests](/features/beneath-the-trees).
+
+### What it would take
+
+- **Blend modes**, to make the VAT picture for real. [Planned](/dev/layer-blend-modes), not built.
+- **A local relief model in metres**, with a Gaussian and several scales, so that "18 m" means the same at every zoom.
+- **A ring and rectangle detector**. The mound detector's frame (a filter over the relief model, vetoes on shape, candidates as vector tiles) would carry it. The hard part is not the filter but the false alarms: the project's own numbers say that nine candidates in ten are rejected on sight.
+- **Registers as overlays**, the official ones first.
+- **Spectral indices on the timeline**, for crop marks. A larger piece of work, and of little use under forest, where the lidar candidates are.
+
+## Credits
+
+- **The project, its catalog, code and numbers**: [CHTHONOS](https://mjsechrest2.github.io/chthonos-archaeological-forensics/), by Michael Sechrest, read on 23 December 2026. It states no licence, so only facts are repeated here, each with a link, and no picture of the project is copied.
+- **Terrain**: IGN, LiDAR HD (France); AHN (Netherlands); Environment Agency (England); Welsh Government; Scottish Government; Geobasis NRW (Germany). See [Attribution](/resources/attribution) for each licence.
+- **Pictures**: made with the [tile service](/dev/tile-service).
+
+If you know one of these places, the people to tell are the archaeology service of its region, not us.
