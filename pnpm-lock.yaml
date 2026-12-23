@@ -54,6 +54,9 @@ importers:
       '@iconem/maplibre-dem-modes':
         specifier: workspace:*
         version: link:packages/maplibre-dem-modes
+      '@iconem/maplibre-tile-grids':
+        specifier: workspace:*
+        version: link:packages/maplibre-tile-grids
       '@loaders.gl/core':
         specifier: ^4.5.3
         version: 4.5.3
@@ -519,6 +522,12 @@ importers:
       '@types/vt-pbf':
         specifier: ^3.1.1
         version: 3.1.1
+
+  packages/maplibre-tile-grids:
+    dependencies:
+      maplibre-gl:
+        specifier: '>=4'
+        version: 6.13.0
 
   slides:
     dependencies:

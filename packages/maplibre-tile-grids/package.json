@@ -1,0 +1,36 @@
+{
+  "name": "@iconem/maplibre-tile-grids",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Imagery tiles cut in EPSG:3395 (Yandex) or EPSG:4326 (an ArcGIS WGS84 cache, WorldCRS84Quad) as MapLibre GL JS raster sources, warped to Web Mercator in the browser.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+    },
+    "types": "./dist/index.d.ts"
+  },
+  "scripts": {
+    "build": "node ../build-package.mjs"
+  },
+  "peerDependencies": {
+    "maplibre-gl": ">=4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Iconem/terrain-viewer.git",
+    "directory": "packages/maplibre-tile-grids"
+  }
+}
