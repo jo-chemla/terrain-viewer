@@ -1,0 +1,173 @@
+---
+title: Earthworks under French forests
+icon: Trees
+description: "Beneath the Trees screened IGN's LiDAR HD for unrecorded earthworks under forest. Its method retraced on four listed monuments, and what Terrain Viewer and its tile service can and cannot reproduce"
+---
+
+[Beneath the Trees](https://beneath-the-trees.vercel.app/) is a project by Hassam Gani, published on 19 December 2026 ([announcement](https://x.com/HassamAbdulGani/status/2135050162708123857)). It reports 116 earthworks under French forests, in 19 départements of eight regions, for which the author found no matching entry in the public heritage records he checked. The source is [LiDAR HD](https://geoservices.ign.fr/lidarhd), the national laser survey of IGN, which is open data.
+
+This page does two things. It retraces the method on **four monuments that are already listed and public**, with the same kinds of views. Then it answers one question step by step: [can the method be reproduced here?](#can-the-method-be-reproduced-here)
+
+**It does not look for the author's 116 places.** He keeps their positions private, and so do we: see [The 116 positions](#the-116-positions).
+
+## What the project did
+
+All of this comes from the author's [writeup](https://beneath-the-trees.vercel.app/writeup):
+
+- **Area**: 22,070 km² in 119 forest zones, cut into sheets of 1 km². 780 km² had no lidar yet.
+- **Filter**: sheets with less than 55% canopy cover, or a median slope above 7.5°, were set aside: 15,477 km². A cell counts as canopy where the surface model stands more than 3 m above the ground.
+- **Screening**: the other 5,813 km² were looked at by three AI agents (Codex, Gemini, Claude), each on whole sheets, in 47 hours, coordinated from one Mac. The first pass used terrain sampled at 1 m.
+- **Views**: hillshading from several directions, slope, local relief and a measure of sky openness, combined. A second view brought out low banks and ditches. A modern map and the parcel boundaries helped the agents to recognise forestry tracks and property lines.
+- **Close views**: for each shape an agent flagged, a crop of the 0.5 m bare-earth terrain model, with the broad slope of the ground removed.
+- **Archive check**: the Cassini maps (1750s), the Carte d'État-Major (1820–1866), the SCAN 50 maps of 1950, aerial photographs from 1950 to 2024, the cadastre, then the heritage records: POP/Mérimée, the CeCaB inventories, the *Carte archéologique de la Gaule* and the heritage annexes of local plans (PLU).
+- **Result**: 116 earthworks, each with a confidence tier from medium to very high. The [catalog](https://beneath-the-trees.vercel.app/#catalog) counts 53 in Centre-Val de Loire, 18 in Normandie, 17 in Grand Est, 13 in Bourgogne-Franche-Comté, 7 in Nouvelle-Aquitaine, 4 in Hauts-de-France, 3 in Pays de la Loire and 1 in Île-de-France.
+
+Three of his examples: in Indre, a double rampart with two courts, 283 m across and 4.36 ha; in Cher, a ring with a platform under 99.6% canopy; in Eure-et-Loir, an enclosure with walls of 79 m and about 99 m, and inner ridges only 30 to 43 cm high.
+
+The author is careful about what this means, and so are we. In his words, "a missing public entry alone cannot establish a new archaeological discovery": only the regional archaeology services can compare the places with Patriarche, the national database that is not public, and check them in the field. So these are **candidates**.
+
+## The same views on four listed monuments
+
+Each place below is protected as a *monument historique* and has a public record in [Mérimée](https://www.data.gouv.fr/datasets/immeubles-proteges-au-titre-des-monuments-historiques-5), the Ministry of Culture's list, which gives its position. Three stand under trees and are invisible in the aerial photo. The fourth lies in ploughed fields: it is here because its mounds are the lowest of the four. All four draw in the app.
+
+Each picture has six panels of the same ground: IGN's aerial photo, then five views of the LiDAR HD terrain model in the app's modes. **The button under a picture opens the same six views in Terrain Viewer**, with the cameras linked.
+
+| Mode in the author's words | Mode in Terrain Viewer |
+|---|---|
+| Hillshading from several directions | [Hillshade](/features/visualization-modes#hillshade), method Multidirectional (colored) |
+| Slope | [Terrain Analysis](/features/visualization-modes#terrain-analysis) → Slope |
+| Local relief | [Relief Visualization](/features/visualization-modes#relief-visualization) → Local Relief Model |
+| A measure of sky openness | Relief Visualization → Sky-View Factor, and Openness |
+
+### Camp d'Affrique, Messein (Meurthe-et-Moselle)
+
+An Iron Age hillfort at the south-east tip of the Haye plateau, 10 km south of Nancy, in a wood above a 20 m cliff. Listed in 1998: [Mérimée PA54000015](https://pop.culture.gouv.fr/notice/merimee/PA54000015).
+
+![Six views of the same 900 m square. The aerial photo shows only forest. The five terrain views show three parallel banks and ditches that close a plateau on its north and east sides, above a cliff](/screenshots/beneath-the-trees/camp-d-affrique.webp)
+
+*Camp d'Affrique, 900 m across. Three banks with their ditches cut the plateau off; the cliff closes the south side. Terrain and photo: IGN, LiDAR HD and BD ORTHO.*
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16&lat=48.61805&lng=6.14624&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=3x2&terrainSourceA=custom-ign-lidarhd-dtm-wms-raw&terrainSourceB=custom-ign-lidarhd-dtm-wms-raw&terrainSourceC=custom-ign-lidarhd-dtm-wms-raw&terrainSourceD=custom-ign-lidarhd-dtm-wms-raw&terrainSourceE=custom-ign-lidarhd-dtm-wms-raw&terrainSourceF=custom-ign-lidarhd-dtm-wms-raw&vizSync=false&vizViews=showRasterBasemap%3AA%3BshowHillshade%3AB%3BshowTerrainAnalysis%3AC%3BshowSlope%3AC%3BshowReliefVisualization%3ADEF%3BshowLrm%3AD%3BshowSvf%3AE%3BshowOpenness%3AF&showRasterBasemap=true&basemapSourceA=custom-basemap-ign-ortho&showHillshade=true&hillshadeMethod=aspect-multidir&showTerrainAnalysis=true&showSlope=true&slopeMaxDegrees=30&showReliefVisualization=true&showLrm=true&lrmRadius=8&lrmMin=-0.75&lrmMax=0.75&showSvf=true&svfRadius=16&showOpenness=true&opennessRadius=16&place=Camp+d%27Affrique">Open Camp d'Affrique: six views</OpenInApp>
+
+The banks are several metres high, so every mode shows them. The local relief model is the weakest here: on a cliff edge it is saturated by the slope itself.
+
+### Two square enclosures, Lanneray (Eure-et-Loir)
+
+Two quadrangular enclosures of the *Viereckschanze* kind, from the Iron Age, with raised corners, in a small wood. Listed in 1987: [Mérimée PA00097130](https://pop.culture.gouv.fr/notice/merimee/PA00097130).
+
+![Six views of the same 700 m square. The aerial photo shows a wood between fields. The terrain views show a four-sided enclosure about 150 m by 100 m, its bank complete on all sides](/screenshots/beneath-the-trees/lanneray-enclosures.webp)
+
+*The enclosure called Le Camp Romain, 700 m across. Terrain and photo: IGN, LiDAR HD and BD ORTHO.*
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.35&lat=48.09546&lng=1.24807&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=3x2&terrainSourceA=custom-ign-lidarhd-dtm-wms-raw&terrainSourceB=custom-ign-lidarhd-dtm-wms-raw&terrainSourceC=custom-ign-lidarhd-dtm-wms-raw&terrainSourceD=custom-ign-lidarhd-dtm-wms-raw&terrainSourceE=custom-ign-lidarhd-dtm-wms-raw&terrainSourceF=custom-ign-lidarhd-dtm-wms-raw&vizSync=false&vizViews=showRasterBasemap%3AA%3BshowHillshade%3AB%3BshowTerrainAnalysis%3AC%3BshowSlope%3AC%3BshowReliefVisualization%3ADEF%3BshowLrm%3AD%3BshowSvf%3AE%3BshowOpenness%3AF&showRasterBasemap=true&basemapSourceA=custom-basemap-ign-ortho&showHillshade=true&hillshadeMethod=aspect-multidir&showTerrainAnalysis=true&showSlope=true&slopeMaxDegrees=30&showReliefVisualization=true&showLrm=true&lrmRadius=8&lrmMin=-0.75&lrmMax=0.75&showSvf=true&svfRadius=16&showOpenness=true&opennessRadius=16&place=Enclosures+of+Lanneray">Open the Lanneray enclosure: six views</OpenInApp>
+
+This is the kind of shape the project reports most: of the twelve records on the first page of its catalog, seven are rectilinear, rectangular or trapezoidal enclosures. The second listed enclosure stands at the edge of the next wood to the north, the Bois des Goislardières: it shows in the [sheets below](#the-screening-step-on-a-small-scale).
+
+### The motte of Igé (Orne)
+
+A medieval castle mound, the *Garenne de la Motte* in the Bois de la Roche. Mérimée gives it a base 80 to 100 m around; its bailey is gone but the ditches are still clear. Listed in 1975: [Mérimée PA00110826](https://pop.culture.gouv.fr/notice/merimee/PA00110826).
+
+![Six views of the same 500 m square. The aerial photo shows a wood. The terrain views show a round mound inside a ring ditch, with two short curved banks outside it to the north-east](/screenshots/beneath-the-trees/ige-motte.webp)
+
+*The motte of Igé, 500 m across. Terrain and photo: IGN, LiDAR HD and BD ORTHO.*
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.85&lat=48.28513&lng=0.50998&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=3x2&terrainSourceA=custom-ign-lidarhd-dtm-wms-raw&terrainSourceB=custom-ign-lidarhd-dtm-wms-raw&terrainSourceC=custom-ign-lidarhd-dtm-wms-raw&terrainSourceD=custom-ign-lidarhd-dtm-wms-raw&terrainSourceE=custom-ign-lidarhd-dtm-wms-raw&terrainSourceF=custom-ign-lidarhd-dtm-wms-raw&vizSync=false&vizViews=showRasterBasemap%3AA%3BshowHillshade%3AB%3BshowTerrainAnalysis%3AC%3BshowSlope%3AC%3BshowReliefVisualization%3ADEF%3BshowLrm%3AD%3BshowSvf%3AE%3BshowOpenness%3AF&showRasterBasemap=true&basemapSourceA=custom-basemap-ign-ortho&showHillshade=true&hillshadeMethod=aspect-multidir&showTerrainAnalysis=true&showSlope=true&slopeMaxDegrees=30&showReliefVisualization=true&showLrm=true&lrmRadius=8&lrmMin=-0.75&lrmMax=0.75&showSvf=true&svfRadius=16&showOpenness=true&opennessRadius=16&place=Motte+of+Ig%C3%A9">Open the motte of Igé: six views</OpenInApp>
+
+The project's catalog has the same family of shapes: "ring-ditched mound", "moated platform and outer court".
+
+### The barrow cemetery of Mussig (Bas-Rhin)
+
+A cemetery of the first Iron Age: 55 mounds in two groups, on land of the commune. Listed in 1989: [Mérimée PA00084811](https://pop.culture.gouv.fr/notice/merimee/PA00084811).
+
+![Six views of the same 700 m square of fields on the Rhine plain. The local relief model shows about twenty round mounds, 10 to 25 m wide, as red dots](/screenshots/beneath-the-trees/mussig-barrows.webp)
+
+*The barrows of Mussig, 700 m across, in fields and not under trees. The mounds are low and ploughed: the local relief model shows about twenty of them, the slope none. Terrain and photo: IGN, LiDAR HD and BD ORTHO.*
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.35&lat=48.23072&lng=7.50143&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=3x2&terrainSourceA=custom-ign-lidarhd-dtm-wms-raw&terrainSourceB=custom-ign-lidarhd-dtm-wms-raw&terrainSourceC=custom-ign-lidarhd-dtm-wms-raw&terrainSourceD=custom-ign-lidarhd-dtm-wms-raw&terrainSourceE=custom-ign-lidarhd-dtm-wms-raw&terrainSourceF=custom-ign-lidarhd-dtm-wms-raw&vizSync=false&vizViews=showRasterBasemap%3AA%3BshowHillshade%3AB%3BshowTerrainAnalysis%3AC%3BshowSlope%3AC%3BshowReliefVisualization%3ADEF%3BshowLrm%3AD%3BshowSvf%3AE%3BshowOpenness%3AF&showRasterBasemap=true&basemapSourceA=custom-basemap-ign-ortho&showHillshade=true&hillshadeMethod=aspect-multidir&showTerrainAnalysis=true&showSlope=true&slopeMaxDegrees=30&showReliefVisualization=true&showLrm=true&lrmRadius=8&lrmMin=-0.75&lrmMax=0.75&showSvf=true&svfRadius=16&showOpenness=true&opennessRadius=16&place=Barrows+of+Mussig">Open the barrows of Mussig: six views</OpenInApp>
+
+## The old maps
+
+The author asked the same questions of every shape: was it visible before the present forest grew, does its outline follow a property boundary, has anyone described it? The maps he used are layers of IGN's Géoplateforme. The app reads them in **Historical** mode: tick **IGN Remonter le temps** under **Catalogs**, in the group *Mapping agencies national catalogs*, and each layer that covers the view becomes a tick on the [timeline](/features/historical-imagery).
+
+![The same 1.5 km square at Lanneray six times: the Cassini map with the wood drawn as green trees, the État-Major map, the 1950 map with the wood in green, the aerial photo of 1950 to 1965, today's aerial photo, and the multidirectional hillshade where the enclosure shows in the middle](/screenshots/beneath-the-trees/lanneray-old-maps.webp)
+
+*Lanneray, 1.5 km across: Cassini, État-Major, SCAN 50 of 1950, the 1950–1965 photographs, today's photo, and the LiDAR HD hillshade. The wood is already on Cassini's map, and none of the maps draws the enclosure. IGN, Géoplateforme; the Cassini sheet is the copy of the Bibliothèque nationale de France.*
+
+<OpenInApp href="/?appMode=historical&viewMode=2d&zoom=14.5&lat=48.09546&lng=1.24807&timelineCatalogs=cat-ign">Open Lanneray in Historical mode with the IGN catalog</OpenInApp>
+
+So a listed monument, known and protected, is on none of these maps either. Absence from the old maps says little about whether a shape is known. It says something about its age: this wood has stood since the 1750s at least, which is why the banks survived the plough.
+
+## Can the method be reproduced here?
+
+Mostly yes for the looking, no for the screening by agents, which is not something the app does. Step by step:
+
+| Step of the method | In Terrain Viewer | Verdict |
+|---|---|---|
+| LiDAR HD bare-earth terrain | **FRA - IGN Lidar HD DTM**, in the [Library](/features/terrain-sources): IGN's own service of the 0.5 m model, read as raw heights. The app asks it for 1026 pixels per tile at zoom 16, about 0.4 m, and stretches that when zoomed further | Yes |
+| The surface model, for the canopy | **FRA - IGN Lidar HD DSM**, and the derived **nDSM IGN Lidar HD DSM − DTM**: [height above ground](/features/ndsm-and-comparison) | Yes |
+| The classified point cloud (his cross-sections of laser returns) | Not read. The app works on grids, not points | No |
+| Hillshade from several directions, slope, local relief, sky openness | All four are modes, see the table above. Our local relief model subtracts a mean taken from a coarser tile, so its window is square and set in pixels, not metres: finer than the author's in a close view, coarser on a whole sheet | Yes, with that difference |
+| One combined picture | Modes stack with their opacities. There are no blend modes (multiply, overlay) yet | Partly |
+| Cut 22,070 km² into 1 km² sheets | The [tile service](/dev/tile-service) answers any box as a picture or as values: `/bbox/{west},{south},{east},{north}/1000x1000.png` | Yes |
+| Canopy share and median slope per sheet | The same address ending in `.tif` gives the values of one mode (slope in degrees, height above ground in metres). The share and the median are then ten lines of script: nothing in the service computes them | Yes, with a script |
+| Three AI agents looking at each sheet | Not in the app. The [MCP server](/features/mcp-server) gives an assistant a `screenshot` of any view, one at a time. No queue, no record of what was seen, no tally | No |
+| Walk a list of flagged places | The [Feature Iterator](/features/tools#feature-iterator) steps through a CSV or GeoJSON of points, on up to eight linked views | Yes |
+| Cassini, État-Major, SCAN 50 of 1950, old aerial photographs | The IGN catalog of the timeline, above. Photographs: 1950–1965, 1965–1980, 1980–1995, then each year flown since 2000 | Yes |
+| The cadastre | Not in the Library. IGN serves it (layer `CADASTRALPARCELS.PARCELLAIRE_EXPRESS`), which could be added as a custom basemap; we did not test it | Not tested |
+| A modern map, to recognise tracks | **FRA - IGN Plan IGN v2**, in the Library, and the OpenStreetMap basemaps | Yes |
+| Mérimée, CeCaB, the *Carte archéologique de la Gaule*, PLU annexes | None is in the app. Mérimée is open data with positions and could become a [vector overlay](/features/vector-overlays); the others are not open as map layers | No |
+| Patriarche | Not public. Only the regional archaeology services can check against it | No, for anyone |
+
+### The screening step on a small scale
+
+To test the claim rather than state it, we ran the first steps on sheets we know the answer for: the 1 km² squares of the Lambert-93 grid, which is the grid of IGN's own LiDAR HD tiles, around the monuments above. Nine sheets around Lanneray, and the sheet that holds each of the other monuments. **No sheet of unlisted forest was screened, and no AI agent looked at any of them.**
+
+For each sheet the tile service gave four files: the slope and the height above ground as values, at 1 m, then a combined picture (multidirectional hillshade, slope and sky-view factor stacked) and the local relief model.
+
+| Sheet (1 km²) | Canopy over 3 m | Median slope | The author's filter | The monument in the pictures |
+|---|---|---|---|---|
+| Lanneray, the sheet with Le Camp Romain | 48% | 1.8° | Set aside: canopy under 55% | Plain in both |
+| Lanneray, the sheet north of it, with the second enclosure | 55% (54.6) | 1.5° | Set aside, by half a point | Plain in both |
+| Lanneray, the seven other sheets | 2 to 34% | 1.0 to 2.1° | Set aside: canopy | Nothing listed there |
+| Camp d'Affrique | 61% | 10.2° | Set aside: slope over 7.5° | Plain in both |
+| Motte of Igé | 38% | 3.0° | Set aside: canopy | Plain in both |
+| Barrows of Mussig | 3% | 0.8° | Set aside: fields, not forest | In the local relief model only |
+| Barrows of the Forêt de Marsois, Nogent (Haute-Marne), [Mérimée PA00079161](https://pop.culture.gouv.fr/notice/merimee/PA00079161) | 64% | 2.8° | **Kept** | Not recognised, see below |
+
+![Nine sheets of 1 km² around Lanneray as one picture, each drawn as multidirectional hillshade with slope and sky-view factor over it. The square enclosure is in the middle sheet; a second square stands in the top middle sheet at the corner of a wood](/screenshots/beneath-the-trees/lanneray-nine-sheets.webp)
+
+*Nine sheets of 1 km² around Lanneray, each with its canopy share and median slope. Both listed enclosures show: Le Camp Romain in the middle sheet, the one of the Bois des Goislardières at the top of the sheet above it. So do the park of a château (left), ponds, field banks and tracks. Terrain: IGN, LiDAR HD.*
+
+![One sheet of 1 km² in the Forêt de Marsois twice: as hillshade with slope and sky-view factor, and as local relief model. Long parallel field banks, terraces, a stream valley and many small bumps and pits](/screenshots/beneath-the-trees/marsois-sheet.webp)
+
+*The one sheet that passes the filter, in the Forêt de Marsois. A listed barrow cemetery is somewhere in it. Terrain: IGN, LiDAR HD.*
+
+What this showed:
+
+- **The monuments are visible at sheet scale.** An enclosure 150 m long is 150 pixels on a sheet drawn at 1 m. The barrows of Mussig, 10 to 25 m wide and well under a metre high, show in the local relief model and hardly in the combined picture.
+- **The filter would have set these sheets aside.** Of the twelve sheets around our four monuments, none passes: the woods of Lanneray and Igé are too small to fill a square kilometre, the hillfort stands on a cliff edge, and Mussig is farmland. The author's numbers describe large, flat, closed forests. Listed earthworks often stand elsewhere: in a small wood between fields, or on a spur chosen because it is steep. That is not a fault of his method, it is its scope: his 116 come from 5,813 km² of the 22,070 km² he started with.
+- **A sheet that passes is not easy to read.** To have one, we added a fifth listed place inside a large forest: a protohistoric barrow cemetery with a dolmen in the Forêt de Marsois, listed in 1949. Its sheet passes the filter. The picture below shows old field banks, terraces, tracks and dozens of small bumps and pits. We cannot say which of them are the listed mounds without the excavators' plan. Seeing relief is the easy half.
+- **A sheet is full of other shapes.** Ponds, a château's park, sunken lanes, field banks, quarries and forestry tracks all draw as banks and ditches. Telling them apart is the real work, and it is the step we did not automate.
+- **IGN's service is the bottleneck.** The four files of a sheet took one to three minutes here, nearly all of it waiting for IGN's elevation service, which slows down, and sometimes returns holes, as soon as several requests run together. At that pace 5,813 sheets take a week or more. The author worked from downloaded tiles, which is the right choice at that scale.
+
+### What is missing, and what it would take
+
+- **A batch runner.** A script that walks a grid of sheets, keeps the statistics, applies the filter and stores the pictures. The pieces exist (`/bbox` for pictures and values); the loop, the resume and the bookkeeping do not. A few days of work.
+- **Statistics of a box.** Median slope and canopy share as an answer of the tile service, rather than a file to read. Small.
+- **Blend modes**, for one combined picture in the manner of the [Visualization for Archaeological Topography](https://doi.org/10.3390/rs11070747) of Kokalj and Somrak. See [Layer blend modes](/dev/layer-blend-modes).
+- **A local relief model in metres**, with a round window, so that a setting means the same at every zoom. See [how ours works](/dev/lrm).
+- **The heritage records as overlays**: Mérimée first, since it is open and has positions.
+- **The screening itself.** An agent that looks at thousands of sheets, keeps notes and is then challenged by a second one is a project of its own, and its results would need the same care the author took: candidates, positions kept private, and the regional services told first.
+
+## The 116 positions
+
+The author moved every public marker by about 7 km and sent the exact positions to the archaeology services (SRA) of the eight regions concerned. He publishes only the SHA-256 digests of the two files, so that a copy can be checked later.
+
+We respect that. We did not try to find any of the 116 places, by reading the lidar or by any other means, and this page gives no view of them. If you recognise one, tell the regional archaeology service, not the internet: an earthwork under forest has survived because nobody dug into it.
+
+## Credits
+
+- **The project, its numbers and its method**: [Beneath the Trees](https://beneath-the-trees.vercel.app/) and its [writeup](https://beneath-the-trees.vercel.app/writeup), by Hassam Gani, read on 23 December 2026.
+- **Terrain, photographs and maps**: IGN, [LiDAR HD](https://geoservices.ign.fr/lidarhd), BD ORTHO and the Géoplateforme layers of [Remonter le temps](https://remonterletemps.ign.fr/), under the Licence Ouverte 2.0. The Cassini sheet shown is the copy of the Bibliothèque nationale de France.
+- **The four monuments and their positions**: [Mérimée](https://www.data.gouv.fr/datasets/immeubles-proteges-au-titre-des-monuments-historiques-5), Ministère de la Culture, Licence Ouverte 2.0.
+- **Pictures**: made with the [tile service](/dev/tile-service) from the links on this page.

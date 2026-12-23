@@ -8,6 +8,8 @@
     "../features/craters",
     "../features/shipwrecks",
     "../features/infomar-shipwrecks",
-    "../features/evan-applegate"
+    "../features/evan-applegate",
+    "../features/beneath-the-trees",
+    "../features/chthonos"
   ]
 }
