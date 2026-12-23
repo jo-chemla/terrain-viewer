@@ -163,10 +163,10 @@ $$
   $$
 
   $$
-  \text{ShapeIndex (Koenderink \& van Doorn 1992)} = \frac{2}{\pi}\operatorname{atan2}(\kappa_1+\kappa_2,\ \kappa_1-\kappa_2) \quad\text{— always in } [-1, 1]
+  \text{ShapeIndex (Koenderink \& van Doorn 1992)} = -\frac{2}{\pi}\operatorname{atan2}(\kappa_1+\kappa_2,\ \kappa_1-\kappa_2) \quad\text{— always in } [-1, 1]
   $$
 
-  ($+1$ pit/bowl, $+0.5$ valley, $0$ saddle, $-0.5$ ridge, $-1$ dome/peak: $\kappa_1$ and $\kappa_2$ are the eigenvalues of the Hessian of the height, both negative on a dome, so positive is concave, as for the other curvatures. Koenderink and van Doorn count them the other way and have $+1$ for a cap.)
+  ($+1$ dome/cap, $+0.5$ ridge, $0$ saddle, $-0.5$ valley/rut, $-1$ cup/bowl, as Koenderink and van Doorn have it. $\kappa_1$ and $\kappa_2$ are the eigenvalues of the Hessian of the height, both negative on a dome, where they count curvatures towards the inside of the solid: hence the minus sign. So the shape index is positive where the ground is convex, the reverse of the other curvatures. Until 23 December 2026 the app had it the other way, $+1$ in a bowl.)
 
 All modes ×`CURVATURE_ENCODE_SCALE = 1000` at the wire-encoding step only (undone on read), to spread the small near-zero-heavy range across more of Terrarium's discrete levels. `lib/curvature-protocol.ts`.
 

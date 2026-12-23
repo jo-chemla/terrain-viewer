@@ -70,9 +70,13 @@ test("a paraboloid has the curvature of its second derivative", () => {
   close(at(bowl, curvature(bowl, { type: "det-hessian" }), 10, 10), 4 * k * k, 1e-8, "det-hessian")
   close(at(dome, curvature(dome, { type: "det-hessian" }), 10, 10), 4 * k * k, 1e-8, "det-hessian")
   close(at(bowl, curvature(bowl, { type: "casorati" }), 10, 10), 2 * k, 1e-5, "casorati")
-  // The shape index as the code has it: +1 in a bowl, -1 on a dome, 0 on a saddle.
-  close(at(bowl, curvature(bowl, { type: "shape-index" }), 10, 10), 1, 1e-3, "shape index, bowl")
-  close(at(dome, curvature(dome, { type: "shape-index" }), 10, 10), -1, 1e-3, "shape index, dome")
+  // The shape index, Koenderink and van Doorn's signs: +1 on a dome, -1 in a
+  // bowl, +0.5 on a ridge, -0.5 in a valley, 0 on a saddle.
+  close(at(bowl, curvature(bowl, { type: "shape-index" }), 10, 10), -1, 1e-3, "shape index, bowl")
+  close(at(dome, curvature(dome, { type: "shape-index" }), 10, 10), 1, 1e-3, "shape index, dome")
+  const ridge = grid(21, 21, (x) => -k * (x - 50) ** 2), valley = grid(21, 21, (x) => k * (x - 50) ** 2)
+  close(at(ridge, curvature(ridge, { type: "shape-index" }), 10, 10), 0.5, 1e-3, "shape index, ridge")
+  close(at(valley, curvature(valley, { type: "shape-index" }), 10, 10), -0.5, 1e-3, "shape index, valley")
   const saddle = grid(21, 21, (x, y) => k * ((x - 50) ** 2 - (y - 50) ** 2))
   close(at(saddle, curvature(saddle, { type: "shape-index" }), 10, 10), 0, 1e-3, "shape index, saddle")
   assert.ok(at(saddle, curvature(saddle, { type: "det-hessian" }), 10, 10) < 0)

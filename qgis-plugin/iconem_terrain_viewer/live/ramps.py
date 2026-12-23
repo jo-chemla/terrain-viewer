@@ -33,7 +33,7 @@ _RAMPS = None
 
 # lib/color-ramps.ts
 DEFAULT_SLOPE_CUSTOM_STOPS = [(0, "#2ecc40"), (10, "#ffdc00"), (20, "#ff851b"), (35, "#ff4136")]
-DEFAULT_SHAPE_INDEX_CUSTOM_STOPS = [(-1, "#2166ac"), (-0.5, "#92c5de"), (0, "#ffffff"), (0.5, "#f4a582"), (1, "#b2182b")]
+DEFAULT_SHAPE_INDEX_CUSTOM_STOPS = [(-1, "#b2182b"), (-0.5, "#f4a582"), (0, "#ffffff"), (0.5, "#92c5de"), (1, "#2166ac")]
 DEM_HOLE_M = -10000.0
 CURVATURE_ENCODE_SCALE = 1000.0
 

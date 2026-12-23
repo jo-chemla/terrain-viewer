@@ -9,8 +9,8 @@ import { MobileSlider, DraftBoundInput, clampMinCommit, clampMaxCommit } from ".
 import { ColorRampSelectWithCustom, CustomRampStopsEditor } from "./custom-color-ramp"
 import { colorRampsClassic, extractStops, DEFAULT_SHAPE_INDEX_CUSTOM_STOPS } from "@/lib/color-ramps"
 
-// Defaults straight into the 5-band discrete classification (dome/ridge/
-// saddle/valley/bowl) via the custom-stops editor — see
+// Defaults straight into the 5-band discrete classification (bowl/valley/
+// saddle/ridge/dome, from -1 to +1) via the custom-stops editor — see
 // DEFAULT_SHAPE_INDEX_CUSTOM_STOPS's own comment for why that, not a
 // colorRampsClassic preset, is this app's only real way to get a discrete look.
 const DEFAULTS = {

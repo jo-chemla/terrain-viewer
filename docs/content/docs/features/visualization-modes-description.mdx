@@ -28,7 +28,7 @@ Grouped as they are in the panel — **Terrain Analysis** (surface derivatives +
 - **TRI (Terrain Ruggedness Index):** square root of the summed squared elevation differences to the 8 neighbours, not their mean ([Riley, DeGloria & Elliot 1999](https://arc.lib.montana.edu/ojs/index.php/IJS/article/view/2914))
 - **TPI (Topographic Position Index):** elevation relative to neighborhood mean ([Weiss 2001](https://www.jennessent.com/downloads/TPI-poster-TNC_18x22.pdf); [Guisan, Weiss & Weiss 1999](https://doi.org/10.1023/A:1009841519580); on archaeological landscapes, [De Reu et al. 2013](https://doi.org/10.1016/j.geomorph.2012.12.015))
 - **Roughness:** max−min elevation in a neighborhood
-- **Shape Index:** SI = (2/π)·atan2(κ₁+κ₂, κ₁−κ₂) — Koenderink & van Doorn (1992); scale-free and bounded to [−1, 1] regardless of curvature magnitude: +1 pit/bowl, +0.5 valley, 0 saddle, −0.5 ridge, −1 dome/peak (positive is concave, as for the curvatures)
+- **Shape Index:** SI = −(2/π)·atan2(κ₁+κ₂, κ₁−κ₂) — Koenderink & van Doorn (1992); scale-free and bounded to [−1, 1] regardless of curvature magnitude: +1 dome/peak, +0.5 ridge, 0 saddle, −0.5 valley, −1 pit/bowl (their convention: positive is convex, the reverse of the curvatures)
 
 #### Principal Components (PCA)
 

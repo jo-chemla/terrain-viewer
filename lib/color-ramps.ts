@@ -95,12 +95,15 @@ export const DEFAULT_SLOPE_CUSTOM_STOPS: CustomRampStop[] = [
 // stops, discrete" mechanism this is meant to default into, not a new
 // colorRampsClassic key.
 export const DEFAULT_SHAPE_INDEX_CUSTOM_STOPS: CustomRampStop[] = [
-  // The value is positive where the ground is concave (computeShapeIndex).
-  { value: -1, color: "#2166ac" },   // dome/peak
-  { value: -0.5, color: "#92c5de" }, // ridge
+  // The value is positive where the ground is convex (computeShapeIndex,
+  // Koenderink and van Doorn's signs since 2026-12-23). The colours moved
+  // with the shapes when the sign flipped: a dome is still blue and a bowl
+  // still red, as convex and concave are in the curvature modes.
+  { value: -1, color: "#b2182b" },   // pit/bowl
+  { value: -0.5, color: "#f4a582" }, // valley
   { value: 0, color: "#ffffff" },    // saddle
-  { value: 0.5, color: "#f4a582" },  // valley
-  { value: 1, color: "#b2182b" },    // pit/bowl
+  { value: 0.5, color: "#92c5de" },  // ridge
+  { value: 1, color: "#2166ac" },    // dome/peak
 ]
 
 // Builds a plain "interpolate" color-relief expression directly from

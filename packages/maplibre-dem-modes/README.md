@@ -60,7 +60,7 @@ map.addLayer({ id: "shadow", type: "raster", source: "shadow", paint: { "raster-
 | `set(options)` | Changes options. Tiles of the previous options still in flight are refused. |
 | `valueAt(lngLat, zoom?)` | A promise of the number under a point, in the measure's unit, from the tile at `zoom` (default: the DEM's `maxzoom`). For cast shadows: 1 in shadow, 0 lit. |
 | `measure` | `{ unit, range, scale, offset, ramp }`: a tile carries `(value - offset) × scale`. Null for normals, Phong, matcap and shadows. |
-| `ramp(name?, { min, max, reverse })` | A `color-relief-color` expression over the measure's range. Names: greys, viridis, magma, rdbu, ylorrd. |
+| `ramp(name?, { min, max, reverse })` | A `color-relief-color` expression over the measure's range. Names: greys, viridis, magma, rdbu, burd (rdbu the other way), ylorrd. |
 | `remove()` | Unregisters the scheme. |
 
 A measure's tiles are Terrarium `raster-dem` tiles: draw them with a `color-relief` layer. For a MapLibre without that layer type, or to skip the layer's ramp, ask for a painted picture:
@@ -77,7 +77,7 @@ Switching `colored` on or off changes the source's type: remove the layer and th
 
 **relief** `type`: `sky-view-factor`, `openness`, `local-dominance`, `local-relief-model`. `radius` in tile pixels (sky-view factor and openness: default 8; local relief model: a power of two from 2 to 64, default 16). `precision`: `fast` (default; powers of two up to 8 pixels, then coarser tiles of the pyramid) or `precise` (every pixel of the radius). `negative` for negative openness. `minRadius`, `maxRadius` for local dominance (defaults 8 and 32). `directions`: 8 (default) or 16, for the sky-view factor and openness. `compute`: `cpu` (default), `webgl2`, `webgpu` or `auto` (beta, see below).
 
-**analysis** `type`: `slope`, `aspect`, `curvature`, `tpi`, `tri`, `roughness`, `blobness`. `curvature`: `combined`, `profile`, `plan`, `casorati`, `det-hessian`, `shape-index`. `blobness`: `blobness`, `eigen-ratio`, `orientation`.
+**analysis** `type`: `slope`, `aspect`, `curvature`, `tpi`, `tri`, `roughness`, `blobness`. `curvature`: `combined`, `profile`, `plan`, `casorati`, `det-hessian`, `shape-index` (Koenderink and van Doorn's signs: +1 dome, +0.5 ridge, 0 saddle, -0.5 valley, -1 bowl; the other curvatures are positive where the ground is concave). `blobness`: `blobness`, `eigen-ratio`, `orientation`.
 
 **lighting** `type`: `shadow`, `normals`, `phong`, `matcap`. `azimuth` (degrees clockwise from north, default 315), `altitude` (default 45), `radius` (shadow search, tile pixels, default 256, at most two tiles), `diffuse`, `specular`, `fresnel`, `exaggeration`, `texture` and `rotation` (matcap). Computed on the CPU; the shadows, the sky-view factor, openness and local dominance in workers (see `@iconem/dem-core`). `compute` on `shadow` as on relief.
 

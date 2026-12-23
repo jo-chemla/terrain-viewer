@@ -24,17 +24,18 @@
 //    different combinations of the same two numbers: Casorati (Koch 1993),
 //    sqrt((κ1²+κ2²)/2), is an always-positive "how curved, regardless of shape"
 //    magnitude (RMS of the two principal curvatures); Shape Index (Koenderink &
-//    van Doorn 1992), (2/π)·atan2(κ1+κ2, κ1-κ2), is shape-only and scale-free —
-//    always in [-1, 1] regardless of how strongly curved the surface is (+1 bowl,
-//    +0.5 valley, 0 saddle, -0.5 ridge, -1 dome: κ1 and κ2 are the eigenvalues
-//    of the Hessian of the HEIGHT, both negative on a dome, so the sign is the
-//    reverse of Koenderink's, whose curvatures are counted towards the inside
-//    of the solid; checked in packages/dem-core/test/kernels.test.ts) — the
+//    van Doorn 1992), -(2/π)·atan2(κ1+κ2, κ1-κ2), is shape-only and scale-free —
+//    always in [-1, 1] regardless of how strongly curved the surface is (+1 dome,
+//    +0.5 ridge, 0 saddle, -0.5 valley, -1 bowl, their convention since
+//    2026-12-23: κ1 and κ2 are the eigenvalues of the Hessian of the HEIGHT,
+//    both negative on a dome, where Koenderink counts curvatures towards the
+//    inside of the solid, hence the minus; checked in
+//    packages/dem-core/test/kernels.test.ts) — the
 //    two are complementary the same way a vector splits into magnitude and direction.
-// All modes share this file's sign convention (matching "combined"): positive =
-// concave (valleys, bowls), negative = convex (ridges, domes), shape-index
-// included — det-hessian instead reads positive = bowl/dome extremum,
-// negative = saddle; Casorati is unsigned.
+// combined, profile and plan share one sign convention: positive = concave
+// (valleys, bowls), negative = convex (ridges, domes). The shape index is the
+// other way round (positive = convex, the published convention); det-hessian
+// reads positive = bowl/dome extremum, negative = saddle; Casorati is unsigned.
 
 import {
   parseModeUrl, valuesTile, buildProtocolUrl, type UpstreamEncoding,

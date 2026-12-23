@@ -74,7 +74,9 @@ export interface CurvatureOptions {
 }
 /** A curvature, in 1/m ("det-hessian": 1/m²; "shape-index": -1 to 1, no
  *  unit). Positive is concave (a valley, a bowl) for "combined", "profile"
- *  and "plan". The tiles of the map carry the same numbers times 100
+ *  and "plan"; the shape index has Koenderink and van Doorn's signs, +1 on a
+ *  dome, +0.5 on a ridge, 0 on a saddle, -0.5 in a valley, -1 in a bowl.
+ *  The tiles of the map carry the same numbers times 100
  *  (det-hessian: times 10000). */
 export const curvature = defineKernel<CurvatureOptions>((grid, options) => {
   const type = options?.type ?? "combined"

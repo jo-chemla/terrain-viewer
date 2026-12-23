@@ -85,7 +85,8 @@ def v_curvature(p, res_m, mode="combined", xp=np):
     """lib/curvature-protocol.ts in natural units (the app's x100 or x10000
     taken off, as the tile service's values): combined (the Laplacian),
     profile, plan and casorati in 1/m, det-hessian in 1/m^2, shape-index
-    -1..1. Positive: concave (valleys)."""
+    -1..1. Positive: concave (valleys), except the shape index (Koenderink
+    and van Doorn's signs: +1 dome, -1 bowl)."""
     a0, a1, a2, a3, a4, a5, a6, a7, a8 = _win(p)
     L = res_m
     if mode == "combined":
@@ -110,7 +111,7 @@ def v_curvature(p, res_m, mode="combined", xp=np):
     k1, k2 = (r + t + disc) / 2, (r + t - disc) / 2
     if mode == "casorati":
         return xp.sqrt((k1 * k1 + k2 * k2) / 2).astype(xp.float32)
-    return ((2 / math.pi) * xp.arctan2(k1 + k2, k1 - k2)).astype(xp.float32)
+    return (0 - (2 / math.pi) * xp.arctan2(k1 + k2, k1 - k2)).astype(xp.float32)
 
 
 def multidirectional(p, res_m, altitude_deg=45.0, exaggeration=1.0, xp=np):
@@ -292,8 +293,8 @@ MATCAP_TEXTURES.update({k: f"{POTREE_MATCAPS}{k}.jpg" for k in (
 # 0-1)) in the mode's natural units: the colour tiles of the modes that have
 # `stops` use them (overlays.stops_lut), so they match the app; `ramp` is the
 # QGIS ramp nearest to it, for the values layer's renderer.
-SHAPE_INDEX_STOPS = [(-1.0, (33, 102, 172, 1)), (-0.5, (146, 197, 222, 1)), (0.0, (255, 255, 255, 1)),
-                     (0.5, (244, 165, 130, 1)), (1.0, (178, 24, 43, 1))]  # DEFAULT_SHAPE_INDEX_CUSTOM_STOPS, discrete
+SHAPE_INDEX_STOPS = [(-1.0, (178, 24, 43, 1)), (-0.5, (244, 165, 130, 1)), (0.0, (255, 255, 255, 1)),
+                     (0.5, (146, 197, 222, 1)), (1.0, (33, 102, 172, 1))]  # DEFAULT_SHAPE_INDEX_CUSTOM_STOPS, discrete
 BLOBNESS_STOPS = [(0.0, (255, 255, 255, 0)), (0.05, (229, 245, 249, 1)), (0.15, (153, 216, 201, 1)),
                   (0.30, (44, 162, 95, 1)), (0.50, (0, 109, 44, 1))]  # blobness-default, its 0-50 / 100
 EIGEN_RATIO_STOPS = [(0.0, (255, 255, 255, 0)), (0.25, (239, 237, 245, 1)), (0.50, (188, 189, 220, 1)),
@@ -349,7 +350,7 @@ MODES = {
             "defaults": {}},
     "tri": {"label": "Terrain ruggedness (TRI)", "unit": "m", "kind": "ramp", "ramp": "Magma", "range": (0, 50), "defaults": {}},
     "roughness": {"label": "Roughness", "unit": "m", "kind": "ramp", "ramp": "Magma", "range": (0, 50), "defaults": {}},
-    "shapeIndex": {"label": "Shape index", "unit": "-1 dome, 0 saddle, 1 bowl", "kind": "ramp", "ramp": "RdBu", "invert": True,
+    "shapeIndex": {"label": "Shape index", "unit": "-1 bowl, -0.5 valley, 0 saddle, 0.5 ridge, 1 dome", "kind": "ramp", "ramp": "RdBu",
                    "range": (-1, 1), "stops": SHAPE_INDEX_STOPS, "discrete": True, "defaults": {},
                    "outputs": ("colour", "values"), "python_supported": True, "service": "shapeIndex"},
     "blobness": {"label": "Blobness", "unit": "det/trace of the structure tensor", "kind": "ramp", "ramp": "Greens",

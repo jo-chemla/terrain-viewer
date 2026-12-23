@@ -80,14 +80,16 @@ export function computeCasorati(w: ElevationWindow): number {
   return Math.sqrt((k1 * k1 + k2 * k2) / 2) * 100
 }
 
-// (2/π)·atan2(κ1+κ2, κ1-κ2) — Koenderink & van Doorn (1992)'s shape index: shape-
+// -(2/π)·atan2(κ1+κ2, κ1-κ2) — Koenderink & van Doorn (1992)'s shape index: shape-
 // only and scale-free, always in [-1, 1] no matter how strongly curved the surface
-// is (+1 pit/bowl, +0.5 valley, 0 saddle, -0.5 ridge, -1 dome/peak: positive is
-// concave, as for the other curvatures here, since κ1 and κ2 are the Hessian
-// of the height's eigenvalues, both negative on a dome; Koenderink counts
-// them the other way and has +1 for a cap). κ1-κ2 (the
-// eigengap) is never negative, so atan2's result — and this — never leaves
-// [-1, 1]; deliberately NOT given the other modes' ×100 bake-in (it's already
+// is, with their signs: +1 dome/cap, +0.5 ridge, 0 saddle, -0.5 valley/rut,
+// -1 cup/bowl. κ1 and κ2 here are the eigenvalues of the Hessian of the
+// height, both negative on a dome, where Koenderink counts curvatures towards
+// the inside of the solid: hence the minus. So the shape index is positive
+// where the ground is convex, the reverse of the other curvatures of this
+// file (positive concave). Until 2026-12-23 it had their sign (+1 in a bowl).
+// κ1-κ2 (the eigengap) is never negative, so atan2's result — and this — never
+// leaves [-1, 1]; deliberately NOT given the other modes' ×100 bake-in (it's already
 // dimensionless and bounded, unlike their raw 1/m-scale curvatures) — the outer
 // CURVATURE_ENCODE_SCALE wire-quantization multiply below is enough on its own.
 // atan2(0, 0) = 0 on a perfectly flat patch (κ1=κ2=0) — shape is undefined there,
@@ -95,7 +97,8 @@ export function computeCasorati(w: ElevationWindow): number {
 // is as good a fallback as any.
 export function computeShapeIndex(w: ElevationWindow): number {
   const { k1, k2 } = computePrincipalCurvatures(w)
-  return (2 / Math.PI) * Math.atan2(k1 + k2, k1 - k2)
+  // 0 minus: a flat patch stays +0, not -0.
+  return 0 - (2 / Math.PI) * Math.atan2(k1 + k2, k1 - k2)
 }
 
 /** The window function of a curvature. */
