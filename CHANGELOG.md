@@ -1,3 +1,21 @@
+# Changelog — Earthworks Under Forest
+
+<!-- released: 2026-12-24T00:49 -->
+
+#### TL;DR
+
+- **Two gallery pages** on earthworks found in open lidar: [Beneath the Trees](/docs/features/beneath-the-trees) and [CHTHONOS](/docs/features/chthonos), each with the author's views redone here and what of the method can be reproduced.
+
+#### Details
+
+##### Fixes
+
+- The MCP server image builds again (it had not copied the elevation packages since 20 December).
+
+##### Docs
+
+- [Roadmap](/docs/dev/roadmap/): screening a forest for earthworks, a print of a place, hillshade on H3 cells.
+
 # Changelog — GPU Relief Modes (Beta)
 
 <!-- released: 2026-12-21T15:44 -->
