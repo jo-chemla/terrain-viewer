@@ -293,8 +293,8 @@ MATCAP_TEXTURES.update({k: f"{POTREE_MATCAPS}{k}.jpg" for k in (
 # 0-1)) in the mode's natural units: the colour tiles of the modes that have
 # `stops` use them (overlays.stops_lut), so they match the app; `ramp` is the
 # QGIS ramp nearest to it, for the values layer's renderer.
-SHAPE_INDEX_STOPS = [(-1.0, (178, 24, 43, 1)), (-0.5, (244, 165, 130, 1)), (0.0, (255, 255, 255, 1)),
-                     (0.5, (146, 197, 222, 1)), (1.0, (33, 102, 172, 1))]  # DEFAULT_SHAPE_INDEX_CUSTOM_STOPS, discrete
+SHAPE_INDEX_STOPS = [(-1.0, (178, 24, 43, 1)), (-0.75, (244, 165, 130, 1)), (-0.25, (255, 255, 255, 1)),
+                     (0.25, (146, 197, 222, 1)), (0.75, (33, 102, 172, 1))]  # DEFAULT_SHAPE_INDEX_CUSTOM_STOPS, discrete
 BLOBNESS_STOPS = [(0.0, (255, 255, 255, 0)), (0.05, (229, 245, 249, 1)), (0.15, (153, 216, 201, 1)),
                   (0.30, (44, 162, 95, 1)), (0.50, (0, 109, 44, 1))]  # blobness-default, its 0-50 / 100
 EIGEN_RATIO_STOPS = [(0.0, (255, 255, 255, 0)), (0.25, (239, 237, 245, 1)), (0.50, (188, 189, 220, 1)),

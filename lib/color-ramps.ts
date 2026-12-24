@@ -99,11 +99,14 @@ export const DEFAULT_SHAPE_INDEX_CUSTOM_STOPS: CustomRampStop[] = [
   // Koenderink and van Doorn's signs since 2026-12-23). The colours moved
   // with the shapes when the sign flipped: a dome is still blue and a bowl
   // still red, as convex and concave are in the curvature modes.
-  { value: -1, color: "#b2182b" },   // pit/bowl
-  { value: -0.5, color: "#f4a582" }, // valley
-  { value: 0, color: "#ffffff" },    // saddle
-  { value: 0.5, color: "#92c5de" },  // ridge
-  { value: 1, color: "#2166ac" },    // dome/peak
+  // Discrete bands hold a colour from its stop to the next, so the stops are
+  // the lower edges of five bands centred on the five shapes (-1, -0.5, 0,
+  // 0.5, 1): edges at -0.75, -0.25, 0.25, 0.75 (since 2026-12-24).
+  { value: -1, color: "#b2182b" },    // pit/bowl, -1 to -0.75
+  { value: -0.75, color: "#f4a582" }, // valley, around -0.5
+  { value: -0.25, color: "#ffffff" }, // saddle, around 0
+  { value: 0.25, color: "#92c5de" },  // ridge, around 0.5
+  { value: 0.75, color: "#2166ac" },  // dome/peak, 0.75 to 1
 ]
 
 // Builds a plain "interpolate" color-relief expression directly from

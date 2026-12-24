@@ -631,7 +631,7 @@ cx, cy = 6.8652 * 20037508.34 / 180, math.log(math.tan(math.radians(90 + 45.8326
 ext = QgsRectangle(cx - 12000, cy - 9000, cx + 12000, cy + 9000)
 
 
-def draw(layer, name):
+def draw(layer, name, ext=ext):
     ms = QgsMapSettings()
     ms.setLayers([layer])
     ms.setDestinationCrs(merc)
@@ -661,6 +661,13 @@ from iconem_terrain_viewer.live import layers as live_layers  # noqa: E402
 # sea level, no building to shade).
 VIEW_OPTS = {"elevation": {"customHypsoMinMax": "true", "minElevation": "1000", "maxElevation": "4800"},
              "planeSlicer": {"value": 2500.0}}
+# The nDSM needs a second source (Mapterhorn minus the AWS grid here), or
+# it is empty by design. The River REM needs a river plain: on the massif
+# every pixel is far above its 0-10 m range, one colour. The Allier at
+# Moulins is its view.
+VIEW_OPTS["ndsm"] = {"subtrahend": "aws"}
+rx, ry = 3.33 * 20037508.34 / 180, math.log(math.tan(math.radians(90 + 46.56) / 2)) * 6378137
+VIEW_EXT = {"rem": QgsRectangle(rx - 12000, ry - 9000, rx + 12000, ry + 9000)}
 FLAT_OK = {"buildingShadows"}  # no building in this view: flat is right (checked in its own section)
 for mode in modes.MODES:
     # Every mode live/ computes, every form (vector: contours.view_vector,
@@ -671,16 +678,17 @@ for mode in modes.MODES:
     if mode not in live_layers.ORDER:
         failures.append(f"{mode}: not in live/layers.py's ORDER")
         continue
+    mext = VIEW_EXT.get(mode, ext)
     for form in modes.forms_of(mode):
         opts = VIEW_OPTS.get(mode, {})
-        layer = ll.set_form(mode, form, True, opts, ext, 1024)
+        layer = ll.set_form(mode, form, True, opts, mext, 1024)
         if form == "vector" and layer is not None:
-            ll.refresh_vector(layer, opts, ext, 1024, wait=True)
+            ll.refresh_vector(layer, opts, mext, 1024, wait=True)
         if layer is None or not layer.isValid():
             failures.append(f"{mode} ({form}): layer invalid")
             continue
         before = srv.stats.get(mode, {}).get("tiles", 0)
-        wall, spread, colours = draw(layer, f"{mode}-{form}")
+        wall, spread, colours = draw(layer, f"{mode}-{form}", mext)
         tiles = srv.stats.get(mode, {}).get("tiles", 0) - before
         extra = f", {layer.featureCount()} lines" if form == "vector" else ""
         print(f"  {mode:<15} {form:<7} {wall:6.0f} ms, {tiles:3d} tiles, spread {spread}, {colours} colours{extra}")
