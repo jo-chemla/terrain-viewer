@@ -183,16 +183,16 @@ The looking, yes. The detecting and the scoring, no.
 | Step | In Terrain Viewer | Verdict |
 |---|---|---|
 | Open lidar terrain of each country | In the Library for nine of the ten sources, see [above](#the-views-and-their-settings) | Yes, but Switzerland |
-| Local relief model at 8, 18 and 35 m | One [Local Relief Model](/dev/lrm) at a time, its radius in pixels of the tile, so its scale in metres changes with the zoom. A mean, not a Gaussian | Close |
+| Local relief model at 8, 18 and 35 m | Since 24 December 2026 the [Local Relief Model](/dev/lrm#a-radius-in-metres) has a Gaussian version in metres, with these three scales and weights as its default | Yes |
 | Sky-view factor, positive and negative openness | Both are modes, with a radius setting; 8 directions | Yes |
-| The VAT blend | Modes stack by opacity only. The result is greyer and flatter than a true multiply and overlay | Partly |
+| The VAT blend | A preset of the Visualization Modes panel since 24 December 2026 (two views laid over each other); the [screening script](/features/forest-screening) computes the published blend | Yes, with that limit |
 | Elevation profiles across a candidate | The [Elevation Picker](/features/elevation-picker) draws a profile along a line | Yes |
 | Matched filters for rings, mounds and rectangles | The app has one detector, for mounds: [Mound Candidates](/features/visualization-modes#tells-mound-candidate-detection--beta), in beta. It finds bumps by difference of Gaussians, either on the local relief model or across scales. Nothing for rings, ditched enclosures, rectangles or straight banks | Mounds only |
 | Signal against the noise of the tile | The mound detector has thresholds on height and shape, no noise estimate | No |
 | Crop marks in Sentinel-2 over several years | The [timeline](/features/historical-imagery) shows Sentinel-2 by date as pictures. No index (NDVI, NDRE) and no difference between dates | No |
 | Sentinel-1 radar | Not in the app | No |
 | Sharp optical images, by date | Esri Wayback, Google Earth historical and others, on the timeline and side by side | Yes |
-| Cross-check with registers | UNESCO's lists and a known-mounds overlay only. Historic England's list, the US National Register, Wikidata and OpenStreetMap could be added as [vector overlays](/features/vector-overlays); none is there | No |
+| Cross-check with registers | UNESCO's lists, a known-mounds overlay and, for France, Mérimée (since 24 December 2026). Historic England's list, the US National Register, Wikidata and OpenStreetMap could be added as [vector overlays](/features/vector-overlays); none is there | No |
 | Bayes factor, calibration, gate | Not in the app | No |
 | A second look at each candidate | The [Feature Iterator](/features/tools#feature-iterator) walks a list of points on up to eight linked views, which is what this step needs | Yes |
 | A plate per candidate | The tile service draws any box in any mode: that is how this page was made | Yes |
@@ -204,6 +204,8 @@ The mound detector was scored against known barrows and tells in December 2026: 
 Our own look for unrecorded earthworks is on the [Amazon geoglyphs](/features/amazon-geoglyphs#a-second-ditch-not-in-the-lists) page: one ditch, in a strip of open lidar, with the same caution. For the same question under French forests, see [Earthworks under French forests](/features/beneath-the-trees).
 
 ### What it would take
+
+The first two were built on 24 December 2026, the blend as a preset and in a script: see [Screening a forest](/features/forest-screening). The list is kept as it was written.
 
 - **Blend modes**, to make the VAT picture for real. [Planned](/dev/layer-blend-modes), not built.
 - **A local relief model in metres**, with a Gaussian and several scales, so that "18 m" means the same at every zoom.

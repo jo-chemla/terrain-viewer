@@ -1,0 +1,133 @@
+---
+title: Screening a forest for earthworks
+icon: ScanSearch
+description: "A script that cuts a forest into 1 km sheets of open lidar, keeps the forested and gentle ones and draws each in three views for a person to read. The tools behind it, one real run of 42 km² near Nancy, and its limits"
+---
+
+Two outside projects screened open lidar for unrecorded earthworks in December 2026: [Beneath the Trees](/features/beneath-the-trees) under French forests and [CHTHONOS](/features/chthonos) in several countries. Both pages listed what our tools lacked to do the same. This page is about what was built since, on 24 December 2026, and about one real run.
+
+<Callout type="warn" title="A shape is a candidate, not a discovery">
+Most shapes turn out to be known sites, old field boundaries, quarries, tracks, charcoal platforms or modern works. Check the registers and the old maps first. Do not publish the position of a shape that nobody has recorded: send it to the regional archaeology service (the SRA of the [DRAC](https://www.culture.gouv.fr/regions) in France), which decides what to do with it. An earthwork under forest has survived because nobody dug into it. This page shows one place only, a listed monument.
+</Callout>
+
+## What the tool does
+
+`scripts/screen-forest.mjs` follows the method of Beneath the Trees ([its writeup](https://beneath-the-trees.vercel.app/writeup)):
+
+1. It cuts the area into sheets of 1 km, the cells of the Lambert-93 grid.
+2. For each sheet it asks the [tile service](/dev/tile-service#statistics-of-a-box) for two numbers: the share of the sheet under canopy (pixels more than 3 m above the ground, surface model minus terrain model) and the median slope.
+3. It keeps the sheets that are forested and gentle: canopy on 55% of the sheet or more, median slope of 7.5° or less. Those are the author's thresholds.
+4. For each kept sheet it reads five grids of values at 1 m (elevation, local relief in metres, slope, sky view factor, positive openness) and writes one picture of three views side by side: the local relief, the sky view factor, and the archaeology blend.
+5. It lists the monuments of the [Mérimée](/features/vector-overlays) register that the sheet holds, and those within 300 m of it, so that a known site is not taken for a new one.
+6. It writes a contact sheet (`index.html`) and a GeoJSON file of the sheets with their numbers.
+
+It does not decide what is a site. A person reads the pictures.
+
+## The pieces
+
+| Piece | Where | State |
+|---|---|---|
+| Statistics of a box: count, mean, percentiles, histogram, share above or below thresholds | Tile service, [`/bbox/…/stats.json`](/dev/tile-service#statistics-of-a-box); [MCP](/features/mcp-server) tool `box_statistics` | Done, tested |
+| Local relief model with a radius in metres (Gaussian, several scales; 8, 18 and 35 m by default) | The LRM mode's **Smoothing > Metres (Gaussian)**, `lrmMethod=gaussian`; the tile service; [how it works](/dev/lrm#a-radius-in-metres) | Done, tested. Not in the contour lines, the mound detector or the QGIS plugin |
+| Archaeology blend (VAT) of [Kokalj and Somrak 2019](https://doi.org/10.3390/rs11070747) | A preset in the header of **Visualization Modes**; computed exactly in the script | Done as a preset, with the limit below |
+| Mérimée and the cadastral parcels as overlays | [Vector library](/features/vector-overlays): **France - Monuments historiques (Mérimée)**, **France - Cadastral parcels** | Done |
+| The batch script | `scripts/screen-forest.mjs` | Done, run once for real |
+| Ring and rectangle detectors | `scripts/prototype-ring-detector.mjs` | A prototype for rings, tested on made-up ground only |
+
+### The blend in the app
+
+MapLibre has no blend mode per layer, so the app cannot multiply or overlay one mode on another inside one map ([Layer blend modes](/dev/layer-blend-modes)). The preset builds the blend from what exists:
+
+- The hillshade, then the slope in white to black at 50% (for grey on grey, the published "luminosity" blend is a plain 50% mix).
+- The sky view factor through a ramp from black to clear at 25%. A black layer with an alpha is a multiply.
+- The positive openness alone on a second view, laid over the first with the **overlay** blend of the [overlay split](/features/split-modes) at 50%.
+
+So the preset uses two views, and it applies the openness last where the published recipe applies the sky view factor last. The picture is close, not identical. The script computes the recipe in its published order.
+
+![The app on the Camp d'Affrique with the Archaeology blend preset: a grey relief picture where the three banks of the camp and the old field strips on the slope stand out](/screenshots/forest-screening/app-archaeology-blend-preset.jpg)
+
+![The same place with the local relief model in metres, in red above and blue below the surroundings, the cadastral parcels as red outlines and the register's point of the listed camp as an orange dot](/screenshots/forest-screening/app-metric-relief-monuments-cadastre.jpg)
+
+The second picture is the local relief in metres with two overlays: the parcels of the cadastre and the point of the listed monument. Parcel lines explain many banks. On the slope to the east many strips of the relief follow strips of the cadastre.
+
+<OpenInApp href="/?viewMode=2d&zoom=15.2&lat=48.6222&lng=6.1475&terrainSourceA=custom-ign-lidarhd-dtm-wms-raw&showHillshade=false&showReliefVisualization=true&showLrm=true&lrmMethod=gaussian&lrmMin=-1&lrmMax=1&vectorOverlayIds=merimee-monuments-historiques,ign-cadastre-parcelles">Camp d'Affrique: local relief in metres, cadastre and Mérimée</OpenInApp>
+
+## Commands
+
+```bash
+pnpm install                          # at the root, once
+cd tile-server && pnpm install && pnpm build && cd ..
+node scripts/dataset-assets.mjs pull  # the Mérimée layer, with the other datasets
+
+node scripts/screen-forest.mjs --bbox 6.10,48.60,6.19,48.655 --out .cache/forest-haye
+```
+
+The script starts a tile service of its own on port 3477 and stops it at the end (`--service http://localhost:3400` uses a running one). The main options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--bbox w,s,e,n` or `--polygon file.geojson` | | The area. A polygon keeps the sheets it touches |
+| `--terrain`, `--surface` | IGN Lidar HD DTM and DSM | The bare-earth and the surface sources, by Library id |
+| `--min-canopy`, `--max-slope`, `--canopy-height` | 0.55, 7.5, 3 | The filter |
+| `--resolution`, `--stats-resolution` | 1, 2 | Metres per pixel of the pictures and of the statistics |
+| `--scales`, `--weights` | 8,18,35 and 0.45,0.35,0.2 | The local relief model |
+| `--sheet-m` | 1000 | Side of a sheet |
+| `--limit n` | | Stop after n sheets, for a trial |
+
+The run can be stopped and started again: a finished sheet has a record in `sheets/` and is skipped. One request goes out at a time, because IGN's service fails under parallel load. A grid that comes back with holes is asked again, three times at most, and the sheet is then marked incomplete.
+
+## One real run: south of Nancy
+
+The area is 42 km² on the plateau and slopes south of Nancy (Meurthe-et-Moselle), between the Moselle and the town. It was chosen because it holds a listed prehistoric hillfort, the [Camp d'Affrique](https://www.pop.culture.gouv.fr/notice/merimee/PA54000015) at Messein (inscrit in 1998), which is also the first case of the [Beneath the Trees page](/features/beneath-the-trees). The source is IGN's [LiDAR HD](https://geoservices.ign.fr/lidarhd), open data. Run on 24 December 2026 on a laptop.
+
+| | |
+|---|---|
+| Sheets | 42 |
+| Kept (forested and gentle) | 16 |
+| Left out, canopy under 55% | 22 |
+| Left out, median slope over 7.5° | 4 |
+| Sheets with holes in the data | 0 |
+| Time | 17 minutes (1,009 s): about 50 s for a kept sheet, 0 to 25 s for one left out |
+| Output | 16 pictures of about 3100 by 1040 pixels, 8 MB; a cache of 230 MB, deleted afterwards |
+
+![The 42 sheets as a grid: 16 kept in green, 22 too open in grey, 4 too steep in yellow, each with its canopy share and median slope](/screenshots/forest-screening/run-sheets.png)
+
+### Is the known site visible?
+
+Yes, plainly. The three banks and ditches of the camp cross the bottom of one kept sheet, in all three views:
+
+![One kept sheet of 1 km in three views, local relief, sky view factor and archaeology blend. At the bottom, three parallel banks curve around the north side of the camp. At the top left, a steep cutting. Faint straight lines cross the plateau](/screenshots/forest-screening/camp-d-affrique-sheet.jpg)
+
+But the run also shows two weaknesses of the method, and we report them as they came:
+
+- **The register's point fell in a sheet that the filter left out.** Mérimée places the camp by one point, at the cliff edge on the south side. That sheet has a median slope of 10.2° (it is mostly cliff and valley side), so it was dropped. The banks themselves lie on the plateau and continue into the sheet to the north, which was kept. A site on a promontory is, by its nature, next to steep ground: a filter on slope by whole sheets can lose it. Sheets that overlap, or a filter on the gentle share of a sheet instead of its median, would do better.
+- **The first version of the script did not name the camp on the kept sheet**, because the point was just outside it. The script now also lists the monuments within 300 m of a sheet. A register that places a large site by one point needs that margin.
+
+The other 15 kept sheets are not shown here and we did not study them. At a glance they hold what the plateau is known for: banks of old fields and tracks under the forest, published from an earlier lidar survey of the Forêt de Haye ([Georges-Leroy et al. 2011](https://doi.org/10.4000/archeosciences.3015)), and quarries, mine works and military earthworks of the last two centuries. We name no place among them.
+
+## Limits
+
+- **It screens, it does not find.** The pictures are for a trained reader. Nothing ranks the sheets.
+- **Sheets do not overlap.** A site across two sheets is cut in two, as the camp is here.
+- **The sheet is the lon/lat box of a Lambert-93 cell**, so it is a few percent wider than 1 km and neighbours share a thin strip.
+- **1 m pictures of a 0.5 m survey.** Narrow features (a ditch of 1 m) are weaker than in the source. `--resolution 0.5` doubles the detail and quadruples the time.
+- **Faint straight lines** can appear where two tiles of the source meet (one crosses the sheet above, a fifth of the way down). They are artefacts, not banks.
+- **The blur of the local relief is capped** at 256 pixels of the source tile, about 68 m on LiDAR HD at its deepest zoom. The default scales are under the cap.
+- **One source was tried**: IGN's LiDAR HD through its WMS. Any terrain and surface pair of the Library should work; none other was run.
+- **Mérimée is not the archaeological record.** It holds protected monuments, 189 of them marked as archaeological sites among 44,539 placed records. The national map of known sites is not public, and the presumption zones (ZPPA) have no open national file: we found two regional or municipal files on [data.gouv.fr](https://www.data.gouv.fr/), one without a stated licence. A shape absent from Mérimée is very often known to the regional service.
+
+## Detectors
+
+The app has one detector, for mounds ([Mound Candidates](/features/visualization-modes#tells-mound-candidate-detection--beta)): it reads a tile with a halo of its neighbours, searches a ladder of scales for bumps by difference of Gaussians, and answers points in a vector tile. A ring detector fits the same frame: the same padded grid, the same ladder (radii instead of blur widths), the same output. What changes is the measure.
+
+The prototype (`scripts/prototype-ring-detector.mjs`) reads the local relief on a circle of 24 bearings and on two circles inside and outside it. A bearing holds when the ring stands 0.15 m or more above the two others. A ring is kept when 80% of the bearings hold. That share is what tells a closed bank from a straight one, which crosses a circle at two bearings only. On made-up ground it finds a ring bank of 22 m at its place and radius, and answers nothing on a straight bank, a mound or noise.
+
+It was not run on real ground. Left to do before it could become a mode: a test against listed ring works, as the mound detector was [measured against known mounds](/features/visualization-modes#measured-against-known-mounds); ditches (the sign turned) and ovals; a noise estimate per tile; the cost over a tile pyramid. Rectangles need a different measure (four sides and an angle) and are not started.
+
+## Related
+
+- [Earthworks under French forests](/features/beneath-the-trees) and [CHTHONOS](/features/chthonos): the two projects, and what could be reproduced.
+- [Tile service: statistics of a box](/dev/tile-service#statistics-of-a-box).
+- [Local relief model: a radius in metres](/dev/lrm#a-radius-in-metres).
+- [Vector overlays](/features/vector-overlays): Mérimée and the cadastre.
+- [Roadmap](/dev/roadmap): what is left.

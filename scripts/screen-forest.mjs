@@ -27,6 +27,7 @@
 //   --service url             a running tile service; without it one is started (tile-server/, built) and stopped
 //   --port 3477               port of the service started here
 //   --monuments file          Mérimée layer [public/vector/merimee-monuments-historiques.geojson]
+//   --monument-margin 300     a monument this close to a sheet, metres, is listed with it
 //   --app url                 the app the contact sheet links to [https://terrain-viewer.iconem.com]
 //   --limit n                 stop after n sheets (a trial)
 //
@@ -49,7 +50,7 @@ const UA = "terrain-viewer-screen-forest/1.0"
 
 export const DEFAULTS = {
   terrain: "custom-ign-lidarhd-dtm-wms-raw", surface: "custom-ign-lidarhd-dsm-wms-raw", "sheet-m": 1000, "canopy-height": 3, "min-canopy": 0.55, "max-slope": 7.5,
-  "stats-resolution": 2, resolution: 1, scales: "8,18,35", weights: "0.45,0.35,0.2", port: 3477, app: "https://terrain-viewer.iconem.com",
+  "stats-resolution": 2, resolution: 1, "monument-margin": 300, scales: "8,18,35", weights: "0.45,0.35,0.2", port: 3477, app: "https://terrain-viewer.iconem.com",
   monuments: join(ROOT, "public", "vector", "merimee-monuments-historiques.geojson"),
 }
 
@@ -60,7 +61,7 @@ export function parseArgs(argv) {
     if (!m) throw new Error(`unexpected argument ${argv[i]}`)
     o[m[1]] = m[2] ?? argv[++i]
   }
-  for (const k of ["sheet-m", "canopy-height", "min-canopy", "max-slope", "stats-resolution", "resolution", "port", "limit"]) if (o[k] !== undefined) { o[k] = Number(o[k]); if (!Number.isFinite(o[k])) throw new Error(`--${k} is not a number`) }
+  for (const k of ["monument-margin", "sheet-m", "canopy-height", "min-canopy", "max-slope", "stats-resolution", "resolution", "port", "limit"]) if (o[k] !== undefined) { o[k] = Number(o[k]); if (!Number.isFinite(o[k])) throw new Error(`--${k} is not a number`) }
   if (!o.out) throw new Error("--out <folder> is required")
   if (!o.bbox && !o.polygon) throw new Error("--bbox w,s,e,n or --polygon file.geojson is required")
   return o
@@ -272,7 +273,19 @@ export function monumentsOf(collection) {
     return { ...p, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }
   })
 }
-const monumentsIn = (monuments, sheet) => monuments.filter((m) => m.lng >= sheet.bbox[0] && m.lng <= sheet.bbox[2] && m.lat >= sheet.bbox[1] && m.lat <= sheet.bbox[3] && inRing(m.lng, m.lat, sheet.ring))
+/** The monuments of a sheet: those inside it, and those within `marginM`
+ *  metres of it, marked `near` (a register places a large site by one point,
+ *  which often falls in the next sheet). */
+export function monumentsIn(monuments, sheet, marginM = 300) {
+  const dLat = marginM / 111320, dLng = dLat / Math.cos((sheet.centre[1] * Math.PI) / 180)
+  const out = []
+  for (const m of monuments) {
+    if (m.lng < sheet.bbox[0] - dLng || m.lng > sheet.bbox[2] + dLng || m.lat < sheet.bbox[1] - dLat || m.lat > sheet.bbox[3] + dLat) continue
+    const { ref, name, kind, commune, protection, lng, lat } = m
+    out.push(inRing(lng, lat, sheet.ring) ? { ref, name, kind, commune, protection, lng, lat } : { ref, name, kind, commune, protection, lng, lat, near: true })
+  }
+  return out
+}
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])
 
@@ -280,14 +293,14 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 export function contactSheetHtml(records, o) {
   const kept = records.filter((r) => r.kept && r.picture)
   const appLink = (r) => `${o.app}/?${query({ lat: r.centre[1].toFixed(5), lng: r.centre[0].toFixed(5), zoom: 15.6, viewMode: "2d", terrainSourceA: o.terrain, showReliefVisualization: true, showLrm: true, lrmMethod: "gaussian", lrmScalesM: o.scales, lrmScaleWeights: o.weights, lrmMin: -1, lrmMax: 1, vectorOverlayIds: "merimee-monuments-historiques" })}`
-  const marks = (r) => (r.monuments ?? []).map((m) => {
+  const marks = (r) => (r.monuments ?? []).filter((m) => !m.near).map((m) => {
     const fx = (m.lng - r.bbox[0]) / (r.bbox[2] - r.bbox[0]), fy = (r.bbox[3] - m.lat) / (r.bbox[3] - r.bbox[1])
     const { width: W, panel, gutter } = r.picture
     return [0, 1, 2].map((i) => `<i class="mh" title="${esc(m.name)}" style="left:${(((i * (panel + gutter) + fx * panel) / W) * 100).toFixed(2)}%;top:${(fy * 100).toFixed(2)}%"></i>`).join("")
   }).join("")
   const card = (r) => `<section id="s${r.id}"><h2>Sheet ${r.id} <small>canopy ${(r.canopyShare * 100).toFixed(0)}%, median slope ${r.slopeMedian.toFixed(1)}°, mean ${r.slopeMean.toFixed(1)}°${r.incomplete ? ", incomplete data" : ""} · <a href="${esc(appLink(r))}">open in the app</a></small></h2>
 <div class="pic"><img loading="lazy" src="sheets/${r.id}.jpg" alt="Sheet ${r.id}: local relief, sky view, archaeology blend">${marks(r)}</div>
-${(r.monuments ?? []).length ? `<p class="known">Listed here (Monuments historiques): ${r.monuments.map((m) => `<a href="https://www.pop.culture.gouv.fr/notice/merimee/${esc(m.ref)}">${esc(m.name)}</a> (${esc(m.commune)}, ${esc(m.protection ?? "")})`).join("; ")}</p>` : `<p class="none">No listed monument in this sheet.</p>`}</section>`
+${(r.monuments ?? []).length ? `<p class="known">Listed here or within ${o["monument-margin"]} m (Monuments historiques): ${r.monuments.map((m) => `<a href="https://www.pop.culture.gouv.fr/notice/merimee/${esc(m.ref)}">${esc(m.name)}</a> (${esc(m.commune)}, ${esc(m.protection ?? "")}${m.near ? ", point in a neighbouring sheet" : ""})`).join("; ")}</p>` : `<p class="none">No listed monument in this sheet or within ${o["monument-margin"]} m.</p>`}</section>`
   const row = (r) => `<tr class="${r.kept ? "k" : ""}"><td>${r.kept && r.picture ? `<a href="#s${r.id}">${r.id}</a>` : r.id}</td><td>${r.error ? "" : (r.canopyShare * 100).toFixed(0) + "%"}</td><td>${r.error ? "" : r.slopeMedian.toFixed(1) + "°"}</td><td>${r.error ? "" : r.slopeMean.toFixed(1) + "°"}</td><td>${esc(r.error ? "error: " + r.error : r.reason)}</td><td>${(r.monuments ?? []).length || ""}</td><td>${r.seconds ?? ""}</td></tr>`
   return `<!doctype html><html lang="en"><meta charset="utf-8"><title>Forest screening: ${kept.length} of ${records.length} sheets</title>
 <style>body{font:14px/1.45 system-ui,sans-serif;margin:24px;max-width:1500px;color:#111}h1{font-size:20px}h2{font-size:15px;margin:28px 0 6px}h2 small{font-weight:400;color:#555}
@@ -311,7 +324,7 @@ async function screenSheet(sheet, o, ctx) {
   Object.assign(rec, { canopyShare: share, canopyMedianM: canopy.percentiles?.["50"], canopyP95M: canopy.percentiles?.["95"], slopeMedian: slope.percentiles?.["50"], slopeMean: slope.mean, validShare: Math.min(canopy.validShare, slope.validShare) })
   if (!(rec.validShare >= 0.98)) rec.incomplete = true
   Object.assign(rec, keepSheet(rec, { minCanopy: o["min-canopy"], maxSlope: o["max-slope"] }))
-  rec.monuments = monumentsIn(ctx.monuments, sheet).map(({ ref, name, kind, commune, protection, lng, lat }) => ({ ref, name, kind, commune, protection, lng, lat }))
+  rec.monuments = monumentsIn(ctx.monuments, sheet, o["monument-margin"])
   if (rec.kept) {
     const size = boxSize(sheet.bbox, o.resolution)
     const base = { terrainSource: o.terrain }
@@ -358,6 +371,11 @@ async function main() {
   if (!monuments.length) console.warn(`no monuments file at ${o.monuments}: the sheets will list none (node scripts/dataset-assets.mjs pull fetches it)`)
   const done = new Set((await readdir(join(o.out, "sheets"))).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)))
   const todo = sheets.filter((s) => !done.has(s.id))
+  // The monuments of a finished sheet are read again (the register changes, the margin may).
+  for (const s of sheets.filter((x) => done.has(x.id))) {
+    const f = join(o.out, "sheets", `${s.id}.json`), rec = JSON.parse(await readFile(f, "utf8"))
+    await writeFile(f, JSON.stringify({ ...rec, monuments: monumentsIn(monuments, s, o["monument-margin"]) }))
+  }
   console.log(`${sheets.length} sheets of ${o["sheet-m"]} m (${((sheets.length * o["sheet-m"] ** 2) / 1e6).toFixed(0)} km²), ${sheets.length - todo.length} already done`)
   const started = Date.now()
   if (todo.length) {

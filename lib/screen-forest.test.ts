@@ -3,7 +3,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import proj4 from "proj4"
-import { boxSize, contactSheetHtml, DEFAULTS, hillshade, inPolygons, keepSheet, monumentsOf, parseArgs, ringsOf, sheetsOf, vatBlend } from "../scripts/screen-forest.mjs"
+import { boxSize, contactSheetHtml, DEFAULTS, hillshade, inPolygons, keepSheet, monumentsIn, monumentsOf, parseArgs, ringsOf, sheetsOf, vatBlend } from "../scripts/screen-forest.mjs"
 
 test("sheets: 1 km cells of the Lambert-93 grid whose centre is in the box", () => {
   const sheets = sheetsOf({ bbox: [6.135, 48.632, 6.15, 48.643], sheetM: 1000 }, proj4)
@@ -65,4 +65,8 @@ test("arguments, monuments and the contact sheet", () => {
   assert.match(html, /candidate, not a discovery/)
   assert.match(html, /notice\/merimee\/PA1">Camp &lt;A&gt;/)
   assert.equal((html.match(/class="mh"/g) ?? []).length, 3, "one ring per panel")
+  // A monument just outside a sheet is listed with it, marked near.
+  const [sheet] = sheetsOf({ bbox: [6.135, 48.632, 6.15, 48.643], sheetM: 1000 }, proj4)
+  const listed = monumentsIn([{ ref: "A", lng: sheet.centre[0], lat: sheet.centre[1] }, { ref: "B", lng: sheet.centre[0], lat: sheet.bbox[1] - 0.001 }, { ref: "C", lng: sheet.centre[0], lat: sheet.bbox[1] - 0.01 }], sheet)
+  assert.deepEqual(listed.map((m: { ref: string; near?: boolean }) => [m.ref, !!m.near]), [["A", false], ["B", true]])
 })

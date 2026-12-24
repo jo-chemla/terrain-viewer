@@ -8,6 +8,8 @@ description: "Beneath the Trees screened IGN's LiDAR HD for unrecorded earthwork
 
 This page does two things. It retraces the method on **four monuments that are already listed and public**, with the same kinds of views. Then it answers one question step by step: [can the method be reproduced here?](#can-the-method-be-reproduced-here)
 
+For a script that screens a whole forest this way, and one real run, see [Screening a forest for earthworks](/features/forest-screening).
+
 **It does not look for the author's 116 places.** He keeps their positions private, and so do we: see [The 116 positions](#the-116-positions).
 
 ## What the project did
@@ -106,10 +108,10 @@ Mostly yes for the looking, no for the screening by agents, which is not somethi
 | LiDAR HD bare-earth terrain | **FRA - IGN Lidar HD DTM**, in the [Library](/features/terrain-sources): IGN's own service of the 0.5 m model, read as raw heights. The app asks it for 1026 pixels per tile at zoom 16, about 0.4 m, and stretches that when zoomed further | Yes |
 | The surface model, for the canopy | **FRA - IGN Lidar HD DSM**, and the derived **nDSM IGN Lidar HD DSM − DTM**: [height above ground](/features/ndsm-and-comparison) | Yes |
 | The classified point cloud (his cross-sections of laser returns) | Not read. The app works on grids, not points | No |
-| Hillshade from several directions, slope, local relief, sky openness | All four are modes, see the table above. Our local relief model subtracts a mean taken from a coarser tile, so its window is square and set in pixels, not metres: finer than the author's in a close view, coarser on a whole sheet | Yes, with that difference |
-| One combined picture | Modes stack with their opacities. There are no blend modes (multiply, overlay) yet | Partly |
+| Hillshade from several directions, slope, local relief, sky openness | All four are modes, see the table above. Since 24 December 2026 the local relief model also takes [a radius in metres](/dev/lrm#a-radius-in-metres) (a Gaussian, several scales), so a setting means the same at every zoom | Yes |
+| One combined picture | The **Archaeology blend (VAT)** preset of the Visualization Modes panel, built with two views laid over each other; the [screening script](/features/forest-screening) computes the blend itself. No blend mode per layer yet | Yes, with that limit |
 | Cut 22,070 km² into 1 km² sheets | The [tile service](/dev/tile-service) answers any box as a picture or as values: `/bbox/{west},{south},{east},{north}/1000x1000.png` | Yes |
-| Canopy share and median slope per sheet | The same address ending in `.tif` gives the values of one mode (slope in degrees, height above ground in metres). The share and the median are then ten lines of script: nothing in the service computes them | Yes, with a script |
+| Canopy share and median slope per sheet | The same address ending in `.tif` gives the values of one mode (slope in degrees, height above ground in metres). Since 24 December 2026 `/bbox/…/stats.json` answers the share above a threshold and the percentiles ([statistics of a box](/dev/tile-service#statistics-of-a-box)) | Yes |
 | Three AI agents looking at each sheet | Not in the app. The [MCP server](/features/mcp-server) gives an assistant a `screenshot` of any view, one at a time. No queue, no record of what was seen, no tally | No |
 | Walk a list of flagged places | The [Feature Iterator](/features/tools#feature-iterator) steps through a CSV or GeoJSON of points, on up to eight linked views | Yes |
 | Cassini, État-Major, SCAN 50 of 1950, old aerial photographs | The IGN catalog of the timeline, above. Photographs: 1950–1965, 1965–1980, 1980–1995, then each year flown since 2000 | Yes |
@@ -151,6 +153,8 @@ What this showed:
 - **IGN's service is the bottleneck.** The four files of a sheet took one to three minutes here, nearly all of it waiting for IGN's elevation service, which slows down, and sometimes returns holes, as soon as several requests run together. At that pace 5,813 sheets take a week or more. The author worked from downloaded tiles, which is the right choice at that scale.
 
 ### What is missing, and what it would take
+
+Four of these six were built on 24 December 2026: the batch runner, the statistics, the relief model in metres and Mérimée as an overlay, with the blend as a preset. The page [Screening a forest](/features/forest-screening) has the commands and one real run. The list is kept as it was written.
 
 - **A batch runner.** A script that walks a grid of sheets, keeps the statistics, applies the filter and stores the pictures. The pieces exist (`/bbox` for pictures and values); the loop, the resume and the bookkeeping do not. A few days of work.
 - **Statistics of a box.** Median slope and canopy share as an answer of the tile service, rather than a file to read. Small.

@@ -10,6 +10,7 @@
     "../features/infomar-shipwrecks",
     "../features/evan-applegate",
     "../features/beneath-the-trees",
-    "../features/chthonos"
+    "../features/chthonos",
+    "../features/forest-screening"
   ]
 }
