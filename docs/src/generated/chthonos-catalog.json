@@ -1,0 +1,4487 @@
+{
+ "source": "https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/data/chthonos_ironclad_catalog.csv",
+ "read": "2026-12-24",
+ "counts": {
+  "rows": 267,
+  "fineTerrain": 29,
+  "pictures": 29,
+  "judged": 28
+ },
+ "rows": [
+  {
+   "id": "CHT-MENA-4701",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 37",
+   "what": "Stone enclosure",
+   "size": [
+    76,
+    62
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.089681,
+   "lng": 37.685318,
+   "p": 0.88
+  },
+  {
+   "id": "CHT-MENA-5601",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma North 13",
+   "what": "Stone enclosure",
+   "size": [
+    24,
+    18
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 31.931047,
+   "lng": 37.42104,
+   "p": 0.88
+  },
+  {
+   "id": "CHT-MENA-4702",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 37",
+   "what": "Stone enclosure",
+   "size": [
+    36,
+    28
+   ],
+   "relief": 21,
+   "data": "Satellite images and radar",
+   "lat": 32.084545,
+   "lng": 37.678704,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-MENA-1701",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Basalt Plain 61",
+   "what": "Prehistoric Concentric Ring & Honeycomb Basalt Enclosure Complex",
+   "size": [
+    60,
+    45
+   ],
+   "relief": 26,
+   "data": "Satellite images and radar",
+   "lat": 32.537387,
+   "lng": 37.450781,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-NL-003",
+   "tier": 1,
+   "country": "Netherlands",
+   "region": "Gelderland - Veluwe (Hoog Buurlo / Radio Kootwijk Woods)",
+   "what": "Ringwork",
+   "size": [
+    36,
+    36
+   ],
+   "relief": 154,
+   "data": "AHN4 lidar, 0.5 m",
+   "lat": 52.16954,
+   "lng": 5.878102,
+   "p": 0.86,
+   "src": "custom-nl-ahn-dtm",
+   "srcName": "NLD - AHN DTM 0.5m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "The ring is there, but its middle is lower than the ground outside, at the corner of a plot: a pit with its spoil thrown up around it."
+  },
+  {
+   "id": "CHT-MENA-1802",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 41",
+   "what": "Prehistoric Circular Basalt Ring Enclosure Chain",
+   "size": [
+    80,
+    40
+   ],
+   "relief": 52,
+   "data": "Satellite images and radar",
+   "lat": 32.517703,
+   "lng": 37.350466,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-WA-202",
+   "tier": 1,
+   "country": "Wales",
+   "region": "Swansea - Gower (Fairwood Common / Clyne Ridge)",
+   "what": "Barrow mound",
+   "size": [
+    14,
+    14
+   ],
+   "relief": 165,
+   "data": "Welsh Government lidar, 1 m",
+   "lat": 51.607355,
+   "lng": -4.084479,
+   "p": 0.86,
+   "src": "custom-uk-wg-lidar-dtm1",
+   "srcName": "GBR - Wales WG LiDAR DTM 1m",
+   "valid": 0.94,
+   "box": 250,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "A small steep mound with a ring, among several similar pits and mounds and a straight double ditch. It could be recent."
+  },
+  {
+   "id": "CHT-MENA-2101",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma East 09",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    75,
+    45
+   ],
+   "relief": 8,
+   "data": "Satellite images and radar",
+   "lat": 31.694856,
+   "lng": 37.410188,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-MENA-5701",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi East 27",
+   "what": "Stone enclosure",
+   "size": [
+    24,
+    22
+   ],
+   "relief": 23,
+   "data": "Satellite images and radar",
+   "lat": 32.15781,
+   "lng": 38.077071,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-MENA-1302",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Upper-North High Plain",
+   "what": "Desert kite",
+   "size": [
+    40,
+    30
+   ],
+   "relief": 32,
+   "data": "Satellite images and radar",
+   "lat": 32.46183,
+   "lng": 37.415155,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-MENA-1001",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi East-Southeast Basin Rim",
+   "what": "Stone enclosure",
+   "size": [
+    110,
+    85
+   ],
+   "relief": 13,
+   "data": "Satellite images and radar",
+   "lat": 31.982305,
+   "lng": 37.37106,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-MENA-3201",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 26",
+   "what": "Prehistoric Basalt Multi-Cell Wheel / Ringed Enclosure Complex",
+   "size": [
+    60,
+    40
+   ],
+   "relief": 21,
+   "data": "Satellite images and radar",
+   "lat": 32.492898,
+   "lng": 37.613162,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-MENA-4901",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 42",
+   "what": "Stone enclosure",
+   "size": [
+    70,
+    58
+   ],
+   "relief": 20,
+   "data": "Satellite images and radar",
+   "lat": 32.220655,
+   "lng": 37.682781,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-MENA-5801",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 74",
+   "what": "Stone enclosure",
+   "size": [
+    56,
+    30
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.247472,
+   "lng": 37.225829,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-MENA-3701",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 17",
+   "what": "Stone enclosure",
+   "size": [
+    60,
+    28
+   ],
+   "relief": 29,
+   "data": "Satellite images and radar",
+   "lat": 32.069481,
+   "lng": 37.558895,
+   "p": 0.86
+  },
+  {
+   "id": "CHT-DE-013",
+   "tier": 1,
+   "country": "Germany",
+   "region": "Senne Augustdorf / Oerlinghausen",
+   "what": "Barrow mound",
+   "size": [
+    34,
+    34
+   ],
+   "relief": 198,
+   "data": "Geobasis NRW DGM1, 1 m",
+   "lat": 51.917568,
+   "lng": 8.714343,
+   "p": 0.86,
+   "src": "custom-de-nrw-dgm1",
+   "srcName": "DEU - Geobasis NRW DGM1 1m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "clear",
+   "line": "A round mound about 34 m across with a hollow ring, crossed by vehicle tracks, on a military training ground."
+  },
+  {
+   "id": "CHT-MENA-1601",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Azraq East Basalt Plain 05",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    60,
+    45
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.110853,
+   "lng": 37.087347,
+   "p": 0.85
+  },
+  {
+   "id": "CHT-FR-1411",
+   "tier": 1,
+   "country": "France",
+   "region": "Lorraine",
+   "what": "Barrow mound",
+   "size": [
+    23,
+    16
+   ],
+   "relief": null,
+   "data": "IGN LiDAR HD, 0.5 m",
+   "lat": 48.641672,
+   "lng": 6.028928,
+   "p": 0.85,
+   "src": "custom-ign-lidarhd-dtm-wms-raw",
+   "srcName": "FRA - IGN Lidar HD DTM",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "A round bump about 16 m across, alone, with small pits around. A spoil heap or a tree-throw mound fits as well as a barrow."
+  },
+  {
+   "id": "CHT-MENA-2301",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 02",
+   "what": "Basalt Dry-Stone Circular Enclosure",
+   "size": [
+    24,
+    22
+   ],
+   "relief": 36,
+   "data": "Satellite images and radar",
+   "lat": 32.024948,
+   "lng": 37.308098,
+   "p": 0.85
+  },
+  {
+   "id": "CHT-MENA-6003",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 11",
+   "what": "Stone enclosure",
+   "size": [
+    78,
+    58
+   ],
+   "relief": 21,
+   "data": "Satellite images and radar",
+   "lat": 32.098611,
+   "lng": 37.367675,
+   "p": 0.85
+  },
+  {
+   "id": "CHT-NL-004",
+   "tier": 1,
+   "country": "Netherlands",
+   "region": "Gelderland - Veluwezoom (Onzalige Bossen)",
+   "what": "Barrow mound",
+   "size": [
+    24,
+    24
+   ],
+   "relief": 222,
+   "data": "AHN4 lidar, 0.5 m",
+   "lat": 52.047154,
+   "lng": 6.038272,
+   "p": 0.85,
+   "src": "custom-nl-ahn-dtm",
+   "srcName": "NLD - AHN DTM 0.5m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "clear",
+   "line": "A round mound about 24 m across with a hollow around it, on hummocky wooded ground."
+  },
+  {
+   "id": "CHT-MENA-1803",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 56",
+   "what": "Prehistoric Honeycomb Basalt Enclosure Complex",
+   "size": [
+    85,
+    65
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.561393,
+   "lng": 37.462818,
+   "p": 0.85
+  },
+  {
+   "id": "CHT-NL-701",
+   "tier": 1,
+   "country": "Netherlands",
+   "region": "Gelderland - Veluwe (Planken Wambuis / Otterlo)",
+   "what": "Barrow mound",
+   "size": [
+    16,
+    15
+   ],
+   "relief": 65,
+   "data": "AHN4 lidar, 0.5 m",
+   "lat": 52.074135,
+   "lng": 5.793227,
+   "p": 0.85,
+   "src": "custom-nl-ahn-dtm",
+   "srcName": "NLD - AHN DTM 0.5m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "clear",
+   "line": "Several round mounds of about 15 m along a straight old track, two of them with a ring. Drift-sand hummocks begin a few tens of metres away."
+  },
+  {
+   "id": "CHT-MENA-3001",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North Core 17",
+   "what": "Prehistoric Basalt Multi-Cell Wheel / Ringed Enclosure Complex",
+   "size": [
+    72,
+    48
+   ],
+   "relief": 23,
+   "data": "Satellite images and radar",
+   "lat": 32.81288,
+   "lng": 37.505455,
+   "p": 0.85
+  },
+  {
+   "id": "CHT-MENA-5802",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Qattafi West 24",
+   "what": "Desert kite",
+   "size": [
+    48,
+    28
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.032002,
+   "lng": 37.206345,
+   "p": 0.85
+  },
+  {
+   "id": "CHT-MENA-1403",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Far-NW Basalt Plain",
+   "what": "Desert kite",
+   "size": [
+    48,
+    38
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.485065,
+   "lng": 37.311574,
+   "p": 0.85
+  },
+  {
+   "id": "CHT-MENA-5301",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 28",
+   "what": "Stone enclosure",
+   "size": [
+    60,
+    48
+   ],
+   "relief": 5,
+   "data": "Satellite images and radar",
+   "lat": 31.796658,
+   "lng": 37.717483,
+   "p": 0.85
+  },
+  {
+   "id": "CHT-SC-004",
+   "tier": 1,
+   "country": "Scotland",
+   "region": "Scottish Borders",
+   "what": "Barrow mound",
+   "size": [
+    16,
+    15
+   ],
+   "relief": 103,
+   "data": "Scottish Government lidar, 1 m",
+   "lat": 55.473036,
+   "lng": -2.518478,
+   "p": 0.85,
+   "src": "mapterhorn",
+   "srcName": "Mapterhorn (default source), 1 m there",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "A ring about 16 m across with a dip in the middle, inside old field walls. In these hills a ring of that size is often a sheepfold."
+  },
+  {
+   "id": "CHT-UK-034",
+   "tier": 1,
+   "country": "England",
+   "region": "Hampshire - New Forest (Hatchet Moor / Beaulieu Heath)",
+   "what": "Barrow mound",
+   "size": [
+    34,
+    34
+   ],
+   "relief": 82,
+   "data": "Environment Agency lidar, 1 m",
+   "lat": 50.810713,
+   "lng": -1.497348,
+   "p": 0.85,
+   "src": "custom-uk-ea-lidar-dtm1",
+   "srcName": "GBR - England EA LIDAR Composite DTM 1m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "clear",
+   "line": "A round mound about 30 m across with a faint ring, at the end of a low ridge on open heath."
+  },
+  {
+   "id": "CHT-US-024",
+   "tier": 1,
+   "country": "United States",
+   "region": "Alabama - Black Warrior River Wooded Terrace (Hale Co.)",
+   "what": "Barrow mound",
+   "size": [
+    22,
+    22
+   ],
+   "relief": 118,
+   "data": "USGS 3DEP lidar, 1 m",
+   "lat": 33.042228,
+   "lng": -87.602188,
+   "p": 0.85,
+   "src": "custom-us-3dep",
+   "srcName": "USA - USGS 3DEP",
+   "valid": 0.83,
+   "box": 250,
+   "pic": true,
+   "verdict": "not-seen",
+   "line": "Old river channels and their banks. No round mound of 22 m that we can pick out. The blank parts are water."
+  },
+  {
+   "id": "CHT-MENA-5505",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi East 17",
+   "what": "Stone enclosure",
+   "size": [
+    26,
+    18
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.14913,
+   "lng": 37.96621,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-5603",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma North 13",
+   "what": "Stone enclosure",
+   "size": [
+    46,
+    24
+   ],
+   "relief": 20,
+   "data": "Satellite images and radar",
+   "lat": 31.933191,
+   "lng": 37.426029,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-2703",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 51",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    65,
+    55
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 31.921577,
+   "lng": 37.301827,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-4602",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 46",
+   "what": "Prehistoric Basalt Multi-Cell Compound / Enclosure Cluster",
+   "size": [
+    70,
+    45
+   ],
+   "relief": 34,
+   "data": "Satellite images and radar",
+   "lat": 32.49659,
+   "lng": 37.591387,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-4304",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 13",
+   "what": "Stone enclosure",
+   "size": [
+    44,
+    26
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 31.921199,
+   "lng": 37.65119,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-1405",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North-East High Shelf",
+   "what": "Desert kite",
+   "size": [
+    45,
+    26
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.487201,
+   "lng": 37.54579,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-1702",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Basalt Plain 03",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    55,
+    45
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.081077,
+   "lng": 37.402898,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-4902",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 08",
+   "what": "Stone enclosure",
+   "size": [
+    66,
+    58
+   ],
+   "relief": 26,
+   "data": "Satellite images and radar",
+   "lat": 31.962574,
+   "lng": 37.669987,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-2205",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 48",
+   "what": "Prehistoric Spoked-Wheel Honeycomb Basalt Enclosure Complex",
+   "size": [
+    130,
+    65
+   ],
+   "relief": 35,
+   "data": "Satellite images and radar",
+   "lat": 32.36214,
+   "lng": 37.259882,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-6006",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 11",
+   "what": "Stone enclosure",
+   "size": [
+    52,
+    48
+   ],
+   "relief": 29,
+   "data": "Satellite images and radar",
+   "lat": 32.096902,
+   "lng": 37.367439,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-NL-015",
+   "tier": 1,
+   "country": "Netherlands",
+   "region": "Gelderland - Veluwe (Ede / Ginkelse Bos)",
+   "what": "Barrow mound",
+   "size": [
+    65,
+    34
+   ],
+   "relief": 77,
+   "data": "AHN4 lidar, 0.5 m",
+   "lat": 52.050026,
+   "lng": 5.74732,
+   "p": 0.84,
+   "src": "custom-nl-ahn-dtm",
+   "srcName": "NLD - AHN DTM 0.5m",
+   "valid": 1,
+   "box": 330,
+   "pic": true,
+   "verdict": "clear",
+   "line": "A bank about 60 m long and two round mounds beside it. A barrow group or a later earthwork: the views cannot choose."
+  },
+  {
+   "id": "CHT-MENA-5402",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma South 24",
+   "what": "Stone enclosure",
+   "size": [
+    40,
+    30
+   ],
+   "relief": 5,
+   "data": "Satellite images and radar",
+   "lat": 31.749174,
+   "lng": 37.387379,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-1203",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Far-North Shelf West",
+   "what": "Desert kite",
+   "size": [
+    65,
+    55
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.151488,
+   "lng": 37.546916,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-2003",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 48",
+   "what": "Prehistoric Honeycomb Basalt Enclosure Complex",
+   "size": [
+    100,
+    65
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.343301,
+   "lng": 37.322764,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-3803",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 51",
+   "what": "Prehistoric Basalt Terrace Multi-Cell Honeycomb Settlement Complex",
+   "size": [
+    75,
+    58
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.674226,
+   "lng": 37.664193,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-605",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Ruwayshid West-South Basalt Kite Corridor",
+   "what": "Stone enclosure",
+   "size": [
+    84,
+    62
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.456014,
+   "lng": 37.940659,
+   "p": 0.84
+  },
+  {
+   "id": "CHT-MENA-1602",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Basalt Plain 38",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    50,
+    38
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.073841,
+   "lng": 37.481529,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-2502",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 21",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    85,
+    65
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.061676,
+   "lng": 37.408058,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-2503",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 51",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    68,
+    62
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.022929,
+   "lng": 37.239862,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-5404",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Qattafi West 02",
+   "what": "Stone enclosure",
+   "size": [
+    42,
+    28
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 31.97796,
+   "lng": 37.44488,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-FR-006",
+   "tier": 1,
+   "country": "France",
+   "region": "Alsace - Forêt de Haguenau (Oberhoffen)",
+   "what": "Barrow mound",
+   "size": [
+    30,
+    30
+   ],
+   "relief": 61,
+   "data": "IGN LiDAR HD, 0.5 m",
+   "lat": 48.828186,
+   "lng": 7.852004,
+   "p": 0.83,
+   "src": "custom-ign-lidarhd-dtm-wms-raw",
+   "srcName": "FRA - IGN Lidar HD DTM",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "not-seen",
+   "line": "No round mound of 30 m. Two broad low rises about 100 m wide beside a stream: the shape of a river plain."
+  },
+  {
+   "id": "CHT-MENA-1003",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Northwest Qa Basin Edge",
+   "what": "Stone enclosure",
+   "size": [
+    36,
+    30
+   ],
+   "relief": 27,
+   "data": "Satellite images and radar",
+   "lat": 32.038451,
+   "lng": 37.304589,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-2603",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 17",
+   "what": "Prehistoric Basalt Double-Ring & Crescentic Pendant Cairn",
+   "size": [
+    45,
+    36
+   ],
+   "relief": 28,
+   "data": "Satellite images and radar",
+   "lat": 32.587576,
+   "lng": 37.339834,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-3101",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Core 36",
+   "what": "Desert kite",
+   "size": [
+    18,
+    16
+   ],
+   "relief": 20,
+   "data": "Satellite images and radar",
+   "lat": 32.014269,
+   "lng": 38.004657,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-703",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Ruwayshid West-Central Harra Fringe",
+   "what": "Stone enclosure",
+   "size": [
+    18,
+    16
+   ],
+   "relief": 33,
+   "data": "Satellite images and radar",
+   "lat": 32.424776,
+   "lng": 37.990661,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-2706",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma East 42",
+   "what": "Basalt Dry-Stone Enclosure Complex",
+   "size": [
+    35,
+    28
+   ],
+   "relief": 7,
+   "data": "Satellite images and radar",
+   "lat": 31.88253,
+   "lng": 37.505219,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-6007",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 61",
+   "what": "Stone enclosure",
+   "size": [
+    54,
+    44
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.290146,
+   "lng": 37.260521,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-1204",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Azraq East Basalt Terrace NW",
+   "what": "Desert kite",
+   "size": [
+    85,
+    40
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.048332,
+   "lng": 36.96691,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-DE-204",
+   "tier": 1,
+   "country": "Germany",
+   "region": "NRW - Wahner Heide (Telegraphenberg / Troisdorf Woods)",
+   "what": "Barrow mound",
+   "size": [
+    24,
+    24
+   ],
+   "relief": 105,
+   "data": "Geobasis NRW DGM1, 1 m",
+   "lat": 50.8244,
+   "lng": 7.172408,
+   "p": 0.83,
+   "src": "custom-de-nrw-dgm1",
+   "srcName": "DEU - Geobasis NRW DGM1 1m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "A rounded knoll about 50 m wide with a track around its foot, part of a larger hill. Twice the size the author gives."
+  },
+  {
+   "id": "CHT-MENA-5806",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 45",
+   "what": "Stone enclosure",
+   "size": [
+    44,
+    28
+   ],
+   "relief": 23,
+   "data": "Satellite images and radar",
+   "lat": 32.12043,
+   "lng": 37.260966,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-1604",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma Basalt Plain 14",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    105,
+    75
+   ],
+   "relief": 8,
+   "data": "Satellite images and radar",
+   "lat": 31.743919,
+   "lng": 37.394288,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-4309",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 13",
+   "what": "Stone enclosure",
+   "size": [
+    32,
+    28
+   ],
+   "relief": 13,
+   "data": "Satellite images and radar",
+   "lat": 31.917934,
+   "lng": 37.653041,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-3805",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 21",
+   "what": "Prehistoric Basalt Horseshoe Dry-Stone Enclosure Ring",
+   "size": [
+    18,
+    16
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.568048,
+   "lng": 37.731844,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-3203",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North Core 02",
+   "what": "Prehistoric Basalt Agglutinative Honeycomb Settlement Wheel",
+   "size": [
+    68,
+    62
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.874386,
+   "lng": 37.520459,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-NL-014",
+   "tier": 1,
+   "country": "Netherlands",
+   "region": "Gelderland - Veluwe (Loenermark Woods)",
+   "what": "Barrow mound",
+   "size": [
+    38,
+    38
+   ],
+   "relief": 60,
+   "data": "AHN4 lidar, 0.5 m",
+   "lat": 52.100082,
+   "lng": 6.002935,
+   "p": 0.83,
+   "src": "custom-nl-ahn-dtm",
+   "srcName": "NLD - AHN DTM 0.5m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "A low uneven rise about 50 m by 35 m with pits on it, between tracks, among other broad rises. Not a round dome of 38 m."
+  },
+  {
+   "id": "CHT-MENA-202",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Northwest Wheel Plain",
+   "what": "Stone enclosure",
+   "size": [
+    48,
+    42
+   ],
+   "relief": 36,
+   "data": "Satellite images and radar",
+   "lat": 31.990104,
+   "lng": 37.468167,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-1304",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Northwest Outer Shelf",
+   "what": "Desert kite",
+   "size": [
+    28,
+    20
+   ],
+   "relief": 21,
+   "data": "Satellite images and radar",
+   "lat": 32.421769,
+   "lng": 37.29444,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-5104",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 02",
+   "what": "Stone enclosure",
+   "size": [
+    40,
+    28
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.074482,
+   "lng": 37.613226,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-1808",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 66",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    55,
+    45
+   ],
+   "relief": 13,
+   "data": "Satellite images and radar",
+   "lat": 32.502856,
+   "lng": 37.348385,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-906",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Far-North Compound Plain",
+   "what": "Stone enclosure",
+   "size": [
+    62,
+    58
+   ],
+   "relief": 13,
+   "data": "Satellite images and radar",
+   "lat": 32.033103,
+   "lng": 37.382384,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-2008",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools East 09",
+   "what": "Prehistoric Twin Circular Basalt Ring Enclosure",
+   "size": [
+    36,
+    22
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 31.90298,
+   "lng": 37.976687,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-1502",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Basalt Plain 42",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    65,
+    45
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 31.960712,
+   "lng": 37.766455,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-1706",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Basalt Plain 61",
+   "what": "Twin Circular Basalt Ring Enclosure Complex",
+   "size": [
+    45,
+    25
+   ],
+   "relief": 26,
+   "data": "Satellite images and radar",
+   "lat": 32.536265,
+   "lng": 37.45041,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-907",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi North-Northwest Plateau",
+   "what": "Desert kite",
+   "size": [
+    24,
+    20
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 31.998234,
+   "lng": 37.311451,
+   "p": 0.83
+  },
+  {
+   "id": "CHT-MENA-1809",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 26",
+   "what": "Multi-Cell Circular Basalt Ring Enclosure Complex",
+   "size": [
+    45,
+    32
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.538617,
+   "lng": 37.351083,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-FR-301",
+   "tier": 1,
+   "country": "France",
+   "region": "Burgundy - Forêt de Châtillon",
+   "what": "Rectilinear enclosure",
+   "size": [
+    90,
+    80
+   ],
+   "relief": 81,
+   "data": "IGN LiDAR HD, 0.5 m",
+   "lat": 47.82385,
+   "lng": 4.662236,
+   "p": 0.82,
+   "src": "custom-ign-lidarhd-dtm-wms-raw",
+   "srcName": "FRA - IGN Lidar HD DTM",
+   "valid": 1,
+   "box": 450,
+   "pic": true,
+   "verdict": "clear",
+   "line": "A four-sided bank about 90 m across, a mound and a hollow inside, a later track through it, among straight banks of old fields."
+  },
+  {
+   "id": "CHT-MENA-5308",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma E Basalt 34",
+   "what": "Stone enclosure",
+   "size": [
+    18,
+    15
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 31.926954,
+   "lng": 37.436334,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-5612",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma North 13",
+   "what": "Stone enclosure",
+   "size": [
+    44,
+    32
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 31.929112,
+   "lng": 37.421298,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-3406",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 36",
+   "what": "Prehistoric Basalt Agglutinative Honeycomb Settlement Complex",
+   "size": [
+    80,
+    52
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.568848,
+   "lng": 37.409501,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-3006",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 36",
+   "what": "Prehistoric Basalt Twin-Cluster Multi-Cell Dry-Stone Enclosure Complex",
+   "size": [
+    75,
+    40
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.555407,
+   "lng": 37.502381,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-1503",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Basalt Plain 07",
+   "what": "Multi-Cell Basalt Enclosure Compound",
+   "size": [
+    50,
+    24
+   ],
+   "relief": 8,
+   "data": "Satellite images and radar",
+   "lat": 31.914428,
+   "lng": 37.745925,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-5107",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 22",
+   "what": "Stone enclosure",
+   "size": [
+    38,
+    34
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.232721,
+   "lng": 37.645852,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-610",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Ruwayshid South-Central Kite Plain",
+   "what": "Stone enclosure",
+   "size": [
+    64,
+    48
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.333203,
+   "lng": 38.013615,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-909",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Far-North Compound Plain",
+   "what": "Desert kite",
+   "size": [
+    26,
+    24
+   ],
+   "relief": 12,
+   "data": "Satellite images and radar",
+   "lat": 32.037309,
+   "lng": 37.380678,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-6011",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 54",
+   "what": "Stone enclosure",
+   "size": [
+    68,
+    38
+   ],
+   "relief": 23,
+   "data": "Satellite images and radar",
+   "lat": 32.270268,
+   "lng": 37.246487,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-3509",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 17",
+   "what": "Stone enclosure",
+   "size": [
+    50,
+    45
+   ],
+   "relief": 26,
+   "data": "Satellite images and radar",
+   "lat": 32.152205,
+   "lng": 37.534058,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-4314",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma E Basalt 04",
+   "what": "Stone enclosure",
+   "size": [
+    78,
+    48
+   ],
+   "relief": 12,
+   "data": "Satellite images and radar",
+   "lat": 31.828919,
+   "lng": 37.590846,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-NL-203",
+   "tier": 1,
+   "country": "Netherlands",
+   "region": "Gelderland - Veluwe (Vierhouten East / Gortelse Bos)",
+   "what": "Barrow mound",
+   "size": [
+    22,
+    22
+   ],
+   "relief": 93,
+   "data": "AHN4 lidar, 0.5 m",
+   "lat": 52.310742,
+   "lng": 5.874354,
+   "p": 0.82,
+   "src": "custom-nl-ahn-dtm",
+   "srcName": "NLD - AHN DTM 0.5m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "The point is on the crest of a curved sand ridge, where it bends. A knob of 10 to 15 m sits on it: the shape of a dune."
+  },
+  {
+   "id": "CHT-MENA-2606",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 42",
+   "what": "Prehistoric Multi-Cell Honeycomb Basalt Enclosure Complex",
+   "size": [
+    75,
+    35
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 32.736428,
+   "lng": 37.436307,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-5108",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma E Basalt 34",
+   "what": "Stone enclosure",
+   "size": [
+    46,
+    26
+   ],
+   "relief": 7,
+   "data": "Satellite images and radar",
+   "lat": 31.720015,
+   "lng": 37.579671,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-1505",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Basalt Plain 39",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    95,
+    75
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.091749,
+   "lng": 37.375191,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-5310",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 37",
+   "what": "Stone enclosure",
+   "size": [
+    32,
+    18
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.231841,
+   "lng": 37.608221,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-4503",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 02",
+   "what": "Stone enclosure",
+   "size": [
+    33,
+    24
+   ],
+   "relief": 13,
+   "data": "Satellite images and radar",
+   "lat": 32.13202,
+   "lng": 37.644704,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-3103",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Core 46",
+   "what": "Stone enclosure",
+   "size": [
+    30,
+    22
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.027009,
+   "lng": 37.909363,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-1207",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma ENE Outer Shelf",
+   "what": "Stone enclosure",
+   "size": [
+    35,
+    25
+   ],
+   "relief": 10,
+   "data": "Satellite images and radar",
+   "lat": 31.811415,
+   "lng": 37.463462,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-3307",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 18",
+   "what": "Stone enclosure",
+   "size": [
+    52,
+    18
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 31.987378,
+   "lng": 37.542137,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-4012",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 51",
+   "what": "Prehistoric Basalt Terrace Multi-Cell Honeycomb Settlement Complex",
+   "size": [
+    125,
+    75
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.621934,
+   "lng": 37.606257,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-1707",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma Basalt Plain 49",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    75,
+    55
+   ],
+   "relief": 20,
+   "data": "Satellite images and radar",
+   "lat": 31.823755,
+   "lng": 37.418583,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-UK-036",
+   "tier": 1,
+   "country": "England",
+   "region": "Dorset - Hartland / Stoborough Heath",
+   "what": "Barrow mound",
+   "size": [
+    22,
+    22
+   ],
+   "relief": 95,
+   "data": "Environment Agency lidar, 1 m",
+   "lat": 50.669936,
+   "lng": -2.079835,
+   "p": 0.82,
+   "src": "custom-uk-ea-lidar-dtm1",
+   "srcName": "GBR - England EA LIDAR Composite DTM 1m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "Hummocky heath with many rounded knolls of 30 to 50 m and a curving track. The candidate is one knoll among them."
+  },
+  {
+   "id": "CHT-EE-010",
+   "tier": 1,
+   "country": "Estonia",
+   "region": "Saaremaa Kaarma Terrace",
+   "what": "Ringwork",
+   "size": [
+    80,
+    65
+   ],
+   "relief": 66,
+   "data": "Maa-amet lidar, 1 m",
+   "lat": 58.312323,
+   "lng": 22.501631,
+   "p": 0.82,
+   "src": "custom-ee-maaamet-dtm1",
+   "srcName": "EST - Maa-amet LiDAR DTM 1m",
+   "valid": 1,
+   "box": 400,
+   "pic": true,
+   "verdict": "not-seen",
+   "line": "Irregular low relief beside old field boundaries. No enclosure that we can follow."
+  },
+  {
+   "id": "CHT-CH-025",
+   "tier": 1,
+   "country": "Switzerland",
+   "region": "Bern - Forst Central-North Flat Plateau",
+   "what": "Barrow mound",
+   "size": [
+    16,
+    16
+   ],
+   "relief": 66,
+   "data": "swissALTI3D, 0.5 m",
+   "lat": 46.924447,
+   "lng": 7.3086,
+   "p": 0.82,
+   "src": "mapterhorn",
+   "srcName": "Mapterhorn (default source), 0.5 m there",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "clear",
+   "line": "A small round mound about 15 m across with a faint ring, larger and rounder than the tree-throw pits all around it."
+  },
+  {
+   "id": "CHT-MENA-1812",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil East 52",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    42,
+    35
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.460323,
+   "lng": 37.783493,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-1708",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Basalt Plain 11",
+   "what": "Circular Basalt Ring Enclosure Complex",
+   "size": [
+    45,
+    38
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.437259,
+   "lng": 37.446253,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-1709",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Azraq East Basalt Plain 10",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    65,
+    55
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.139955,
+   "lng": 37.120322,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-3009",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North Core 12",
+   "what": "Prehistoric Basalt Circular Ringed Enclosure / Cairn Ring",
+   "size": [
+    20,
+    18
+   ],
+   "relief": 21,
+   "data": "Satellite images and radar",
+   "lat": 32.781482,
+   "lng": 37.466536,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-612",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Qasr Burqu West-Northwest Kite Field",
+   "what": "Stone enclosure",
+   "size": [
+    110,
+    68
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 32.678615,
+   "lng": 37.823597,
+   "p": 0.82
+  },
+  {
+   "id": "CHT-MENA-1307",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools SE Outer Shelf",
+   "what": "Desert kite",
+   "size": [
+    24,
+    22
+   ],
+   "relief": 5,
+   "data": "Satellite images and radar",
+   "lat": 31.870221,
+   "lng": 37.742594,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-5709",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi East 02",
+   "what": "Stone enclosure",
+   "size": [
+    20,
+    19
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.164176,
+   "lng": 38.059894,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-5408",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Qattafi West 07",
+   "what": "Stone enclosure",
+   "size": [
+    78,
+    48
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 31.991796,
+   "lng": 37.433572,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-2312",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 52",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    95,
+    70
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.107945,
+   "lng": 37.464117,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-2711",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma East 42",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    48,
+    42
+   ],
+   "relief": 6,
+   "data": "Satellite images and radar",
+   "lat": 31.882288,
+   "lng": 37.502773,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3309",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 23",
+   "what": "Stone enclosure",
+   "size": [
+    48,
+    38
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 31.9862,
+   "lng": 37.586559,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-2313",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 02",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    60,
+    52
+   ],
+   "relief": 24,
+   "data": "Satellite images and radar",
+   "lat": 32.023834,
+   "lng": 37.308109,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3205",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 31",
+   "what": "Prehistoric Basalt Multi-Cell Honeycomb Enclosure Complex",
+   "size": [
+    75,
+    58
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.525211,
+   "lng": 37.618048,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-1006",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Central-West Plateau",
+   "what": "Desert kite",
+   "size": [
+    72,
+    54
+   ],
+   "relief": 12,
+   "data": "Satellite images and radar",
+   "lat": 32.014692,
+   "lng": 37.323451,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-4427",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 61",
+   "what": "Prehistoric Basalt Multi-Cell Compound / Enclosure Cluster",
+   "size": [
+    65,
+    55
+   ],
+   "relief": 8,
+   "data": "Satellite images and radar",
+   "lat": 32.660217,
+   "lng": 37.586817,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-US-019",
+   "tier": 1,
+   "country": "United States",
+   "region": "New Mexico - Chaco East / Torreon Bench (Sandoval Co.)",
+   "what": "Rectilinear enclosure",
+   "size": [
+    35,
+    35
+   ],
+   "relief": 113,
+   "data": "USGS 3DEP lidar, 1 m",
+   "lat": 35.935006,
+   "lng": -107.485351,
+   "p": 0.81,
+   "src": "custom-us-3dep",
+   "srcName": "USA - USGS 3DEP",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "not-seen",
+   "line": "No four-sided rubble mound. A small gully head on a rough bench, beside a graded road."
+  },
+  {
+   "id": "CHT-MENA-5710",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi East 02",
+   "what": "Stone enclosure",
+   "size": [
+    32,
+    28
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.167782,
+   "lng": 38.059224,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-2511",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 21",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    95,
+    75
+   ],
+   "relief": 13,
+   "data": "Satellite images and radar",
+   "lat": 32.065554,
+   "lng": 37.404115,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-5511",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi East 23",
+   "what": "Stone enclosure",
+   "size": [
+    20,
+    20
+   ],
+   "relief": 8,
+   "data": "Satellite images and radar",
+   "lat": 31.870335,
+   "lng": 37.918198,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3206",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North Core 52",
+   "what": "Prehistoric Basalt Multi-Cell Cluster Enclosure on Terrace",
+   "size": [
+    45,
+    32
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.887878,
+   "lng": 37.557028,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-1608",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Basalt Plain 26",
+   "what": "Circular Basalt Ring Enclosure",
+   "size": [
+    35,
+    30
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.426967,
+   "lng": 37.409593,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3908",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 37",
+   "what": "Stone enclosure",
+   "size": [
+    28,
+    24
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.272041,
+   "lng": 37.587031,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-4619",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North Core 27",
+   "what": "Prehistoric Basalt Multi-Cell Compound / Enclosure Cluster",
+   "size": [
+    80,
+    65
+   ],
+   "relief": 6,
+   "data": "Satellite images and radar",
+   "lat": 33.191458,
+   "lng": 37.683865,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3714",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 22",
+   "what": "Stone enclosure",
+   "size": [
+    68,
+    52
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.224603,
+   "lng": 37.453667,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-1815",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil East 37",
+   "what": "Twin Circular Basalt Ring & Honeycomb Enclosure Complex",
+   "size": [
+    45,
+    25
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.420628,
+   "lng": 37.820668,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-2216",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 36",
+   "what": "Prehistoric Honeycomb Basalt Enclosure Complex",
+   "size": [
+    85,
+    45
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.636685,
+   "lng": 37.267913,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-615",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Ruwayshid Far-Southwest Harra Fringe",
+   "what": "Stone enclosure",
+   "size": [
+    16,
+    14
+   ],
+   "relief": 12,
+   "data": "Satellite images and radar",
+   "lat": 32.394668,
+   "lng": 38.042245,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3615",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 21",
+   "what": "Prehistoric Basalt Circular Ring Enclosure",
+   "size": [
+    20,
+    17
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.538015,
+   "lng": 37.420515,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-710",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Ruwayshid West-Central Harra Fringe",
+   "what": "Stone enclosure",
+   "size": [
+    48,
+    36
+   ],
+   "relief": 24,
+   "data": "Satellite images and radar",
+   "lat": 32.423644,
+   "lng": 37.985549,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-711",
+   "tier": 1,
+   "country": "Saudi Arabia",
+   "region": "Harrat Khaybar - Central-East Kite & Mustatil Plain",
+   "what": "Desert kite",
+   "size": [
+    82,
+    36
+   ],
+   "relief": 44,
+   "data": "Satellite images and radar",
+   "lat": 25.837533,
+   "lng": 40.156226,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-1920",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 29",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    130,
+    90
+   ],
+   "relief": 20,
+   "data": "Satellite images and radar",
+   "lat": 32.006127,
+   "lng": 37.386166,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-6020",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 54",
+   "what": "Stone enclosure",
+   "size": [
+    62,
+    46
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.267365,
+   "lng": 37.249395,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-1413",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil West Shelf North",
+   "what": "Stone enclosure",
+   "size": [
+    22,
+    20
+   ],
+   "relief": 24,
+   "data": "Satellite images and radar",
+   "lat": 32.401874,
+   "lng": 37.264732,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-2115",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 11",
+   "what": "Multi-Cell Basalt Stone Enclosure",
+   "size": [
+    36,
+    26
+   ],
+   "relief": 12,
+   "data": "Satellite images and radar",
+   "lat": 31.98802,
+   "lng": 37.311976,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-2716",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 26",
+   "what": "Basalt Dry-Stone Circular Enclosure Complex",
+   "size": [
+    55,
+    50
+   ],
+   "relief": 12,
+   "data": "Satellite images and radar",
+   "lat": 31.995946,
+   "lng": 37.271223,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3912",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 22",
+   "what": "Stone enclosure",
+   "size": [
+    48,
+    38
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.122538,
+   "lng": 37.636743,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-1414",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Upper-North Rim Mid",
+   "what": "Desert kite",
+   "size": [
+    65,
+    45
+   ],
+   "relief": 23,
+   "data": "Satellite images and radar",
+   "lat": 32.443751,
+   "lng": 37.415381,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-1108",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Upper-North Shelf",
+   "what": "Desert kite",
+   "size": [
+    115,
+    48
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.155716,
+   "lng": 37.342516,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-1109",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma East-Northeast Shelf",
+   "what": "Stone enclosure",
+   "size": [
+    42,
+    26
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 31.807171,
+   "lng": 37.412597,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-4429",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North Core 27",
+   "what": "Prehistoric Basalt Circular Ring Enclosure / Pendant Cairn Cluster",
+   "size": [
+    28,
+    22
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 33.187288,
+   "lng": 37.771031,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-FR-016",
+   "tier": 1,
+   "country": "France",
+   "region": "Hauts-de-France - Forêt de Compiègne (Central)",
+   "what": "Barrow mound",
+   "size": [
+    16,
+    16
+   ],
+   "relief": 42,
+   "data": "IGN LiDAR HD, 0.5 m",
+   "lat": 49.3841,
+   "lng": 2.915039,
+   "p": 0.81,
+   "src": "custom-ign-lidarhd-dtm-wms-raw",
+   "srcName": "FRA - IGN Lidar HD DTM",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "A faint round bump about 15 m across, a few tens of centimetres high. A tree-throw mound or a heap looks the same at that height."
+  },
+  {
+   "id": "CHT-MENA-5811",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 31",
+   "what": "Stone enclosure",
+   "size": [
+    46,
+    42
+   ],
+   "relief": 12,
+   "data": "Satellite images and radar",
+   "lat": 32.085245,
+   "lng": 37.41139,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-1818",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools East 14",
+   "what": "Circular Basalt Ring & Satellite Enclosure Cluster",
+   "size": [
+    68,
+    45
+   ],
+   "relief": 10,
+   "data": "Satellite images and radar",
+   "lat": 31.922028,
+   "lng": 37.893983,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3812",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 36",
+   "what": "Prehistoric Basalt Multi-Cell Honeycomb Settlement Complex",
+   "size": [
+    72,
+    62
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.580959,
+   "lng": 37.724387,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-FR-1203",
+   "tier": 1,
+   "country": "France",
+   "region": "Lorraine - Foret de la Reine (Minorville / Manonville S)",
+   "what": "Rectilinear enclosure",
+   "size": [
+    52,
+    35
+   ],
+   "relief": 46,
+   "data": "IGN LiDAR HD, 0.5 m",
+   "lat": 48.788065,
+   "lng": 5.850054,
+   "p": 0.81,
+   "src": "custom-ign-lidarhd-dtm-wms-raw",
+   "srcName": "FRA - IGN Lidar HD DTM",
+   "valid": 1,
+   "box": 260,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "An oval hollow about 50 m long with a rough floor, lower than the ground around it: a pond, natural or dug, not a platform."
+  },
+  {
+   "id": "CHT-MENA-2218",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil East 02",
+   "what": "Prehistoric Multi-Cell Basalt Ring Enclosure",
+   "size": [
+    38,
+    34
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.500368,
+   "lng": 37.974589,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-5812",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 77",
+   "what": "Stone enclosure",
+   "size": [
+    30,
+    18
+   ],
+   "relief": 20,
+   "data": "Satellite images and radar",
+   "lat": 32.125491,
+   "lng": 37.226387,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3015",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 01",
+   "what": "Prehistoric Basalt Multi-Cell Honeycomb Settlement Complex",
+   "size": [
+    110,
+    80
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.443049,
+   "lng": 37.432499,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-4020",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 21",
+   "what": "Prehistoric Basalt Multi-Cell Wheel Honeycomb Enclosure Complex",
+   "size": [
+    48,
+    42
+   ],
+   "relief": 26,
+   "data": "Satellite images and radar",
+   "lat": 32.562496,
+   "lng": 37.632093,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3110",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 27",
+   "what": "Stone enclosure",
+   "size": [
+    28,
+    20
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.158032,
+   "lng": 37.583872,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-4910",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 18",
+   "what": "Stone enclosure",
+   "size": [
+    48,
+    42
+   ],
+   "relief": 10,
+   "data": "Satellite images and radar",
+   "lat": 31.917447,
+   "lng": 37.730347,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-5623",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Qattafi West 37",
+   "what": "Stone enclosure",
+   "size": [
+    22,
+    20
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.033303,
+   "lng": 37.407441,
+   "p": 0.81
+  },
+  {
+   "id": "CHT-MENA-3215",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 21",
+   "what": "Prehistoric Basalt Mega-Honeycomb Enclosure Settlement Complex",
+   "size": [
+    115,
+    90
+   ],
+   "relief": 23,
+   "data": "Satellite images and radar",
+   "lat": 32.508018,
+   "lng": 37.615012,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-5414",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 06",
+   "what": "Stone enclosure",
+   "size": [
+    62,
+    46
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.171592,
+   "lng": 37.431377,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-4517",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 17",
+   "what": "Stone enclosure",
+   "size": [
+    32,
+    22
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 32.117891,
+   "lng": 37.671237,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-CH-019",
+   "tier": 1,
+   "country": "Switzerland",
+   "region": "Bern - Forst / Neuenegg West Flat Plateau",
+   "what": "Barrow mound",
+   "size": [
+    20,
+    20
+   ],
+   "relief": 68,
+   "data": "swissALTI3D, 0.5 m",
+   "lat": 46.912351,
+   "lng": 7.306812,
+   "p": 0.8,
+   "src": "mapterhorn",
+   "srcName": "Mapterhorn (default source), 0.5 m there",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "not-seen",
+   "line": "One faint rise about 20 m across, hardly above the forest floor's own bumps. Not the pair described."
+  },
+  {
+   "id": "CHT-MENA-5627",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - West Qattafi East Margin 10",
+   "what": "Desert kite",
+   "size": [
+    68,
+    42
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.086763,
+   "lng": 37.587863,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-002",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Burqu Southwest Basalt Margin",
+   "what": "Desert kite",
+   "size": [
+    45,
+    38
+   ],
+   "relief": 34,
+   "data": "Satellite images and radar",
+   "lat": 32.56399,
+   "lng": 37.891036,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-1214",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Central-North Rim",
+   "what": "Desert kite",
+   "size": [
+    60,
+    50
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.356262,
+   "lng": 37.418583,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-4111",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 07",
+   "what": "Stone enclosure",
+   "size": [
+    55,
+    42
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.144289,
+   "lng": 37.555296,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-3516",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 12",
+   "what": "Stone enclosure",
+   "size": [
+    60,
+    48
+   ],
+   "relief": 20,
+   "data": "Satellite images and radar",
+   "lat": 32.172641,
+   "lng": 37.547281,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-2426",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 23",
+   "what": "Prehistoric Honeycomb Basalt Enclosure Complex",
+   "size": [
+    60,
+    38
+   ],
+   "relief": 23,
+   "data": "Satellite images and radar",
+   "lat": 32.319119,
+   "lng": 37.200767,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-6022",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 50",
+   "what": "Stone enclosure",
+   "size": [
+    42,
+    34
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.289275,
+   "lng": 37.474684,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-4834",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 16",
+   "what": "Prehistoric Basalt Multi-Cell Compound / Enclosure Cluster",
+   "size": [
+    50,
+    40
+   ],
+   "relief": 26,
+   "data": "Satellite images and radar",
+   "lat": 32.610823,
+   "lng": 37.742192,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-3313",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 32",
+   "what": "Stone enclosure",
+   "size": [
+    45,
+    36
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.198914,
+   "lng": 37.488868,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-4630",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 51",
+   "what": "Prehistoric Basalt Circular Ring Enclosure with Pendant Cell",
+   "size": [
+    32,
+    28
+   ],
+   "relief": 9,
+   "data": "Satellite images and radar",
+   "lat": 32.498422,
+   "lng": 37.64656,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-2427",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 68",
+   "what": "Prehistoric Multi-Cell Honeycomb Basalt Enclosure Complex",
+   "size": [
+    85,
+    50
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.421914,
+   "lng": 37.394347,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-4519",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma E Basalt 29",
+   "what": "Stone enclosure",
+   "size": [
+    19,
+    18
+   ],
+   "relief": 6,
+   "data": "Satellite images and radar",
+   "lat": 31.755323,
+   "lng": 37.590609,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-1719",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma Basalt Plain 49",
+   "what": "Circular Basalt Ring & Honeycomb Enclosure Complex",
+   "size": [
+    50,
+    45
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 31.822829,
+   "lng": 37.416888,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-5628",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - West Qattafi East Margin 25",
+   "what": "Stone enclosure",
+   "size": [
+    82,
+    54
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.097325,
+   "lng": 37.545377,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-5318",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 03",
+   "what": "Stone enclosure",
+   "size": [
+    56,
+    30
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 31.831822,
+   "lng": 37.571544,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-NL-810",
+   "tier": 1,
+   "country": "Netherlands",
+   "region": "Noord-Brabant - Strabrechtse Heide / Heeze Woods",
+   "what": "Barrow mound",
+   "size": [
+    26,
+    24
+   ],
+   "relief": 74,
+   "data": "AHN4 lidar, 0.5 m",
+   "lat": 51.393929,
+   "lng": 5.59527,
+   "p": 0.8,
+   "src": "custom-nl-ahn-dtm",
+   "srcName": "NLD - AHN DTM 0.5m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "A round mound about 25 m across, in a field of drift-sand hummocks of the same size and shape."
+  },
+  {
+   "id": "CHT-MENA-4026",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 16",
+   "what": "Prehistoric Basalt Dense Multi-Cell Honeycomb Settlement Complex",
+   "size": [
+    135,
+    110
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.597885,
+   "lng": 37.630472,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-3114",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 52",
+   "what": "Stone enclosure",
+   "size": [
+    65,
+    60
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.184605,
+   "lng": 37.590545,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-1310",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Azraq East East-Rim Terrace",
+   "what": "Stone enclosure",
+   "size": [
+    65,
+    40
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.098002,
+   "lng": 37.084745,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-3219",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 26",
+   "what": "Prehistoric Basalt Multi-Cell Honeycomb Enclosure Cluster",
+   "size": [
+    48,
+    42
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.491902,
+   "lng": 37.614031,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-104",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Burqu North Basalt Plain",
+   "what": "Stone enclosure",
+   "size": [
+    42,
+    22
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.635406,
+   "lng": 37.914862,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-2431",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 33",
+   "what": "Prehistoric Basalt Ring Cairn & Lobed Enclosure Platform",
+   "size": [
+    70,
+    55
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.339485,
+   "lng": 37.19905,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-2026",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil East 67",
+   "what": "Prehistoric Spoked-Wheel Honeycomb Basalt Enclosure",
+   "size": [
+    46,
+    45
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.516364,
+   "lng": 37.805036,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-2722",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 16",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    65,
+    55
+   ],
+   "relief": 8,
+   "data": "Satellite images and radar",
+   "lat": 31.977245,
+   "lng": 37.326562,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-1610",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Basalt Plain 52",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    55,
+    42
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 31.95419,
+   "lng": 37.699781,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-1722",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Azraq East Basalt Plain 10",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    52,
+    42
+   ],
+   "relief": 24,
+   "data": "Satellite images and radar",
+   "lat": 32.14239,
+   "lng": 37.118267,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-818",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Ruwayshid Central-South Basalt Shelf",
+   "what": "Stone enclosure",
+   "size": [
+    68,
+    48
+   ],
+   "relief": 21,
+   "data": "Satellite images and radar",
+   "lat": 32.27547,
+   "lng": 37.996862,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-4836",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 16",
+   "what": "Prehistoric Basalt Multi-Cell Ring Enclosure / Compound",
+   "size": [
+    35,
+    30
+   ],
+   "relief": 13,
+   "data": "Satellite images and radar",
+   "lat": 32.615224,
+   "lng": 37.747449,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-215",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Far-East Basalt Plain",
+   "what": "Stone enclosure",
+   "size": [
+    24,
+    22
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 31.956416,
+   "lng": 37.612738,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-5821",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 30",
+   "what": "Stone enclosure",
+   "size": [
+    26,
+    20
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.268662,
+   "lng": 37.293206,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-2028",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 36",
+   "what": "Prehistoric Multi-Cell Basalt Ring Enclosure Chain",
+   "size": [
+    68,
+    32
+   ],
+   "relief": 33,
+   "data": "Satellite images and radar",
+   "lat": 32.582694,
+   "lng": 37.285514,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-1216",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Upper-North Terrace",
+   "what": "Stone enclosure",
+   "size": [
+    110,
+    55
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 32.424721,
+   "lng": 37.445277,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-3223",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North Core 17",
+   "what": "Prehistoric Basalt Terrace Multi-Cell Honeycomb Complex",
+   "size": [
+    72,
+    48
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.889162,
+   "lng": 37.52445,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-5324",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma E Basalt 34",
+   "what": "Stone enclosure",
+   "size": [
+    20,
+    15
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 31.929704,
+   "lng": 37.441672,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-5419",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Qattafi West 07",
+   "what": "Stone enclosure",
+   "size": [
+    52,
+    44
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 31.986974,
+   "lng": 37.430626,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-2725",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma East 47",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    75,
+    55
+   ],
+   "relief": 12,
+   "data": "Satellite images and radar",
+   "lat": 31.750556,
+   "lng": 37.543741,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-2223",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 11",
+   "what": "Prehistoric Basalt Ring & Honeycomb Enclosure Complex",
+   "size": [
+    85,
+    45
+   ],
+   "relief": 23,
+   "data": "Satellite images and radar",
+   "lat": 32.623,
+   "lng": 37.273084,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-4914",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 03",
+   "what": "Stone enclosure",
+   "size": [
+    62,
+    48
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 31.967425,
+   "lng": 37.650509,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-5520",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi East 18",
+   "what": "Stone enclosure",
+   "size": [
+    44,
+    34
+   ],
+   "relief": 6,
+   "data": "Satellite images and radar",
+   "lat": 31.889339,
+   "lng": 37.914529,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-4222",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 36",
+   "what": "Prehistoric Basalt Desert Kite & Guiding-Wall Enclosure Complex",
+   "size": [
+    75,
+    45
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.637642,
+   "lng": 37.665282,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-1827",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil East 22",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    45,
+    38
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.462967,
+   "lng": 37.84653,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-3423",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 06",
+   "what": "Prehistoric Basalt Multi-Cell Enclosure Settlement Complex",
+   "size": [
+    90,
+    65
+   ],
+   "relief": 23,
+   "data": "Satellite images and radar",
+   "lat": 32.52119,
+   "lng": 37.45798,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-5918",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi East 43",
+   "what": "Stone enclosure",
+   "size": [
+    32,
+    28
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 31.822374,
+   "lng": 38.06719,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-MENA-2224",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools East 29",
+   "what": "Prehistoric Twin Honeycomb Basalt Enclosure Complex",
+   "size": [
+    115,
+    55
+   ],
+   "relief": 8,
+   "data": "Satellite images and radar",
+   "lat": 31.816872,
+   "lng": 37.999673,
+   "p": 0.8
+  },
+  {
+   "id": "CHT-UK-029",
+   "tier": 1,
+   "country": "England",
+   "region": "Norfolk - Thetford Forest (Santon / Grimes Graves Fringe)",
+   "what": "Rectilinear enclosure",
+   "size": [
+    60,
+    45
+   ],
+   "relief": 114,
+   "data": "Environment Agency lidar, 1 m",
+   "lat": 52.453651,
+   "lng": 0.676059,
+   "p": 0.79,
+   "src": "custom-uk-ea-lidar-dtm1",
+   "srcName": "GBR - England EA LIDAR Composite DTM 1m",
+   "valid": 1,
+   "box": 300,
+   "pic": true,
+   "verdict": "simpler",
+   "line": "A straight bank and ditch more than 200 m long with a track beside it. A boundary or an old road; we see no corner."
+  },
+  {
+   "id": "CHT-MENA-4917",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 38",
+   "what": "Stone enclosure",
+   "size": [
+    68,
+    52
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 31.928297,
+   "lng": 37.735604,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-2226",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools East 64",
+   "what": "Prehistoric Desert Kite Head Enclosure with Corner Hides",
+   "size": [
+    170,
+    110
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 31.821293,
+   "lng": 38.019125,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3226",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 21",
+   "what": "Prehistoric Basalt Twin-Cell / Multi-Cell Ringed Enclosure",
+   "size": [
+    42,
+    26
+   ],
+   "relief": 27,
+   "data": "Satellite images and radar",
+   "lat": 32.506036,
+   "lng": 37.615527,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-2519",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma East 17",
+   "what": "Basalt Dry-Stone Circular Enclosure",
+   "size": [
+    18,
+    15
+   ],
+   "relief": 6,
+   "data": "Satellite images and radar",
+   "lat": 31.812865,
+   "lng": 37.494715,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3120",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 32",
+   "what": "Stone enclosure",
+   "size": [
+    48,
+    40
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.170443,
+   "lng": 37.590089,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-1616",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Basalt Plain 46",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    95,
+    70
+   ],
+   "relief": 28,
+   "data": "Satellite images and radar",
+   "lat": 32.515622,
+   "lng": 37.387314,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-5827",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Qattafi West 22",
+   "what": "Stone enclosure",
+   "size": [
+    72,
+    54
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.043457,
+   "lng": 37.220931,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-5636",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 26",
+   "what": "Stone enclosure",
+   "size": [
+    64,
+    52
+   ],
+   "relief": 20,
+   "data": "Satellite images and radar",
+   "lat": 32.258415,
+   "lng": 37.405092,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3722",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 17",
+   "what": "Stone enclosure",
+   "size": [
+    34,
+    30
+   ],
+   "relief": 28,
+   "data": "Satellite images and radar",
+   "lat": 32.072186,
+   "lng": 37.554105,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3122",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Core 16",
+   "what": "Stone enclosure",
+   "size": [
+    55,
+    42
+   ],
+   "relief": 21,
+   "data": "Satellite images and radar",
+   "lat": 32.012654,
+   "lng": 37.988714,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-2229",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil East 62",
+   "what": "Prehistoric Multi-Cell Honeycomb Basalt Enclosure Chain",
+   "size": [
+    105,
+    42
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.560403,
+   "lng": 37.822315,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-2521",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 21",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    68,
+    58
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 32.062394,
+   "lng": 37.409222,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3823",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 31",
+   "what": "Prehistoric Basalt Terrace Twin Figure-8 Dry-Stone Enclosure",
+   "size": [
+    28,
+    18
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.661496,
+   "lng": 37.681982,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3025",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North Core 17",
+   "what": "Prehistoric Basalt Clustered Ring Enclosure Complex",
+   "size": [
+    70,
+    55
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.814476,
+   "lng": 37.501759,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3228",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North Core 47",
+   "what": "Prehistoric Basalt Multi-Cell Enclosure & Linear Wall Complex",
+   "size": [
+    62,
+    38
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.842207,
+   "lng": 37.579339,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-4227",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 36",
+   "what": "Prehistoric Basalt Circular Ring Enclosure / Wheel",
+   "size": [
+    22,
+    20
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.639233,
+   "lng": 37.665631,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-2330",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 42",
+   "what": "Star-Shaped Basalt Desert Kite",
+   "size": [
+    130,
+    125
+   ],
+   "relief": 31,
+   "data": "Satellite images and radar",
+   "lat": 32.019632,
+   "lng": 37.484056,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-2730",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma East 17",
+   "what": "Basalt Dry-Stone Enclosure & Pendant Wall Complex",
+   "size": [
+    135,
+    115
+   ],
+   "relief": 7,
+   "data": "Satellite images and radar",
+   "lat": 31.7783,
+   "lng": 37.541289,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3632",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 06",
+   "what": "Prehistoric Basalt Terrace Multi-Cell Honeycomb Settlement Complex",
+   "size": [
+    78,
+    36
+   ],
+   "relief": 12,
+   "data": "Satellite images and radar",
+   "lat": 32.59615,
+   "lng": 37.555274,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-2829",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 57",
+   "what": "Prehistoric Basalt Ringed Cairn Enclosure & Adjacent Multi-Cell Honeycomb Complex",
+   "size": [
+    26,
+    24
+   ],
+   "relief": 26,
+   "data": "Satellite images and radar",
+   "lat": 32.790903,
+   "lng": 37.438523,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-WA-011",
+   "tier": 1,
+   "country": "Wales",
+   "region": "Anglesey Brynsiencyn / Llanidan",
+   "what": "Barrow mound",
+   "size": [
+    22,
+    22
+   ],
+   "relief": 56,
+   "data": "Welsh Government lidar, 1 m",
+   "lat": 53.192315,
+   "lng": -4.272137,
+   "p": 0.79,
+   "src": "custom-uk-wg-lidar-dtm1",
+   "srcName": "GBR - Wales WG LiDAR DTM 1m",
+   "valid": 0.95,
+   "box": 250,
+   "pic": true,
+   "verdict": "not-judged",
+   "line": "The Welsh grid is stepped in height here, which draws contour lines over a ploughed field. A faint closed ring at the centre, no more."
+  },
+  {
+   "id": "CHT-MENA-4922",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 42",
+   "what": "Stone enclosure",
+   "size": [
+    38,
+    30
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 32.222629,
+   "lng": 37.683017,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-1520",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Basalt Plain 06",
+   "what": "Circular Basalt Ring Enclosure",
+   "size": [
+    20,
+    18
+   ],
+   "relief": 15,
+   "data": "Satellite images and radar",
+   "lat": 32.478585,
+   "lng": 37.418894,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-1521",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Basalt Plain 36",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    78,
+    65
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.458255,
+   "lng": 37.36974,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-5833",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 07",
+   "what": "Stone enclosure",
+   "size": [
+    72,
+    54
+   ],
+   "relief": 23,
+   "data": "Satellite images and radar",
+   "lat": 32.123324,
+   "lng": 37.293608,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-5125",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 22",
+   "what": "Stone enclosure",
+   "size": [
+    58,
+    42
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.23337,
+   "lng": 37.63787,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-1621",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Basalt Plain 51",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    50,
+    35
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.533638,
+   "lng": 37.435819,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-1318",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools SE Outer Shelf",
+   "what": "Stone enclosure",
+   "size": [
+    85,
+    55
+   ],
+   "relief": 9,
+   "data": "Satellite images and radar",
+   "lat": 31.871128,
+   "lng": 37.739166,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3432",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North Core 17",
+   "what": "Prehistoric Basalt Terrace Multi-Cell Honeycomb Complex",
+   "size": [
+    95,
+    60
+   ],
+   "relief": 13,
+   "data": "Satellite images and radar",
+   "lat": 32.947888,
+   "lng": 37.548247,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3324",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 12",
+   "what": "Stone enclosure",
+   "size": [
+    95,
+    50
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.232218,
+   "lng": 37.567666,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-1010",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools South-Central Qa Rim",
+   "what": "Desert kite",
+   "size": [
+    84,
+    68
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 31.904938,
+   "lng": 37.541804,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-2734",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 31",
+   "what": "Basalt Dry-Stone Pendant Tomb / Cairn Ring",
+   "size": [
+    45,
+    28
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 31.94774,
+   "lng": 37.457593,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3029",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 21",
+   "what": "Prehistoric Basalt Ringed Dry-Stone Enclosure & Cairn Complex",
+   "size": [
+    32,
+    28
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.526822,
+   "lng": 37.539116,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3434",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 46",
+   "what": "Prehistoric Basalt Multi-Cell Enclosure & Connecting Wall Complex",
+   "size": [
+    115,
+    55
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.451134,
+   "lng": 37.422371,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-2735",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 26",
+   "what": "Basalt Dry-Stone Ovoid Enclosure & Cairn Ring",
+   "size": [
+    48,
+    35
+   ],
+   "relief": 8,
+   "data": "Satellite images and radar",
+   "lat": 31.99449,
+   "lng": 37.268439,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-1120",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Upper-North Shelf",
+   "what": "Stone enclosure",
+   "size": [
+    145,
+    85
+   ],
+   "relief": 29,
+   "data": "Satellite images and radar",
+   "lat": 32.153849,
+   "lng": 37.348068,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-4925",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 18",
+   "what": "Stone enclosure",
+   "size": [
+    62,
+    52
+   ],
+   "relief": 12,
+   "data": "Satellite images and radar",
+   "lat": 31.921222,
+   "lng": 37.735497,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3232",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 36",
+   "what": "Prehistoric Basalt Multi-Cell Plateau Enclosure Complex",
+   "size": [
+    95,
+    70
+   ],
+   "relief": 20,
+   "data": "Satellite images and radar",
+   "lat": 32.474222,
+   "lng": 37.616557,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-1624",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Basalt Plain 38",
+   "what": "Honeycomb Basalt Enclosure Complex",
+   "size": [
+    48,
+    40
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 32.078745,
+   "lng": 37.481776,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3327",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 17",
+   "what": "Stone enclosure",
+   "size": [
+    30,
+    28
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.183479,
+   "lng": 37.641807,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-2524",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Jabal Qurma East 17",
+   "what": "Basalt Dry-Stone Circular Enclosure Cluster",
+   "size": [
+    45,
+    32
+   ],
+   "relief": 7,
+   "data": "Satellite images and radar",
+   "lat": 31.812596,
+   "lng": 37.493299,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-4118",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 17",
+   "what": "Stone enclosure",
+   "size": [
+    52,
+    38
+   ],
+   "relief": 9,
+   "data": "Satellite images and radar",
+   "lat": 32.130629,
+   "lng": 37.499731,
+   "p": 0.79
+  },
+  {
+   "id": "CHT-MENA-3328",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Core 06",
+   "what": "Stone enclosure",
+   "size": [
+    72,
+    50
+   ],
+   "relief": 22,
+   "data": "Satellite images and radar",
+   "lat": 31.97214,
+   "lng": 37.967701,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-3329",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Core 51",
+   "what": "Stone enclosure",
+   "size": [
+    45,
+    36
+   ],
+   "relief": 18,
+   "data": "Satellite images and radar",
+   "lat": 32.000909,
+   "lng": 38.071057,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-FR-020",
+   "tier": 1,
+   "country": "France",
+   "region": "Lorraine - Forêt de Haye (Central Plateau)",
+   "what": "Rectilinear enclosure",
+   "size": [
+    90,
+    55
+   ],
+   "relief": 61,
+   "data": "IGN LiDAR HD, 0.5 m",
+   "lat": 48.683675,
+   "lng": 6.061603,
+   "p": 0.78,
+   "src": "custom-ign-lidarhd-dtm-wms-raw",
+   "srcName": "FRA - IGN Lidar HD DTM",
+   "valid": 1,
+   "box": 450,
+   "pic": true,
+   "verdict": "clear",
+   "line": "A rectangle with inner divisions inside a grid of field banks. Forests of this kind were already mapped by archaeologists from lidar."
+  },
+  {
+   "id": "CHT-MENA-3727",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools Core 06",
+   "what": "Desert kite",
+   "size": [
+    145,
+    85
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 31.975775,
+   "lng": 38.01759,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-5926",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi East 37",
+   "what": "Stone enclosure",
+   "size": [
+    30,
+    20
+   ],
+   "relief": 16,
+   "data": "Satellite images and radar",
+   "lat": 32.172227,
+   "lng": 38.129476,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-4120",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 02",
+   "what": "Stone enclosure",
+   "size": [
+    46,
+    38
+   ],
+   "relief": 20,
+   "data": "Satellite images and radar",
+   "lat": 32.162723,
+   "lng": 37.549014,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-2626",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 26",
+   "what": "Prehistoric Basalt Twin-Lobed & Chain-of-Cells Enclosure Complex",
+   "size": [
+    130,
+    35
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.430345,
+   "lng": 37.320055,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-2627",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 06",
+   "what": "Prehistoric Polygonal Basalt Desert Kite Head with Corner Cells",
+   "size": [
+    115,
+    95
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.410901,
+   "lng": 37.280959,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-1016",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi Far-North-East Terrace",
+   "what": "Stone enclosure",
+   "size": [
+    120,
+    95
+   ],
+   "relief": 19,
+   "data": "Satellite images and radar",
+   "lat": 32.085054,
+   "lng": 37.354639,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-3830",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil Core 46",
+   "what": "Prehistoric Basalt Circular Ring Cairn / Tower Enclosure",
+   "size": [
+    16,
+    16
+   ],
+   "relief": 25,
+   "data": "Satellite images and radar",
+   "lat": 32.705188,
+   "lng": 37.599359,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-6034",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Qattafi West 50",
+   "what": "Stone enclosure",
+   "size": [
+    34,
+    24
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 32.28918,
+   "lng": 37.476567,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-4122",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 42",
+   "what": "Stone enclosure",
+   "size": [
+    35,
+    20
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.055911,
+   "lng": 37.443195,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-2531",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Qattafi SW 51",
+   "what": "Multi-Cell Basalt Enclosure Complex",
+   "size": [
+    62,
+    50
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 32.019454,
+   "lng": 37.237974,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-2632",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wadi Rajil North 27",
+   "what": "Prehistoric Basalt Multi-Cell Enclosure Cluster",
+   "size": [
+    55,
+    30
+   ],
+   "relief": 14,
+   "data": "Satellite images and radar",
+   "lat": 32.611872,
+   "lng": 37.302932,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-4931",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Central Wadi Qattafi 43",
+   "what": "Stone enclosure",
+   "size": [
+    56,
+    38
+   ],
+   "relief": 17,
+   "data": "Satellite images and radar",
+   "lat": 31.974679,
+   "lng": 37.642762,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-027",
+   "tier": 1,
+   "country": "Saudi Arabia",
+   "region": "Harrat Khaybar - Central Kite & Mustatil Field",
+   "what": "Desert kite",
+   "size": [
+    30,
+    30
+   ],
+   "relief": 10,
+   "data": "Satellite images and radar",
+   "lat": 25.793472,
+   "lng": 40.087518,
+   "p": 0.78
+  },
+  {
+   "id": "CHT-MENA-6143",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - West Qattafi Apron 44",
+   "what": "Stone enclosure",
+   "size": [
+    41,
+    19
+   ],
+   "relief": null,
+   "data": "Satellite images and radar",
+   "lat": 32.045212,
+   "lng": 37.016204,
+   "p": 0.77
+  },
+  {
+   "id": "CHT-CH-028",
+   "tier": 1,
+   "country": "Switzerland",
+   "region": "Zurich - Hardwald Kloten-Dietlikon Interior",
+   "what": "Barrow mound",
+   "size": [
+    24,
+    24
+   ],
+   "relief": 63,
+   "data": "swissALTI3D, 0.5 m",
+   "lat": 47.436137,
+   "lng": 8.602782,
+   "p": 0.77,
+   "src": "mapterhorn",
+   "srcName": "Mapterhorn (default source), 0.5 m there",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "not-seen",
+   "line": "Forest paths and small pits. Nothing round of 24 m at the place given."
+  },
+  {
+   "id": "CHT-MENA-3532",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - North Wadi Qattafi 47",
+   "what": "Stone enclosure",
+   "size": [
+    58,
+    42
+   ],
+   "relief": 11,
+   "data": "Satellite images and radar",
+   "lat": 32.084472,
+   "lng": 37.528017,
+   "p": 0.77
+  },
+  {
+   "id": "CHT-MENA-6146",
+   "tier": 1,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - West Qattafi Apron 48",
+   "what": "Stone enclosure",
+   "size": [
+    18,
+    10
+   ],
+   "relief": null,
+   "data": "Satellite images and radar",
+   "lat": 32.041252,
+   "lng": 37.181165,
+   "p": 0.77
+  },
+  {
+   "id": "CHT-BE-008",
+   "tier": 2,
+   "country": "Belgium",
+   "region": "Ravels Wolfsdonk",
+   "what": "Rectilinear enclosure",
+   "size": [
+    96,
+    80
+   ],
+   "relief": 134,
+   "data": "Flanders DHMV II, 1 m",
+   "lat": 51.382134,
+   "lng": 4.976413,
+   "p": 0.76,
+   "src": "custom-be-vlaanderen-dtm1",
+   "srcName": "BEL - Flanders Digitaal Vlaanderen DHMV II DTM 1m",
+   "valid": 1,
+   "box": 480,
+   "pic": true,
+   "verdict": "not-seen",
+   "line": "A curved sandy ridge under plantation rows. It looks like a dune, not an enclosure."
+  },
+  {
+   "id": "CHT-MENA-014",
+   "tier": 2,
+   "country": "Jordan",
+   "region": "Harrat al-Sham - Wisad Pools East Basalt Plateau",
+   "what": "Desert kite",
+   "size": [
+    50,
+    50
+   ],
+   "relief": 26,
+   "data": "Satellite images and radar",
+   "lat": 31.945266,
+   "lng": 37.547831,
+   "p": 0.75
+  },
+  {
+   "id": "CHT-NL-112",
+   "tier": 2,
+   "country": "Netherlands",
+   "region": "Gelderland - Veluwe (Wolfheze / Bilderberg Woods)",
+   "what": "Barrow mound",
+   "size": [
+    30,
+    30
+   ],
+   "relief": 36,
+   "data": "AHN4 lidar, 0.5 m",
+   "lat": 52.009036,
+   "lng": 5.801602,
+   "p": 0.75,
+   "src": "custom-nl-ahn-dtm",
+   "srcName": "NLD - AHN DTM 0.5m",
+   "valid": 1,
+   "box": 250,
+   "pic": true,
+   "verdict": "clear",
+   "line": "A low round rise about 35 m across. It stands in the middle of a banked rectangular plot beside houses, so it is known to its owner at least."
+  }
+ ]
+}

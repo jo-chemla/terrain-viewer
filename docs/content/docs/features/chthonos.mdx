@@ -1,20 +1,20 @@
 ---
 title: CHTHONOS earthwork candidates
 icon: ScanSearch
-description: "CHTHONOS lists 267 unverified candidates for unrecorded structures, 29 of them from open lidar. Its lidar views redone in Terrain Viewer on eleven candidates, what each shows, and what of the method can be reproduced"
+description: "CHTHONOS lists 267 unverified candidates for unrecorded structures, 29 of them from open lidar. All 267 rows with their positions and a link into Terrain Viewer, a picture and our reading of the 29 lidar ones, and what of the method can be reproduced"
 ---
+
+import { ChthonosLidarCards, ChthonosTable } from '@/components/chthonos-catalog';
 
 [CHTHONOS](https://mjsechrest2.github.io/chthonos-archaeological-forensics/) is a project by Michael Sechrest that looks for unrecorded archaeological structures in open data: lidar terrain in Europe and the United States, satellite images in the deserts of Jordan and Saudi Arabia. Its code and its results are [on GitHub](https://github.com/mjsechrest2/chthonos-archaeological-forensics). It is the land part of a trilogy with [Pelagos](https://mjsechrest2.github.io/pelagos-shipwreck-forensics/), whose proposed wreck names we looked at on the [Shipwrecks](/features/shipwrecks#names-from-pelagos) page.
 
-This page redoes the project's lidar views with our own modes on eleven of its candidates, says honestly what we see at each, and then answers: [can the method be reproduced here?](#can-the-method-be-reproduced-here)
+This page lists [all 267 rows of its catalogue](#all-267-rows), each with its position and a link that opens Terrain Viewer there. For the 29 rows found in lidar it redoes the views with our own modes and says honestly [what we see at each](#the-29-lidar-rows-and-what-we-see). Then it answers: [can the method be reproduced here?](#can-the-method-be-reproduced-here)
 
 **Every place on this page is a candidate, not a discovery.** The project says so itself: each is "a Candidate Uncharted Archaeological Structure derived from open remote-sensing physics, not a confirmed excavation discovery". Nobody has checked any of them on the ground, and the open registers the project compares with are not the archaeologists' own records.
 
-## Where the candidates are, and what we do not show
+## Where the candidates are
 
-The author publishes the position of every candidate, in his [catalog](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/data/chthonos_ironclad_catalog.csv) and on his map. We do not repeat them. These places are in no public register, and a position on a map is an invitation to dig. So this page names each candidate by the author's identifier and by its region only, shows pictures of the terrain, and has no coordinates, no place names below the region, no map and no link that opens the app on a candidate. To see where one is, follow the link to the author's own record.
-
-The lidar views below are easy to make again for anyone who has the position: the [recipe](#the-views-and-their-settings) is given in full.
+The author publishes the position of every candidate in his [catalogue file](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/data/chthonos_ironclad_catalog.csv) and on his map. **Every position on this page is his, copied from that file on 24 December 2026; none was found or checked by us, and all 267 are unverified candidates.** A first version of this page left the positions out. Since they are public at the source, repeating them hides nothing, and a link is the only way for a reader to look for themselves.
 
 ## What the project claims
 
@@ -54,22 +54,23 @@ The registers are the weak point, and the project says it: they "cannot replace"
 
 ## The views and their settings
 
-Terrain Viewer has the lidar of every country in the list but one:
+Terrain Viewer has fine lidar for every lidar row of the catalogue:
 
 | The project's source | In our Library | |
 |---|---|---|
 | France, LiDAR HD | FRA - IGN Lidar HD DTM, 0.5 m | Yes |
 | Netherlands, AHN4 | NLD - AHN DTM 0.5m | Yes; it has holes under dense trees, drawn black |
-| England, Environment Agency 1 m | GBR - England EA LIDAR Composite DTM 1m | Yes, but the service refuses many requests in a row |
+| England, Environment Agency 1 m | GBR - England EA LIDAR Composite DTM 1m | Yes, but the service now and then answers a blank picture: ask again |
 | Wales 1 m | GBR - Wales WG LiDAR DTM 1m | Yes |
-| Scotland 1 m | GBR - Scotland LiDAR DTM 0.5-1m | Yes |
+| Scotland 1 m | GBR - Scotland LiDAR DTM 0.5-1m | Yes, but its index has a gap at the one Scottish row: the default source, Mapterhorn, has the 1 m grid there |
 | North Rhine-Westphalia, DGM1 | DEU - Geobasis NRW DGM1 1m | Yes |
-| United States, 3DEP | USA - USGS 3DEP | Yes; slow, and it came back partly empty on the candidate we tried |
+| United States, 3DEP | USA - USGS 3DEP | Yes; slow, and it has no heights over water |
 | Flanders, DHMV II | BEL - Flanders DHMV II DTM 1m | Yes |
 | Estonia, Maa-amet 1 m | EST - Maa-amet LiDAR DTM 1m | Yes |
-| Switzerland, swissALTI3D 0.5 m | Only swissALTIRegio at 10 m, and a mesh | No: too coarse for a 16 m mound |
+| Switzerland, swissALTI3D 0.5 m | The default source, Mapterhorn, holds it at 0.5 m. The Library's own Swiss entry, swissALTIRegio, is at 10 m | Yes, through the default source |
+| Jordan and Saudi Arabia (no lidar) | World grids only: Mapterhorn (Copernicus, 30 m) and GEM-15 (15 m) | No terrain view: a 30 m stone enclosure is one or two cells |
 
-Each strip below is the same square of ground, 320 m across (400 m for the enclosures), north up, in four views:
+The first eleven candidates were drawn on 23 December 2026 as strips of four views. Each strip is the same square of ground, 320 m across (400 m for the enclosures), north up:
 
 | Panel | Mode and settings | What it stands for |
 |---|---|---|
@@ -80,11 +81,21 @@ Each strip below is the same square of ground, 320 m across (400 m for the enclo
 
 The pictures were made by the [tile service](/dev/tile-service), one request per panel, of the form `/bbox/{west},{south},{east},{north}/800x800.png?terrainSource=…&modes=lrm&lrmRadius=16&lrmMin=-0.6&lrmMax=0.6`. The stack is `modes=hillshade,slope,openness,svf` with `slopeColorRamp=transparent-black`, `opennessColorRamp=openness-transparent`, `svfColorRamp=svf-transparent` and the three opacities.
 
+The [pictures of all 29 lidar rows](#the-29-lidar-rows-and-what-we-see) further down use three views, set a little differently so that they read at a small size:
+
+| Panel | Mode and settings |
+|---|---|
+| Hillshade with slope | Hillshade, Multidirectional (colored), with slope over it (ramp from clear to black, 0 to 30°) at 60% |
+| Local relief | Local Relief Model, radius 16 px, ±0.6 m |
+| Sky-view factor | Sky-View Factor, radius 16 px, the ramp starting at 70 |
+
+Each is drawn at 0.4 m a pixel and then reduced, so that the radius of the local relief model covers the same ground in every picture. The box is five times the size the author gives, between 250 and 500 m.
+
 We do not copy the author's own six-panel plates, since the project states no licence: each identifier below links to its plate.
 
-## Eleven candidates, and what we see
+## Eleven candidates at full size
 
-Red is higher than the ground around, blue is lower.
+Red is higher than the ground around, blue is lower. These eleven have a link and a position in the [cards below](#the-29-lidar-rows-and-what-we-see), like the other lidar rows.
 
 ### Two enclosures that are plainly there
 
@@ -156,25 +167,34 @@ Red is higher than the ground around, blue is lower.
 
 **What we see**: no round mound of 30 m. There are two broad, low rises about 100 m wide beside a stream, and drainage ditches. A rise of half a metre over that width is the shape of a river plain, not of a barrow. Our local relief model is coarser than the author's, so a faint dome may escape it; but nothing in the four views points to one.
 
-### The other candidates we drew
+## The 29 lidar rows, and what we see
 
-| Candidate | Region | The author | What we see |
-|---|---|---|---|
-| [CHT-FR-1411](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-FR-1411.jpg) | Lorraine | A barrow of 23 m by 16 m, 65 cm high | An oval bump of that size, alone, with small pits around it. A 16 m bump can be a spoil heap or an uprooted tree's mound as well as a barrow |
-| [CHT-FR-016](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-FR-016.jpg) | Hauts-de-France | A barrow 16 m across, 25 to 42 cm high, with a ring ditch | Nothing we can separate from the natural rises around it |
-| [CHT-UK-029](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-UK-029.jpg) | Norfolk | The corner of a rectilinear double bank and ditch | A long straight bank with ditches, and a deep pit nearby. It reads as a boundary or an old road as easily as an enclosure. Two of our four views failed: the English service refused the requests |
-| [CHT-UK-036](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-UK-036.jpg) | Dorset | A barrow 22 m across with a ring barrow to the north | Hummocky heath with many knolls and a curving track. We cannot pick the candidate out. Two views failed, as above |
-| [CHT-BE-008](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-BE-008.jpg) | Flanders | A rounded enclosure of 96 m by 80 m | A curved sandy ridge under plantation rows. It looks like a dune to us |
-| [CHT-EE-010](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-EE-010.jpg) | Estonia | A dry-stone enclosure of 80 m by 65 m with a cairn | Irregular low relief. No enclosure that we can follow |
-| [CHT-US-024](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/plates/CHT-US-024.jpg) | Alabama | A conical mound 22 m across | Old river channels. The terrain came back partly empty, so this one is not judged |
+One card for each row of the catalogue that the author found in lidar. The picture is ours, made by the [tile service](/dev/tile-service) from the terrain named on the card. A click on it opens the same three views in Terrain Viewer, with the cameras linked. The reading under it is ours.
 
-The three Swiss candidates were not drawn, for want of fine terrain. The other five Dutch ones and the 238 desert ones were not looked at.
+<ChthonosLidarCards />
 
 ### The count
 
-Of the eighteen lidar candidates we drew: **six are built structures or clear mounds** as the author describes them (FR-301, FR-020, UK-034, DE-013, NL-004, NL-015). **Five are real shapes with a simpler reading** (NL-003, WA-202, SC-004, FR-1203, FR-1411). **Four we cannot see** as described (FR-006, FR-016, BE-008, EE-010). **Three are not judged**, for failed or partial data (UK-029, UK-036, US-024).
+Of the 29 lidar rows, we judged 28:
 
-That is one reading by people who are not archaeologists, from four pictures each. It says nothing about whether the six clear ones are new. It does say that a probability of 0.8 in the catalog should not be read as "eight chances in ten that this is an unknown monument".
+- **9 are built shapes or clear mounds** as the author describes them.
+- **12 are real shapes with a simpler reading**: a pit, a pond, a dune, a sheepfold, a boundary bank.
+- **7 we cannot see** as described.
+- **1 is not judged**: the terrain is too coarse in height there.
+
+How they were judged: the AI assistant that built this page looked at the three views of each card, once, without the author's plate beside them, and wrote one line. No person has reviewed the 29 lines yet. For the eighteen rows drawn on 23 December the earlier four-view strip was at hand too, and four of those changed: the two English rows whose views had failed and the Alabama row are now judged, and a faint bump now shows at CHT-FR-016. Nobody went to any of these places, and no register was searched.
+
+That is one reading, by no archaeologist, from three small pictures each. It says nothing about whether the nine clear ones are new: several stand in forests and heaths where the national services already record hundreds of barrows. It does say that a probability of 0.8 in the catalogue should not be read as "eight chances in ten that this is an unknown monument".
+
+**The 238 desert rows were not judged.** They are stone enclosures and kites seen in satellite images. The app has no fine terrain there, so their link opens Esri's imagery at the position, and that is all we did with them. The basalt desert of north-east Jordan has been photographed from the air for archaeology for a long time: [APAAME](http://www.apaame.org/) keeps an archive of such flights, and the [Globalkites](https://www.globalkites.fr/) project maps desert kites. A new structure among the 238 is possible. Saying which would take a comparison with those archives, which we did not make.
+
+## All 267 rows
+
+The table gives for each row the author's identifier (the link opens his plate), his tier, the country and region, what he says it is, the data he used, the terrain the app has there, the position and a link into the app. **Lidar** opens the three views above on the fine terrain. **Imagery** opens Esri's satellite picture, for the rows where only the world grids exist.
+
+The terrain source of a row is picked by a script, not by hand (`docs/scripts/build-chthonos-catalog.mjs`). It takes the bare-earth sources of the [Library](/features/terrain-sources) at 2 m or finer whose bounds hold the point, the smallest bounds first, then the default source where its grid of that country is fine. It asks each for the slope of the box as values and counts the cells that have one: a source with no data answers zeros. The first source that fills the box is kept. All 29 lidar rows got one, at 83 to 100% of valid cells (83% at the Alabama row, where the rest is water). The 238 desert rows got none.
+
+<ChthonosTable />
 
 ## Can the method be reproduced here?
 
@@ -182,7 +202,7 @@ The looking, yes. The detecting and the scoring, no.
 
 | Step | In Terrain Viewer | Verdict |
 |---|---|---|
-| Open lidar terrain of each country | In the Library for nine of the ten sources, see [above](#the-views-and-their-settings) | Yes, but Switzerland |
+| Open lidar terrain of each country | In the Library for nine of the ten sources, and in the default source for Switzerland, see [above](#the-views-and-their-settings) | Yes |
 | Local relief model at 8, 18 and 35 m | One [Local Relief Model](/dev/lrm) at a time, its radius in pixels of the tile, so its scale in metres changes with the zoom. A mean, not a Gaussian | Close |
 | Sky-view factor, positive and negative openness | Both are modes, with a radius setting; 8 directions | Yes |
 | The VAT blend | Modes stack by opacity only. The result is greyer and flatter than a true multiply and overlay | Partly |
@@ -195,7 +215,7 @@ The looking, yes. The detecting and the scoring, no.
 | Cross-check with registers | UNESCO's lists and a known-mounds overlay only. Historic England's list, the US National Register, Wikidata and OpenStreetMap could be added as [vector overlays](/features/vector-overlays); none is there | No |
 | Bayes factor, calibration, gate | Not in the app | No |
 | A second look at each candidate | The [Feature Iterator](/features/tools#feature-iterator) walks a list of points on up to eight linked views, which is what this step needs | Yes |
-| A plate per candidate | The tile service draws any box in any mode: that is how this page was made | Yes |
+| A plate per candidate | The tile service draws any box in any mode: that is how this page was made, one request at a time, about a minute a picture | Yes |
 
 ### Related work in this app
 
@@ -214,7 +234,8 @@ Our own look for unrecorded earthworks is on the [Amazon geoglyphs](/features/am
 ## Credits
 
 - **The project, its catalog, code and numbers**: [CHTHONOS](https://mjsechrest2.github.io/chthonos-archaeological-forensics/), by Michael Sechrest, read on 23 December 2026. It states no licence, so only facts are repeated here, each with a link, and no picture of the project is copied.
-- **Terrain**: IGN, LiDAR HD (France); AHN (Netherlands); Environment Agency (England); Welsh Government; Scottish Government; Geobasis NRW (Germany). See [Attribution](/resources/attribution) for each licence.
+- **The positions**: the author's, from his public [catalogue file](https://github.com/mjsechrest2/chthonos-archaeological-forensics/blob/main/docs/data/chthonos_ironclad_catalog.csv), read on 24 December 2026.
+- **Terrain**: IGN, LiDAR HD (France); AHN (Netherlands); Environment Agency (England); Welsh Government; Scottish Government; Geobasis NRW (Germany); Digitaal Vlaanderen (Flanders); Maa-amet (Estonia); swisstopo (Switzerland); USGS 3DEP (United States); the Swiss and Scottish rows through [Mapterhorn](https://mapterhorn.com/). See [Attribution](/resources/attribution) for each licence.
 - **Pictures**: made with the [tile service](/dev/tile-service).
 
 If you know one of these places, the people to tell are the archaeology service of its region, not us.
