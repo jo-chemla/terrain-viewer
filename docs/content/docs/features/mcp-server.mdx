@@ -6,13 +6,13 @@ description: Ask Claude or another assistant for a place in plain words and get 
 
 > **Paste this in the Claude desktop app to install it and start:**
 >
-> Set up the Terrain Viewer MCP server on this computer. Clone https://github.com/Iconem/terrain-viewer, run `pnpm install` at its root and again in its `mcp` folder, then `pnpm build` in `mcp`. Add it to my Claude Desktop configuration file (`claude_desktop_config.json`, under `mcpServers`) as `terrain-viewer`, with the command `node` and the arguments `<path of the clone>/mcp/server.mjs` and `--stdio`. Keep what the file already holds. Tell me when to restart Claude. After the restart I will ask: show me the slope of the terrain around the Matterhorn in 3D.
+> Set up the Terrain Viewer MCP server on this computer. Clone https://github.com/Iconem/terrain-viewer, run `pnpm install` at its root, again in its `tile-server` folder and again in its `mcp` folder, then `pnpm build` in `mcp`. Add it to my Claude Desktop configuration file (`claude_desktop_config.json`, under `mcpServers`) as `terrain-viewer`, with the command `node` and the arguments `<path of the clone>/mcp/server.mjs` and `--stdio`. Keep what the file already holds. Tell me when to restart Claude. After the restart I will ask: show me the slope of the terrain around the Matterhorn in 3D.
 
-It needs git, Node 20 or later, pnpm and Google Chrome on the computer. Claude runs the commands and asks before each one unless you allowed them. After the restart, ask in your own words; no tool has to be named.
+It needs git, Node 20 or later and pnpm on the computer, and Google Chrome or Edge for the pictures of 3D, tilted or split views (a flat view is computed without a browser). Claude runs the commands and asks before each one unless you allowed them. After the restart, ask in your own words; no tool has to be named.
 
 > **Or paste this in Claude Code, to have it install the server for Claude Code and for the Claude desktop app:**
 >
-> Set up the Terrain Viewer MCP server on this computer. Clone https://github.com/Iconem/terrain-viewer (skip it when this folder is already a clone), run `pnpm install` at its root and again in its `mcp` folder, then `pnpm build` in `mcp`. Register it for Claude Code with `claude mcp add --scope user terrain-viewer -- node <path of the clone>/mcp/server.mjs --stdio`. Then add the same server to the Claude desktop app: in its configuration file (`%APPDATA%\Claude\claude_desktop_config.json` on Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS), under `mcpServers`, an entry `terrain-viewer` with the command `node` and the arguments `<path of the clone>/mcp/server.mjs` and `--stdio`. Save a copy of the file first and keep everything it already holds. Check with `claude mcp list` that the server connects, and tell me to quit and reopen the Claude desktop app.
+> Set up the Terrain Viewer MCP server on this computer. Clone https://github.com/Iconem/terrain-viewer (skip it when this folder is already a clone), run `pnpm install` at its root, again in its `tile-server` folder and again in its `mcp` folder, then `pnpm build` in `mcp`. Register it for Claude Code with `claude mcp add --scope user terrain-viewer -- node <path of the clone>/mcp/server.mjs --stdio`. Then add the same server to the Claude desktop app: in its configuration file (`%APPDATA%\Claude\claude_desktop_config.json` on Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS), under `mcpServers`, an entry `terrain-viewer` with the command `node` and the arguments `<path of the clone>/mcp/server.mjs` and `--stdio`. Save a copy of the file first and keep everything it already holds. Check with `claude mcp list` that the server connects, and tell me to quit and reopen the Claude desktop app.
 
 > **Or with Docker, without a clone or Node (paste in Claude Code):**
 >
@@ -20,7 +20,7 @@ It needs git, Node 20 or later, pnpm and Google Chrome on the computer. Claude r
 
 The image holds its own browser, so only Docker is needed. It is 1.6 GB and renders the pictures without the graphics card, slower than the clone does with your Chrome (about 9 s a picture against a few). To update it: `docker pull` again and restart the apps.
 
-With the clone, both apps start the same server from the same folder, each its own copy, when they open. To update it later: `git pull` in the clone, `pnpm build` in `mcp`, and restart the apps.
+With the clone, both apps start the same server from the same folder, each its own copy, when they open. To update it later: `git pull` in the clone, `pnpm install` in the three folders when the pull changed a lockfile, `pnpm build` in `mcp`, and restart the apps.
 
 The [skill](/features/ai-assistants) teaches an assistant to write a link. The server goes further: the assistant can look things up (where a place is, which datasets cover it, which dated images exist) and the result shows in the conversation.
 
@@ -44,12 +44,37 @@ The [skill](/features/ai-assistants) teaches an assistant to write a link. The s
 | `catalog_items` | Dated satellite and aerial images and old maps for an area, from the catalogs the [timeline](/features/historical-imagery) reads |
 | `imagery_dates` | The capture dates of the built-in dated imagery at a place: Esri Wayback, Google Earth historical, EOX Sentinel-2, Bing, the national historical series covering it, and the dated STAC catalogs (OpenAerialMap, Maxar, Vantor and NOAA open data, Planetary Computer's Sentinel-2 scenes), each day with its footprint and a COG to show |
 | `search_stac` | Items of any STAC API or static catalog over an area |
-| `elevation` | The height of points, or a profile along a line, on one or several datasets |
+| `elevation` | The height of points, or a profile along a line, on one or several datasets of any type the app reads |
 | `export_geotiff` | The elevation of an area as a GeoTIFF file (32-bit float, EPSG:3857) |
 | `box_statistics` | The numbers of one mode over a box: mean, percentiles, histogram, the share above or below thresholds (for example the share of a sheet under canopy, or its median slope) |
-| `screenshot` | A picture of a view, so the assistant can look at the terrain itself |
+| `screenshot` | A picture of a view, so the assistant can look at the terrain itself. A flat view (2D, north up, one map) is computed in Node in a fraction of a second; a 3D, tilted or split view is rendered in a headless browser |
 
-`elevation` and `export_geotiff` read tile datasets (Mapterhorn, AWS, Terrarium and Terrain-RGB pyramids). A dataset served as a COG, a WMS or a VRT is read by the app alone: the assistant opens it with `open_view`, and its [Download section](/features/export-and-share) exports it.
+`elevation` and `export_geotiff` read every source type the app reads, with the app's own readers run in Node: tile pyramids (Mapterhorn, AWS, Terrarium and Terrain-RGB), a COG or VRT by its address, WMS and WCS services that answer Float32, LERC, quantized mesh, and a difference of two sources. They refuse, with the reason, the few they cannot read: Mapbox, MapTiler and Cesium ion (a key), STAC and MosaicJSON. The assistant opens those with `open_view`.
+
+### Modes
+
+`open_view`, `compare_sources` and `screenshot` take a list of modes. All of them, by the app's groups:
+
+| Group | Modes |
+|---|---|
+| Elevation | `hillshade`, `colorRelief`, `contours`, `isoline`, `planeSlicer`, `graticules` |
+| Terrain analysis | `slope`, `aspect`, `curvature`, `tpi`, `tri`, `roughness`, `shapeIndex`, `blobness`, `eigenRatio`, `orientation` |
+| Relief visualization | `lrm`, `svf`, `openness`, `localDominance`, `ndsm` (a second source subtracted, `params.ndsmSubtrahend`), `rem` ([River REM](/features/river-rem)) |
+| Lighting | `phong`, `matcap`, `shadows`, `buildingShadows` |
+| Other | `basemap`, `moundDetector` (beta) |
+
+A mode's settings go in `params` under their [URL API](/dev/url-api) names: `svfRadius`, `svfPrecision`, `opennessMode`, `curvatureMode`, `lrmRadius`, `localDominanceMaxRadius`, each mode's `ColorRamp`, `Min`, `Max` and `Opacity`. What each mode shows: [Visualization Modes](/features/visualization-modes).
+
+The modes are computed by the same code as in the app, which since December 2026 lives in [four packages](/dev/use-the-packages). Not reachable from a tool, because the app's URL has no parameter for them: sixteen directions for the sky-view factor and openness, and the GPU paths.
+
+### What the tools do not do yet
+
+The [tile service](/dev/tile-service) answers more than the tools expose. Not done:
+
+- A mode's values as a GeoTIFF (`export_geotiff` writes elevation only; the service has [`/render.tif`](/dev/tile-service#values-not-colors)).
+- A mode's value at points ("how steep is it here"), as `elevation` does for heights.
+- The mound detector's candidates, or contour lines, as GeoJSON.
+- Statistics of a mode over an area. Being added.
 
 ## By hand
 
@@ -58,6 +83,7 @@ git clone https://github.com/Iconem/terrain-viewer
 cd terrain-viewer && pnpm install
 cd tile-server && pnpm install && cd ..
 cd mcp && pnpm install && pnpm build
+pnpm test   # optional: every tool over stdio, against the live services
 ```
 
 Claude Desktop: Settings, Developer, Edit Config, then restart the app.

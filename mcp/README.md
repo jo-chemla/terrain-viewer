@@ -11,12 +11,28 @@ and the modes, and shows the view in the conversation.
 | `geocode` | A place name to coordinates (OpenStreetMap Nominatim) |
 | `datasets_covering` | The library's terrain datasets covering a point, finest first, and the imagery catalogs that have something there |
 | `catalog_items` | Dated imagery and old maps for an area, from the catalogs the app's timeline reads |
-| `imagery_dates` | Capture dates of the built-in dated imagery (Esri Wayback, Google Earth historical) at a place |
+| `imagery_dates` | Capture dates of the built-in dated imagery at a place: Esri Wayback, Google Earth historical, EOX Sentinel-2, Bing, the national historical series, and the dated STAC catalogs (OpenAerialMap, Maxar, Vantor, NOAA, Planetary Computer's Sentinel-2) |
 | `search_stac` | Items of any STAC API or static catalog over an area |
-| `elevation` | Heights of points or a profile along a line, on one or several tile datasets |
+| `elevation` | Heights of points or a profile along a line, on one or several datasets of any type the app reads (tile pyramid, COG, VRT, WMS, LERC, quantized mesh, difference) |
 | `export_geotiff` | The elevation of a box as a Float32 GeoTIFF (EPSG:3857) |
 | `box_statistics` | The numbers of one mode over a box (mean, percentiles, histogram, share above or below thresholds), from the tile service's `/bbox/.../stats.json` |
-| `screenshot` | A picture of a view, rendered in a headless Chrome, for the model to look at |
+| `screenshot` | A picture of a view, for the model to look at: computed in Node by the tile service's direct engine when the view is flat (2D, north up, one map), rendered in a headless Chrome otherwise |
+
+## Modes
+
+`open_view`, `compare_sources` and `screenshot` take `modes`: the names of `MODE_NAMES` in `../tile-server/url.mjs`, each switching on the app's URL parameters for it.
+
+| Group | Modes |
+|---|---|
+| Elevation | `hillshade`, `colorRelief`, `contours`, `isoline`, `planeSlicer`, `graticules` |
+| Terrain analysis | `slope`, `aspect`, `curvature`, `tpi`, `tri`, `roughness`, `shapeIndex`, `blobness`, `eigenRatio`, `orientation` |
+| Relief visualization | `lrm`, `svf`, `openness`, `localDominance`, `ndsm` (with `params.ndsmSubtrahend`), `rem` |
+| Lighting | `phong`, `matcap`, `shadows`, `buildingShadows` |
+| Other | `basemap`, `moundDetector` (beta) |
+
+A mode's settings go in `params`, under the app's URL names (`svfRadius`, `opennessMode`, `curvatureMode`, `lrmRadius`, `slopeColorRamp`, ...): the [URL API](https://terrain-viewer.iconem.com/docs/dev/url-api) lists them. The server's instructions and the description of `modes` name every mode; `test.mjs` fails when one is missing.
+
+The kernels behind these modes are the workspace packages (`../packages/`, [Protocols as npm Packages](../docs/content/docs/dev/protocol-packages.mdx)). The server does not import them: it reaches them through the tile service's bundle of the app's code (`../tile-server/generated/`). What the packages have and the app's URL does not, so no tool can ask for it: sixteen directions for the sky-view factor and openness, the GPU paths (a browser setting, not a parameter), and the normal map as a mode of its own.
 
 A standalone pnpm root, like `video/`: it is not part of the root install.
 It renders and reads elevation with the tile service's engine
@@ -108,7 +124,8 @@ reader (`dem.mjs`), the direct engine and the app's code bundled for Node
 ## Tested, and not
 
 - `pnpm test`: the ten tools over stdio, against the live services; the
-  GeoTIFF read back with geotiff.js, and checked with `gdalinfo`.
+  GeoTIFF read back with geotiff.js, and checked with `gdalinfo`; every mode
+  of `MODE_NAMES` named in the instructions and in `open_view`'s `modes`.
 - Stand-in host in a real browser, frame sandboxed without an origin and a
   strict CSP: handshake, interactive 3D map, picture.
 - Claude Desktop, local server (2026-11-19): a plain-language request made
@@ -129,3 +146,13 @@ reader (`dem.mjs`), the direct engine and the app's code bundled for Node
 - Claude with a custom connector (2026-11-21, Jonathan): the app runs in
   the view. Not tried: the same with the local stdio server, ChatGPT, the
   container on a server.
+
+## Not done: what the tile service would allow
+
+The tile service grew after these tools were written. Three things it answers that no tool exposes yet:
+
+- **A mode's values as a file.** `export_geotiff` writes elevation only. The direct engine also returns a mode's values before the ramp (`/render.tif?modes=slope`: slope, aspect, TPI, TRI, roughness, curvature, shape index, blobness, LRM, nDSM, REM, sky view, openness, local dominance). A `mode` argument on `export_geotiff` would cover it.
+- **A mode's value at points.** `elevation` reads heights. The same sampling over `drawViewport(..., format: "tif")` would answer "how steep is it here" or "what is the sky-view factor of this pit" with a number.
+- **Vector overlays as data.** Contours, the iso-line and the mound detector's candidates exist as vector tiles (`/terrain-tiles/{z}/{x}/{y}.pbf`). A tool returning the mound candidates of a box as GeoJSON would let a model count and list them.
+
+A statistics tool (minimum, maximum, mean, histogram of a mode over a box) is being added separately.

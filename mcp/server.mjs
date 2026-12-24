@@ -55,14 +55,21 @@ Numbers rather than pictures: elevation gives the height of points or a profile 
 
 Change through time: imagery_dates lists the dates of the built-in dated imagery (Esri Wayback, Google Earth, EOX Sentinel-2, Bing's current mosaic) of the national historical series (agencies' old orthophotos, Google Earth Timelapse) and of the dated STAC catalogs (OpenAerialMap, Maxar, Sentinel-2 scenes) at a place; catalog_items and search_stac list dated images from open catalogs. Then open_view or compare_sources with imagerySource and imageryDate, or with an item's imageryUrl.
 
-Modes by subject:
-- general relief: hillshade (default)
-- subtle features (archaeology, earthworks, old field systems, landslides): lrm, svf, openness, with viewMode 2d
+Modes by subject (every name the modes argument takes is in this list):
+- general relief: hillshade (default); a shaded 3D look: phong, matcap
+- subtle features (archaeology, earthworks, old field systems, landslides): lrm, svf, openness, localDominance, with viewMode 2d
 - mounds, barrows, pits, craters: moundDetector with lrm
-- steepness, avalanche or landslide terrain: slope; orientation of slopes: aspect; ridges and valleys: curvature, tpi
-- elevation as colours: colorRelief; contour lines: contours
+- steepness, avalanche or landslide terrain: slope; orientation of slopes: aspect; ridges and valleys: curvature, tpi, shapeIndex (dome, ridge, saddle, valley, bowl)
+- ruggedness: tri, roughness; round against linear features: blobness, eigenRatio, orientation
+- elevation as colours: colorRelief; contour lines: contours; the line at one elevation: isoline; flooding below an elevation: planeSlicer; a latitude and longitude grid: graticules
+- sun and shade at a date and hour: shadows (the terrain's), buildingShadows
+- heights above the ground (a surface model minus a ground model), or the change between two surveys: ndsm, with params.ndsmSubtrahend set to the id of the source to subtract; or a difference dataset from datasets_covering with colorRelief
+- height above a river (floodplains, old channels): rem
+- satellite imagery underneath: basemap
 - a landscape, a mountain, a valley: viewMode 3d (zoom 13 at most)
 - continental scale: viewMode globe
+
+Settings of a mode go in params, with the app's URL names, for example svfRadius and svfPrecision (fast, precise), opennessRadius and opennessMode (positive, negative), lrmRadius, localDominanceMinRadius and localDominanceMaxRadius, curvatureMode (combined, profile, plan, casorati, det-hessian, shape-index), hillshadeMethod, illuminationDir and illuminationAlt (the light), shadowRadiusPx, tellsMethod (lrm, dog), and each mode's ColorRamp, Min, Max and Opacity (slopeColorRamp, lrmMin, svfMax, slopeOpacity). The full list: https://terrain-viewer.iconem.com/docs/dev/url-api
 
 In the conversation the view is the app itself, interactive, with every mode asked for, where the host lets it run, and a picture of the exact view otherwise; the link always opens the full app.
 
@@ -101,9 +108,9 @@ const placeShape = {
   viewMode: z.enum(["2d", "3d", "globe"]).optional().describe("2d (top-down, for sites and analysis; default), 3d (landscapes; zoom is capped at 13), globe (continental scale)"),
   pitch: z.number().min(0).max(85).optional().describe("Camera tilt in degrees; 55 by default in 3d"),
   bearing: z.number().min(-180).max(360).optional().describe("Camera heading in degrees clockwise from north"),
-  modes: z.array(z.enum(MODE_NAMES)).optional().describe("Visualization modes to switch on. Hillshade alone when omitted. lrm, svf and openness bring out subtle relief (archaeology, landslides); slope, aspect, curvature, tpi and roughness are terrain analysis; colorRelief colours by elevation; basemap puts satellite imagery underneath; moundDetector marks mound candidates (beta)"),
+  modes: z.array(z.enum(MODE_NAMES)).optional().describe("Visualization modes to switch on; hillshade alone when omitted. Relief visualization, for subtle relief (archaeology, landslides): lrm, svf, openness, localDominance, ndsm (needs params.ndsmSubtrahend), rem (height above a river). Terrain analysis: slope, aspect, curvature, tpi, tri, roughness, shapeIndex, blobness, eigenRatio, orientation. Lighting: phong, matcap, shadows, buildingShadows. Elevation: colorRelief (colours by elevation), contours, isoline, planeSlicer, graticules. basemap puts satellite imagery underneath; moundDetector marks mound candidates (beta). A mode's settings (radius, ramp, range) go in params"),
   place: z.string().optional().describe("Name of the place, shown as the view's label"),
-  params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("Any other Terrain Viewer URL parameter, as is (e.g. illuminationAlt, exaggeration, drawingUrl, appMode)"),
+  params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("Any other Terrain Viewer URL parameter, as is: a mode's settings (svfRadius, opennessMode, lrmRadius, curvatureMode, slopeColorRamp, lrmMin, ndsmSubtrahend), the light (illuminationDir, illuminationAlt), exaggeration, drawingUrl, appMode"),
 }
 const terrainDesc = "'mapterhorn' (default, global, LiDAR where open), 'aws', an id returned by datasets_covering (never invent one), or the URL of Terrarium tiles ({z}/{x}/{y}) or of a Cloud-Optimized GeoTIFF"
 const imagerySourceDesc = `Dated imagery built into the app: ${IMAGERY_SOURCES.join(", ")}. Dates come from imagery_dates`

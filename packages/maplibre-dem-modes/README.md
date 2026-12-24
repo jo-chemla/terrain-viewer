@@ -2,11 +2,7 @@
 
 Relief and terrain modes for MapLibre GL JS, computed in the browser from any elevation tiles (Terrarium or Mapbox terrain-rgb). Each mode is a source you add to the map.
 
-Not published yet: the package is `private` in this repository (`packages/maplibre-dem-modes`). The terrain viewer's own protocols call its tile functions.
-
-```sh
-npm install @iconem/maplibre-dem-modes @iconem/dem-core maplibre-gl
-```
+Not on npm: the package is `private` in this repository (`packages/maplibre-dem-modes`). The terrain viewer's own protocols call its tile functions. `npm install @iconem/maplibre-dem-modes` does not work yet. How to install it in another project today (packed files), with examples that were run: [Use the Packages](https://terrain-viewer.iconem.com/docs/dev/use-the-packages). It needs `@iconem/dem-core` and `maplibre-gl` (4 or later) beside it.
 
 | Entry | Modes |
 |---|---|

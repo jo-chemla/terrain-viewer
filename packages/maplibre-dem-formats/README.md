@@ -2,11 +2,7 @@
 
 Elevation formats as MapLibre GL JS `raster-dem` sources, read in the browser. Each format is a source you add to the map (3D terrain, hillshade, color relief, contours) and a `dem` the modes of `@iconem/maplibre-dem-modes` compute from.
 
-Not published yet: the package is `private` in this repository (`packages/maplibre-dem-formats`). The terrain viewer's own `float32dem://`, `lerc://`, `quantized-mesh://` and `vrt://` protocols call it.
-
-```sh
-npm install @iconem/maplibre-dem-formats @iconem/dem-core maplibre-gl
-```
+Not on npm: the package is `private` in this repository (`packages/maplibre-dem-formats`). The terrain viewer's own `float32dem://`, `lerc://`, `quantized-mesh://` and `vrt://` protocols call it. `npm install @iconem/maplibre-dem-formats` does not work yet. How to install it in another project today (packed files), with examples that were run: [Use the Packages](https://terrain-viewer.iconem.com/docs/dev/use-the-packages). It needs `@iconem/dem-core` and `maplibre-gl` (4 or later) beside it.
 
 | Entry | Reads | Brings |
 |---|---|---|

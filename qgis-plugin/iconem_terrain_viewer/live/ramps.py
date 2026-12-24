@@ -28,7 +28,10 @@ import re
 
 import numpy as np
 
-ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
+# The plugin's assets folder; installed with pip (pyproject.toml beside this
+# file) the one file read here is copied into the package, under _assets/.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+ASSETS = os.path.join(_HERE, "_assets") if os.path.isdir(os.path.join(_HERE, "_assets")) else os.path.join(os.path.dirname(_HERE), "assets")
 _RAMPS = None
 
 # lib/color-ramps.ts
