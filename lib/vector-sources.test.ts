@@ -197,7 +197,7 @@ test("UNESCO: the open files of the open-geodata catalog only (built from whc001
 
 test("the Library's order: heritage as the Heritage map lists it, then UNESCO's list and components", () => {
   const heritage = VECTOR_LIBRARY.filter((s) => s.libraryGroup === "heritage").map((s) => s.id)
-  assert.deepEqual(heritage, ["hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-osm-condition", "hwai-heritage-inventories", "unesco-world-heritage", "unesco-world-heritage-components", "known-mounds-wikidata", "known-mounds-osm", "known-mounds-inventories"])
+  assert.deepEqual(heritage, ["hwai-heritage-osm", "hwai-heritage-wikidata", "hwai-heritage-osm-condition", "hwai-heritage-inventories", "unesco-world-heritage", "unesco-world-heritage-components", "merimee-monuments-historiques", "known-mounds-wikidata", "known-mounds-osm", "known-mounds-inventories"])
   // The overlays removed on 2026-12-10 and not restored on 2026-12-13 are
   // gone from the Library (a saved list or a link naming one finds nothing).
   for (const r of RETIRED_HERITAGE_SOURCES) assert.equal(findVectorSource(r.id), undefined, r.id)

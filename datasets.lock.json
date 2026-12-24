@@ -105,6 +105,12 @@
       "sha256": "38b9c23295688bec032eb20514fcf52d12f1c878654622986cbc425e724f1688"
     },
     {
+      "name": "merimee-monuments-historiques.geojson",
+      "dir": "public/vector",
+      "size": 11503070,
+      "sha256": "056b2a710160f92c4ddedd15c52032e8781be766052cf01e01f318bea8b29aac"
+    },
+    {
       "name": "crater-elegante-dsm.vrt",
       "dir": "public/vrt",
       "size": 4801,
