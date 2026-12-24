@@ -139,7 +139,7 @@ check([c for _v, c in p[2:4]] == ["rgba(0,0,0,0)"] * 2 and abs(p[3][0] - 29) < 1
 p = ramps.mode_paint("slope", {"slopeMinDegrees": 10, "slopeMaxDegrees": 65, "slopeInvertColorRamp": True})
 check(abs(p[2][0] - 10) < 1e-9 and abs(p[-1][0] - 65) < 1e-9 and p[2][1] == "rgb(216,37,37)", "remapped and inverted")
 p = ramps.mode_paint("shapeIndex", {})
-check(p[-1][0] == p[-2][0] + 0.25 and abs(p[3][0] - (-500.001)) < 1e-9, "shape index: discrete custom stops, x1000, top stop")
+check(p[-1][0] == p[-2][0] + 0.25 and abs(p[3][0] - (-750.001)) < 1e-9, "shape index: discrete custom stops, x1000, top stop")
 p = ramps.mode_paint("aspect", {"aspectShiftDegrees": 90})
 check(p[2] == (0.0, (255, 255, 0, 1.0)), f"aspect shifted 90 degrees: east's colour at north ({p[2]})")
 check(ramps.mode_paint("colorRelief", {"colorRamp": "no-such"}) is None, "an unknown ramp: no paint")

@@ -171,6 +171,9 @@
   "lrmInvertColorRamp": false,
   "lrmSymmetric": true,
   "lrmRadius": 16,
+  "lrmMethod": "pyramid",
+  "lrmScalesM": "LRM_METRIC_DEFAULT_SCALES",
+  "lrmScaleWeights": "LRM_METRIC_DEFAULT_WEIGHTS",
   "lrmCustomStops": "DEFAULT_SLOPE_CUSTOM_STOPS",
   "lrmCustomStopsDiscrete": false,
   "showNdsm": false,
@@ -1374,6 +1377,92 @@
    "shortAttribution": "UNESCO WHC, CC BY-SA 4.0",
    "licenseName": "CC BY-SA 4.0",
    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "id": "merimee-monuments-historiques",
+   "name": "France - Monuments historiques (M\u00e9rim\u00e9e)",
+   "shortName": "Monuments historiques",
+   "type": "geojson",
+   "url": "/vector/merimee-monuments-historiques.geojson",
+   "format": "compact",
+   "bounds": [
+    -63.2,
+    -21.4,
+    55.9,
+    51.1
+   ],
+   "geometries": [
+    "point"
+   ],
+   "color": "#b45309",
+   "categories": [
+    {
+     "label": "class\u00e9",
+     "color": "#b91c1c",
+     "field": "protection",
+     "value": "class\u00e9"
+    },
+    {
+     "label": "class\u00e9 et inscrit",
+     "color": "#7c3aed",
+     "field": "protection",
+     "value": "class\u00e9 et inscrit"
+    },
+    {
+     "label": "inscrit",
+     "color": "#d97706",
+     "field": "protection",
+     "value": "inscrit"
+    }
+   ],
+   "categoryLabel": "Protection",
+   "libraryGroup": "heritage",
+   "description": "The buildings and sites protected as Monuments historiques in France, one point each: 44,539 of the 46,831 records of the M\u00e9rim\u00e9e base have coordinates (export read on 2026-12-24). Each point has the reference, the title, the kind of building, the commune and department, the protection (class\u00e9, inscrit) with the year of the first decision, the century and the field. The card links to the record on POP, the Ministry of Culture's open heritage platform. A point is where the register places the record (often the centre of the commune or of the parcel), not the outline of the monument. Built by scripts/build-merimee-vectors.mjs from the Ministry's CSV: an 11 MB file (1.6 MB compressed), loaded when the overlay is switched on.",
+   "infoUrl": "https://www.data.gouv.fr/datasets/immeubles-proteges-au-titre-des-monuments-historiques-2",
+   "attribution": "Minist\u00e8re de la Culture, base M\u00e9rim\u00e9e (immeubles prot\u00e9g\u00e9s au titre des Monuments historiques), Licence Ouverte 2.0",
+   "shortAttribution": "Minist\u00e8re de la Culture, M\u00e9rim\u00e9e, LO 2.0",
+   "licenseName": "Licence Ouverte 2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "sample": {
+    "lng": 6.1462,
+    "lat": 48.6181,
+    "zoom": 13
+   }
+  },
+  {
+   "id": "ign-cadastre-parcelles",
+   "name": "France - Cadastral parcels (IGN Parcellaire Express, vector)",
+   "shortName": "Cadastre parcels",
+   "type": "mvt",
+   "url": "https://data.geopf.fr/tms/1.0.0/PCI/{z}/{x}/{y}.pbf",
+   "minzoom": 14,
+   "maxzoom": 17,
+   "bounds": [
+    -63.161774,
+    -21.400016,
+    55.846939,
+    51.09921
+   ],
+   "sourceLayers": [
+    "parcelle"
+   ],
+   "geometries": [
+    "polygon"
+   ],
+   "color": "#e11d48",
+   "polygonFill": false,
+   "libraryGroup": "reference",
+   "description": "The cadastral parcels of France as outlines, from IGN's Parcellaire Express (PCI) vector tiles on the G\u00e9oplateforme: 94.7 million parcels (edition of 2026-06-01), each with its identifier (idu), section, number, commune and recorded area (contenance, in square metres). Drawn from zoom 14. Old parcel boundaries often follow banks, ditches and old tracks, so the layer helps to tell a field boundary from an unrecorded earthwork. The cadastre says who draws the plots, not who owns them: owners are not in this data. Keyless, open to every site.",
+   "infoUrl": "https://geoservices.ign.fr/parcellaire-express-pci",
+   "attribution": "IGN and DGFiP, Parcellaire Express (PCI), Licence Ouverte 2.0",
+   "shortAttribution": "IGN Parcellaire Express, LO 2.0",
+   "licenseName": "Licence Ouverte 2.0 (Etalab)",
+   "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+   "sample": {
+    "lng": 6.1403,
+    "lat": 48.6377,
+    "zoom": 15
+   }
   },
   {
    "id": "timeatlas-poi",

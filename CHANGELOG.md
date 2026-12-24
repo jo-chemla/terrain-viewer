@@ -18,6 +18,11 @@
 
 - Shape index: the five default bands are centred on the five shapes (edges at ±0.25 and ±0.75).
 - Tyrol 5 m terrain works again: its server renamed its layers.
+- Developers: [Use the packages](/docs/dev/use-the-packages), with examples run in Node, MapLibre and Leaflet. Not on npm yet.
+- Speed before and after the packages: the same, measured mode by mode ([table](/docs/dev/performance)).
+- The QGIS plugin's Python backend installs with pip as `terrain-viewer-live` (from the repo; not on PyPI).
+- MCP server: every mode is named to the assistant; docs corrected.
+- QGIS plugin 0.12.36 and a new tile service.
 
 # Changelog — Shape Index Sign, More Package Entries
 
