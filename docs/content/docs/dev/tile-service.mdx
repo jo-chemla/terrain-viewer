@@ -364,7 +364,7 @@ One mode at a time; its own parameters count (`curvatureMode`, `lrmRadius`, `svf
 | `blobness` | none | det/trace of the gradient's structure tensor (a squared slope) |
 | `eigenRatio` | none | λmin/λmax of that tensor, 0 linear (slope, ridge, valley) to 1 isotropic (peak, pit, saddle) |
 | `orientation` | degree | The direction a ridge or valley runs (the dominant gradient's axis turned by 90°), clockwise from north, 0 to 180: north-south 0, east-west 90 |
-| `lrm` | m | Elevation minus its low-pass trend |
+| `lrm` | m | Elevation minus its low-pass trend: the mean of a coarser tile (`lrmRadius`, in pixels), or with `lrmMethod=gaussian` a Gaussian of a radius in metres at several scales (`lrmScalesM=8,18,35`, `lrmScaleWeights=0.45,0.35,0.2`), see [the local relief model](/dev/lrm#a-radius-in-metres) |
 | `ndsm` | m | `terrainSource` minus `ndsmSubtrahend` (the reverse with `ndsmInvert`), plus `ndsmOffset`: building and canopy heights for a DSM minus a DTM. NaN where either source has no data |
 | `svf` | none | The visible share of the sky, 0 to 1 (1 on open flat ground) |
 | `openness` | degree | Mean zenith angle to the horizon, 90 on flat ground |
@@ -373,6 +373,19 @@ One mode at a time; its own parameters count (`curvatureMode`, `lrmRadius`, `svf
 The heights of buildings in Lyon, IGN Lidar HD DSM minus DTM at 0.5 m, as Float32 (median 8.9 m, the tallest roof 49.6 m in this tile, measured 2026-11-28): `/terrain-tiles/17/67304/46755.tif?modes=ndsm&terrainSource=custom-ign-lidarhd-dsm-wms-raw&ndsmSubtrahend=custom-ign-lidarhd-dtm-wms-raw`, and colored with the app's ramp (0 to 30 m, the ground transparent): the same address in `.png` with `background=none`. A QGIS project of a view lists the nDSM layers only when the view names a subtrahend.
 
 Some of the app's sliders read these in other units, where its protocols scale a value to fit their RGB packing or their ramp: the sky view factor and the eigenvalue ratio as percentages (×100), openness re-centred on flat ground (minus 90), blobness ×100, curvature ×100 (det-hessian ×10 000). The values here undo those factors. The values are read before that packing, so they are neither clamped (the app's curvature stops at ±0.33 1/m, which steep ground at high zoom exceeds on most pixels) nor rounded to its step.
+
+### Statistics of a box
+
+`/bbox/{w},{s},{e},{n}/stats.json?modes=slope` sums up the same values without sending them: how many pixels, how many hold data (`valid`, `validShare`), `min`, `max`, `mean`, `stddev`, `sum`, percentiles, a histogram, and the share of the pixels above or below thresholds. One mode at a time, with the mode's own parameters.
+
+| Parameter | Meaning |
+|---|---|
+| `resolution` | Metres per pixel on the ground (or `width`, pixels across; 1024 by default, at most 4096 a side) |
+| `percentiles` | A list, `5,25,50,75,95` by default |
+| `above`, `below` | Lists of thresholds: each answers a count and a share of the valid pixels |
+| `bins`, `histogramMin`, `histogramMax` | The histogram: 32 equal bins over the values by default, `bins=0` for none |
+
+The answer also gives the unit, the size of a pixel on the ground (`pixelSizeM`) and the ground the valid pixels cover (`areaM2`). The canopy of a 1 km sheet of forest, as the share of the pixels more than 3 m above the ground, from IGN's Lidar HD: `/bbox/6.1359,48.6365,6.15,48.6459/stats.json?modes=ndsm&terrainSource=custom-ign-lidarhd-dsm-wms-raw&ndsmSubtrahend=custom-ign-lidarhd-dtm-wms-raw&resolution=2&above=3` answered 76% on 24 December 2026. An answer with holes (`validShare` under 1) is not kept in the cache, so asking again reads the source again. The [MCP server](/features/mcp-server) has the same as its `box_statistics` tool, and the [forest screening script](/features/forest-screening) is built on it.
 
 ## Quantized mesh
 

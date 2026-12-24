@@ -15,6 +15,7 @@ and the modes, and shows the view in the conversation.
 | `search_stac` | Items of any STAC API or static catalog over an area |
 | `elevation` | Heights of points or a profile along a line, on one or several tile datasets |
 | `export_geotiff` | The elevation of a box as a Float32 GeoTIFF (EPSG:3857) |
+| `box_statistics` | The numbers of one mode over a box (mean, percentiles, histogram, share above or below thresholds), from the tile service's `/bbox/.../stats.json` |
 | `screenshot` | A picture of a view, rendered in a headless Chrome, for the model to look at |
 
 A standalone pnpm root, like `video/`: it is not part of the root install.

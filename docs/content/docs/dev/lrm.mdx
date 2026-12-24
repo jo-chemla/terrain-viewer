@@ -77,6 +77,19 @@ The final `lrm` value (fine − coarse, in meters) is re-encoded via `elevationT
 
 `lib/local-dominance-protocol.ts` reuses this exact ancestor-tile trick for its own far-field sampling — one coarse ancestor pixel per octave instead of marching every native pixel — since local dominance's quantity is a *mean* across many directional samples, and a coarse per-octave sample is a legitimate low-pass proxy for an average. That trick does **not** carry over to SVF/Openness, whose horizon angle is a *max*: coarsening the search risks silently skipping past a narrow, nearby obstruction that dominates the true horizon angle — a systematic underestimate, a worse failure mode than local dominance's smoothing bias. See `lib/horizon-angle.ts`'s header comment for the full reasoning.
 
+## A radius in metres
+
+Since 24 December 2026 the mode has a second way to take the trend: **Smoothing > Metres (Gaussian)** in its options (`lrmMethod=gaussian`). The trend is a Gaussian blur of the elevation with a radius in metres, at several scales, and the relief is the weighted mean of the differences: `Σ wᵢ (h − Gᵢ * h) / Σ wᵢ`. The default is 8, 18 and 35 m with weights 0.45, 0.35 and 0.20 (`lrmScalesM`, `lrmScaleWeights`), the scales [CHTHONOS](/features/chthonos) reports using for low earthworks. A setting then means the same on the ground at every zoom, which the ancestor-tile mean cannot do.
+
+How it is computed (`computeGaussianRelief` in `packages/dem-core/src/kernels/local-relief.ts`):
+
+- The standard deviation of each Gaussian is half its radius, and the blur reads three standard deviations around a pixel. The tile is therefore read with a halo of its neighbours.
+- The halo is capped at 256 pixels (and at the tile's side). A radius whose blur would reach further is reduced to the largest one that fits, and the options text says which. On IGN's Lidar HD at zoom 16 (0.4 m a pixel) the cap is about 68 m. On a 30 m model nothing is capped, but a radius under a pixel does nothing, and the text says so too.
+- Under a standard deviation of 2 pixels the kernel is the sampled Gaussian. Above, it is four passes of an extended box filter ([Gwosdek et al. 2011](https://doi.org/10.1007/978-3-642-24785-9_38)), whose variance is exact and whose shape is within a few percent of the Gaussian's peak.
+- Pixels without data are left out of the blur and its weights (a normalised convolution), so a hole does not pull the trend down.
+
+It costs more than the ancestor trick: every tile reads its eight neighbours, and nothing is shared between scales. The contour lines on the LRM, the plane slicer, the elevation picker and the mound detector still read the pixel version. The [tile service](/dev/tile-service#values-not-colors) answers it as values in metres, and the [QGIS plugin](/dev/qgis-live-compute) does not have it.
+
 ## Possible refinements
 
 Two implementation options, noted on 2026-10-07 and not built:

@@ -270,7 +270,7 @@ The same day, a second round (plugin 0.5.0) answered three questions the first o
 ² **The app's aspect was mirrored east-west until 2026-11-25**: `lib/aspect-protocol.ts` computed `atan2(dy, -dx)` with `dx` = west minus east, so an east-facing slope read 270° (gdaldem: 90°). Found by this comparison (they agreed to 3e-5° once mirrored back), fixed in the app (`atan2(dy, dx)`, `lib/aspect-protocol.test.ts`); the test now compares unmirrored.
 ³ The service packs curvature as Terrarium times 1000 over the app's own scale, so values past ±0.33 1/m (±3.3e-3 1/m² for det-hessian) are clipped there; those pixels (steep summits at z14) are left out of the comparison.
 
-Not ported: the modes that need a whole view (the mound detector, the eigen-based ones, local dominance, the fast sky view factor with far rings), and color relief by the app's own ramps (QGIS's ramps take that role, below). Phong and matcap came in the third round (above).
+Not ported: the modes that need a whole view (the mound detector, the eigen-based ones, local dominance, the fast sky view factor with far rings), the local relief model in metres (`lrmMethod=gaussian`, of 24 December 2026; the plugin has the pixel version), and color relief by the app's own ramps (QGIS's ramps take that role, below). Phong and matcap came in the third round (above).
 
 ### Values and color ramps: a GDAL source, not a Python provider
 

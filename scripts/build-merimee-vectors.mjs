@@ -124,4 +124,5 @@ async function main() {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main()
+// Run as a script only (a test bundles this file under another name).
+if (/build-merimee-vectors\.mjs$/.test(process.argv[1] ?? "") && import.meta.url === pathToFileURL(process.argv[1]).href) await main()
