@@ -5,6 +5,8 @@ description: "A design draft: our relief modes and elevation formats as packages
 
 This was a draft on 19 December 2026. Since 21 December the three packages exist in the repository, under `packages/`, and the app runs on them. Nothing is published on npm yet.
 
+To use them in a project of your own (install from the repository, examples that were run, the tile addresses, the options): [Use the Packages](/dev/use-the-packages).
+
 ## Where it stands
 
 | Step | State on 21 December 2026 |
@@ -18,6 +20,8 @@ This was a draft on 19 December 2026. Since 21 December the three packages exist
 | 7. `@iconem/maplibre-dem-formats` | Done: `packages/maplibre-dem-formats`, entries `/geotiff`, `/lerc`, `/quantized-mesh`, `/vrt`, a demo page each. The app's `float32dem://`, `lerc://`, `quantized-mesh://` and `vrt://` call it |
 | 8. GPU path, sixteen directions | Done as a beta, off by default: WebGL 2 and WebGPU paths for sky view, openness, local dominance, the local relief model and cast shadows, in `packages/dem-core/src/gpu`. `compute: "cpu" \| "webgl2" \| "webgpu" \| "auto"` on a mode, `directions: 16` on sky view and openness. Numbers: [Tile Performance](/dev/performance#on-the-gpu-beta) |
 | 9. Smaller pieces | Done on 24 December 2026: DEM difference, iso-lines as vector tiles, River REM and the mound detector are entries of the modes package (`/difference`, `/isolines`, `/hydrology`, `/mounds`); the WebGL normals, Phong and matcap moved into `/lighting`; the EPSG:3395 and 4326 imagery warp is a fourth private package, `@iconem/maplibre-tile-grids`. Not moved: the Terra Draw adapter |
+
+Whether the move made anything slower was measured on 24 December 2026, against the commit before the first package: per-tile times in Node and in Chrome, the formats, the bundle and the tile service. Nothing got slower beyond the noise of the measure. The tables: [Before and after the packages](/dev/performance#before-and-after-the-packages).
 
 How it was kept safe: before any code moved, a test recorded the bytes every mode produces on a synthetic terrain (642 tiles at first, 724 now: each mode, several zooms, a missing neighbour, a hole). The same test passes, byte for byte, after each step. It covers the CPU paths in Node. The GPU paths and the workers were checked by eye in the app in Chrome.
 
@@ -126,6 +130,8 @@ Three, in one folder of this repository's pnpm workspace (`packages/`, as `theme
 | `maplibre-dem-formats` | Part 4, one entry per format (`/geotiff`, `/lerc`, `/quantized-mesh`, `/vrt`), because each brings a heavy library | `dem-core`; `geotiff`, `lerc` or loaders.gl per entry |
 
 A fourth, small one since 2026-12-24: `@iconem/maplibre-tile-grids` (`packages/maplibre-tile-grids`, no dependency), imagery tiles cut in EPSG:3395 or EPSG:4326 warped to Web Mercator (`epsg3395://`, `epsg4326://`). It reads pictures, not elevation, so it fits none of the three; whether it is published, and under that name, is to decide.
+
+Was it needed? Checked on 24 December 2026. MapLibre GL JS draws Web Mercator tiles only ([its roadmap](https://maplibre.org/roadmap/maplibre-gl-js/non-mercator-projection)). One library does the same job through `addProtocol`: [maplibre-gl-raster-reprojection](https://github.com/bwswedberg/maplibre-gl-raster-reprojection) (about 9 KB and one dependency, last released in October 2024, EPSG:4326 as its one preset). No library found has EPSG:3395, the grid of the Yandex tiles. So ours was needed for EPSG:3395 and not strictly for EPSG:4326. We keep ours for both: 11 KB of source, no dependency, rows interpolated, outputs recorded in the golden test. The full comparison, with the three other libraries looked at, is in the [package's README](https://github.com/Iconem/terrain-viewer/blob/main/packages/maplibre-tile-grids/README.md#was-a-package-of-our-own-needed).
 
 Three packages and not ten: they share a version, and a bundler drops the entries an app does not import. The scope is `@iconem`: `@iconem/dem-core`, `@iconem/maplibre-dem-modes`, `@iconem/maplibre-dem-formats`. No package exists under that scope on npm yet, so the organisation has to be created there.
 

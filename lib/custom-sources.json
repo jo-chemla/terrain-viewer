@@ -42,11 +42,11 @@
         {
             "id": "custom-at-tirol-dgm5",
             "name": "AUT - Land Tirol DGM 5m - WCS raw Float32",
-            "url": "gis.tirol.gv.at/arcgis/services/Service_Public/terrain/MapServer/WCSServer?service=WCS&version=1.0.0&request=GetCoverage&coverage=Gelaendemodell_5m_M28&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=514&HEIGHT=514&FORMAT=GeoTIFF",
+            "url": "gis.tirol.gv.at/arcgis/services/Service_Public/terrain/MapServer/WCSServer?service=WCS&version=1.0.0&request=GetCoverage&coverage=1&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=514&HEIGHT=514&FORMAT=GeoTIFF",
             "type": "wms-raw",
             "maxzoom": 17,
             "bounds": [10.0, 46.6, 12.9, 47.8],
-            "description": "TIROL ONLY - no Austria-wide open raw-elevation service exists (BEV publishes none; other Laender are hillshade or 404). CC BY 4.0 AT. A 50cm variant exists as coverage=Gelaendemodell_50cm_M28.",
+            "description": "TIROL ONLY - no Austria-wide open raw-elevation service exists (BEV publishes none; other Laender are hillshade or 404). CC BY 4.0 AT. The service names its coverages by number: 1 is Gelaendemodell_5m_M28, 7 the 50cm variant (Gelaendemodell_50cm_M28).",
             "resolutionM": 5,
             "bulkResolutionM": 1,
             "infoUrl": "https://data-tiris.opendata.arcgis.com/maps/fd330c925ce44e2ea44b3e1086d72a1b/about",

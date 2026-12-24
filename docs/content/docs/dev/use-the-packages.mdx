@@ -1,0 +1,259 @@
+---
+title: Use the Packages
+description: "The four packages of packages/ in a project of your own: install from the repository, a MapLibre example, the tile addresses, the options, and use without MapLibre"
+---
+
+The elevation modes and formats of this app live in four packages, in `packages/` of the [repository](https://github.com/Iconem/terrain-viewer). This page is for a developer who wants them in another project. How they were designed and what moved when: [Protocols as npm Packages](/dev/protocol-packages). How the app's own tile schemes work: [Custom protocols](/dev/custom-protocols).
+
+## The four packages
+
+| Package | What it is | Depends on |
+|---|---|---|
+| `@iconem/dem-core` | Elevation tiles as numbers (fetch, decode, cache, the pixels beyond a tile's edge, coarser levels), a pool of workers, and the terrain kernels as plain functions on a `Float32Array`. No MapLibre | nothing |
+| `@iconem/maplibre-dem-modes` | The modes as MapLibre sources: `/relief` (sky-view factor, openness, local dominance, local relief model), `/analysis` (slope, aspect, six curvatures, TPI, TRI, roughness, blobness), `/lighting` (cast shadows, normals, Phong, matcap), `/difference`, `/isolines`, `/hydrology` (River REM), `/mounds` | `dem-core`, d3-contour, pbf, vt-pbf; MapLibre 4 or later as a peer |
+| `@iconem/maplibre-dem-formats` | Elevation formats as `raster-dem` sources: `/geotiff` (a Float32 GeoTIFF, cloud-optimised or not, and a WMS, WCS or ImageServer answering one), `/lerc`, `/quantized-mesh`, `/vrt` | `dem-core`, geotiff, lerc, @loaders.gl/terrain, proj4; MapLibre 4 or later as a peer |
+| `@iconem/maplibre-tile-grids` | Imagery tiles cut in EPSG:3395 or EPSG:4326, warped to Web Mercator in the browser | nothing; MapLibre 4 or later as a peer |
+
+Each has a README with every option: [dem-core](https://github.com/Iconem/terrain-viewer/blob/main/packages/dem-core/README.md), [maplibre-dem-modes](https://github.com/Iconem/terrain-viewer/blob/main/packages/maplibre-dem-modes/README.md), [maplibre-dem-formats](https://github.com/Iconem/terrain-viewer/blob/main/packages/maplibre-dem-formats/README.md), [maplibre-tile-grids](https://github.com/Iconem/terrain-viewer/blob/main/packages/maplibre-tile-grids/README.md).
+
+## Install
+
+The packages are not on npm. `npm install @iconem/dem-core` fails today. They are marked `private` and version 0.1.0 until the owner of the `iconem` organisation on npmjs decides to publish.
+
+Two ways work from the repository today.
+
+**Inside the repository (the pnpm workspace).** The app imports the packages as TypeScript source, through `workspace:*`:
+
+```json
+{ "dependencies": { "@iconem/dem-core": "workspace:*", "@iconem/maplibre-dem-modes": "workspace:*" } }
+```
+
+**In another project: packed files.** Build each package to JavaScript and pack it. `pnpm pack` writes the built entries (`dist/`) into the file and turns `workspace:*` into `0.1.0`:
+
+```sh
+git clone https://github.com/Iconem/terrain-viewer && cd terrain-viewer
+pnpm install
+for p in dem-core maplibre-dem-modes maplibre-dem-formats maplibre-tile-grids; do
+  (cd packages/$p && pnpm build && pnpm pack --pack-destination ../../packed)
+done
+```
+
+Then, in your project, install the files. `@iconem/dem-core` must be installed from its file too, because the two MapLibre packages ask for it by name:
+
+```sh
+npm install ../terrain-viewer/packed/iconem-dem-core-0.1.0.tgz \
+            ../terrain-viewer/packed/iconem-maplibre-dem-modes-0.1.0.tgz \
+            ../terrain-viewer/packed/iconem-maplibre-dem-formats-0.1.0.tgz \
+            maplibre-gl
+```
+
+A git dependency (`npm install github:Iconem/terrain-viewer`) does not work: the packages sit in sub-folders of the repository, their entries point at TypeScript source, and `workspace:*` means nothing outside the workspace.
+
+Tested on 24 December 2026 in an empty folder outside the repository, with npm 10.9 and Node 22.22: the four packed files, `maplibre-gl` 5.24, `leaflet` 1.9 and `vite` 7 installed (85 packages); every entry named in the four READMEs imports in Node; the examples below ran. The packed files are 71 KB (core), 97 KB (modes), 43 KB (formats) and 6 KB (tile grids).
+
+## A mode and a format on a MapLibre map
+
+```ts
+import maplibregl from "maplibre-gl" // MapLibre 6: import * as maplibregl from "maplibre-gl"
+import { demSource } from "@iconem/dem-core"
+import { analysisMode } from "@iconem/maplibre-dem-modes/analysis"
+import { reliefMode } from "@iconem/maplibre-dem-modes/relief"
+import { lercDem } from "@iconem/maplibre-dem-formats/lerc"
+import wasmUrl from "lerc/lerc-wasm.wasm?url" // Vite; any address the file is served at
+
+const map = new maplibregl.Map({ container: "map", center: [7.66, 45.98], zoom: 11, style: { version: 8, sources: {}, layers: [] } })
+
+map.on("load", () => {
+  // A mode: slope from Terrarium tiles, painted by the package (a raster source).
+  const dem = demSource({ tiles: "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp", encoding: "terrarium", tileSize: 512, maxzoom: 12 })
+  const slope = analysisMode(maplibregl, dem, { type: "slope", colored: { ramp: "ylorrd", min: 0, max: 50 } })
+  slope.addTo(map, "slope")
+  map.addLayer({ id: "slope", type: "raster", source: "slope" })
+
+  // A format: LERC tiles as a raster-dem source, and a mode computed from it.
+  const lerc = lercDem(maplibregl, { url: "https://elevation3d.arcgis.com/arcgis/rest/services/WorldElevation3D/Terrain3D/ImageServer/tile/{z}/{y}/{x}", wasmUrl })
+  lerc.addTo(map, "lerc")
+  map.addLayer({ id: "hillshade", type: "hillshade", source: "lerc" })
+
+  const svf = reliefMode(maplibregl, lerc.dem, { type: "sky-view-factor", radius: 16 })
+  svf.addTo(map, "svf")
+  map.addLayer({ id: "svf", type: "color-relief", source: "svf", paint: { "color-relief-color": svf.ramp("greys"), "color-relief-opacity": 0.5 } })
+})
+```
+
+This page was bundled with Vite and opened in Chrome: the three layers drew, `slope.valueAt(lngLat)` and `svf.valueAt(lngLat, 11)` answered a number, `lerc.tile(z, x, y)` answered metres, and the sky-view tiles were computed in the package's worker, which Vite found by itself.
+
+What happens underneath is plain MapLibre: `analysisMode` calls [`addProtocol`](https://maplibre.org/maplibre-gl-js/docs/API/functions/addProtocol/) with a scheme of its own, and `slope.source` is an ordinary source whose `tiles` use that scheme:
+
+```ts
+slope.source
+// { type: "raster", tiles: ["dem-analysis-1://1/{z}/{x}/{y}"], tileSize: 512, minzoom: 0, maxzoom: 12 }
+svf.source
+// { type: "raster-dem", encoding: "terrarium", tiles: ["dem-relief-2://1/{z}/{x}/{y}"], … }
+lerc.source
+// { type: "raster-dem", encoding: "terrarium", tiles: ["dem-lerc-1://{z}/{x}/{y}"], … }
+```
+
+So `map.addSource("slope", slope.source)` does the same as `slope.addTo(map, "slope")`, except that `addTo` remembers the source and `set()` then refreshes it.
+
+A mode that measures something gives `raster-dem` tiles holding the value (Terrarium encoding). Draw them with a [`color-relief`](https://maplibre.org/maplibre-style-spec/layers/#color-relief) layer, or pass `colored` to get a painted `raster` source, as the slope above.
+
+## Tile addresses
+
+### Of the packages
+
+A package source needs no address written by hand: the options live in the object, not in the address.
+
+| Made by | Address | Notes |
+|---|---|---|
+| `reliefMode`, `analysisMode`, `lightingMode`, `differenceMode`, `riverRemMode` | `dem-<kind>-<n>://<revision>/{z}/{x}/{y}` | `kind`: `relief`, `analysis`, `lighting`, `difference`, `river-rem`. `n` counts the instances of the page. `revision` grows by one at each `set()`, so MapLibre asks the tiles again and a late tile of the old options is refused |
+| `isolines`, `mounds` | `dem-isolines-<n>://…`, `dem-mounds-<n>://…` | vector tiles |
+| `geotiffDem`, `lercDem`, `quantizedMeshDem`, `vrtDem`, `createFormat` | `dem-<kind>-<n>://{z}/{x}/{y}` | `kind`: `geotiff`, `lerc`, `quantized-mesh`, `vrt`, or yours |
+| `tileGrid` | `tile-grid-<n>://{z}/{x}/{y}` | |
+
+### Of the app
+
+The app keeps addresses of its own, built by `lib/*-protocol.ts`, because its tile cache, its shared links and the [tile service](/dev/tile-service) are keyed by them. Each handler reads its address and calls the package's tile function. They are the app's, not part of the packages.
+
+Most modes share one shape. `<encoding>` is `terrarium` or `mapbox`, `<size>` the tile side in pixels, `<source>` the elevation tile address passed through `encodeURIComponent`:
+
+```
+<scheme>://<encoding>/<size>/<source>/{z}/{x}/{y}[?query]
+```
+
+| Scheme | Query or extra path |
+|---|---|
+| `slope://`, `aspect://`, `tpi://`, `tri://`, `roughness://`, `normals://` | none |
+| `curvature://` | `?mode=` `combined`, `profile`, `plan`, `det-hessian`, `casorati` or `shape-index` |
+| `blobness://` | `?mode=` `blobness`, `eigen-ratio` or `orientation` |
+| `lrm://` | `?k=<levels>`: the radius is 2^k pixels, k from 1 to 6 |
+| `svf://` | `?r=<radius px>&precision=fast` or `precise`, then `&compute=webgl2` or `webgpu` when the beta GPU setting is on |
+| `openness://` | `?r=<radius px>&mode=positive` or `negative`, `&precision=`, then `&compute=` |
+| `local-dominance://` | `?rmin=<px>&rmax=<px>`, then `&compute=` |
+| `shadow://` | `shadow://<azimuth>/<altitude>/<radius px>/<encoding>/<size>/<source>/{z}/{x}/{y}`, then `?compute=` |
+| `phong://` | `phong://<diffuse>/<specular>/<light azimuth>/<light altitude>/<exaggeration>/<encoding>/<size>/<source>/{z}/{x}/{y}`, then `?f=<strength>&p=<power>&d=0` or `1` for the Fresnel term |
+| `matcap://` | `matcap://<encoded texture address>/<rotation>/<exaggeration>/<encoding>/<size>/<source>/{z}/{x}/{y}` |
+| `isoband://` | `?v=<value>`, then `&s=<blur px>` and `&m=<shortest run px>` |
+| `tells://` | `?tellSize=…&radius=…&minRelief=…&blobnessMin=…&planMin=…&detHessMin=…&measureScale=…&polarity=…&vetoRes=…`, or `?method=dog&dMin=…&dMax=…&dThr=…&dEdge=…&polarity=…` |
+| `riverrem://` | `?rev=<n>`, and `&abs=1` for the heights with no trend removed. The river's level grid is held by the page, not by the address |
+| `luma://` | `luma://<size>/<encoded colour tile address>/{z}/{x}/{y}` |
+| `demdiff://` | `demdiff://<encoding A>/<encoding B>/<size>/<offset m>[~<deadband m>]/<source A>/<source B>/{z}/{x}/{y}`: A minus B. See [Derived Terrain Protocol](/dev/demdiff-protocol) |
+
+The formats and the grids:
+
+| Scheme | Address |
+|---|---|
+| `float32dem://` | `float32dem://<host and path, no https://>?…BBOX={bbox-epsg-3857}…`: a WMS, WCS or ImageServer request. See [WMS Float32 DEM Protocol](/dev/wms-float32-protocol) |
+| `lerc://` | `lerc://<host and path>/tile/{z}/{y}/{x}`. See [ArcGIS LERC Elevation Protocol](/dev/lerc-protocol) |
+| `quantized-mesh://` | `quantized-mesh://<host and path>/{z}/{x}/{y}` or `quantized-mesh://ion/<asset id>/{z}/{x}/{y}`. See [Quantized Mesh Protocol](/dev/quantized-mesh-protocol) |
+| `vrt://` | `vrt://<encoded .vrt address>/{z}/{x}/{y}`. See [VRT Mosaic Protocol](/dev/vrt-protocol) |
+| `epsg3395://`, `epsg4326://` | `epsg3395://<encoded tile address>/{z}/{x}/{y}` |
+
+## Options
+
+Every option of every mode and format is in the package READMEs linked above. Three apply across modes.
+
+**Workers.** The heavy kernels (sky-view factor, openness, local dominance, cast shadows) run in a pool of workers when the page has `Worker`. The default pool starts `new Worker(new URL("./worker.js", import.meta.url), { type: "module" })`. Vite resolved it in the test above with no configuration; the README says the same of webpack 5 and Rollup, which was not tested here. With another setup, give the worker yourself:
+
+```ts
+import { createComputePool, createDemCore, demSource } from "@iconem/dem-core"
+const pool = createComputePool({ createWorker: () => new Worker("/static/dem-core-worker.js", { type: "module" }) })
+const dem = demSource({ tiles, core: createDemCore({ pool }) })
+```
+
+A worker that cannot load sends the work to the calling thread. Without `Worker` (Node) everything runs there.
+
+**`compute`** (beta): `"cpu"` (default), `"webgl2"`, `"webgpu"` or `"auto"`, on a relief mode and on cast shadows. The GPU paths answer the same kind of tile (values, not colours). A path the page lacks falls back to the CPU, tile by tile. It is a gain for the sky-view factor, openness and local dominance, not for the local relief model nor for shadows. Numbers and their limits: [Tile Performance](/dev/performance#on-the-gpu-beta). In the app it is a beta setting, off by default.
+
+```ts
+reliefMode(maplibregl, dem, { type: "sky-view-factor", radius: 32, compute: "auto", onTile: ({ ms }) => console.log(ms) })
+```
+
+**`directions`**: 8 (default) or 16, on the sky-view factor and openness. Sixteen doubles the directions searched from each pixel. It works on the CPU and on both GPU paths.
+
+## Without MapLibre
+
+Nothing in `@iconem/dem-core` knows MapLibre. Two levels are useful.
+
+### Kernels on a buffer (Node, a worker, anywhere)
+
+A kernel takes heights in metres and the ground size of a pixel. It returns one value per pixel. This runs in Node 20 or later with no DOM, and was run as written:
+
+```js
+import { slope, skyViewFactor, localReliefModel, exactMask } from "@iconem/dem-core/kernels"
+
+// A 256 x 256 cone, 5 m pixels: heights in metres, row by row from the north-west.
+const width = 256, height = 256, pixelSizeM = 5
+const data = new Float32Array(width * height)
+for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) data[y * width + x] = 600 - 4 * Math.hypot(x - 128, y - 128)
+const grid = { data, width, height, pixelSizeM }
+
+const degrees = slope(grid)                           // Float32Array, degrees
+const svf = skyViewFactor(grid, { radius: 16 })       // 0 closed in, 1 open sky
+const relief = localReliefModel(grid, { radius: 16 }) // metres above the smoothed ground
+const exact = exactMask(grid, skyViewFactor.halo({ radius: 16 }))
+
+console.log(degrees[128 * width + 40].toFixed(2), slope.unit) // 38.66 degrees: atan(4 / 5)
+console.log(svf[128 * width + 128].toFixed(3))                // 1.000 at the summit
+console.log(relief[128 * width + 128].toFixed(1))             // 48.8 m
+console.log(exact.reduce((a, b) => a + b, 0), "of", width * height) // 50176 of 65536
+```
+
+The same functions run in a worker or in a browser page. A buffer read from a GeoTIFF with [geotiff.js](https://geotiffjs.github.io/) fits as it is. A lone buffer has no neighbours: the outer `halo` pixels are approximate, and `exactMask` says which values did not read past the edge.
+
+### Tiles for another map library
+
+`demSource` fetches and decodes tiles in a browser or a worker (it needs `fetch` and `createImageBitmap`, so not Node as it is). The tile functions of the modes package take that source and answer numbers, with the pixels of the neighbouring tiles already read. This [Leaflet](https://leafletjs.com/reference.html#gridlayer) layer draws slope; it was bundled with Vite and opened in Chrome:
+
+```js
+import L from "leaflet"
+import { demSource } from "@iconem/dem-core"
+import { slopeValues, rampTable } from "@iconem/maplibre-dem-modes"
+
+const dem = demSource({ tiles: "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp", encoding: "terrarium", tileSize: 512, maxzoom: 12 })
+const colors = rampTable("ylorrd") // 256 colours, RGBA
+
+const SlopeLayer = L.GridLayer.extend({
+  createTile(coords, done) {
+    const canvas = document.createElement("canvas")
+    canvas.width = canvas.height = dem.tileSize
+    // A 512 px grid cell of Leaflet at zoom z is the XYZ tile of zoom z - 1.
+    slopeValues(dem, coords.z - 1, coords.x, coords.y, new AbortController().signal).then((degrees) => {
+      const image = new ImageData(dem.tileSize, dem.tileSize)
+      for (let i = 0; i < degrees.length; i++) {
+        const c = Math.max(0, Math.min(255, Math.round((degrees[i] / 50) * 255))) * 4
+        image.data.set(colors.subarray(c, c + 4), i * 4)
+      }
+      canvas.getContext("2d").putImageData(image, 0, 0)
+      done(undefined, canvas)
+    }, done)
+    return canvas
+  },
+})
+
+const map = L.map("map").setView([45.98, 7.66], 11)
+new SlopeLayer({ tileSize: 512, minZoom: 1, maxNativeZoom: 13, attribution: "Mapterhorn" }).addTo(map)
+```
+
+The other modes have the same kind of function: `reliefTile`, `analysisTile` and `lightingTile` answer a tile as RGBA pixels (a measure as Terrarium, or a picture), `horizonTile`, `curvatureValues`, `windowValues` and `structureTensorValues` answer numbers. The same calls would feed an [OpenLayers `ImageTile` source](https://openlayers.org/en/latest/apidoc/module-ol_source_ImageTile-ImageTileSource.html) or a [deck.gl `TileLayer`](https://deck.gl/docs/api-reference/geo-layers/tile-layer) through its `getTileData`. Those two were not run here.
+
+## What is not in a package
+
+| Stays in the app | Why |
+|---|---|
+| Imagery protocols: Wayback, Google Earth historical, Timelapse, Planet, the STAC and Planetary Computer mosaics, `tiletx://`, `unpaper://` | They are tied to one provider's addresses, keys and quotas, or to the app's source list. None computes from elevation |
+| Weather layers (the rain radar, Météo-France) | They are one provider's picture tiles, added as plain raster sources |
+| 3D models (`tvlandmarks://`, the landmark models, buildings and their shadows) | They rewrite Overture vector tiles and load models of three catalogs for this app's layers. None computes from elevation |
+| `cog://` | It is [geomatico's maplibre-cog-protocol](https://github.com/geomatico/maplibre-cog-protocol), used as published. The formats package has a GeoTIFF reader of its own (`/geotiff`); the app is not moved to it |
+| Contour lines | They are [maplibre-contour](https://github.com/onthegomap/maplibre-contour), run in MapLibre's workers. The `/isolines` entry traces one value, not a set of lines at an interval |
+| The cell-routed sources (`gem15://`, `openbuildings://`, `metachm://`), the EPSG database, the Terra Draw adapter | They depend on indexes and data hosted for this app |
+
+## Check a change
+
+```sh
+node scripts/test-lib.mjs lib/dem-golden.test.ts       # every mode's bytes on a synthetic terrain
+node scripts/test-lib.mjs lib/formats-golden.test.ts   # the formats
+node scripts/test-lib.mjs lib/dem-modes.bench.ts       # per-tile times in Node
+pnpm --filter @iconem/dem-core test
+pnpm --filter @iconem/maplibre-dem-modes demo          # the demo pages
+```

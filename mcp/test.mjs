@@ -20,6 +20,19 @@ const client = new Client({ name: "tv-test", version: "0.0.0" })
 await client.connect(new StdioClientTransport({ command: process.execPath, args: ["server.mjs", "--stdio"] }))
 
 const { tools } = await client.listTools()
+// Every mode the link builder knows is named to the model: in the server's
+// instructions and in the description of the modes argument. A mode added to
+// tile-server/url.mjs without a word here fails this.
+{
+  const { MODE_NAMES } = await import("../tile-server/url.mjs")
+  const named = (text) => MODE_NAMES.filter((m) => !new RegExp(`\\b${m}\\b`).test(text))
+  const instructions = client.getInstructions() ?? ""
+  assert.deepEqual(named(instructions), [], "modes missing from the instructions")
+  const described = tools.find((t) => t.name === "open_view").inputSchema.properties.modes
+  assert.deepEqual(named(described.description), [], "modes missing from the modes argument's description")
+  assert.deepEqual([...described.items.enum].sort(), [...MODE_NAMES].sort())
+  console.log(`modes: ${MODE_NAMES.length}, all named in the instructions and in open_view`)
+}
 const tool = tools.find((t) => t.name === "open_view")
 assert.ok(tool, "open_view is listed")
 assert.equal(tool._meta?.ui?.resourceUri, "ui://terrain-viewer/view.html")

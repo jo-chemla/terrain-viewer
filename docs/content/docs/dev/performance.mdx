@@ -209,6 +209,86 @@ Checked in Chrome with `WEBGL_lose_context` and `device.destroy()`: a tile in fl
 - The compute runs on the page's own thread: the GPU does the work, but sending and reading back are not in a worker.
 - Not measured: another browser, another graphics card, a phone, a computer with no separate graphics card.
 
+## Before and after the packages
+
+The modes and formats moved into `packages/` between 20 and 24 December 2026 ([Protocols as npm Packages](/dev/protocol-packages)). This compares the commit before the first package (`db15a131`) with the branch of 24 December, on one laptop, both builds run in turn in the same session. The pixels are the same: the recorded outputs of `lib/dem-golden.test.ts` did not change.
+
+**One tile in Node** (`lib/dem-modes.bench.ts`, a synthetic terrain, 512 px, no network, no worker, median of three passes of 15 runs each):
+
+| Time per tile | Before (ms) | After (ms) |
+|---|---|---|
+| Slope | 6.9 | 7.0 |
+| Aspect | 8.8 | 9.3 |
+| Curvature (profile) | 18.4 | 17.7 |
+| Shape index | 13.1 | 13.9 |
+| TPI | 4.4 | 4.5 |
+| TRI | 4.8 | 4.8 |
+| Roughness | 7.6 | 7.9 |
+| Blobness | 7.9 | 7.8 |
+| Sky view, fast, radius 8 (32) | 31.1 (155) | 31.0 (153) |
+| Sky view, precise, radius 32 | 156 | 159 |
+| Openness, fast, radius 32 | 173 | 165 |
+| Negative openness, precise, radius 16 | 96 | 101 |
+| Local dominance | 98 | 97 |
+| Local relief model, radius 16 (64) | 3.2 (2.7) | 3.0 (2.8) |
+| Phong (CPU) | 13.1 | 13.1 |
+| Hard shadows, radius 64 (256) | 7.7 (10.2) | 7.5 (10.3) |
+| River REM | 3.2 | 3.3 |
+| DEM difference | 5.2 | 5.2 |
+| Iso-line | 7.5 | 6.7 |
+| Mound detector, LRM (DoG) | 28.9 (50.6) | 25.2 (49.7) |
+
+Every difference is within 8%, and a second run moves a line by as much. Verdict: the same.
+
+**In Chrome** (each build's own handlers called in a page of that build, Mapterhorn z12 at the Matterhorn, 12 tiles, the best of 9 passes; one tile alone, then the 12 of a screen asked at once):
+
+| | One tile, before (ms) | after | 12 tiles, before (ms) | after |
+|---|---|---|---|---|
+| Slope | 9.8 | 8.8 | 117 | 117 |
+| Curvature | 9.8 | 10.0 | 121 | 138 |
+| Shape index | 14.1 | 15.9 | 175 | 197 |
+| Sky view, fast, radius 32 | 146 | 158 | 799 | 736 |
+| Sky view, precise, radius 32 | 178 | 174 | 691 | 786 |
+| Openness, fast, radius 32 | 174 | 180 | 950 | 963 |
+| Local dominance | 138 | 151 | 603 | 667 |
+| Local relief model | 3.2 | 3.3 | 38 | 41 |
+| Hard shadows, radius 256 | 12.0 | 13.5 | 66 | 75 |
+| DEM difference | 4.3 | 4.4 | 54 | 59 |
+| Mound detector (LRM) | 24.3 | 22.1 | 317 | 325 |
+
+The laptop was not idle and the medians of a pass moved by up to 30% with its load, in both directions, so the best pass is given. Verdict: the same within about 10%. The time from a mode's switch in the panel to its first tile was also measured, and was too noisy to compare (one outlier of 14 s).
+
+**Formats, in the app** (a source opened at a place it covers, one round, so network-bound and indicative only; first elevation tile, then the map at rest):
+
+| Source | First tile, before (s) | after | At rest, before (s) | after |
+|---|---|---|---|---|
+| COG (`cog://`, geomatico; not in a package) | 0.6 | 0.6 | 2.4 | 2.5 |
+| LERC (Esri) | 1.7 | 0.7 | 3.9 | 3.2 |
+| Quantized mesh (swisstopo) | 6.9 | 2.3 | 15.6 | 8.3 |
+| VRT (Aguada Fénix, 24 tiles) | 16.9 | 13.2 | 42.9 | 26.9 |
+| VRT (Quiriguá, 16 tiles) | 5.3 | 4.7 | 24.2 | 22.2 |
+| Difference of two WMS (IGN LiDAR HD) | 48.0 | 6.3 | 65.9 | 13.7 |
+
+The "before" build was opened first each time, so the servers' own caches favour "after". What it shows: no format got slower, and a VRT that takes 20 to 40 s to fill a screen did so before the packages too (its files are read by range requests from another continent).
+
+**Sizes and start**:
+
+| | Before | After |
+|---|---|---|
+| App, all JavaScript (`vite build`, 147 chunks) | 23.36 MB, 6.57 MB gzipped | 23.44 MB, 6.58 MB gzipped |
+| App, main chunk | 7475 KB, 2196 KB gzipped | 7558 KB, 2210 KB gzipped |
+| Compute worker | 6 KB | 6 KB |
+| Tile service, `generated/app-render.mjs` | 9.38 MB | 9.37 MB |
+| Tile service, `generated/app-lib.mjs` (the source catalog grew meanwhile) | 11.04 MB | 11.66 MB |
+| Tile service, build | 4.1 s | 4.35 s |
+| Tile service, start to `/health` | 2.0 to 2.9 s | 2.0 to 2.9 s |
+| Tile service, first sky view tile (elevation cached) | 110 to 290 ms | 110 to 290 ms |
+| Tile service, a slope tile again | 22 to 64 ms | 22 to 64 ms |
+
+The tile service's tiles have the same number of bytes before and after. One caveat: the tile service of the "before" commit did not start as it was (a MapLibre stub lacked a class, fixed in `657ee263`); it was measured with that one file taken from the fix.
+
 ## How to measure
+
+In Node, without a browser: `node scripts/test-lib.mjs lib/dem-modes.bench.ts` times one tile of 25 mode cases on a synthetic terrain (`BENCH_RUNS`, `BENCH_ONLY`, `BENCH_TILE`, `BENCH_OUT` in the environment). It has no worker and no GPU, so it compares kernels between two commits and says nothing of a page.
 
 Absolute times move two to five times with the browser and with what else the machine is doing; a hidden tab throttles timers. Compare two builds in the same page: open the new build and import the old build's modules from its own dev server (`import("http://localhost:5192/lib/slope-protocol.ts")`, in a second git worktree), call both protocol handlers on the same tile, and hash the pixels of both. Use a real browser that draws frames; frame gaps (`requestAnimationFrame`) show what a timing alone hides.

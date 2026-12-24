@@ -17,6 +17,31 @@ Plugin 0.7.0 dropped the separate box and its own flat list of modes. The **Pyth
 - **Sources**: it follows the source picked: Terrarium and Terrain-RGB pyramids (Mapterhorn, AWS, the library's others with a public address, Mapbox and MapTiler with their keys, a typed `{z}/{x}/{y}` address), since the fifth round any elevation GDAL opens ([below](#any-gdal-raster-as-the-source)), and since 0.9.0 the library's COGs, VRTs and raw WMS, WCS and ArcGIS services ([below](#090-the-librarys-raw-elevation-through-gdal)). LERC, quantized mesh, PMTiles and difference sources say so once and draw nothing (0.8.0 drew Mapterhorn in their place). Contour lines and the elevation prefetch follow the source too.
 - The hypsometric tint is the app's: its ramp's own stops (mby: -8000 to 5000 m) unless **customHypsoMinMax** is on (then min and max), the range that follows the view (2nd to 98th percentile, read again after each pan or zoom) when **hypsoAutoRange** is on. 0.7.0 drew the plugin's own ramp over the view's range whatever the settings, which is why the user saw a range of 0 to 1 and a ramp the panel could not change: a Values layer made before the canvas had an extent got the renderer's fallback range (0 to 1), and the color tiles ignored `colorRamp`, `invertColorRamp` and `customHypsoMinMax`.
 
+## As a Python library, without QGIS
+
+Since 24 December 2026 the backend's folder, `qgis-plugin/iconem_terrain_viewer/live`, is also a Python package: `terrain-viewer-live`, imported as `terrain_viewer_live`. It is not on PyPI. It installs with pip from a clone, or from git:
+
+```sh
+pip install "./qgis-plugin/iconem_terrain_viewer/live[images]"
+pip install "terrain-viewer-live[images] @ git+https://github.com/Iconem/terrain-viewer#subdirectory=qgis-plugin/iconem_terrain_viewer/live"
+```
+
+numpy is the only requirement. Three extras: `images` (Pillow, to read elevation tiles outside QGIS), `numba` (the compiled kernels), `rem` (scipy, for River REM). GDAL's Python bindings are used when they are there (contour vectors, building shadows, a GeoTIFF as the source); pip does not install them.
+
+What it gives, with one example each in the [folder's README](https://github.com/Iconem/terrain-viewer/blob/main/qgis-plugin/iconem_terrain_viewer/live/README.md): a mode on a numpy array (`modes.values`), values to RGBA with the app's ramps (`ramps.colour`), and the tile server alone (`python -m terrain_viewer_live --port 3420`).
+
+What changed to make it so:
+
+- Nothing moved. The files stay where the plugin imports them, and the plugin's zip has the same files as before.
+- `dem.py` imported Qt's `QImage` at the top to decode elevation tiles, so no module that reads tiles could be imported outside QGIS. It now picks a decoder when the first tile is read: Qt inside QGIS (as before), else Pillow, else GDAL. `dem.set_image_decoder(fn)` gives one of your own.
+- `ramps.py` reads the ramps from `_assets/` beside it when installed with pip, and from the plugin's `assets/` otherwise. The pip build copies `colorramp_stops.json` there.
+- Added, and left out of the plugin's zip by `make_zip.py`: `pyproject.toml`, `setup.py` (the version is the plugin's, read from `metadata.txt`), `__main__.py`, `README.md`.
+- `layers.py` is the one module that needs QGIS. It makes QGIS layers and is not imported by the others.
+
+`python qgis-plugin/test_live_package.py` checks it: it makes a fresh virtual environment, installs the folder with pip, checks that numpy is the only requirement and that the version is the plugin's, imports the 15 other modules with no `qgis` module reachable, runs the README's three Python examples, then starts the server and reads `/health`, a slope PNG and a sky-view TIFF. It passed on 24 December 2026 (Python 3.12 on Windows). The plugin's own tests (`test_live.py`, `test_panel_units.py`) give the same results as before the change.
+
+What it is not: a tested public API. The function names are the plugin's and may change with it; there is no version of its own.
+
 ## 0.9.0: the library's raw elevation through GDAL
 
 The user picked two library sources under the Python backend in 0.8.0: France's IGN LiDAR HD DSM (a WMS answering raw Float32 GeoTIFF) said "the Python backend does not support it", and Canada's NRCan MRDEM (a COG) said the same and then drew the whole world's hillshade from Mapterhorn. Two causes: `/terrain-sources` listed a tile template (`url`) only for plain pyramids, so neither the service nor the plugin's snapshot carried a COG's or a WMS's address; and a refused source fell back to Mapterhorn.

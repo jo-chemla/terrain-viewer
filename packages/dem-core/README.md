@@ -2,11 +2,7 @@
 
 Elevation tiles as numbers, the pixels beyond a tile's edge, and terrain kernels as plain functions. No MapLibre, no dependency.
 
-Not published yet: the package is `private` in this repository (`packages/dem-core`), used by the terrain viewer and by `@iconem/maplibre-dem-modes`.
-
-```sh
-npm install @iconem/dem-core
-```
+Not on npm: the package is `private` in this repository (`packages/dem-core`), used by the terrain viewer and by `@iconem/maplibre-dem-modes`. `npm install @iconem/dem-core` does not work yet. How to install it in another project today (packed files), with examples that were run: [Use the Packages](https://terrain-viewer.iconem.com/docs/dev/use-the-packages).
 
 ## Kernels on a raw buffer
 

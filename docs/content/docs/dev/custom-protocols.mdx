@@ -163,6 +163,8 @@ What is missing:
 - Encoding to PNG or WebP on the way out, cache headers, and a disk or object-store cache in front, as a tile server has.
 - Limits: a public endpoint that computes Sky View Factor on demand needs rate limits and a cap on the upstream sources it will fetch.
 
+The modes and the elevation formats behind these schemes are packages of the repository (`packages/`). Their use in another project, and the address of every scheme above, parameter by parameter: [Use the Packages](/dev/use-the-packages#tile-addresses).
+
 ## Writing a new one
 
 1. Write the handler in `lib/<name>-protocol.ts`. Return a bitmap through `toTileImage` (`lib/tile-image.ts`), or MVT bytes for a vector source.
