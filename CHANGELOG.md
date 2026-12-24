@@ -1,3 +1,19 @@
+# Changelog — Shape Index Sign, More Package Entries
+
+<!-- released: 2026-12-24T01:32 -->
+
+#### TL;DR
+
+- **Shape index** now follows the usual convention: +1 dome, −1 bowl. A dome stays blue and a bowl red with the default colours.
+
+#### Details
+
+##### Changes
+
+- A shared link that sets its own colour stops or a named ramp for the shape index now shows them reversed.
+- DEM difference, iso-lines as vector tiles, River REM and the mound detector are entries of `@iconem/maplibre-dem-modes` (`/difference`, `/isolines`, `/hydrology`, `/mounds`). Not on npm yet.
+- QGIS plugin 0.12.35 and a new tile service, with the same sign.
+
 # Changelog — Earthworks Under Forest
 
 <!-- released: 2026-12-24T00:49 -->
