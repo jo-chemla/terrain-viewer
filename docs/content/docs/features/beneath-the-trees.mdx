@@ -1,16 +1,16 @@
 ---
 title: Earthworks under French forests
 icon: Trees
-description: "Beneath the Trees screened IGN's LiDAR HD for unrecorded earthworks under forest. Its method retraced on four listed monuments, and what Terrain Viewer and its tile service can and cannot reproduce"
+description: "Beneath the Trees screened IGN's LiDAR HD for unrecorded earthworks under forest. Its method retraced on four listed monuments, three of its 116 places that others have shown to be on earlier records, and what Terrain Viewer can and cannot reproduce"
 ---
 
 [Beneath the Trees](https://beneath-the-trees.vercel.app/) is a project by Hassam Gani, published on 19 December 2026 ([announcement](https://x.com/HassamAbdulGani/status/2135050162708123857)). It reports 116 earthworks under French forests, in 19 départements of eight regions, for which the author found no matching entry in the public heritage records he checked. The source is [LiDAR HD](https://geoservices.ign.fr/lidarhd), the national laser survey of IGN, which is open data.
 
-This page does two things. It retraces the method on **four monuments that are already listed and public**, with the same kinds of views. Then it answers one question step by step: [can the method be reproduced here?](#can-the-method-be-reproduced-here)
+This page does three things. It retraces the method on **four monuments that are already listed and public**, with the same kinds of views. It answers one question step by step: [can the method be reproduced here?](#can-the-method-be-reproduced-here) And it shows the **three of the 116 places that someone else has since identified in public** as already drawn or described in an earlier document: [Three places that were already on record](#three-places-that-were-already-on-record).
 
 For a script that screens a whole forest this way, and one real run, see [Screening a forest for earthworks](/features/forest-screening).
 
-**It does not look for the author's 116 places.** He keeps their positions private, and so do we: see [The 116 positions](#the-116-positions).
+**It does not look for the author's other places.** He keeps their positions private, and so do we: see [The 116 positions](#the-116-positions).
 
 ## What the project did
 
@@ -163,15 +163,79 @@ Four of these six were built on 24 December 2026: the batch runner, the statisti
 - **The heritage records as overlays**: Mérimée first, since it is open and has positions.
 - **The screening itself.** An agent that looks at thousands of sheets, keeps notes and is then challenged by a second one is a project of its own, and its results would need the same care the author took: candidates, positions kept private, and the regional services told first.
 
+## Three places that were already on record
+
+On 23 December 2026, two days after the announcement, Anis Ayari (Defend Intelligence) [posted a counter-analysis](https://x.com/DFintelligence/status/2135671350249549856): "plusieurs de ces « découvertes probables » avaient été identifiées depuis bien longtemps par les sociétés archéologiques françaises" (several of these "probable discoveries" were identified long ago by French archaeological societies). His picture sets three of the project's lidar views beside an earlier document each: a forestry plan of 2008, an orienteering map of 2025 and a plan drawn in 1908. He [calls it an extract](https://x.com/DFintelligence/status/2135671470512632291) and says more will follow. In the replies, Jean-Michel Saulnier [agrees](https://x.com/jmsaulnier/status/2135680924377559099) that many such sites are known, with the information scattered.
+
+These are the only public identifications we found by 24 December 2026, in the replies to the announcement that can be read without an account, in that post's thread and by web search. We checked each of the three in two ways:
+
+- **Is it one of the 116?** The project publishes a relief picture of every record in its [catalog](https://beneath-the-trees.vercel.app/#catalog). We drew the LiDAR HD terrain at the place the earlier document names and compared it with those pictures. All three match one record, shape for shape.
+- **Is the earlier document real, and what kind of record is it?** We read it where we could.
+
+| Place | Record in the project's catalog | Earlier document | Kind of record | Our check |
+|---|---|---|---|---|
+| Bois de Séry, Bouillancourt-en-Séry (Somme) | FR-102, "Four-sided bank and ditch" | [Bulletin de la Société préhistorique de France, 1908](https://doi.org/10.3406/bspf.1908.11590), p. 115 | Archaeological publication | Read. The size and the plan match the lidar |
+| Forêt de Loches, near the Chartreuse du Liget (Indre-et-Loire) | FR-044, "Two adjoining earthworks" | The Office national des forêts' management plan of the forest, 9 June 2008, map on page 37, as shown by Anis Ayari | Forestry plan of a public body | Not read: the plan would not download. The forest plots match a public map |
+| Les Vaux Roussettes, forêt de Dreux, Abondant (Eure-et-Loir) | FR-089, "Partial bank and ditch" | The orienteering map *Les Vaux Roussettes* of the club [ESPAD](https://espad.info/espad-onight/) | Sports map | The club's page names the map. No archaeological record found |
+
+Each picture below has the same six panels as the monuments above, and the button opens the same six views.
+
+### The enclosure of the Bois de Séry, Bouillancourt-en-Séry (Somme)
+
+In 1908 Dr Guébhard read to the Society's commission on prehistoric enclosures a note by E. Bacquet on an enclosure in the Bois de Séry: a regular parallelogram of 76 by 87 m, with ditches 5 m wide and 1.60 m deep, and a bank inside them that was only half a metre high. The same text says that Darsy had already listed it in the *Annuaire de la Somme* of 1891, under the name of the wrong wood, and that local legend made it the place of the witches' sabbath ([Bulletin de la Société préhistorique de France, 5-3, 1908, p. 115](https://doi.org/10.3406/bspf.1908.11590)).
+
+![Six views of the same 260 m square. The aerial photo shows only trees. The five terrain views show a four-sided bank and ditch, a slightly skewed rectangle about 85 m by 76 m, in the bend of a track](/screenshots/beneath-the-trees/known-bois-de-sery.webp)
+
+*The enclosure of the Bois de Séry, 260 m across. Terrain and photo: IGN, LiDAR HD and BD ORTHO.*
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.6&lat=49.97177&lng=1.60448&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=3x2&terrainSourceA=custom-ign-lidarhd-dtm-wms-raw&terrainSourceB=custom-ign-lidarhd-dtm-wms-raw&terrainSourceC=custom-ign-lidarhd-dtm-wms-raw&terrainSourceD=custom-ign-lidarhd-dtm-wms-raw&terrainSourceE=custom-ign-lidarhd-dtm-wms-raw&terrainSourceF=custom-ign-lidarhd-dtm-wms-raw&vizSync=false&vizViews=showRasterBasemap%3AA%3BshowHillshade%3AB%3BshowTerrainAnalysis%3AC%3BshowSlope%3AC%3BshowReliefVisualization%3ADEF%3BshowLrm%3AD%3BshowSvf%3AE%3BshowOpenness%3AF&showRasterBasemap=true&basemapSourceA=custom-basemap-ign-ortho&showHillshade=true&hillshadeMethod=aspect-multidir&showTerrainAnalysis=true&showSlope=true&slopeMaxDegrees=30&showReliefVisualization=true&showLrm=true&lrmRadius=8&lrmMin=-0.75&lrmMax=0.75&showSvf=true&svfRadius=16&showOpenness=true&opennessRadius=16&place=Enclosure+of+the+Bois+de+S%C3%A9ry">Open the enclosure of the Bois de Séry: six views</OpenInApp>
+
+**What the lidar shows**: a four-sided bank with its ditch outside, a slightly skewed rectangle of about 85 m by 76 m measured on the picture, in the bend of a track, which is where the plan of 1908 puts it. The note gives 76 by 87 m. So this place has been in print for 118 years, 135 with Darsy's entry.
+
+### Two enclosures in the forêt de Loches (Indre-et-Loire)
+
+The picture of the counter-analysis shows a map from the Office national des forêts' management plan of the forêt domaniale de Loches, dated 9 June 2008, with the words "Enceinte gauloise" beside a star at the meeting point of forest plots 16, 17, 19 and 6. Anis Ayari adds that the plan's text speaks of a protohistoric enclosure on two plots. We could not open the plan itself. The plots are on the forest's [public guide map](https://www.ville-loches.fr/medias/QUE_FAIRE/sports-loisirs/carte-guide_foret-loches.pdf), south-east of the Chartreuse du Liget, and the lane that runs past them is called *Chemin du Châtellier* there; *Le Châtellier* is a place name of that commune [written down since 1446](http://www.denisjeanson.fr/site_toponymie/lettre_c/lieux_chateaublanc/chatelleraie.html).
+
+![Six views of the same 320 m square. The aerial photo shows forest and a straight forest road. The terrain views show two rectangular enclosures side by side, with the road cutting through both](/screenshots/beneath-the-trees/known-loches-liget.webp)
+
+*The two enclosures in the forêt de Loches, 320 m across. Terrain and photo: IGN, LiDAR HD and BD ORTHO.*
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.3&lat=47.13584&lng=1.14412&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=3x2&terrainSourceA=custom-ign-lidarhd-dtm-wms-raw&terrainSourceB=custom-ign-lidarhd-dtm-wms-raw&terrainSourceC=custom-ign-lidarhd-dtm-wms-raw&terrainSourceD=custom-ign-lidarhd-dtm-wms-raw&terrainSourceE=custom-ign-lidarhd-dtm-wms-raw&terrainSourceF=custom-ign-lidarhd-dtm-wms-raw&vizSync=false&vizViews=showRasterBasemap%3AA%3BshowHillshade%3AB%3BshowTerrainAnalysis%3AC%3BshowSlope%3AC%3BshowReliefVisualization%3ADEF%3BshowLrm%3AD%3BshowSvf%3AE%3BshowOpenness%3AF&showRasterBasemap=true&basemapSourceA=custom-basemap-ign-ortho&showHillshade=true&hillshadeMethod=aspect-multidir&showTerrainAnalysis=true&showSlope=true&slopeMaxDegrees=30&showReliefVisualization=true&showLrm=true&lrmRadius=8&lrmMin=-0.75&lrmMax=0.75&showSvf=true&svfRadius=16&showOpenness=true&opennessRadius=16&place=Enclosures+of+the+for%C3%AAt+de+Loches">Open the enclosures of the forêt de Loches: six views</OpenInApp>
+
+**What the lidar shows**: two rectangular enclosures side by side, each about 65 m across, with a bank and an outer ditch, and a straight forest road laid across them. This is a state forest with numbered plots and a management plan, and the foresters' own map names the earthwork. It is the clearest of the three cases, with one reserve: we saw the plan's map only as an extract in someone else's picture.
+
+### A bank at Les Vaux Roussettes, forêt de Dreux (Eure-et-Loir)
+
+Here the earlier document is an orienteering map. The club ESPAD of Abondant surveyed *Les Vaux Roussettes* for its races ([the club's page](https://espad.info/espad-onight/) dates a survey to 2021); the counter-analysis shows a detail of the map dated 1 September 2025, credited to Claude Flament, where a brown line follows the bank and two symbols mark two pits.
+
+![Six views of the same 220 m square. The aerial photo shows forest and a forest road. The terrain views show a bank on three sides of a square about 60 m across, open towards the road, with two round pits inside](/screenshots/beneath-the-trees/known-vaux-roussettes.webp)
+
+*The bank at Les Vaux Roussettes, 220 m across. Terrain and photo: IGN, LiDAR HD and BD ORTHO.*
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.8&lat=48.77983&lng=1.40125&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=3x2&terrainSourceA=custom-ign-lidarhd-dtm-wms-raw&terrainSourceB=custom-ign-lidarhd-dtm-wms-raw&terrainSourceC=custom-ign-lidarhd-dtm-wms-raw&terrainSourceD=custom-ign-lidarhd-dtm-wms-raw&terrainSourceE=custom-ign-lidarhd-dtm-wms-raw&terrainSourceF=custom-ign-lidarhd-dtm-wms-raw&vizSync=false&vizViews=showRasterBasemap%3AA%3BshowHillshade%3AB%3BshowTerrainAnalysis%3AC%3BshowSlope%3AC%3BshowReliefVisualization%3ADEF%3BshowLrm%3AD%3BshowSvf%3AE%3BshowOpenness%3AF&showRasterBasemap=true&basemapSourceA=custom-basemap-ign-ortho&showHillshade=true&hillshadeMethod=aspect-multidir&showTerrainAnalysis=true&showSlope=true&slopeMaxDegrees=30&showReliefVisualization=true&showLrm=true&lrmRadius=8&lrmMin=-0.75&lrmMax=0.75&showSvf=true&svfRadius=16&showOpenness=true&opennessRadius=16&place=Bank+at+Les+Vaux+Roussettes">Open the bank at Les Vaux Roussettes: six views</OpenInApp>
+
+**What the lidar shows**: a bank on three sides of a square about 60 m across, beside a forest road, and two pits inside. The project's own name for it is "partial bank and ditch". An orienteering map draws every bank and pit a runner can see: it proves that people who use the wood know the shape, not that an archaeologist has recorded it. We found no archaeological publication about it.
+
+### What this says about "116 hidden earthworks"
+
+- **Three of the 116 have been identified in public so far**, all by one person, who says he has more. That is 3 in 116. Nobody has yet shown that most of the places were known.
+- **Of those three, one is in the archaeological literature**, since 1908, and listed by another author in 1891. **One is named on the map of a public forestry plan**, as far as an extract shows. **One is on a sports map only.**
+- **We do not know whether any of the three is in the registers the author searched**: Mérimée, the CeCaB inventories, the *Carte archéologique de la Gaule* and the heritage annexes of local plans. We did not search them for these places, and the *Carte archéologique* is not online. IGN's own map database marks none of the three as remains. The earlier documents are of other kinds: an old learned bulletin, a forester's plan, a runner's map. A search of registers can miss all of those.
+- **The author's writeup already said so.** "A missing public entry alone cannot establish a new archaeological discovery" is his sentence, and he sent the positions to the regional archaeology services for that reason. The announcement, "I've found 116 hidden earthworks", is stronger than the writeup. What the three cases support is the careful wording: these are earthworks for which he found no entry. Some are new to nobody who knows the wood.
+- **A relief picture is a position.** The project moved its markers by about 7 km, but it publishes a picture of each record. For someone who knows a forest, the picture is enough: that is how these three were recognised, and how we matched them.
+
+Whether a place is in Patriarche, the national record, is still the question that counts, and only the regional services can answer it.
+
 ## The 116 positions
 
 The author moved every public marker by about 7 km and sent the exact positions to the archaeology services (SRA) of the eight regions concerned. He publishes only the SHA-256 digests of the two files, so that a copy can be checked later.
 
-We respect that. We did not try to find any of the 116 places, by reading the lidar or by any other means, and this page gives no view of them. If you recognise one, tell the regional archaeology service, not the internet: an earthwork under forest has survived because nobody dug into it.
+We respect that. We did not try to find any of the 116 places by ourselves. The three above are here because someone else identified them in public, each from an earlier public document, and we went only to the place that document names. The other 113 are not on this page. If you recognise one, tell the regional archaeology service: an earthwork under forest has survived because nobody dug into it.
 
 ## Credits
 
 - **The project, its numbers and its method**: [Beneath the Trees](https://beneath-the-trees.vercel.app/) and its [writeup](https://beneath-the-trees.vercel.app/writeup), by Hassam Gani, read on 23 December 2026.
 - **Terrain, photographs and maps**: IGN, [LiDAR HD](https://geoservices.ign.fr/lidarhd), BD ORTHO and the Géoplateforme layers of [Remonter le temps](https://remonterletemps.ign.fr/), under the Licence Ouverte 2.0. The Cassini sheet shown is the copy of the Bibliothèque nationale de France.
+- **The three places already on record**: identified by Anis Ayari (Defend Intelligence), [post of 23 December 2026](https://x.com/DFintelligence/status/2135671350249549856). The 1908 note: [Persée](https://doi.org/10.3406/bspf.1908.11590). The match with the project's records is ours, from the pictures of its public catalog.
 - **The four monuments and their positions**: [Mérimée](https://www.data.gouv.fr/datasets/immeubles-proteges-au-titre-des-monuments-historiques-5), Ministère de la Culture, Licence Ouverte 2.0.
 - **Pictures**: made with the [tile service](/dev/tile-service) from the links on this page.
