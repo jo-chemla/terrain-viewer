@@ -55,6 +55,11 @@ repo = os.path.dirname(here)
 tile_server = os.path.join(repo, "tile-server")
 PLUGINS = ["iconem_terrain_viewer", "send2map_app"]
 SKIP_DIRS = {"__pycache__", "logos-hd"}  # logos-hd: the icons' sources, not used by the plugin
+# live/ is also a pip package of its own (live/pyproject.toml,
+# docs/content/docs/dev/qgis-live-compute.mdx): its packaging files and what
+# pip leaves there when it builds stay out of the plugin's zip.
+LIVE_PACKAGING = {"pyproject.toml", "setup.py", "README.md", "__main__.py"}
+LIVE_BUILD_DIRS = {"build", "_assets"}
 
 # The Node shipped in the service bundles: an LTS, the one the service is tested with.
 NODE_VERSION = "22.22.3"
@@ -83,9 +88,11 @@ def version_of(name):
 
 def add_tree(z, src, arcroot, skip_top=()):
     for root, dirs, files in os.walk(src):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not (root == src and d in skip_top))
+        live = os.path.relpath(root, src).replace(os.sep, "/") == "live"
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.endswith(".egg-info") and not (root == src and d in skip_top)
+                         and not (live and d in LIVE_BUILD_DIRS))
         for f in sorted(files):
-            if f.endswith((".pyc", ".pyo")):
+            if f.endswith((".pyc", ".pyo")) or (live and f in LIVE_PACKAGING):
                 continue
             path = os.path.join(root, f)
             arc = os.path.join(arcroot, os.path.relpath(path, src)).replace(os.sep, "/")

@@ -2,10 +2,14 @@
 float32 metres, as 256 px Web Mercator tiles whatever the source's tile size,
 and a padded grid (the tile plus a halo from its neighbours) for the kernels.
 
-Decoding is Qt's (QImage reads PNG and WebP in QGIS 3.44 and 4.x alike; it is
-reentrant, so it runs in worker threads), the RGB packing numpy
+Decoding is Qt's in QGIS (QImage reads PNG and WebP in QGIS 3.44 and 4.x
+alike; it is reentrant, so it runs in worker threads), the RGB packing numpy
 (lib/elevation-encoding.ts). Fetching is urllib in a small pool: no Qt event
 loop needed, so it works from the HTTP server's threads and from scripts.
+
+Outside QGIS (the folder installed with pip as `terrain_viewer_live`) the
+module imports without Qt: a picture is then decoded by Pillow, or by GDAL,
+whichever is installed (image_rgb).
 """
 import math
 import threading
@@ -15,7 +19,6 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from qgis.PyQt.QtGui import QImage
 
 TILE = 256
 EARTH_CIRCUMFERENCE_M = 2 * math.pi * 6378137
@@ -39,8 +42,8 @@ def decode(rgb, encoding):
     return r * 256.0 + g + b / 256.0 - 32768.0
 
 
-def image_rgb(data):
-    """Encoded PNG/WebP bytes -> (h, w, 3) uint8, through QImage."""
+def _qt_rgb(data):
+    from qgis.PyQt.QtGui import QImage
     img = QImage.fromData(data)
     if img.isNull():
         raise ValueError("undecodable image")
@@ -52,6 +55,68 @@ def image_rgb(data):
         ptr.setsize(size)
     buf = np.frombuffer(ptr, np.uint8, count=size).reshape(h, bpl)
     return buf[:, : w * 3].reshape(h, w, 3).copy()
+
+
+def _pillow_rgb(data):
+    import io
+
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            return np.asarray(img.convert("RGB"), dtype=np.uint8).copy()
+    except OSError as e:  # PIL.UnidentifiedImageError is an OSError
+        raise ValueError("undecodable image") from e
+
+
+_vsimem_n = 0
+_vsimem_lock = threading.Lock()
+
+
+def _gdal_rgb(data):
+    global _vsimem_n
+    from osgeo import gdal
+    with _vsimem_lock:
+        _vsimem_n += 1
+        path = f"/vsimem/tv-live-decode-{_vsimem_n}"
+    gdal.FileFromMemBuffer(path, bytes(data))
+    try:
+        ds = gdal.OpenEx(path, gdal.OF_RASTER)
+        if ds is None or ds.RasterCount < 3:
+            raise ValueError("undecodable image")
+        arr = ds.ReadAsArray(band_list=[1, 2, 3])
+        ds = None
+        return np.ascontiguousarray(np.moveaxis(arr, 0, 2).astype(np.uint8, copy=False))
+    finally:
+        gdal.Unlink(path)
+
+
+_decoder = None
+
+
+def set_image_decoder(fn):
+    """Decode pictures with `fn(bytes) -> (h, w, 3) uint8` (None: pick again)."""
+    global _decoder
+    _decoder = fn
+
+
+def _pick_decoder():
+    for name, fn in (("qgis.PyQt.QtGui", _qt_rgb), ("PIL.Image", _pillow_rgb), ("osgeo.gdal", _gdal_rgb)):
+        try:
+            __import__(name)
+        except Exception:  # noqa: BLE001 - not installed, or a build that fails to load
+            continue
+        return fn
+    raise ImportError("No image decoder for elevation tiles: inside QGIS it is Qt's; elsewhere install Pillow "
+                      "(pip install pillow) or GDAL's Python bindings, or call dem.set_image_decoder().")
+
+
+def image_rgb(data):
+    """Encoded PNG/WebP bytes -> (h, w, 3) uint8: through QImage in QGIS,
+    else through Pillow, else through GDAL. Picked at the first picture."""
+    global _decoder
+    if _decoder is None:
+        _decoder = _pick_decoder()
+    return _decoder(data)
 
 
 def ground_resolution_m(z, y, n=TILE):
