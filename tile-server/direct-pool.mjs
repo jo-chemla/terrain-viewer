@@ -14,7 +14,7 @@
 // fetched once).
 import os from "node:os"
 import { Worker } from "node:worker_threads"
-import { plan, draw, drawViewport, vectorTile, valueTile, quantizedMeshTile, appBundle } from "./direct.mjs"
+import { plan, draw, drawViewport, vectorTile, valueTile, statsTile, quantizedMeshTile, appBundle } from "./direct.mjs"
 import { remCellLines } from "./rem.mjs"
 import { fetchTileBytes } from "./dem.mjs"
 import { rasterTile } from "./raster.mjs"
@@ -127,12 +127,13 @@ const inThread = async (op, { view, rest, keys }, args) => {
   if (op === "tile") return draw(how, args)
   if (op === "viewport") return drawViewport(how, args)
   if (op === "values") return valueTile(how, args.mode, args)
+  if (op === "stats") return statsTile(how, args.mode, args)
   if (op === "mesh") return quantizedMeshTile(how, args)
   return vectorTile(how, args.modes, args.z, args.x, args.y, args.baseUrl)
 }
 
 /** Draws in a worker: `op` is tile (draw), viewport (drawViewport),
- *  vector (vectorTile), values (valueTile: a mode's values, encoded), mesh (quantizedMeshTile)
+ *  vector (vectorTile), values (valueTile: a mode's values, encoded), stats (statsTile: the values summed up, JSON), mesh (quantizedMeshTile)
  *  or raster (raster.mjs rasterTile: `args.source` retiled; empty bytes: nothing there); `view`, `rest` (URLSearchParams) and `keys` as
  *  given to plan(), `args` the drawing's. When `signal` aborts, the worker
  *  is ended and the promise fails with status 499. */

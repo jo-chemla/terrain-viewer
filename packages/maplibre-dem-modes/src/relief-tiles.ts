@@ -5,6 +5,7 @@
 import {
   fetchAncestorGrid, fetchDecodedTile, fetchPaddedElevationGrid, groundResolutionM as groundResolutionAtLat, tileRowToLatRad,
   RAD_TO_DEG, YIELD_EVERY_ROWS, yieldToMainThread, computeHorizonRows, computeLocalDominanceRows, computeLocalRelief,
+  computeGaussianRelief, gaussianReliefPlan, type GaussianReliefPlan,
   gpuHorizonValues, gpuLocalDominanceValues, gpuLocalReliefValues, terrariumTile,
   type ComputePath, type DecodedTile, type HorizonAggregate, type HorizonDirections, type HorizonFarRing, type HorizonKernelInput, type LocalDominanceKernelInput,
 } from "@iconem/dem-core"
@@ -289,4 +290,41 @@ export async function localReliefValues(dem: DemAddress, z: number, x: number, y
   const values = new Float64Array(n * n)
   computeLocalRelief(centerTile.data, centerTile.width, n, n, padded, stride, stride, ancestor.scale, ancestor.xOffsetTiles * n, ancestor.yOffsetTiles * n, values)
   return values
+}
+
+export interface MetricLocalReliefTileOptions {
+  /** Radii of the smoothing in metres, one per scale (the Gaussian's sigma is
+   *  half a radius). */
+  scalesM: number[]
+  /** Weight of each scale (default: equal). */
+  weights?: number[]
+}
+
+/** What the metric local relief model computes for a tile: the size of its
+ *  pixels on the ground, the sigmas in pixels, the border it reads, and
+ *  whether a scale had to be narrowed to keep that border within 256 pixels
+ *  (one ring of neighbour tiles). */
+export function metricLocalReliefPlan(z: number, y: number, tileSize: number, options: MetricLocalReliefTileOptions): GaussianReliefPlan & { pixelM: number } {
+  const pixelM = groundResolutionAtLat(tileRowToLatRad(y + 0.5, z) * RAD_TO_DEG, z, tileSize)
+  return { ...gaussianReliefPlan(options.scalesM, options.weights, pixelM, tileSize), pixelM }
+}
+
+/** The same plan at a place: the latitude and the source's tile zoom. */
+export function metricLocalReliefPlanAt(latDeg: number, tileZoom: number, tileSize: number, options: MetricLocalReliefTileOptions): GaussianReliefPlan & { pixelM: number } {
+  const pixelM = groundResolutionAtLat(latDeg, tileZoom, tileSize)
+  return { ...gaussianReliefPlan(options.scalesM, options.weights, pixelM, tileSize), pixelM }
+}
+
+/** The metric local relief model of one tile, as Terrarium RGBA of metres:
+ *  the tile minus a Gaussian blur of itself whose width is given in metres,
+ *  at several scales mixed by weight. The blur reads the tile's own zoom,
+ *  with a border from the neighbour tiles (or from the source's own border). */
+export async function metricLocalReliefTile(dem: DemAddress, z: number, x: number, y: number, options: MetricLocalReliefTileOptions, signal: AbortSignal): Promise<Uint8ClampedArray<ArrayBuffer>> {
+  const { core, tiles, encoding, tileSize: n } = dem
+  const plan = metricLocalReliefPlan(z, y, n, options)
+  const grid = await fetchPaddedElevationGrid(core, tiles, encoding, z, x, y, n, signal, plan.haloPx)
+  const input = { padded: grid.padded, stride: grid.stride, n, halo: plan.haloPx, sigmasPx: plan.sigmasPx, weights: plan.weights, valid: grid.paddedValid }
+  if (core.pool.inWorker()) return core.pool.compute("gaussianRelief", input)
+  await yieldToMainThread()
+  return terrariumTile(computeGaussianRelief(input))
 }

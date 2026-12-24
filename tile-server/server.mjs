@@ -17,6 +17,9 @@
 //   GET /render.png|jpg                a viewport, like a WMS GetMap: lat, lng,
 //                                      zoom or bbox=w,s,e,n, width, height
 //   GET /bbox/{w},{s},{e},{n}/{width}x{height}.png|jpg|tif   the same, the box in the path
+//   GET /bbox/{w},{s},{e},{n}/stats.json   one mode's values over the box summed up:
+//                                      count, min, max, mean, percentiles, histogram,
+//                                      shares above and below thresholds
 //   GET /quantized-mesh/{source}/layer.json, /quantized-mesh/{source}/{z}/{x}/{y}.terrain
 //                                      the source as Cesium terrain (quantized-mesh-1.0,
 //                                      geographic TMS; quantized-mesh.mjs)
@@ -99,7 +102,7 @@ import { buildViewUrl, queryToView, DEFAULT_BASE_URL, MODE_NAMES, IMAGERY_SOURCE
 import { withSettledPage, closeBrowser } from "./render.mjs"
 import { openapi, sourceIds, DOCS_HTML } from "./openapi.mjs"
 import { processCatalog, processList, withLinks, landingPage, BASEMAP_PROCESS, CONFORMANCE } from "./processes.mjs"
-import { plan, flatView, DIRECT_MODES, VECTOR_MODES, VALUE_MODES, valueUnit, activeLayers, meshLevel, rampImage } from "./direct.mjs"
+import { plan, flatView, DIRECT_MODES, VECTOR_MODES, VALUE_MODES, valueUnit, activeLayers, meshLevel, rampImage, boxRect } from "./direct.mjs"
 import { layerJson, requestedExtensions, CONTENT_TYPE as QM_TYPE, EXTENSIONS as QM_EXTENSIONS, MAX_TRIANGLES as QM_MAX_TRIANGLES } from "./quantized-mesh.mjs"
 import { gunzipSync, gzip as gzipCb } from "node:zlib"
 import { promisify } from "node:util"
@@ -427,8 +430,26 @@ const valueLevel = (dem) => Math.min(MAX_ZOOM, dem.maxzoom + Math.max(0, Math.ro
  *  (`at`: null; bbox, or lat, lng, zoom, with width and height), encoded as
  *  `format` (VALUE_FORMATS). */
 async function valuesFor(format, query, at) {
+  const { r, rect, how, unit } = await valuePlan(query, at)
+  const { view, rest, keys, mode, scale, compress } = r
+  const key = `values|${JSON.stringify([how.dem.tiles, mode, how.state])}|${format}${format === "tif" && !compress ? "-raw" : ""}|${scale}|${JSON.stringify(rect)}`
+  const ext = format === "tif" ? "tif" : "png"
+  let bytes = await cached(key, ext)
+  if (!bytes) {
+    bytes = await directRun("values", { view, rest, keys }, { ...rect, mode, format, scale, compress, baseUrl: BASE_URL })
+    store(key, ext, bytes)
+  }
+  return { bytes, unit, mode, scale, type: format === "tif" ? "image/tiff" : "image/png" }
+}
+
+/** The rectangle and the plan of a values request (valuesFor, statsFor).
+ *  `before(take, view)`: reads the caller's own parameters first, so they are not
+ *  passed on to the app. A box also takes `resolution`, metres on the
+ *  ground a pixel (at the box's middle latitude), in place of `width`. */
+async function valuePlan(query, at, before) {
   const r = valueRequest(query)
-  const { view, rest, take, keys, mode, scale, compress } = r
+  const { view, rest, take, keys, mode } = r
+  before?.(take)
   const num = (k, d) => { const v = take(k); if (v === undefined) return d; const n = Number(v); if (!Number.isFinite(n)) throw status(400, `${k} is not a number`); return n }
   let rect
   if (at) {
@@ -446,13 +467,11 @@ async function valuesFor(format, query, at) {
       // the pixels square in Web Mercator (at most 4096 a side).
       const [w, s, e, n] = bbox.split(",").map(Number)
       if (![w, s, e, n].every(Number.isFinite) || e <= w || n <= s) throw status(400, "bbox is west,south,east,north in degrees")
-      let width = Math.round(num("width", 1024))
-      const fx = (e - w) / 360, fy = my(s) - my(n)
-      if (width * (fy / fx) > 4096) width = Math.floor(4096 * (fx / fy))
-      width = Math.min(4096, Math.max(16, width))
-      const world = width / fx
+      const resolution = num("resolution", undefined)
+      if (resolution !== undefined && !(resolution > 0)) throw status(400, "resolution is metres on the ground a pixel, above 0")
+      const width = num("width", 1024)
       take("height")
-      rect = { world, x0: ((w + 180) / 360) * world, y0: my(n) * world, width, height: Math.max(16, Math.round(fy * world)) }
+      rect = boxRect([w, s, e, n], resolution !== undefined ? { resolution } : { width })
     } else {
       const { lat, lng } = view
       if (lat === undefined || lng === undefined) throw status(400, "lat and lng, or bbox, are required")
@@ -464,15 +483,48 @@ async function valuesFor(format, query, at) {
   }
   const how = await plan(view, rest, keys)
   if (how.engine !== "direct") throw status(400, `The values cannot be computed here: ${how.why}`)
-  const unit = valueUnit(mode, how.state)
-  const key = `values|${JSON.stringify([how.dem.tiles, mode, how.state])}|${format}${format === "tif" && !compress ? "-raw" : ""}|${scale}|${JSON.stringify(rect)}`
-  const ext = format === "tif" ? "tif" : "png"
-  let bytes = await cached(key, ext)
-  if (!bytes) {
-    bytes = await directRun("values", { view, rest, keys }, { ...rect, mode, format, scale, compress, baseUrl: BASE_URL })
-    store(key, ext, bytes)
-  }
-  return { bytes, unit, mode, scale, type: format === "tif" ? "image/tiff" : "image/png" }
+  return { r, rect, how, unit: valueUnit(mode, how.state) }
+}
+
+// ── Statistics of a box ───────────────────────────────────────────────────
+
+/** A comma-separated list of numbers (`percentiles=5,50,95`), at most `max`. */
+function numberList(raw, name, max = 32) {
+  if (raw === undefined || raw === "") return []
+  const list = String(raw).split(",").map((v) => Number(v.trim()))
+  if (!list.every(Number.isFinite) || list.length > max) throw status(400, `${name} is a list of at most ${max} numbers, as ${name}=1,2.5`)
+  return list
+}
+
+/** One mode's values over a box, summed up (direct.mjs statsOf): JSON. An
+ *  answer with holes is not kept, so a source that failed for a moment is
+ *  asked again by the next request. */
+async function statsFor(query) {
+  const o = {}
+  const { r, rect, how, unit } = await valuePlan(query, null, (take) => {
+    o.percentiles = numberList(take("percentiles") ?? "5,25,50,75,95", "percentiles")
+    if (o.percentiles.some((p) => p < 0 || p > 100)) throw status(400, "percentiles are between 0 and 100")
+    o.above = numberList(take("above"), "above"); o.below = numberList(take("below"), "below")
+    const bins = take("bins")
+    o.bins = bins === undefined ? 32 : Number(bins)
+    if (!Number.isInteger(o.bins) || o.bins < 0 || o.bins > 1024) throw status(400, "bins is a whole number from 0 (no histogram) to 1024")
+    for (const k of ["histogramMin", "histogramMax"]) {
+      const v = take(k)
+      if (v === undefined) continue
+      o[k] = Number(v)
+      if (!Number.isFinite(o[k])) throw status(400, `${k} is a number`)
+    }
+    if (o.histogramMin !== undefined && o.histogramMax !== undefined && !(o.histogramMax > o.histogramMin)) throw status(400, "histogramMax is above histogramMin")
+    take("valueScale"); take("compression")
+  })
+  const { view, rest, keys, mode } = r
+  const key = `stats|${JSON.stringify([how.dem.tiles, mode, how.state, o])}|${JSON.stringify(rect)}`
+  const have = await cached(key, "json")
+  if (have) return have
+  const bytes = await directRun("stats", { view, rest, keys }, { ...rect, mode, unit, stats: o, baseUrl: BASE_URL })
+  if (!/"validShare":1[,}]/.test(bytes.toString("utf8"))) return bytes
+  store(key, "json", bytes)
+  return bytes
 }
 // ── Quantized mesh: a source as Cesium terrain ────────────────────────────
 
@@ -1134,7 +1186,15 @@ async function handle(req, res) {
       // with the box and the size in the path.
       const r = u.pathname.match(/^\/render\.(png|jpg|jpeg|tif|tiff)$/)
       const bb = !r && u.pathname.match(/^\/bbox\/([^/]+)\/(\d+)x(\d+)\.(png|jpg|jpeg|tif|tiff)$/)
-      if (/^\/bbox\//.test(u.pathname) && !bb) return send(404, "text/plain", "A box is /bbox/{west},{south},{east},{north}/{width}x{height}.png|jpg|tif")
+      // One mode's values over a box, summed up: count, mean, percentiles,
+      // a histogram, the shares above and below thresholds.
+      const st = u.pathname.match(/^\/bbox\/([^/]+)\/stats\.json$/)
+      if (st) {
+        const q = new URLSearchParams(u.search)
+        q.set("bbox", decodeURIComponent(st[1])); for (const k of ["lat", "lng", "zoom", "height"]) q.delete(k)
+        return send(200, "application/json", await statsFor(q), { "cache-control": "public, max-age=3600", "x-tv-engine": "direct", "access-control-expose-headers": EXPOSED })
+      }
+      if (/^\/bbox\//.test(u.pathname) && !bb) return send(404, "text/plain", "A box is /bbox/{west},{south},{east},{north}/{width}x{height}.png|jpg|tif, or /bbox/{west},{south},{east},{north}/stats.json")
       if (r || bb) {
         const q = new URLSearchParams(u.search)
         if (bb) { q.set("bbox", decodeURIComponent(bb[1])); q.set("width", bb[2]); q.set("height", bb[3]); for (const k of ["lat", "lng", "zoom"]) q.delete(k) }

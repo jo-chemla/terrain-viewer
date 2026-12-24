@@ -4,6 +4,7 @@
 import { appLib, catalogItems } from "./tools.mjs"
 import { IMAGERY_SOURCES } from "../tile-server/url.mjs"
 import { library, resolveDem, resolveDemOrWhy, loadTile, window as demWindow, probe } from "../tile-server/dem.mjs"
+import { plan, statsOf, boxRect, VALUE_MODES } from "../tile-server/direct.mjs"
 
 export { resolveDem }
 
@@ -102,6 +103,31 @@ export async function elevation({ points, profile = false, samples = 64, sources
     result[source] = entry
   }
   return result
+}
+
+/** The modes box_statistics takes: those with a value per pixel. */
+export const STAT_MODES = Object.keys(VALUE_MODES).filter((m) => m !== "colorRelief" && m !== "rem")
+
+/** One mode's values over a box, summed up (the tile service's
+ *  /bbox/.../stats.json, computed here): count, mean, percentiles, a
+ *  histogram, the shares above and below thresholds. `params`: the mode's
+ *  own URL parameters of the app (ndsmSubtrahend, lrmMethod, svfRadius...). */
+export async function boxStatistics({ bbox, mode = "elevation", source, resolutionM, width, params = {}, percentiles, above = [], below = [], bins = 16, histogramMin, histogramMax }) {
+  const [west, south, east, north] = bbox
+  if (!(east > west && north > south)) throw new Error("The box is west, south, east, north in degrees.")
+  const view = { ...(source ? { terrainSource: source } : {}), modes: [mode === "elevation" ? "colorRelief" : mode] }
+  const how = await plan(view, new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])))
+  if (how.engine !== "direct") throw new Error(`The values cannot be computed here: ${how.why}`)
+  const rect = boxRect(bbox, resolutionM ? { resolution: resolutionM } : { width: width ?? 512 })
+  const r = await statsOf(how, mode, { ...rect, stats: { percentiles: percentiles ?? [5, 25, 50, 75, 95], above, below, bins, histogramMin, histogramMax } })
+  const round = (v) => (typeof v === "number" ? Number(v.toPrecision(6)) : v)
+  return {
+    ...r, bbox: r.bbox.map((v) => Math.round(v * 1e6) / 1e6), pixelSizeM: round(r.pixelSizeM), areaM2: Math.round(r.areaM2), validShare: round(r.validShare),
+    min: round(r.min), max: round(r.max), mean: round(r.mean), stddev: round(r.stddev), sum: round(r.sum),
+    percentiles: Object.fromEntries(Object.entries(r.percentiles).map(([k, v]) => [k, round(v)])),
+    above: r.above.map((a) => ({ ...a, share: round(a.share) })), below: r.below.map((a) => ({ ...a, share: round(a.share) })),
+    ...(r.validShare < 1 ? { note: "Some pixels hold no data: the box reaches beyond the dataset, or the source failed for a moment (ask again)." } : {}),
+  }
 }
 
 /** A Float32 GeoTIFF (EPSG:3857) of the elevation over a box, written to a

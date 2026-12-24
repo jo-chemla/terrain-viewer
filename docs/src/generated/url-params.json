@@ -2112,6 +2112,39 @@
       "note": ""
     },
     {
+      "key": "lrmMethod",
+      "stateKey": "lrmMethod",
+      "type": "enum",
+      "items": null,
+      "enum": [
+        "pyramid",
+        "gaussian"
+      ],
+      "default": "pyramid",
+      "defaultSource": "\"pyramid\"",
+      "note": ""
+    },
+    {
+      "key": "lrmScalesM",
+      "stateKey": "lrmScalesM",
+      "type": "string",
+      "items": null,
+      "enum": null,
+      "default": "LRM_METRIC_DEFAULT_SCALES",
+      "defaultSource": "LRM_METRIC_DEFAULT_SCALES",
+      "note": ""
+    },
+    {
+      "key": "lrmScaleWeights",
+      "stateKey": "lrmScaleWeights",
+      "type": "string",
+      "items": null,
+      "enum": null,
+      "default": "LRM_METRIC_DEFAULT_WEIGHTS",
+      "defaultSource": "LRM_METRIC_DEFAULT_WEIGHTS",
+      "note": ""
+    },
+    {
       "key": "lrmCustomStops",
       "stateKey": "lrmCustomStops",
       "type": "ramp-stops",

@@ -4,7 +4,7 @@
 // holds functions, which do not cross threads), and the picture is sent
 // back as a transferred buffer.
 import { parentPort } from "node:worker_threads"
-import { plan, draw, drawViewport, vectorTile, valueTile, quantizedMeshTile, warmUp } from "./direct.mjs"
+import { plan, draw, drawViewport, vectorTile, valueTile, statsTile, quantizedMeshTile, warmUp } from "./direct.mjs"
 import { setTileFetcher } from "./dem.mjs"
 import { rasterTile } from "./raster.mjs"
 import { setRemCellAsk } from "./rem.mjs"
@@ -73,6 +73,7 @@ parentPort.on("message", async ({ id, op, view, rest, keys, args, fid, status, b
       : op === "viewport" ? await drawViewport(how, args)
       : op === "vector" ? await vectorTile(how, args.modes, args.z, args.x, args.y, args.baseUrl)
       : op === "values" ? await valueTile(how, args.mode, args)
+      : op === "stats" ? await statsTile(how, args.mode, args)
       : op === "mesh" ? await quantizedMeshTile(how, args)
       : null
     if (!out) throw new Error(`unknown operation ${op}`)

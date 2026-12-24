@@ -113,7 +113,7 @@ import { triProtocol } from '@/lib/tri-protocol'
 import { curvatureProtocol } from '@/lib/curvature-protocol'
 import { tpiProtocol } from '@/lib/tpi-protocol'
 import { roughnessProtocol } from '@/lib/roughness-protocol'
-import { lrmProtocol } from '@/lib/lrm-protocol'
+import { lrmProtocol, lrmMetricOf, LRM_METRIC_DEFAULT_SCALES, LRM_METRIC_DEFAULT_WEIGHTS } from '@/lib/lrm-protocol'
 import { riverRemProtocol } from '@/lib/river-rem-protocol'
 import { riverRemShownAtom, riverRemOn } from '@/lib/river-rem-atoms'
 import { RiverRemLayers } from './RiverRem/RiverRemLayers'
@@ -228,6 +228,9 @@ const ELEVATION_SETTLE_EPSILON_M = 1
 const CURVATURE_MODES = ['combined', 'profile', 'plan', 'det-hessian', 'casorati', 'shape-index'] as const
 const OPENNESS_MODES = ['positive', 'negative'] as const
 const HORIZON_PRECISIONS = ['precise', 'fast'] as const
+// The local relief model's smoothing: an ancestor tile of the pyramid (a
+// radius in pixels), or Gaussians whose radii are in metres (lib/lrm-protocol.ts).
+const LRM_METHODS = ['pyramid', 'gaussian'] as const
 // Shared by Plane Slicer, Contours, and the Elevation Picker — all three read
 // elevation off either real altitude ("absolute") or LRM's height above/below
 // the local neighborhood mean ("lrm", see lib/lrm-protocol.ts).
@@ -799,6 +802,9 @@ export const QUERY_STATE_PARSERS = {
     lrmInvertColorRamp: parseAsBoolean.withDefault(false),
     lrmSymmetric: parseAsBoolean.withDefault(true),
     lrmRadius: parseAsFloat.withDefault(16),
+    lrmMethod: parseAsStringLiteral(LRM_METHODS).withDefault("pyramid"),
+    lrmScalesM: parseAsString.withDefault(LRM_METRIC_DEFAULT_SCALES),
+    lrmScaleWeights: parseAsString.withDefault(LRM_METRIC_DEFAULT_WEIGHTS),
     lrmCustomStops: parseAsCustomRampStops.withDefault(DEFAULT_SLOPE_CUSTOM_STOPS),
     lrmCustomStopsDiscrete: parseAsBoolean.withDefault(false),
     // nDSM / DEM difference mode (lib/ndsm-mode.ts): the view's own terrain
@@ -4222,12 +4228,13 @@ export function TerrainViewer() {
   const shadowLive = state.shadowRenderer === "live" && !shadowLiveUnsupported
   // The Iso-line's measure tiles take the same settings as the mounted
   // derived and lighting sources (lib/isoline-measures.ts).
+  const lrmMetric = useMemo(() => lrmMetricOf({ lrmMethod: state.lrmMethod, lrmScalesM: state.lrmScalesM, lrmScaleWeights: state.lrmScaleWeights }), [state.lrmMethod, state.lrmScalesM, state.lrmScaleWeights])
   const isolineDerivedParams = useMemo(() => ({
-    curvatureMode: state.curvatureMode, lrmRadius: state.lrmRadius,
+    curvatureMode: state.curvatureMode, lrmRadius: state.lrmRadius, lrmMetric,
     svfRadius: state.svfRadius, svfPrecision: state.svfPrecision,
     opennessRadius: state.opennessRadius, opennessMode: state.opennessMode, opennessPrecision: state.opennessPrecision,
     localDominanceMinRadius: state.localDominanceMinRadius, localDominanceMaxRadius: state.localDominanceMaxRadius,
-  }), [state.curvatureMode, state.lrmRadius, state.svfRadius, state.svfPrecision, state.opennessRadius, state.opennessMode, state.opennessPrecision, state.localDominanceMinRadius, state.localDominanceMaxRadius])
+  }), [state.curvatureMode, state.lrmRadius, lrmMetric, state.svfRadius, state.svfPrecision, state.opennessRadius, state.opennessMode, state.opennessPrecision, state.localDominanceMinRadius, state.localDominanceMaxRadius])
   const isolineLightingParams = useMemo(() => ({
     matcapUrl: (MATCAP_TEXTURES.find((t) => t.id === state.matcapTextureId) ?? MATCAP_TEXTURES.find((t) => t.id === DEFAULT_MATCAP_ID)!).url,
     matcapRotationDeg: state.matcapRotationDeg,
@@ -4650,6 +4657,7 @@ export function TerrainViewer() {
             // id that was never actually added to the map.
             enabled={!isHistoricalMode && ((state.showReliefVisualization && vm("showReliefVisualization")) || (state.showPlaneSlicer && state.planeSlicerReferenceMode === "lrm"))}
             radius={state.lrmRadius}
+            metric={lrmMetric}
             terrainSource={source}
             customTerrainSources={customTerrainSources}
             mapboxKey={mapboxKey}

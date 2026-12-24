@@ -382,7 +382,7 @@ function protocolOf(A, layer, dem, s, base) {
     case "blobness": return { url: A.buildBlobnessProtocolUrl(t, e, n, "blobness"), run: A.blobnessProtocol }
     case "eigenRatio": return { url: A.buildBlobnessProtocolUrl(t, e, n, "eigen-ratio"), run: A.blobnessProtocol }
     case "orientation": return { url: A.buildBlobnessProtocolUrl(t, e, n, "orientation"), run: A.blobnessProtocol }
-    case "lrm": return { url: A.buildLrmProtocolUrl(t, e, n, s.lrmRadius), run: A.lrmProtocol }
+    case "lrm": return { url: A.buildLrmProtocolUrl(t, e, n, s.lrmRadius, A.lrmMetricOf(s)), run: A.lrmProtocol }
     case "ndsm": {
       // The terrain minus the subtrahend plan() resolved, as demdiff:// tiles
       // on the terrain's grid: the map's own template (lib/ndsm-mode.ts).
@@ -569,7 +569,7 @@ export const VALUE_MODES = {
   blobness: { unit: "1", description: "Blobness: det/trace of the gradient structure tensor (a squared slope, unitless); the app's ramp reads it ×100", to: () => ({ a: 1 / 100, b: 0 }) },
   eigenRatio: { unit: "1", description: "Eigenvalue ratio λmin/λmax of the gradient structure tensor, 0 (linear: slope, ridge, valley) to 1 (isotropic: peak, pit, saddle); the app's ramp reads it as a percentage", to: () => ({ a: 1 / 100, b: 0 }) },
   orientation: { unit: "degree", description: "Direction a ridge or valley runs (the dominant gradient axis turned by 90 degrees), clockwise from north, 0 to 180" },
-  lrm: { unit: "m", description: "Local Relief Model: elevation minus its low-pass trend (lrmRadius)" },
+  lrm: { unit: "m", description: "Local Relief Model: elevation minus its low-pass trend. lrmRadius: the trend is an ancestor tile, a radius in tile pixels. With lrmMethod=gaussian: the trend is a Gaussian blur whose radii are in metres (lrmScalesM, 8,18,35 by default, mixed by lrmScaleWeights), the same at every zoom" },
   rem: { unit: "m", description: "River REM (relative elevation model): elevation above the river's water surface, the terrain minus a trend surface interpolated from the heights read along the river's centerline (OpenStreetMap waterways, remRiver main, longest, all or named, picked once per zoom-8 cell, or a drawn remLine); with remShow=elevation the terrain's own heights" },
   ndsm: { unit: "m", description: "nDSM / DEM difference: the terrain source minus ndsmSubtrahend (another terrain source), or the reverse with ndsmInvert, plus ndsmOffset (differences smaller than ndsmDeadband either way are no data); building and canopy heights for a DSM minus a DTM" },
   svf: { unit: "1", description: "Sky View Factor, the visible share of the sky, 0 to 1 (1: flat open ground); the app's ramp reads it as a percentage", to: () => ({ a: 1 / 100, b: 0 }) },
@@ -665,6 +665,92 @@ export async function encodeValues(values, { world, x0, y0, width, height, forma
 /** A rectangle's values, encoded (valuesOf, then encodeValues). */
 export async function valueTile(how, mode, args) {
   return encodeValues(await valuesOf(how, mode, args), args)
+}
+
+// ── Statistics of a rectangle ─────────────────────────────────────────────
+
+/** The numbers of a list of values (NaN: no data): how many, how many hold
+ *  data, min, max, mean, standard deviation (of the population), sum,
+ *  percentiles (linear between the two nearest ranks), a histogram of
+ *  `bins` equal bins from histogramMin to histogramMax (the min and max by
+ *  default; values outside are counted as `under` and `over`), and for each
+ *  threshold of `above` and `below` the pixels strictly above or below it
+ *  with their share of the valid ones. Plain, so the tests call it. */
+export function summarize(values, { percentiles = [5, 25, 50, 75, 95], bins = 32, histogramMin, histogramMax, above = [], below = [] } = {}) {
+  let valid = 0
+  for (let i = 0; i < values.length; i++) if (Number.isFinite(values[i])) valid++
+  const out = { count: values.length, valid, validShare: values.length ? valid / values.length : 0 }
+  if (!valid) return { ...out, min: null, max: null, mean: null, stddev: null, sum: null, percentiles: {}, histogram: null, above: above.map((threshold) => ({ threshold, count: 0, share: null })), below: below.map((threshold) => ({ threshold, count: 0, share: null })) }
+  const sorted = new Float32Array(valid)
+  let k = 0, sum = 0
+  for (let i = 0; i < values.length; i++) if (Number.isFinite(values[i])) { sorted[k++] = values[i]; sum += values[i] }
+  sorted.sort()
+  const mean = sum / valid
+  let sq = 0
+  for (let i = 0; i < valid; i++) { const d = sorted[i] - mean; sq += d * d }
+  const at = (p) => { const r = (p / 100) * (valid - 1), a = Math.floor(r), b = Math.min(valid - 1, a + 1); return sorted[a] + (sorted[b] - sorted[a]) * (r - a) }
+  // The first index whose value is >= v (lower), or > v (upper).
+  const rank = (v, upper) => { let lo = 0, hi = valid; while (lo < hi) { const m = (lo + hi) >> 1; if (upper ? sorted[m] <= v : sorted[m] < v) lo = m + 1; else hi = m } return lo }
+  const min = sorted[0], max = sorted[valid - 1]
+  let histogram = null
+  if (bins > 0) {
+    const lo = histogramMin ?? min, hi = histogramMax ?? max
+    const counts = new Array(bins).fill(0)
+    let under = 0, over = 0
+    const span = hi - lo
+    for (let i = 0; i < valid; i++) {
+      const v = sorted[i]
+      if (v < lo) under++
+      else if (v > hi) over++
+      else counts[span > 0 ? Math.min(bins - 1, Math.floor(((v - lo) / span) * bins)) : 0]++
+    }
+    histogram = { min: lo, max: hi, bins, counts, under, over }
+  }
+  return {
+    ...out, min, max, mean, stddev: Math.sqrt(sq / valid), sum,
+    percentiles: Object.fromEntries(percentiles.map((p) => [String(p), at(p)])),
+    histogram,
+    above: above.map((threshold) => { const count = valid - rank(threshold, true); return { threshold, count, share: count / valid } }),
+    below: below.map((threshold) => { const count = rank(threshold, false); return { threshold, count, share: count / valid } }),
+  }
+}
+
+/** A box in degrees as a rectangle of the Web Mercator world, exactly:
+ *  `width` pixels across it (or one every `resolution` metres on the ground
+ *  at its middle latitude), the height that keeps the pixels square, at
+ *  most 4096 a side. */
+export function boxRect([w, s, e, n], { width, resolution } = {}) {
+  const my = (la) => (1 - Math.asinh(Math.tan((la * PI) / 180)) / PI) / 2
+  const fx = (e - w) / 360, fy = my(s) - my(n)
+  if (resolution !== undefined) width = (fx * EARTH * Math.cos((((s + n) / 2) * PI) / 180)) / resolution
+  width = Math.round(width ?? 1024)
+  if (width * (fy / fx) > 4096) width = Math.floor(4096 * (fx / fy))
+  width = Math.min(4096, Math.max(16, width))
+  const world = width / fx
+  return { world, x0: ((w + 180) / 360) * world, y0: my(n) * world, width, height: Math.max(16, Math.round(fy * world)) }
+}
+
+/** One mode's values over a rectangle, summed up: the JSON of
+ *  /bbox/.../stats.json. `pixelSizeM` is a pixel's side on the ground at the
+ *  rectangle's middle latitude, `areaM2` the ground the valid pixels cover. */
+export async function statsTile(how, mode, args) {
+  const values = await valuesOf(how, mode, args)
+  return Buffer.from(JSON.stringify(await statsOf(how, mode, args, values)))
+}
+
+/** The same as an object (the MCP server's box_statistics). */
+export async function statsOf(how, mode, args, values) {
+  const { world, x0, y0, width, height } = args
+  values ??= await valuesOf(how, mode, args)
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y0 + height / 2)) / world))) * 180) / Math.PI
+  const pixelSizeM = (EARTH / world) * Math.cos((lat * Math.PI) / 180)
+  const stats = summarize(values, args.stats)
+  const lng = (x) => (x / world) * 360 - 180, la = (y) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / world))) * 180) / Math.PI
+  return {
+    mode, unit: args.unit ?? valueUnit(mode, how.state), source: how.dem.id ?? null,
+    bbox: [lng(x0), la(y0 + height), lng(x0 + width), la(y0)], width, height, pixelSizeM, areaM2: stats.valid * pixelSizeM * pixelSizeM,
+    ...stats,
+  }
 }
 
 // ── Quantized mesh: the source as Cesium terrain ────────────────────────────
@@ -1069,7 +1155,7 @@ async function vectorFeatures(A, template, maxzoom, { world, x0, y0, width, heig
 function isolineSetup(A, dem, s, baseUrl) {
   const up = { template: dem.tiles, encoding: dem.encoding, tileSize: dem.tileSize, maxzoom: dem.maxzoom }
   const derived = {
-    curvatureMode: s.curvatureMode, lrmRadius: s.lrmRadius, svfRadius: s.svfRadius, svfPrecision: s.svfPrecision,
+    curvatureMode: s.curvatureMode, lrmRadius: s.lrmRadius, lrmMetric: A.lrmMetricOf(s), svfRadius: s.svfRadius, svfPrecision: s.svfPrecision,
     opennessRadius: s.opennessRadius, opennessMode: s.opennessMode, opennessPrecision: s.opennessPrecision,
     localDominanceMinRadius: s.localDominanceMinRadius, localDominanceMaxRadius: s.localDominanceMaxRadius,
   }

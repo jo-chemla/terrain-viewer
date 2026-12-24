@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs"
 import { blockOf, viewOf, sources, viewQuery } from "./server.mjs"
 import { DOCS_COPY, docsCopyText } from "./openapi.mjs"
 import { viewToQuery, queryToView } from "./url.mjs"
-import { plan } from "./direct.mjs"
+import { plan, summarize } from "./direct.mjs"
 import { stacItem, PROCESSING_EXT, VERSION } from "./stac.mjs"
 
 // A JSON Schema check, the subset the vendored STAC Processing extension
@@ -54,6 +54,23 @@ function assertStacItem(item) {
   assert.ok(item.links.some((l) => l.rel === "derived_from"))
   assert.ok(Object.values(item.assets).every((a) => typeof a.href === "string"))
   assert.deepEqual(schemaErrors(PROCESSING_SCHEMA, item), [])
+}
+
+// The statistics of a list of values (direct.mjs summarize).
+{
+  const v = Float32Array.from([1, 2, 3, 4, NaN, 5, 6, 7, 8, 9, NaN, 10])
+  const s = summarize(v, { percentiles: [0, 50, 100, 25], bins: 3, above: [3, 10], below: [3, 0] })
+  assert.equal(s.count, 12); assert.equal(s.valid, 10); assert.ok(Math.abs(s.validShare - 10 / 12) < 1e-12)
+  assert.equal(s.min, 1); assert.equal(s.max, 10); assert.equal(s.mean, 5.5); assert.equal(s.sum, 55)
+  assert.ok(Math.abs(s.stddev - Math.sqrt(8.25)) < 1e-9)
+  assert.deepEqual(s.percentiles, { 0: 1, 50: 5.5, 100: 10, 25: 3.25 })
+  assert.deepEqual(s.histogram, { min: 1, max: 10, bins: 3, counts: [3, 3, 4], under: 0, over: 0 })
+  assert.deepEqual(s.above, [{ threshold: 3, count: 7, share: 0.7 }, { threshold: 10, count: 0, share: 0 }])
+  assert.deepEqual(s.below, [{ threshold: 3, count: 2, share: 0.2 }, { threshold: 0, count: 0, share: 0 }])
+  const clipped = summarize(v, { bins: 2, histogramMin: 3, histogramMax: 7 })
+  assert.deepEqual(clipped.histogram, { min: 3, max: 7, bins: 2, counts: [2, 3], under: 2, over: 3 })
+  const none = summarize(Float32Array.from([NaN, NaN]), { above: [1] })
+  assert.equal(none.valid, 0); assert.equal(none.mean, null); assert.equal(none.histogram, null); assert.deepEqual(none.above, [{ threshold: 1, count: 0, share: null }])
 }
 
 // The validator rejects what the schema rejects.
@@ -1007,6 +1024,34 @@ function assertStacItem(item) {
     const bboxItem = await get("/bbox/7.6,45.95,7.7,46/200x200.tif.stac.json?modes=slope")
     assert.equal(bboxItem.status, 200)
     const bi = await bboxItem.json(); assertStacItem(bi); assert.deepEqual(bi.bbox, [7.6, 45.95, 7.7, 46])
+    // /bbox/.../stats.json: the values of the .tif, summed up.
+    const statsRes = await get("/bbox/7.6,45.95,7.7,46/stats.json?modes=slope&width=200&above=30,45&below=10&percentiles=50,90&bins=9&histogramMin=0&histogramMax=90")
+    assert.equal(statsRes.status, 200, await statsRes.clone().text()); assert.match(statsRes.headers.get("content-type"), /application\/json/)
+    const st = await statsRes.json()
+    assert.equal(st.mode, "slope"); assert.equal(st.unit, "degree"); assert.equal(st.width, 200); assert.equal(st.count, st.width * st.height)
+    assert.equal(st.valid, st.count); assert.equal(st.validShare, 1)
+    assert.ok(st.min >= 0 && st.max <= 90 && st.min <= st.percentiles["50"] && st.percentiles["50"] <= st.percentiles["90"] && st.percentiles["90"] <= st.max)
+    assert.ok(st.mean > 10 && st.mean < 60, `mean slope near the Matterhorn: ${st.mean}`)
+    assert.ok(st.pixelSizeM > 30 && st.pixelSizeM < 45, `a pixel of ${st.pixelSizeM} m`)
+    assert.equal(st.histogram.counts.length, 9); assert.equal(st.histogram.counts.reduce((a, b) => a + b, 0) + st.histogram.under + st.histogram.over, st.valid)
+    assert.deepEqual(st.above.map((a) => a.threshold), [30, 45]); assert.ok(st.above[0].share > st.above[1].share && st.above[1].share > 0)
+    assert.ok(st.below[0].share > 0 && st.below[0].share < 1)
+    // The same numbers as the GeoTIFF of the box.
+    {
+      const { fromArrayBuffer } = await import("geotiff")
+      const tif = await (await fromArrayBuffer(await (await get("/bbox/7.6,45.95,7.7,46/200x200.tif?modes=slope")).arrayBuffer())).getImage()
+      const [band] = await tif.readRasters()
+      assert.equal(band.length, st.count)
+      let sum = 0, over = 0
+      for (const v of band) { sum += v; if (v > 30) over++ }
+      assert.ok(Math.abs(sum / band.length - st.mean) < 1e-3, "the mean of the GeoTIFF"); assert.equal(over, st.above[0].count)
+    }
+    const byRes = await (await get("/bbox/7.6,45.95,7.7,46/stats.json?modes=elevation&resolution=50&bins=0")).json()
+    assert.ok(Math.abs(byRes.pixelSizeM - 50) < 0.5, `resolution=50 gives pixels of ${byRes.pixelSizeM} m`); assert.equal(byRes.histogram, null); assert.equal(byRes.unit, "m")
+    assert.equal((await get("/bbox/7.6,45.95,7.7,46/stats.json?modes=slope,aspect")).status, 400, "one mode at a time")
+    assert.equal((await get("/bbox/7.6,45.95,7.7,46/stats.json?modes=hillshade")).status, 400, "a mode with values")
+    assert.equal((await get("/bbox/7.6,45.95,7.7,46/stats.json?modes=slope&percentiles=150")).status, 400)
+    assert.equal((await get("/bbox/7.6,45.95,7.7,46/stats.json?modes=slope&above=x")).status, 400)
     assert.equal((await get("/bbox/7.6,45.95/300x200.png")).status, 400, "a box is four numbers")
     assert.equal((await get("/bbox/7.6,45.95,7.7,46/300.png")).status, 404)
 

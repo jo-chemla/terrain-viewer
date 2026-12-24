@@ -6,8 +6,8 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import {
-  slope, aspect, tpi, tri, roughness, curvature, blobness, skyViewFactor, openness, localDominance, localReliefModel,
-  normals, castShadow, exactMask, padGrid, coarseLevel, KERNELS, type DemGrid,
+  slope, aspect, tpi, tri, roughness, curvature, blobness, skyViewFactor, openness, localDominance, localReliefModel, gaussianLocalReliefModel,
+  gaussianBlur, gaussianReliefPlan, normals, castShadow, exactMask, padGrid, coarseLevel, KERNELS, type DemGrid,
 } from "../src/kernels/index.ts"
 
 const PX = 5
@@ -141,6 +141,60 @@ test("local relief model and local dominance: a small bump on a wide slope", () 
   let mean = 0
   for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) mean += g.data[r * 128 + c]
   close(level.padded[level.stride + 1], mean / 256, 1e-3)
+})
+
+test("metric local relief model: radii in metres give the same relief at two pixel sizes", () => {
+  // A bump 3 m high and 6 m wide (sigma) on a slope, sampled at 5 m and at 2.5 m.
+  const f = (x: number, y: number) => 200 + 0.05 * x + 0.02 * y + 3 * Math.exp(-((x - 320) ** 2 + (y - 320) ** 2) / (2 * 6 ** 2))
+  const coarse = grid(128, 128, f), fine = grid(256, 256, (x, y) => f(x, y - 2.5), 2.5)
+  // One scale of 40 m: a Gaussian of sigma 20 m. Blurring a Gaussian bump of
+  // sigma 6 leaves 6² / (6² + 20²) of its height at the centre.
+  const want = 3 * (1 - 36 / (36 + 400))
+  const a = gaussianLocalReliefModel(coarse, { scalesM: [40] }), b = gaussianLocalReliefModel(fine, { scalesM: [40] })
+  close(at(coarse, a, 64, 63), want, 0.12, "the bump at 5 m pixels")
+  close(at(fine, b, 128, 126), want, 0.12, "the bump at 2.5 m pixels")
+  close(at(coarse, a, 64, 63), at(fine, b, 128, 126), 0.1, "the same relief at both pixel sizes")
+  close(at(coarse, a, 40, 85), 0, 0.01, "a plane has no local relief")
+  // The default scales and weights (8, 18 and 35 m at 0.45, 0.35 and 0.20).
+  const mixed = gaussianLocalReliefModel(fine)
+  const single = [8, 18, 35].map((r) => at(fine, gaussianLocalReliefModel(fine, { scalesM: [r] }), 128, 126))
+  close(at(fine, mixed, 128, 126), 0.45 * single[0] + 0.35 * single[1] + 0.2 * single[2], 1e-4, "the weighted mix of the three scales")
+  assert.ok(single[0] < single[1] && single[1] < single[2], "a wider radius leaves more of the bump")
+  // A hole is left out of the blur, not read as a pit at sea level.
+  const holed: DemGrid = { ...coarse, valid: new Uint8Array(128 * 128).fill(1), data: Float32Array.from(coarse.data) }
+  holed.valid![85 * 128 + 43] = 0; holed.data[85 * 128 + 43] = 0
+  const withHole = gaussianLocalReliefModel(holed, { scalesM: [40] })
+  close(at(holed, withHole, 40, 85), 0, 0.02, "beside a hole")
+  assert.equal(at(holed, withHole, 43, 85), 0, "on a hole")
+})
+
+test("gaussian blur: the box passes follow the exact kernel, and the plan caps the radius", () => {
+  // An impulse blurred with sigma 6 by the box passes, against the Gaussian.
+  const w = 81, src = new Float32Array(w * w)
+  src[40 * w + 40] = 1
+  const blurred = gaussianBlur(src, w, w, 6)
+  let sum = 0, worst = 0, spread = 0
+  for (let r = 0; r < w; r++) for (let c = 0; c < w; c++) {
+    const v = blurred[r * w + c]
+    sum += v
+    spread += v * (c - 40) ** 2
+    worst = Math.max(worst, Math.abs(v - Math.exp(-((r - 40) ** 2 + (c - 40) ** 2) / 72) / (72 * Math.PI)))
+  }
+  close(sum, 1, 1e-4, "the blur keeps the total")
+  close(Math.sqrt(spread), 6, 1e-3, "the blur's sigma")
+  assert.ok(worst < 0.08 / (72 * Math.PI), `at most 8% of the peak away from a Gaussian in two dimensions (${worst * 72 * Math.PI})`)
+  // The exact kernel below 2 pixels.
+  const small = gaussianBlur(src, w, w, 1)
+  close(small[40 * w + 40], 1 / (2 * Math.PI), 2e-3, "the peak of a sigma 1 Gaussian")
+  // 35 m on 0.5 m pixels: sigma 35 pixels, a border of 105.
+  const plan = gaussianReliefPlan([8, 18, 35], [0.45, 0.35, 0.2], 0.5, 512)
+  assert.deepEqual(plan.sigmasPx, [8, 18, 35]); assert.equal(plan.haloPx, 105); assert.equal(plan.capped, false)
+  // On 0.1 m pixels 35 m would need 525 pixels: narrowed to what 256 allow.
+  const tight = gaussianReliefPlan([8, 35], undefined, 0.1, 512)
+  assert.equal(tight.capped, true); assert.equal(tight.haloPx, 256); close(tight.maxRadiusM, 256 / 3 * 0.1 * 2, 1e-9)
+  assert.deepEqual(tight.usedScalesM, [8, tight.maxRadiusM]); assert.deepEqual(tight.weights, [1, 1])
+  // A small tile caps sooner: its border is at most one tile.
+  assert.equal(gaussianReliefPlan([1000], undefined, 1, 64).haloPx, 64)
 })
 
 test("blobness: a mound is a blob, a ridge is an edge with an axis", () => {

@@ -3,7 +3,7 @@
   "info": {
     "title": "Terrain Viewer tile service",
     "version": "0.1.0",
-    "description": "## Quick start\n\nCopy an address into QGIS (XYZ Tiles), MapLibre, CesiumJS or Blender. `{z}/{x}/{y}` stay as they are: the client fills them.\n\n**Slope, Mapterhorn, XYZ tiles** (any mode of `/processes`, several comma-separated; the source id is the path segment after `/terrain-tiles/` (`/terrain-sources` lists them))\n\n```text\nhttp://localhost:3400/terrain-tiles/mapterhorn/{z}/{x}/{y}.png?modes=slope\n```\n\n**Sky-view factor, IGN RGE ALTI (France), XYZ tiles** (zoom 12 and finer; the first tiles of an area take a second or two)\n\n```text\nhttp://localhost:3400/terrain-tiles/custom-fr-ign-rgealti-highres/{z}/{x}/{y}.png?modes=svf\n```\n\n**A source given by its address (Terrarium tiles, a COG, a VRT, JSON)** (the query form, for anything that is not a library id)\n\n```text\nhttp://localhost:3400/terrain-tiles/{z}/{x}/{y}.png?modes=hillshade&terrainSource=https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png\n```\n\n**Cesium terrain (quantized mesh), Mapterhorn: the layer.json** (CesiumJS, Blender's OGC 3D Tiles add-on as a *Quantized-mesh terrain* entry; martini mesher, heights above the ellipsoid (geoid added))\n\n```text\nhttp://localhost:3400/quantized-mesh/mapterhorn/layer.json\n```\n\n**The same, meshed by delatin** (half the triangles, three times slower to make)\n\n```text\nhttp://localhost:3400/quantized-mesh/mapterhorn/layer.json?mesher=delatin\n```\n\n**Imagery: Esri Wayback of 2020, XYZ tiles** (dated imagery and the built-in basemaps by id: `/basemaps`)\n\n```text\nhttp://localhost:3400/basemap-tiles/wayback/{z}/{x}/{y}.jpg?imageryDate=2020-01-01\n```\n\n**A picture of a box** (west,south,east,north; `.tif` with one mode for its values)\n\n```text\nhttp://localhost:3400/bbox/7.6,45.95,7.7,46/800x600.png?terrainSource=mapterhorn&modes=hillshade,contours\n```\n\n**A colour ramp as a picture** (a legend; `orientation=vertical`; the ids: `/colorramps`)\n\n```text\nhttp://localhost:3400/colorramps/slope-plantopo.png?width=256&height=16\n```\n\n**The STAC Item of a tile** (any raster export's address plus `.stac.json`)\n\n```text\nhttp://localhost:3400/terrain-tiles/mapterhorn/12/2133/1449.png.stac.json?modes=slope\n```\n\n**Building shadows from Overture's buildings, XYZ tiles** (zoom 13 and finer; `buildingShadowSource`: an id of `/building-sources`, or a PMTiles, TileJSON or `{z}/{x}/{y}` address with `buildingShadowLayer` and `buildingShadowHeightField`)\n\n```text\nhttp://localhost:3400/terrain-tiles/{z}/{x}/{y}.png?modes=buildingShadows&buildingShadowSource=overture-buildings&illuminationDir=135&illuminationAlt=25\n```\n\n**The terrain sources, by id** (what `/terrain-tiles/{source}/...`, `/quantized-mesh/{source}/...` and `terrainSource` take; one with its description, page and citation: `/terrain-sources/{id}`; `doi` where the dataset has one)\n\n```text\nhttp://localhost:3400/terrain-sources\n```\n\n**The modes, as OGC API - Processes** (each mode's settings: `/processes/{id}`)\n\n```text\nhttp://localhost:3400/processes\n```\n\n**Addresses.** A library id goes in the path, as `{source}`: `/terrain-tiles/{source}/{z}/{x}/{y}.png`, `/basemap-tiles/{source}/{z}/{x}/{y}.jpg`, `/quantized-mesh/{source}/layer.json`. Anything else (a tile address, a COG, a VRT, a JSON configuration) goes in the query: `/terrain-tiles/{z}/{x}/{y}.png?terrainSource=...`, `/basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=...`, `/quantized-mesh/custom/layer.json?terrainSource=...` (`custom` in the path means the same everywhere). Both forms answer the same tile.\n\n## About\n\nWhat Terrain Viewer draws, as map tiles and as pictures of a viewport. Two engines draw them. The direct engine computes every 2D terrain mode in the server with the app's own code, reading the elevation with the app's own readers (tile pyramids, COG, VRT, WMS and WCS, LERC, quantized mesh, PMTiles, differences), in a fraction of a second. For everything else the app itself renders them in a headless browser, so every source it reads and every mode it computes comes out as in the app: a tile is drawn with the 2048 px block around it and the block is kept a week, so the first tile of a block takes seconds and its neighbours milliseconds. Web Mercator only.\n\nThe elevation modes are at `/terrain-tiles`, the imagery at `/basemap-tiles` (as the app composes it) and `/raster-tiles` (one raster source retiled: COG, VRT, WMS, WCS, ArcGIS, WMTS, XYZ, PMTiles), the terrain as Cesium meshes at `/quantized-mesh`. Each mode is described as an OGC API - Processes process at `/processes/{id}`: its settings with their types, ranges and defaults.\n\n**How several modes stack.** `modes=a,b,c` draws them in one tile, in the map's order, never in the order written: bottom to top, `colorRelief`, `slope`, `aspect`, `tri`, `curvature`, `tpi`, `lrm`, `ndsm`, `rem`, `roughness`, `shapeIndex`, `blobness`, `eigenRatio`, `orientation`, `svf`, `openness`, `localDominance`, `hillshade`, `matcap`, `phong`, `shadows`, `buildingShadows`, `isoline`, `graticules`, `moundDetector`, `planeSlicer`, `contours`. The last is on top (the contours over everything, the colour relief at the bottom). `/processes/{id}` gives each mode's place as `x-tv-stack-rank` (0 at the bottom).\n\n**Opacity.** A mode's opacity is its own parameter (`slopeOpacity`, `svfOpacity`, `phongOpacity`, ... named in `x-tv-opacity-key`) times its panel group's (`terrainAnalysisOpacity`, `reliefVisualizationOpacity`, `lightingEffectsOpacity`, listed in `x-tv-group-opacity-keys`), each 0 to 1: `slopeOpacity=0.5&terrainAnalysisOpacity=0.4` draws the slope at 0.2. The group's opacity scales every mode of the group, each one separately (not the group flattened first).\n\n**Blending.** Over the map's background (white, black with `theme=dark`, transparent with `background=none`), each layer is drawn source-over with that opacity. The shading layers are different: the hillshade is a half-transparent dark and light layer drawn over what is under it; Phong and matcap multiply the colours under them and add their highlight; the terrain and building shadows darken. In a GIS, stack them with a multiply blend (the QGIS project does). The overlays (contours, iso-line, graticule, mound markers, plane slicer) are lines and areas over everything.\n\n**Defaults.** Without `modes`, the hillshade alone. Given without `hillshade`, the hillshade is off. A mode's group switch does not bring the group's default mode with it (asking for `aspect` does not also draw `slope`).\n\n**Refused together.** `basemap` with a terrain mode on `/terrain-tiles` (400: ask `/basemap-tiles` for the imagery and stack the two in the client; `/render` draws them in one picture). Any terrain mode on `/basemap-tiles` (400). On `.pbf`/`.mvt`, any mode that is only a picture: only `contours`, `isoline`, `moundDetector`, `graticules` and `planeSlicer` are vector (400). On `.tif` and `encoding=`, more than one mode, or a mode without values (400). `engine=direct` with a mode or source only the browser draws (400). Otherwise any set of modes stacks.",
+    "description": "## Quick start\n\nCopy an address into QGIS (XYZ Tiles), MapLibre, CesiumJS or Blender. `{z}/{x}/{y}` stay as they are: the client fills them.\n\n**Slope, Mapterhorn, XYZ tiles** (any mode of `/processes`, several comma-separated; the source id is the path segment after `/terrain-tiles/` (`/terrain-sources` lists them))\n\n```text\nhttp://localhost:3400/terrain-tiles/mapterhorn/{z}/{x}/{y}.png?modes=slope\n```\n\n**Sky-view factor, IGN RGE ALTI (France), XYZ tiles** (zoom 12 and finer; the first tiles of an area take a second or two)\n\n```text\nhttp://localhost:3400/terrain-tiles/custom-fr-ign-rgealti-highres/{z}/{x}/{y}.png?modes=svf\n```\n\n**A source given by its address (Terrarium tiles, a COG, a VRT, JSON)** (the query form, for anything that is not a library id)\n\n```text\nhttp://localhost:3400/terrain-tiles/{z}/{x}/{y}.png?modes=hillshade&terrainSource=https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png\n```\n\n**Cesium terrain (quantized mesh), Mapterhorn: the layer.json** (CesiumJS, Blender's OGC 3D Tiles add-on as a *Quantized-mesh terrain* entry; martini mesher, heights above the ellipsoid (geoid added))\n\n```text\nhttp://localhost:3400/quantized-mesh/mapterhorn/layer.json\n```\n\n**The same, meshed by delatin** (half the triangles, three times slower to make)\n\n```text\nhttp://localhost:3400/quantized-mesh/mapterhorn/layer.json?mesher=delatin\n```\n\n**Imagery: Esri Wayback of 2020, XYZ tiles** (dated imagery and the built-in basemaps by id: `/basemaps`)\n\n```text\nhttp://localhost:3400/basemap-tiles/wayback/{z}/{x}/{y}.jpg?imageryDate=2020-01-01\n```\n\n**A picture of a box** (west,south,east,north; `.tif` with one mode for its values)\n\n```text\nhttp://localhost:3400/bbox/7.6,45.95,7.7,46/800x600.png?terrainSource=mapterhorn&modes=hillshade,contours\n```\n\n**Statistics of a box** (count, mean, percentiles, histogram, shares above and below thresholds)\n\n```text\nhttp://localhost:3400/bbox/7.6,45.95,7.7,46/stats.json?terrainSource=mapterhorn&modes=slope&below=7.5\n```\n\n**A colour ramp as a picture** (a legend; `orientation=vertical`; the ids: `/colorramps`)\n\n```text\nhttp://localhost:3400/colorramps/slope-plantopo.png?width=256&height=16\n```\n\n**The STAC Item of a tile** (any raster export's address plus `.stac.json`)\n\n```text\nhttp://localhost:3400/terrain-tiles/mapterhorn/12/2133/1449.png.stac.json?modes=slope\n```\n\n**Building shadows from Overture's buildings, XYZ tiles** (zoom 13 and finer; `buildingShadowSource`: an id of `/building-sources`, or a PMTiles, TileJSON or `{z}/{x}/{y}` address with `buildingShadowLayer` and `buildingShadowHeightField`)\n\n```text\nhttp://localhost:3400/terrain-tiles/{z}/{x}/{y}.png?modes=buildingShadows&buildingShadowSource=overture-buildings&illuminationDir=135&illuminationAlt=25\n```\n\n**The terrain sources, by id** (what `/terrain-tiles/{source}/...`, `/quantized-mesh/{source}/...` and `terrainSource` take; one with its description, page and citation: `/terrain-sources/{id}`; `doi` where the dataset has one)\n\n```text\nhttp://localhost:3400/terrain-sources\n```\n\n**The modes, as OGC API - Processes** (each mode's settings: `/processes/{id}`)\n\n```text\nhttp://localhost:3400/processes\n```\n\n**Addresses.** A library id goes in the path, as `{source}`: `/terrain-tiles/{source}/{z}/{x}/{y}.png`, `/basemap-tiles/{source}/{z}/{x}/{y}.jpg`, `/quantized-mesh/{source}/layer.json`. Anything else (a tile address, a COG, a VRT, a JSON configuration) goes in the query: `/terrain-tiles/{z}/{x}/{y}.png?terrainSource=...`, `/basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=...`, `/quantized-mesh/custom/layer.json?terrainSource=...` (`custom` in the path means the same everywhere). Both forms answer the same tile.\n\n## About\n\nWhat Terrain Viewer draws, as map tiles and as pictures of a viewport. Two engines draw them. The direct engine computes every 2D terrain mode in the server with the app's own code, reading the elevation with the app's own readers (tile pyramids, COG, VRT, WMS and WCS, LERC, quantized mesh, PMTiles, differences), in a fraction of a second. For everything else the app itself renders them in a headless browser, so every source it reads and every mode it computes comes out as in the app: a tile is drawn with the 2048 px block around it and the block is kept a week, so the first tile of a block takes seconds and its neighbours milliseconds. Web Mercator only.\n\nThe elevation modes are at `/terrain-tiles`, the imagery at `/basemap-tiles` (as the app composes it) and `/raster-tiles` (one raster source retiled: COG, VRT, WMS, WCS, ArcGIS, WMTS, XYZ, PMTiles), the terrain as Cesium meshes at `/quantized-mesh`. Each mode is described as an OGC API - Processes process at `/processes/{id}`: its settings with their types, ranges and defaults.\n\n**How several modes stack.** `modes=a,b,c` draws them in one tile, in the map's order, never in the order written: bottom to top, `colorRelief`, `slope`, `aspect`, `tri`, `curvature`, `tpi`, `lrm`, `ndsm`, `rem`, `roughness`, `shapeIndex`, `blobness`, `eigenRatio`, `orientation`, `svf`, `openness`, `localDominance`, `hillshade`, `matcap`, `phong`, `shadows`, `buildingShadows`, `isoline`, `graticules`, `moundDetector`, `planeSlicer`, `contours`. The last is on top (the contours over everything, the colour relief at the bottom). `/processes/{id}` gives each mode's place as `x-tv-stack-rank` (0 at the bottom).\n\n**Opacity.** A mode's opacity is its own parameter (`slopeOpacity`, `svfOpacity`, `phongOpacity`, ... named in `x-tv-opacity-key`) times its panel group's (`terrainAnalysisOpacity`, `reliefVisualizationOpacity`, `lightingEffectsOpacity`, listed in `x-tv-group-opacity-keys`), each 0 to 1: `slopeOpacity=0.5&terrainAnalysisOpacity=0.4` draws the slope at 0.2. The group's opacity scales every mode of the group, each one separately (not the group flattened first).\n\n**Blending.** Over the map's background (white, black with `theme=dark`, transparent with `background=none`), each layer is drawn source-over with that opacity. The shading layers are different: the hillshade is a half-transparent dark and light layer drawn over what is under it; Phong and matcap multiply the colours under them and add their highlight; the terrain and building shadows darken. In a GIS, stack them with a multiply blend (the QGIS project does). The overlays (contours, iso-line, graticule, mound markers, plane slicer) are lines and areas over everything.\n\n**Defaults.** Without `modes`, the hillshade alone. Given without `hillshade`, the hillshade is off. A mode's group switch does not bring the group's default mode with it (asking for `aspect` does not also draw `slope`).\n\n**Refused together.** `basemap` with a terrain mode on `/terrain-tiles` (400: ask `/basemap-tiles` for the imagery and stack the two in the client; `/render` draws them in one picture). Any terrain mode on `/basemap-tiles` (400). On `.pbf`/`.mvt`, any mode that is only a picture: only `contours`, `isoline`, `moundDetector`, `graticules` and `planeSlicer` are vector (400). On `.tif` and `encoding=`, more than one mode, or a mode without values (400). `engine=direct` with a mode or source only the browser draws (400). Otherwise any set of modes stacks.",
     "license": {
       "name": "MIT",
       "url": "https://github.com/Iconem/terrain-viewer"
@@ -2537,6 +2537,358 @@
           },
           "500": {
             "description": "The app could not be rendered; the body says why",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bbox/{bbox}/stats.json": {
+      "get": {
+        "tags": [
+          "Values"
+        ],
+        "operationId": "bboxStats",
+        "summary": "Statistics of one mode's values over a box",
+        "description": "One mode's values over the box, summed up instead of sent as a GeoTIFF: how many pixels, how many hold data, minimum, maximum, mean, standard deviation, percentiles, a histogram, and the share of the valid pixels above or below thresholds. The values are the ones `/bbox/{bbox}/{width}x{height}.tif` returns, sampled on `width` pixels across the box (or one pixel every `resolution` metres). Examples: the share of canopy above 3 m is `modes=ndsm&ndsmSubtrahend=<terrain model>&above=3` on a surface model; the mean and median slope are `modes=slope`. An answer with holes (`validShare` below 1) is not cached, so a source that failed for a moment is asked again.",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^-?[\\d.]+,-?[\\d.]+,-?[\\d.]+,-?[\\d.]+$"
+            },
+            "description": "west,south,east,north in degrees.",
+            "example": "7.6,45.95,7.7,46"
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 16,
+              "maximum": 4096,
+              "default": 1024
+            },
+            "description": "Pixels sampled across the box (the height keeps them square in Web Mercator, at most 4096 a side)."
+          },
+          {
+            "name": "resolution",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "description": "In place of `width`: metres on the ground a pixel, at the box's middle latitude.",
+            "example": 1
+          },
+          {
+            "name": "percentiles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "5,25,50,75,95"
+            },
+            "description": "Percentiles to return, comma-separated, 0 to 100 (50 is the median)."
+          },
+          {
+            "name": "above",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Thresholds, comma-separated: for each, the pixels strictly above it and their share of the valid pixels.",
+            "example": "3"
+          },
+          {
+            "name": "below",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Thresholds, comma-separated: for each, the pixels strictly below it and their share of the valid pixels."
+          },
+          {
+            "name": "bins",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1024,
+              "default": 32
+            },
+            "description": "Bins of the histogram; 0 for none."
+          },
+          {
+            "name": "histogramMin",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "description": "Lower edge of the histogram (default: the minimum). Values below are counted in `under`."
+          },
+          {
+            "name": "histogramMax",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "description": "Upper edge of the histogram (default: the maximum). Values above are counted in `over`."
+          },
+          {
+            "name": "terrainSource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The elevation source: an id from `/terrain-sources`, a tile address or a JSON configuration."
+          },
+          {
+            "name": "modes",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "elevation",
+                "colorRelief",
+                "slope",
+                "aspect",
+                "tri",
+                "tpi",
+                "roughness",
+                "curvature",
+                "shapeIndex",
+                "blobness",
+                "eigenRatio",
+                "orientation",
+                "lrm",
+                "ndsm",
+                "rem",
+                "svf",
+                "openness",
+                "localDominance"
+              ]
+            },
+            "description": "One mode. `elevation` is the source's elevation in metres; the units of the others are listed in `/processes/{id}` (`x-tv-values`) and in the docs: slope and aspect in degrees, TRI, TPI, roughness, LRM and the nDSM / DEM difference (`ndsm`, with `ndsmSubtrahend`) in metres, svf and the eigenvalue ratio a share 0..1, openness and local dominance in degrees, curvature per metre.",
+            "example": "slope"
+          },
+          {
+            "name": "appParams",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "description": "The mode's own URL parameters of the app (curvatureMode, lrmRadius, svfRadius, opennessMode, ...). Its ramp, range and opacity do not change the values."
+          },
+          {
+            "name": "mapboxKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Your Mapbox access token, for the `mapbox` source."
+          },
+          {
+            "name": "maptilerKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Your MapTiler key, for the `maptiler` source."
+          },
+          {
+            "name": "cesiumIonKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Your Cesium ion token, for the `cesium` source."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "description": "The unit of the values (m, degree, 1/m, 1)"
+                    },
+                    "source": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "bbox": {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    },
+                    "width": {
+                      "type": "integer"
+                    },
+                    "height": {
+                      "type": "integer"
+                    },
+                    "pixelSizeM": {
+                      "type": "number",
+                      "description": "A pixel's side on the ground, metres, at the box's middle latitude"
+                    },
+                    "areaM2": {
+                      "type": "number",
+                      "description": "Ground covered by the valid pixels"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "description": "Pixels sampled"
+                    },
+                    "valid": {
+                      "type": "integer",
+                      "description": "Pixels that hold data"
+                    },
+                    "validShare": {
+                      "type": "number"
+                    },
+                    "min": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "max": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "mean": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "stddev": {
+                      "type": "number",
+                      "nullable": true,
+                      "description": "Standard deviation of the population"
+                    },
+                    "sum": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "percentiles": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      },
+                      "description": "By percentile, as {\"50\": 3.2}"
+                    },
+                    "histogram": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "min": {
+                          "type": "number"
+                        },
+                        "max": {
+                          "type": "number"
+                        },
+                        "bins": {
+                          "type": "integer"
+                        },
+                        "counts": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "under": {
+                          "type": "integer"
+                        },
+                        "over": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "above": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "threshold": {
+                            "type": "number"
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "share": {
+                            "type": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "below": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "threshold": {
+                            "type": "number"
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "share": {
+                            "type": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is wrong, or the mode has no values; the body says which",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The source has no data in the box",
             "content": {
               "text/plain": {
                 "schema": {

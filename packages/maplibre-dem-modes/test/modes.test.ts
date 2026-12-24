@@ -6,6 +6,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createDemCore, demSource, terrariumToElevation, type TileImage } from "@iconem/dem-core"
 import { analysisMode, lightingMode, reliefMode, rampTable, type MapLibreProtocols } from "../src/index.ts"
+import { metricLocalReliefPlan } from "../src/relief.ts"
 
 // ---------- the browser, as far as the core needs it ----------
 interface FakeBitmap { width: number; height: number; data: Uint8ClampedArray; close(): void }
@@ -196,6 +197,16 @@ test("reliefMode: flat ground, a pit, and the local relief of a bump", async () 
   assert.ok(depth !== null && depth < -1000 && depth > -2020, `local relief in the pit (${depth})`)
   close(await lrm.valueAt(lngLatOf(4, 4)), 0, 0.5, "local relief away from the pit")
   assert.equal(lrm.source.type, "raster-dem")
+  // The metric model: radii in metres (the pixels are about 150 m here). A
+  // pit of sigma 3 pixels under a Gaussian of sigma 5 pixels keeps
+  // 1 - 9 / (9 + 25) of its depth.
+  const px = metricLocalReliefPlan(Z, Y, N, { scalesM: [1] }).pixelM
+  const metric = reliefMode(maplibregl, pit.dem, { type: "local-relief-model", scalesM: [10 * px] })
+  const metricDepth = await metric.valueAt(centre)
+  assert.ok(metricDepth !== null && Math.abs(metricDepth - -2000 * (1 - 9 / 34)) < 80, `metric local relief in the pit (${metricDepth})`)
+  close(await metric.valueAt(lngLatOf(4, 4)), 0, 0.5, "metric local relief away from the pit")
+  assert.equal(metricLocalReliefPlan(Z, Y, N, { scalesM: [10 * px] }).haloPx, 15)
+  metric.remove()
   for (const mode of [svf, open, dominance, svfPit, lrm]) mode.remove()
 
   assert.throws(() => reliefMode(maplibregl, flat.dem, { type: "nothing" as never }), /unknown type/)

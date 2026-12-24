@@ -13,7 +13,7 @@
 //   svf.set({ radius: 64 })
 import { terrariumTile, radiusToLevels, type ComputePath, type DemSource, type HorizonDirections } from "@iconem/dem-core"
 import { createMode, type CommonModeOptions, type DemMode, type MapLibreProtocols, type Measure } from "./mode.ts"
-import { horizonTile, localDominanceTile, localReliefValues, type HorizonPrecision } from "./relief-tiles.ts"
+import { horizonTile, localDominanceTile, localReliefValues, metricLocalReliefTile, type HorizonPrecision } from "./relief-tiles.ts"
 
 export interface ReliefOptions extends CommonModeOptions {
   type: "sky-view-factor" | "openness" | "local-dominance" | "local-relief-model"
@@ -21,6 +21,14 @@ export interface ReliefOptions extends CommonModeOptions {
    *  8). Local relief model: the radius of the smoothing, snapped to a power
    *  of two between 2 and 64 (default 16). */
   radius?: number
+  /** Local relief model: radii of the smoothing in metres, one per scale
+   *  (for instance [8, 18, 35]). When given, the model is the metric one: the
+   *  tile minus a Gaussian blur of itself (sigma: half a radius) at each
+   *  scale, mixed by `weights`; `radius` is not read. The blur reads at most
+   *  256 pixels beyond a tile, so a radius above about 170 pixels is narrowed. */
+  scalesM?: number[]
+  /** Local relief model with `scalesM`: the weight of each scale (default: equal). */
+  weights?: number[]
   /** Sky-view factor, openness: "precise" marches every pixel of the radius;
    *  "fast" (default) marches powers of two up to 8 pixels and reads coarser
    *  tiles beyond. */
@@ -60,6 +68,7 @@ export function reliefTile(dem: DemSource, z: number, x: number, y: number, opti
     case "local-dominance":
       return localDominanceTile(dem, z, x, y, { minRadiusPx: options.minRadius ?? 8, maxRadiusPx: options.maxRadius ?? 32, compute: options.compute }, signal)
     case "local-relief-model":
+      if (options.scalesM?.length) return metricLocalReliefTile(dem, z, x, y, { scalesM: options.scalesM, weights: options.weights }, signal)
       return localReliefValues(dem, z, x, y, { levels: radiusToLevels(options.radius ?? 16), compute: options.compute }, signal).then(terrariumTile)
     default:
       throw new Error(`reliefMode: unknown type "${(options as { type: string }).type}"`)

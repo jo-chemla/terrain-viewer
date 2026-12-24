@@ -55,7 +55,7 @@ import { buildTriProtocolUrl } from "@/lib/tri-protocol"
 import { buildCurvatureProtocolUrl, type CurvatureMode } from "@/lib/curvature-protocol"
 import { buildTpiProtocolUrl } from "@/lib/tpi-protocol"
 import { buildRoughnessProtocolUrl } from "@/lib/roughness-protocol"
-import { buildLrmProtocolUrl } from "@/lib/lrm-protocol"
+import { buildLrmProtocolUrl, type LrmMetric } from "@/lib/lrm-protocol"
 import { ndsmTileSpec, withNdsmSubtrahend } from "@/lib/ndsm-mode"
 import { buildBlobnessProtocolUrl } from "@/lib/blobness-protocol"
 import { buildSvfProtocolUrl } from "@/lib/svf-protocol"
@@ -758,6 +758,8 @@ export interface ClientDemUpstream {
 export interface DerivedModeParams {
     curvatureMode: CurvatureMode
     lrmRadius: number
+    /** The metric local relief model's scales, when it is the one shown. */
+    lrmMetric?: LrmMetric
     svfRadius: number
     svfPrecision: HorizonPrecision
     opennessRadius: number
@@ -786,7 +788,7 @@ export function derivedModeTemplate(sourceId: string, up: ClientDemUpstream, p: 
             case "blobnessSource": return buildBlobnessProtocolUrl(t, e, n, "blobness")
             case "eigenRatioSource": return buildBlobnessProtocolUrl(t, e, n, "eigen-ratio")
             case "orientationSource": return buildBlobnessProtocolUrl(t, e, n, "orientation")
-            case "lrmSource": return buildLrmProtocolUrl(t, e, n, p.lrmRadius)
+            case "lrmSource": return buildLrmProtocolUrl(t, e, n, p.lrmRadius, p.lrmMetric)
             case "svfSource": return buildSvfProtocolUrl(t, e, n, p.svfRadius, p.svfPrecision)
             case "opennessSource": return buildOpennessProtocolUrl(t, e, n, p.opennessRadius, p.opennessMode, p.opennessPrecision)
             case "localDominanceSource": return buildLocalDominanceProtocolUrl(t, e, n, p.localDominanceMinRadius, p.localDominanceMaxRadius)
@@ -1098,12 +1100,12 @@ TpiSource.displayName = "TpiSource"
 // (like CurvatureSource's mode) it needs a keySuffix to force a fresh Source/tile
 // cache when it changes, instead of maplibre reusing stale tiles keyed by a URL
 // that's about to mean something different.
-export const LrmSource = memo(({ radius, ...props }: Omit<NormalDerivedSourceProps, "sourceId" | "buildUrl" | "keySuffix"> & { radius: number }) => (
+export const LrmSource = memo(({ radius, metric, ...props }: Omit<NormalDerivedSourceProps, "sourceId" | "buildUrl" | "keySuffix"> & { radius: number; metric?: LrmMetric }) => (
     <NormalDerivedSource
         {...props}
         sourceId="lrmSource"
-        keySuffix={`-${radius}`}
-        buildUrl={(template, encoding, tileSize) => buildLrmProtocolUrl(template, encoding, tileSize, radius)}
+        keySuffix={metric ? `-g${metric.scalesM.join("_")}-w${metric.weights.join("_")}` : `-${radius}`}
+        buildUrl={(template, encoding, tileSize) => buildLrmProtocolUrl(template, encoding, tileSize, radius, metric)}
     />
 ))
 LrmSource.displayName = "LrmSource"

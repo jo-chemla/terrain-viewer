@@ -44,7 +44,7 @@ console.log(`view page: ${(item.text.length / 1024).toFixed(0)} KB`)
 // The lookups (network): a place, the datasets there, dated imagery, a picture.
 const call = async (name, args) => { const r = await client.callTool({ name, arguments: args }, { timeout: 90000 }); assert.ok(!r.isError, `${name}: ${JSON.stringify(r.content).slice(0, 300)}`); return r }
 const names = tools.map((t) => t.name).sort().join(",")
-assert.equal(names, "catalog_items,compare_sources,datasets_covering,elevation,export_geotiff,geocode,imagery_dates,open_view,screenshot,search_stac")
+assert.equal(names, "box_statistics,catalog_items,compare_sources,datasets_covering,elevation,export_geotiff,geocode,imagery_dates,open_view,screenshot,search_stac")
 
 const geo = (await call("geocode", { query: "Matterhorn" })).structuredContent.places[0]
 assert.ok(Math.abs(geo.lat - 45.976) < 0.05 && Math.abs(geo.lng - 7.658) < 0.05, JSON.stringify(geo))
@@ -76,6 +76,18 @@ assert.equal(img.getWidth(), tif.widthPx)
 assert.equal(img.getGeoKeys().ProjectedCSTypeGeoKey, 3857)
 assert.ok(band.reduce((m, v) => (v > m ? v : m), -Infinity) > 4300, "the summit is in the raster")
 console.log(`export_geotiff: ${tif.widthPx} x ${tif.heightPx} px, ${tif.groundResolutionM} m, ${tif.minM} to ${tif.maxM} m, EPSG:${img.getGeoKeys().ProjectedCSTypeGeoKey}, origin ${img.getOrigin().slice(0, 2).map(Math.round)}`)
+
+// Statistics of a box: the slope around the Matterhorn, and its elevation.
+const box = { west: 7.62, south: 45.96, east: 7.70, north: 46.0 }
+const slopeStats = (await call("box_statistics", { ...box, mode: "slope", above: [30], below: [10], bins: 9, histogramMin: 0, histogramMax: 90 })).structuredContent
+assert.equal(slopeStats.unit, "degree"); assert.equal(slopeStats.validShare, 1)
+assert.ok(slopeStats.mean > 20 && slopeStats.mean < 60 && slopeStats.above[0].share > 0.3 && slopeStats.below[0].share < 0.3, JSON.stringify(slopeStats).slice(0, 300))
+assert.equal(slopeStats.histogram.counts.reduce((a, b) => a + b, 0), slopeStats.valid)
+const eleStats = (await call("box_statistics", { ...box, resolutionM: 60 })).structuredContent
+assert.ok(eleStats.max > 4300 && eleStats.min > 1500 && Math.abs(eleStats.pixelSizeM - 60) < 1, JSON.stringify(eleStats).slice(0, 300))
+const noMode = await client.callTool({ name: "box_statistics", arguments: { ...box, mode: "hillshade" } }).catch((e) => ({ isError: true }))
+assert.ok(noMode.isError, "a mode without values is refused")
+console.log(`box_statistics: slope mean ${slopeStats.mean} deg, median ${slopeStats.percentiles["50"]}, ${Math.round(slopeStats.above[0].share * 100)}% above 30 deg; elevation ${eleStats.min} to ${eleStats.max} m at ${eleStats.pixelSizeM} m`)
 
 const stac = (await call("search_stac", { endpoint: "https://earth-search.aws.element84.com/v1", collection: "sentinel-2-l2a", lat: 36.2, lng: 36.16, from: "2023-02-01", to: "2023-02-20", limit: 2 })).structuredContent
 assert.ok(stac.count > 0 && stac.items[0].imageryUrl, JSON.stringify(stac).slice(0, 200))

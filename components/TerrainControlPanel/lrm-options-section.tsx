@@ -1,19 +1,34 @@
 import type { AppState, SetAppState } from "@/lib/app-state"
 import type React from "react"
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { RotateCcw } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { MobileSlider, DraftBoundInput, clampMinCommit, clampMaxCommit } from "./controls-components"
+import { MobileSlider, DraftBoundInput, clampMinCommit, clampMaxCommit, SegmentedToggle } from "./controls-components"
 import { ColorRampSelectWithCustom, CustomRampStopsEditor } from "./custom-color-ramp"
 import { colorRampsClassic, extractStops, DEFAULT_SLOPE_CUSTOM_STOPS } from "@/lib/color-ramps"
 import { groundResolutionM } from "@/lib/normal-derived-protocol"
-import { radiusToLevels } from "@/lib/lrm-protocol"
+import { radiusToLevels, lrmMetricOf, LRM_METRIC_DEFAULT_SCALES, LRM_METRIC_DEFAULT_WEIGHTS } from "@/lib/lrm-protocol"
+import { metricLocalReliefPlanAt } from "@iconem/maplibre-dem-modes/relief"
+import { useAtomValue } from "jotai"
+import { customTerrainSourcesAtom } from "@/lib/settings-atoms"
+import { findTerrainSource } from "@/lib/terrain-catalog"
 
 function formatMeters(meters: number): string {
   return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`
 }
+
+/** A length with one decimal below 10 m: pixel sizes and capped radii. */
+const shortMeters = (m: number) => (m < 10 ? `${Math.round(m * 10) / 10} m` : formatMeters(m))
+
+/** Numbers as text for a list input, each kept as typed where it parses. */
+const cleanList = (text: string, fallback: string) => {
+  const list = text.split(/[,;\s]+/).map((v) => Number(v)).filter((v) => Number.isFinite(v) && v >= 0)
+  return list.length ? list.slice(0, 6).join(",") : fallback
+}
+
+type LrmMethod = "pyramid" | "gaussian"
 
 const DEFAULTS = {
   lrmColorRamp: "lrm-diverging",
@@ -22,8 +37,28 @@ const DEFAULTS = {
   lrmInvertColorRamp: false,
   lrmSymmetric: true,
   lrmRadius: 16,
+  lrmMethod: "pyramid" as LrmMethod,
+  lrmScalesM: LRM_METRIC_DEFAULT_SCALES,
+  lrmScaleWeights: LRM_METRIC_DEFAULT_WEIGHTS,
   lrmCustomStops: DEFAULT_SLOPE_CUSTOM_STOPS,
   lrmCustomStopsDiscrete: false,
+}
+
+/** A short text field committed on blur or Enter: the lists of radii and weights. */
+const DraftTextInput: React.FC<{ id: string; value: string; onCommit: (v: string) => void }> = ({ id, value, onCommit }) => {
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <input
+      id={id}
+      type="text"
+      inputMode="decimal"
+      value={draft ?? value}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => { if (draft !== null) { onCommit(draft); setDraft(null) } }}
+      onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur() }}
+      className="h-6 py-1 px-1 min-w-0 flex-1 max-w-40 text-xs text-right bg-transparent border rounded"
+    />
+  )
 }
 
 // Fields-only (no Section wrapper/gate) — embedded inside ReliefVisualizationOptionsSection,
@@ -61,6 +96,16 @@ export const LrmFields: React.FC<{
   const radiusPx = state.lrmRadius ?? DEFAULTS.lrmRadius
   const radiusMeters = radiusPx * groundResolutionM(state.lat ?? 0, state.zoom ?? 0, tileSize)
 
+  // The metric model: what it computes at this zoom. The tiles are the
+  // source's own, at the zoom MapLibre loads for the view (never deeper than
+  // the source's last level).
+  const metric = lrmMetricOf(state)
+  const customTerrainSources = useAtomValue(customTerrainSourcesAtom)
+  const sourceMaxzoom = findTerrainSource(state.sourceA, customTerrainSources)?.maxzoom
+  const tileZoom = Math.max(0, Math.min(sourceMaxzoom ?? 22, Math.floor((state.zoom ?? 0) + Math.log2(512 / tileSize))))
+  const plan = metric ? metricLocalReliefPlanAt(state.lat ?? 0, tileZoom, tileSize, metric) : null
+  const tooFine = plan ? plan.usedScalesM.filter((r) => r < plan.pixelM) : []
+
   return (
     <div className="space-y-4 pl-6">
       <div className="space-y-2">
@@ -85,6 +130,42 @@ export const LrmFields: React.FC<{
       </div>
 
       <div className="space-y-2">
+        <Label className="text-sm font-medium">Smoothing</Label>
+        <SegmentedToggle<LrmMethod>
+          value={metric ? "gaussian" : "pyramid"}
+          onChange={(v) => setState(v === "gaussian"
+            // Relief against a few metres of smoothing is a few decimetres: the
+            // range follows the method, unless it was set by hand.
+            ? { lrmMethod: v, ...(state.lrmMin === -20 && state.lrmMax === 20 ? { lrmMin: -1, lrmMax: 1 } : {}) }
+            : { lrmMethod: v, ...(state.lrmMin === -1 && state.lrmMax === 1 ? { lrmMin: -20, lrmMax: 20 } : {}) })}
+          options={[
+            { value: "pyramid", label: "Pixels (fast)", tooltip: "The ground smoothed by a coarser tile of the pyramid: a mean over a square whose size in metres changes with the zoom." },
+            { value: "gaussian", label: "Metres (Gaussian)", tooltip: "The ground smoothed by Gaussians whose radii are in metres, at several scales: the same picture at every zoom." },
+          ]}
+        />
+      </div>
+
+      {metric && plan && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-sm font-medium" htmlFor="lrm-scales">Radii (m)</Label>
+            <DraftTextInput id="lrm-scales" value={state.lrmScalesM} onCommit={(v) => setState({ lrmScalesM: cleanList(v, LRM_METRIC_DEFAULT_SCALES) })} />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-sm font-medium" htmlFor="lrm-weights">Weights</Label>
+            <DraftTextInput id="lrm-weights" value={state.lrmScaleWeights} onCommit={(v) => setState({ lrmScaleWeights: cleanList(v, LRM_METRIC_DEFAULT_WEIGHTS) })} />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            The terrain minus a Gaussian blur of itself at each radius (the blur&apos;s sigma is half the radius), mixed by the weights.
+            At this zoom a pixel of the terrain is {shortMeters(plan.pixelM)}.
+            {" "}The blur reads at most 256 pixels beyond a tile, so a radius is capped at {shortMeters(plan.maxRadiusM)} here
+            {plan.capped ? <span className="text-foreground">: {metric.scalesM.filter((r, i) => r > plan.usedScalesM[i]).map((r) => `${r} m`).join(", ")} is drawn at that radius. Zoom out for the full one.</span> : "."}
+            {tooFine.length > 0 && <span className="text-foreground"> A radius below one pixel ({tooFine.map((r) => `${r} m`).join(", ")}) shows almost nothing: zoom in.</span>}
+          </p>
+        </div>
+      )}
+
+      {!metric && <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label className="text-sm font-medium">Smoothing Radius (px)</Label>
           <div className="flex items-center gap-2">
@@ -105,7 +186,7 @@ export const LrmFields: React.FC<{
           onValueChange={(exp) => setState({ lrmRadius: Math.pow(2, exp as number) })}
           className="w-full cursor-pointer"
         />
-      </div>
+      </div>}
 
       {isCustom ? (
         <CustomRampStopsEditor

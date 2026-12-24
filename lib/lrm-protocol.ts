@@ -30,9 +30,37 @@ import {
 } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
 import { radiusToLevels } from "@iconem/dem-core"
-import { localReliefValues } from "@iconem/maplibre-dem-modes/relief"
+import { localReliefValues, metricLocalReliefTile } from "@iconem/maplibre-dem-modes/relief"
 
 export { radiusToLevels }
+
+// The metric model (lrmMethod=gaussian): radii in metres and their weights
+// in place of the pyramid level, as `?g=8,18,35&w=0.45,0.35,0.2`.
+const LRM_METRIC_URL_RE = /^lrm:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?g=([\d.,]+)&w=([\d.,]+)$/
+
+/** The metric local relief model's settings: radii in metres and weights. */
+export interface LrmMetric { scalesM: number[]; weights: number[] }
+export const LRM_METRIC_DEFAULT_SCALES = "8,18,35"
+export const LRM_METRIC_DEFAULT_WEIGHTS = "0.45,0.35,0.2"
+/** Radii a scale may take, in metres. */
+export const LRM_METRIC_MIN_M = 0.5, LRM_METRIC_MAX_M = 500
+
+/** A list of numbers as text ("8,18,35"); what does not parse is left out. */
+export function parseNumberList(text: string | null | undefined): number[] {
+  return String(text ?? "").split(",").map((v) => Number(v.trim())).filter((v) => Number.isFinite(v))
+}
+
+/** The metric settings of a view's state, or undefined when its local
+ *  relief model is the pyramid one. Up to six scales, each between 0.5 and
+ *  500 m; a missing or negative weight is 1. */
+export function lrmMetricOf(state: { lrmMethod?: string | null; lrmScalesM?: string | null; lrmScaleWeights?: string | null }): LrmMetric | undefined {
+  if (state.lrmMethod !== "gaussian") return undefined
+  let scalesM = parseNumberList(state.lrmScalesM).filter((v) => v > 0).slice(0, 6).map((v) => Math.min(LRM_METRIC_MAX_M, Math.max(LRM_METRIC_MIN_M, v)))
+  if (!scalesM.length) scalesM = parseNumberList(LRM_METRIC_DEFAULT_SCALES)
+  const given = parseNumberList(state.lrmScaleWeights)
+  const weights = scalesM.map((_, i) => (given[i] !== undefined && given[i] >= 0 ? given[i] : 1))
+  return { scalesM, weights: weights.some((w) => w > 0) ? weights : scalesM.map(() => 1) }
+}
 
 const LRM_URL_RE = /^lrm:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?k=(\d+)$/
 
@@ -97,8 +125,9 @@ function upsampleDecodedTile(tile: DecodedTile, targetSize: number): DecodedTile
 // (~64px radius) is already a broad regional trend for a 256px tile.
 
 export function buildLrmProtocolUrl(
-  upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number, radiusPx = 16,
+  upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number, radiusPx = 16, metric?: LrmMetric,
 ): string {
+  if (metric) return `${buildProtocolUrl("lrm", upstreamTileTemplate, encoding, tileSize)}?g=${metric.scalesM.join(",")}&w=${metric.weights.join(",")}`
   return `${buildProtocolUrl("lrm", upstreamTileTemplate, encoding, tileSize)}?k=${radiusToLevels(radiusPx)}`
 }
 
@@ -106,6 +135,16 @@ export async function lrmProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
+  const metric = params.url.match(LRM_METRIC_URL_RE)
+  if (metric) {
+    const n = parseInt(metric[2], 10)
+    const pixels = await metricLocalReliefTile(
+      { core: appDemCore, tiles: decodeURIComponent(metric[3]), encoding: metric[1] as UpstreamEncoding, tileSize: n },
+      parseInt(metric[4], 10), parseInt(metric[5], 10), parseInt(metric[6], 10),
+      { scalesM: parseNumberList(metric[7]), weights: parseNumberList(metric[8]) }, abortController.signal,
+    )
+    return { data: await toTileImage(pixels, n, n) }
+  }
   const match = params.url.match(LRM_URL_RE)
   if (!match) throw new Error(`Invalid LRM protocol URL: ${params.url}`)
   const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, kStr] = match

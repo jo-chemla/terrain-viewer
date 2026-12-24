@@ -34,7 +34,7 @@ import { McpServer, createMcpHandler } from "@modelcontextprotocol/server"
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server"
 import { buildViewUrl, MODE_NAMES, IMAGERY_SOURCES, DEFAULT_BASE_URL } from "../tile-server/url.mjs"
 import { geocode, datasetsCovering, catalogItems, screenshot, library } from "./tools.mjs"
-import { elevation, exportGeotiff, imageryDates, searchStac, demOrigins, EXPORT_DIR_NAME } from "./data-tools.mjs"
+import { elevation, exportGeotiff, imageryDates, searchStac, boxStatistics, STAT_MODES, demOrigins, EXPORT_DIR_NAME } from "./data-tools.mjs"
 
 const BASE_URL = process.env.TV_BASE_URL || DEFAULT_BASE_URL
 const BASE_ORIGIN = new URL(BASE_URL).origin
@@ -282,6 +282,24 @@ function makeServer() {
     }),
     annotations: { ...READ_ONLY, openWorldHint: true },
   }, async (args) => { try { return json(await elevation(args)) } catch (e) { return fail(e) } })
+
+  server.registerTool("box_statistics", {
+    title: "Statistics of a terrain measure over a box",
+    description: "One measure summed up over a box: how many pixels hold data, minimum, maximum, mean, standard deviation, percentiles (50 is the median), a histogram, and the share of the box above or below thresholds. The measure is the elevation or any mode with a value per pixel: slope (degrees), aspect, tri, tpi, roughness, curvature, lrm (metres), ndsm (the source minus params.ndsmSubtrahend, metres: canopy and building heights for a surface model minus a terrain model), svf (0 to 1), openness, localDominance. Examples: the share of a forest's canopy above 3 m is mode ndsm on the surface model with params {ndsmSubtrahend: <terrain model id>} and above [3]; the mean and median slope are mode slope. Reads the datasets the elevation tool reads.",
+    inputSchema: z.object({
+      west: z.number().min(-180).max(180), south: z.number().min(-85).max(85), east: z.number().min(-180).max(180), north: z.number().min(-85).max(85),
+      mode: z.enum(STAT_MODES).optional().describe("The measure; 'elevation' by default"),
+      source: z.string().optional().describe("Terrain source; 'mapterhorn' by default"),
+      resolutionM: z.number().positive().optional().describe("Metres on the ground a pixel sampled. Default: 512 pixels across the box. At most 4096 pixels a side"),
+      params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("The mode's own settings, by the app's URL parameter names: ndsmSubtrahend (a terrain source id), ndsmInvert, lrmRadius, lrmMethod ('gaussian' for radii in metres) with lrmScalesM ('8,18,35'), svfRadius, opennessMode, curvatureMode"),
+      percentiles: z.array(z.number().min(0).max(100)).max(16).optional().describe("Percentiles to return; [5, 25, 50, 75, 95] by default"),
+      above: z.array(z.number()).max(8).optional().describe("Thresholds: for each, the share of the valid pixels strictly above it"),
+      below: z.array(z.number()).max(8).optional().describe("Thresholds: for each, the share of the valid pixels strictly below it"),
+      bins: z.number().int().min(0).max(256).optional().describe("Bins of the histogram, 16 by default; 0 for none"),
+      histogramMin: z.number().optional(), histogramMax: z.number().optional(),
+    }),
+    annotations: { ...READ_ONLY, openWorldHint: true },
+  }, async ({ west, south, east, north, ...rest }) => { try { return json(await boxStatistics({ bbox: [west, south, east, north], ...rest })) } catch (e) { return fail(e) } })
 
   server.registerTool("export_geotiff", {
     title: "Elevation of an area as a GeoTIFF",

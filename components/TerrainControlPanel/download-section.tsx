@@ -28,6 +28,7 @@ import { type SourceConfig, captureAndCopyMapToClipboard, captureMapScreenshot, 
 import { pushToast } from "@/components/ui/toast"
 import { Switch } from "@/components/ui/switch"
 import { getClientExportSource, exportElevationClientSide } from "@/lib/client-export"
+import { lrmMetricOf } from "@/lib/lrm-protocol"
 import { downloadGeoJSON } from "@/lib/download-geojson"
 import { mergeContourLines } from "@/lib/merge-contours"
 import { track } from "@/lib/analytics"
@@ -617,7 +618,7 @@ export const DownloadSection: React.FC<{
           mapRef.current?.getMap()?.easeTo({ pitch: 0, bearing: 0, duration: 400 })
         }}
         derivedParams={{
-          curvatureMode: state.curvatureMode, lrmRadius: state.lrmRadius,
+          curvatureMode: state.curvatureMode, lrmRadius: state.lrmRadius, lrmMetric: lrmMetricOf(state),
           svfRadius: state.svfRadius, svfPrecision: state.svfPrecision,
           opennessRadius: state.opennessRadius, opennessMode: state.opennessMode, opennessPrecision: state.opennessPrecision,
           localDominanceMinRadius: state.localDominanceMinRadius, localDominanceMaxRadius: state.localDominanceMaxRadius,

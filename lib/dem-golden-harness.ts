@@ -269,6 +269,12 @@ function modes(): Mode[] {
     ...([[16, "positive", "precise"], [16, "negative", "precise"], [32, "positive", "fast"], [32, "negative", "fast"]] as const).map(([r, m, p]): Mode => ({ name: `openness-${m}-${p}-r${r}`, handler: opennessProtocol, url: (t, e, n) => buildOpennessProtocolUrl(t, e, n, r, m, p) })),
     ...([[8, 32], [2, 64], [16, 16]] as const).map(([a, b]): Mode => ({ name: `local-dominance-${a}-${b}`, handler: localDominanceProtocol, url: (t, e, n) => buildLocalDominanceProtocolUrl(t, e, n, a, b) })),
     ...[4, 16, 64].map((r): Mode => ({ name: `lrm-r${r}`, handler: lrmProtocol, url: (t, e, n) => buildLrmProtocolUrl(t, e, n, r) })),
+    // The metric model (Gaussians, radii in metres). The synthetic tiles are
+    // coarse (a 64 px tile of zoom 10 has pixels of about 400 m), so the radii
+    // are kilometres: sigmas of 1, 2.5 and 7.5 pixels there (the exact kernel
+    // and the box passes), and one radius wider than the cap allows.
+    { name: "lrm-metric-800-2000-6000", handler: lrmProtocol, url: (t, e, n) => buildLrmProtocolUrl(t, e, n, 16, { scalesM: [800, 2000, 6000], weights: [0.45, 0.35, 0.2] }) },
+    { name: "lrm-metric-capped-200000", handler: lrmProtocol, url: (t, e, n) => buildLrmProtocolUrl(t, e, n, 16, { scalesM: [200000], weights: [1] }) },
     { name: "normals", handler: normalsProtocol, url: (t, e, n) => `normals://${e}/${n}/${encodeURIComponent(t)}/{z}/{x}/{y}` },
     { name: "phong", handler: phongProtocol, url: (t, e, n) => buildPhongProtocolUrl(0.8, 0.4, 315, 45, 1, t, e, n) },
     { name: "phong-fresnel", handler: phongProtocol, url: (t, e, n) => buildPhongProtocolUrl(1, 0.9, 120, 20, 2.5, t, e, n, { strength: 0.6, power: 3, dark: true }) },
@@ -287,7 +293,7 @@ function modes(): Mode[] {
 let trendRevision = 0
 
 /** The modes run on the sources other than the plain Terrarium one. */
-const REDUCED = new Set(["slope", "aspect", "curvature-profile", "tpi", "blobness-blobness", "svf-precise-r8", "svf-fast-r32", "openness-negative-fast-r32", "local-dominance-8-32", "lrm-r16", "normals", "phong", "shadow-315-30-r64", "riverrem-absolute", "riverrem-trend", "isoband-2500"])
+const REDUCED = new Set(["slope", "aspect", "curvature-profile", "tpi", "blobness-blobness", "svf-precise-r8", "svf-fast-r32", "openness-negative-fast-r32", "local-dominance-8-32", "lrm-r16", "lrm-metric-800-2000-6000", "normals", "phong", "shadow-315-30-r64", "riverrem-absolute", "riverrem-trend", "isoband-2500"])
 
 type Tile = [z: number, x: number, y: number]
 const BLOCK: Tile[] = [[10, 530, 360], [10, 531, 361]]

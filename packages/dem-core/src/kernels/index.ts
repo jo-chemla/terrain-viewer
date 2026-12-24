@@ -18,7 +18,7 @@ import { curvatureOfWindow, type CurvatureMode } from "./curvature.ts"
 import { computeStructureTensorValues, type BlobnessMode } from "./structure-tensor.ts"
 import { computeHorizonValues, type HorizonDirections } from "./horizon.ts"
 import { computeLocalDominanceValues, type LocalDominanceLevel } from "./local-dominance.ts"
-import { computeLocalRelief, radiusToLevels } from "./local-relief.ts"
+import { computeLocalRelief, radiusToLevels, computeGaussianRelief, gaussianReliefPlan } from "./local-relief.ts"
 import { computeNormalRows } from "./normals.ts"
 import { computeShadowTile } from "./shadow.ts"
 
@@ -184,6 +184,41 @@ export const localReliefModel = defineKernel<LocalReliefOptions>((grid, options)
   return out
 }, { halo: (options) => 2 << radiusToLevels(options?.radius ?? 16), unit: "m", range: [-2, 2] })
 
+export interface GaussianLocalReliefOptions {
+  /** Radii of the smoothing in metres, one per scale. Default 8, 18 and 35. */
+  scalesM?: number[]
+  /** Weight of each scale. Default 0.45, 0.35 and 0.20. */
+  weights?: number[]
+}
+export const GAUSSIAN_RELIEF_SCALES_M = [8, 18, 35] as const
+export const GAUSSIAN_RELIEF_WEIGHTS = [0.45, 0.35, 0.2] as const
+/** Local relief model in metres with a radius in metres: the heights minus
+ *  a Gaussian blur of themselves (sigma: half the radius), at several scales
+ *  mixed by weight. The same picture at every pixel size, as long as a pixel
+ *  is smaller than the scale. A scale wider than the buffer allows is
+ *  narrowed (`gaussianReliefPlan` says to what). */
+export const gaussianLocalReliefModel = defineKernel<GaussianLocalReliefOptions>((grid, options) => {
+  const plan = gaussianReliefPlan(options?.scalesM ?? GAUSSIAN_RELIEF_SCALES_M, options?.weights ?? (options?.scalesM ? undefined : GAUSSIAN_RELIEF_WEIGHTS), grid.pixelSizeM, Math.min(grid.width, grid.height))
+  const halo = plan.haloPx
+  const { padded, stride } = padGrid(grid, halo)
+  let valid: Uint8Array | undefined
+  if (grid.valid) valid = Uint8Array.from(padGrid({ ...grid, data: Float32Array.from(grid.valid) }, halo).padded)
+  // One tile-shaped kernel: run on the square that holds the buffer.
+  if (grid.width === grid.height) return Float32Array.from(computeGaussianRelief({ padded, stride, n: grid.width, halo, sigmasPx: plan.sigmasPx, weights: plan.weights, valid }))
+  const n = Math.max(grid.width, grid.height)
+  const square = new Float32Array((n + 2 * halo) * (n + 2 * halo)), squareValid = valid ? new Uint8Array(square.length) : undefined
+  const rows = grid.height + 2 * halo, side = n + 2 * halo
+  for (let r = 0; r < side; r++) for (let c = 0; c < side; c++) {
+    const from = Math.min(rows - 1, r) * stride + Math.min(stride - 1, c)
+    square[r * side + c] = padded[from]
+    if (squareValid) squareValid[r * side + c] = valid![from] ? 1 : 0
+  }
+  const all = computeGaussianRelief({ padded: square, stride: side, n, halo, sigmasPx: plan.sigmasPx, weights: plan.weights, valid: squareValid })
+  const out = new Float32Array(grid.width * grid.height)
+  for (let r = 0; r < grid.height; r++) for (let c = 0; c < grid.width; c++) out[r * grid.width + c] = all[r * n + c]
+  return out
+}, { halo: () => 256, unit: "m", range: [-1, 1] })
+
 export interface NormalsOptions {
   /** Multiplies the gradient before the normal is taken. Default 1: the
    *  geometric normal. The map's normal tiles use 8 (Horn's sum without its
@@ -238,4 +273,4 @@ export const castShadow = defineKernel<ShadowOptions>((grid, options) => {
 }, { halo: (options) => Math.max(0, Math.round(options?.radius ?? 256)), unit: "1 in shadow, 0 lit", range: [0, 1] })
 
 /** Every kernel by name, for a caller that lists them. */
-export const KERNELS = { slope, aspect, tpi, tri, roughness, curvature, blobness, skyViewFactor, openness, localDominance, localReliefModel, normals, castShadow } as const
+export const KERNELS = { slope, aspect, tpi, tri, roughness, curvature, blobness, skyViewFactor, openness, localDominance, localReliefModel, gaussianLocalReliefModel, normals, castShadow } as const

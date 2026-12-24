@@ -2571,6 +2571,40 @@
             }
           },
           {
+            "name": "lrmMethod",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pyramid",
+                "gaussian"
+              ],
+              "default": "pyramid"
+            }
+          },
+          {
+            "name": "lrmScalesM",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "string",
+              "default": "LRM_METRIC_DEFAULT_SCALES"
+            }
+          },
+          {
+            "name": "lrmScaleWeights",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "string",
+              "default": "LRM_METRIC_DEFAULT_WEIGHTS"
+            }
+          },
+          {
             "name": "lrmCustomStops",
             "in": "query",
             "required": false,
