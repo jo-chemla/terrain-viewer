@@ -1,32 +1,32 @@
 {
-  "release": "tile-service-2026-12-24",
-  "base": "https://github.com/Iconem/terrain-viewer/releases/download/tile-service-2026-12-24",
+  "release": "tile-service-2026-12-24b",
+  "base": "https://github.com/Iconem/terrain-viewer/releases/download/tile-service-2026-12-24b",
   "node": "22.22.3",
   "assets": {
     "windows-x64": {
       "file": "terrain-viewer-tile-service-windows-x64.zip",
-      "sha256": "e2a3efa7a6581f2b97b5c0c4729a80944aebb9bc4a6a6acf51c9c9dc1f75cc40",
-      "size": 52991945
+      "sha256": "938f22d8cd3a125531cd8ede802c811229b667d444a5fd400f636e29ecc1619b",
+      "size": 53002546
     },
     "macos-arm64": {
       "file": "terrain-viewer-tile-service-macos-arm64.zip",
-      "sha256": "fd80c7cc212aa113176b0335cd33c670915548f28fd224e82d21033a05787814",
-      "size": 56606704
+      "sha256": "513d5795c0e4583d7d14f13169b937c4ce12b64a8fe71b8d84763d709618043f",
+      "size": 56617477
     },
     "macos-x64": {
       "file": "terrain-viewer-tile-service-macos-x64.zip",
-      "sha256": "4d92a967a761428cc9d11ccd074fbfa88b64ba97642aaf81e293954b53d81953",
-      "size": 58570009
+      "sha256": "0250e52497b0d3329a4fcf39b10cbf3ce66b822753f1f0e6adb37e979ea4fc7e",
+      "size": 58580782
     },
     "linux-x64": {
       "file": "terrain-viewer-tile-service-linux-x64.zip",
-      "sha256": "1f33f885c68af6f698956deb476be38a21a819e88406b4793b015e59db5c65f7",
-      "size": 63582002
+      "sha256": "929e4a060d415c433f0f95e7a7f172e3c2d78970dec6052468ef1807a5744b6c",
+      "size": 63592773
     },
     "linux-arm64": {
       "file": "terrain-viewer-tile-service-linux-arm64.zip",
-      "sha256": "d417dcb94d9ce9630d2e20610d77b88a65cedaaa23c3b6a56b56e0e04a981cb6",
-      "size": 63507797
+      "sha256": "381135ff76e6d23fc0e06006d3a7dcf19cf578be56fa739aa8e539b03821205f",
+      "size": 63518568
     }
   }
 }
