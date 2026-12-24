@@ -6,7 +6,11 @@ import { useState } from "react"
 import { useAtom, useSetAtom } from "jotai"
 import { activeProjectConfigAtom, vizModePinnedAtom, dataLayersModalOpenAtom } from "@/lib/settings-atoms"
 import { Section, CheckboxWithSlider, SectionFoldPinToggle, TooltipIconButton } from "./controls-components"
-import { Layers, RefreshCw } from "lucide-react"
+import { Layers, RefreshCw, Blend } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { VIZ_PRESETS } from "@/lib/viz-presets"
+import { splitRatioAtom } from "@/lib/layout-constants"
 import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -21,6 +25,7 @@ export const VisualizationModesSection: React.FC<{
   const [activeProjectConfig] = useAtom(activeProjectConfigAtom)
   const [vizModePinned, setVizModePinned] = useAtom(vizModePinnedAtom)
   const openDataLayers = useSetAtom(dataLayersModalOpenAtom)
+  const setSplitRatio = useSetAtom(splitRatioAtom)
   // While pinned, clicking the section TITLE can't collapse it (not just
   // "Fold all sections") — it's a no-op that shakes the pin instead. The
   // three-state control in the header is the way out: folded -> expanded ->
@@ -46,6 +51,26 @@ export const VisualizationModesSection: React.FC<{
       onOpenChange={handleOpenChange}
       headerExtra={
         <div className="flex items-center gap-1">
+          {/* Named blends of several modes (lib/viz-presets.ts): the modes,
+              ramps and ranges only, the place and the source stay. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button id="viz-presets" variant="ghost" size="sm" className="h-6 w-6 p-0 cursor-pointer text-muted-foreground" aria-label="Presets: blends of several modes" title="Presets: blends of several modes" />}>
+              <Blend className="h-4 w-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-w-[min(20rem,calc(100vw-2rem))]">
+              {VIZ_PRESETS.map((preset) => (
+                <DropdownMenuItem key={preset.id} className="cursor-pointer flex-col items-start gap-0.5 whitespace-normal" onClick={() => {
+                  // The wipe's live position is an atom (the URL follows it): moved with the state.
+                  if (typeof preset.state.splitRatio === "number") setSplitRatio(preset.state.splitRatio)
+                  // A blend of two views reads one terrain: view B takes view A's.
+                  setState(preset.sameTerrainOnB ? { ...preset.state, sourceB: state.sourceA } : preset.state)
+                }}>
+                  <span className="text-sm font-medium break-words">{preset.name}</span>
+                  <span className="text-xs text-muted-foreground break-words">{preset.description}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           {/* The picture version of this very list, so it sits next to the
               list rather than up in the panel's own title bar. */}
           <TooltipIconButton

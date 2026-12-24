@@ -79,7 +79,7 @@ import { COLOR_SPACES } from "@/lib/histogram-matching";
 import { HistoricalTimelineToggle } from "./MapControls/HistoricalTimelineToggle";
 import { SplitPill } from "./MapControls/SplitResizeHandle";
 import { useIsMobile, useIsBottomSheet } from '@/hooks/use-mobile'
-import { getSidebarFootprintPx, MAP_CTRL_EDGE_MARGIN_PX, splitRatioAtom, SPLIT_RATIO_MIN, SPLIT_RATIO_MAX, clamp, historicalTimelinePanelHeightAtom, sideColorOverridesAtom, colorizeMapBordersAtom, colorizeMapBordersInsetAtom, timelineActiveSideAtom, timelineActiveOverlayAtom, profileDockHeightAtom, profileDockLiftPx, bottomSheetBarHeightAtom, BOTTOM_SHEET_HALF_FRACTION, BOTTOM_SHEET_STACK_GAP_PX, BOTTOM_SHEET_EDGE_MARGIN_PX } from "@/lib/layout-constants"
+import { getSidebarFootprintPx, MAP_CTRL_EDGE_MARGIN_PX, splitRatioAtom, SPLIT_RATIO_MIN, SPLIT_RATIO_OVERLAY_MIN, SPLIT_RATIO_MAX, clamp, historicalTimelinePanelHeightAtom, sideColorOverridesAtom, colorizeMapBordersAtom, colorizeMapBordersInsetAtom, timelineActiveSideAtom, timelineActiveOverlayAtom, profileDockHeightAtom, profileDockLiftPx, bottomSheetBarHeightAtom, BOTTOM_SHEET_HALF_FRACTION, BOTTOM_SHEET_STACK_GAP_PX, BOTTOM_SHEET_EDGE_MARGIN_PX } from "@/lib/layout-constants"
 import { ArrowLeftRight, X } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { URL_KEYS, getUrlParam } from "@/lib/url-keys"
@@ -1513,7 +1513,7 @@ export function TerrainViewer() {
   // position)...
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("splitRatio")) {
-      setSplitRatio(clamp(state.splitRatio, SPLIT_RATIO_MIN, SPLIT_RATIO_MAX))
+      setSplitRatio(clamp(state.splitRatio, state.splitStyle === "overlay" ? SPLIT_RATIO_OVERLAY_MIN : SPLIT_RATIO_MIN, SPLIT_RATIO_MAX))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -5252,7 +5252,7 @@ export function TerrainViewer() {
   // space as pane.left/width (0 = container's own left edge) — used both for
   // the clip-path percentage below (overlay imagery blend) and for sizing
   // each side's own border rect directly (see the border render below).
-  const overlayGutterPx = availableSplitWidth * clamp(splitRatio, SPLIT_RATIO_MIN, SPLIT_RATIO_MAX)
+  const overlayGutterPx = availableSplitWidth * clamp(splitRatio, SPLIT_RATIO_OVERLAY_MIN, SPLIT_RATIO_MAX)
   // "overlay" clip-path's own coordinate space is a % of the FULL container
   // (not availableSplitWidth) — same derivation as the 2x1 side-by-side
   // boundary below, just expressed as a percentage instead of a pixel width.
@@ -5797,7 +5797,7 @@ export function TerrainViewer() {
               ratio={splitRatio}
               onRatioChange={setSplitRatio}
               availableWidthPx={availableSplitWidth}
-              min={SPLIT_RATIO_MIN}
+              min={SPLIT_RATIO_OVERLAY_MIN}
               max={SPLIT_RATIO_MAX}
               leftPercent={overlayBoundaryPct}
               leftTransition={panelGeometryTransition}

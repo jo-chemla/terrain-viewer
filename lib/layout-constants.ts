@@ -67,6 +67,11 @@ export const MAP_CTRL_EDGE_MARGIN_PX = 16
 export const splitRatioAtom = atomWithStorage<number>("splitRatio", 0.5)
 export const SPLIT_RATIO_MIN = 0.15
 export const SPLIT_RATIO_MAX = 0.85
+// The overlay split's wipe may reach the left edge, so that pane B lies over
+// the whole of pane A: a blend of two views (lib/viz-presets.ts) rather than
+// a comparison. The side-by-side divider keeps its minimum: a pane narrower
+// than that is of no use.
+export const SPLIT_RATIO_OVERLAY_MIN = 0
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))

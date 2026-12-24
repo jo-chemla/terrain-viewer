@@ -901,6 +901,20 @@ export const colorRampsClassic = {
     ],
     continuous: true,
   },
+  // Black that fades to clear from the low end of the range to the high
+  // end. A black layer of opacity a over a picture multiplies it by 1 - a, so
+  // this ramp is a multiply blend by a grey ramp (black at the low end, white
+  // at the high end), which the map has no blend mode for: sky-view factor
+  // or slope darkening a hillshade (lib/viz-presets.ts). Inverted: clear to black.
+  "shade-black": {
+    name: "Black to Clear (multiply)",
+    colors: [
+      "interpolate", ["linear"], ["elevation"],
+      -20, "rgb(0, 0, 0)",
+      20, "rgba(0, 0, 0, 0)",
+    ],
+    continuous: true,
+  },
   // Topographic Position Index (meters, center minus neighborhood mean) from
   // lib/tpi-protocol.ts — negative/below-neighborhood (valleys/pits) to positive/
   // above-neighborhood (ridges/peaks), diverging around a flat=fully-transparent
