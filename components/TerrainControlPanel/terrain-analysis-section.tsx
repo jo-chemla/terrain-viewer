@@ -148,7 +148,7 @@ export const TerrainAnalysisOptionsSection: React.FC<{
           <CheckboxWithSlider perView={perViewFor("showShapeIndex")}
             id="terrain-analysis-shape-index"
             label="Shape Index"
-            tooltip="Koenderink & van Doorn's scale-free local shape descriptor, from the same principal curvatures as Casorati Curvature (see Surface derivatives): +1 pit/bowl, +0.5 valley, 0 saddle, −0.5 ridge, −1 dome/peak."
+            tooltip="Koenderink & van Doorn's scale-free local shape descriptor, from the same principal curvatures as Casorati Curvature (see Surface derivatives): +1 dome/peak, +0.5 ridge, 0 saddle, −0.5 valley, −1 pit/bowl."
             checked={state.showShapeIndex}
             onCheckedChange={(checked) => setState({ showShapeIndex: checked })}
             sliderValue={state.shapeIndexOpacity}

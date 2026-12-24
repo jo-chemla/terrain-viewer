@@ -37,7 +37,11 @@ import { buildShadowProtocolUrl, shadowProtocol } from "./shadow-protocol"
 import { buildRiverRemProtocolUrl, riverRemProtocol, registerRiverRemTrend } from "./river-rem-protocol"
 import { buildDemDiffUrl, demDiffProtocol } from "./demdiff-protocol"
 import { buildIsobandProtocolUrl, isobandProtocol } from "./isoband-protocol"
-import { MERCATOR_HALF, type TrendGrid } from "./river-rem"
+import { MERCATOR_HALF, createTrendGrid, type TrendGrid, type LngLat } from "./river-rem"
+import { sampleRiverLines, riverTrendPoints, trendPointsExtent, fillRiverTrend } from "./river-rem-pipeline"
+import { buildTellsProtocolUrl, tellsProtocol } from "./tells-protocol"
+import { buildLumaProtocolUrl, lumaProtocol } from "./luma-protocol"
+import { buildEpsg3395Url, buildEpsg4326Url, epsg3395Protocol, epsg4326Protocol } from "./epsg3395-protocol"
 
 // ---------------------------------------------------------------------------
 // The few browser objects the protocols touch, for Node. Pixels are copied,
@@ -404,5 +408,77 @@ export async function runGolden(): Promise<Record<string, GoldenRecord | { error
   }
   setDecodedTileLoader(null)
   sharedTileCache.clear()
+  await runExtras(out)
+  sharedTileCache.clear()
   return out
+}
+
+/** What was added on 2026-12-23, before these moved to packages/: the mound
+ *  detector's vector tiles (both methods), the luminance of a colour tile,
+ *  tiles cut on the EPSG:3395 and EPSG:4326 grids, and the River REM's steps
+ *  from a line to a trend grid. Run after the rest, from an empty cache, so
+ *  the 642 outputs recorded before are not touched. */
+async function runExtras(out: Record<string, GoldenRecord | { error: string }>): Promise<void> {
+  const fill = (u: string, [z, x, y]: Tile) => u.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y))
+  const run = async (name: string, handler: Handler, url: string) => {
+    try { out[name] = record((await handler({ url }, new AbortController())).data) }
+    catch (error) { out[name] = { error: String((error as Error)?.message ?? error) } }
+  }
+  // The mound detector. z14: about 27 m a pixel at 64 px.
+  const TELLS: [string, Parameters<typeof buildTellsProtocolUrl>[3]][] = [
+    ["lrm", {}],
+    ["lrm-fine-both", { vetoResolution: "fine", polarity: "both", measureScale: true, minReliefMeters: 0.5, radiusPx: 16, tellSizeMeters: 300, blobnessMin: 0.01, planMin: 0.001, detHessianMin: 0.001 }],
+    ["lrm-pits", { polarity: "pits", radiusPx: 8, minReliefMeters: 5 }],
+    ["dog", { method: "dog", dogMinDiameterM: 100, dogMaxDiameterM: 600, dogThresholdM: 0.5 }],
+    ["dog-both", { method: "dog", polarity: "both", dogMinDiameterM: 60, dogMaxDiameterM: 2000, dogThresholdM: 5, dogEdgeRatio: 3 }],
+  ]
+  for (const [kind, n, tiles] of [["terrarium", 64, [...BLOCK, [14, 8480, 5762], [12, 2121, 1441]]], ["holes", 64, [[10, 529, 360], [10, 530, 360]]], ["terrarium", 256, [BLOCK[0]]]] as [SourceKind, number, Tile[]][]) {
+    sharedTileCache.clear()
+    servedSize = n
+    for (const tile of tiles) for (const [name, opts] of TELLS) {
+      await run(`extra/tells/${kind}/${n}/${tile.join("-")}/${name}`, tellsProtocol, fill(buildTellsProtocolUrl(template(kind), "terrarium", n, opts), tile))
+    }
+  }
+  // Luminance of a colour tile (any RGBA picture: here the DEM's own bytes,
+  // and a source with transparent pixels).
+  sharedTileCache.clear()
+  servedSize = 64
+  for (const kind of ["terrarium", "holes", "mapbox"] as SourceKind[]) for (const tile of [BLOCK[0], [10, 529, 360] as Tile]) {
+    await run(`extra/luma/${kind}/${tile.join("-")}`, lumaProtocol, fill(buildLumaProtocolUrl(template(kind), 64), tile))
+  }
+  servedSize = 128
+  await run("extra/luma/terrarium-128-as-64/10-530-360", lumaProtocol, fill(buildLumaProtocolUrl(template("terrarium"), 64), BLOCK[0]))
+  // Tiles cut on another grid (256 px pictures: the DEM's bytes again).
+  servedSize = 256
+  for (const tile of [BLOCK[0], [10, 530, 300], [5, 16, 9], [3, 0, 0], [1, 1, 1], [0, 0, 0]] as Tile[]) {
+    await run(`extra/epsg3395/${tile.join("-")}`, epsg3395Protocol, fill(buildEpsg3395Url(template("terrarium")), tile))
+  }
+  // The geographic grid has 2 x 1 tiles at level 0: columns the stub serves.
+  for (const tile of [[10, 300, 360], [10, 300, 200], [5, 7, 9], [3, 0, 0], [1, 0, 0], [0, 0, 0]] as Tile[]) {
+    await run(`extra/epsg4326/${tile.join("-")}`, epsg4326Protocol, fill(buildEpsg4326Url(template("mapbox")), tile))
+  }
+  await run("extra/epsg3395/holes/10-529-360", epsg3395Protocol, fill(buildEpsg3395Url(template("holes")), [10, 529, 360]))
+  // River REM, from a line to a trend grid: the heights read along a line
+  // across the block, the levels, and the grid by each method.
+  sharedTileCache.clear()
+  servedSize = 64
+  const lngOf = (u: number) => u * 360 - 180, latOf = (v: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * v))) * 180) / Math.PI
+  const line: LngLat[] = Array.from({ length: 41 }, (_, i) => [lngOf(U0 + (-0.9 + 0.045 * i) * TILE10), latOf(V0 + (-0.7 + 0.035 * i + 0.08 * Math.sin(i / 4)) * TILE10)])
+  const f64 = (a: Float64Array | Float32Array) => ({ sha256: sha(bytesOf(a)), size: a.length, samples: [a[0], a[a.length >> 1], a[a.length - 1]].map((v) => (Number.isFinite(v) ? v : -1)) })
+  for (const [kind, maxzoom] of [["terrarium", 12], ["holes", 10], ["flat", 11]] as [SourceKind, number][]) {
+    const signal = new AbortController().signal
+    const samples = await sampleRiverLines([line], { template: template(kind), encoding: "terrarium", tileSize: 64, minzoom: 0, maxzoom }, 0, signal)
+    out[`extra/rem/${kind}/samples`] = { ...f64(samples.elevations), samples: [samples.zoom, samples.spacingM, samples.lengthM, samples.banks, samples.perStation, samples.pixelM, samples.tiles] }
+    for (const monotone of ["min", "fit", "none"] as const) {
+      const p = riverTrendPoints(samples, { monotone, smooth: monotone === "min", drawn: false })
+      if (!p) { out[`extra/rem/${kind}/points-${monotone}`] = { error: "null" }; continue }
+      out[`extra/rem/${kind}/points-${monotone}`] = { sha256: sha(bytesOf(p.points.x)) + sha(bytesOf(p.points.y)) + sha(bytesOf(p.points.z)), size: p.points.x.length, samples: [p.levelHigh, p.levelLow, p.corrected] }
+      if (monotone !== "min") continue
+      for (const [method, blend] of [["edt", 0.5], ["edt", 0], ["idw", 0], ["nearest", 1], ["jfa", 0.5]] as const) {
+        const grid = createTrendGrid(trendPointsExtent(p.points), 96)
+        const r = await fillRiverTrend(grid, p.points, { method, power: 2, neighborsSetting: 0, blend, lines: [line] })
+        out[`extra/rem/${kind}/trend-${method}-${blend}`] = { ...f64(grid.data), samples: [grid.w, grid.h, r?.neighbors ?? -1, grid.data[0], grid.data[grid.data.length >> 1], grid.data[grid.data.length - 1]] }
+      }
+    }
+  }
 }

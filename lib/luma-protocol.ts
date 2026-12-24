@@ -1,7 +1,7 @@
 // `luma://`: a color tile (Phong, Matcap, the hard shadow) re-encoded as a
 // Terrarium luminance, so the Iso-line's `isoband://` and the contour
 // engine can cut a lighting mode like any other DEM-shaped measure.
-import { pixelView, writeTerrariumPx } from "./elevation-encoding"
+import { luminanceTile } from "@iconem/maplibre-dem-modes/isolines"
 import { fetchTileBitmap } from "./protocol-registry"
 import { toTileImage, type TileImage } from "./tile-image"
 
@@ -29,23 +29,17 @@ export async function lumaProtocol(
   const n = parseInt(tileSizeStr, 10)
   const upstreamUrl = decodeURIComponent(encodedTemplate).replace("{z}", zStr).replace("{x}", xStr).replace("{y}", yStr)
   const bitmap = await fetchTileBitmap(upstreamUrl, abortController.signal)
-  const out = new Uint8ClampedArray(n * n * 4)
-  const out32 = pixelView(out)
+  // The brightness as Terrarium is luminanceTile of
+  // @iconem/maplibre-dem-modes/isolines; the read of the colour tile through
+  // the registry is this protocol's. No tile: black at 0 (transparent).
+  let out: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(n * n * 4)
   if (bitmap) {
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!
     ctx.drawImage(bitmap, 0, 0)
     const { data, width, height } = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
     bitmap.close()
-    for (let i = 0; i < n * n; i++) {
-      const sx = Math.min(width - 1, Math.floor(((i % n) + 0.5) * width / n))
-      const sy = Math.min(height - 1, Math.floor((Math.floor(i / n) + 0.5) * height / n))
-      const j = (sy * width + sx) * 4
-      const a = data[j + 3] / 255
-      const luma = 128 * (1 - a) + (0.299 * data[j] + 0.587 * data[j + 1] + 0.114 * data[j + 2]) * a
-      // The same bytes as elevationToTerrarium, without its array per pixel.
-      writeTerrariumPx(out, out32, i, luma)
-    }
+    out = luminanceTile(data, width, height, n)
   }
   return { data: await toTileImage(out, n) }
 }

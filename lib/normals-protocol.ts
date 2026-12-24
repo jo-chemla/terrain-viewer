@@ -21,9 +21,8 @@
 // the row axis (increasing southward) — i.e. (x=east, y=south, z=up), which
 // matcap-protocol.ts/phong-protocol.ts both rely on directly.
 import { appDemCore, type UpstreamEncoding, type PaddedElevationGrid } from "./normal-derived-protocol"
-import { computeNormalPixelsGPU } from "./gpu-normal-compute"
 import { toTileImage, type TileImage } from "./tile-image"
-import { normalPixels } from "@iconem/maplibre-dem-modes/lighting"
+import { normalPixels, computeNormalPixelsGPU } from "@iconem/maplibre-dem-modes/lighting"
 
 const NORMALS_URL_RE = /^normals:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
 
@@ -68,7 +67,7 @@ export function computeNormalPixels(
 ): Promise<{ pixels: Uint8ClampedArray; grid: PaddedElevationGrid }> {
   // The work and its cache are normalPixels of
   // @iconem/maplibre-dem-modes/lighting; the app adds its WebGL2 path (one
-  // draw call for the whole tile, see gpu-normal-compute.ts; the package
+  // draw call for the whole tile, computeNormalPixelsGPU of the same package, src/gpu/normals.ts; it
   // falls back to its own loop when that returns null).
   return normalPixels({ core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y, signal, computeNormalPixelsGPU)
 }

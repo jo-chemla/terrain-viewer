@@ -32,7 +32,7 @@ exactMask(grid, 32)                     // 1 where the value did not read past t
 | `slope` | degrees | |
 | `aspect` | degrees clockwise from north | |
 | `tpi`, `tri`, `roughness` | m (as `gdaldem`) | |
-| `curvature` | 1/m (`det-hessian`: 1/m², `shape-index`: none) | `type`: combined, profile, plan, casorati, det-hessian, shape-index |
+| `curvature` | 1/m (`det-hessian`: 1/m², `shape-index`: none) | `type`: combined, profile, plan, casorati, det-hessian, shape-index. Positive is concave for combined, profile and plan. The shape index has Koenderink and van Doorn's signs: +1 dome, +0.5 ridge, 0 saddle, -0.5 valley, -1 bowl |
 | `blobness` | index | `type`: blobness, eigen-ratio, orientation |
 | `skyViewFactor` | 0 to 1 | `radius`, `precision` |
 | `openness` | degrees (flat ground: 90) | `radius`, `precision`, `negative` |

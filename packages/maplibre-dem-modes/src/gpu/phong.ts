@@ -1,10 +1,10 @@
 // GPU-accelerated replacement for the per-pixel JS loop in
-// lib/phong-protocol.ts — same Blinn-Phong math (ambient+diffuse+specular
+// a Phong tile — same Blinn-Phong math (ambient+diffuse+specular
 // against a compass-fixed light, multiply-darken/screen-brighten blend), run
 // once per pixel in a WebGL2 fragment shader instead of a JS `for` loop. This
 // is the shading step ONLY — the per-tile normal map itself is still
 // computed (and cached, independent of light direction) by
-// lib/gpu-normal-compute.ts / normals-protocol.ts; this module just consumes
+// ./normals.ts / normals-protocol.ts; this module just consumes
 // that already-computed Uint8ClampedArray as its input texture, so dragging
 // the light-direction pad never re-derives the surface normal, only
 // re-shades from it.
@@ -13,7 +13,7 @@
 // (now-deleted) PhongGlLayer fragment shader already had verified working —
 // see git history for that file if the derivation ever needs re-checking.
 //
-// Row-order: identical reasoning to gpu-normal-compute.ts's header comment —
+// Row-order: identical reasoning to ./normals.ts's header comment —
 // the input normal texture is uploaded un-flipped (row 0 = north/top,
 // matching computeNormalPixels's own array layout), and `gl_FragCoord.y`
 // used directly as the texel row index — render's bottom-up viewport-Y and
@@ -61,7 +61,7 @@ void main() {
     vec3 encoded = texelFetch(u_normalMap, coord, 0).rgb;
     vec3 raw = encoded * 2.0 - 1.0;
 
-    // Same live exaggeration re-derivation as lib/gpu-matcap-compute.ts —
+    // Same live exaggeration re-derivation as ./matcap.ts —
     // see its identical comment for the derivation.
     vec2 slope = (raw.xy / raw.z) * u_exaggeration;
     vec3 n = normalize(vec3(slope, 1.0));
@@ -81,7 +81,7 @@ void main() {
     float total = diffuseIntensity + specular + (1.0 - u_fresnelDark) * rim;
 
     // Same two-regime multiply-darken/screen-brighten encoding as the CPU
-    // version — see lib/phong-protocol.ts's header for the full rationale.
+    // version — see a Phong tile's header for the full rationale.
     // Straight (non-premultiplied) alpha out, matching what a PNG/ImageData
     // needs — color is either flatly black or white, so multiplying it by
     // alpha here would be wrong (black*alpha is still black either way, but

@@ -37,7 +37,8 @@ function measureOf(options: AnalysisOptions): Measure {
     case "roughness": return { unit: "m", range: [0, 30], scale: 1, offset: 0, ramp: "magma" }
     case "curvature": {
       const kind = options.curvature ?? "combined"
-      if (kind === "shape-index") return { unit: "shape index", range: [-1, 1], scale: CURVATURE_TILE_SCALE[kind], offset: 0, ramp: "rdbu" }
+      // +1 dome, -1 bowl (Koenderink and van Doorn); "burd" keeps a dome blue.
+      if (kind === "shape-index") return { unit: "shape index", range: [-1, 1], scale: CURVATURE_TILE_SCALE[kind], offset: 0, ramp: "burd" }
       if (kind === "det-hessian") return { unit: "1/m²", range: [-0.0002, 0.0002], scale: CURVATURE_TILE_SCALE[kind], offset: 0, ramp: "rdbu" }
       return { unit: "1/m", range: kind === "casorati" ? [0, 0.02] : [-0.02, 0.02], scale: CURVATURE_TILE_SCALE[kind], offset: 0, ramp: kind === "casorati" ? "magma" : "rdbu" }
     }

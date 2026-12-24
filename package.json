@@ -51,6 +51,7 @@
     "@iconem/dem-core": "workspace:*",
     "@iconem/maplibre-dem-formats": "workspace:*",
     "@iconem/maplibre-dem-modes": "workspace:*",
+    "@iconem/maplibre-tile-grids": "workspace:*",
     "@allmaps/maplibre": "1.0.0-beta.44",
     "@allmaps/transform": "1.0.0-beta.53",
     "@atcute/identity-resolver": "2.0.3",

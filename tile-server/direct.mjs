@@ -454,6 +454,7 @@ function protocolTile(p, z, x, y, side) {
  *  Every tile the rectangle overlaps is computed whole: callers ask for the
  *  pixels they read (readRange), not a margin. */
 async function protocolWindow(p, z, side, x0, y0, w, h) {
+  const { terrainrgbToElevation, terrariumToElevation } = await app()
   const ch = p.rgba ? 4 : 1
   const out = new Float32Array(w * h * ch).fill(p.rgba ? 0 : NaN)
   const n = 2 ** z
@@ -475,7 +476,7 @@ async function protocolWindow(p, z, side, x0, y0, w, h) {
         if (p.rgba) { const a = d[o + 3] / 255; out[q * 4] = (d[o] / 255) * a; out[q * 4 + 1] = (d[o + 1] / 255) * a; out[q * 4 + 2] = (d[o + 2] / 255) * a; out[q * 4 + 3] = a }
         // `holes`: a difference writes a pixel missing from either side as
         // 0 m with alpha 254 (demdiff-protocol.ts); here it is no data.
-        else if (d[o + 3] !== 0 && !(p.holes && d[o + 3] === 254)) out[q] = mapbox ? -10000 + (d[o] * 65536 + d[o + 1] * 256 + d[o + 2]) * 0.1 : d[o] * 256 + d[o + 1] + d[o + 2] / 256 - 32768
+        else if (d[o + 3] !== 0 && !(p.holes && d[o + 3] === 254)) out[q] = mapbox ? terrainrgbToElevation(d[o], d[o + 1], d[o + 2]) : terrariumToElevation(d[o], d[o + 1], d[o + 2])
       }
     }))
   }
@@ -564,7 +565,7 @@ export const VALUE_MODES = {
     },
     unitOf: (s) => ({ "shape-index": "1", "det-hessian": "1/m^2" })[s.curvatureMode ?? "combined"] ?? "1/m",
   },
-  shapeIndex: { unit: "1", description: "Shape index (after Koenderink and van Doorn, positive concave): -1 dome, -0.5 ridge, 0 saddle, 0.5 valley, 1 bowl", to: () => ({ a: 1 / CURV_SCALE, b: 0 }) },
+  shapeIndex: { unit: "1", description: "Shape index (Koenderink and van Doorn): -1 bowl, -0.5 valley, 0 saddle, 0.5 ridge, 1 dome", to: () => ({ a: 1 / CURV_SCALE, b: 0 }) },
   blobness: { unit: "1", description: "Blobness: det/trace of the gradient structure tensor (a squared slope, unitless); the app's ramp reads it ×100", to: () => ({ a: 1 / 100, b: 0 }) },
   eigenRatio: { unit: "1", description: "Eigenvalue ratio λmin/λmax of the gradient structure tensor, 0 (linear: slope, ridge, valley) to 1 (isotropic: peak, pit, saddle); the app's ramp reads it as a percentage", to: () => ({ a: 1 / 100, b: 0 }) },
   orientation: { unit: "degree", description: "Direction a ridge or valley runs (the dominant gradient axis turned by 90 degrees), clockwise from north, 0 to 180" },

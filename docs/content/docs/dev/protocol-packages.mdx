@@ -47,10 +47,10 @@ In the order of interest:
 |---|---|---|---|
 | 1 | Relief visualization for archaeology | Sky-view factor, positive and negative openness, local dominance, local relief model | `svf`, `openness`, `local-dominance`, `lrm` protocols, `horizon-kernel.ts`, `local-dominance-kernel.ts` |
 | 2 | Terrain analysis | Slope, aspect, six curvatures, TPI, TRI, roughness, blobness | `slope`, `aspect`, `curvature`, `tpi`, `tri`, `roughness`, `blobness` protocols |
-| 3 | Lighting | Cast shadows for a sun position, normals, Phong, matcap | `shadow`, `normals`, `phong`, `matcap` protocols, `shadow-kernel.ts`, `gpu-*-compute.ts` |
+| 3 | Lighting | Cast shadows for a sun position, normals, Phong, matcap | `shadow`, `normals`, `phong`, `matcap` protocols, `shadow-kernel.ts`, the WebGL shaders of normals, Phong and matcap (in the package since 2026-12-24: `src/gpu`) |
 | 4a | Float32 GeoTIFF as terrain | A COG, a WMS or an ArcGIS ImageServer that answers in Float32, as `raster-dem` tiles | `float32dem-protocol.ts` |
 | 4b | Other elevation formats | LERC, quantized mesh, VRT mosaics | `lerc`, `quantized-mesh`, `vrt` protocols |
-| 5 | Smaller pieces, later | River REM, DEM difference, iso-lines as vector tiles, the Terra Draw adapter for several synced maps | `river-rem`, `demdiff`, `isoband` protocols |
+| 5 | Smaller pieces, later | River REM, DEM difference, iso-lines as vector tiles, the Terra Draw adapter for several synced maps | `river-rem`, `demdiff`, `isoband` protocols: in `maplibre-dem-modes` since 2026-12-24 as `/hydrology`, `/difference` and `/isolines`, with the mound detector as `/mounds` |
 
 ## What maplibre-gl-shading does, and what we take from it
 
@@ -121,8 +121,10 @@ Three, in one folder of this repository's pnpm workspace (`packages/`, as `theme
 | Package | Holds | Depends on |
 |---|---|---|
 | `dem-core` | The table above, and the kernels as plain functions (`Float32Array` in, `Float32Array` out). No MapLibre | nothing |
-| `maplibre-dem-modes` | Parts 1, 2 and 3, each under its own entry: `/relief`, `/analysis`, `/lighting` | `dem-core`; MapLibre as a peer |
+| `maplibre-dem-modes` | Parts 1, 2 and 3, each under its own entry: `/relief`, `/analysis`, `/lighting`; of part 5, `/difference`, `/isolines`, `/hydrology` (River REM), and `/mounds` (the mound and pit detector) | `dem-core`; MapLibre as a peer |
 | `maplibre-dem-formats` | Part 4, one entry per format (`/geotiff`, `/lerc`, `/quantized-mesh`, `/vrt`), because each brings a heavy library | `dem-core`; `geotiff`, `lerc` or loaders.gl per entry |
+
+A fourth, small one since 2026-12-24: `@iconem/maplibre-tile-grids` (`packages/maplibre-tile-grids`, no dependency), imagery tiles cut in EPSG:3395 or EPSG:4326 warped to Web Mercator (`epsg3395://`, `epsg4326://`). It reads pictures, not elevation, so it fits none of the three; whether it is published, and under that name, is to decide.
 
 Three packages and not ten: they share a version, and a bundler drops the entries an app does not import. The scope is `@iconem`: `@iconem/dem-core`, `@iconem/maplibre-dem-modes`, `@iconem/maplibre-dem-formats`. No package exists under that scope on npm yet, so the organisation has to be created there.
 
@@ -222,7 +224,7 @@ Choices behind it:
 
 ## To decide
 
-- Whether the shape index flips to Koenderink's sign (+1 on a dome). Today it is +1 in a bowl and −1 on a dome; flipping changes outputs.
+- Decided on 23 December 2026: the shape index has Koenderink and van Doorn's signs, +1 on a dome and −1 in a bowl. Before that it was +1 in a bowl. The default colours moved with the shapes: a dome is blue and a bowl red, as before. The default is drawn in bands (each stop's colour holds up to the next stop), so the band edges mirrored with the sign: the convex side used to get the two blues and the concave side white and light red; the concave side now gets the two reds and the convex side white and light blue. A continuous ramp is the same picture as before.
 - Whether the app's `cog://` moves to the package's reader before publishing.
 - The licence. The app is MIT; the packages would be too.
 - Whether the packages stay in this repository or get one of their own once they are stable.

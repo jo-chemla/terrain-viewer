@@ -278,7 +278,7 @@ void main() {
 `
 }
 
-// Same Blinn-Phong LIGHTING math as gpu-phong-compute.ts's fragment shader,
+// Same Blinn-Phong LIGHTING math as computePhongPixelsGPU (packages/maplibre-dem-modes/src/gpu/phong.ts)'s fragment shader,
 // but rendered OPAQUELY into this layer's own offscreen shade buffer (RGB =
 // multiplicative diffuse factor, A = additive specular term), which
 // render() then composites onto the main framebuffer with two fullscreen

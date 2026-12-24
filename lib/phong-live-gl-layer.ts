@@ -147,7 +147,7 @@ export type PhongLiveOptions = LiveDemOptions & {
   opacity: number
 }
 
-// Same Blinn-Phong LIGHTING math as gpu-phong-compute.ts's fragment shader;
+// Same Blinn-Phong LIGHTING math as computePhongPixelsGPU (packages/maplibre-dem-modes/src/gpu/phong.ts)'s fragment shader;
 // the output depends on u_pass (see the header comment for the blending).
 // u_opacity fades the shade toward the identity (×1) and scales the specular
 // term, so 0% leaves the map untouched.

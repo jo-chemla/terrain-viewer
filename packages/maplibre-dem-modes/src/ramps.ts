@@ -1,6 +1,6 @@
 // A few colour ramps, as stops from 0 to 1, for a mode's `ramp(name)` (a
 // `color-relief-color` expression) and for `colored: true` tiles.
-export type RampName = "greys" | "viridis" | "magma" | "rdbu" | "ylorrd"
+export type RampName = "greys" | "viridis" | "magma" | "rdbu" | "burd" | "ylorrd"
 
 export const RAMPS: Record<RampName, readonly string[]> = {
   greys: ["#000000", "#ffffff"],
@@ -8,6 +8,9 @@ export const RAMPS: Record<RampName, readonly string[]> = {
   magma: ["#000004", "#51127c", "#b73779", "#fc8961", "#fcfdbf"],
   // Diverging, for measures centred on zero: blue below, red above.
   rdbu: ["#2166ac", "#92c5de", "#f7f7f7", "#f4a582", "#b2182b"],
+  // rdbu the other way: red at the low end. The shape index's, whose domes
+  // (+1) are blue like the convex ground (negative) of the curvatures.
+  burd: ["#b2182b", "#f4a582", "#f7f7f7", "#92c5de", "#2166ac"],
   ylorrd: ["#ffffcc", "#fed976", "#fd8d3c", "#e31a1c", "#800026"],
 }
 

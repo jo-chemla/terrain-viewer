@@ -1,6 +1,6 @@
 // The River REM's jump flood (JFA) on the GPU: for every cell of the trend
 // grid, the label of the nearest seed cell, the same answer as
-// labelNearestSeed (lib/river-rem.ts) by another road.
+// labelNearestSeed (./river-rem.ts) by another road.
 //
 // The seeds (the centerline burned into the grid, each cell holding the index
 // of its segment) go up as one RGBA32F texture: seed column, seed row, label,

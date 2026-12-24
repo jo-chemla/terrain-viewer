@@ -22,7 +22,7 @@ import { triValue } from "./tri-protocol"
 import { computeHorizonRows } from "./horizon-kernel"
 import { buildShadowRay, computeShadowRowsMarch, type ShadowKernelInput } from "./shadow-kernel"
 import { terrariumToElevation } from "./elevation-encoding"
-import type { ElevationWindow } from "./normal-derived-protocol"
+import { hornGradient, type ElevationWindow } from "./normal-derived-protocol"
 
 const RAD_TO_DEG = 180 / Math.PI
 const DEG_TO_RAD = Math.PI / 180
@@ -93,11 +93,11 @@ function window3(w: DemWindow, row: number, col: number): ElevationWindow | null
   return win
 }
 
-/** The Horn gradient of slope-protocol.ts and aspect-protocol.ts: dx = west
- *  column minus east, dy = south row minus north, per metre, x 8. */
+/** Slope and aspect from dem-core's Horn gradient (the one of the slope and
+ *  aspect tiles): dx = west column minus east, dy = south row minus north,
+ *  per metre, x 8. */
 export function hornSlopeAspect(win: ElevationWindow): { slopeDeg: number; aspectDeg: number | null } {
-  const dx = (win.a0 + win.a3 + win.a3 + win.a6 - (win.a2 + win.a5 + win.a5 + win.a8)) * win.invEwresXscale
-  const dy = (win.a6 + win.a7 + win.a7 + win.a8 - (win.a0 + win.a1 + win.a1 + win.a2)) * win.invNsresYscale
+  const { dx, dy } = hornGradient(win)
   const slopeDeg = Math.atan(Math.sqrt(dx * dx + dy * dy) * (1 / 8)) * RAD_TO_DEG
   // Below a hundredth of a degree the direction is noise (Terrarium's 1/256 m).
   return { slopeDeg, aspectDeg: slopeDeg < 0.01 ? null : aspectCompassDeg(dx, dy) }

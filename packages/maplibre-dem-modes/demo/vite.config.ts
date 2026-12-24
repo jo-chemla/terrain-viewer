@@ -12,7 +12,7 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    rollupOptions: { input: { index: page("index"), relief: page("relief"), analysis: page("analysis"), lighting: page("lighting"), gpu: page("gpu") } },
+    rollupOptions: { input: { index: page("index"), relief: page("relief"), analysis: page("analysis"), lighting: page("lighting"), gpu: page("gpu"), vectors: page("vectors"), hydrology: page("hydrology"), difference: page("difference") } },
   },
   worker: { format: "es" },
 })
