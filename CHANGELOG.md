@@ -1,3 +1,24 @@
+# Changelog — Forest Screening
+
+<!-- released: 2026-12-24T15:10 -->
+
+#### TL;DR
+
+- **Screen a forest** for earthworks: a batch script over 1 km sheets, with one real run near Nancy. See [Screening a forest](/docs/features/forest-screening).
+- **Local relief model in metres**: Gaussian, several scales (8, 18, 35 m by default).
+- **Archaeology blend** preset in the Visualization Modes header.
+- **Library**: French listed monuments (Mérimée) and cadastre parcels.
+- **Tile service**: statistics over a box (`stats.json`); also an MCP tool.
+- **CHTHONOS** gallery: all 267 rows, with positions and app links.
+- **Beneath the Trees** gallery: three of the 116 places shown to be known.
+
+#### Details
+
+##### Changes
+
+- Shape index: the five default bands are centred on the five shapes (edges at ±0.25 and ±0.75).
+- Tyrol 5 m terrain works again: its server renamed its layers.
+
 # Changelog — Shape Index Sign, More Package Entries
 
 <!-- released: 2026-12-24T01:32 -->
