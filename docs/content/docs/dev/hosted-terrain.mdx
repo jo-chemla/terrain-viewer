@@ -11,7 +11,7 @@ Two sources are made this way:
 | Source | Data | What it shows | Finest zoom | Data | Archive |
 |---|---|---|---|---|---|
 | `gliht-kiuic` | NASA G-LiHT, 1 m, public domain | The Maya town of Kiuic and its hills, Yucatan | 17 | 42 km² | 78 MB |
-| `eba-amazon` | INPE's EBA lidar strips, 1 m, CC BY 4.0 | A ring ditch in Acre, and a ditched enclosure and a second ditch in Pará | 17 | 1.2 km² | 2.2 MB |
+| `eba-amazon` | INPE's EBA lidar strips, 1 m, CC BY 4.0 | A ring ditch and two low banks in Acre, and a ditched enclosure, a second ditch and a low ridge in Pará | 17 | 1.4 km² | 2.5 MB |
 
 <OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=14&lat=20.10&lng=-89.557&pitch=0&bearing=0&terrainSourceA=custom-mx-gliht-kiuic&showHillshade=true&showColorRelief=true&hypsoRange=view&showRasterBasemap=false">Kiuic, the hosted lidar</OpenInApp>
 
@@ -114,7 +114,7 @@ The archive is in `.cache/hosted-terrain/<id>/bundle-store/`. Downloads are kept
 - **Commit the lock soon after a run.** The site's build refuses an archive that is not the one named in `datasets.lock.json`.
 - **The website's size.** GitHub Pages allows 1 GB for the whole site. Count about 2 MB per km² of 1 m data.
 - **The desktop app** does not carry these archives. It reads them from the website (`WEB_ONLY` in `desktop/gen-config.mjs`).
-- **Only published places.** Lidar can show an earthwork that no one has published. It must not go on the map: its position would help looters. Cut the window so that it stays out, and tell the researchers. One exception was decided by hand, in December 2026: the [second ditch in Pará](/features/amazon-geoglyphs#one-ring-ditch-in-real-terrain), 450 m from a published site.
+- **Published places, and our own readings.** Until 25 December 2026 the rule was: an earthwork that no one has published stays out of the window. The owner of this site lifted it for what we find ourselves in open data. Such a shape may be in the window and on a page, with its position, marked as an unverified candidate: the [three on the Amazon page](/features/amazon-geoglyphs#our-own-candidates-three-shapes-that-are-in-no-list). Tell the researchers and the heritage agency all the same. A position that another author keeps private is not searched for, and data whose licence forbids locating sites (Archaeoscape, at Angkor) stays out.
 - The ground is found by a program. Under thick forest few points reach the ground, and small bumps there are often noise.
 
 ## Credits

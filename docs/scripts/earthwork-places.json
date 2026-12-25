@@ -1,0 +1,5 @@
+[
+  { "slug": "great-mound-anderson", "dir": "american-earthworks", "name": "Great Mound, Mounds State Park", "lat": 40.09446, "lng": -85.62252, "metres": 360, "src": "custom-us-3dep", "lrm": 0.75 },
+  { "slug": "sauls-mound-pinson", "dir": "american-earthworks", "name": "Sauls Mound, Pinson Mounds", "lat": 35.4955, "lng": -88.6825, "metres": 440, "mPerPx": 0.5, "src": "custom-us-3dep", "lrm": 1 },
+  { "slug": "fort-hill", "dir": "american-earthworks", "name": "Fort Hill", "lat": 39.1201, "lng": -83.3994, "metres": 1000, "mPerPx": 0.8, "src": "custom-us-3dep", "lrm": 1.5 }
+]
