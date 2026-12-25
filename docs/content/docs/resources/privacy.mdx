@@ -1,0 +1,81 @@
+---
+title: Privacy Policy
+description: What Terrain Viewer sends over the network, to whom, what it keeps on your computer, and how to turn each part off. Covers the website, the desktop app, the QGIS plugin and the MCP server.
+---
+
+Last updated: 25 December 2026. This policy covers Terrain Viewer as published by Iconem: the website (`terrain-viewer.iconem.com`, `historical-satellite.iconem.com`), the desktop app for Windows, macOS and Linux, the QGIS plugin and the MCP server.
+
+## In short
+
+- The app needs no account. Iconem runs no server that receives your maps, files, positions or keys.
+- The app works in your browser or on your computer. It fetches map data straight from the providers of that data.
+- Your settings, API keys, projects and local files stay on your computer.
+- The website and the desktop app send anonymous usage counts to Umami, a cookieless analytics service. You can turn this off.
+
+## What the app sends, and to whom
+
+### Map data providers
+
+To draw a map the app downloads elevation tiles, imagery tiles, vector tiles, catalog files and fonts directly from whoever publishes them: for example Mapterhorn, AWS Open Data, Esri, national mapping agencies, GitHub releases of this project, and any address you add yourself. Each of these receives what any web request carries: your IP address, your browser's user agent, and the tiles or files asked for, which reveal the area you are looking at. Iconem does not see these requests. Each provider handles them under its own privacy policy. The source's name and link are shown in the app's attribution and in the source's information panel.
+
+A few sources that do not allow direct browser access are reached through a relay server run by a third party; the relay sees the same things as a provider would.
+
+### Place search
+
+When you type in the search box, the text is sent to Photon, the open geocoder hosted by komoot, to find matching places. Nothing is sent until you type.
+
+### Services you choose
+
+Some features call a service only when you use them, with the address you set in Settings: a Titiler server for some raster exports (by default the public `titiler.xyz`), a STAC catalog when you search one, a Cloud Optimized GeoTIFF's own server when you open one by address.
+
+### Saving views to your own cloud (optional)
+
+You may connect a Dropbox, Google Drive or Bluesky (AT Protocol) account to save and reopen views. This is off until you sign in. The sign-in happens with that provider; its token is kept on your computer, and the saved views go from your computer to your account at that provider, not to Iconem. Disconnecting in the app removes the token.
+
+### API keys
+
+Keys you enter (Mapbox, MapTiler, Planet, Google and others) are kept on your computer, in the browser's local storage or the desktop app's profile. A key is sent only to the provider it belongs to, as part of the requests to that provider. Keys are never sent to Iconem, and the keys entered in Settings are not part of the links you share. An address you paste with a key inside it is part of that source, and travels with a link that includes the source.
+
+### Usage analytics
+
+The website and the desktop app load a script from Umami Cloud (Umami Software, Inc.), an analytics service that sets no cookie and builds no profile of a person. It receives:
+
+- the page opened, without the query string, so without the map position or settings;
+- the referring site, the browser, the operating system, the device type, the language and the screen size;
+- the country, which Umami derives from the IP address; Umami states that it does not store the address;
+- whether the load came from the website, an embed or the desktop app;
+- counts of features used in a session, such as "slope mode turned on", "GeoTIFF exported", the name of the built-in or Library source selected, the name of a camera preset restored, and a short error text when a source fails to load. No coordinates, no file names, no file contents, no keys, and no address of a source you paste yourself (builds before 25 December 2026 sent that address once, when the source was added).
+
+Iconem uses these counts only to know which features are used and what fails. They are not sold or shared. Umami keeps them under its own terms: [umami.is/privacy](https://umami.is/privacy).
+
+To turn analytics off, any of these works:
+
+- block `cloud.umami.is` with a content blocker;
+- run `localStorage.setItem("umami.disabled", "1")` in the browser's console on the site;
+- build the app from source: a build without Iconem's analytics identifier reports nowhere.
+
+The QGIS plugin and the MCP server contain no analytics.
+
+### Desktop app updates
+
+At launch, the installed desktop app asks the project's GitHub release for a newer build and downloads it if there is one. GitHub receives your IP address for that request ([GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)). The portable copy does not update itself.
+
+The desktop app and the QGIS plugin also start a small tile service on your own computer. It listens on the local address only (`127.0.0.1`) and fetches map data from the same providers as above.
+
+## What stays on your computer
+
+- Settings, API keys, saved projects and the list of sources you added: the browser's local storage.
+- Files you open from disk (GeoTIFF, GeoJSON, KML, pictures to georeference) and the tile cache: the browser's storage. They are read in place and are not uploaded.
+- A shared link holds the view and its settings in the address itself. It goes only where you send it.
+
+## Retention and deletion
+
+Iconem holds no personal data, so there is nothing for it to delete on request. To erase what is on your computer: Settings, then Browser Local Storage Persistence, or clear the site's data in the browser; for the desktop app, uninstall it and delete its profile folder. Analytics counts carry no identifier and cannot be tied back to a person.
+
+## Children
+
+The app is a general map tool. It does not ask for or knowingly collect information from anyone, children included.
+
+## Changes and contact
+
+Changes to this policy are published on this page with a new date, and its history is public in the project's repository. Questions: open an issue at [github.com/Iconem/terrain-viewer](https://github.com/Iconem/terrain-viewer/issues) or write to Iconem through [iconem.com](https://iconem.com/).

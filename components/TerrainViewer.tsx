@@ -1976,14 +1976,15 @@ export function TerrainViewer() {
       // just re-selects an already-added source, which would otherwise
       // re-log the same url repeatedly.
       // origin: a library pick keeps the library id (custom-<slug>, lib/custom-sources.json); a pasted URL gets custom-<timestamp>.
-      track("source-add", { kind: "terrain", type: added?.type, url: added?.url, origin: sourceOrigin(added?.id) })
+      // A pasted address is the user's own (it may be private or hold a key): only a library pick's public address is sent (docs: privacy.mdx).
+      track("source-add", { kind: "terrain", type: added?.type, url: sourceOrigin(added?.id) === "library" ? added?.url : undefined, origin: sourceOrigin(added?.id) })
     }
     prevTerrainCount.current = customTerrainSources.length
   }, [customTerrainSources])
   useEffect(() => {
     if (prevBasemapCount.current !== null && customBasemapSources.length > prevBasemapCount.current) {
       const added = customBasemapSources[customBasemapSources.length - 1]
-      track("source-add", { kind: "basemap", type: added?.type, url: added?.url, origin: sourceOrigin(added?.id) })
+      track("source-add", { kind: "basemap", type: added?.type, url: sourceOrigin(added?.id) === "library" ? added?.url : undefined, origin: sourceOrigin(added?.id) })
     }
     prevBasemapCount.current = customBasemapSources.length
   }, [customBasemapSources])

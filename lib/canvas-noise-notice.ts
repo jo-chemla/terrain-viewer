@@ -6,7 +6,7 @@ import { pushToast } from "@/components/ui/toast"
 import { setNoisyCanvasListener } from "./bitmap-pixels"
 
 setNoisyCanvasListener(() => pushToast({
-  key: "canvas-noise", tone: "alert", duration: 60000,
+  key: "canvas-noise", tone: "warn", duration: 60000,
   title: "This browser scrambles the terrain's numbers",
   body: "Its fingerprinting protection randomises the pixels a page reads back, so slope, sky view and the other computed modes will look like noise. In Firefox or LibreWolf, click the picture icon in the address bar and allow canvas data for this site, then reload.",
 }))
