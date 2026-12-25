@@ -1,0 +1,136 @@
+---
+title: Earthworks under American forests
+icon: TreePine
+description: "A post of 24 December 2026 reports 244 possible earthworks under American forests, found by an AI sweep of USGS lidar. What is published (one post and a video, no positions), what Isotach has to do with it, the same views on three listed earthworks with USGS 3DEP, and what cannot be checked"
+---
+
+On 24 December 2026 the account @Pranavchiku [posted on X](https://x.com/Pranavchiku/status/2136123183199838216): "We've found 244 earthworks hidden under American forests. We had AI sweep more than 4 million km² of lidar in just over 3 hours, then check the finds against aerial photos, wetland maps and the National Register of Historic Places." A [second post](https://x.com/Pranavchiku/status/2136123185301278915) adds: "Inspired by @HassamAbdulGani, who did this for France." That is the author of [Beneath the Trees](/features/beneath-the-trees).
+
+This page says what is published, which is little. It says what the company Isotach has to do with it. It then draws the same kinds of views on **three American earthworks that are listed and public**, with the terrain the app already reads, and answers: [can the method be retraced here?](#can-it-be-retraced-here)
+
+**No position of the 244 is published, and we did not look for any.** See [The 244 positions](#the-244-positions).
+
+## What is published
+
+Read on 25 December 2026:
+
+- **Two posts.** The announcement and the line about France. No thread after them.
+- **One video of 23 seconds**, attached to the announcement. Its title card reads "244 hidden earthworks. Under American forests, seen by airborne lidar". It shows a point cloud of trees that dissolves into a shaded relief of the ground: first a ring with one gap, then a hexagon, a square, and at the end a grid of small relief pictures. The last card reads: "244 possible sites in 23 states. Lidar: USGS. Analysis and imagery: Isotach Earth."
+- **Nothing else.** We found no site, no writeup, no catalogue, no list of states, no code and no data: not in the posts, not on the author's other posts, not on [isotach.ai](https://isotach.ai/) or in its [documentation](https://docs.isotach.ai/), not on the GitHub account of the same name (its public repositories are about compilers and numerical libraries), and not by web search.
+
+So the page of the French project, with its writeup, its numbers per step and its picture of every record, has no equivalent here. The video says "possible sites". The post says "found".
+
+### What the numbers imply
+
+The French project had three AI agents look at 5,813 km² of terrain in 47 hours. This post reports more than 4 million km² in just over 3 hours. That is about 700 times the area in a fifteenth of the time, some 10,000 times faster. Four million km² is half of the contiguous United States.
+
+At that speed nothing looked at sheets one by one in the French manner. A detector ran over terrain that was already prepared, or over a derived product, and an AI model judged what it raised: that is our guess, and **the post does not say**. It does not say either how many shapes were raised before the 244 were kept, which is the number that tells how far to trust them.
+
+### What the pictures show
+
+The shapes in the video are regular: rings, squares and rectangles with sharp corners, a few hexagons and ovals, most of them some tens of metres to a few hundred metres across. Two things can be said without knowing where they are.
+
+- **Such shapes exist among known American earthworks.** The Adena and Hopewell peoples of the Ohio valley built circles and squares of earth two thousand years ago. One of them is [below](#a-ring-under-trees-the-great-mound-at-anderson-indiana), and its relief looks much like the first ring of the video.
+- **Many recent things draw the same shapes under trees.** Forts and redoubts of the Civil War, with their angles. Farm ponds and stock tanks with a bank around them. Old reservoirs, racetracks, cemeteries, cellar holes, charcoal hearths. The National Register lists a small part of them. A shape that is absent from the Register is not thereby ancient, and not thereby unknown: each state's archaeology office keeps its own site file, which is not public.
+
+## What Isotach has to do with it
+
+The owner of this site sent the post next to Isotach's [catalogue of layers](https://docs.isotach.ai/catalog/layers?group=fiber). The link between the two is direct:
+
+- **The video credits it.** Its last card reads "Analysis and imagery: Isotach Earth".
+- **The author speaks of Isotach's product as his own.** On 25 December he [posted](https://x.com/Pranavchiku/status/2136447197130768859) a page of Isotach's site, [isotach.ai/santa](https://isotach.ai/santa), about "our house". On 24 December, about a search for land with power, he [wrote](https://x.com/Pranavchiku/status/2136191705443639708) "I love our API and AI". We read the "we" of the announcement as Isotach, or people working with it. His position there is not stated in anything we read.
+- **The checks of the post are fields of Isotach's API.** Its [documentation](https://docs.isotach.ai/) describes a keyed service that answers questions about one address or one coordinate in the United States: power, water, flood, parcels and so on. Among its fields are the wetland that holds a point (`in_wetland`, `wetland_class`) and the nearest property of the federal historic register (`nearest_historic_place_name`, within 5 km). Its [imagery endpoints](https://docs.isotach.ai/imagery) serve historical aerial photographs. Those are the three checks the post names.
+- **The sweep itself is not in the public API.** The documented lidar fields cover California only, on 10 m cells, and no endpoint screens terrain for shapes. So a reader with a free key can look up a known point, and cannot rerun the search.
+
+Isotach is a company that sells data about places to software agents ("Intelligence for the physical economy"). The earthworks post is a demonstration of what it holds, published by one of its people. It is not a research project with a method section.
+
+## The same views on three listed earthworks
+
+Each place below is public: a state park or a state memorial, described in print for a century or more. All three draw in the app from **USA - USGS 3DEP**, the national elevation service, in the [Library](/features/terrain-sources).
+
+Each picture has six panels of the same ground: an aerial photo, then five views of the terrain in the app's modes, the same as on the [French page](/features/beneath-the-trees#the-same-views-on-four-listed-monuments). **The button under a picture opens the same six views in Terrain Viewer**, with the cameras linked.
+
+### A ring under trees: the Great Mound at Anderson, Indiana
+
+[Mounds State Park](https://en.wikipedia.org/wiki/Mounds_State_Park) holds ten earthworks of the Adena and Hopewell tradition. The largest, the Great Mound, is a circular bank about 120 m across with a ditch inside it and a platform in the middle, dated by radiocarbon to about 160 BC. The park is on the National Register.
+
+![Six views of the same 360 m square. The aerial photo shows forest with a small clearing. The terrain views show a ring: a round bank about 110 m across, a ditch inside it, a platform in the middle and one gap to the south-west. A smaller oval enclosure lies north-west of it](/screenshots/american-earthworks/great-mound-anderson.webp)
+
+*The Great Mound, 360 m across. A second, smaller enclosure lies to the north-west, and a railway crosses the corner. Terrain: USGS 3DEP. Photo: Esri World Imagery.*
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=16.13&lat=40.09446&lng=-85.62252&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=3x2&terrainSourceA=custom-us-3dep&terrainSourceB=custom-us-3dep&terrainSourceC=custom-us-3dep&terrainSourceD=custom-us-3dep&terrainSourceE=custom-us-3dep&terrainSourceF=custom-us-3dep&vizSync=false&vizViews=showRasterBasemap%3AA%3BshowHillshade%3AB%3BshowTerrainAnalysis%3AC%3BshowSlope%3AC%3BshowReliefVisualization%3ADEF%3BshowLrm%3AD%3BshowSvf%3AE%3BshowOpenness%3AF&showRasterBasemap=true&basemapSourceA=esri&showHillshade=true&hillshadeMethod=aspect-multidir&showTerrainAnalysis=true&showSlope=true&slopeMaxDegrees=30&showReliefVisualization=true&showLrm=true&lrmRadius=8&lrmMin=-0.75&lrmMax=0.75&showSvf=true&svfRadius=16&showOpenness=true&opennessRadius=16&place=Great+Mound%2C+Mounds+State+Park">Open the Great Mound: six views</OpenInApp>
+
+This is the shape the video opens with: a ring with one entrance, invisible in the photo. Every mode shows it. The stripes in the local relief model are the grid of the terrain model itself: the service resamples it, and a ±0.75 m colour range shows the steps.
+
+### A mound in a park: Sauls Mound at Pinson, Tennessee
+
+[Pinson Mounds](https://en.wikipedia.org/wiki/Pinson_Mounds) is a state archaeological park and a National Historic Landmark, a Middle Woodland centre of some 400 acres. Sauls Mound, at 22 m, is the second-highest mound that survives in the United States.
+
+![Six views of the same 440 m square. The aerial photo shows lawns, paths and tree belts. The terrain views show one large round mound in the middle, a low platform mound east of it, and gullies to the west](/screenshots/american-earthworks/sauls-mound-pinson.webp)
+
+*Sauls Mound, 440 m across, with the low Mound 10 to its east. Terrain: USGS 3DEP. Photo: Esri World Imagery.*
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=15.93&lat=35.4955&lng=-88.6825&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=3x2&terrainSourceA=custom-us-3dep&terrainSourceB=custom-us-3dep&terrainSourceC=custom-us-3dep&terrainSourceD=custom-us-3dep&terrainSourceE=custom-us-3dep&terrainSourceF=custom-us-3dep&vizSync=false&vizViews=showRasterBasemap%3AA%3BshowHillshade%3AB%3BshowTerrainAnalysis%3AC%3BshowSlope%3AC%3BshowReliefVisualization%3ADEF%3BshowLrm%3AD%3BshowSvf%3AE%3BshowOpenness%3AF&showRasterBasemap=true&basemapSourceA=esri&showHillshade=true&hillshadeMethod=aspect-multidir&showTerrainAnalysis=true&showSlope=true&slopeMaxDegrees=30&showReliefVisualization=true&showLrm=true&lrmRadius=8&lrmMin=-1&lrmMax=1&showSvf=true&svfRadius=16&showOpenness=true&opennessRadius=16&place=Sauls+Mound%2C+Pinson+Mounds">Open Sauls Mound: six views</OpenInApp>
+
+A mound of this size needs no special view. The picture is here for another reason: the terrain is fine on the left and coarse on the right. 3DEP is not one grid. It is 1 m where a lidar survey has been published at that step, and about 10 m elsewhere, and the service answers with the best it has. A national sweep inherits those seams.
+
+### A wall around a hilltop: Fort Hill, Ohio
+
+[Fort Hill](https://en.wikipedia.org/wiki/Fort_Hill_State_Memorial), in Highland County, is a Hopewell enclosure about 2,000 years old: a wall of earth and stone 2.6 km long and 1.8 to 4.6 m high around the flat top of a hill, 14 ha, all under forest.
+
+![Six views of the same 1 km square. The aerial photo shows unbroken forest. The terrain views show a steep-sided hill with a flat top, and a thin line that follows the edge of the top all the way round](/screenshots/american-earthworks/fort-hill.webp)
+
+*Fort Hill, 1 km across. The wall is the thin line along the rim of the plateau, clearest in the slope and in the hillshade. Terrain: USGS 3DEP. Photo: Esri World Imagery.*
+
+<OpenInApp href="/?appMode=terrain&viewMode=2d&zoom=14.67&lat=39.1201&lng=-83.3994&pitch=0&bearing=0&splitStyle=side-by-side&gridLayout=3x2&terrainSourceA=custom-us-3dep&terrainSourceB=custom-us-3dep&terrainSourceC=custom-us-3dep&terrainSourceD=custom-us-3dep&terrainSourceE=custom-us-3dep&terrainSourceF=custom-us-3dep&vizSync=false&vizViews=showRasterBasemap%3AA%3BshowHillshade%3AB%3BshowTerrainAnalysis%3AC%3BshowSlope%3AC%3BshowReliefVisualization%3ADEF%3BshowLrm%3AD%3BshowSvf%3AE%3BshowOpenness%3AF&showRasterBasemap=true&basemapSourceA=esri&showHillshade=true&hillshadeMethod=aspect-multidir&showTerrainAnalysis=true&showSlope=true&slopeMaxDegrees=30&showReliefVisualization=true&showLrm=true&lrmRadius=8&lrmMin=-1.5&lrmMax=1.5&showSvf=true&svfRadius=16&showOpenness=true&opennessRadius=16&place=Fort+Hill">Open Fort Hill: six views</OpenInApp>
+
+On steep ground the wall is a detail of the slope, and the local relief model is saturated by the hill itself. The French project set such sheets aside (median slope above 7.5°). Whether the American sweep did is not stated.
+
+## Can it be retraced here?
+
+The looking can. The sweep cannot, and its recipe is not published.
+
+| Step | In Terrain Viewer | Verdict |
+|---|---|---|
+| USGS lidar terrain | **USA - USGS 3DEP**, in the [Library](/features/terrain-sources), as raw heights from the National Map's service (two entries, image service and WMS). 1 m where a survey is published at 1 m, about 10 m elsewhere. **USA - New York statewide LiDAR DEM 1m** and Hawaii's 1 m model are there too | Yes |
+| Shaded relief of a state where 3DEP is slow | Ready-made hillshades of Kentucky (2 ft) and Pennsylvania as basemaps, in the Library. Pictures, not heights: no other mode can be computed from them | Partly |
+| The point cloud of the video | Not read. The app works on grids | No |
+| Hillshade, slope, local relief, sky openness | The same modes as on the [French page](/features/beneath-the-trees#can-the-method-be-reproduced-here) | Yes |
+| A canopy filter | No national surface model streams for the contiguous states, so height above ground cannot be taken from lidar as in France. **Global - Meta / WRI Canopy Height 1m**, in the Library, is a model from satellite images | Partly |
+| Sweep a region sheet by sheet | The [screening script](/features/forest-screening) walks a grid of 1 km sheets through the [tile service](/dev/tile-service) and keeps statistics and pictures. It was run on one French forest, never on 3DEP. At the minute or so a sheet took there, 4 million km² would take years: this is a tool for a county, not for a country | Small areas only |
+| Aerial photos, old and new | Esri World Imagery and its dated [Wayback](/features/esri-wayback) releases, Google Earth's historical imagery | Yes |
+| Wetland maps | Not in the Library. The US Fish and Wildlife Service publishes the National Wetlands Inventory as a map service, which could be added as a custom basemap; we did not test it | Not tested |
+| The National Register of Historic Places | Not in the Library. The National Park Service publishes it with positions | No |
+| The state site files | Not public. Only the State Historic Preservation Offices can check a place against them | No, for anyone |
+
+## What is not verified
+
+- **Everything about the 244.** No position, no picture with a scale, no state, no size, no confidence is published. Nobody outside can check one of them.
+- **The method.** Which lidar products, at what cell size, which detector, which model, how many candidates before the checks: not stated.
+- **The checks.** "Aerial photos, wetland maps and the National Register" are named, not shown. The Register is a list of protected properties, not an inventory of archaeology. A site that the state archaeologist has known for fifty years is usually not on it.
+- **The count of states.** "23 states" is on the video only.
+- **Our own part.** We drew three known places. That shows that 3DEP and these views reveal earthworks of this kind under trees. It shows nothing about the 244.
+
+Another account, Davis Dilanchian, [answered the post](https://x.com/davisdilanchian/status/2136278639868350761) with "im doing this too": his pictures show mounds in lidar beside old topographic maps, "167 potential sites so far", then ["at 400 sites"](https://x.com/davisdilanchian/status/2136471432855228837) a day later, with the line "Exact locations stay private, to protect them". That is a separate effort with no published list either, and we found no link between it and Isotach.
+
+## The 244 positions
+
+None is published, and we did not try to find any from the video. Its relief pictures carry no scale, no north and no place name. If they are released, with or without positions, this page will say so and compare.
+
+If you recognise a place, the office to tell is the State Historic Preservation Office of that state. In the United States, digging on federal or tribal land without a permit is a federal offence (the Archaeological Resources Protection Act of 1979), and most states protect burial mounds on private land too.
+
+## Credits
+
+- **The claim and the video**: [@Pranavchiku, 24 December 2026](https://x.com/Pranavchiku/status/2136123183199838216), read on 25 December 2026. No picture of the video is copied here.
+- **Isotach**: [isotach.ai](https://isotach.ai/) and its [documentation](https://docs.isotach.ai/), read on 25 December 2026.
+- **Terrain**: U.S. Geological Survey, [3D Elevation Program](https://www.usgs.gov/3d-elevation-program), public domain.
+- **Photographs**: Esri World Imagery (Esri, Maxar, Earthstar Geographics and the GIS user community).
+- **The three earthworks**: Mounds State Park (Indiana Department of Natural Resources), Pinson Mounds State Archaeological Park (Tennessee State Parks), Fort Hill (Ohio History Connection and the Arc of Appalachia). Their figures are those of the linked articles.
+- **Pictures**: made with the [tile service](/dev/tile-service) by `docs/scripts/build-earthwork-panels.mjs`.
+
+## See also
+
+- [Earthworks under French forests](/features/beneath-the-trees): the project this one follows, with a writeup, and three of its places that were already on record.
+- [CHTHONOS earthwork candidates](/features/chthonos): 267 candidates whose positions the author publishes.
+- [Screening a forest for earthworks](/features/forest-screening): the script, and one real run.
+- [Large figure geoglyphs](/features/large-geoglyphs): Serpent Mound, the Great Bear Mound and Rock Eagle in the same US lidar.

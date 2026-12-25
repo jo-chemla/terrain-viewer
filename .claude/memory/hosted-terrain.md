@@ -30,8 +30,10 @@ User page: `docs/content/docs/dev/hosted-terrain.mdx`.
 
 **Why:** the user wants no coarser fallback, so that the extent of the fine data is visible.
 
-**How to apply:** a new source is a catalog folder and an Action run. An earthwork
-that is in no published list stays out of the window, the docs and the commits.
+**How to apply:** a new source is a catalog folder and an Action run. Until 2026-12-25 an earthwork
+in no published list stayed out of the window, the docs and the commits. The owner lifted that for our own
+finds ([[forest-earthworks-galleries]]): eba-amazon now has a window on the Acre banks (AC-1) and a wider
+one in Pará (PA-2), built locally (pdal, a venv with `pmtiles`) and pushed `--by-hash`. History of the rule:
 Exception the user asked for (2026-12-17): the second ditch on NP_T-0333 in Pará is in the archive
 (its own window, so that nothing else new shows) and on the Amazon geoglyphs page. Drafts for IPHAN
 and the authors are outside the repository; if they ask, remove the window, the entry text and the docs part.

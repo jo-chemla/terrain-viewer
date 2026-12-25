@@ -8,7 +8,7 @@ description: "Beneath the Trees screened IGN's LiDAR HD for unrecorded earthwork
 
 This page does three things. It retraces the method on **four monuments that are already listed and public**, with the same kinds of views. It answers one question step by step: [can the method be reproduced here?](#can-the-method-be-reproduced-here) And it shows the **three of the 116 places that someone else has since identified in public** as already drawn or described in an earlier document: [Three places that were already on record](#three-places-that-were-already-on-record).
 
-For a script that screens a whole forest this way, and one real run, see [Screening a forest for earthworks](/features/forest-screening).
+For a script that screens a whole forest this way, and one real run, see [Screening a forest for earthworks](/features/forest-screening). A post of 24 December 2026 that says it did the same for the United States, "inspired by" this project, has its own page: [Earthworks under American forests](/features/american-earthworks).
 
 **It does not look for the author's other places.** He keeps their positions private, and so do we: see [The 116 positions](#the-116-positions).
 
@@ -115,9 +115,9 @@ Mostly yes for the looking, no for the screening by agents, which is not somethi
 | Three AI agents looking at each sheet | Not in the app. The [MCP server](/features/mcp-server) gives an assistant a `screenshot` of any view, one at a time. No queue, no record of what was seen, no tally | No |
 | Walk a list of flagged places | The [Feature Iterator](/features/tools#feature-iterator) steps through a CSV or GeoJSON of points, on up to eight linked views | Yes |
 | Cassini, État-Major, SCAN 50 of 1950, old aerial photographs | The IGN catalog of the timeline, above. Photographs: 1950–1965, 1965–1980, 1980–1995, then each year flown since 2000 | Yes |
-| The cadastre | Not in the Library. IGN serves it (layer `CADASTRALPARCELS.PARCELLAIRE_EXPRESS`), which could be added as a custom basemap; we did not test it | Not tested |
+| The cadastre | **France - Cadastral parcels**, a [vector overlay](/features/vector-overlays) since 24 December 2026: the parcels of IGN's Parcellaire Express as outlines, from zoom 14 | Yes |
 | A modern map, to recognise tracks | **FRA - IGN Plan IGN v2**, in the Library, and the OpenStreetMap basemaps | Yes |
-| Mérimée, CeCaB, the *Carte archéologique de la Gaule*, PLU annexes | None is in the app. Mérimée is open data with positions and could become a [vector overlay](/features/vector-overlays); the others are not open as map layers | No |
+| Mérimée, CeCaB, the *Carte archéologique de la Gaule*, PLU annexes | Mérimée is a [vector overlay](/features/vector-overlays) since 24 December 2026 (**France - Monuments historiques**, 44,539 points), used [below](#the-three-places-and-the-registers). The others are not open as map layers | Mérimée only |
 | Patriarche | Not public. Only the regional archaeology services can check against it | No, for anyone |
 
 ### The screening step on a small scale
@@ -167,15 +167,16 @@ Four of these six were built on 24 December 2026: the batch runner, the statisti
 
 On 23 December 2026, two days after the announcement, Anis Ayari (Defend Intelligence) [posted a counter-analysis](https://x.com/DFintelligence/status/2135671350249549856): "plusieurs de ces « découvertes probables » avaient été identifiées depuis bien longtemps par les sociétés archéologiques françaises" (several of these "probable discoveries" were identified long ago by French archaeological societies). His picture sets three of the project's lidar views beside an earlier document each: a forestry plan of 2008, an orienteering map of 2025 and a plan drawn in 1908. He [calls it an extract](https://x.com/DFintelligence/status/2135671470512632291) and says more will follow. In the replies, Jean-Michel Saulnier [agrees](https://x.com/jmsaulnier/status/2135680924377559099) that many such sites are known, with the information scattered.
 
-These are the only public identifications we found by 24 December 2026, in the replies to the announcement that can be read without an account, in that post's thread and by web search. We checked each of the three in two ways:
+These are still the only public identifications we found on 25 December 2026. [How far we looked](#how-far-we-looked) is below. We checked each of the three in three ways:
 
 - **Is it one of the 116?** The project publishes a relief picture of every record in its [catalog](https://beneath-the-trees.vercel.app/#catalog). We drew the LiDAR HD terrain at the place the earlier document names and compared it with those pictures. All three match one record, shape for shape.
 - **Is the earlier document real, and what kind of record is it?** We read it where we could.
+- **Is it a protected monument?** We looked in Mérimée, the Ministry of Culture's list, which the app has as a [vector overlay](/features/vector-overlays). None of the three is in it: see [the registers](#the-three-places-and-the-registers).
 
 | Place | Record in the project's catalog | Earlier document | Kind of record | Our check |
 |---|---|---|---|---|
 | Bois de Séry, Bouillancourt-en-Séry (Somme) | FR-102, "Four-sided bank and ditch" | [Bulletin de la Société préhistorique de France, 1908](https://doi.org/10.3406/bspf.1908.11590), p. 115 | Archaeological publication | Read. The size and the plan match the lidar |
-| Forêt de Loches, near the Chartreuse du Liget (Indre-et-Loire) | FR-044, "Two adjoining earthworks" | The Office national des forêts' management plan of the forest, 9 June 2008, map on page 37, as shown by Anis Ayari | Forestry plan of a public body | Not read: the plan would not download. The forest plots match a public map |
+| Forêt de Loches, near the Chartreuse du Liget (Indre-et-Loire) | FR-044, "Two adjoining earthworks" | The Office national des forêts' management plan of the forest, 9 June 2008, map on page 37, as shown by Anis Ayari | Forestry plan of a public body | Not read: the Office's site did not serve the plan on 24 December and was closed for maintenance on 25 December. The forest plots match a public map |
 | Les Vaux Roussettes, forêt de Dreux, Abondant (Eure-et-Loir) | FR-089, "Partial bank and ditch" | The orienteering map *Les Vaux Roussettes* of the club [ESPAD](https://espad.info/espad-onight/) | Sports map | The club's page names the map. No archaeological record found |
 
 Each picture below has the same six panels as the monuments above, and the button opens the same six views.
@@ -194,7 +195,7 @@ In 1908 Dr Guébhard read to the Society's commission on prehistoric enclosures 
 
 ### Two enclosures in the forêt de Loches (Indre-et-Loire)
 
-The picture of the counter-analysis shows a map from the Office national des forêts' management plan of the forêt domaniale de Loches, dated 9 June 2008, with the words "Enceinte gauloise" beside a star at the meeting point of forest plots 16, 17, 19 and 6. Anis Ayari adds that the plan's text speaks of a protohistoric enclosure on two plots. We could not open the plan itself. The plots are on the forest's [public guide map](https://www.ville-loches.fr/medias/QUE_FAIRE/sports-loisirs/carte-guide_foret-loches.pdf), south-east of the Chartreuse du Liget, and the lane that runs past them is called *Chemin du Châtellier* there; *Le Châtellier* is a place name of that commune [written down since 1446](http://www.denisjeanson.fr/site_toponymie/lettre_c/lieux_chateaublanc/chatelleraie.html).
+The picture of the counter-analysis shows a map from the Office national des forêts' management plan of the forêt domaniale de Loches, dated 9 June 2008, with the words "Enceinte gauloise" beside a star at the meeting point of forest plots 16, 17, 19 and 6. Anis Ayari adds that the plan's text speaks of a protohistoric enclosure on two plots. The plan is the *Aménagement de la forêt domaniale de Loches*, reference A009817O in the Office's [list of management documents](https://www.onf.fr/vivre-la-foret/documents-de-gestion-durable/++amgt++A009817O::amenagement-de-la-foret-domaniale-de-loches.html): 3,587 ha, approved on 9 June 2008 for the years 2006 to 2025, with three files (a public summary, the full planning document and the decision). We could not open them: the page did not give the files to a script or to a browser on 24 December, and on 25 December the whole site answered "maintenance". The Internet Archive holds no copy of the page. The plots are on the forest's [public guide map](https://www.ville-loches.fr/medias/QUE_FAIRE/sports-loisirs/carte-guide_foret-loches.pdf), south-east of the Chartreuse du Liget, and the lane that runs past them is called *Chemin du Châtellier* there; *Le Châtellier* is a place name of that commune [written down since 1446](http://www.denisjeanson.fr/site_toponymie/lettre_c/lieux_chateaublanc/chatelleraie.html).
 
 ![Six views of the same 320 m square. The aerial photo shows forest and a straight forest road. The terrain views show two rectangular enclosures side by side, with the road cutting through both](/screenshots/beneath-the-trees/known-loches-liget.webp)
 
@@ -216,11 +217,37 @@ Here the earlier document is an orienteering map. The club ESPAD of Abondant sur
 
 **What the lidar shows**: a bank on three sides of a square about 60 m across, beside a forest road, and two pits inside. The project's own name for it is "partial bank and ditch". An orienteering map draws every bank and pit a runner can see: it proves that people who use the wood know the shape, not that an archaeologist has recorded it. We found no archaeological publication about it.
 
+### The three places and the registers
+
+The author searched Mérimée, the CeCaB inventories, the *Carte archéologique de la Gaule* and the heritage annexes of local plans. We could redo the first.
+
+| Place | In Mérimée? | Nearest protected monument |
+|---|---|---|
+| Bois de Séry | No | The château of Bouillancourt-en-Séry, 2.2 km away ([PA80000023](https://pop.culture.gouv.fr/notice/merimee/PA80000023)), the commune's only entry |
+| Forêt de Loches, near Le Liget | No | The Chartreuse du Liget, 1.4 km away ([PA00097650](https://pop.culture.gouv.fr/notice/merimee/PA00097650)). The entries of Chemillé-sur-Indrois, Sennevières, Genillé, Ferrière-sur-Beaulieu and Loches are churches, monasteries, houses, châteaux and the forest's four stone pyramids. No earthwork |
+| Les Vaux Roussettes | No | The church of Montreuil, 1.7 km away ([PA00097162](https://pop.culture.gouv.fr/notice/merimee/PA00097162)). Abondant has three entries: a château, a hunting lodge and two polishing stones |
+
+How it was done: the distance from each place to all 44,539 monuments of the Library's Mérimée file, then every entry of the communes around, then every entry of the three départements whose kind or name says enclosure, camp, oppidum, motte or archaeological site. Mérimée does list earthworks of this kind elsewhere, the two enclosures of [Lanneray](#two-square-enclosures-lanneray-eure-et-loir) among them. It does not list these three.
+
+So on this register the author was right: a search of Mérimée finds nothing at these places. The earlier records are elsewhere, in a bulletin of 1908, a forester's plan and a runner's map.
+
+**Not checked**: the *Carte archéologique de la Gaule*. Its volumes for the Somme, Indre-et-Loire and Eure-et-Loir are printed books, not online in full text. The Bois de Séry enclosure, published twice before 1910, is likely to be in the Somme volume; we could not read it. The CeCaB inventories and the annexes of local plans were not checked either.
+
+### How far we looked
+
+For more identifications, on 25 December 2026:
+
+- **On X**, in a browser without an account: the announcement and its three follow-up posts, the counter-analysis and its replies, both authors' profiles, and a French account that relayed the project. X shows only a few of the 161 replies this way, no list of quotes, and a profile's most-seen posts, not its latest. Anis Ayari's promised follow-up is not among what we could see. Other replies ask whether the author consulted the regional services' maps, or warn about looters; none names a place.
+- **Elsewhere**: Hacker News, Bluesky, GitHub (the accounts of both authors, and repositories about the project) and web search in French and English. Nothing names a fourth place. Reddit did not answer a script.
+- **The press** we found repeats the announcement.
+
+So the count stays at three. Replies we could not read may hold more.
+
 ### What this says about "116 hidden earthworks"
 
 - **Three of the 116 have been identified in public so far**, all by one person, who says he has more. That is 3 in 116. Nobody has yet shown that most of the places were known.
 - **Of those three, one is in the archaeological literature**, since 1908, and listed by another author in 1891. **One is named on the map of a public forestry plan**, as far as an extract shows. **One is on a sports map only.**
-- **We do not know whether any of the three is in the registers the author searched**: Mérimée, the CeCaB inventories, the *Carte archéologique de la Gaule* and the heritage annexes of local plans. We did not search them for these places, and the *Carte archéologique* is not online. IGN's own map database marks none of the three as remains. The earlier documents are of other kinds: an old learned bulletin, a forester's plan, a runner's map. A search of registers can miss all of those.
+- **None of the three is in Mérimée**, [as checked above](#the-three-places-and-the-registers). Whether any is in the other registers the author searched, the CeCaB inventories, the *Carte archéologique de la Gaule* and the heritage annexes of local plans, we do not know. IGN's own map database marks none of the three as remains. The earlier documents are of other kinds: an old learned bulletin, a forester's plan, a runner's map. A search of registers can miss all of those.
 - **The author's writeup already said so.** "A missing public entry alone cannot establish a new archaeological discovery" is his sentence, and he sent the positions to the regional archaeology services for that reason. The announcement, "I've found 116 hidden earthworks", is stronger than the writeup. What the three cases support is the careful wording: these are earthworks for which he found no entry. Some are new to nobody who knows the wood.
 - **A relief picture is a position.** The project moved its markers by about 7 km, but it publishes a picture of each record. For someone who knows a forest, the picture is enough: that is how these three were recognised, and how we matched them.
 
@@ -239,3 +266,9 @@ We respect that. We did not try to find any of the 116 places by ourselves. The 
 - **The three places already on record**: identified by Anis Ayari (Defend Intelligence), [post of 23 December 2026](https://x.com/DFintelligence/status/2135671350249549856). The 1908 note: [Persée](https://doi.org/10.3406/bspf.1908.11590). The match with the project's records is ours, from the pictures of its public catalog.
 - **The four monuments and their positions**: [Mérimée](https://www.data.gouv.fr/datasets/immeubles-proteges-au-titre-des-monuments-historiques-5), Ministère de la Culture, Licence Ouverte 2.0.
 - **Pictures**: made with the [tile service](/dev/tile-service) from the links on this page.
+
+## See also
+
+- [Earthworks under American forests](/features/american-earthworks): 244 possible sites announced on 24 December 2026 by a post that names this project as its model.
+- [CHTHONOS earthwork candidates](/features/chthonos): 267 candidates whose positions the author publishes.
+- [Screening a forest for earthworks](/features/forest-screening): the script, and one real run.
