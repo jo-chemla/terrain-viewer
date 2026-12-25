@@ -1,3 +1,23 @@
+# Changelog — Poster Export, American Earthworks
+
+<!-- released: 2026-12-26T01:00 -->
+
+#### TL;DR
+
+- **Poster export** (beta, Settings > Beta): frame an area, pick a paper size, get a print-resolution PNG or PDF with title, scale and credits. See [Poster export](/docs/features/poster-export).
+- **Earthworks under American forests**: a gallery page on the 244-site lidar sweep, with three listed earthworks retraced.
+- **Amazon geoglyphs**: our own three candidates, with positions and app links.
+- **Privacy policy** page.
+
+#### Details
+
+##### Changes
+
+- A source address you paste yourself is no longer sent to the usage counts; a Library pick's public address still is.
+- The warning for browsers that scramble canvas pixels is amber, not red.
+- The hosted Amazon lidar archive covers the Acre candidate and the whole second Pará ditch.
+- Beneath the Trees: the three known places checked against Mérimée (none is listed).
+
 # Changelog — Forest Screening
 
 <!-- released: 2026-12-24T15:10 -->

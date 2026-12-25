@@ -24,8 +24,8 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/fumadocs-customization/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/g-liht/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/ge-historical/</loc><lastmod>2026-11-13</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/dev/hostable-datasets/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/dev/hosted-terrain/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/dev/hostable-datasets/</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/dev/hosted-terrain/</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/indexing-and-seo/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/layer-blend-modes/</loc><lastmod>2026-11-26</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/dev/layer-order/</loc><lastmod>2026-12-16</lastmod></url>
@@ -74,15 +74,16 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/features/advanced/settings/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/advanced/streaming-settings/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/ai-assistants/</loc><lastmod>2026-11-19</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/features/amazon-geoglyphs/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/amazon-geoglyphs/</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/american-earthworks/</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/api-keys/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/auto-source-detection/</loc><lastmod>2026-11-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/basemaps/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/features/beneath-the-trees/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/beneath-the-trees/</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/bookmarks/</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/byod/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/catalog-search/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/features/chthonos/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/chthonos/</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/cloud-storage/</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/coverage-overlays/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/craters/</loc><lastmod>2026-12-16</lastmod></url>
@@ -92,7 +93,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/features/esri-wayback/</loc><lastmod>2026-12-09</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/evan-applegate/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/export-and-share/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/features/forest-screening/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/forest-screening/</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/historical-imagery/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/historical-sources/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/infomar-shipwrecks/</loc><lastmod>2026-12-17</lastmod></url>
@@ -103,6 +104,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/features/national-datasets/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/national-datasets-tablecn/</loc><lastmod>2026-10-13</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/ndsm-and-comparison/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/features/poster-export/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/rems-after-dan-coe/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/river-rem/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/features/saved-views/</loc><lastmod>2026-12-04</lastmod></url>
@@ -126,7 +128,7 @@
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/credits/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/geomorphometry/</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/maplibre/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://terrain-viewer.iconem.com/docs/resources/privacy/</loc></url>
+  <url><loc>https://terrain-viewer.iconem.com/docs/resources/privacy/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/related-work/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/research-references/</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://terrain-viewer.iconem.com/docs/resources/research-references-table/</loc><lastmod>2026-09-29</lastmod></url>
