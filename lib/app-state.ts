@@ -1,11 +1,11 @@
 // The app's state as the control panel sections see it: every URL field
-// (QUERY_STATE_PARSERS in TerrainViewer.tsx, parsed by nuqs) plus the two
+// (QUERY_STATE_PARSERS in TerrainViewer.tsx, parsed by nuqs) plus the
 // local beta flags TerrainViewer merges in. Type-only import, so no cycle at
 // runtime.
 import type { inferParserType } from "nuqs"
 import type { QUERY_STATE_PARSERS } from "@/components/TerrainViewer"
 
-export type AppState = inferParserType<typeof QUERY_STATE_PARSERS> & { tellsBeta: boolean; georefBeta: boolean }
+export type AppState = inferParserType<typeof QUERY_STATE_PARSERS> & { tellsBeta: boolean; georefBeta: boolean; posterBeta: boolean }
 /** TerrainViewer's setState, as the sections call it (a partial patch). */
 export type SetAppState = (updates: Partial<AppState>) => void
 

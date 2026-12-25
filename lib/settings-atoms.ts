@@ -836,12 +836,20 @@ export const changelogEntriesOpenAtom = atomWithStorage<Record<string, boolean>>
 // above — these are read synchronously in TerrainViewer's first-load
 // stateOverrides effect, which would otherwise see the pre-hydration default
 // instead of the real stored value.
-const betaEnabledAtom = atomWithStorage<{ tells: boolean; georef: boolean; atproto?: boolean; tileUrls?: boolean; gpuCompute?: ReliefComputePath }>("betaEnabled", { tells: false, georef: false, atproto: false }, undefined, { getOnInit: true })
+const betaEnabledAtom = atomWithStorage<{ tells: boolean; georef: boolean; poster?: boolean; atproto?: boolean; tileUrls?: boolean; gpuCompute?: ReliefComputePath }>("betaEnabled", { tells: false, georef: false, atproto: false }, undefined, { getOnInit: true })
 export const tellsBetaEnabledAtom = booleanField(betaEnabledAtom, "tells")
 // The historical imagery sources left beta on 2026-10-08 (always on; a stored
 // `historical` key from before is ignored).
 /** STAC catalog search in the Add Dataset / Add Basemap modals (no URL param: local only). */
 export const georefBetaEnabledAtom = booleanField(betaEnabledAtom, "georef")
+/** Settings > Beta, "Poster export": the Poster entry of the Snapshot menu
+ *  (components/PosterExport.tsx). Absent in a record stored before it: off. */
+export const posterBetaEnabledAtom = atom(
+  (get) => !!get(betaEnabledAtom).poster,
+  (get, set, on: boolean) => set(betaEnabledAtom, { ...get(betaEnabledAtom), poster: on }),
+)
+/** The poster panel and its frame on the map are open. Not stored. */
+export const posterOpenAtom = atom(false)
 /** Saved views behind short links, in the Share dialog: sign in with an AT
  *  Protocol (Bluesky) account, save the view as one record of the account.
  *  Local only; a ?view=at/… link opens for everyone whatever this says. A

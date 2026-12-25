@@ -1,0 +1,74 @@
+---
+title: Poster Export (beta)
+icon: Printer
+description: Frame an area on the map, pick a paper size and a layout, type a title, and save a print-resolution PNG or PDF with the coordinates, the map scale, a scale bar, a north arrow and the credits of the sources shown
+---
+
+Poster export turns what the map shows into a sheet ready for a printer: the framed area drawn at 150 or 300 dpi, and under it a caption with a title, the coordinates of the centre, the scale and the credits. It is a **beta** feature, off by default.
+
+![A finished poster: the Mont Blanc massif in hillshade on an A4 sheet with a white margin, the title, the place, the coordinates, a 2 km scale bar, the scale 1:57 400, a north arrow and the credit line](/screenshots/poster-export/poster-mont-blanc-a4-margin.png)
+
+## Turn it on
+
+Open **Settings** (the gear at the top of the sidebar), unfold **Beta** and switch on **Poster export**. The switch is stored in this browser only: a shared link does not carry it. With it off, nothing of the feature shows.
+
+![The Beta section of the Settings dialog with the Poster export switch on, between Image Georeferencer and Saved views](/screenshots/poster-export/settings-switch.png)
+
+## The flow
+
+1. In **Download and Snapshot**, open the arrow beside **Snapshot** and pick **Poster (beta)…**.
+
+   ![The Snapshot menu: Download snapshot, Copy snapshot to clipboard, then Poster (beta)](/screenshots/poster-export/menu-entry.png)
+
+2. A panel opens on the left of the map and a frame appears on the map, in the shape of the sheet's picture. The frame is anchored to the ground: pan and zoom the map under it as usual. Drag its border or the grip at its centre to move it, a corner to resize it (the shape is kept). **Fit to view** puts it back in the middle of the view.
+
+   ![The poster panel on the left with paper, orientation, resolution, layout, title, subtitle, the toggles and the summary, and the frame over the Mont Blanc massif with its four corner handles and its centre grip](/screenshots/poster-export/panel-frame.png)
+
+3. Set the options, then **Export PNG** or **Export PDF**. A bar follows the pieces being drawn; **Cancel** stops it.
+
+## Options
+
+| Option | Choices |
+|---|---|
+| Paper | A4, A3, A2, 30 × 40 cm, 50 × 70 cm, square 30 × 30 cm, US Letter, 18 × 24 in |
+| Orientation | Portrait or landscape |
+| Resolution | 150 dpi (a draft, or a poster seen from a step back) or 300 dpi |
+| Layout | Full bleed with a caption band, white margin with the caption under the picture, or dark |
+| Title, subtitle | Free text; the subtitle starts as the place searched for, when there is one |
+| Coordinates of the centre | Decimal degrees, four decimals (about 11 m) |
+| Scale bar | A round length (1, 2 or 5 times a power of ten), computed at the latitude of the frame's centre |
+| Scale | The 1:N figure, see below |
+| North arrow | The poster is always north up |
+| Credits line | The attribution of the sources shown, as the last line of the caption |
+| Format | PNG, or a one-page PDF of exactly the paper's size (the picture inside is a JPEG) |
+
+**The credits never leave the sheet.** With **Credits line** off they are written in small print in the picture's bottom-right corner, because most sources require them. The line holds what the map's own attribution holds, plus the credit of the terrain source the relief modes are computed from.
+
+![A poster with the Credits line off: the credit sits in small print in the picture's bottom-right corner](/screenshots/poster-export/poster-aletsch-a4-landscape-hypso-small-credits.png)
+
+## A real scale
+
+The panel and the label above the frame show the map scale, **1:N**: the frame's width on the ground at the latitude of its centre, divided by the width the picture has on the paper. Resize the frame, or change the paper, and it follows. A frame 11 km wide printed 185 mm wide is 1:59 500: one centimetre on the sheet is 595 m.
+
+Web Mercator stretches with latitude, so on a frame that spans many degrees the scale is exact at the centre only.
+
+## What is drawn
+
+The poster is drawn by a second, unseen map that holds the style of view A (the first view of a split): the active modes with their opacities, the basemap, overlays, contours, drawings and vector overlays. It is drawn **top-down and north up**, without the terrain mesh, whatever the tilt and rotation of the view; the panel says so when the view is tilted, rotated or in 3D.
+
+It is drawn at the print's own zoom, deeper than the screen's, so a poster shows finer relief and smaller labels than the view it was framed on.
+
+![A relief mode on a poster: sky view factor around the Matterhorn, A3 landscape, dark layout](/screenshots/poster-export/poster-matterhorn-a3-landscape-dark-sky-view.png)
+
+![Imagery with hillshade at 300 dpi: Santorini on a 30 cm square, full bleed with a caption band, the Esri and Mapterhorn credits on the last line](/screenshots/poster-export/poster-santorini-square-300dpi-band.png)
+
+## Limits
+
+- **Top-down only.** A 3D or tilted view is not reproduced.
+- **View A only**, and not what the page adds over the map: a split's blend of two views, the timeline, markers of the click tools.
+- **Not drawn**: layers the app draws with its own WebGL code (the in-browser Allmaps warp, 3D landmarks, deck.gl layers).
+- **Large sheets take time and memory.** The picture is drawn in pieces of 1800 px and stitched: an A2 at 300 dpi is 4961 × 7016 px in 12 pieces, a 50 × 70 cm 5906 × 8268 px. Relief modes computed in the browser (sky view, openness, LRM) are the slowest; a piece whose tiles are not ready after six minutes is drawn as it is and the closing message says so. 150 dpi is four times lighter.
+- **Sharpness follows the source.** Imagery served as 256 px tiles is drawn at about 190 dpi on a 300 dpi sheet, and a relief mode at about half the print's resolution, to keep the number of tiles reasonable; a source that has no deeper zoom is enlarged.
+- **Radii counted in tile pixels** (sky view, openness, LRM) cover less ground at the print's zoom than on screen, so those modes show finer forms on the poster.
+- **Labels can be cut at a seam** between two pieces when their placement differs on each side (each piece is drawn with a 100 px margin to make this rare).
+- **Tiles that fail to load** leave blank areas; the closing message counts them.
