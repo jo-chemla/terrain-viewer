@@ -1109,6 +1109,29 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
             <Separator />
 
             <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <h4 className="text-sm font-semibold min-w-0 break-words">Poster export</h4>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Label htmlFor="poster-beta" className="text-xs font-normal text-muted-foreground">Beta</Label>
+                  <Switch
+                    id="poster-beta"
+                    checked={state.posterBeta}
+                    className="cursor-pointer"
+                    onCheckedChange={(checked) => setState({ posterBeta: checked })}
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Adds <span className="font-semibold text-foreground">Poster</span> to the Snapshot
+                menu (Download and Snapshot): pick a paper size, place a frame on the map, type a
+                title, and save a print-resolution PNG or PDF with the title, the coordinates, the
+                scale and the credits of the sources shown. Drawn top-down, north up.
+              </p>
+            </div>
+
+            <Separator />
+
+            <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold">Saved views: AT Protocol, Dropbox, Google Drive</h4>
                 <div className="flex items-center gap-2">

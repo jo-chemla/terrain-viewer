@@ -1,11 +1,11 @@
 import type { AppState } from "@/lib/app-state"
 import type React from "react"
 import { useState, useRef, useEffect, useCallback } from "react"
-import { useAtom } from "jotai"
-import { Download, Camera, Copy, Loader2, X, Images, ChevronDown, Layers, Check } from "lucide-react"
+import { useAtom, useSetAtom } from "jotai"
+import { Download, Camera, Copy, Loader2, X, Images, ChevronDown, Layers, Check, Printer } from "lucide-react"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { ExportMultiDialog } from "./export-multi-dialog"
-import { snapshotIncludeTimelineAtom, isExportSettingsOpenAtom, titilerEndpointAtom, maxResolutionAtom, useClientExportAtom, customTerrainSourcesAtom, activeProjectConfigAtom, mapboxKeyAtom, maptilerKeyAtom, exportResolutionModeAtom, exportCrsAtom, snapshotActionAtom } from "@/lib/settings-atoms"
+import { snapshotIncludeTimelineAtom, isExportSettingsOpenAtom, titilerEndpointAtom, maxResolutionAtom, useClientExportAtom, customTerrainSourcesAtom, activeProjectConfigAtom, mapboxKeyAtom, maptilerKeyAtom, exportResolutionModeAtom, exportCrsAtom, snapshotActionAtom, posterOpenAtom } from "@/lib/settings-atoms"
 import { georefForMercatorGrid, parseCrsSetting, worldFileFor, crsWkt, residualWarning } from "@/lib/output-crs"
 import { ExportCrsSelect } from "./export-crs-select"
 import { displayedTileZoom, exportOutputSize } from "@/lib/map-render-export"
@@ -19,7 +19,7 @@ import { viewOrigin } from "@/lib/export-origin"
 import { terrainFileCredit } from "@/lib/terrain-credit"
 import { defaultExportName } from "@/lib/export-names"
 import { ExportLayersDialog } from "./export-layers-dialog"
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
 import saveAs from "file-saver"
 import { saveFile } from "@/lib/save-file"
 import type { MapRef } from "react-map-gl/maplibre"
@@ -123,6 +123,8 @@ export const DownloadSection: React.FC<{
   const [isExporting, setIsExporting] = useState(false)
   const [isCopying, setIsCopying] = useState(false)
   const [snapshotAction, setSnapshotAction] = useAtom(snapshotActionAtom)
+  // Beta (Settings > Beta): the poster panel and its frame, components/PosterExport.tsx.
+  const setPosterOpen = useSetAtom(posterOpenAtom)
   // The menu hangs from the whole split button, left edges aligned, not from its arrow.
   const snapshotSplitRef = useRef<HTMLDivElement>(null)
   const [isExportMultiOpen, setIsExportMultiOpen] = useState(false)
@@ -454,6 +456,14 @@ export const DownloadSection: React.FC<{
             <Copy className="h-4 w-4" /> Copy snapshot to clipboard
             {toClipboard && <Check className="ml-auto h-4 w-4 shrink-0" />}
           </DropdownMenuItem>
+          {state.posterBeta && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="cursor-pointer" onClick={() => setPosterOpen(true)}>
+                <Printer className="h-4 w-4" /> Poster (beta)…
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
