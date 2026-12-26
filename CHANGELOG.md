@@ -1,3 +1,28 @@
+# Changelog — Poster Export Out of Beta
+
+<!-- released: 2026-12-26T16:00 -->
+
+#### TL;DR
+
+- **Poster export is out of beta**: "Poster…" is always in the download menu. See [Poster export](/docs/features/poster-export).
+- **Tilted and 3D posters**: "As seen" keeps the view's pitch and bearing; "Top-down" stays to scale.
+- **Tile counts**: the panel says how many terrain and imagery tiles a sheet needs and whether the source matches the print resolution.
+- **River REM posters**, with the ramp.
+- **Imagery date** on the sheet for historical imagery (toggle), and a "Made with Terrain Viewer" line (toggle).
+- **Credit and address in the file**: PNG and PDF metadata carry the Terrain Viewer credit, the sources and the view's link.
+- **Faster posters**: an A4 at 150 dpi takes about 2 s instead of 6 to 10 s.
+- **Faster GPU relief modes** (beta): ancestor grids are kept between tiles, 1 to 7 ms less a tile.
+
+#### Details
+
+##### Changes
+
+- Poster: the offscreen canvas now fits the piece; it was always 2000 px square and loaded tiles nobody saw.
+- Poster: 256 px imagery goes one level deeper, so a 300 dpi sheet is truly 300 dpi where the source allows.
+- Poster: a long credits line no longer runs into the "Made with" line.
+- GPU benchmark: reads no longer slow down during a run (one shared abort signal collected listeners).
+- Privacy policy: one line removed.
+
 # Changelog — Poster Export, American Earthworks
 
 <!-- released: 2026-12-26T01:30 -->
