@@ -160,6 +160,23 @@ test("the pieces: as few as the canvas allows, a canvas no larger than a piece a
   assert.equal(small.pieces.length, 12)
 })
 
+test("pieces with a neighbour start on whole CSS pixels, so raster tiles are snapped alike in each", () => {
+  for (const dpi of [150, 300]) for (const paper of ["a2", "a1", "50x70", "18x24"] as const) for (const style of ["margin", "band"] as const) {
+    const map = posterLayout(paperPixels(paper, "portrait", dpi), style).map
+    const plan = posterPieces(map, dpi)
+    for (const p of plan.pieces) {
+      assert.ok(Number.isInteger(p.x / plan.pixelRatio) && Number.isInteger(p.y / plan.pixelRatio), `${paper} ${dpi} ${style}: piece at ${p.x}, ${p.y}`)
+      assert.ok(p.width + 2 * CHUNK_MARGIN_PX <= plan.canvas.width && p.height + 2 * CHUNK_MARGIN_PX <= plan.canvas.height)
+      assert.ok(plan.canvas.width <= MAX_PIECE_CANVAS_PX && plan.canvas.height <= MAX_PIECE_CANVAS_PX)
+    }
+    // The pieces tile the picture exactly.
+    assert.equal(plan.pieces.reduce((n, p) => n + p.width * p.height, 0), map.width * map.height)
+  }
+  // An A1 at 150 dpi: two pieces, the second 1975 px down (1264 CSS px), not 1965 (1257.6).
+  const a1 = posterPieces(posterLayout(paperPixels("a1", "portrait", 150), "margin").map, 150)
+  assert.deepEqual(a1.pieces.map((p) => p.y), [0, 1975])
+})
+
 test("the top-down plan puts the frame on the picture, piece by piece", () => {
   const frame: PosterFrame = { cx: mercatorX(6.8652), cy: mercatorY(45.8326), width: 0.0006 }
   for (const [picture, dpi] of [[{ width: 4961, height: 5800 }, 300], [{ width: 1240, height: 1400 }, 150], [{ width: 3508, height: 2000 }, 300]] as const) {

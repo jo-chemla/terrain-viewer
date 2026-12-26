@@ -245,7 +245,17 @@ export function posterPieces(picture: Size, dpi: number, maxCanvasPx = MAX_PIECE
   const maxCss = Math.max(step, Math.floor(maxCanvasPx / pixelRatio / step) * step)
   const maxInner = Math.max(64, Math.round(maxCss * pixelRatio) - 2 * CHUNK_MARGIN_PX)
   const nx = Math.ceil(picture.width / maxInner), ny = Math.ceil(picture.height / maxInner)
-  const pw = Math.ceil(picture.width / nx), ph = Math.ceil(picture.height / ny)
+  // A piece that has a neighbour is a whole number of CSS pixels wide (25
+  // device pixels at 150 and at 300 dpi). MapLibre draws raster, hillshade
+  // and colour relief tiles snapped to the CSS pixel grid of the map's centre
+  // (its "aligned" matrix), by up to half a CSS pixel: 0.8 printed pixel at
+  // 150 dpi, 1.6 at 300. Pieces a fraction of a CSS pixel apart were snapped
+  // differently and overlapped by that much at their seam (measured on an A1
+  // at 150 dpi: the two rows across the seam half as different as their
+  // neighbours). A whole number apart, they are all snapped alike.
+  const deviceStep = Math.round(step * pixelRatio)
+  const even = (device: number, count: number) => (count > 1 ? Math.min(maxInner, Math.ceil(device / count / deviceStep) * deviceStep) : device)
+  const pw = even(picture.width, nx), ph = even(picture.height, ny)
   const canvasCss = { width: cssFor(pw + 2 * CHUNK_MARGIN_PX), height: cssFor(ph + 2 * CHUNK_MARGIN_PX) }
   const canvas = { width: Math.round(canvasCss.width * pixelRatio), height: Math.round(canvasCss.height * pixelRatio) }
   const pieces: Rect[] = []

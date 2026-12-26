@@ -46,6 +46,8 @@ import { riverRemTrendExtent } from "@/lib/river-rem-protocol"
 const posterOptionsAtom = atom<PosterOptions>(DEFAULT_POSTER_OPTIONS)
 /** Width the panel takes on the left of the map, its margin included. */
 const PANEL_FOOTPRINT_PX = 376
+/** The least width left beside the panel for the frame to be placed there. */
+const MIN_ROOM_BESIDE_PANEL_PX = 150
 
 type Point = { x: number; y: number }
 
@@ -54,8 +56,15 @@ type Point = { x: number; y: number }
 function freeArea(map: MaplibreMap): { left: number; right: number; top: number; bottom: number } {
   const box = map.getContainer().getBoundingClientRect()
   const padding = map.getPadding()
+  const right = box.width - (padding.right ?? 0)
+  // The panel is fixed to the page's left: what of it lies over this map (all
+  // of it on a single view, less on view A of a split or a grid, whose map is
+  // narrower). Left out when the room beside it would be a sliver: the frame
+  // then goes under the panel, as on a phone.
+  const panel = Math.max(0, PANEL_FOOTPRINT_PX - box.left)
+  const beside = right - Math.max(padding.left ?? 0, panel)
   return {
-    left: (padding.left ?? 0) + (box.width > 760 ? PANEL_FOOTPRINT_PX : 0), right: box.width - (padding.right ?? 0),
+    left: beside >= MIN_ROOM_BESIDE_PANEL_PX ? Math.max(padding.left ?? 0, panel) : padding.left ?? 0, right,
     top: padding.top ?? 0, bottom: box.height - (padding.bottom ?? 0),
   }
 }
