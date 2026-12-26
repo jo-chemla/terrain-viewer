@@ -155,6 +155,7 @@ const contextLost = (map: maplibregl.Map): boolean => {
 }
 /** How many times a poster starts a piece again on a new map after its context was lost. */
 const CONTEXT_RETRIES = 2
+const contextLostMessage = (times: number) => `The browser lost the print map's graphics context ${times} times (the graphics driver restarted, or the graphics memory ran out): no poster was saved rather than a blank one. Close other tabs that draw maps or 3D, then export again, at 150 dpi or on a smaller paper if it happens again.`
 
 /** A piece whose tiles are computed in the browser (sky view, openness at a
  *  deep zoom) can take minutes; past this it is drawn as it is and reported. */
@@ -373,12 +374,14 @@ function addCustomLayers(live: maplibregl.Map, print: maplibregl.Map): { posterB
 
 /** Resolves once none of the copied layers is fetching (true), or after
  *  `timeoutMs` (false). */
-const customLayersSettled = (layers: { posterBusy?: () => boolean }[], timeoutMs: number, signal?: AbortSignal) => new Promise<boolean>((resolve, reject) => {
+const customLayersSettled = (layers: { posterBusy?: () => boolean }[], timeoutMs: number, signal?: AbortSignal, isLost?: () => boolean) => new Promise<boolean>((resolve, reject) => {
   const busy = () => layers.some((layer) => layer.posterBusy?.())
   if (!busy()) { resolve(true); return }
   const started = performance.now()
   const poll = setInterval(() => {
     if (signal?.aborted) { clearInterval(poll); reject(abortError()); return }
+    // A layer whose context is lost may wait for its tiles for ever.
+    if (isLost?.()) { clearInterval(poll); reject(new ContextLostError()); return }
     if (!busy()) { clearInterval(poll); resolve(true) } else if (performance.now() - started > timeoutMs) { clearInterval(poll); resolve(false) }
   }, 100)
 })
@@ -503,9 +506,13 @@ function hasCentreOfPerspective(map: maplibregl.Map, offset: { x: number; y: num
 /** Resolves once the map's style is in (its projection set, its transform final). */
 const styleLoaded = (map: maplibregl.Map, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {
   if (map.isStyleLoaded()) { resolve(); return }
-  const onAbort = () => { map.off("style.load", onLoad); reject(abortError()) }
-  const onLoad = () => { signal?.removeEventListener("abort", onAbort); resolve() }
+  const canvas = map.getCanvas()
+  const stop = () => { map.off("style.load", onLoad); signal?.removeEventListener("abort", onAbort); canvas.removeEventListener("webglcontextlost", onLost) }
+  const onAbort = () => { stop(); reject(abortError()) }
+  const onLost = () => { stop(); reject(new ContextLostError()) }
+  const onLoad = () => { stop(); resolve() }
   signal?.addEventListener("abort", onAbort)
+  canvas.addEventListener("webglcontextlost", onLost)
   map.once("style.load", onLoad)
 })
 
@@ -641,7 +648,7 @@ async function renderMapInto(
       let done = await waitForIdle(offscreen, CHUNK_TIMEOUT_MS, signal, onTiles)
       for (let round = 0; done && round < 40 && print.customLayers.some((layer) => layer.posterBusy?.()); round++) {
         const left = CHUNK_TIMEOUT_MS - (performance.now() - started)
-        if (left <= 0 || !(await customLayersSettled(print.customLayers, left, signal))) return false
+        if (left <= 0 || !(await customLayersSettled(print.customLayers, left, signal, print.isLost))) return false
         done = await waitForIdle(offscreen, CHUNK_TIMEOUT_MS, signal, onTiles)
       }
       return done && !print.customLayers.some((layer) => layer.posterBusy?.())
@@ -666,9 +673,25 @@ async function renderMapInto(
     if (!complete) incomplete++
   }
 
+  /** A print map; a context lost while it opens counts as a loss (tried again), as does a
+   *  map the browser cannot make just after one (it hands out no context for a moment). */
+  const reopen = async (afterLoss: boolean): Promise<Print> => {
+    for (;;) {
+      try {
+        return await open()
+      } catch (error) {
+        const lost = error instanceof ContextLostError || (afterLoss && !(error instanceof DOMException && error.name === "AbortError"))
+        if (!lost) throw error
+        contextLosses++
+        if (contextLosses > CONTEXT_RETRIES) throw new Error(contextLostMessage(contextLosses))
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        if (signal?.aborted) throw abortError()
+      }
+    }
+  }
   let print: Print | null = null
   try {
-    print = await open()
+    print = await reopen(false)
     if (seen) {
       const sky = live.getSky() as maplibregl.SkySpecification | undefined
       const blend = typeof sky?.["sky-horizon-blend"] === "number" ? sky["sky-horizon-blend"] : 0.8
@@ -692,9 +715,7 @@ async function renderMapInto(
           contextLosses++
           print.close()
           print = null
-          if (contextLosses > CONTEXT_RETRIES) {
-            throw new Error(`The browser lost the print map's graphics context ${contextLosses} times (the graphics driver restarted, or the graphics memory ran out): no poster was saved rather than a blank one. Close other tabs that draw maps or 3D, then export again, at 150 dpi or on a smaller paper if it happens again.`)
-          }
+          if (contextLosses > CONTEXT_RETRIES) throw new Error(contextLostMessage(contextLosses))
           console.warn(`[poster] WebGL context lost on piece ${i + 1} of ${pieces.length}: drawn again on a new map`)
           // The piece's place as it was before (a column of it, repeated: paper or sky, the same across).
           const row = ctx.createImageData(1, piece.height)
@@ -706,7 +727,7 @@ async function renderMapInto(
           // The browser needs a moment before it hands out a new context.
           await new Promise((resolve) => setTimeout(resolve, 800))
           if (signal?.aborted) throw abortError()
-          print = await open()
+          print = await reopen(true)
         }
       }
       onProgress(i + 1, pieces.length)
@@ -959,15 +980,11 @@ export async function renderPoster(
   const sheet = document.createElement("canvas")
   sheet.width = sheetSize.width
   sheet.height = sheetSize.height
-  const ctx = sheet.getContext("2d") as Ctx | null
+  // Kept in main memory (willReadFrequently), not on the graphics card: a
+  // sheet on the card is emptied when the browser's graphics process
+  // restarts, and was then saved fully transparent.
+  const ctx = sheet.getContext("2d", { willReadFrequently: true }) as Ctx | null
   if (!ctx) throw new Error(`The browser could not allocate a ${sheetSize.width} × ${sheetSize.height} px picture: pick a smaller paper or 150 dpi.`)
-  // A 2D canvas kept on the graphics card is emptied when the browser's
-  // graphics process restarts: the sheet would be saved transparent.
-  let sheetLost = false
-  sheet.addEventListener("contextlost", () => { sheetLost = true })
-  const checkSheet = () => { if (sheetLost || sheetContextLost(sheet)) throw new Error(SHEET_LOST) }
-  ctx.fillStyle = layout.background
-  ctx.fillRect(0, 0, sheetSize.width, sheetSize.height)
   // The camera as it is when the export starts: the caption describes that.
   const seen = target.view === "seen"
   const bearing = seen ? live.getBearing() : 0
@@ -977,27 +994,35 @@ export async function renderPoster(
   const groundWidth = seen
     ? (target.frameCss.width * EARTH_CIRCUMFERENCE_M * Math.cos((centre.lat * Math.PI) / 180)) / (512 * 2 ** live.getZoom())
     : frameGroundWidthM(target.frame)
-  const started = performance.now()
-  const picture = await renderMapInto(ctx, layout.map, live, target, options.dpi, onProgress, signal)
-  const pictureMs = performance.now() - started
-  checkSheet()
   const scale = noScale ? null : mapScale(groundWidth, picturePrintWidthMm(options))
   const credits = posterCredits(live, context.extraCredits)
   const imagery = context.imagery ?? null
-  drawCaption(ctx, layout, {
-    title: options.title,
-    subtitle: options.subtitle,
-    coordinates: options.showCoordinates ? formatCoordinates(centre.lat, centre.lng) : null,
-    imagery: options.showImageryDate && imagery ? `Imagery of ${imagery.date}${imagery.name ? `  ·  ${imagery.name}` : ""}` : null,
-    scaleText: options.showScaleText && scale ? formatScale(scale) : null,
-    metersPerPx: options.showScaleBar && scale ? groundWidth / layout.map.width : null,
-    north: options.showNorth,
-    bearing,
-    credits,
-    creditsInCaption: options.showCredits,
-    madeWith: options.showMadeWith ? POSTER_MADE_WITH : null,
-  })
-  checkSheet()
+  const started = performance.now()
+  let picture: PictureResult
+  // The sheet is drawn again, once, when the browser emptied it meanwhile
+  // (its graphics process restarted): never a transparent sheet saved.
+  for (let attempt = 0; ; attempt++) {
+    ctx.fillStyle = layout.background
+    ctx.fillRect(0, 0, sheetSize.width, sheetSize.height)
+    picture = await renderMapInto(ctx, layout.map, live, target, options.dpi, onProgress, signal)
+    drawCaption(ctx, layout, {
+      title: options.title,
+      subtitle: options.subtitle,
+      coordinates: options.showCoordinates ? formatCoordinates(centre.lat, centre.lng) : null,
+      imagery: options.showImageryDate && imagery ? `Imagery of ${imagery.date}${imagery.name ? `  ·  ${imagery.name}` : ""}` : null,
+      scaleText: options.showScaleText && scale ? formatScale(scale) : null,
+      metersPerPx: options.showScaleBar && scale ? groundWidth / layout.map.width : null,
+      north: options.showNorth,
+      bearing,
+      credits,
+      creditsInCaption: options.showCredits,
+      madeWith: options.showMadeWith ? POSTER_MADE_WITH : null,
+    })
+    if (!sheetEmptied(sheet)) break
+    if (attempt >= 1) throw new PosterSheetLostError()
+    console.warn("[poster] the sheet was emptied by the browser while it was drawn: drawn again")
+  }
+  const pictureMs = performance.now() - started
   const paper = PAPER_SIZES.find((p) => p.id === options.paper)?.label.replace(/ \(.*/, "") ?? options.paper
   const metadata: PosterMetadata = {
     title: options.title, subtitle: options.subtitle, credits, shareUrl: context.shareUrl ?? "", center: centre, scale,
@@ -1006,9 +1031,23 @@ export async function renderPoster(
   return { ...picture, sheet, scale, metadata, pictureMs }
 }
 
-const SHEET_LOST = "The browser emptied the poster's picture while it was drawn (its graphics process restarted): no poster was saved rather than a blank one. Export again."
-const sheetContextLost = (canvas: HTMLCanvasElement): boolean => {
-  try { return !!(canvas.getContext("2d") as (CanvasRenderingContext2D & { isContextLost?: () => boolean }) | null)?.isContextLost?.() } catch { return false }
+/** The browser emptied the sheet (its graphics process restarted) before it
+ *  was safely encoded: the caller may draw it again. */
+export class PosterSheetLostError extends Error {
+  constructor() {
+    super("The browser emptied the poster's picture while it was drawn (its graphics process restarted): no poster was saved rather than a blank one. Export again.")
+    this.name = "PosterSheetLostError"
+  }
+}
+/** Whether the browser emptied the sheet: every pixel of a sheet is opaque
+ *  (the paper is painted first), an emptied canvas is transparent. Read from
+ *  the pixels: after such a loss the context reports itself as not lost. */
+function sheetEmptied(canvas: HTMLCanvasElement): boolean {
+  try {
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return true
+    return [[0, 0], [canvas.width >> 1, canvas.height >> 1], [canvas.width - 1, canvas.height - 1]].some(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3] !== 255)
+  } catch { return true }
 }
 
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => new Promise<Blob>((resolve, reject) => {
@@ -1020,12 +1059,17 @@ const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => ne
  *  eXIf; the PDF in its Info dictionary, and its JPEG in EXIF). */
 export async function posterFile(canvas: HTMLCanvasElement, options: PosterOptions, metadata: PosterMetadata): Promise<Blob> {
   const exif = buildPosterExif(metadata)
-  if (sheetContextLost(canvas)) throw new Error(SHEET_LOST)
+  if (sheetEmptied(canvas)) throw new PosterSheetLostError()
   if (options.format === "png") {
-    const png = new Uint8Array(await (await toBlob(canvas, "image/png")).arrayBuffer())
+    const blob = await toBlob(canvas, "image/png")
+    // Emptied while it was encoded: the file may be of the empty sheet.
+    if (sheetEmptied(canvas)) throw new PosterSheetLostError()
+    const png = new Uint8Array(await blob.arrayBuffer())
     return new Blob([pngWithMetadata(png, { text: posterPngText(metadata), dpi: options.dpi, exif }) as BlobPart], { type: "image/png" })
   }
-  const jpeg = jpegWithMetadata(new Uint8Array(await (await toBlob(canvas, "image/jpeg", 0.93)).arrayBuffer()), { dpi: options.dpi, exif })
+  const encoded = await toBlob(canvas, "image/jpeg", 0.93)
+  if (sheetEmptied(canvas)) throw new PosterSheetLostError()
+  const jpeg = jpegWithMetadata(new Uint8Array(await encoded.arrayBuffer()), { dpi: options.dpi, exif })
   const pdf = buildPosterPdf(jpeg, { width: canvas.width, height: canvas.height }, paperMm(options.paper, options.orientation), posterPdfInfo(metadata))
   return new Blob([pdf as BlobPart], { type: "application/pdf" })
 }

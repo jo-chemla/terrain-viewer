@@ -37,7 +37,7 @@ import {
   type PaperId, type PosterDpi, type PosterFormat, type PosterFrame, type PosterOrientation, type PosterStyle, type PosterView, type Rect,
 } from "@/lib/poster"
 import {
-  DEFAULT_POSTER_OPTIONS, maxPieceCanvasPx, pictureAspect, picturePrintWidthMm, posterCredits, posterFile, posterNoticesFor, posterTileNeeds, renderPoster, seenHasNoScale,
+  DEFAULT_POSTER_OPTIONS, maxPieceCanvasPx, pictureAspect, picturePrintWidthMm, posterCredits, posterFile, posterNoticesFor, posterTileNeeds, renderPoster, seenHasNoScale, PosterSheetLostError,
   type PosterOptions, type PosterTarget,
 } from "@/lib/poster-render"
 import { riverRemTrendExtent } from "@/lib/river-rem-protocol"
@@ -263,7 +263,12 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
   // While exporting: the share done (0 to 1) and what the bar's caption says.
   const [progress, setProgress] = useState<{ share: number; text: string } | null>(null)
   const abortRef = useRef<AbortController | null>(null)
-  useEffect(() => () => abortRef.current?.abort(), [])
+  // The panel going away (the view rebuilt) stops an export under way: said, not silent.
+  useEffect(() => () => {
+    if (!abortRef.current) return
+    abortRef.current.abort()
+    pushToast({ key: "poster", tone: "warn", title: "Poster export stopped", body: "The view was rebuilt while the poster was drawn: no file was saved. Open the poster panel and export again." })
+  }, [])
 
   const sheet = paperPixels(options.paper, options.orientation, options.dpi)
   const sheetMm = paperMm(options.paper, options.orientation)
@@ -328,9 +333,19 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
       setProgress({ share: total ? Math.min(1, (done + within) / total) : 0, text: done >= total ? "Writing the file…" : [piece, tileText].filter(Boolean).join(" · ") || "Loading tiles…" })
     }
     try {
-      const result = await renderPoster(map, target, options, { extraCredits, imagery, shareUrl: window.location.href }, onProgress, controller.signal)
-      const drawn = performance.now()
-      const blob = await posterFile(result.sheet, options, result.metadata)
+      // Drawn and encoded again, once, when the browser emptied the sheet before the file was made.
+      const draw = async (attempt: number): Promise<{ result: Awaited<ReturnType<typeof renderPoster>>; drawn: number; blob: Blob }> => {
+        try {
+          const result = await renderPoster(map, target, options, { extraCredits, imagery, shareUrl: window.location.href }, onProgress, controller.signal)
+          const drawn = performance.now()
+          return { result, drawn, blob: await posterFile(result.sheet, options, result.metadata) }
+        } catch (error) {
+          if (!(error instanceof PosterSheetLostError) || attempt >= 1 || controller.signal.aborted) throw error
+          console.warn("[poster] the sheet was emptied by the browser before it was encoded: drawn again")
+          return draw(attempt + 1)
+        }
+      }
+      const { result, drawn, blob } = await draw(0)
       const name = `${options.title.trim() ? sanitizeExportName(options.title) : defaultExportName()}_poster.${options.format}`
       saveFile(blob, name)
       const seconds = (performance.now() - started) / 1000
