@@ -88,7 +88,9 @@ How it is computed (`computeGaussianRelief` in `packages/dem-core/src/kernels/lo
 - Under a standard deviation of 2 pixels the kernel is the sampled Gaussian. Above, it is four passes of an extended box filter ([Gwosdek et al. 2011](https://doi.org/10.1007/978-3-642-24785-9_38)), whose variance is exact and whose shape is within a few percent of the Gaussian's peak.
 - Pixels without data are left out of the blur and its weights (a normalised convolution), so a hole does not pull the trend down.
 
-It costs more than the ancestor trick: every tile reads its eight neighbours, and nothing is shared between scales. The contour lines on the LRM, the plane slicer, the elevation picker and the mound detector still read the pixel version. The [tile service](/dev/tile-service#values-not-colors) answers it as values in metres, and the [QGIS plugin](/dev/qgis-live-compute) does not have it.
+It costs more than the ancestor trick: every tile reads its eight neighbours, and nothing is shared between scales. Since 25 December 2026 the contour lines on the LRM, the plane slicer and the elevation picker follow the method of the view: with **Metres (Gaussian)** they read the same relief as the LRM layer shows, in the app and in the tile service. The mound detector does not read it: its difference-of-Gaussians method has its own scales, already in metres. The [tile service](/dev/tile-service#values-not-colors) answers it as values in metres, and the [QGIS plugin](/dev/qgis-live-compute)'s Python backend computes it too (`lrmMethod=gaussian`, within 4 mm of the service on three zoom levels).
+
+Scales given without weights take the default weights (0.45, 0.35, 0.2 for the first three). Until 25 December 2026 the tile service gave the first scale a weight of 0 in that case, so `lrmScalesM=150,300` alone answered the 300 m scale only; the app and the batch script, which always send their weights, were not affected.
 
 ## Possible refinements
 

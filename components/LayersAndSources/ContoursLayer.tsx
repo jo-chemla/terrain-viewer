@@ -10,7 +10,7 @@ import { pyramidTileSize } from "@/lib/terrain-tile-spec"
 import type { CustomTerrainSource } from "@/lib/settings-atoms"
 import { resolveLocalFileUrl, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
 import { buildCogContourUrl } from "@/lib/cog-contour-protocol"
-import { buildLrmProtocolUrl } from "@/lib/lrm-protocol"
+import { buildLrmProtocolUrl, type LrmMetric } from "@/lib/lrm-protocol"
 import type { UpstreamEncoding } from "@/lib/normal-derived-protocol"
 import { useAtomValue } from "jotai"
 import { useCogProtocolVsTitilerAtom } from "@/lib/settings-atoms"
@@ -257,6 +257,9 @@ export interface ContoursLayerProps {
   /** LRM smoothing radius, only read when referenceMode is "lrm" — same
    *  shared control Relief Visualization/Plane Slicer's own LRM use (state.lrmRadius). */
   lrmRadius: number
+  /** The metric local relief model (radii in metres) when the view uses it:
+   *  the lines then follow the same relief as the LRM mode shows. */
+  lrmMetric?: LrmMetric
   contourMinor: number
   contourMajor: number
   contourWeight: number
@@ -287,6 +290,7 @@ export function ContoursLayer({
   dem,
   idPrefix = "contour",
   lrmRadius,
+  lrmMetric,
   contourMinor: contourMinorProp,
   contourMajor: contourMajorProp,
   contourWeight,
@@ -378,6 +382,9 @@ export function ContoursLayer({
   const clientUpstream = useClientDemUpstream(sourceId, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint)
   const clientUpstreamTemplate = clientUpstream?.template ?? ""
 
+  // The metric relief model's settings as text: a dependency that changes with them only.
+  const lrmMetricKey = lrmMetric ? `${lrmMetric.scalesM.join(",")}|${lrmMetric.weights.join(",")}` : ""
+
   // ── Reset when terrain source (or reference mode, or a local file's
   //    availability) changes ───────────────────────────────────────────────
   // referenceMode/lrmRadius trigger the same full reset as a source change —
@@ -392,7 +399,7 @@ export function ContoursLayer({
     // The client upstream (a VRT's index, a difference's operands) resolves
     // after the first init, and the client-COG toggle swaps the whole path:
     // both need the init to run again from scratch.
-  }, [sourceId, localFileVersion, referenceMode, lrmRadius, demTemplate, clientUpstreamTemplate, useCogClient])
+  }, [sourceId, localFileVersion, referenceMode, lrmRadius, lrmMetricKey, demTemplate, clientUpstreamTemplate, useCogClient])
 
   // ── Init: register DemSource (or the cog-local path) + add contour-source ──
   useEffect(() => {
@@ -481,7 +488,7 @@ export function ContoursLayer({
       try {
         const lrm = referenceMode === "lrm" && !dem
         const demUrlPattern = lrm
-          ? buildLrmProtocolUrl(resolved.tileUrl, resolved.encoding as UpstreamEncoding, resolved.tileSize, lrmRadius)
+          ? buildLrmProtocolUrl(resolved.tileUrl, resolved.encoding as UpstreamEncoding, resolved.tileSize, lrmRadius, lrmMetric)
           : resolved.tileUrl
         // Scoped to this layer on this map: the worker keeps one DEM per
         // prefix, and with the bare layer name the second view of a split
@@ -515,7 +522,7 @@ export function ContoursLayer({
 
     const timer = setTimeout(tryInit, 1000)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [mapLoaded, sourceId, mapboxKey, maptilerKey, customTerrainSources, titilerEndpoint, mapRef, localFileVersion, referenceMode, lrmRadius, demTemplate, useCogClient, clientUpstreamTemplate]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mapLoaded, sourceId, mapboxKey, maptilerKey, customTerrainSources, titilerEndpoint, mapRef, localFileVersion, referenceMode, lrmRadius, lrmMetricKey, demTemplate, useCogClient, clientUpstreamTemplate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Update thresholds when contourMinor/contourMajor change ───────────────
   useEffect(() => {

@@ -1,0 +1,186 @@
+// Detectors of closed earthworks (ring banks, ring ditches, four-sided
+// enclosures) on a grid of heights, for scripts/screen-forest.mjs
+// (`--detect rings,rectangles`). They answer candidates with a score, for a
+// person to look at: on real ground most candidates are not sites (see
+// docs/content/docs/features/forest-screening.mdx, "Detectors", for the
+// counts measured on known sites).
+//
+// The method, the same for every shape. The ground is first reduced to its
+// fine relief (height minus a Gaussian blur of a few metres), where a bank is
+// a ridge and a ditch a furrow. From each centre of a coarse grid, rays leave
+// on `bearings` directions; on each ray the ridges (or furrows) that stand
+// out from both their sides are noted with their distance (the height read
+// is the median of three points across the ray, which removes the dots of
+// tree-throw mounds and pits and keeps a bank). A closed work
+// around the centre shows as one ridge per ray whose distance changes little
+// from a ray to the next: the track is followed around the circle, and its
+// completeness is the share of rays that hold. That share is what tells a
+// closed work from a straight bank, which crosses two rays only. The shape is
+// read afterwards from the points of the track: a ring when they sit at one
+// distance of their centre, a rectangle when they fit four sides better.
+//
+// It replaces scripts/prototype-ring-detector.mjs (2026-12-24), which read
+// fixed circles and was only run on made-up ground.
+
+/** Height minus its Gaussian blur of `sigmaM` metres (three box passes),
+ *  holes (NaN) left out of the mean. A bank of a few metres is a ridge of
+ *  about its height; a slope or a hill is gone. */
+export function fineRelief(heights, width, height, pixelM, sigmaM = 4) {
+  const n = width * height
+  const r = Math.max(1, Math.round((Math.sqrt((12 * (sigmaM / pixelM) ** 2) / 3 + 1) - 1) / 2))
+  let value = new Float32Array(n), weight = new Float32Array(n)
+  for (let k = 0; k < n; k++) if (Number.isFinite(heights[k])) { value[k] = heights[k]; weight[k] = 1 }
+  const pass = (src, w, h, stepIn, lines, len) => {
+    const dst = new Float32Array(src.length)
+    for (let l = 0; l < lines; l++) {
+      const base = stepIn === 1 ? l * w : l
+      let sum = 0
+      for (let i = -r; i <= r; i++) sum += src[base + Math.min(len - 1, Math.max(0, i)) * stepIn]
+      for (let i = 0; i < len; i++) {
+        dst[base + i * stepIn] = sum / (2 * r + 1)
+        sum += src[base + Math.min(len - 1, i + r + 1) * stepIn] - src[base + Math.max(0, i - r) * stepIn]
+      }
+    }
+    return dst
+  }
+  for (let p = 0; p < 3; p++) {
+    value = pass(pass(value, width, height, 1, height, width), width, height, width, width, height)
+    weight = pass(pass(weight, width, height, 1, height, width), width, height, width, width, height)
+  }
+  const out = new Float32Array(n)
+  for (let k = 0; k < n; k++) out[k] = Number.isFinite(heights[k]) && weight[k] > 0.2 ? heights[k] - value[k] / weight[k] : NaN
+  return out
+}
+
+/** How well points fit a ring and a rectangle. Distances are relative to the
+ *  size of the shape (0: on the outline). */
+export function shapeOf(points) {
+  const n = points.length
+  let cx = 0, cy = 0
+  for (const [x, y] of points) { cx += x / n; cy += y / n }
+  // The circle through the points by least squares (Kasa): a ring open on one side keeps its centre.
+  let suu = 0, suv = 0, svv = 0, suuu = 0, svvv = 0, suvv = 0, svuu = 0
+  for (const [x, y] of points) { const u = x - cx, v = y - cy; suu += u * u; suv += u * v; svv += v * v; suuu += u * u * u; svvv += v * v * v; suvv += u * v * v; svuu += v * u * u }
+  const det = suu * svv - suv * suv
+  const uc = det ? (0.5 * (suuu + suvv) * svv - 0.5 * (svvv + svuu) * suv) / det : 0, vc = det ? (0.5 * (svvv + svuu) * suu - 0.5 * (suuu + suvv) * suv) / det : 0
+  const ringCx = cx + uc, ringCy = cy + vc
+  const d = points.map(([x, y]) => Math.hypot(x - ringCx, y - ringCy))
+  const mean = d.reduce((a, b) => a + b, 0) / n
+  const ringError = Math.sqrt(d.reduce((a, v) => a + (v - mean) ** 2, 0) / n) / mean
+  let best = { rectError: Infinity, angle: 0, a: mean, b: mean, cx, cy }
+  for (let deg = 0; deg < 90; deg += 3) {
+    const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180)
+    const u = points.map(([x, y]) => (x - cx) * c + (y - cy) * s), v = points.map(([x, y]) => -(x - cx) * s + (y - cy) * c)
+    const q = (list, f) => { const a = [...list].sort((p, r) => p - r); return a[Math.min(a.length - 1, Math.max(0, Math.round(f * (a.length - 1))))] }
+    const u0 = q(u, 0.08), u1 = q(u, 0.92), v0 = q(v, 0.08), v1 = q(v, 0.92)
+    const a = (u1 - u0) / 2, b = (v1 - v0) / 2, mu = (u0 + u1) / 2, mv = (v0 + v1) / 2
+    if (!(a > 0 && b > 0)) continue
+    let err = 0
+    for (let i = 0; i < n; i++) {
+      const du = Math.abs(u[i] - mu) - a, dv = Math.abs(v[i] - mv) - b
+      err += du > 0 || dv > 0 ? Math.hypot(Math.max(du, 0), Math.max(dv, 0)) : Math.min(-du, -dv)
+    }
+    const rectError = err / n / Math.sqrt(a * b)
+    if (rectError < best.rectError) best = { rectError, angle: deg, a, b, cx: cx + mu * c - mv * s, cy: cy + mu * s + mv * c }
+  }
+  return { ringError, radius: mean, ringCx, ringCy, ...best }
+}
+
+/** Closed banks and ditches of a grid of fine relief (metres; `fineRelief`).
+ *  Answers, best first: { kind: "ring" | "rectangle", polarity: "bank" |
+ *  "ditch", x, y (pixels), sizeM (diameter, or the long side), widthM (the
+ *  short side of a rectangle), angle (degrees of its long side from the x
+ *  axis), heightM (how far the bank stands out), completeness (share of the
+ *  rays that hold), fit (0: on the outline), score (0 to 1) }.
+ *  @param {Float32Array} relief @param {number} width @param {number} height @param {number} pixelM
+ *  @param {{ kinds?: string[], polarities?: string[], minRadiusM?: number, maxRadiusM?: number, bearings?: number, minHeightM?: number, minCompleteness?: number, strideM?: number, stepTolerance?: number, alongM?: number, maxGapShare?: number, minScore?: number }} [options] */
+export function detectEnclosures(relief, width, height, pixelM, { kinds = ["rings", "rectangles"], polarities = ["bank", "ditch"], minRadiusM = 7, maxRadiusM = 70, bearings = 48, minHeightM = 0.12, minCompleteness = 0.7, strideM = 3, stepTolerance = 0.16, alongM = 3, maxGapShare = 1 / 6, minScore = 0 } = {}) {
+  const K = bearings, j0 = Math.max(3, Math.round(minRadiusM / pixelM)), j1 = Math.round(maxRadiusM / pixelM), side = Math.max(2, Math.round(5 / pixelM))
+  const stride = Math.max(1, Math.round(strideM / pixelM))
+  const along = alongM / pixelM
+  const dirs = Array.from({ length: K }, (_, k) => [Math.cos((2 * Math.PI * k) / K), Math.sin((2 * Math.PI * k) / K)])
+  const P = 4
+  const ray = new Float32Array(j1 + side + 2)
+  const peakR = new Float32Array(K * P), peakV = new Float32Array(K * P), peakN = new Uint8Array(K)
+  const found = []
+  for (const polarity of polarities) {
+    const sign = polarity === "ditch" ? -1 : 1
+    for (let cy = j0; cy < height - j0; cy += stride) for (let cx = j0; cx < width - j0; cx += stride) {
+      if (!Number.isFinite(relief[cy * width + cx])) continue
+      // The ridges of each ray: local maxima that stand out from the lowest point within 5 m on both sides.
+      let raysWithPeak = 0
+      for (let k = 0; k < K; k++) {
+        const [dx, dy] = dirs[k]
+        let len = 0
+        for (let j = 0; j <= j1 + side; j++) {
+          // The median of three points across the ray, `along` metres apart: a bank
+          // runs across the ray and keeps its height, a tree-throw mound or a pit does not.
+          const px = cx + dx * j, py = cy + dy * j
+          const x = Math.round(px), y = Math.round(py), xa = Math.round(px - dy * along), ya = Math.round(py + dx * along), xb = Math.round(px + dy * along), yb = Math.round(py - dx * along)
+          if (x < 0 || y < 0 || x >= width || y >= height) break
+          const v = relief[y * width + x]
+          if (!Number.isFinite(v)) break
+          const va = xa < 0 || ya < 0 || xa >= width || ya >= height ? v : relief[ya * width + xa], vb = xb < 0 || yb < 0 || xb >= width || yb >= height ? v : relief[yb * width + xb]
+          const a = sign * v, b = va === va ? sign * va : a, c = vb === vb ? sign * vb : a
+          ray[j] = a > b ? (b > c ? b : a > c ? c : a) : (a > c ? a : b > c ? c : b); len = j + 1
+        }
+        let count = 0
+        for (let j = j0; j < Math.min(len - 1, j1 + 1); j++) {
+          const v = ray[j]
+          if (!(v >= ray[j - 1] && v > ray[j + 1])) continue
+          let lo = Infinity, hi = Infinity
+          for (let i = Math.max(0, j - side); i < j; i++) if (ray[i] < lo) lo = ray[i]
+          for (let i = j + 1; i <= Math.min(len - 1, j + side); i++) if (ray[i] < hi) hi = ray[i]
+          const prominence = v - Math.max(lo, hi)
+          if (!(prominence >= minHeightM)) continue
+          if (count < P) { peakR[k * P + count] = j; peakV[k * P + count] = prominence; count++ }
+          else { let w = 0; for (let i = 1; i < P; i++) if (peakV[k * P + i] < peakV[k * P + w]) w = i; if (peakV[k * P + w] < prominence) { peakR[k * P + w] = j; peakV[k * P + w] = prominence } }
+        }
+        peakN[k] = count
+        if (count) raysWithPeak++
+      }
+      if (raysWithPeak < minCompleteness * K) continue
+      // Follow a ridge around the circle from each ridge of the first rays; keep the fullest track.
+      let best = null
+      for (let k0 = 0; k0 < 4; k0++) for (let p0 = 0; p0 < peakN[k0]; p0++) {
+        const start = peakR[k0 * P + p0]
+        let r = start, hits = 0, sum = 0, gap = 0, longestGap = 0
+        const track = new Float32Array(K).fill(NaN)
+        for (let s = 0; s < K; s++) {
+          const k = (k0 + s) % K
+          let pick = -1, dBest = Math.max(1.5, stepTolerance * r * (1 + gap * 0.5))
+          for (let p = 0; p < peakN[k]; p++) { const d = Math.abs(peakR[k * P + p] - r); if (d <= dBest) { dBest = d; pick = p } }
+          if (pick < 0) { gap++; if (gap > longestGap) longestGap = gap; continue }
+          r = peakR[k * P + pick]; track[k] = r; hits++; sum += peakV[k * P + pick]; gap = 0
+        }
+        if (Math.abs(r - start) > Math.max(2, 2 * stepTolerance * start)) continue   // the track does not close
+        if (longestGap > K * maxGapShare) continue
+        if (!best || hits > best.hits || (hits === best.hits && sum > best.sum)) best = { hits, sum, track, longestGap }
+      }
+      if (!best || best.hits < minCompleteness * K) continue
+      const points = []
+      for (let k = 0; k < K; k++) if (best.track[k] === best.track[k]) points.push([cx + dirs[k][0] * best.track[k], cy + dirs[k][1] * best.track[k]])
+      const shape = shapeOf(points)
+      const rectangle = shape.rectError < 0.07 && shape.rectError < shape.ringError * 0.7
+      // The work is around the scan's centre: a track whose own centre is far from it is another work's side.
+      if (Math.hypot((rectangle ? shape.cx : shape.ringCx) - cx, (rectangle ? shape.cy : shape.ringCy) - cy) > shape.radius * 0.35) continue
+      const ring = !rectangle && shape.ringError < 0.12
+      if (!rectangle && !ring) continue
+      const completeness = best.hits / K, heightM = best.sum / best.hits, fit = rectangle ? shape.rectError : shape.ringError
+      const score = completeness * Math.min(1, heightM / 0.4) ** 0.5 * (1 - Math.min(1, fit / (rectangle ? 0.07 : 0.12)) * 0.5)
+      const long = Math.max(shape.a, shape.b), short = Math.min(shape.a, shape.b)
+      found.push(rectangle
+        ? { kind: "rectangle", polarity, x: shape.cx, y: shape.cy, sizeM: 2 * long * pixelM, widthM: 2 * short * pixelM, angle: shape.a >= shape.b ? shape.angle : shape.angle + 90, heightM, completeness, fit, score }
+        : { kind: "ring", polarity, x: shape.ringCx, y: shape.ringCy, sizeM: 2 * shape.radius * pixelM, heightM, completeness, fit, score })
+    }
+  }
+  const wanted = found.filter((f) => f.score >= minScore && kinds.includes(f.kind === "ring" ? "rings" : "rectangles"))
+  wanted.sort((a, b) => b.score - a.score)
+  const kept = []
+  for (const f of wanted) {
+    if (kept.some((k) => Math.hypot(k.x - f.x, k.y - f.y) * pixelM < Math.max(k.sizeM, f.sizeM) * 0.5)) continue
+    kept.push(f)
+  }
+  const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d
+  return kept.map((f) => ({ ...f, x: round(f.x, 1), y: round(f.y, 1), sizeM: round(f.sizeM, 1), ...(f.widthM ? { widthM: round(f.widthM, 1) } : {}), heightM: round(f.heightM), completeness: round(f.completeness), fit: round(f.fit, 3), score: round(f.score, 3) }))
+}

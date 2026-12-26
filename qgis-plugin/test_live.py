@@ -180,6 +180,10 @@ REF = [
     ("tpi", {}, "modes=tpi", 0.01, False),
     ("roughness", {}, "modes=roughness", 0.01, False),
     ("lrm", {"radius": 16}, "modes=lrm&lrmRadius=16", 0.05, False),
+    # The metric model: Gaussian blurs whose radii are metres (three scales
+    # mixed by weight; one under 2 pixels of sigma at z12, the exact kernel).
+    ("lrm", {"method": "gaussian", "scalesM": "60,150,300", "scaleWeights": "0.45,0.35,0.2"},
+     "modes=lrm&lrmMethod=gaussian&lrmScalesM=60,150,300&lrmScaleWeights=0.45,0.35,0.2", 0.05, False),
     ("svf", {"radius": 8, "precision": "precise"}, "modes=svf&svfRadius=8&svfPrecision=precise", 0.001, False),
     ("openness", {"radius": 8, "mode": "positive", "precision": "precise"}, "modes=openness&opennessRadius=8&opennessMode=positive&opennessPrecision=precise", 0.05, False),
     ("openness", {"radius": 8, "mode": "negative", "precision": "precise"}, "modes=openness&opennessRadius=8&opennessMode=negative&opennessPrecision=precise", 0.05, False),
@@ -230,7 +234,7 @@ if service:
             # scale: values past +-32767 / scale are clipped there.
             clip = 32767 / {"det-hessian": 1e7, "shape-index": 1e3}.get(opts["mode"], 1e5)
             mask = np.abs(ref) < 0.999 * clip
-        label = mode + (f":{opts['mode']}" if "mode" in opts else "")
+        label = mode + (f":{opts['mode']}" if "mode" in opts else "") + (":gaussian" if opts.get("method") == "gaussian" else "")
         # blobness goes as 1/L^2: twice the relative gap of the ground sizes.
         rel = {"slope": 0.005, "curvature": 0.005, "blobness": 0.01}.get(mode, 0.0)
         score(label, ref_name, mine, ref, tol, circ, mask, rel=rel)

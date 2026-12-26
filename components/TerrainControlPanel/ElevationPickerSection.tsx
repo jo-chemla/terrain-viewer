@@ -28,7 +28,7 @@ import { getClientExportSource, type ClientExportSource } from "@/lib/client-exp
 import { queryTerrainElevationAtPoint, sampleClientElevationAtPoint, sampleClientElevationPath, sampleClientElevationWindow, viewTileZoom, type ProfilePoint } from "@/lib/elevation-query"
 import { computePointMetrics, type DemWindow } from "@/lib/point-metrics"
 import { PointMetricsTable } from "./point-metrics-table"
-import { buildLrmProtocolUrl, lrmFetchTileBlob } from "@/lib/lrm-protocol"
+import { buildLrmProtocolUrl, lrmFetchTileBlob, lrmMetricOf, type LrmMetric } from "@/lib/lrm-protocol"
 import type { UpstreamEncoding } from "@/lib/normal-derived-protocol"
 import { ElevationProfileChart, SlopeLegend, computeLineOfSight } from "./elevation-profile-chart"
 import { PlaneSlicerFields } from "./plane-slicer-fields"
@@ -93,11 +93,11 @@ function elevationColor(t: number): string {
 // regardless of view mode — see sampleElevation/computeProfile below. Only
 // terrainrgb/terrarium sources are supported (mirrors lib/lrm-protocol.ts's
 // own upstream-encoding assumption); callers must exclude "cog" first.
-function toLrmClientSource(source: ClientExportSource, lrmRadius: number): ClientExportSource {
+function toLrmClientSource(source: ClientExportSource, lrmRadius: number, lrmMetric?: LrmMetric): ClientExportSource {
   const upstreamEncoding: UpstreamEncoding = source.type === "terrarium" ? "terrarium" : "mapbox"
   return {
     type: "terrarium", // lrmProtocol always re-encodes its output as Terrarium
-    url: buildLrmProtocolUrl(source.url, upstreamEncoding, source.tileSize, lrmRadius),
+    url: buildLrmProtocolUrl(source.url, upstreamEncoding, source.tileSize, lrmRadius, lrmMetric),
     tileSize: source.tileSize,
     maxzoom: source.maxzoom,
   }
@@ -291,7 +291,7 @@ export const ElevationPickerSection: React.FC<{
       try {
         // At the view's tile zoom: the LRM radius is in pixels, so this is
         // the value of the shading on screen, and of a path over the point.
-        const elevation = await sampleClientElevationAtPoint(toLrmClientSource(clientSource, s.lrmRadius), lng, lat, lrmFetchTileBlob, viewTileZoom(map, clientSource.tileSize))
+        const elevation = await sampleClientElevationAtPoint(toLrmClientSource(clientSource, s.lrmRadius, lrmMetricOf(s)), lng, lat, lrmFetchTileBlob, viewTileZoom(map, clientSource.tileSize))
         if (elevation === null) return { elevation: null, error: "No data at this point" }
         return { elevation }
       } catch (err) {
@@ -351,7 +351,7 @@ export const ElevationPickerSection: React.FC<{
       const clientSource = getClientExportSource(sourceOfView(s, view), customTerrainSourcesRef.current, exportKeysRef.current, clientUpstreamsRef.current[view])
       const lrmMap = viewHelpersRef.current.mapOfView(view)
       elevations = (clientSource && clientSource.type !== "cog")
-        ? await sampleClientElevationPath(toLrmClientSource(clientSource, s.lrmRadius), coords, lrmFetchTileBlob, lrmMap ? viewTileZoom(lrmMap, clientSource.tileSize) : undefined)
+        ? await sampleClientElevationPath(toLrmClientSource(clientSource, s.lrmRadius, lrmMetricOf(s)), coords, lrmFetchTileBlob, lrmMap ? viewTileZoom(lrmMap, clientSource.tileSize) : undefined)
         : new Array(coords.length).fill(null)
     } else if (s.viewMode === "3d" || s.viewMode === "globe") {
       const map = viewHelpersRef.current.mapOfView(view)
@@ -523,7 +523,7 @@ export const ElevationPickerSection: React.FC<{
   // the new heading (as they did until 2026-12-15). Before the sampling
   // effect, which picks the emptied points up.
   const lrmReference = state.elevationPickerReferenceMode === "lrm"
-  const referenceKey = lrmReference ? `lrm:${state.lrmRadius}` : "absolute"
+  const referenceKey = lrmReference ? `lrm:${state.lrmRadius}:${state.lrmMethod}:${state.lrmScalesM}:${state.lrmScaleWeights}` : "absolute"
   const sampledReferenceRef = useRef(referenceKey)
   useEffect(() => {
     if (sampledReferenceRef.current === referenceKey) return

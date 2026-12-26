@@ -1,10 +1,10 @@
 ---
 title: Screening a forest for earthworks
 icon: ScanSearch
-description: "A script that cuts a forest into 1 km sheets of open lidar, keeps the forested and gentle ones and draws each in three views for a person to read. The tools behind it, one real run of 42 km² near Nancy, and its limits"
+description: "A script that cuts a forest into 1 km sheets of open lidar, ranks them by canopy, slope, built-up ground and water, and draws them in three views for a person to read. The tools behind it, a real run of 42 km² near Nancy, detectors of closed banks measured on known sites, and the limits"
 ---
 
-Two outside projects screened open lidar for unrecorded earthworks in December 2026: [Beneath the Trees](/features/beneath-the-trees) under French forests and [CHTHONOS](/features/chthonos) in several countries. Both pages listed what our tools lacked to do the same. This page is about what was built since, on 24 December 2026, and about one real run.
+Two outside projects screened open lidar for unrecorded earthworks in December 2026: [Beneath the Trees](/features/beneath-the-trees) under French forests and [CHTHONOS](/features/chthonos) in several countries. Both pages listed what our tools lacked to do the same. This page is about what was built since, on 24 and 25 December 2026, and about real runs.
 
 <Callout type="warn" title="A shape is a candidate, not a discovery">
 Most shapes turn out to be known sites, old field boundaries, quarries, tracks, charcoal platforms or modern works. Check the registers and the old maps first. Do not publish the position of a shape that nobody has recorded: send it to the regional archaeology service (the SRA of the [DRAC](https://www.culture.gouv.fr/regions) in France), which decides what to do with it. An earthwork under forest has survived because nobody dug into it. This page shows one place only, a listed monument.
@@ -14,25 +14,38 @@ Most shapes turn out to be known sites, old field boundaries, quarries, tracks, 
 
 `scripts/screen-forest.mjs` follows the method of Beneath the Trees ([its writeup](https://beneath-the-trees.vercel.app/writeup)):
 
-1. It cuts the area into sheets of 1 km, the cells of the Lambert-93 grid.
-2. For each sheet it asks the [tile service](/dev/tile-service#statistics-of-a-box) for two numbers: the share of the sheet under canopy (pixels more than 3 m above the ground, surface model minus terrain model) and the median slope.
-3. It keeps the sheets that are forested and gentle: canopy on 55% of the sheet or more, median slope of 7.5° or less. Those are the author's thresholds.
-4. For each kept sheet it reads five grids of values at 1 m (elevation, local relief in metres, slope, sky view factor, positive openness) and writes one picture of three views side by side: the local relief, the sky view factor, and the archaeology blend.
+1. It cuts the area into sheets of 1 km: the cells of the Lambert-93 grid in France, of the UTM zone elsewhere.
+2. It measures each sheet on a 4 × 4 grid of cells of 250 m, from two grids of values the [tile service](/dev/tile-service#values-not-colors) answers at 2 m (slope, and surface model minus terrain model) and from OpenStreetMap: the share under canopy (pixels more than 3 m above the ground), the median slope, the built-up ground and the water.
+3. It gives each sheet a score from 0 to 1 and ranks the sheets. No sheet is dropped on one criterion (see [Ranked, not filtered](#ranked-not-filtered)).
+4. For each sheet at 0.4 or above, best first, it reads five grids of values at 1 m (elevation, local relief in metres, slope, sky view factor, positive openness) and writes one picture of three views side by side: the local relief, the sky view factor, and the archaeology blend.
 5. It lists the monuments of the [Mérimée](/features/vector-overlays) register that the sheet holds, and those within 300 m of it, so that a known site is not taken for a new one.
-6. It writes a contact sheet (`index.html`) and a GeoJSON file of the sheets with their numbers.
+6. On request (`--detect`) it looks for closed banks and ditches in each drawn sheet and writes them as candidates with a score (see [Detectors](#detectors)).
+7. It writes a contact sheet (`index.html`) in rank order and a GeoJSON file of all the sheets with their numbers and the reason each ranks where it does.
 
 It does not decide what is a site. A person reads the pictures.
+
+### Ranked, not filtered
+
+The first version (24 December) kept a sheet when its canopy covered 55% of it or more and its median slope was 7.5° or less, the thresholds of Beneath the Trees, and dropped the others. On the first real run that filter dropped the very sheet that holds the register's point of the known hillfort: a promontory site sits beside steep ground. Since 25 December the criteria are scores:
+
+- A **cell** counts its canopy (0.1 with none, rising to 1 at 55%; 0.6 when there is no surface model and the canopy is unknown) times its slope (1 up to a median of 7.5°, falling to 0.1 at 25°) times the share of it that is neither built-up nor water. No factor reaches zero.
+- The **sheet** is half its best cell and half the mean of its cells. One gentle wooded cell of 250 m is enough for a score above 0.5.
+- A sheet is **excluded** only when it cannot hold anything: no data (or the flat zero a source answers outside its coverage), every cell under water, every cell built over.
+- Built-up ground is the buildings and the residential, commercial, industrial and similar land use of OpenStreetMap; water is its water polygons. Both are read from [OpenFreeMap](https://openfreemap.org/)'s vector tiles (`--landuse none` leaves them out).
+
+Every sheet stays in the output with its measures, its score and its reasons in words ("canopy 62%, up to 100% in a cell; median slope 10.2°, 3 of 16 cells at 7.5° or less; built-up 28%; water 2%"). The table also says what the first filter would have decided.
 
 ## The pieces
 
 | Piece | Where | State |
 |---|---|---|
 | Statistics of a box: count, mean, percentiles, histogram, share above or below thresholds | Tile service, [`/bbox/…/stats.json`](/dev/tile-service#statistics-of-a-box); [MCP](/features/mcp-server) tool `box_statistics` | Done, tested |
-| Local relief model with a radius in metres (Gaussian, several scales; 8, 18 and 35 m by default) | The LRM mode's **Smoothing > Metres (Gaussian)**, `lrmMethod=gaussian`; the tile service; [how it works](/dev/lrm#a-radius-in-metres) | Done, tested. Not in the contour lines, the mound detector or the QGIS plugin |
+| Local relief model with a radius in metres (Gaussian, several scales; 8, 18 and 35 m by default) | The LRM mode's **Smoothing > Metres (Gaussian)**, `lrmMethod=gaussian`; the tile service; [how it works](/dev/lrm#a-radius-in-metres) | Done, tested. Since 25 December also in the contour lines on the relief model, the plane slicer, the elevation picker and the QGIS plugin's Python backend. The mound detector keeps its own measure, already in metres |
 | Archaeology blend (VAT) of [Kokalj and Somrak 2019](https://doi.org/10.3390/rs11070747) | A preset in the header of **Visualization Modes**; computed exactly in the script | Done as a preset, with the limit below |
 | Mérimée and the cadastral parcels as overlays | [Vector library](/features/vector-overlays): **France - Monuments historiques (Mérimée)**, **France - Cadastral parcels** | Done |
-| The batch script | `scripts/screen-forest.mjs` | Done, run once for real |
-| Ring and rectangle detectors | `scripts/prototype-ring-detector.mjs` | A prototype for rings, tested on made-up ground only |
+| The batch script | `scripts/screen-forest.mjs` | Done. Run on IGN LiDAR HD (France), USGS 3DEP (Ohio) and AHN (Netherlands) |
+| Detectors of rings and four-sided enclosures | `scripts/earthwork-detectors.mjs`, `--detect rings,rectangles` in the batch script | Done as an option, [measured on known sites](#detectors): they find strong closed works and miss faint ones |
+| A mode's values as a GeoTIFF, and at points, for an assistant | [MCP](/features/mcp-server) tools `export_geotiff` (with `mode`) and `values_at_points` | Done, tested |
 
 ### The blend in the app
 
@@ -67,62 +80,135 @@ The script starts a tile service of its own on port 3477 and stops it at the end
 | Option | Default | Meaning |
 |---|---|---|
 | `--bbox w,s,e,n` or `--polygon file.geojson` | | The area. A polygon keeps the sheets it touches |
-| `--terrain`, `--surface` | IGN Lidar HD DTM and DSM | The bare-earth and the surface sources, by Library id |
-| `--min-canopy`, `--max-slope`, `--canopy-height` | 0.55, 7.5, 3 | The filter |
-| `--resolution`, `--stats-resolution` | 1, 2 | Metres per pixel of the pictures and of the statistics |
+| `--terrain`, `--surface` | IGN Lidar HD DTM and DSM | The bare-earth and the surface sources, by Library id. `--surface none` where there is no surface model: the canopy then counts as unknown |
+| `--grid` | `auto` | The grid of the sheets: Lambert-93 in France, the UTM zone of the area elsewhere (`l93`, `utm` to force one) |
+| `--min-canopy`, `--max-slope`, `--canopy-height` | 0.55, 7.5, 3 | Where a cell counts as fully wooded and as gentle; the height above which a pixel is canopy |
+| `--min-score` | 0.4 | A sheet is drawn at this score or above. `0` draws every sheet that is not excluded |
+| `--pictures n` | | Draw the n best sheets only |
+| `--landuse` | `osm` | Built-up ground and water from OpenStreetMap; `none` to leave them out |
+| `--detect rings,rectangles` | off | Look for closed banks and ditches in each drawn sheet; `candidates.geojson`, best first |
+| `--detect-height` | 0.12 | How far a bank or a ditch must stand out, in metres. 0.07 finds fainter works and three times more shapes that are not works |
+| `--resolution`, `--stats-resolution` | 1, 2 | Metres per pixel of the pictures and of the measures |
 | `--scales`, `--weights` | 8,18,35 and 0.45,0.35,0.2 | The local relief model |
-| `--sheet-m` | 1000 | Side of a sheet |
+| `--sheet-m`, `--cells` | 1000, 4 | Side of a sheet; cells along a side |
 | `--limit n` | | Stop after n sheets, for a trial |
 
-The run can be stopped and started again: a finished sheet has a record in `sheets/` and is skipped. One request goes out at a time, because IGN's service fails under parallel load. A grid that comes back with holes is asked again, three times at most, and the sheet is then marked incomplete.
+The run has two passes: it measures every sheet first (a few seconds each), then draws them best first, so a run that is stopped has drawn the best ones. It can be stopped and started again: a sheet's record is written to `sheets/` when it is measured and again when it is drawn, and the next run skips what is done (checked by killing a run after its first picture: the second run measured nothing again and drew the three sheets left). A measured sheet is scored again from its record at each run, so a new threshold needs no new measure. One request goes out at a time, because IGN's service fails under parallel load. A grid that comes back with holes is asked again, three times at most, and the sheet is then marked incomplete.
 
 ## One real run: south of Nancy
 
-The area is 42 km² on the plateau and slopes south of Nancy (Meurthe-et-Moselle), between the Moselle and the town. It was chosen because it holds a listed prehistoric hillfort, the [Camp d'Affrique](https://www.pop.culture.gouv.fr/notice/merimee/PA54000015) at Messein (inscrit in 1998), which is also the first case of the [Beneath the Trees page](/features/beneath-the-trees). The source is IGN's [LiDAR HD](https://geoservices.ign.fr/lidarhd), open data. Run on 24 December 2026 on a laptop.
+The area is 42 km² on the plateau and slopes south of Nancy (Meurthe-et-Moselle), between the Moselle and the town. It was chosen because it holds a listed prehistoric hillfort, the [Camp d'Affrique](https://www.pop.culture.gouv.fr/notice/merimee/PA54000015) at Messein (inscrit in 1998), which is also the first case of the [Beneath the Trees page](/features/beneath-the-trees). The source is IGN's [LiDAR HD](https://geoservices.ign.fr/lidarhd), open data. Run twice on the same laptop: with the first version's filter on 24 December 2026, with the ranking on 25 December.
 
-| | |
-|---|---|
-| Sheets | 42 |
-| Kept (forested and gentle) | 16 |
-| Left out, canopy under 55% | 22 |
-| Left out, median slope over 7.5° | 4 |
-| Sheets with holes in the data | 0 |
-| Time | 17 minutes (1,009 s): about 50 s for a kept sheet, 0 to 25 s for one left out |
-| Output | 16 pictures of about 3100 by 1040 pixels, 8 MB; a cache of 230 MB, deleted afterwards |
+| | Filter (24 December) | Ranking (25 December) |
+|---|---|---|
+| Sheets | 42 | 42 |
+| Drawn | 16 (canopy of 55% or more and median slope of 7.5° or less) | 42 at a score of 0.25 or above, the setting of that run; 39 at the default of 0.4 |
+| Not drawn | 22 for their canopy, 4 for their slope | 3 at the default: scores of 0.33 and 0.34, built over on 58 to 70% |
+| Excluded (no data, all water, all built) | | 0 |
+| The sheet of the camp's register point | Dropped (median slope 10.2°) | Drawn: rank 22 of 42, score 0.75 |
+| Sheets with holes in the data | 0 | 0 |
+| Time | 17 minutes (1,009 s): about 50 s for a kept sheet, 0 to 25 s for one left out | 39 minutes (2,332 s): 4 minutes (239 s) to measure the 42 sheets, then 50 s a picture |
+| Output | 16 pictures, 8 MB | 42 pictures, 21 MB; a cache of 680 MB, deleted afterwards |
 
-![The 42 sheets as a grid: 16 kept in green, 22 too open in grey, 4 too steep in yellow, each with its canopy share and median slope](/screenshots/forest-screening/run-sheets.png)
+The time went up because 42 pictures were drawn instead of 16; a picture costs the same 50 s. The measuring pass gives the order before any picture is drawn, so `--pictures 16` would draw the 16 best in about the time of the first run (4 minutes and 16 times 50 s; not run). The two runs were a day apart and the second shared the laptop with other work: the times compare roughly, not to the second.
+
+![The 42 sheets as a grid, each with its rank, its score, its canopy, slope and built-up share, and a small 4 by 4 grid of its cells. The 16 sheets the first filter kept have a thick outline and hold ranks 1 to 17. The sheet with the camp's point, rank 22, has yellow steep cells and red built cells](/screenshots/forest-screening/run-ranked-sheets.png)
+
+The 16 sheets of the first filter hold ranks 1 to 17 (rank 14 is a sheet it dropped for a median slope of 7.6°), so the ranking does not disturb what the filter did well. What it adds is below them: sheets with a wood in one corner, a slope on one side, a village in another.
 
 ### Is the known site visible?
 
-Yes, plainly. The three banks and ditches of the camp cross the bottom of one kept sheet, in all three views:
+Yes. The four sheets that touch the camp are all drawn, at ranks 3, 20, 22 and 32. The three banks and ditches cross the bottom of the sheet at rank 3, in all three views:
 
-![One kept sheet of 1 km in three views, local relief, sky view factor and archaeology blend. At the bottom, three parallel banks curve around the north side of the camp. At the top left, a steep cutting. Faint straight lines cross the plateau](/screenshots/forest-screening/camp-d-affrique-sheet.jpg)
+![One sheet of 1 km in three views, local relief, sky view factor and archaeology blend. At the bottom, three parallel banks curve around the north side of the camp. At the top left, a steep cutting. Faint straight lines cross the plateau](/screenshots/forest-screening/camp-d-affrique-sheet.jpg)
 
-But the run also shows two weaknesses of the method, and we report them as they came:
+The sheet to the south holds the register's point, at the cliff edge. Its median slope is 10.2°, 3 of its 16 cells are at 7.5° or less, 28% of it is the village below. The first filter dropped it. It now ranks 22nd with a score of 0.75, and its picture shows the ends of the ramparts at the plateau's edge, the cliff, the terraced slope and the village in the valley:
 
-- **The register's point fell in a sheet that the filter left out.** Mérimée places the camp by one point, at the cliff edge on the south side. That sheet has a median slope of 10.2° (it is mostly cliff and valley side), so it was dropped. The banks themselves lie on the plateau and continue into the sheet to the north, which was kept. A site on a promontory is, by its nature, next to steep ground: a filter on slope by whole sheets can lose it. Sheets that overlap, or a filter on the gentle share of a sheet instead of its median, would do better.
-- **The first version of the script did not name the camp on the kept sheet**, because the point was just outside it. The script now also lists the monuments within 300 m of a sheet. A register that places a large site by one point needs that margin.
+![The sheet south of the first one in the same three views: the edge of the plateau at the top with the ends of the three banks, the cliff below it, a terraced slope across the middle, and a village, a road and a waterway in the valley at the bottom](/screenshots/forest-screening/camp-d-affrique-register-sheet.jpg)
 
-The other 15 kept sheets are not shown here and we did not study them. At a glance they hold what the plateau is known for: banks of old fields and tracks under the forest, published from an earlier lidar survey of the Forêt de Haye ([Georges-Leroy et al. 2011](https://doi.org/10.4000/archeosciences.3015)), and quarries, mine works and military earthworks of the last two centuries. We name no place among them.
+Two other weaknesses of the first run, as they came:
+
+- **The first version of the script did not name the camp on the kept sheet**, because the point was just outside it. The script lists the monuments within 300 m of a sheet. A register that places a large site by one point needs that margin.
+- **A ranking is not a reading.** Rank 22 is in the lower half: a reader who stops at the first twenty sheets still misses the register's sheet, and sees the camp only through its neighbour at rank 3.
+
+The other sheets are not shown here and we did not study them. At a glance they hold what the plateau is known for: banks of old fields and tracks under the forest, published from an earlier lidar survey of the Forêt de Haye ([Georges-Leroy et al. 2011](https://doi.org/10.4000/archeosciences.3015)), and quarries, mine works and military earthworks of the last two centuries. We name no place among them.
+
+## Other areas and other sources
+
+Three more runs on 25 December 2026, each with `--detect rings,rectangles`:
+
+| Area | Sources | Sheets | Time | What came out |
+|---|---|---|---|---|
+| A polygon of 4 km² around the Bois de Séry (Somme, France) | IGN LiDAR HD, terrain and surface | 4 from the polygon, all drawn | 377 s, in two runs (the first one killed on purpose) | The enclosure published in 1908 ([Beneath the Trees page](/features/beneath-the-trees)) is the first of 189 candidates |
+| 5 km² around Fort Ancient (Ohio, United States), a hilltop enclosure of the Hopewell culture, open to the public | USGS 3DEP at 1 m (`custom-us-3dep`), `--surface none` | 5 on the UTM 16N grid, all drawn | 416 s | Scores of 0.50 to 0.60: with no surface model the canopy is unknown and no sheet can reach 1. The embankments are plain in the picture |
+| 3 km² of the Veluwe (Netherlands) | AHN terrain and surface at 0.5 m | 3 on the UTM 31N grid, all drawn | 289 s | Marked incomplete: AHN's terrain model has holes (no data on 1 to 6% of the boxes read there) |
+
+![A sheet of 1 km at Fort Ancient in three views. Ravines cut the plateau as black branching lines; the embankments of the hilltop enclosure follow the plateau's edge as a white line in the lower left](/screenshots/forest-screening/fort-ancient-3dep-sheet.jpg)
+
+Two things were learned. Outside France the sheets needed a grid of their own (the UTM zone). And 3DEP's 1 m tiles show seams as faint straight lines in the local relief, as IGN's do.
 
 ## Limits
 
-- **It screens, it does not find.** The pictures are for a trained reader. Nothing ranks the sheets.
+- **It screens, it does not find.** The pictures are for a trained reader. The rank says where a forest earthwork could survive, not where one is.
+- **The score has no ground truth.** Its weights (half the best cell, half the mean; 55%; 7.5° to 25°) were set by reasoning and checked on one area. With 0.4 nearly every sheet of that area is drawn, which is the intent: not to be conservative.
+- **Built-up ground and water come from OpenStreetMap**, which is uneven from one country to the next. Where its land use is not mapped, a town counts as open ground.
+- **Without a surface model the canopy is unknown** and every cell counts 0.6 for it, so the sheets of such a run are ranked by slope, built-up ground and water only.
 - **Sheets do not overlap.** A site across two sheets is cut in two, as the camp is here.
 - **The sheet is the lon/lat box of a Lambert-93 cell**, so it is a few percent wider than 1 km and neighbours share a thin strip.
 - **1 m pictures of a 0.5 m survey.** Narrow features (a ditch of 1 m) are weaker than in the source. `--resolution 0.5` doubles the detail and quadruples the time.
 - **Faint straight lines** can appear where two tiles of the source meet (one crosses the sheet above, a fifth of the way down). They are artefacts, not banks.
 - **The blur of the local relief is capped** at 256 pixels of the source tile, about 68 m on LiDAR HD at its deepest zoom. The default scales are under the cap.
-- **One source was tried**: IGN's LiDAR HD through its WMS. Any terrain and surface pair of the Library should work; none other was run.
+- **Three sources were run**: IGN's LiDAR HD, USGS 3DEP and AHN. Any terrain source of the Library should work, with or without a surface model.
 - **Mérimée is not the archaeological record.** It holds protected monuments, 189 of them marked as archaeological sites among 44,539 placed records. The national map of known sites is not public, and the presumption zones (ZPPA) have no open national file: we found two regional or municipal files on [data.gouv.fr](https://www.data.gouv.fr/), one without a stated licence. A shape absent from Mérimée is very often known to the regional service.
 
 ## Detectors
 
-The app has one detector, for mounds ([Mound Candidates](/features/visualization-modes#tells-mound-candidate-detection--beta)): it reads a tile with a halo of its neighbours, searches a ladder of scales for bumps by difference of Gaussians, and answers points in a vector tile. A ring detector fits the same frame: the same padded grid, the same ladder (radii instead of blur widths), the same output. What changes is the measure.
+The app has one detector, for mounds ([Mound Candidates](/features/visualization-modes#tells-mound-candidate-detection--beta)): it reads a tile with a halo of its neighbours, searches a ladder of scales for bumps by difference of Gaussians, and answers points in a vector tile. The batch script has a second one, for closed works.
 
-The prototype (`scripts/prototype-ring-detector.mjs`) reads the local relief on a circle of 24 bearings and on two circles inside and outside it. A bearing holds when the ring stands 0.15 m or more above the two others. A ring is kept when 80% of the bearings hold. That share is what tells a closed bank from a straight one, which crosses a circle at two bearings only. On made-up ground it finds a ring bank of 22 m at its place and radius, and answers nothing on a straight bank, a mound or noise.
+### Rings and four-sided enclosures
 
-It was not run on real ground. Left to do before it could become a mode: a test against listed ring works, as the mound detector was [measured against known mounds](/features/visualization-modes#measured-against-known-mounds); ditches (the sign turned) and ovals; a noise estimate per tile; the cost over a tile pyramid. Rectangles need a different measure (four sides and an angle) and are not started.
+`scripts/earthwork-detectors.mjs` (the batch script's `--detect rings,rectangles`) looks for closed banks and closed ditches. It replaces the prototype of 24 December, which read fixed circles and was only run on made-up ground.
+
+1. The ground is reduced to its fine relief: the height minus a Gaussian blur of 4 m. A bank is a ridge there, a ditch a furrow.
+2. From each point of a grid of 3 m, 48 rays leave. On each ray the ridges that stand 0.12 m or more above both their sides are noted with their distance, between 7 and 70 m. The height read is the median of three points across the ray, which removes tree-throw mounds and pits and keeps a bank.
+3. A closed work around the point shows as one ridge per ray whose distance changes little from a ray to the next. The track is followed around the circle. Its completeness is the share of rays that hold; 70% is asked. A straight bank crosses two rays only.
+4. The shape is read from the points of the track: a ring when they sit at one distance of their centre, a rectangle when they fit four sides better. Anything else is left out.
+5. In the batch script the score is then multiplied by the slope factor of the ground under the shape, as for a sheet: gullies and scarps draw closed ridges too.
+
+The same is done with the sign turned, for ditches. Each candidate has a kind, a size, a height, a completeness and a score from 0 to 1.
+
+### Measured on known sites
+
+Eleven places with a published position: the Bois de Séry enclosure, the Camp d'Affrique, and the nine rows of the [CHTHONOS catalogue](/features/chthonos) that we read as "clear". A box of 500 m around each (800 m at the camp), at 1 m. Four were used to set the thresholds, the others were not looked at until the thresholds were fixed.
+
+| Place | What is there | Used for | Found at 0.12 m | Found at 0.07 m |
+|---|---|---|---|---|
+| Bois de Séry (France) | Four-sided ditch and bank, 76 × 87 m | Tuning | Yes: rectangle, ditch, 94 × 84 m, score 0.84, 2 m from the centre | Yes |
+| CHT-DE-013 (Germany) | Mound of 34 m with a hollow ring | Tuning | Yes: ring ditch of 42 m, score 0.48 | Yes |
+| CHT-NL-004 (Netherlands) | Mound of 24 m with a hollow around it | Tuning | Yes: ring ditch of 28 m, score 0.53 | Yes |
+| CHT-CH-025 (Switzerland) | Mound of 15 m with a faint ring | Tuning | No | No |
+| CHT-FR-301 (France) | Four-sided bank of about 90 m | Test | No | Yes: rectangle, bank, 96 × 92 m, score 0.44, the first of its box |
+| CHT-FR-020 (France) | Rectangle of 90 × 55 m with inner divisions | Test | No | In part: one of its compartments, 60 × 46 m |
+| CHT-NL-701 (Netherlands) | Mounds of 15 m, two with a ring | Test | No | No |
+| CHT-UK-034 (England) | Mound of 30 m with a faint ring | Test | No | No |
+| CHT-NL-015, CHT-NL-112 (Netherlands) | A bank with two mounds; a rise in a banked plot | Test (no closed work to find) | Nothing answered | 23 and 2 other shapes |
+| Camp d'Affrique (France) | Three ramparts across a promontory, open on the cliff side | Test | No | No |
+
+![Two squares of fine relief, 500 m across. Left: the enclosure of the Bois de Séry, a bright four-sided ditch, outlined exactly by the detector with a score of 0.84. Right: the four-sided bank of CHTHONOS row FR-301, fainter and crossed by a track, outlined with a score of 0.44](/screenshots/forest-screening/detector-sery-and-chthonos-fr-301.jpg)
+
+*Left: the Bois de Séry at the default threshold. Right: CHTHONOS FR-301, found only at 0.07 m. Only the shape on the known work is drawn. Terrain: IGN, LiDAR HD.*
+
+The counts, honestly:
+
+- **Hits on the test places: 0 of 4 closed works at the default threshold.** At 0.07 m: 1 of 4, and 1 in part. The three tuning hits are a deep ditch and two barrows with a marked hollow. The detector finds a closed work whose bank or ditch stands 0.2 m or more out of the ground over most of its outline. It misses the faint ones, which are most of what a trained reader finds.
+- **Shapes that are not the known work: 105 on 3.1 km², 33 per km², at the default.** They are not spread evenly: 56 on the 0.64 km² of the Camp d'Affrique (old field strips, quarries, tracks), 26 on the hummocky dune ground of CHT-NL-004, none on five boxes. At 0.07 m: 357, 114 per km².
+- **The promontory fort is not found**, as expected: its ramparts do not close.
+- **In the batch runs**: 189 candidates on the 4 km² of the Séry polygon (47 per km²), the known enclosure first. 713 on the 5 km² of Fort Ancient (143 per km²), whose ravines draw closed ridges everywhere; the slope factor leaves 32 of them at a score of 0.5 or above. 186 on the 3 km² of the Veluwe, 11 at 0.5 or above.
+- **Mounds mislead it.** A mound leaves a hollow ring around it in the fine relief, so a natural hummock reads as a ring ditch. The two barrows found were found that way. Mounds are the business of the [mound detector](/features/visualization-modes#tells-mound-candidate-detection--beta).
+
+So the candidates are a list to sort by score and look at, on ground that is not hummocky or cut by ravines. A strong, regular enclosure comes first, as at Séry. They are no substitute for reading the pictures, and nothing is dropped because the detector did not flag it: the sheets are ranked without it.
+
+Left to do: a test on more listed works, above all faint ones; ovals and polygons with more than four sides; works wider than 140 m; a noise estimate per sheet instead of a fixed height; the detector as a mode of the app, in the frame of the mound detector.
 
 ## Related
 
