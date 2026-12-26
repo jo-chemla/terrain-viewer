@@ -1,3 +1,21 @@
+# Changelog — Earthwork Detector, Measured
+
+<!-- released: 2026-12-26T20:30 -->
+
+#### TL;DR
+
+- **Earthwork detector, second version**: finds 26 of 30 closed works on the test half of 110 published places, against 20 before. See [Forest screening](/docs/features/forest-screening).
+- **A score to cut the list**: at 0.9 it keeps 17 of 30 works for about 5 other shapes per km²; the same list held 13 before.
+- **Ground truth in the repo**: 110 places and 16 boxes of empty ground, split into tuning and test before any tuning.
+
+#### Details
+
+##### Changes
+
+- Detector: works of 140 to 200 m are read by a half-resolution pass; a bank and its ditch count once.
+- Detector: still blind to barrows with a faint ring, promontory forts and works over 200 m.
+- QGIS plugin 0.12.38: the relief model in metres shows its default scales and weights in the panel.
+
 # Changelog — Poster Export Out of Beta
 
 <!-- released: 2026-12-26T16:00 -->
