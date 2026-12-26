@@ -109,7 +109,7 @@ export function slopeDegrees(heights, width, height, pixelM) {
 // by scripts/evaluate-earthwork-detectors.mjs --fit. The test half was not
 // used. Order: SCORE_FEATURES.
 export const SCORE_FEATURES = ["bias", "completeness", "gap", "logHeight", "fit", "evenness", "dominance", "smoothness", "twoSided", "pair", "slope", "clutter", "snr"]
-export const SCORE_WEIGHTS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+export const SCORE_WEIGHTS = [-7.44, 5.45, -1.42, 2.07, -1.17, -3.85, 5.88, -0.46, 0.02, 0.64, -0.36, -0.23, 3.09]
 
 /** The measures of a candidate as the score reads them (each about 0 to 1). */
 export function scoreInputs(f) {
@@ -279,14 +279,16 @@ function scanTracks(relief, width, height, pixelM, { polarities = ["bank", "ditc
 }
 
 /** The answer from the tracks: the kinds asked, best first, one per work, rounded. */
-function finishTracks(found, pixelM, { kinds = ["rings", "rectangles"], minScore = 0, features = false, dedupe = true, hasSlope = false } = {}) {
+function finishTracks(found, pixelM, { kinds = ["rings", "rectangles"], minScore = 0, features = false, dedupe = true, hasSlope = false, nested = 1.6, besideM = 9 } = {}) {
   const wanted = found.filter((f) => f.score >= minScore && kinds.includes(f.kind === "ring" ? "rings" : "rectangles"))
   wanted.sort((a, b) => b.score - a.score)
-  // One answer per work: a bank and the ditch beside it, or two rings of one
-  // work, are one place to look at. The best stays and says how many it stands for.
+  // One answer per outline: a bank and the ditch beside it are one place to look
+  // at. The best stays and says how many tracks it stands for. A work inside
+  // another more than `nested` times its size and more than `besideM` metres
+  // from its outline (a moat in its plot) stays apart.
   const kept = []
   for (const f of wanted) {
-    const same = dedupe && kept.find((k) => Math.hypot(k.x - f.x, k.y - f.y) * pixelM < Math.max(k.sizeM, f.sizeM) * 0.5)
+    const same = dedupe && kept.find((k) => Math.hypot(k.x - f.x, k.y - f.y) * pixelM < Math.max(k.sizeM, f.sizeM) * 0.5 && (Math.abs(k.sizeM - f.sizeM) <= 2 * besideM || Math.max(k.sizeM, f.sizeM) <= nested * Math.min(k.sizeM, f.sizeM)))
     if (same) { same.tracks++; continue }
     kept.push({ ...f, tracks: 1 })
   }
