@@ -660,6 +660,19 @@ check(slope.settings["slopeColorRamp"].get() == "black-and-white" and float(slop
 check(float(slope.settings["slopeMinDegrees"].get()) == 0 if "slopeMinDegrees" in slope.settings else True, "link 1: the slope's other settings at their defaults")
 check(dock.rows["contours"].settings["contourColor"].get() == "#000000" and float(dock.rows["lrm"].settings["lrmRadius"].get()) == 16,
       "link 1: settings the link leaves out back to their defaults (contours black, LRM radius 16)")
+# The metric relief model's two text settings: their defaults shown, and an emptied field means them.
+_sc, _wt = dock.rows["lrm"].settings["lrmScalesM"], dock.rows["lrm"].settings["lrmScaleWeights"]
+check(_sc.widget.text() == "8,18,35" and _wt.widget.text() == "0.45,0.35,0.2",
+      f"LRM: the scales and weights fields show their defaults ({_sc.widget.text()!r}, {_wt.widget.text()!r})")
+check(_sc.widget.placeholderText() == "8,18,35" and _wt.widget.placeholderText() == "0.45,0.35,0.2", "LRM: the defaults as placeholders")
+_sc.widget.setText(""); _wt.widget.setText("  ")
+check(_sc.get() == "8,18,35" and _wt.get() == "0.45,0.35,0.2", f"LRM: an empty field reads as its default ({_sc.get()!r}, {_wt.get()!r})")
+_sc.set("60,150"); _wt.set("")
+check(_sc.get() == "60,150" and _wt.widget.text() == "0.45,0.35,0.2", "LRM: a typed list is kept, an empty value set from a link shows the default")
+_sc.set("8,18,35")
+from iconem_terrain_viewer import links as _lk  # noqa: E402
+check(_lk.app_defaults().get("lrmScalesM") == "8,18,35" and _lk.app_defaults().get("lrmScaleWeights") == "0.45,0.35,0.2",
+      "LRM: the app defaults carry the values, not the constants' names")
 check(dock.stack.find("basemap") is None, "link 1: no basemap layer")
 check(canvas.mapSettings().destinationCrs().authid() == "EPSG:2154", "link 1: the project's CRS kept")
 c = QgsCoordinateTransform(canvas.mapSettings().destinationCrs(), QgsCoordinateReferenceSystem("EPSG:4326"), QgsProject.instance()).transform(canvas.extent().center())

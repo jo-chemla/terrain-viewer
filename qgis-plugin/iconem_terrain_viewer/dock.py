@@ -78,6 +78,11 @@ PY_XYZ_ZMAX = 18
 # (the app's "" draws them half transparent black on the map, brown in a
 # QGIS vector style), for every backend.
 PANEL_DEFAULTS = {"contourColor": "#000000"}
+# Text settings whose default the app holds as a constant, which a tile
+# service older than 2026-12-26 lists without it (lib/lrm-protocol.ts
+# LRM_METRIC_DEFAULT_SCALES, LRM_METRIC_DEFAULT_WEIGHTS; live/modes.py has
+# the same). Shown in the field, and what an emptied field means.
+TEXT_DEFAULTS = {"lrmScalesM": "8,18,35", "lrmScaleWeights": "0.45,0.35,0.2"}
 # The basemap (the Basemap row, which a link's showRasterBasemap=true also
 # drives): one layer under every mode, at the bottom of the live group.
 BASEMAP_KEY = "basemap"
@@ -198,6 +203,8 @@ class SettingWidget:
     def __init__(self, spec, dock, on_change):
         if spec["key"] in PANEL_DEFAULTS:
             spec = {**spec, "default": PANEL_DEFAULTS[spec["key"]]}
+        elif spec["key"] in TEXT_DEFAULTS and spec.get("default") in (None, ""):
+            spec = {**spec, "default": TEXT_DEFAULTS[spec["key"]]}
         self.spec = spec
         t, key = spec["type"], spec["key"]
         d = spec.get("default")
@@ -274,7 +281,15 @@ class SettingWidget:
         else:
             w = QLineEdit(str(d) if d is not None else "")
             w.editingFinished.connect(on_change)
-            self.get, self.set = w.text, lambda v: w.setText(str(v))
+            if d not in (None, ""):
+                # The default stays readable in an emptied field, and is what
+                # an empty field sends (an empty list of scales or weights is
+                # not the app's default: lrmMetricOf reads missing weights as 1).
+                w.setPlaceholderText(str(d))
+                self.get = lambda: w.text().strip() or str(d)
+                self.set = lambda v: w.setText(str(d) if v is None or str(v).strip() == "" else str(v))
+            else:
+                self.get, self.set = w.text, lambda v: w.setText(str(v))
         if self.tooltip:
             w.setToolTip(self.tooltip)
         # The panel stays as narrow as the dock: long ramp names elide.

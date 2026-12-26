@@ -288,6 +288,10 @@ const MODE_PARAMS = {
 // jump flood is the distance transform's labels).
 const SETTING_OVERRIDE = {
   remInterp: { enum: ["edt", "nearest", "idw"], default: "edt" },
+  // Defaults the app holds as constants (lib/lrm-protocol.ts), which the URL
+  // reference names instead of giving: a panel would show an empty field.
+  lrmScalesM: { default: "8,18,35" },
+  lrmScaleWeights: { default: "0.45,0.35,0.2" },
 }
 // Left out: the switches (but the label ones), the hand-drawn ramps (stops
 // as JSON), the panel's own state.

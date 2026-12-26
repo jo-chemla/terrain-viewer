@@ -41,7 +41,27 @@ OUT = os.path.join(HERE, "iconem_terrain_viewer", "assets", "app_defaults.json")
 def defaults():
     with open(os.path.join(ROOT, "docs", "src", "generated", "url-params.json"), encoding="utf-8") as f:
         params = json.load(f)["params"]
-    return {p["key"]: p["default"] for p in params if "default" in p and isinstance(p["default"], (bool, int, float, str))}
+    out = {p["key"]: p["default"] for p in params if "default" in p and isinstance(p["default"], (bool, int, float, str))}
+    # A default the URL reference names by its constant: the text constants the
+    # panel shows in a field are given their value (the others stay names, as
+    # the panel never shows them: hand-drawn ramp stops, a matcap id).
+    for key, value in out.items():
+        if value in TEXT_CONSTANTS:
+            out[key] = text_constant(*TEXT_CONSTANTS[value], value)
+    return out
+
+
+# Constant name -> (file, what a wrong read would give away).
+TEXT_CONSTANTS = {"LRM_METRIC_DEFAULT_SCALES": ("lib/lrm-protocol.ts", r"[\d.,]+"),
+                  "LRM_METRIC_DEFAULT_WEIGHTS": ("lib/lrm-protocol.ts", r"[\d.,]+")}
+
+
+def text_constant(path, shape, name):
+    with open(os.path.join(ROOT, *path.split("/")), encoding="utf-8") as f:
+        m = re.search(r"export const " + name + r'\s*=\s*"(' + shape + r')"', f.read())
+    if not m:
+        raise SystemExit(f"{name} is not a text constant of {path} any more")
+    return m.group(1)
 
 
 def basemaps():
