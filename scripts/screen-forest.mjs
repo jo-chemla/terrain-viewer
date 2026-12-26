@@ -34,8 +34,10 @@
 //   --landuse osm|none        built-up ground and water from OpenStreetMap (OpenFreeMap's vector tiles) [osm]
 //   --detect rings,rectangles look for closed banks and ditches in each drawn sheet (scripts/earthwork-detectors.mjs);
 //                             candidates.geojson, each with a score, best first (off by default)
-//   --detect-height 0.12      how far a bank or a ditch must stand out, metres (0.07 finds fainter works and
-//                             several times more candidates that are not works)
+//   --detect-height 0.07      how far a bank or a ditch must stand out, metres
+//   --detect-score 0.7        a shape is kept as a candidate at this score or above (0: every closed track;
+//                             on the labelled places, 0.7 keeps most known works and a tenth of the other shapes)
+//   --detect-max-size 200     the widest work looked for, metres (above 140 m the sheet is read at half its resolution)
 //   --stats-resolution 2      metres per pixel of the measures
 //   --resolution 1            metres per pixel of the pictures
 //   --scales 8,18,35 --weights 0.45,0.35,0.2   the metric local relief model
@@ -67,7 +69,7 @@ const EARTH = 40075016.686
 const UA = "terrain-viewer-screen-forest/1.0"
 
 export const DEFAULTS = {
-  terrain: "custom-ign-lidarhd-dtm-wms-raw", surface: "custom-ign-lidarhd-dsm-wms-raw", "sheet-m": 1000, cells: 4, "canopy-height": 3, "min-canopy": 0.55, "max-slope": 7.5, "min-score": 0.4, grid: "auto", landuse: "osm", "detect-height": 0.12,
+  terrain: "custom-ign-lidarhd-dtm-wms-raw", surface: "custom-ign-lidarhd-dsm-wms-raw", "sheet-m": 1000, cells: 4, "canopy-height": 3, "min-canopy": 0.55, "max-slope": 7.5, "min-score": 0.4, grid: "auto", landuse: "osm", "detect-height": 0.07, "detect-score": 0.7, "detect-max-size": 200,
   "stats-resolution": 2, resolution: 1, "monument-margin": 300, scales: "8,18,35", weights: "0.45,0.35,0.2", port: 3477, app: "https://terrain-viewer.iconem.com",
   monuments: join(ROOT, "public", "vector", "merimee-monuments-historiques.geojson"),
 }
@@ -79,7 +81,7 @@ export function parseArgs(argv) {
     if (!m) throw new Error(`unexpected argument ${argv[i]}`)
     o[m[1]] = m[2] ?? argv[++i]
   }
-  for (const k of ["monument-margin", "sheet-m", "cells", "canopy-height", "min-canopy", "max-slope", "min-score", "pictures", "detect-height", "stats-resolution", "resolution", "port", "limit"]) if (o[k] !== undefined) { o[k] = Number(o[k]); if (!Number.isFinite(o[k])) throw new Error(`--${k} is not a number`) }
+  for (const k of ["monument-margin", "sheet-m", "cells", "canopy-height", "min-canopy", "max-slope", "min-score", "pictures", "detect-height", "detect-score", "detect-max-size", "stats-resolution", "resolution", "port", "limit"]) if (o[k] !== undefined) { o[k] = Number(o[k]); if (!Number.isFinite(o[k])) throw new Error(`--${k} is not a number`) }
   if (!o.out) throw new Error("--out <folder> is required")
   if (!["auto", "l93", "utm"].includes(o.grid)) throw new Error("--grid is auto, l93 or utm")
   if (!["osm", "none"].includes(o.landuse)) throw new Error("--landuse is osm or none")
@@ -524,6 +526,9 @@ export function medianSlopeAround(slope, width, height, x, y, radius) {
   return medianOf(values)
 }
 
+/** What the candidates of a record were made with: a run with other settings makes them again. */
+const detectKey = (o) => `${o.detect.join(",")}@${o["detect-height"]}/${o["detect-score"]}/${o["detect-max-size"]}/v2`
+
 /** First pass: the measures and the score of a sheet. */
 async function measureSheet(sheet, o, ctx) {
   const t0 = Date.now()
@@ -563,16 +568,13 @@ async function drawSheet(rec, o, ctx) {
   const vat = vatBlend({ hillshade: hillshade(elevation.data, size.width, size.height, o.resolution), slope: slopeV.data, openness: openness.data, svf: svf.data })
   rec.picture = await writePanels(join(o.out, "sheets", `${rec.id}.jpg`), [lrmGrey, svfGrey, vat], size.width, size.height, ctx.sharp)
   if (o.detect.length) {
-    const { detectEnclosures, fineRelief } = await import("./earthwork-detectors.mjs")
-    rec.candidates = detectEnclosures(fineRelief(elevation.data, size.width, size.height, o.resolution), size.width, size.height, o.resolution, { kinds: o.detect, minHeightM: o["detect-height"] }).map((c) => {
-      const [lng, lat] = pixelToLngLat(rec.bbox, size.width, size.height, c.x, c.y)
-      // The ground under the shape counts as it does for a sheet: gullies and
-      // scarps draw closed ridges too, so a shape on steep ground ranks lower.
-      const slopeDeg = medianSlopeAround(slopeV.data, size.width, size.height, c.x, c.y, c.sizeM / 2 / o.resolution)
-      const shapeScore = c.score
-      return { ...c, x: undefined, y: undefined, lng: Math.round(lng * 1e6) / 1e6, lat: Math.round(lat * 1e6) / 1e6, slopeDeg: Math.round(slopeDeg * 10) / 10, shapeScore, score: Math.round(shapeScore * slopeFactor(slopeDeg, o["max-slope"]) * 1000) / 1000 }
-    }).sort((a, b) => b.score - a.score)
-    rec.detected = `${o.detect.join(",")}@${o["detect-height"]}/slope`
+    const { detectEarthworks } = await import("./earthwork-detectors.mjs")
+    // The score already reads the slope under the shape (gullies and scarps draw closed ridges too).
+    rec.candidates = detectEarthworks(elevation.data, size.width, size.height, o.resolution, { kinds: o.detect, minHeightM: o["detect-height"], minScore: o["detect-score"], maxSizeM: o["detect-max-size"] }).map(({ x, y, ...c }) => {
+      const [lng, lat] = pixelToLngLat(rec.bbox, size.width, size.height, x, y)
+      return { ...c, lng: Math.round(lng * 1e6) / 1e6, lat: Math.round(lat * 1e6) / 1e6 }
+    })
+    rec.detected = detectKey(o)
   }
   rec.pictureSeconds = Math.round((Date.now() - t0) / 1000)
   return rec
@@ -620,7 +622,7 @@ async function main() {
   const todo = sheets.filter((s) => !records.has(s.id))
   console.log(`${sheets.length} sheets of ${o["sheet-m"]} m on the ${grid.name} grid (${((sheets.length * o["sheet-m"] ** 2) / 1e6).toFixed(0)} km²), ${sheets.length - todo.length} already measured`)
   const started = Date.now()
-  const needsDrawing = (r) => r.kept && (!r.picture || !existsSync(join(o.out, "sheets", `${r.id}.jpg`)) || (o.detect.length > 0 && r.detected !== `${o.detect.join(",")}@${o["detect-height"]}/slope`))
+  const needsDrawing = (r) => r.kept && (!r.picture || !existsSync(join(o.out, "sheets", `${r.id}.jpg`)) || (o.detect.length > 0 && r.detected !== detectKey(o)))
   const ranked = () => rankSheets([...records.values()], { minScore: o["min-score"], pictures: o.pictures })
   if (todo.length || ranked().some(needsDrawing)) {
     const own = o.service ? null : await startService(o.port, join(o.out, ".tile-cache"))
