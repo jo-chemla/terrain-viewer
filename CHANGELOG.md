@@ -1,12 +1,16 @@
 # Changelog — Poster Export, American Earthworks
 
-<!-- released: 2026-12-26T01:00 -->
+<!-- released: 2026-12-26T01:30 -->
 
 #### TL;DR
 
 - **Poster export** (beta, Settings > Beta): frame an area, pick a paper size, get a print-resolution PNG or PDF with title, scale and credits. See [Poster export](/docs/features/poster-export).
 - **Earthworks under American forests**: a gallery page on the 244-site lidar sweep, with three listed earthworks retraced.
 - **Amazon geoglyphs**: our own three candidates, with positions and app links.
+- **Forest screening ranks, it no longer vetoes**: every 1 km sheet is scored on 250 m cells and kept with its reasons.
+- **Earthwork detector** (rings and rectangles) as a batch option. Weak on real sites so far: read the figures on the page.
+- **Local relief model in metres** now also drives contours on LRM, the plane slicer and the picker.
+- **MCP**: a mode's values as GeoTIFF, and values at points.
 - **Privacy policy** page.
 
 #### Details
@@ -17,6 +21,9 @@
 - The warning for browsers that scramble canvas pixels is amber, not red.
 - The hosted Amazon lidar archive covers the Acre candidate and the whole second Pará ditch.
 - Beneath the Trees: the three known places checked against Mérimée (none is listed).
+- Forest screening batch: polygon input, resume after a stop, US 3DEP and Dutch AHN runs.
+- Tile service: `lrmScalesM` without weights answered the last scale alone; fixed.
+- QGIS plugin 0.12.37: the metric relief model in the Python backend.
 
 # Changelog — Forest Screening
 
