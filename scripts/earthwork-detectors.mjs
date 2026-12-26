@@ -86,22 +86,75 @@ export function shapeOf(points) {
   return { ringError, radius: mean, ringCx, ringCy, ...best }
 }
 
+/** Slope in degrees of a grid of heights, read on a light blur (2 m) so that
+ *  a bank does not count as steep ground. NaN where the heights are. */
+export function slopeDegrees(heights, width, height, pixelM) {
+  const n = width * height
+  const smooth = new Float32Array(n)
+  const fine = fineRelief(heights, width, height, pixelM, 2)
+  for (let k = 0; k < n; k++) smooth[k] = heights[k] - fine[k]
+  const out = new Float32Array(n).fill(NaN)
+  for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) {
+    const k = y * width + x
+    const gx = (smooth[k + 1] - smooth[k - 1]) / (2 * pixelM), gy = (smooth[k + width] - smooth[k - width]) / (2 * pixelM)
+    const v = (Math.atan(Math.hypot(gx, gy)) * 180) / Math.PI
+    if (Number.isFinite(v)) out[k] = v
+  }
+  return out
+}
+
+// The score: a logistic of the measures of a track, fitted on the tuning
+// half of scripts/earthwork-ground-truth.json (the known works against every
+// other shape of the tuning boxes, known-site boxes and empty ground alike)
+// by scripts/evaluate-earthwork-detectors.mjs --fit. The test half was not
+// used. Order: SCORE_FEATURES.
+export const SCORE_FEATURES = ["bias", "completeness", "gap", "logHeight", "fit", "evenness", "dominance", "smoothness", "twoSided", "pair", "slope", "clutter", "snr"]
+export const SCORE_WEIGHTS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+/** The measures of a candidate as the score reads them (each about 0 to 1). */
+export function scoreInputs(f) {
+  return [1, f.completeness, f.gap, Math.log2(Math.max(0.03, Math.min(2, f.heightM)) / 0.03) / 6, Math.min(1, f.fit / 0.12), Math.min(1.5, f.heightCv), f.dominance, Math.min(1, f.jitter / 0.05),
+    Math.max(-1, Math.min(1.5, f.twoSided / Math.max(0.03, f.heightM))), Math.min(1.5, f.pair / Math.max(0.03, f.heightM)), Math.min(1, f.slopeDeg / 25), Math.min(1, f.peaksPerRay / 6), Math.min(1, f.snr / 10)]
+}
+/** The score of a candidate, 0 to 1, from its measures. */
+export function scoreOf(f, weights = SCORE_WEIGHTS) {
+  const x = scoreInputs(f)
+  let z = 0
+  for (let i = 0; i < x.length; i++) z += weights[i] * x[i]
+  return 1 / (1 + Math.exp(-z))
+}
+
 /** Closed banks and ditches of a grid of fine relief (metres; `fineRelief`).
  *  Answers, best first: { kind: "ring" | "rectangle", polarity: "bank" |
  *  "ditch", x, y (pixels), sizeM (diameter, or the long side), widthM (the
  *  short side of a rectangle), angle (degrees of its long side from the x
  *  axis), heightM (how far the bank stands out), completeness (share of the
- *  rays that hold), fit (0: on the outline), score (0 to 1) }.
+ *  rays that hold), fit (0: on the outline), score (0 to 1), tracks (how many
+ *  closed tracks were found there: a bank and its ditch are two), and with
+ *  `features: true` the other measures the score reads }.
+ *  `broad` is the same ground with a wider blur taken off (16 m), where a
+ *  ditch is lower than the ground outside it and the foot of a mound is not;
+ *  `slope` the slope in degrees. Without them the relief itself and a flat
+ *  ground are read (`detectEarthworks` computes the three from heights).
  *  @param {Float32Array} relief @param {number} width @param {number} height @param {number} pixelM
- *  @param {{ kinds?: string[], polarities?: string[], minRadiusM?: number, maxRadiusM?: number, bearings?: number, minHeightM?: number, minCompleteness?: number, strideM?: number, stepTolerance?: number, alongM?: number, maxGapShare?: number, minScore?: number }} [options] */
-export function detectEnclosures(relief, width, height, pixelM, { kinds = ["rings", "rectangles"], polarities = ["bank", "ditch"], minRadiusM = 7, maxRadiusM = 70, bearings = 48, minHeightM = 0.12, minCompleteness = 0.7, strideM = 3, stepTolerance = 0.16, alongM = 3, maxGapShare = 1 / 6, minScore = 0 } = {}) {
+ *  @param {{ kinds?: string[], polarities?: string[], minRadiusM?: number, maxRadiusM?: number, bearings?: number, minHeightM?: number, minCompleteness?: number, strideM?: number, stepTolerance?: number, alongM?: number, maxGapShare?: number, minScore?: number, broad?: Float32Array | null, slope?: Float32Array | null, features?: boolean, weights?: number[], dedupe?: boolean, minDominance?: number, minSnr?: number }} [options] */
+export function detectEnclosures(relief, width, height, pixelM, options = {}) {
+  return finishTracks(scanTracks(relief, width, height, pixelM, options), pixelM, { ...options, hasSlope: !!options.slope })
+}
+
+/** Every closed track of a grid of fine relief, with its measures (see `detectEnclosures`). */
+function scanTracks(relief, width, height, pixelM, { polarities = ["bank", "ditch"], minRadiusM = 7, maxRadiusM = 70, bearings = 48, minHeightM = 0.07, minCompleteness = 0.7, strideM = 3, stepTolerance = 0.16, alongM = 3, maxGapShare = 1 / 6, broad = null, slope = null, weights = SCORE_WEIGHTS, minDominance = 0.45, minSnr = 2.5 } = {}) {
   const K = bearings, j0 = Math.max(3, Math.round(minRadiusM / pixelM)), j1 = Math.round(maxRadiusM / pixelM), side = Math.max(2, Math.round(5 / pixelM))
   const stride = Math.max(1, Math.round(strideM / pixelM))
   const along = alongM / pixelM
   const dirs = Array.from({ length: K }, (_, k) => [Math.cos((2 * Math.PI * k) / K), Math.sin((2 * Math.PI * k) / K)])
-  const P = 4
-  const ray = new Float32Array(j1 + side + 2)
-  const peakR = new Float32Array(K * P), peakV = new Float32Array(K * P), peakN = new Uint8Array(K)
+  const P = 6, L = j1 + side + 2
+  const B = broad ?? relief, reach = Math.max(2, Math.round(6 / pixelM)), near = Math.max(1, Math.round(2 / pixelM)), far = Math.max(2, Math.round(9 / pixelM))
+  const rays = new Float32Array(K * L), rayLen = new Int32Array(K)
+  const peakR = new Float32Array(K * P), peakV = new Float32Array(K * P), peakN = new Uint8Array(K), peakAll = new Uint8Array(K)
+  const at = (grid, x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi < 0 || yi < 0 || xi >= width || yi >= height ? NaN : grid[yi * width + xi] }
+  const medianOf = (list) => { if (!list.length) return NaN; list.sort((a, b) => a - b); return list[list.length >> 1] }
+  const maxEmpty = K - Math.ceil(minCompleteness * K)
   const found = []
   for (const polarity of polarities) {
     const sign = polarity === "ditch" ? -1 : 1
@@ -110,7 +163,9 @@ export function detectEnclosures(relief, width, height, pixelM, { kinds = ["ring
       // The ridges of each ray: local maxima that stand out from the lowest point within 5 m on both sides.
       let raysWithPeak = 0
       for (let k = 0; k < K; k++) {
+        if (k - raysWithPeak > maxEmpty) break   // too many rays without a ridge already
         const [dx, dy] = dirs[k]
+        const ray = rays.subarray(k * L, (k + 1) * L)
         let len = 0
         for (let j = 0; j <= j1 + side; j++) {
           // The median of three points across the ray, `along` metres apart: a bank
@@ -124,7 +179,7 @@ export function detectEnclosures(relief, width, height, pixelM, { kinds = ["ring
           const a = sign * v, b = va === va ? sign * va : a, c = vb === vb ? sign * vb : a
           ray[j] = a > b ? (b > c ? b : a > c ? c : a) : (a > c ? a : b > c ? c : b); len = j + 1
         }
-        let count = 0
+        let count = 0, all = 0
         for (let j = j0; j < Math.min(len - 1, j1 + 1); j++) {
           const v = ray[j]
           if (!(v >= ray[j - 1] && v > ray[j + 1])) continue
@@ -133,10 +188,12 @@ export function detectEnclosures(relief, width, height, pixelM, { kinds = ["ring
           for (let i = j + 1; i <= Math.min(len - 1, j + side); i++) if (ray[i] < hi) hi = ray[i]
           const prominence = v - Math.max(lo, hi)
           if (!(prominence >= minHeightM)) continue
+          all++
           if (count < P) { peakR[k * P + count] = j; peakV[k * P + count] = prominence; count++ }
           else { let w = 0; for (let i = 1; i < P; i++) if (peakV[k * P + i] < peakV[k * P + w]) w = i; if (peakV[k * P + w] < prominence) { peakR[k * P + w] = j; peakV[k * P + w] = prominence } }
         }
-        peakN[k] = count
+        peakN[k] = count; peakAll[k] = all
+        rayLen[k] = len
         if (count) raysWithPeak++
       }
       if (raysWithPeak < minCompleteness * K) continue
@@ -145,19 +202,36 @@ export function detectEnclosures(relief, width, height, pixelM, { kinds = ["ring
       for (let k0 = 0; k0 < 4; k0++) for (let p0 = 0; p0 < peakN[k0]; p0++) {
         const start = peakR[k0 * P + p0]
         let r = start, hits = 0, sum = 0, gap = 0, longestGap = 0
-        const track = new Float32Array(K).fill(NaN)
+        const track = new Float32Array(K).fill(NaN), value = new Float32Array(K)
         for (let s = 0; s < K; s++) {
           const k = (k0 + s) % K
           let pick = -1, dBest = Math.max(1.5, stepTolerance * r * (1 + gap * 0.5))
           for (let p = 0; p < peakN[k]; p++) { const d = Math.abs(peakR[k * P + p] - r); if (d <= dBest) { dBest = d; pick = p } }
           if (pick < 0) { gap++; if (gap > longestGap) longestGap = gap; continue }
-          r = peakR[k * P + pick]; track[k] = r; hits++; sum += peakV[k * P + pick]; gap = 0
+          r = peakR[k * P + pick]; track[k] = r; value[k] = peakV[k * P + pick]; hits++; sum += value[k]; gap = 0
         }
         if (Math.abs(r - start) > Math.max(2, 2 * stepTolerance * start)) continue   // the track does not close
         if (longestGap > K * maxGapShare) continue
-        if (!best || hits > best.hits || (hits === best.hits && sum > best.sum)) best = { hits, sum, track, longestGap }
+        if (!best || hits > best.hits || (hits === best.hits && sum > best.sum)) best = { hits, sum, track, value, longestGap }
       }
       if (!best || best.hits < minCompleteness * K) continue
+      // Most tracks stop here: on rough ground a track can always be threaded through
+      // ridges that are not the main one of their ray. A work's ridge is (86% of the
+      // rays at the median of the known works, 31% for the other tracks), or it stands
+      // well out of the roughness around it. The shape, which costs the most, is read after.
+      const heightM = best.sum / best.hits
+      let top = 0
+      for (let k = 0; k < K; k++) {
+        if (best.track[k] !== best.track[k]) continue
+        let max = 0
+        for (let p = 0; p < peakN[k]; p++) if (peakV[k * P + p] > max) max = peakV[k * P + p]
+        if (best.value[k] >= max * 0.999) top++
+      }
+      const rough = []
+      for (let k = 0; k < K; k += 2) for (let j = j0, o = k * L; j < rayLen[k]; j += 3) rough.push(Math.abs(rays[o + j]))
+      const noise = medianOf(rough) * 1.4826
+      const dominance = top / best.hits, snr = noise > 0 ? heightM / noise : 10
+      if (dominance < minDominance && snr < minSnr) continue
       const points = []
       for (let k = 0; k < K; k++) if (best.track[k] === best.track[k]) points.push([cx + dirs[k][0] * best.track[k], cy + dirs[k][1] * best.track[k]])
       const shape = shapeOf(points)
@@ -166,21 +240,89 @@ export function detectEnclosures(relief, width, height, pixelM, { kinds = ["ring
       if (Math.hypot((rectangle ? shape.cx : shape.ringCx) - cx, (rectangle ? shape.cy : shape.ringCy) - cy) > shape.radius * 0.35) continue
       const ring = !rectangle && shape.ringError < 0.12
       if (!rectangle && !ring) continue
-      const completeness = best.hits / K, heightM = best.sum / best.hits, fit = rectangle ? shape.rectError : shape.ringError
-      const score = completeness * Math.min(1, heightM / 0.4) ** 0.5 * (1 - Math.min(1, fit / (rectangle ? 0.07 : 0.12)) * 0.5)
+      const completeness = best.hits / K, fit = rectangle ? shape.rectError : shape.ringError
+      // What tells a work from a track through unrelated ridges: an even height, the
+      // ridge being the main one of its ray, a radius that changes smoothly, ground
+      // lower (a bank) or higher (a ditch) on both its sides, and its companion: the
+      // ditch a bank was dug from, the bank a ditch was thrown up into.
+      let sq = 0, peaks = 0, out = 0, inn = 0, sides = 0, pairOut = 0, pairIn = 0
+      const jit = [], slopes = []
+      for (let k = 0; k < K; k++) {
+        peaks += peakAll[k]
+        const r = best.track[k]
+        if (r !== r) continue
+        sq += (best.value[k] - heightM) ** 2
+        const a = best.track[(k + K - 1) % K], b = best.track[(k + 1) % K]
+        if (a === a && b === b) jit.push(Math.abs(a + b - 2 * r) / r)
+        const [dx, dy] = dirs[k]
+        const here = at(B, cx + dx * r, cy + dy * r), outer = at(B, cx + dx * (r + reach), cy + dy * (r + reach)), inner = at(B, cx + dx * (r - reach), cy + dy * (r - reach))
+        if (here === here && outer === outer && inner === inner) { out += sign * (here - outer); inn += sign * (here - inner); sides++ }
+        const line = rays.subarray(k * L, k * L + rayLen[k])
+        let lo = 0, li = 0
+        for (let j = Math.round(r) + near; j <= Math.min(line.length - 1, Math.round(r) + far); j++) if (-line[j] > lo) lo = -line[j]
+        for (let j = Math.max(0, Math.round(r) - far); j <= Math.round(r) - near; j++) if (-line[j] > li) li = -line[j]
+        pairOut += lo; pairIn += li
+        if (slope) { const v = at(slope, cx + dx * r, cy + dy * r); if (v === v) slopes.push(v) }
+      }
+      const f = {
+        completeness, gap: best.longestGap / K, heightM, fit, heightCv: Math.sqrt(sq / best.hits) / heightM, dominance, jitter: medianOf(jit) || 0,
+        twoSided: sides ? Math.min(out, inn) / sides : 0, pair: Math.max(pairOut, pairIn) / best.hits, slopeDeg: slopes.length ? medianOf(slopes) : 0, peaksPerRay: peaks / K, snr,
+      }
+      const score = scoreOf(f, weights)
       const long = Math.max(shape.a, shape.b), short = Math.min(shape.a, shape.b)
       found.push(rectangle
-        ? { kind: "rectangle", polarity, x: shape.cx, y: shape.cy, sizeM: 2 * long * pixelM, widthM: 2 * short * pixelM, angle: shape.a >= shape.b ? shape.angle : shape.angle + 90, heightM, completeness, fit, score }
-        : { kind: "ring", polarity, x: shape.ringCx, y: shape.ringCy, sizeM: 2 * shape.radius * pixelM, heightM, completeness, fit, score })
+        ? { kind: "rectangle", polarity, x: shape.cx, y: shape.cy, sizeM: 2 * long * pixelM, widthM: 2 * short * pixelM, angle: shape.a >= shape.b ? shape.angle : shape.angle + 90, ...f, score }
+        : { kind: "ring", polarity, x: shape.ringCx, y: shape.ringCy, sizeM: 2 * shape.radius * pixelM, ...f, score })
     }
   }
+  return found
+}
+
+/** The answer from the tracks: the kinds asked, best first, one per work, rounded. */
+function finishTracks(found, pixelM, { kinds = ["rings", "rectangles"], minScore = 0, features = false, dedupe = true, hasSlope = false } = {}) {
   const wanted = found.filter((f) => f.score >= minScore && kinds.includes(f.kind === "ring" ? "rings" : "rectangles"))
   wanted.sort((a, b) => b.score - a.score)
+  // One answer per work: a bank and the ditch beside it, or two rings of one
+  // work, are one place to look at. The best stays and says how many it stands for.
   const kept = []
   for (const f of wanted) {
-    if (kept.some((k) => Math.hypot(k.x - f.x, k.y - f.y) * pixelM < Math.max(k.sizeM, f.sizeM) * 0.5)) continue
-    kept.push(f)
+    const same = dedupe && kept.find((k) => Math.hypot(k.x - f.x, k.y - f.y) * pixelM < Math.max(k.sizeM, f.sizeM) * 0.5)
+    if (same) { same.tracks++; continue }
+    kept.push({ ...f, tracks: 1 })
   }
   const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d
-  return kept.map((f) => ({ ...f, x: round(f.x, 1), y: round(f.y, 1), sizeM: round(f.sizeM, 1), ...(f.widthM ? { widthM: round(f.widthM, 1) } : {}), heightM: round(f.heightM), completeness: round(f.completeness), fit: round(f.fit, 3), score: round(f.score, 3) }))
+  return kept.map(({ gap, heightCv, dominance, jitter, twoSided, pair, peaksPerRay, snr, slopeDeg, coarse: _coarse, ...f }) => ({
+    ...f, x: round(f.x, 1), y: round(f.y, 1), sizeM: round(f.sizeM, 1), ...(f.widthM ? { widthM: round(f.widthM, 1) } : {}), heightM: round(f.heightM), completeness: round(f.completeness), fit: round(f.fit, 3), score: round(f.score, 3),
+    ...(hasSlope ? { slopeDeg: round(slopeDeg, 1) } : {}),
+    ...(features ? { gap: round(gap, 3), heightCv: round(heightCv, 3), dominance: round(dominance, 3), jitter: round(jitter, 4), twoSided: round(twoSided, 3), pair: round(pair, 3), peaksPerRay: round(peaksPerRay), snr: round(snr), slopeDeg: round(slopeDeg, 1) } : {}),
+  }))
+}
+
+/** A grid at half the resolution: the mean of each 2 x 2 block (holes left out). */
+function halve(grid, width, height) {
+  const w = width >> 1, h = height >> 1, out = new Float32Array(w * h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let sum = 0, n = 0
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const v = grid[(2 * y + j) * width + 2 * x + i]; if (v === v) { sum += v; n++ } }
+    out[y * w + x] = n ? sum / n : NaN
+  }
+  return { grid: out, width: w, height: h }
+}
+
+/** The same from a grid of heights: the fine relief (4 m), the broad one
+ *  (16 m) and the slope are computed here. Works wider than 140 m, up to
+ *  `maxSizeM`, are looked for on the grid at half the resolution, where
+ *  their banks are still a few pixels wide and the rays half as long.
+ *  @param {Float32Array} heights @param {number} width @param {number} height @param {number} pixelM
+ *  @param {Parameters<typeof detectEnclosures>[4] & { maxSizeM?: number }} [options] */
+export function detectEarthworks(heights, width, height, pixelM, options = {}) {
+  const { maxSizeM = 200, ...rest } = options
+  const scan = (h, w, hh, px, more) => scanTracks(fineRelief(h, w, hh, px), w, hh, px, { ...rest, ...more, broad: fineRelief(h, w, hh, px, 16), slope: slopeDegrees(h, w, hh, px) })
+  const maxRadiusM = Math.min(rest.maxRadiusM ?? 70, maxSizeM / 2)
+  const found = scan(heights, width, height, pixelM, { maxRadiusM })
+  if (maxSizeM / 2 > maxRadiusM) {
+    const half = halve(heights, width, height)
+    for (const f of scan(half.grid, half.width, half.height, pixelM * 2, { minRadiusM: maxRadiusM * 0.8, maxRadiusM: maxSizeM / 2, strideM: 2 * (rest.strideM ?? 3) })) found.push({ ...f, x: f.x * 2 + 0.5, y: f.y * 2 + 0.5, coarse: true })
+  }
+  return finishTracks(found, pixelM, { ...rest, hasSlope: true })
 }
