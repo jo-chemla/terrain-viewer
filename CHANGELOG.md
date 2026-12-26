@@ -1,3 +1,28 @@
+# Changelog — Poster Notices, GPU Auto
+
+<!-- released: 2026-12-27T09:00 -->
+
+#### TL;DR
+
+- **Poster notices**: the panel and the export say what will be missing, only when it is inside the frame: 3D landmark models, Allmaps warped maps, tells candidates, roof shapes and 3D trees. See [Poster export](https://terrain-viewer.iconem.com/docs/features/poster-export).
+- **A1 paper** for posters, tested up to 300 dpi.
+- **GPU compute, Auto** (beta): a new choice that tries WebGPU first, then WebGL 2, then the CPU.
+
+#### Details
+
+##### Changes
+
+- Tells candidates are no longer drawn on a poster, and the detector does not run for the print.
+- In a split or grid view the poster frame sits beside the panel, not under it.
+
+##### Fixes
+
+- Poster: pieces of a top-down sheet overlapped by half a pixel at their seam.
+- Poster: a piece whose graphics context is lost is drawn again; a sheet the browser emptied is never saved.
+- GPU compute: a WebGPU read that never returned waited for good; a refused job could return another tile's values.
+
+---
+
 # Changelog — Posters With Every Mode
 
 <!-- released: 2026-12-27T03:00 -->
