@@ -1,45 +1,42 @@
 ---
-title: Poster Export (beta)
+title: Poster Export
 icon: Printer
-description: Frame an area on the map, pick a paper size and a layout, type a title, and save a print-resolution PNG or PDF with the coordinates, the map scale, a scale bar, a north arrow and the credits of the sources shown
+description: Frame an area on the map, pick a paper size and a layout, type a title, and save a print-resolution PNG or PDF, top-down or as the 3D view shows it, with the coordinates, the map scale, a scale bar, a north arrow, the imagery date and the credits of the sources shown
 ---
 
-Poster export turns what the map shows into a sheet ready for a printer: the framed area drawn at 150 or 300 dpi, and under it a caption with a title, the coordinates of the centre, the scale and the credits. It is a **beta** feature, off by default.
+Poster export turns what the map shows into a sheet ready for a printer: the framed area drawn at 150 or 300 dpi, and under it a caption with a title, the coordinates of the centre, the scale and the credits.
 
 ![A finished poster: the Mont Blanc massif in hillshade on an A4 sheet with a white margin, the title, the place, the coordinates, a 2 km scale bar, the scale 1:57 400, a north arrow and the credit line](/screenshots/poster-export/poster-mont-blanc-a4-margin.jpg)
 
-## Turn it on
-
-Open **Settings** (the gear at the top of the sidebar), unfold **Beta** and switch on **Poster export**. The switch is stored in this browser only: a shared link does not carry it. With it off, nothing of the feature shows.
-
-![The Beta section of the Settings dialog with the Poster export switch on, between Image Georeferencer and Saved views](/screenshots/poster-export/settings-switch.jpg)
-
 ## The flow
 
-1. In **Download and Snapshot**, open the arrow beside **Snapshot** and pick **Poster (beta)…**.
+1. In **Download and Snapshot**, open the arrow beside **Snapshot** and pick **Poster…**.
 
-   ![The Snapshot menu: Download snapshot, Copy snapshot to clipboard, then Poster (beta)](/screenshots/poster-export/menu-entry.jpg)
+   ![The Snapshot menu: Download snapshot, Copy snapshot to clipboard, then Poster](/screenshots/poster-export/menu-entry.jpg)
 
-2. A panel opens on the left of the map and a frame appears on the map, in the shape of the sheet's picture. The frame is anchored to the ground: pan and zoom the map under it as usual. Drag its border or the grip at its centre to move it, a corner to resize it (the shape is kept). **Fit to view** puts it back in the middle of the view.
+2. A panel opens on the left of the map and a frame appears on the map, in the shape of the sheet's picture. Top-down, the frame is anchored to the ground: pan and zoom the map under it as usual. Drag its border or the grip at its centre to move it, a corner to resize it (the shape is kept). **Fit to view** puts it back in the middle of the view.
 
-   ![The poster panel on the left with paper, orientation, resolution, layout, title, subtitle, the toggles and the summary, and the frame over the Mont Blanc massif with its four corner handles and its centre grip](/screenshots/poster-export/panel-frame.jpg)
+   ![The poster panel on the left with the view, paper, orientation, resolution, layout, title, subtitle, the toggles and the summary, and the frame over the Mont Blanc massif with its four corner handles and its centre grip](/screenshots/poster-export/panel-frame.jpg)
 
-3. Set the options, then **Export PNG** or **Export PDF**. A bar follows the pieces being drawn; **Cancel** stops it.
+3. Set the options, read the summary, then **Export PNG** or **Export PDF**. A bar follows the pieces and their tiles; **Cancel** stops it at once and leaves no file.
 
 ## Options
 
 | Option | Choices |
 |---|---|
+| View | **Top-down**, north up, or **As seen**: the view's own tilt, rotation and 3D terrain. A tilted or turned view opens on As seen |
 | Paper | A4, A3, A2, 30 × 40 cm, 50 × 70 cm, square 30 × 30 cm, US Letter, 18 × 24 in |
 | Orientation | Portrait or landscape |
 | Resolution | 150 dpi (a draft, or a poster seen from a step back) or 300 dpi |
 | Layout | Full bleed with a caption band, white margin with the caption under the picture, or dark |
 | Title, subtitle | Free text; the subtitle starts as the place searched for, when there is one |
 | Coordinates of the centre | Decimal degrees, four decimals (about 11 m) |
-| Scale bar | A round length (1, 2 or 5 times a power of ten), computed at the latitude of the frame's centre |
-| Scale | The 1:N figure, see below |
-| North arrow | The poster is always north up |
+| Scale bar | A round length (1, 2 or 5 times a power of ten), computed at the latitude of the frame's centre. Top-down only |
+| Scale | The 1:N figure, see below. Top-down only |
+| North arrow | Points up on a top-down poster; as seen, it turns with the view's bearing |
+| Imagery date | Shown when the view holds dated imagery: writes the date drawn and its source beside the coordinates, as the timeline's pill does |
 | Credits line | The attribution of the sources shown, as the last line of the caption |
+| "Made with Terrain Viewer" line | A small line at the caption's bottom right, on by default |
 | Format | PNG, or a one-page PDF of exactly the paper's size (the picture inside is a JPEG) |
 
 **The credits never leave the sheet.** With **Credits line** off they are written in small print in the picture's bottom-right corner, because most sources require them. The line holds what the map's own attribution holds, plus the credit of the terrain source the relief modes are computed from.
@@ -52,9 +49,29 @@ The panel and the label above the frame show the map scale, **1:N**: the frame's
 
 Web Mercator stretches with latitude, so on a frame that spans many degrees the scale is exact at the centre only.
 
+## As seen: tilt, rotation, 3D terrain
+
+With **As seen**, the poster is the framed part of the screen: the same camera, pitch and bearing, the terrain mesh with its exaggeration, the fog and the sky. The frame then stays on the screen, and it is the map that moves, tilts and turns under it.
+
+A tilted or turned picture has no single scale (the foreground is larger than the background), so the scale bar and the 1:N figure are left out and the panel says so. The north arrow follows the bearing.
+
+![A poster drawn as seen: the Matterhorn in 3D with imagery and hillshade, tilted 68 degrees and turned 35, A3 portrait, the north arrow pointing up and to the left](/screenshots/poster-export/poster-matterhorn-a3-as-seen.jpg)
+
+## Tiles and resolution, before the export
+
+The summary says what the print needs before a single tile is asked for: the zoom the picture is drawn at, the number of terrain and imagery tiles, the zoom they are taken at, and whether each source is as fine as the print.
+
+- **matches 300 dpi**: about one pixel of the source per printed pixel.
+- **the source ends at z17, so it is enlarged 1.7× (about 178 dpi)**: the source has no deeper zoom at this place; the print is that much softer. A larger frame on the same paper needs less.
+- Past 1,200 tiles a warning says the export takes minutes and that a tile server may slow down or refuse part of them.
+
+The deepest zoom is the one each source has at this place, as probed for the live map. As seen, the counts are estimates (marked "about").
+
+![The poster panel for a 50 × 70 cm sheet at 300 dpi over Chamonix: 63 terrain tiles at z17, the source ends at z17 so it is enlarged 1.7 times, about 178 dpi; 775 imagery tiles at z19, matches 300 dpi](/screenshots/poster-export/panel-tile-counts.jpg)
+
 ## What is drawn
 
-The poster is drawn by a second, unseen map that holds the style of view A (the first view of a split): the active modes with their opacities, the basemap, overlays, contours, drawings and vector overlays. It is drawn **top-down and north up**, without the terrain mesh, whatever the tilt and rotation of the view; the panel says so when the view is tilted, rotated or in 3D.
+The poster is drawn by a second, unseen map that holds the style of view A (the first view of a split; the panel says so when several views are shown): the active modes with their opacities, the basemap, overlays, contours, drawings and vector overlays with their labels.
 
 It is drawn at the print's own zoom, deeper than the screen's, so a poster shows finer relief and smaller labels than the view it was framed on.
 
@@ -62,13 +79,37 @@ It is drawn at the print's own zoom, deeper than the screen's, so a poster shows
 
 ![Imagery with hillshade at 300 dpi: Santorini on a 30 cm square, full bleed with a caption band, the Esri and Mapterhorn credits on the last line](/screenshots/poster-export/poster-santorini-square-300dpi-band.jpg)
 
+![An A2 sheet at 300 dpi, 4961 × 7016 px drawn in four pieces: the Mont Blanc massif and the Mer de Glace in imagery and hillshade, dark layout](/screenshots/poster-export/poster-mont-blanc-a2-300dpi.jpg)
+
+![Contours, roads and place names on an A2 at 300 dpi over Chamonix: the lines and the labels run across the seams between the four pieces](/screenshots/poster-export/poster-chamonix-a2-contours-labels.jpg)
+
+### Dated imagery
+
+On historical imagery the caption carries the date that is drawn and its source, as the timeline's pill shows them: "Imagery of 2022-03-27 · Google". A capture seldom covers a whole frame at every zoom: where the date has no finer tiles, the map keeps that date, coarser, and so does the poster.
+
+![A poster of Paris on Google Earth historical imagery, A3 portrait, the caption reading Imagery of 2022-03-27, Google](/screenshots/poster-export/poster-paris-a3-imagery-date.jpg)
+
+### River REM
+
+In River REM mode the poster shows the height above the river with its colour ramp. The river's surface is computed once, for the view the river was found in, and every piece of the poster reads that same surface: no step between pieces. A frame pulled past that area gets a warning, since the heights are wrong beyond it.
+
+![A River REM poster: the meanders, oxbows and scroll bars of the Mississippi near Greenville, A3 portrait, dark layout](/screenshots/poster-export/poster-mississippi-a3-river-rem.jpg)
+
+## What the file says about itself
+
+The file carries its own description, so a poster found later can be traced back:
+
+- **PNG**: text entries Title, Description (place, centre, scale, imagery date, paper, and the link back to the view), Software ("Terrain Viewer" and its address), Source (the link), Copyright (the credits), Creation Time and Comment; the print resolution (pHYs); and an EXIF block with the same, plus the centre as GPS coordinates.
+- **PDF**: Title, Subject (the description and the credits), Keywords, Creator, Producer and the creation date; the JPEG inside carries the EXIF block.
+
 ## Limits
 
-- **Top-down only.** A 3D or tilted view is not reproduced.
 - **View A only**, and not what the page adds over the map: a split's blend of two views, the timeline, markers of the click tools.
 - **Not drawn**: layers the app draws with its own WebGL code (the in-browser Allmaps warp, 3D landmarks, deck.gl layers).
-- **Large sheets take time and memory.** The picture is drawn in pieces of 1800 px and stitched: an A2 at 300 dpi is 4961 × 7016 px in 12 pieces, a 50 × 70 cm 5906 × 8268 px. Relief modes computed in the browser (sky view, openness, LRM) are the slowest; a piece whose tiles are not ready after six minutes is drawn as it is and the closing message says so. 150 dpi is four times lighter.
-- **Sharpness follows the source.** Imagery served as 256 px tiles is drawn at about 190 dpi on a 300 dpi sheet, and a relief mode at about half the print's resolution, to keep the number of tiles reasonable; a source that has no deeper zoom is enlarged.
+- **Large sheets take time and memory.** The picture is drawn in as few pieces as the graphics card allows (at most 4096 px a side) and stitched: an A4 or an A3 at 150 dpi and a 30 cm square at 300 dpi are one piece; an A2 at 300 dpi is 4961 × 7016 px in 4 pieces, a 50 × 70 cm 5906 × 8268 px in 4. Measured on a desktop with a fast connection: an A4 hillshade at 150 dpi in 2 to 3 s, an A2 with imagery at 300 dpi (192 terrain and 720 imagery tiles) in about 35 s, a 50 × 70 cm in about 25 s. The time is mostly the tiles' download: a second export of the same frame takes about a second.
+- **Relief modes computed in the browser** (sky view, openness, LRM) are the slowest, and are drawn at about half the print's resolution; a piece whose tiles are not ready after six minutes is drawn as it is and the closing message says so.
 - **Radii counted in tile pixels** (sky view, openness, LRM) cover less ground at the print's zoom than on screen, so those modes show finer forms on the poster.
-- **Labels can be cut at a seam** between two pieces when their placement differs on each side (each piece is drawn with a 100 px margin to make this rare).
+- **As seen** relies on MapLibre internals to draw a large perspective in pieces; if a future version drops them, the export stops with a message rather than draw the pieces wrong. The sky is painted from the view's sky colours, not by MapLibre.
+- **Labels are placed piece by piece.** Each piece is drawn with a 100 px margin, and in the checks a label lying on a seam came out whole; a label placed differently on the two sides could still be cut.
 - **Tiles that fail to load** leave blank areas; the closing message counts them.
+- **Checked in Chrome.** Firefox and Safari have not been checked.

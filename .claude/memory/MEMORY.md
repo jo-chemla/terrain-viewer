@@ -124,3 +124,4 @@
 - [Forest screening](forest-screening.md) — stats.json, metric LRM, VAT preset, Mérimée and cadastre overlays, screen-forest.mjs; what is not wired and the traps
 - [Forest earthworks galleries](forest-earthworks-galleries.md) — Beneath the Trees and CHTHONOS pages; published positions may be given, unpublished ones are not searched for; three of the 116 known; the 267-row catalogue script; pictures from the tile service; IGN WMS and cache traps; vizViews one key with all letters
 - [Forest screening](forest-screening.md) — stats.json, metric LRM (wired everywhere since 2026-12-25), VAT preset, Mérimée and cadastre overlays, screen-forest.mjs (scores, not vetoes), the enclosure detectors and their measured hits and misses, the traps
+- [Poster export](poster-export.md) — why it was slow, MapLibre 6.13 gotchas of the offscreen map (off-axis pieces, lost shift, tile cover), tile classification, what is data and not a bug
