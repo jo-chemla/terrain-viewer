@@ -5,7 +5,7 @@
 import type { inferParserType } from "nuqs"
 import type { QUERY_STATE_PARSERS } from "@/components/TerrainViewer"
 
-export type AppState = inferParserType<typeof QUERY_STATE_PARSERS> & { tellsBeta: boolean; georefBeta: boolean; posterBeta: boolean }
+export type AppState = inferParserType<typeof QUERY_STATE_PARSERS> & { tellsBeta: boolean; georefBeta: boolean }
 /** TerrainViewer's setState, as the sections call it (a partial patch). */
 export type SetAppState = (updates: Partial<AppState>) => void
 

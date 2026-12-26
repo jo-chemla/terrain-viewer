@@ -36,7 +36,7 @@ import {HILLSHADE_METHODS, type TerrainSource } from "@/lib/terrain-types"
 import { useAtom, useAtomValue, useSetAtom } from "jotai"
 import {
   mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, customVectorSourcesAtom, highResTerrainAtom,
-  viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom, posterBetaEnabledAtom,
+  viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom,
   appModeAtom, type AppMode, isHistoricalHostname, isRemHostname, isProdHostname,
   type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch, cameraUnderTerrainAtom, narrowLensTilesAtom, coverageVisibleAtom, isSettingsStreamingOpenAtom, isSettingsBetaOpenAtom } from "@/lib/settings-atoms"
 import { setCameraUnderTerrain } from "@/lib/camera-under-terrain"
@@ -1401,7 +1401,7 @@ export function TerrainViewer() {
       timeMs: 500
     }
   })
-  // The beta gates (tells, the georeferencer, the poster export) are
+  // The beta gates (tells, the georeferencer) are
   // this browser's settings, stored locally and never in the URL: a shared
   // link does not switch them, and the Home button, which clears the URL,
   // does not either. They ride in `state` next to the URL fields so every
@@ -1409,24 +1409,22 @@ export function TerrainViewer() {
   // lands in the atom.
   const [tellsBeta, setTellsBeta] = useAtom(tellsBetaEnabledAtom)
   const [georefBeta, setGeorefBeta] = useAtom(georefBetaEnabledAtom)
-  const [posterBeta, setPosterBeta] = useAtom(posterBetaEnabledAtom)
-  type BetaKeys = { tellsBeta: boolean; georefBeta: boolean; posterBeta: boolean }
+  type BetaKeys = { tellsBeta: boolean; georefBeta: boolean }
   type AppState = typeof queryState & BetaKeys
-  const state: AppState = useMemo(() => ({ ...queryState, tellsBeta, georefBeta, posterBeta }), [queryState, tellsBeta, georefBeta, posterBeta])
-  const betaRef = useRef<BetaKeys>({ tellsBeta, georefBeta, posterBeta }); betaRef.current = { tellsBeta, georefBeta, posterBeta }
+  const state: AppState = useMemo(() => ({ ...queryState, tellsBeta, georefBeta }), [queryState, tellsBeta, georefBeta])
+  const betaRef = useRef<BetaKeys>({ tellsBeta, georefBeta }); betaRef.current = { tellsBeta, georefBeta }
   const setState = useCallback((updates: Partial<AppState> | null | ((prev: AppState) => Partial<AppState> | null), options?: Parameters<typeof setQueryState>[1]) => {
     const takeBetas = (u: Partial<AppState> | null) => {
       if (!u) return u
-      const { tellsBeta: t, georefBeta: g, posterBeta: p, ...rest } = u
+      const { tellsBeta: t, georefBeta: g, ...rest } = u
       if (t !== undefined) setTellsBeta(!!t)
       if (g !== undefined) setGeorefBeta(!!g)
-      if (p !== undefined) setPosterBeta(!!p)
       return rest as Partial<typeof queryState>
     }
     return typeof updates === "function"
       ? setQueryState((prev) => takeBetas(updates({ ...prev, ...betaRef.current })), options)
       : setQueryState(takeBetas(updates), options)
-  }, [setQueryState, setTellsBeta, setGeorefBeta, setPosterBeta])
+  }, [setQueryState, setTellsBeta, setGeorefBeta])
   // The search box's text, then the result picked, go to the link (`place`):
   // whoever opens it reads the name there. Typing settles first.
   const placeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -5411,6 +5409,12 @@ export function TerrainViewer() {
       ?? resolved.basemapSource
     return { name: sourceShortLabel, dateLabel, hasKnownDate }
   }
+  // The poster's "Imagery date": view A's imagery and the day its pill shows,
+  // when that imagery is drawn and has a known date.
+  const posterImageryParts = (isHistoricalMode || state.showRasterBasemap) ? basemapPillPartsFor("A") : null
+  const posterImageryDate = posterImageryParts?.hasKnownDate ? posterImageryParts.dateLabel : null
+  const posterImageryName = posterImageryParts?.name ?? ""
+  const posterImagery = useMemo(() => (posterImageryDate ? { date: posterImageryDate, name: posterImageryName } : null), [posterImageryDate, posterImageryName])
   // Every shown view's basemap label together: an item id stays only where
   // two views would read the same (lib/view-source-label.ts).
   const basemapLabelBySide = viewSourceLabels(Object.fromEntries(activeViewIds.map((side) => {
@@ -5938,7 +5942,11 @@ export function TerrainViewer() {
         mapRef={mapRefs.A}
         viewMapRefs={viewMapRefList}
       />
-      {state.posterBeta && <PosterExport mapRef={mapRefs.A} place={state.place} terrainSourceId={isHistoricalMode ? null : state.sourceA} tilted={state.viewMode !== "2d" || (state.pitch ?? 0) > 0.5 || Math.abs(state.bearing ?? 0) > 0.01} />}
+      <PosterExport
+        mapRef={mapRefs.A} place={state.place} terrainSourceId={isHistoricalMode ? null : state.sourceA}
+        tilted={state.viewMode !== "2d" || (state.pitch ?? 0) > 0.5 || Math.abs(state.bearing ?? 0) > 0.01}
+        imagery={posterImagery} split={isSplit} rem={state.appMode === "rem"}
+      />
       <ToastHost />
     </div>
   )
