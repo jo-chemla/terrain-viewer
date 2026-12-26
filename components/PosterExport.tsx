@@ -33,11 +33,11 @@ import { sanitizeExportName, defaultExportName } from "@/lib/export-names"
 import { track } from "@/lib/analytics"
 import {
   EARTH_CIRCUMFERENCE_M, MANY_TILES, PAPER_SIZES, POSTER_STYLES, clampFrame, formatScale, frameCorners, frameFromCorners, frameGroundWidthM, latFromMercatorY,
-  lngFromMercatorX, mapScale, mercatorX, mercatorY, paperMm, paperPixels, posterLayout, posterPieces, posterUndrawnNames, reshapeFrame, tileNeedText,
+  lngFromMercatorX, mapScale, mercatorX, mercatorY, paperMm, paperPixels, posterLayout, posterPieces, reshapeFrame, tileNeedText,
   type PaperId, type PosterDpi, type PosterFormat, type PosterFrame, type PosterOrientation, type PosterStyle, type PosterView, type Rect,
 } from "@/lib/poster"
 import {
-  DEFAULT_POSTER_OPTIONS, maxPieceCanvasPx, pictureAspect, picturePrintWidthMm, posterCredits, posterFile, posterTileNeeds, posterUndrawnLayers, renderPoster, seenHasNoScale,
+  DEFAULT_POSTER_OPTIONS, maxPieceCanvasPx, pictureAspect, picturePrintWidthMm, posterCredits, posterFile, posterNoticesFor, posterTileNeeds, renderPoster, seenHasNoScale, PosterSheetLostError,
   type PosterOptions, type PosterTarget,
 } from "@/lib/poster-render"
 import { riverRemTrendExtent } from "@/lib/river-rem-protocol"
@@ -46,6 +46,8 @@ import { riverRemTrendExtent } from "@/lib/river-rem-protocol"
 const posterOptionsAtom = atom<PosterOptions>(DEFAULT_POSTER_OPTIONS)
 /** Width the panel takes on the left of the map, its margin included. */
 const PANEL_FOOTPRINT_PX = 376
+/** The least width left beside the panel for the frame to be placed there. */
+const MIN_ROOM_BESIDE_PANEL_PX = 150
 
 type Point = { x: number; y: number }
 
@@ -54,8 +56,15 @@ type Point = { x: number; y: number }
 function freeArea(map: MaplibreMap): { left: number; right: number; top: number; bottom: number } {
   const box = map.getContainer().getBoundingClientRect()
   const padding = map.getPadding()
+  const right = box.width - (padding.right ?? 0)
+  // The panel is fixed to the page's left: what of it lies over this map (all
+  // of it on a single view, less on view A of a split or a grid, whose map is
+  // narrower). Left out when the room beside it would be a sliver: the frame
+  // then goes under the panel, as on a phone.
+  const panel = Math.max(0, PANEL_FOOTPRINT_PX - box.left)
+  const beside = right - Math.max(padding.left ?? 0, panel)
   return {
-    left: (padding.left ?? 0) + (box.width > 760 ? PANEL_FOOTPRINT_PX : 0), right: box.width - (padding.right ?? 0),
+    left: beside >= MIN_ROOM_BESIDE_PANEL_PX ? Math.max(padding.left ?? 0, panel) : padding.left ?? 0, right,
     top: padding.top ?? 0, bottom: box.height - (padding.bottom ?? 0),
   }
 }
@@ -242,19 +251,26 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
     // Kept on screen: a portrait frame turned landscape would run under the panels.
     setFrame((f) => (f ? { ...reshapeFrame(f, from, aspect), width: Math.min(reshapeFrame(f, from, aspect).width, map ? fitFrameToView(map, aspect, 0.94).width : Infinity) } : f))
   }, [aspect, map])
-  // The summary (tiles, zoom, the scale of a view as seen) follows the map.
+  // The summary (tiles, zoom, the scale of a view as seen) and the notices follow the map.
   const [, setTick] = useState(0)
   useEffect(() => {
     if (!map) return
     const redraw = () => setTick((t) => t + 1)
-    map.on("move", redraw); map.on("resize", redraw); map.on("styledata", redraw)
-    return () => { map.off("move", redraw); map.off("resize", redraw); map.off("styledata", redraw) }
+    // "idle" too: a landmark model, a warped map or the detector's candidates
+    // arrive without the map moving, and the notices tell of what is shown now.
+    map.on("move", redraw); map.on("resize", redraw); map.on("styledata", redraw); map.on("idle", redraw)
+    return () => { map.off("move", redraw); map.off("resize", redraw); map.off("styledata", redraw); map.off("idle", redraw) }
   }, [map])
 
   // While exporting: the share done (0 to 1) and what the bar's caption says.
   const [progress, setProgress] = useState<{ share: number; text: string } | null>(null)
   const abortRef = useRef<AbortController | null>(null)
-  useEffect(() => () => abortRef.current?.abort(), [])
+  // The panel going away (the view rebuilt) stops an export under way: said, not silent.
+  useEffect(() => () => {
+    if (!abortRef.current) return
+    abortRef.current.abort()
+    pushToast({ key: "poster", tone: "warn", title: "Poster export stopped", body: "The view was rebuilt while the poster was drawn: no file was saved. Open the poster panel and export again." })
+  }, [])
 
   const sheet = paperPixels(options.paper, options.orientation, options.dpi)
   const sheetMm = paperMm(options.paper, options.orientation)
@@ -280,9 +296,11 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
     : map.getZoom() + Math.log2(picture.width / pieces.pixelRatio / target.frameCss.width)
   const needs = map && target ? posterTileNeeds(map, target, picture, options.dpi) : []
   const tileTotal = needs.reduce((n, need) => n + need.tiles, 0)
-  // Layers the app draws with WebGL code of its own that cannot be copied to
-  // the print map (3D landmarks, the Allmaps warp): named, not silently missing.
-  const undrawn = map ? posterUndrawnNames(posterUndrawnLayers(map)) : []
+  // What the poster will miss: a layer that cannot be printed (3D landmark
+  // models, maps warped by Allmaps, the tells detector's candidates) and has
+  // something inside the frame now. Told here while the frame is placed, and
+  // again when the export starts.
+  const notices = map && target ? posterNoticesFor(map, target, aspect) : []
   // The REM's reference surface is one grid for the area the river was found
   // in: a frame past it reads the grid's edge, a wrong REM.
   const remOutside = useMemo(() => {
@@ -306,6 +324,9 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
     abortRef.current = controller
     setProgress({ share: 0, text: "Loading the style…" })
     const started = performance.now()
+    // Read when the export starts: the frame and the layers as they are now.
+    const missing = posterNoticesFor(map, target, aspect).map((n) => n.text)
+    if (missing.length) pushToast({ key: "poster-unprinted", tone: "warn", title: "Not on this poster", body: `${missing.join(". ")}. The rest of the view is.`, duration: 12000 })
     const onProgress = (done: number, total: number, tiles?: { loaded: number; total: number }) => {
       // Within a piece, the tiles that are in; the last tenth of a piece is its drawing.
       const within = tiles?.total ? 0.9 * (tiles.loaded / tiles.total) : 0
@@ -314,20 +335,30 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
       setProgress({ share: total ? Math.min(1, (done + within) / total) : 0, text: done >= total ? "Writing the file…" : [piece, tileText].filter(Boolean).join(" · ") || "Loading tiles…" })
     }
     try {
-      const result = await renderPoster(map, target, options, { extraCredits, imagery, shareUrl: window.location.href }, onProgress, controller.signal)
-      const drawn = performance.now()
-      const blob = await posterFile(result.sheet, options, result.metadata)
+      // Drawn and encoded again, once, when the browser emptied the sheet before the file was made.
+      const draw = async (attempt: number): Promise<{ result: Awaited<ReturnType<typeof renderPoster>>; drawn: number; blob: Blob }> => {
+        try {
+          const result = await renderPoster(map, target, options, { extraCredits, imagery, shareUrl: window.location.href }, onProgress, controller.signal)
+          const drawn = performance.now()
+          return { result, drawn, blob: await posterFile(result.sheet, options, result.metadata) }
+        } catch (error) {
+          if (!(error instanceof PosterSheetLostError) || attempt >= 1 || controller.signal.aborted) throw error
+          console.warn("[poster] the sheet was emptied by the browser before it was encoded: drawn again")
+          return draw(attempt + 1)
+        }
+      }
+      const { result, drawn, blob } = await draw(0)
       const name = `${options.title.trim() ? sanitizeExportName(options.title) : defaultExportName()}_poster.${options.format}`
       saveFile(blob, name)
       const seconds = (performance.now() - started) / 1000
       // Dev-only: the last run's figures, for a console or an automated browser.
-      if (import.meta.env.DEV) Object.assign((window as { __tvPoster?: object }).__tvPoster ?? {}, { last: { pictureMs: Math.round(result.pictureMs), encodeMs: Math.round(performance.now() - drawn), pieces: result.pieces, canvas: result.canvas, errors: result.errors, incomplete: result.incomplete, bytes: blob.size } })
+      if (import.meta.env.DEV) Object.assign((window as { __tvPoster?: object }).__tvPoster ?? {}, { last: { pictureMs: Math.round(result.pictureMs), encodeMs: Math.round(performance.now() - drawn), pieces: result.pieces, canvas: result.canvas, errors: result.errors, incomplete: result.incomplete, contextLosses: result.contextLosses, notices: missing, bytes: blob.size } })
       track("actions-export", { kind: "poster", paper: options.paper, dpi: options.dpi, style: options.style, format: options.format, view: options.view })
       pushToast({
         key: "poster",
-        tone: result.errors || result.incomplete ? "warn" : undefined,
+        tone: result.errors || result.incomplete || missing.length ? "warn" : undefined,
         title: "Poster saved",
-        body: `${name}, ${result.sheet.width} × ${result.sheet.height} px, ${result.scale ? formatScale(result.scale) : "as seen"}, in ${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)} s.${result.errors ? ` ${result.errors} tile${result.errors > 1 ? "s" : ""} could not be loaded: check the picture for blank areas.` : ""}${result.incomplete ? ` ${result.incomplete} piece${result.incomplete > 1 ? "s were" : " was"} drawn before all tiles were ready (time limit): check the picture for blank areas, or export at 150 dpi.` : ""}`,
+        body: `${name}, ${result.sheet.width} × ${result.sheet.height} px, ${result.scale ? formatScale(result.scale) : "as seen"}, in ${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)} s.${result.errors ? ` ${result.errors} tile${result.errors > 1 ? "s" : ""} could not be loaded: check the picture for blank areas.` : ""}${result.incomplete ? ` ${result.incomplete} piece${result.incomplete > 1 ? "s were" : " was"} drawn before all tiles were ready (time limit): check the picture for blank areas, or export at 150 dpi.` : ""}${missing.length ? ` ${missing.join(". ")}.` : ""}`,
         duration: 8000,
       })
     } catch (error) {
@@ -428,9 +459,10 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
               {remOutside && (
                 <p className="flex gap-1 font-medium text-amber-700 dark:text-amber-400" data-poster-rem-outside><TriangleAlert className="mt-px h-3 w-3 shrink-0" /><span className="min-w-0">The frame goes past the area the REM was computed for: beyond it the heights above the river are wrong. Bring the frame back into the view the river was found in.</span></p>
               )}
-              {undrawn.length > 0 && (
-                <p className="flex gap-1 font-medium text-amber-700 dark:text-amber-400" data-poster-note data-poster-undrawn><TriangleAlert className="mt-px h-3 w-3 shrink-0" /><span className="min-w-0 break-words">Not drawn on a poster: {undrawn.join("; ")}. The rest of the view is.</span></p>
-              )}
+              {notices.map((notice) => (
+                <p key={notice.text} className="flex gap-1 font-medium text-amber-700 dark:text-amber-400" data-poster-note data-poster-unprinted={notice.kind}><TriangleAlert className="mt-px h-3 w-3 shrink-0" /><span className="min-w-0 break-words">{notice.text}{notice.kind === "tells" ? ": at the print's zoom the detector finds other candidates than the screen shows" : ""}.</span></p>
+              ))}
+              {notices.length > 0 && <p data-poster-unprinted-rest>The rest of the view is printed.</p>}
               <p className="break-words">Credits: {credits || "none stated by the sources shown"}</p>
               <p>{seen ? "Move, tilt and turn the map: the frame stays on the screen." : tilted ? "Top-down, north up, without the terrain mesh, whatever the view's tilt: pick As seen for the view as it is." : "Drawn top-down, north up."} {split ? "Of the views shown, it is view A that is drawn, at the print's own zoom." : "It shows the view's layers at the print's own zoom."}</p>
             </div>

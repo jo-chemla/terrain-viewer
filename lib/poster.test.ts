@@ -11,19 +11,21 @@ import {
   niceScaleBar, formatCoordinates, creditsText, posterRenderPlan, posterPieces, posterSeenPlan, seenHorizon, tileSourceNeed, tileNeedText,
   buildPosterPdf, jpegSize, CHUNK_MARGIN_PX, MAX_PIECE_CANVAS_PX, EARTH_CIRCUMFERENCE_M, crc32, pngChunks, pngText, pngWithMetadata,
   buildPosterExif, jpegWithMetadata, posterPdfInfo, pdfInfo, posterPngText, posterDescription, POSTER_MADE_WITH,
-  posterCustomLayerPlan, posterUndrawnNames, printModeAddress, rasterTileZoom, PRINT_MAX_RAY_PX,
+  posterCustomLayerPlan, posterNotices, boxMeetsFrame, frameBox, lngLatBox, unprintedKindOf, isTellsSource, printModeAddress, rasterTileZoom, PRINT_MAX_RAY_PX,
   type PosterFrame, type PosterMetadata,
 } from "./poster.ts"
 
 test("paper sizes in pixels", () => {
   assert.deepEqual(paperPixels("a4", "portrait", 300), { width: 2480, height: 3508 })
   assert.deepEqual(paperPixels("a2", "portrait", 300), { width: 4961, height: 7016 })
+  assert.deepEqual(paperPixels("a1", "portrait", 150), { width: 3508, height: 4967 })
+  assert.deepEqual(paperPixels("a1", "landscape", 300), { width: 9933, height: 7016 })
   assert.deepEqual(paperPixels("a3", "landscape", 150), { width: 2480, height: 1754 })
   assert.deepEqual(paperPixels("letter", "portrait", 300), { width: 2550, height: 3300 })
   assert.deepEqual(paperPixels("18x24", "landscape", 150), { width: 3600, height: 2700 })
   assert.deepEqual(paperPixels("sq30", "landscape", 300), { width: 3543, height: 3543 })
   assert.deepEqual(paperMm("50x70", "landscape"), { width: 700, height: 500 })
-  assert.equal(PAPER_SIZES.length, 8)
+  assert.equal(PAPER_SIZES.length, 9)
   for (const p of PAPER_SIZES) assert.ok(p.widthMm <= p.heightMm, `${p.id} is stored portrait`)
 })
 
@@ -156,6 +158,23 @@ test("the pieces: as few as the canvas allows, a canvas no larger than a piece a
   const small = posterPieces({ width: 4366, height: 5608 }, 300, 2048)
   assert.ok(small.canvas.width <= 2048 && small.canvas.height <= 2048)
   assert.equal(small.pieces.length, 12)
+})
+
+test("pieces with a neighbour start on whole CSS pixels, so raster tiles are snapped alike in each", () => {
+  for (const dpi of [150, 300]) for (const paper of ["a2", "a1", "50x70", "18x24"] as const) for (const style of ["margin", "band"] as const) {
+    const map = posterLayout(paperPixels(paper, "portrait", dpi), style).map
+    const plan = posterPieces(map, dpi)
+    for (const p of plan.pieces) {
+      assert.ok(Number.isInteger(p.x / plan.pixelRatio) && Number.isInteger(p.y / plan.pixelRatio), `${paper} ${dpi} ${style}: piece at ${p.x}, ${p.y}`)
+      assert.ok(p.width + 2 * CHUNK_MARGIN_PX <= plan.canvas.width && p.height + 2 * CHUNK_MARGIN_PX <= plan.canvas.height)
+      assert.ok(plan.canvas.width <= MAX_PIECE_CANVAS_PX && plan.canvas.height <= MAX_PIECE_CANVAS_PX)
+    }
+    // The pieces tile the picture exactly.
+    assert.equal(plan.pieces.reduce((n, p) => n + p.width * p.height, 0), map.width * map.height)
+  }
+  // An A1 at 150 dpi: two pieces, the second 1975 px down (1264 CSS px), not 1965 (1257.6).
+  const a1 = posterPieces(posterLayout(paperPixels("a1", "portrait", 150), "margin").map, 150)
+  assert.deepEqual(a1.pieces.map((p) => p.y), [0, 1975])
 })
 
 test("the top-down plan puts the frame on the picture, piece by piece", () => {
@@ -446,11 +465,57 @@ test("a custom layer under another one, on top of the style, or not printable", 
   assert.deepEqual(posterCustomLayerPlan([{ id: "a", custom: false }]), { add: [], skipped: [] })
 })
 
-test("the layers a poster leaves out are named once, in the reader's words", () => {
-  assert.deepEqual(posterUndrawnNames(["landmarks-roofs", "landmarks-models", "landmarks-trees"]), ["3D landmarks (models, buildings, trees)"])
-  assert.deepEqual(posterUndrawnNames(["overlay-basemap-abc", "landmarks-trees"]), ["georeferenced map warped in the browser (Allmaps)", "3D landmarks (models, buildings, trees)"])
-  assert.deepEqual(posterUndrawnNames(["my-layer"]), ["layer “my-layer”"])
-  assert.deepEqual(posterUndrawnNames([]), [])
+test("a notice for a layer the poster leaves out, only when something of it is in the frame", () => {
+  // A top-down frame over Paris, about 4 km wide, in Mercator fractions.
+  const frame = frameBox({ cx: mercatorX(2.35), cy: mercatorY(48.855), width: 0.0001 }, 1)
+  const notreDame = lngLatBox([2.3488, 48.8525, 2.3508, 48.8535])
+  const eiffel = lngLatBox([2.2936, 48.8576, 2.2955, 48.8590])
+  // On, in the frame: told. On, out of the frame: not told. Off (not listed): not told.
+  assert.deepEqual(posterNotices(frame, [{ kind: "landmarks", boxes: [eiffel, notreDame] }], 1), [{ kind: "landmarks", text: "3D landmark models are not printed" }])
+  assert.deepEqual(posterNotices(frame, [{ kind: "landmarks", boxes: [eiffel] }], 1), [])
+  assert.deepEqual(posterNotices(frame, [{ kind: "landmarks", boxes: [] }], 1), [])
+  assert.deepEqual(posterNotices(frame, [], 1), [])
+  // A warped map that only overlaps the frame's corner counts; one that stops short does not.
+  assert.deepEqual(posterNotices(frame, [{ kind: "warped", boxes: [lngLatBox([2.30, 48.80, 2.3325, 48.8440])] }], 1).map((n) => n.text), ["Warped maps (Allmaps) are not printed"])
+  assert.deepEqual(posterNotices(frame, [{ kind: "warped", boxes: [lngLatBox([2.30, 48.80, 2.3315, 48.8440])] }], 1), [])
+  // A candidate is a point.
+  const point = (lng: number, lat: number) => lngLatBox([lng, lat, lng, lat])
+  assert.deepEqual(posterNotices(frame, [{ kind: "tells", boxes: [point(2.36, 48.85)] }], 1).map((n) => n.text), ["Tells candidates are not printed"])
+  assert.deepEqual(posterNotices(frame, [{ kind: "tells", boxes: [point(2.36, 48.9)] }], 1), [])
+  // Several kinds: one notice each, in a fixed order, the same text once.
+  assert.deepEqual(posterNotices(frame, [
+    { kind: "tells", boxes: [point(2.35, 48.855)] }, { kind: "warped", boxes: [notreDame] }, { kind: "warped", boxes: [notreDame] },
+    { kind: "trees", boxes: [notreDame] }, { kind: "roofs", boxes: [eiffel] }, { kind: "landmarks", boxes: [notreDame] },
+  ], 1).map((n) => n.kind), ["landmarks", "trees", "warped", "tells"])
+  // A custom layer of unknown place is always told, by its id.
+  assert.deepEqual(posterNotices(frame, [{ kind: "other", boxes: [], id: "my-layer" }], 1), [{ kind: "other", text: "Layer “my-layer” is not printed" }])
+  // Bounds not known yet (NaN): nothing.
+  assert.deepEqual(posterNotices(frame, [{ kind: "warped", boxes: [{ minX: NaN, minY: 0, maxX: 1, maxY: 1 }] }], 1), [])
+})
+
+test("the frame meets a box on another copy of the world, and across the antimeridian", () => {
+  const fiji = lngLatBox([177, -19, -179, -16])
+  assert.ok(fiji.maxX > 1)
+  // A frame dragged past 180° E (cx above 1), and one west of 180° W.
+  assert.ok(boxMeetsFrame(frameBox({ cx: mercatorX(180.5), cy: mercatorY(-17.5), width: 0.002 }, 1), fiji, 1))
+  assert.ok(boxMeetsFrame(frameBox({ cx: mercatorX(-179.5), cy: mercatorY(-17.5), width: 0.002 }, 1), fiji, 1))
+  assert.ok(boxMeetsFrame(frameBox({ cx: mercatorX(2.35) + 2, cy: mercatorY(48.855), width: 0.0001 }, 1), lngLatBox([2.34, 48.85, 2.36, 48.86]), 1))
+  assert.ok(!boxMeetsFrame(frameBox({ cx: mercatorX(170), cy: mercatorY(-17.5), width: 0.002 }, 1), fiji, 1))
+  // The screen does not wrap: a box a screen away is out.
+  const screen = { minX: 400, minY: 100, maxX: 1000, maxY: 900 }
+  assert.ok(boxMeetsFrame(screen, { minX: 990, minY: 890, maxX: 1200, maxY: 1000 }))
+  assert.ok(!boxMeetsFrame(screen, { minX: 1001, minY: 100, maxX: 1200, maxY: 900 }))
+  assert.ok(!boxMeetsFrame(screen, { minX: 500, minY: 901, maxX: 600, maxY: 950 }))
+})
+
+test("the kind of a layer the print cannot copy, and the detector's sources", () => {
+  assert.equal(unprintedKindOf("landmarks-models"), "landmarks")
+  assert.equal(unprintedKindOf("landmarks-roofs"), "roofs")
+  assert.equal(unprintedKindOf("landmarks-trees"), "trees")
+  assert.equal(unprintedKindOf("overlay-basemap-abc"), "warped")
+  assert.equal(unprintedKindOf("my-layer"), "other")
+  assert.ok(isTellsSource("tellsSource") && isTellsSource("tellsSourceUnfiltered") && isTellsSource("tellsSourceFrozen"))
+  assert.ok(!isTellsSource("terrainSource") && !isTellsSource(undefined))
 })
 
 test("the tile zoom of a raster source at a map zoom", () => {

@@ -5,7 +5,7 @@
 // the DOM or MapLibre (lib/poster-render.ts does), so lib/poster.test.ts runs
 // in Node.
 
-export type PaperId = "a4" | "a3" | "a2" | "30x40" | "50x70" | "sq30" | "letter" | "18x24"
+export type PaperId = "a4" | "a3" | "a2" | "a1" | "30x40" | "50x70" | "sq30" | "letter" | "18x24"
 export type PosterOrientation = "portrait" | "landscape"
 export type PosterDpi = 150 | 300
 export type PosterStyle = "band" | "margin" | "dark"
@@ -21,6 +21,7 @@ export const PAPER_SIZES: PaperSize[] = [
   { id: "a4", label: "A4 (210 × 297 mm)", widthMm: 210, heightMm: 297 },
   { id: "a3", label: "A3 (297 × 420 mm)", widthMm: 297, heightMm: 420 },
   { id: "a2", label: "A2 (420 × 594 mm)", widthMm: 420, heightMm: 594 },
+  { id: "a1", label: "A1 (594 × 841 mm)", widthMm: 594, heightMm: 841 },
   { id: "30x40", label: "30 × 40 cm", widthMm: 300, heightMm: 400 },
   { id: "50x70", label: "50 × 70 cm", widthMm: 500, heightMm: 700 },
   { id: "sq30", label: "Square 30 × 30 cm", widthMm: 300, heightMm: 300 },
@@ -244,7 +245,17 @@ export function posterPieces(picture: Size, dpi: number, maxCanvasPx = MAX_PIECE
   const maxCss = Math.max(step, Math.floor(maxCanvasPx / pixelRatio / step) * step)
   const maxInner = Math.max(64, Math.round(maxCss * pixelRatio) - 2 * CHUNK_MARGIN_PX)
   const nx = Math.ceil(picture.width / maxInner), ny = Math.ceil(picture.height / maxInner)
-  const pw = Math.ceil(picture.width / nx), ph = Math.ceil(picture.height / ny)
+  // A piece that has a neighbour is a whole number of CSS pixels wide (25
+  // device pixels at 150 and at 300 dpi). MapLibre draws raster, hillshade
+  // and colour relief tiles snapped to the CSS pixel grid of the map's centre
+  // (its "aligned" matrix), by up to half a CSS pixel: 0.8 printed pixel at
+  // 150 dpi, 1.6 at 300. Pieces a fraction of a CSS pixel apart were snapped
+  // differently and overlapped by that much at their seam (measured on an A1
+  // at 150 dpi: the two rows across the seam half as different as their
+  // neighbours). A whole number apart, they are all snapped alike.
+  const deviceStep = Math.round(step * pixelRatio)
+  const even = (device: number, count: number) => (count > 1 ? Math.min(maxInner, Math.ceil(device / count / deviceStep) * deviceStep) : device)
+  const pw = even(picture.width, nx), ph = even(picture.height, ny)
   const canvasCss = { width: cssFor(pw + 2 * CHUNK_MARGIN_PX), height: cssFor(ph + 2 * CHUNK_MARGIN_PX) }
   const canvas = { width: Math.round(canvasCss.width * pixelRatio), height: Math.round(canvasCss.height * pixelRatio) }
   const pieces: Rect[] = []
@@ -378,7 +389,7 @@ export interface PosterCustomLayerPlan {
    *  (top first, so that each `before` is already there), each with the id of
    *  the layer it sits under; undefined: on top of everything. */
   add: { id: string; before: string | undefined }[]
-  /** The custom layers the print cannot draw. */
+  /** The custom layers the print cannot draw (posterNotices tells of them). */
   skipped: string[]
 }
 
@@ -399,15 +410,102 @@ export function posterCustomLayerPlan(order: readonly LiveLayerInfo[]): PosterCu
   return { add, skipped }
 }
 
-/** What a reader calls a layer the poster leaves out, from its id; the same
- *  name once for layers that go together (the 3D landmarks' three). */
-export function posterUndrawnNames(ids: readonly string[]): string[] {
-  const name = (id: string) =>
-    /^landmarks-/.test(id) ? "3D landmarks (models, buildings, trees)"
-    : /^overlay-basemap-/.test(id) ? "georeferenced map warped in the browser (Allmaps)"
-    : `layer “${id}”`
-  return [...new Set(ids.map(name))]
+// ------------------------------------------------ layers a poster leaves out
+
+/** What a poster cannot draw: the 3D landmark models, the roofs and the
+ *  trees of the same library (three.js custom layers), a map warped in the
+ *  browser by Allmaps (its own WebGL renderer), the tells detector's
+ *  candidates (left out on purpose: run again at the print's zoom, the
+ *  detector finds other candidates than the screen shows), and any other
+ *  custom layer without a copy for the print map. */
+export type PosterUnprintedKind = "landmarks" | "roofs" | "trees" | "warped" | "tells" | "other"
+
+/** A rectangle in the coordinates the frame is given in: Mercator fractions
+ *  of the world for a top-down poster, CSS pixels of the screen for a view
+ *  drawn as seen. A point is a box of no size. */
+export interface Box { minX: number; minY: number; maxX: number; maxY: number }
+
+/** The frame of a top-down poster as a box of Mercator fractions. */
+export function frameBox(frame: PosterFrame, aspect: number): Box {
+  const c = frameCorners(frame, aspect)
+  return { minX: c.west, minY: c.north, maxX: c.east, maxY: c.south }
 }
+
+/** Bounds in degrees (west, south, east, north) as a box of Mercator
+ *  fractions. Bounds across the antimeridian (east below west) run on past 1. */
+export function lngLatBox([west, south, east, north]: readonly [number, number, number, number]): Box {
+  const minX = mercatorX(west)
+  let maxX = mercatorX(east)
+  if (maxX < minX) maxX += 1
+  return { minX, minY: mercatorY(north), maxX, maxY: mercatorY(south) }
+}
+
+/** Whether a box touches the frame. `worldWidth` is the width after which x
+ *  comes round again (1 for Mercator fractions: a frame dragged past the
+ *  antimeridian, or on another copy of the world, still meets what lies
+ *  under it); 0 for coordinates that do not wrap (the screen). */
+export function boxMeetsFrame(frame: Box, box: Box, worldWidth = 0): boolean {
+  if (![box.minX, box.minY, box.maxX, box.maxY].every(Number.isFinite)) return false
+  if (box.maxY < frame.minY || box.minY > frame.maxY) return false
+  if (!worldWidth) return box.maxX >= frame.minX && box.minX <= frame.maxX
+  if (box.maxX - box.minX >= worldWidth || frame.maxX - frame.minX >= worldWidth) return true
+  // The copy of the box nearest to the frame, and its two neighbours.
+  const turns = Math.round(((frame.minX + frame.maxX) / 2 - (box.minX + box.maxX) / 2) / worldWidth)
+  return [turns - 1, turns, turns + 1].some((t) => box.maxX + t * worldWidth >= frame.minX && box.minX + t * worldWidth <= frame.maxX)
+}
+
+/** A layer the poster leaves out and where it is drawn now, in the frame's coordinates. */
+export interface UnprintedLayer {
+  kind: PosterUnprintedKind
+  /** What of it the live map shows: a model's bounds, a warped map's footprint, a candidate (a point). */
+  boxes: readonly Box[]
+  /** For "other": the layer's id, named in the notice. Such a layer has no known place: it is always told. */
+  id?: string
+}
+
+export interface PosterNotice { kind: PosterUnprintedKind; text: string }
+
+const UNPRINTED_TEXT: Record<Exclude<PosterUnprintedKind, "other">, string> = {
+  landmarks: "3D landmark models are not printed",
+  roofs: "Roof shapes and facade colours of the 3D buildings are not printed (their walls are)",
+  trees: "3D trees are not printed",
+  warped: "Warped maps (Allmaps) are not printed",
+  tells: "Tells candidates are not printed",
+}
+const UNPRINTED_ORDER: PosterUnprintedKind[] = ["landmarks", "roofs", "trees", "warped", "tells", "other"]
+
+/** What to tell before a poster is made: one notice per kind of layer that
+ *  is on and has something inside the frame. Nothing for a layer that is on
+ *  with nothing of it in the frame, nothing for a layer that is off (it is
+ *  not in `layers`). */
+export function posterNotices(frame: Box, layers: readonly UnprintedLayer[], worldWidth = 0): PosterNotice[] {
+  const notices: PosterNotice[] = []
+  const told = new Set<string>()
+  for (const kind of UNPRINTED_ORDER) {
+    for (const layer of layers) {
+      if (layer.kind !== kind) continue
+      const text = kind === "other" ? `Layer “${layer.id ?? "?"}” is not printed` : UNPRINTED_TEXT[kind]
+      if (told.has(text)) continue
+      if (kind !== "other" && !layer.boxes.some((box) => boxMeetsFrame(frame, box, worldWidth))) continue
+      told.add(text)
+      notices.push({ kind, text })
+    }
+  }
+  return notices
+}
+
+/** The kind of a custom layer the print cannot copy, from its id. */
+export function unprintedKindOf(id: string): PosterUnprintedKind {
+  return id === "landmarks-models" ? "landmarks"
+    : id === "landmarks-roofs" ? "roofs"
+    : id === "landmarks-trees" ? "trees"
+    : /^overlay-basemap-/.test(id) ? "warped"
+    : "other"
+}
+
+/** The sources and layers of the tells detector (mound candidates): left out
+ *  of a poster, so the detector does not run for the print map. */
+export const isTellsSource = (id: string | undefined) => !!id && /^tellsSource/.test(id)
 
 // ------------------------------------------- radii counted in tile pixels
 

@@ -25,7 +25,7 @@ Poster export turns what the map shows into a sheet ready for a printer: the fra
 | Option | Choices |
 |---|---|
 | View | **Top-down**, north up, or **As seen**: the view's own tilt, rotation and 3D terrain. A tilted or turned view opens on As seen |
-| Paper | A4, A3, A2, 30 × 40 cm, 50 × 70 cm, square 30 × 30 cm, US Letter, 18 × 24 in |
+| Paper | A4, A3, A2, A1, 30 × 40 cm, 50 × 70 cm, square 30 × 30 cm, US Letter, 18 × 24 in |
 | Orientation | Portrait or landscape |
 | Resolution | 150 dpi (a draft, or a poster seen from a step back) or 300 dpi |
 | Layout | Full bleed with a caption band, white margin with the caption under the picture, or dark |
@@ -103,9 +103,11 @@ Every visualization mode of the panel comes out on a poster, top-down and as see
 | Building shadows | Yes | Up to 144 building tiles a piece |
 | GPU compute for relief modes (beta) | Yes | |
 | River REM | Yes | Within the area the river was found in, see below |
-| Tells detection (beta) | Yes | The candidates are those found at the print's zoom, which can differ from the screen's |
-| 3D landmarks (models, buildings, trees) | No | Drawn by a 3D engine of their own: the panel says so and the rest of the view is drawn |
-| Georeferenced map warped in the browser (Allmaps) | No | Same |
+| Tells detection (beta) | No | Left out on purpose: run again at the print's zoom, the detector finds other candidates than the screen shows. It does not run for the poster; the rest of the view is printed |
+| 3D landmark models | No | Drawn by a 3D engine of their own. The rest of the view is printed |
+| 3D buildings of the Landmarks section | Walls only | The roof shapes and the facade colours are not printed; the walls are, as plain blocks |
+| 3D trees | No | Same engine as the landmark models |
+| Georeferenced map warped in the browser (Allmaps) | No | Its own renderer. In 3D or tilted the same map comes as tiles from Allmaps' server, and those are printed |
 
 ![Phong lighting on a poster: the Matterhorn under three colored lights with a Fresnel rim, drawn by the live renderer, A4 at 150 dpi, white margin](/screenshots/poster-export/poster-matterhorn-a4-phong-three-lights.jpg)
 
@@ -114,6 +116,12 @@ Every visualization mode of the panel comes out on a poster, top-down and as see
 ![Building shadows on a poster: the Louvre on the OpenStreetMap basemap, the sun in the south-east at 20 degrees, A4, white margin](/screenshots/poster-export/poster-louvre-a4-building-shadows.jpg)
 
 The live renderers of Matcap, Phong and the shadows draw with WebGL code of the app's own, which is not part of the map style the poster copies. Each hands a copy of itself to the poster's map, with the same settings, and the export waits for the terrain tiles they fetch.
+
+### What a poster leaves out
+
+The panel tells what will be missing only when it matters: the layer is on **and** something of it is inside the frame. "3D landmark models are not printed" shows when a model stands in the frame, "Warped maps (Allmaps) are not printed" when the frame touches a warped map's footprint, "Tells candidates are not printed" when a candidate lies in it. A layer that is on with nothing of it in the frame gives no notice, and a layer that is off gives none. The notices follow the frame as it is moved, are shown again when the export starts, and are repeated in the closing message. The export goes on: the rest of the view is printed.
+
+![The poster panel over Notre-Dame with the 3D landmarks on: three notices in the summary say that the landmark models, the roof shapes and the trees inside the frame are not printed](/screenshots/poster-export/poster-notices-panel.jpg)
 
 ### Dated imagery
 
@@ -136,9 +144,20 @@ The file carries its own description, so a poster found later can be traced back
 
 ## Limits
 
-- **View A only**, and not what the page adds over the map: a split's blend of two views, the timeline, markers of the click tools.
-- **Not drawn**: the 3D landmarks and the in-browser Allmaps warp, which have a 3D engine of their own. The panel names them when the view holds one.
-- **Large sheets take time and memory.** The picture is drawn in as few pieces as the graphics card allows (at most 4096 px a side) and stitched: an A4 or an A3 at 150 dpi and a 30 cm square at 300 dpi are one piece; an A2 at 300 dpi is 4961 × 7016 px in 4 pieces, a 50 × 70 cm 5906 × 8268 px in 4. Measured on a desktop with a fast connection: an A4 hillshade at 150 dpi in 2 to 3 s, an A2 with imagery at 300 dpi (192 terrain and 720 imagery tiles) in about 35 s, a 50 × 70 cm in about 25 s. The time is mostly the tiles' download: a second export of the same frame takes about a second.
+- **View A only**, and not what the page adds over the map: a split's blend of two views, the timeline, markers of the click tools. In a split or a grid with modes set per view, the poster shows view A's own modes (checked on a side-by-side split and a 2 × 2 grid, top-down and as seen, PNG and PDF); to print another view, swap it into A.
+- **Not printed**: the 3D landmark models, roof shapes and trees, the in-browser Allmaps warp, and the tells detector's candidates. See [What a poster leaves out](#what-a-poster-leaves-out).
+- **A lost graphics context does not give a blank poster.** If the browser takes back the poster map's WebGL context while a piece is drawn (the graphics driver restarted, the graphics memory ran out), the piece is drawn again on a new map, up to twice; if the browser emptied the sheet itself, the sheet is drawn again once. Past that the export stops with a message and saves nothing.
+- **Large sheets take time and memory.** The picture is drawn in as few pieces as the graphics card allows (at most 4096 px a side) and stitched: an A4 or an A3 at 150 dpi and a 30 cm square at 300 dpi are one piece; an A2 at 300 dpi is 4961 × 7016 px in 4 pieces, a 50 × 70 cm 5906 × 8268 px in 4, an A1 at 150 dpi 3508 × 4967 px in 2, an A1 at 300 dpi 7016 × 9933 px in 6. Pieces are a whole number of screen pixels apart, so the tiles of every piece fall on the same grid and no row is repeated at a seam. Measured on a desktop with a fast connection: an A4 hillshade at 150 dpi in 2 to 3 s, an A2 with imagery at 300 dpi (192 terrain and 720 imagery tiles) in about 35 s, a 50 × 70 cm in about 25 s. The time is mostly the tiles' download: a second export of the same frame takes about a second.
+- **Paper larger than A3, checked** (Chrome, Mont Blanc at zoom 11.5, Phong live with three lights and Matcap live, a desktop with 32 GB of memory, tiles not cached). No blank piece, and the rows and columns across each seam differ no more than their neighbours do:
+
+  | Sheet | Pieces | Top-down | As seen (tilted 50°) |
+  |---|---|---|---|
+  | A2, 150 dpi | 1 | 8 to 11 s | 16 to 17 s |
+  | A1, 150 dpi | 2 | 6 to 8 s | 19 to 20 s |
+  | A2, 300 dpi | 4 | 19 to 21 s | 48 to 58 s |
+  | A1, 300 dpi | 6 | 22 s (Phong) | 153 s (Matcap) |
+
+  An A1 at 300 dpi is a 100 MB PNG; the page used about 1.2 GB while it was drawn.
 - **Relief modes computed in the browser** (sky view, openness, LRM) are the slowest, and are drawn at about half the print's resolution; a piece whose tiles are not ready after six minutes is drawn as it is and the closing message says so.
 - **Radii counted in tile pixels** (sky view, openness, local dominance, the pyramid LRM) are scaled to the print's tile zoom, so they cover the ground they cover on screen. A longer ray costs more: at 300 dpi those modes take longer than on screen. The tile renderer of the terrain shadows keeps its Search Radius in tile pixels.
 - **As seen** relies on MapLibre internals to draw a large perspective in pieces; if a future version drops them, the export stops with a message rather than draw the pieces wrong. The sky is painted from the view's sky colours, not by MapLibre.
