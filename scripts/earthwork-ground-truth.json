@@ -1,0 +1,2503 @@
+{
+ "note": "Labelled places for scripts/evaluate-earthwork-detectors.mjs. sites: published works (Historic England scheduled monuments, Mérimée, OpenStreetMap barrows of the Veluwe, the CHTHONOS rows read as clear, the places of the gallery pages), each read by hand on the lidar: closed says whether a closed bank or ditch is visible, sizeM its visible size, lat and lng its centre (box: the register's point, the centre of the box read; boxM its side). negatives: boxes chosen with no known work in them. role: the split into a tuning and a test half, made once on 2026-12-26 (alternating within a class and a country) and not to be changed. leftOut: candidates of the same draws that were not used, and why.",
+ "sites": [
+  {
+   "id": "FR-sery",
+   "class": "enclosure",
+   "country": "France",
+   "name": "Enclosure of the Bois de Séry, Bouillancourt-en-Séry (Somme)",
+   "lat": 49.97177,
+   "lng": 1.60448,
+   "sizeM": 87,
+   "closed": true,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 49.97177,
+    "lng": 1.60448
+   },
+   "role": "tuning",
+   "source": "BSPF 1908",
+   "ref": "https://doi.org/10.3406/bspf.1908.11590"
+  },
+  {
+   "id": "FR-camp-affrique",
+   "class": "promontory",
+   "country": "France",
+   "name": "Camp d'Affrique, Messein (Meurthe-et-Moselle)",
+   "lat": 48.6205,
+   "lng": 6.1462,
+   "sizeM": 300,
+   "closed": false,
+   "reading": "three ramparts across a promontory, open on the cliff side",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 800,
+   "box": {
+    "lat": 48.6205,
+    "lng": 6.1462
+   },
+   "role": "test",
+   "source": "Mérimée",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA54000015"
+  },
+  {
+   "id": "FR-lanneray",
+   "class": "enclosure",
+   "country": "France",
+   "name": "Le Camp Romain, Lanneray (Eure-et-Loir)",
+   "lat": 48.094687,
+   "lng": 1.247882,
+   "sizeM": 157,
+   "closed": true,
+   "reading": "a rectangle of 157 x 100 m: wider than the 140 m the detector read until now",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 700,
+   "box": {
+    "lat": 48.09546,
+    "lng": 1.24807
+   },
+   "role": "test",
+   "source": "Mérimée",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00097130"
+  },
+  {
+   "id": "FR-ige",
+   "class": "motte",
+   "country": "France",
+   "name": "Motte of Igé (Orne)",
+   "lat": 48.285094,
+   "lng": 0.509845,
+   "sizeM": 55,
+   "closed": true,
+   "reading": "mound, ring ditch and outer banks",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 48.28513,
+    "lng": 0.50998
+   },
+   "role": "tuning",
+   "source": "Mérimée"
+  },
+  {
+   "id": "FR-loches",
+   "class": "enclosure",
+   "country": "France",
+   "name": "Double enclosure, forêt de Loches (Indre-et-Loire)",
+   "lat": 47.135669,
+   "lng": 1.143552,
+   "sizeM": 65,
+   "closed": true,
+   "also": [
+    {
+     "lat": 47.136074,
+     "lng": 1.144793,
+     "sizeM": 65
+    }
+   ],
+   "reading": "two four-sided enclosures side by side, a road between them",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 47.13584,
+    "lng": 1.14412
+   },
+   "role": "tuning",
+   "source": "ONF plan of 2008, identified by a third party"
+  },
+  {
+   "id": "CHT-DE-013",
+   "class": "barrow",
+   "country": "Germany",
+   "name": "CHTHONOS DE-013: mound of 34 m with a hollow ring",
+   "lat": 51.917568,
+   "lng": 8.714343,
+   "sizeM": 42,
+   "closed": true,
+   "terrain": "custom-de-nrw-dgm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.917568,
+    "lng": 8.714343
+   },
+   "role": "tuning",
+   "source": "CHTHONOS catalogue"
+  },
+  {
+   "id": "CHT-NL-004",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "CHTHONOS NL-004: mound of 24 m with a hollow around it",
+   "lat": 52.047154,
+   "lng": 6.038272,
+   "sizeM": 28,
+   "closed": true,
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.047154,
+    "lng": 6.038272
+   },
+   "role": "tuning",
+   "source": "CHTHONOS catalogue"
+  },
+  {
+   "id": "CHT-CH-025",
+   "class": "barrow",
+   "country": "Switzerland",
+   "name": "CHTHONOS CH-025: mound of 15 m with a faint ring",
+   "lat": 46.924447,
+   "lng": 7.3086,
+   "sizeM": 18,
+   "closed": true,
+   "terrain": "mapterhorn",
+   "boxM": 500,
+   "box": {
+    "lat": 46.924447,
+    "lng": 7.3086
+   },
+   "role": "tuning",
+   "source": "CHTHONOS catalogue"
+  },
+  {
+   "id": "CHT-FR-301",
+   "class": "enclosure",
+   "country": "France",
+   "name": "CHTHONOS FR-301: four-sided bank of about 90 m",
+   "lat": 47.82385,
+   "lng": 4.662236,
+   "sizeM": 92,
+   "closed": true,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 47.82385,
+    "lng": 4.662236
+   },
+   "role": "test",
+   "source": "CHTHONOS catalogue"
+  },
+  {
+   "id": "CHT-FR-020",
+   "class": "enclosure",
+   "country": "France",
+   "name": "CHTHONOS FR-020: rectangle of 90 x 55 m with inner divisions",
+   "lat": 48.683675,
+   "lng": 6.061603,
+   "sizeM": 90,
+   "closed": true,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 48.683675,
+    "lng": 6.061603
+   },
+   "role": "test",
+   "source": "CHTHONOS catalogue"
+  },
+  {
+   "id": "CHT-NL-701",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "CHTHONOS NL-701: mounds of 15 m, two with a ring",
+   "lat": 52.074135,
+   "lng": 5.793227,
+   "sizeM": 18,
+   "closed": true,
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.074135,
+    "lng": 5.793227
+   },
+   "role": "test",
+   "source": "CHTHONOS catalogue"
+  },
+  {
+   "id": "CHT-UK-034",
+   "class": "barrow",
+   "country": "England",
+   "name": "CHTHONOS UK-034: mound of 30 m with a faint ring",
+   "lat": 50.810713,
+   "lng": -1.497348,
+   "sizeM": 34,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.810713,
+    "lng": -1.497348
+   },
+   "role": "test",
+   "source": "CHTHONOS catalogue"
+  },
+  {
+   "id": "CHT-NL-015",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "CHTHONOS NL-015: a bank with two mounds",
+   "lat": 52.050026,
+   "lng": 5.74732,
+   "sizeM": 60,
+   "closed": false,
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.050026,
+    "lng": 5.74732
+   },
+   "role": "test",
+   "source": "CHTHONOS catalogue"
+  },
+  {
+   "id": "CHT-NL-112",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "CHTHONOS NL-112: a rise in a banked plot",
+   "lat": 52.009036,
+   "lng": 5.801602,
+   "sizeM": 35,
+   "closed": false,
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.009036,
+    "lng": 5.801602
+   },
+   "role": "test",
+   "source": "CHTHONOS catalogue"
+  },
+  {
+   "id": "US-great-mound",
+   "class": "enclosure",
+   "country": "United States",
+   "name": "Great Mound, Mounds State Park (Indiana)",
+   "lat": 40.09446,
+   "lng": -85.62252,
+   "sizeM": 95,
+   "closed": true,
+   "terrain": "custom-us-3dep",
+   "boxM": 500,
+   "box": {
+    "lat": 40.09446,
+    "lng": -85.62252
+   },
+   "role": "tuning",
+   "source": "National Register; docs/scripts/earthwork-places.json"
+  },
+  {
+   "id": "HE-1014690",
+   "class": "ringwork",
+   "country": "England",
+   "name": "Ringwork castle in Bailey's Wood",
+   "lat": 53.132318,
+   "lng": -2.166789,
+   "sizeM": 70,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 53.132318,
+    "lng": -2.166789
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1014690"
+  },
+  {
+   "id": "HE-1018371",
+   "class": "ringwork",
+   "country": "England",
+   "name": "Ringwork in Broomhall Copse",
+   "lat": 51.099269,
+   "lng": -0.462302,
+   "sizeM": 30,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.099269,
+    "lng": -0.462302
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1018371"
+  },
+  {
+   "id": "HE-1016699",
+   "class": "ringwork",
+   "country": "England",
+   "name": "Medieval ringwork in Burgate Wood",
+   "lat": 52.338673,
+   "lng": 1.047502,
+   "sizeM": 60,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.338673,
+    "lng": 1.047502
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1016699"
+  },
+  {
+   "id": "HE-1017789",
+   "class": "ringwork",
+   "country": "England",
+   "name": "Ringwork in Burnthall Plantation",
+   "lat": 52.34942,
+   "lng": 0.805948,
+   "sizeM": 95,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.34942,
+    "lng": 0.805948
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1017789"
+  },
+  {
+   "id": "HE-1010229",
+   "class": "ringwork",
+   "country": "England",
+   "name": "Park Wood: a ringwork 75m north-east of Holy Trinity Church",
+   "lat": 52.028161,
+   "lng": 0.115324,
+   "sizeM": 80,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.028161,
+    "lng": 0.115324
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1010229"
+  },
+  {
+   "id": "HE-1015554",
+   "class": "ringwork",
+   "country": "England",
+   "name": "Ardley Wood moated ringwork",
+   "lat": 51.942152,
+   "lng": -1.217147,
+   "sizeM": 75,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.942152,
+    "lng": -1.217147
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1015554"
+  },
+  {
+   "id": "HE-1019114",
+   "class": "ringwork",
+   "country": "England",
+   "name": "Ringwork and bailey in Place Wood, 680m WSW of Wanstead Farm",
+   "lat": 50.878709,
+   "lng": -1.097562,
+   "sizeM": 48,
+   "closed": true,
+   "also": [
+    {
+     "lat": 50.878709,
+     "lng": -1.098274,
+     "sizeM": 70
+    }
+   ],
+   "reading": "the ringwork; its four-sided bailey beside it counts too",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.878646,
+    "lng": -1.098046
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1019114"
+  },
+  {
+   "id": "HE-1011431",
+   "class": "ringwork",
+   "country": "England",
+   "name": "Ringwork in Castlehill Wood",
+   "lat": 53.456289,
+   "lng": -1.959134,
+   "sizeM": 55,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 53.456289,
+    "lng": -1.959134
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1011431"
+  },
+  {
+   "id": "HE-1014381",
+   "class": "ringwork",
+   "country": "England",
+   "name": "Medieval ringwork in Middle Wood",
+   "lat": 50.951568,
+   "lng": 0.197491,
+   "sizeM": 55,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.951568,
+    "lng": 0.197491
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1014381"
+  },
+  {
+   "id": "HE-1020155",
+   "class": "ringwork",
+   "country": "England",
+   "name": "Ringwork in Castle Wood, immediately south west of Little Knowle",
+   "lat": 51.159287,
+   "lng": 0.41869,
+   "sizeM": 90,
+   "closed": true,
+   "reading": "two ditches",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.159287,
+    "lng": 0.41869
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1020155"
+  },
+  {
+   "id": "HE-1002070",
+   "class": "motte",
+   "country": "England",
+   "name": "Motte in Castle Hill Wood, Huntley",
+   "lat": 51.888005,
+   "lng": -2.415188,
+   "sizeM": 32,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.888005,
+    "lng": -2.415188
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1002070"
+  },
+  {
+   "id": "HE-1008357",
+   "class": "motte",
+   "country": "England",
+   "name": "Motte castle in Keeper's Wood, 670m east of Castle Rising Castle",
+   "lat": 52.793799,
+   "lng": 0.48176,
+   "sizeM": 60,
+   "closed": true,
+   "reading": "mound with a faint ditch in rough ground",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.793799,
+    "lng": 0.48176
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1008357"
+  },
+  {
+   "id": "HE-1019111",
+   "class": "motte",
+   "country": "England",
+   "name": "Motte castle at Motley's Copse",
+   "lat": 50.90352,
+   "lng": -0.973267,
+   "sizeM": 38,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.90352,
+    "lng": -0.973267
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1019111"
+  },
+  {
+   "id": "HE-1011307",
+   "class": "motte",
+   "country": "England",
+   "name": "Motte castle 150m south of Jubilee Wood, Hartham Park",
+   "lat": 51.450293,
+   "lng": -2.205992,
+   "sizeM": 24,
+   "closed": true,
+   "reading": "mound with a ditch on three sides",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.450293,
+    "lng": -2.205992
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1011307"
+  },
+  {
+   "id": "HE-1018381",
+   "class": "motte",
+   "country": "England",
+   "name": "Motte castle in Exeter Wood, 780m south east of Wood Farm",
+   "lat": 52.08571,
+   "lng": -0.39561,
+   "sizeM": 30,
+   "closed": true,
+   "reading": "mound with a ring ditch, 23 m north-east of the centre of the scheduled polygon (position corrected on 2026-12-26, after the test run: the first label sat on the polygon centre)",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.085509,
+    "lng": -0.395724
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1018381"
+  },
+  {
+   "id": "HE-1008558",
+   "class": "moat",
+   "country": "England",
+   "name": "Moated site in Paddock Wood 560m north-east of Chesterford Park",
+   "lat": 52.063668,
+   "lng": 0.240791,
+   "sizeM": 60,
+   "closed": true,
+   "reading": "three-sided moat",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.063668,
+    "lng": 0.240791
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1008558"
+  },
+  {
+   "id": "HE-1017838",
+   "class": "moat",
+   "country": "England",
+   "name": "Moated site and fishpond north east of Wood Farm",
+   "lat": 53.099334,
+   "lng": -2.49467,
+   "sizeM": 110,
+   "closed": true,
+   "reading": "a track cuts its south side",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 53.099334,
+    "lng": -2.49467
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1017838"
+  },
+  {
+   "id": "HE-1012057",
+   "class": "moat",
+   "country": "England",
+   "name": "Yarl's Wood hermitage and moated site",
+   "lat": 52.192819,
+   "lng": -0.482741,
+   "sizeM": 70,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.192819,
+    "lng": -0.482741
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1012057"
+  },
+  {
+   "id": "HE-1007615",
+   "class": "moat",
+   "country": "England",
+   "name": "Moated site at Wood Hall Farm",
+   "lat": 52.637051,
+   "lng": -2.224937,
+   "sizeM": 83,
+   "closed": false,
+   "reading": "arcs of a moat among ponds, no closed outline",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.637051,
+    "lng": -2.224937
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1007615"
+  },
+  {
+   "id": "HE-1017478",
+   "class": "moat",
+   "country": "England",
+   "name": "Moated site in Bower Wood, 560m south west of Bower Wood Cottages",
+   "lat": 51.587224,
+   "lng": -0.624811,
+   "sizeM": 40,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.587224,
+    "lng": -0.624811
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1017478"
+  },
+  {
+   "id": "HE-1009539",
+   "class": "moat",
+   "country": "England",
+   "name": "The Castle, a moated site at Oaken Corner in Wendover Woods",
+   "lat": 51.695338,
+   "lng": -0.686628,
+   "sizeM": 85,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.695338,
+    "lng": -0.686628
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1009539"
+  },
+  {
+   "id": "HE-1016025",
+   "class": "moat",
+   "country": "England",
+   "name": "Parkshaw moated site, 170m north west of Wood Farm",
+   "lat": 53.657285,
+   "lng": -1.118867,
+   "sizeM": 106,
+   "closed": false,
+   "reading": "a pond and an L-shaped ditch, no closed outline",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 53.657285,
+    "lng": -1.118867
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1016025"
+  },
+  {
+   "id": "HE-1013034",
+   "class": "moat",
+   "country": "England",
+   "name": "Medieval moated site and associated pillow mound, Wildwood Copse",
+   "lat": 51.107247,
+   "lng": -0.500995,
+   "sizeM": 55,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.107247,
+    "lng": -0.500995
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1013034"
+  },
+  {
+   "id": "HE-1017009",
+   "class": "moat",
+   "country": "England",
+   "name": "Moated site in Moat Plantation, Newstreet Lane",
+   "lat": 52.931877,
+   "lng": -2.556021,
+   "sizeM": 65,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.931877,
+    "lng": -2.556021
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1017009"
+  },
+  {
+   "id": "HE-1009983",
+   "class": "moat",
+   "country": "England",
+   "name": "Moated site in Hills and Holes Plantation, 30m north west of Home Farm",
+   "lat": 52.656953,
+   "lng": 0.519786,
+   "sizeM": 65,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.656953,
+    "lng": 0.519786
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1009983"
+  },
+  {
+   "id": "HE-1011303",
+   "class": "moat",
+   "country": "England",
+   "name": "Moated site 70m south of Long Plantation, Hanslope Park",
+   "lat": 52.101297,
+   "lng": -0.799652,
+   "sizeM": 40,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.101297,
+    "lng": -0.799652
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1011303"
+  },
+  {
+   "id": "HE-1012186",
+   "class": "moat",
+   "country": "England",
+   "name": "Medieval moated site in Parlour Copse",
+   "lat": 50.992275,
+   "lng": -0.873178,
+   "sizeM": 100,
+   "closed": true,
+   "reading": "three-sided moat",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.992275,
+    "lng": -0.873178
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1012186"
+  },
+  {
+   "id": "HE-1020855",
+   "class": "moat",
+   "country": "England",
+   "name": "Moated site in Falstoff's Wood, 450m north west of Whitehall Farm",
+   "lat": 52.592005,
+   "lng": 1.076476,
+   "sizeM": 50,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.592005,
+    "lng": 1.076476
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1020855"
+  },
+  {
+   "id": "HE-1013121",
+   "class": "moat",
+   "country": "England",
+   "name": "Medieval moated site, Silver Wood, Pivington",
+   "lat": 51.185632,
+   "lng": 0.748193,
+   "sizeM": 50,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.185632,
+    "lng": 0.748193
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1013121"
+  },
+  {
+   "id": "HE-1002206",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Medieval enclosure W of Newmarket Plantation",
+   "lat": 50.855404,
+   "lng": -0.061595,
+   "sizeM": 151,
+   "closed": false,
+   "reading": "nothing closed visible: a hollow way through open ground",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.855404,
+    "lng": -0.061595
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1002206"
+  },
+  {
+   "id": "HE-1020365",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Robin Hood's Bower earthwork enclosure in Southleigh Wood",
+   "lat": 51.179979,
+   "lng": -2.177734,
+   "sizeM": 75,
+   "closed": true,
+   "reading": "five-sided",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.179979,
+    "lng": -2.177734
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1020365"
+  },
+  {
+   "id": "HE-1002841",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Enclosure near 'the Sole Plantation'",
+   "lat": 50.808429,
+   "lng": -2.436939,
+   "sizeM": 134,
+   "closed": false,
+   "reading": "not visible",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.808429,
+    "lng": -2.436939
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1002841"
+  },
+  {
+   "id": "HE-1017714",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Earthwork enclosure in Penning Wood, 290m NE of Penning",
+   "lat": 51.122676,
+   "lng": -2.110816,
+   "sizeM": 80,
+   "closed": true,
+   "faint": true,
+   "reading": "a faint six-sided bank",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.122676,
+    "lng": -2.110816
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1017714"
+  },
+  {
+   "id": "HE-1429927",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Prehistoric enclosure, carved rocks and orthostat wall, Buck Wood, 195m west of football ground",
+   "lat": 53.848131,
+   "lng": -1.736568,
+   "sizeM": 164,
+   "closed": false,
+   "reading": "a faint curve, not closed; a hole in the data crosses it",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 53.848131,
+    "lng": -1.736568
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1429927"
+  },
+  {
+   "id": "HE-1009661",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Earthwork enclosure north-east of Brigmerston Plantation",
+   "lat": 51.230982,
+   "lng": -1.704926,
+   "sizeM": 65,
+   "closed": true,
+   "faint": true,
+   "reading": "a faint ring of bumps",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.230982,
+    "lng": -1.704926
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1009661"
+  },
+  {
+   "id": "HE-1007784",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Enclosure in Brighstone Forest",
+   "lat": 50.664835,
+   "lng": -1.377539,
+   "sizeM": 28,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.664835,
+    "lng": -1.377539
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1007784"
+  },
+  {
+   "id": "HE-1016329",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Rectangular earthwork enclosure in Hill Wood, 650m south east of Grimsdyke Farm",
+   "lat": 51.889844,
+   "lng": -1.399838,
+   "sizeM": 130,
+   "closed": true,
+   "faint": true,
+   "reading": "a faint many-sided bank",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.889844,
+    "lng": -1.399838
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1016329"
+  },
+  {
+   "id": "HE-1019325",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Hilltop enclosure at Yellowberries Copse, 430m west of Higher Turtley",
+   "lat": 50.412836,
+   "lng": -3.842134,
+   "sizeM": 100,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.412836,
+    "lng": -3.842134
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1019325"
+  },
+  {
+   "id": "HE-1020630",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Enclosure in Brookes Coppice, 600m north west of Five Elms",
+   "lat": 50.958932,
+   "lng": -2.058189,
+   "sizeM": 75,
+   "closed": true,
+   "reading": "D-shaped, open on a quarter",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.958932,
+    "lng": -2.058189
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1020630"
+  },
+  {
+   "id": "HE-1010189",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Enclosure and boundary earthwork west of Scraggy Copse",
+   "lat": 51.281039,
+   "lng": -1.891816,
+   "sizeM": 36,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.281039,
+    "lng": -1.891816
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1010189"
+  },
+  {
+   "id": "HE-1012084",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Enclosure north-east of Brisworthy Plantation",
+   "lat": 50.475257,
+   "lng": -4.029338,
+   "sizeM": 36,
+   "closed": false,
+   "reading": "not visible",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.475257,
+    "lng": -4.029338
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1012084"
+  },
+  {
+   "id": "HE-1012451",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Biggin Wood moated enclosure, Tempsford",
+   "lat": 52.160765,
+   "lng": -0.274929,
+   "sizeM": 60,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.160765,
+    "lng": -0.274929
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1012451"
+  },
+  {
+   "id": "HE-1004579",
+   "class": "enclosure",
+   "country": "England",
+   "name": "Earthwork enclosure S of Blackall's Copse",
+   "lat": 50.675122,
+   "lng": -3.512924,
+   "sizeM": 163,
+   "closed": false,
+   "reading": "not visible (ploughed)",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.675122,
+    "lng": -3.512924
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1004579"
+  },
+  {
+   "id": "HE-1004663",
+   "class": "fort",
+   "country": "England",
+   "name": "Slight univallate hillfort called Hilton Wood Castle",
+   "lat": 50.770384,
+   "lng": -4.479999,
+   "sizeM": 90,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.770384,
+    "lng": -4.479999
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1004663"
+  },
+  {
+   "id": "HE-1016225",
+   "class": "fort",
+   "country": "England",
+   "name": "Berry Castle hillfort in Huntshaw Wood",
+   "lat": 50.980239,
+   "lng": -4.145309,
+   "sizeM": 130,
+   "closed": true,
+   "reading": "a rectangle of 130 x 55 m",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.980239,
+    "lng": -4.145309
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1016225"
+  },
+  {
+   "id": "HE-1007408",
+   "class": "fort",
+   "country": "England",
+   "name": "Slight univallate hillfort in Scarside Plantation",
+   "lat": 54.566659,
+   "lng": -2.728341,
+   "sizeM": 45,
+   "closed": true,
+   "reading": "D-shaped, against a scarp",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 54.566659,
+    "lng": -2.728341
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1007408"
+  },
+  {
+   "id": "HE-1002839",
+   "class": "fort",
+   "country": "England",
+   "name": "Hillfort N of Burcombe Wood",
+   "lat": 50.787047,
+   "lng": -2.69394,
+   "sizeM": 110,
+   "closed": true,
+   "reading": "a scarped platform, its edge closed",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.787047,
+    "lng": -2.69394
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1002839"
+  },
+  {
+   "id": "HE-1011408",
+   "class": "fort",
+   "country": "England",
+   "name": "Univallate hillfort in Oxhill Plantation, 450m north-east of Great Swinburne",
+   "lat": 55.075983,
+   "lng": -2.095562,
+   "sizeM": 90,
+   "closed": true,
+   "reading": "three-sided rampart on a steep hilltop",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 55.075983,
+    "lng": -2.095562
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1011408"
+  },
+  {
+   "id": "HE-1015463",
+   "class": "fort",
+   "country": "England",
+   "name": "Hillfort 400m north west of Woodhouse",
+   "lat": 50.986612,
+   "lng": -3.835587,
+   "sizeM": 65,
+   "closed": true,
+   "faint": true,
+   "reading": "a low four-sided bank in a field",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.986612,
+    "lng": -3.835587
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1015463"
+  },
+  {
+   "id": "HE-1016228",
+   "class": "fort",
+   "country": "England",
+   "name": "Hillfort in Ten Oaks Wood",
+   "lat": 50.93432,
+   "lng": -4.048573,
+   "sizeM": 100,
+   "closed": true,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.93432,
+    "lng": -4.048573
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1016228"
+  },
+  {
+   "id": "HE-1018518",
+   "class": "fort",
+   "country": "England",
+   "name": "Hillfort and medieval settlement in South Longridge Wood",
+   "lat": 50.634887,
+   "lng": -4.12662,
+   "sizeM": 75,
+   "closed": true,
+   "reading": "on steep ground",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.634887,
+    "lng": -4.12662
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1018518"
+  },
+  {
+   "id": "HE-1020180",
+   "class": "fort",
+   "country": "England",
+   "name": "Large univallate hillfort in Bishop's Wood",
+   "lat": 50.298516,
+   "lng": -5.049561,
+   "sizeM": 150,
+   "closed": true,
+   "reading": "wider than the 140 m the detector reads",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.298516,
+    "lng": -5.049561
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1020180"
+  },
+  {
+   "id": "HE-1009016",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow in King's Wood, Wye",
+   "lat": 51.218165,
+   "lng": 0.919845,
+   "sizeM": 24,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.218165,
+    "lng": 0.919845
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1009016"
+  },
+  {
+   "id": "HE-1019989",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow 1080m north east of Worsted Lodge Farm, part of a dispersed round barrow cemetery in Charterhouse Plantation",
+   "lat": 52.149868,
+   "lng": 0.246567,
+   "sizeM": 30,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 52.149868,
+    "lng": 0.246567
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1019989"
+  },
+  {
+   "id": "HE-1012142",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl Barrow 350M E.S.E. of Capel farm in Mounts Wood",
+   "lat": 51.221391,
+   "lng": 1.026963,
+   "sizeM": 28,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.221391,
+    "lng": 1.026963
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1012142"
+  },
+  {
+   "id": "HE-1013714",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow in Towthorpe Plantation, 400m north west of Towthorpe High Barn",
+   "lat": 54.065234,
+   "lng": -0.649129,
+   "sizeM": 31,
+   "closed": false,
+   "reading": "a mound without a ring, on a linear bank",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 54.065234,
+    "lng": -0.649129
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1013714"
+  },
+  {
+   "id": "HE-1010802",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow in Petley Wood",
+   "lat": 50.928387,
+   "lng": 0.515043,
+   "sizeM": 23,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.928387,
+    "lng": 0.515043
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1010802"
+  },
+  {
+   "id": "HE-1009456",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow in the north-west corner of Town Copse",
+   "lat": 51.5306,
+   "lng": -1.206799,
+   "sizeM": 27,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.5306,
+    "lng": -1.206799
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1009456"
+  },
+  {
+   "id": "HE-1013700",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow in Towthorpe Plantation, 600m north east Towthorpe High Barn",
+   "lat": 54.067193,
+   "lng": -0.638606,
+   "sizeM": 30,
+   "closed": false,
+   "reading": "a mound without a ring, on a linear bank",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 54.067193,
+    "lng": -0.638606
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1013700"
+  },
+  {
+   "id": "HE-1010369",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow in Tingley Field Plantation, near Pegsdon",
+   "lat": 51.961246,
+   "lng": -0.353285,
+   "sizeM": 44,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.961246,
+    "lng": -0.353285
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1010369"
+  },
+  {
+   "id": "HE-1013713",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow in Towthorpe Plantation, 1km NNE of Burdale North Wold",
+   "lat": 54.065139,
+   "lng": -0.65114,
+   "sizeM": 30,
+   "closed": false,
+   "reading": "a mound without a ring, on a linear bank",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 54.065139,
+    "lng": -0.65114
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1013713"
+  },
+  {
+   "id": "HE-1012977",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow in Parnholt Wood",
+   "lat": 51.056454,
+   "lng": -1.464023,
+   "sizeM": 22,
+   "closed": true,
+   "reading": "mound with a ring ditch",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.056454,
+    "lng": -1.464023
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1012977"
+  },
+  {
+   "id": "HE-1010634",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow in Long Plantation, 680m NE of Starved Oak Cross",
+   "lat": 50.782227,
+   "lng": -3.53588,
+   "sizeM": 33,
+   "closed": false,
+   "reading": "a mound without a ring, on a bank",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 50.782227,
+    "lng": -3.53588
+   },
+   "role": "test",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1010634"
+  },
+  {
+   "id": "HE-1012351",
+   "class": "barrow",
+   "country": "England",
+   "name": "Bowl barrow, the northernmost of six in Eggringe Wood",
+   "lat": 51.218827,
+   "lng": 1.005379,
+   "sizeM": 51,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 500,
+   "box": {
+    "lat": 51.218827,
+    "lng": 1.005379
+   },
+   "role": "tuning",
+   "source": "Historic England, scheduled monument (polygon centre)",
+   "ref": "https://historicengland.org.uk/listing/the-list/list-entry/1012351"
+  },
+  {
+   "id": "NL-osm-9384602728",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453324)",
+   "lat": 52.251058,
+   "lng": 5.926366,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.2510577,
+    "lng": 5.9263659
+   },
+   "role": "test",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/9384602728"
+  },
+  {
+   "id": "NL-osm-5432262458",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453295)",
+   "lat": 52.233486,
+   "lng": 5.857512,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.2334859,
+    "lng": 5.8575115
+   },
+   "role": "test",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/5432262458"
+  },
+  {
+   "id": "NL-osm-9384602727",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453348)",
+   "lat": 52.251895,
+   "lng": 5.925516,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.2518946,
+    "lng": 5.9255156
+   },
+   "role": "tuning",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/9384602727"
+  },
+  {
+   "id": "NL-osm-9384666604",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453415)",
+   "lat": 52.235422,
+   "lng": 5.912171,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.2354225,
+    "lng": 5.9121705
+   },
+   "role": "tuning",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/9384666604"
+  },
+  {
+   "id": "NL-osm-9385636032",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453663)",
+   "lat": 52.107072,
+   "lng": 5.65477,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.1070723,
+    "lng": 5.6547701
+   },
+   "role": "test",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/9385636032"
+  },
+  {
+   "id": "NL-osm-9384602726",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453326)",
+   "lat": 52.248441,
+   "lng": 5.930831,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.2484409,
+    "lng": 5.9308312
+   },
+   "role": "test",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/9384602726"
+  },
+  {
+   "id": "NL-osm-5432512944",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453678)",
+   "lat": 52.006389,
+   "lng": 5.733016,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.0063893,
+    "lng": 5.7330163
+   },
+   "role": "tuning",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/5432512944"
+  },
+  {
+   "id": "NL-osm-9380255730",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453336)",
+   "lat": 52.179367,
+   "lng": 5.93755,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.1793673,
+    "lng": 5.9375496
+   },
+   "role": "tuning",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/9380255730"
+  },
+  {
+   "id": "NL-osm-256125484",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453335)",
+   "lat": 52.170072,
+   "lng": 5.95175,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.1700723,
+    "lng": 5.9517498
+   },
+   "role": "tuning",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/256125484"
+  },
+  {
+   "id": "NL-osm-5473404755",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453328)",
+   "lat": 52.17349,
+   "lng": 5.915616,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.1734903,
+    "lng": 5.9156155
+   },
+   "role": "test",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/5473404755"
+  },
+  {
+   "id": "NL-osm-9384602725",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453345)",
+   "lat": 52.252117,
+   "lng": 5.924887,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.2521175,
+    "lng": 5.924887
+   },
+   "role": "tuning",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/9384602725"
+  },
+  {
+   "id": "NL-osm-9381691247",
+   "class": "barrow",
+   "country": "Netherlands",
+   "name": "Grafheuvel (Q17453192)",
+   "lat": 52.003756,
+   "lng": 5.852081,
+   "sizeM": 20,
+   "closed": false,
+   "reading": "a mound without a ring",
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 500,
+   "box": {
+    "lat": 52.0037561,
+    "lng": 5.8520808
+   },
+   "role": "test",
+   "source": "OpenStreetMap node, tumulus",
+   "ref": "https://www.openstreetmap.org/node/9381691247"
+  },
+  {
+   "id": "FR-PA00098720",
+   "class": "motte",
+   "country": "France",
+   "name": "Motte féodale dénommée La Butte Noire (Bougy-lez-Neuville, 45)",
+   "lat": 48.04426,
+   "lng": 2.032337,
+   "sizeM": 45,
+   "closed": true,
+   "reading": "mound with a ring ditch",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 48.04417,
+    "lng": 2.03223
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00098720"
+  },
+  {
+   "id": "FR-PA00107359",
+   "class": "motte",
+   "country": "France",
+   "name": "Motte féodale (Bailleul, 59)",
+   "lat": 50.69313,
+   "lng": 2.70151,
+   "sizeM": 100,
+   "closed": true,
+   "reading": "a moated platform",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 50.69313,
+    "lng": 2.70151
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00107359"
+  },
+  {
+   "id": "FR-PA32000001",
+   "class": "motte",
+   "country": "France",
+   "name": "Site archéologique de la motte de Saint-Gô (Bouzon-Gellenave, 32)",
+   "lat": 43.68491,
+   "lng": 0.03052,
+   "sizeM": 55,
+   "closed": true,
+   "reading": "mound with a ditch",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 43.68491,
+    "lng": 0.03052
+   },
+   "role": "test",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA32000001"
+  },
+  {
+   "id": "FR-PA00106695",
+   "class": "motte",
+   "country": "France",
+   "name": "Motte castrale (ancienne) (Souilly, 55)",
+   "lat": 49.02462,
+   "lng": 5.27485,
+   "sizeM": 95,
+   "closed": true,
+   "reading": "mound, ditch and outer bank; a bailey beside it",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 49.02453,
+    "lng": 5.27485
+   },
+   "role": "test",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00106695"
+  },
+  {
+   "id": "FR-PA00107510",
+   "class": "motte",
+   "country": "France",
+   "name": "Motte centrale avec basse-cour (Emerchicourt, 59)",
+   "lat": 50.316359,
+   "lng": 3.270589,
+   "sizeM": 90,
+   "closed": true,
+   "reading": "mound with a ring ditch",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 50.31609,
+    "lng": 3.27087
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00107510"
+  },
+  {
+   "id": "FR-PA00135201",
+   "class": "motte",
+   "country": "France",
+   "name": "Motte castrale des Maitres-Jean (Gannay-sur-Loire, 03)",
+   "lat": 46.714105,
+   "lng": 3.612649,
+   "sizeM": 55,
+   "closed": true,
+   "reading": "mound with a ring ditch, a bailey beside it",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 46.71406,
+    "lng": 3.61278
+   },
+   "role": "test",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00135201"
+  },
+  {
+   "id": "FR-PA00107487",
+   "class": "motte",
+   "country": "France",
+   "name": "Motte féodale (Doulieu (Le), 59)",
+   "lat": 50.682889,
+   "lng": 2.723229,
+   "sizeM": 135,
+   "closed": true,
+   "reading": "a square moat",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 50.68262,
+    "lng": 2.72347
+   },
+   "role": "test",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00107487"
+  },
+  {
+   "id": "FR-PA18000055",
+   "class": "motte",
+   "country": "France",
+   "name": "Château de la Motte comprenant la motte Millet et le château de la Motte-Béraud (Sagonne, 18)",
+   "lat": 46.86117,
+   "lng": 2.8392,
+   "sizeM": 60,
+   "closed": true,
+   "reading": "a ditch open on its south side",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 46.86117,
+    "lng": 2.8392
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA18000055"
+  },
+  {
+   "id": "FR-PA00112453",
+   "class": "enclosure",
+   "country": "France",
+   "name": "Camp A de l'armée de César (Flavigny-sur-Ozerain, 21)",
+   "lat": 47.52179,
+   "lng": 4.49419,
+   "sizeM": 60,
+   "closed": false,
+   "reading": "not visible (ploughed)",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 47.52179,
+    "lng": 4.49419
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00112453"
+  },
+  {
+   "id": "FR-PA00089246",
+   "class": "enclosure",
+   "country": "France",
+   "name": "Vestiges du camp antique du Castel Dû (Langoat, 22)",
+   "lat": 48.74369,
+   "lng": -3.269536,
+   "sizeM": 120,
+   "closed": true,
+   "reading": "three-sided, two ditches",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 48.74369,
+    "lng": -3.2694
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00089246"
+  },
+  {
+   "id": "FR-PA00084491",
+   "class": "promontory",
+   "country": "France",
+   "name": "Camp protohistorique (Saint-Etienne-de-Baïgorry;Saint-Martin-d'Arrossa, 64)",
+   "lat": 43.22321,
+   "lng": -1.334,
+   "sizeM": 60,
+   "closed": false,
+   "reading": "terraces around a summit, not closed in relief",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 43.22321,
+    "lng": -1.334
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00084491"
+  },
+  {
+   "id": "FR-PA00110046",
+   "class": "promontory",
+   "country": "France",
+   "name": "Camp retranché du Châtelard (Bessay, 85)",
+   "lat": 46.52831,
+   "lng": -1.17416,
+   "sizeM": 60,
+   "closed": false,
+   "reading": "banks across a spur, not closed",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 46.52831,
+    "lng": -1.17416
+   },
+   "role": "test",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00110046"
+  },
+  {
+   "id": "FR-PA00100662",
+   "class": "promontory",
+   "country": "France",
+   "name": "Portions de l'oppidum Camp du Canada (Fécamp, 76)",
+   "lat": 49.74457,
+   "lng": 0.40844,
+   "sizeM": 60,
+   "closed": false,
+   "reading": "ramparts of a large promontory fort, not closed",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 49.74457,
+    "lng": 0.40844
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00100662"
+  },
+  {
+   "id": "FR-PA00110146",
+   "class": "promontory",
+   "country": "France",
+   "name": "Eperon barré du Châtelet d'époque préhistorique dit Redoute romaine (Ile-d'Yeu (L'), 85)",
+   "lat": 46.70054,
+   "lng": -2.37977,
+   "sizeM": 60,
+   "closed": false,
+   "reading": "a bank across a coastal spur, not closed",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 46.70054,
+    "lng": -2.37977
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00110146"
+  },
+  {
+   "id": "FR-PA00097403",
+   "class": "promontory",
+   "country": "France",
+   "name": "Vestiges d'un camp préhistorique (Moulins-sur-Céphons, 36)",
+   "lat": 47.01254,
+   "lng": 1.56446,
+   "sizeM": 60,
+   "closed": false,
+   "reading": "a curved bank across a spur, not closed",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 47.01254,
+    "lng": 1.56446
+   },
+   "role": "test",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00097403"
+  },
+  {
+   "id": "FR-PA00101180",
+   "class": "barrow",
+   "country": "France",
+   "name": "Tumulus (Assais-les-Jumeaux, 79)",
+   "lat": 46.81422,
+   "lng": -0.01533,
+   "sizeM": 60,
+   "closed": false,
+   "reading": "a long mound",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 46.81422,
+    "lng": -0.01533
+   },
+   "role": "test",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00101180"
+  },
+  {
+   "id": "FR-PA00083922",
+   "class": "barrow",
+   "country": "France",
+   "name": "Parcelles contenant dix-sept tertres funéraires (Arboucave, 40)",
+   "lat": 43.59526,
+   "lng": -0.43938,
+   "sizeM": 60,
+   "closed": false,
+   "reading": "mounds in fields, without rings",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 43.59526,
+    "lng": -0.43938
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00083922"
+  },
+  {
+   "id": "FR-PA00093640",
+   "class": "barrow",
+   "country": "France",
+   "name": "Tumuli de La Chau (Saint-Georges, 15)",
+   "lat": 45.04323,
+   "lng": 3.11725,
+   "sizeM": 60,
+   "closed": false,
+   "reading": "not visible",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 45.04323,
+    "lng": 3.11725
+   },
+   "role": "tuning",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00093640"
+  },
+  {
+   "id": "FR-PA00090064",
+   "class": "barrow",
+   "country": "France",
+   "name": "Tumulus (Lanrivoaré, 29)",
+   "lat": 48.48085,
+   "lng": -4.61733,
+   "sizeM": 60,
+   "closed": false,
+   "reading": "not visible",
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 500,
+   "box": {
+    "lat": 48.48085,
+    "lng": -4.61733
+   },
+   "role": "test",
+   "source": "Mérimée (register point)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00090064"
+  }
+ ],
+ "negatives": [
+  {
+   "id": "NEG-orleans",
+   "kind": "fields and village",
+   "country": "France",
+   "name": "A hamlet and its fields, forêt d'Orléans",
+   "lat": 47.985,
+   "lng": 2.215,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 600,
+   "role": "tuning"
+  },
+  {
+   "id": "NEG-chaux",
+   "kind": "flat forest",
+   "country": "France",
+   "name": "Forêt de Chaux (Jura)",
+   "lat": 47.085,
+   "lng": 5.68,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 600,
+   "role": "tuning"
+  },
+  {
+   "id": "NEG-landes",
+   "kind": "flat forest",
+   "country": "France",
+   "name": "Pine plantation, Landes de Gascogne",
+   "lat": 44.3,
+   "lng": -0.8,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 600,
+   "role": "test"
+  },
+  {
+   "id": "NEG-thetford",
+   "kind": "flat forest",
+   "country": "England",
+   "name": "Thetford Forest plantation",
+   "lat": 52.47,
+   "lng": 0.62,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 600,
+   "role": "tuning"
+  },
+  {
+   "id": "NEG-vosges",
+   "kind": "steep ground",
+   "country": "France",
+   "name": "Slope in the Vosges, above Gérardmer",
+   "lat": 48.05,
+   "lng": 6.93,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 600,
+   "role": "tuning"
+  },
+  {
+   "id": "NEG-jura",
+   "kind": "steep ground",
+   "country": "France",
+   "name": "Pasture, scarp and farm buildings, Jura",
+   "lat": 46.6,
+   "lng": 6.12,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 600,
+   "role": "test"
+  },
+  {
+   "id": "NEG-chilterns",
+   "kind": "fields and village",
+   "country": "England",
+   "name": "Fields and hedge banks at the foot of the Chilterns",
+   "lat": 51.665,
+   "lng": -0.905,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 600,
+   "role": "test"
+  },
+  {
+   "id": "NEG-ohio-ravines",
+   "kind": "steep ground",
+   "country": "United States",
+   "name": "Ravines of the Little Miami, 3 km north of Fort Ancient",
+   "lat": 39.435,
+   "lng": -84.085,
+   "terrain": "custom-us-3dep",
+   "boxM": 600,
+   "role": "tuning"
+  },
+  {
+   "id": "NEG-comblanchien",
+   "kind": "quarries and rocks",
+   "country": "France",
+   "name": "Limestone quarries, Comblanchien (Côte-d'Or)",
+   "lat": 47.105,
+   "lng": 4.915,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 600,
+   "role": "tuning"
+  },
+  {
+   "id": "NEG-fontainebleau",
+   "kind": "quarries and rocks",
+   "country": "France",
+   "name": "Sandstone quarries and boulders, forêt de Fontainebleau",
+   "lat": 48.41,
+   "lng": 2.63,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 600,
+   "role": "test"
+  },
+  {
+   "id": "NEG-compiegne",
+   "kind": "forest tracks",
+   "country": "France",
+   "name": "Forêt de Compiègne, a crossroads of rides",
+   "lat": 49.365,
+   "lng": 2.905,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 600,
+   "role": "tuning"
+  },
+  {
+   "id": "NEG-troncais",
+   "kind": "forest tracks",
+   "country": "France",
+   "name": "Forêt de Tronçais (Allier)",
+   "lat": 46.655,
+   "lng": 2.725,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 600,
+   "role": "test"
+  },
+  {
+   "id": "NEG-northants",
+   "kind": "plough ridges",
+   "country": "England",
+   "name": "Ridge and furrow, Northamptonshire",
+   "lat": 52.345,
+   "lng": -1.03,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 600,
+   "role": "tuning"
+  },
+  {
+   "id": "NEG-leics",
+   "kind": "plough ridges",
+   "country": "England",
+   "name": "Ridge and furrow, Leicestershire",
+   "lat": 52.6,
+   "lng": -0.89,
+   "terrain": "custom-uk-ea-lidar-dtm1",
+   "boxM": 600,
+   "role": "test"
+  },
+  {
+   "id": "NEG-kootwijk",
+   "kind": "hummocks",
+   "country": "Netherlands",
+   "name": "Drift sand of Kootwijk (Veluwe)",
+   "lat": 52.17,
+   "lng": 5.765,
+   "terrain": "custom-nl-ahn-dtm",
+   "boxM": 600,
+   "role": "tuning"
+  },
+  {
+   "id": "NEG-verdun",
+   "kind": "hummocks",
+   "country": "France",
+   "name": "Shelled ground under forest, Verdun",
+   "lat": 49.205,
+   "lng": 5.43,
+   "terrain": "custom-ign-lidarhd-dtm-wms-raw",
+   "boxM": 600,
+   "role": "test"
+  }
+ ],
+ "leftOut": [
+  {
+   "id": "US-sauls-mound",
+   "name": "Sauls Mound, Pinson Mounds (Tennessee)",
+   "why": "a platform mound of 100 m, no closed bank: the mound detector's business"
+  },
+  {
+   "id": "US-fort-hill",
+   "name": "Fort Hill (Ohio)",
+   "why": "a hilltop enclosure 500 m long: far wider than what the detector reads"
+  },
+  {
+   "id": "FR-PA36000036",
+   "name": "Château médiéval (Sainte-Sévère-sur-Indre, 36)",
+   "why": "in a town",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA36000036"
+  },
+  {
+   "id": "FR-PA00095763",
+   "name": "Chapelle Saint-Julien de la Motte (Lacour, 82)",
+   "why": "a chapel",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00095763"
+  },
+  {
+   "id": "FR-PA00087081",
+   "why": "no data",
+   "name": "Domaine de Motteux (Marolles-sur-Seine, 77)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00087081"
+  },
+  {
+   "id": "FR-PA00100398",
+   "why": "no data",
+   "name": "Motte féodale (Mortemart, 87)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00100398"
+  },
+  {
+   "id": "FR-PA00111659",
+   "name": "Motte féodale (Saint-Benoît-d'Hébertot, 14)",
+   "why": "not readable",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00111659"
+  },
+  {
+   "id": "FR-PA86000045",
+   "name": "Logis de la Motte (Lauthiers, 86)",
+   "why": "buildings, nothing to place",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA86000045"
+  },
+  {
+   "id": "FR-PA00105748",
+   "name": "Château de la Motte (Usseau, 86)",
+   "why": "a standing château",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00105748"
+  },
+  {
+   "id": "FR-PA00100422",
+   "why": "no data",
+   "name": "Motte et enceinte féodales dénommées Motte de l'Age (Razès, 87)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00100422"
+  },
+  {
+   "id": "FR-PA00102897",
+   "name": "Vestiges des remparts (Saissac, 11)",
+   "why": "town walls",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00102897"
+  },
+  {
+   "id": "FR-PA00105261",
+   "name": "Rempart gallo-romain (Saintes, 17)",
+   "why": "in a town",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00105261"
+  },
+  {
+   "id": "FR-PA00103613",
+   "name": "Oppidum pré-romain ou site archéologique de l'agglomération antique du Castellas (Murviel-lès-Montpellier, 34)",
+   "why": "rock and terraces, no earthwork to place",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00103613"
+  },
+  {
+   "id": "FR-PA00091653",
+   "why": "no data",
+   "name": "Camp protohistorique dit du Castel-Finans (Saint-Aignan, 56)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00091653"
+  },
+  {
+   "id": "FR-PA00080665",
+   "name": "Camp ligure sis au Mont des Mules (Beausoleil, 06)",
+   "why": "stone walls on a steep hill above a town, no earthwork closed in relief",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00080665"
+  },
+  {
+   "id": "FR-PA00112821",
+   "name": "Camp romain (Champallement, 58)",
+   "why": "holes in the data",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00112821"
+  },
+  {
+   "id": "FR-PA00107529",
+   "why": "no data",
+   "name": "Oppidum antique (Flaumont-Waudrechies, 59)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00107529"
+  },
+  {
+   "id": "FR-PA00095380",
+   "name": "Oppidum du Casterat (Ibos, 65)",
+   "why": "an enclosure of 200 m and a round ring that looks modern; not clear",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00095380"
+  },
+  {
+   "id": "FR-PA00084459",
+   "name": "Fortification protohistorique (Nabas, 64)",
+   "why": "an oval of 200 m beside the point; which work the register means is not clear",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00084459"
+  },
+  {
+   "id": "FR-PA00101945",
+   "name": "Tumulus (Lons-le-Saunier, 39)",
+   "why": "in a town",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00101945"
+  },
+  {
+   "id": "FR-PA00090018",
+   "name": "Tumulus de Goarem-an-Dorguenn (Kersaint-Plabennec, 29)",
+   "why": "inside a road junction, reworked",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00090018"
+  },
+  {
+   "id": "FR-PA00091392",
+   "why": "no data",
+   "name": "Tumulus avec dolmen du Mamé-er-Hroëk, dit aussi du Ruyk (Locmariaquer, 56)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00091392"
+  },
+  {
+   "id": "FR-PA00097227",
+   "why": "no data",
+   "name": "Tumulus mégalithique de Menainville (Tillay-le-Péneux, 28)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00097227"
+  },
+  {
+   "id": "FR-PA00091187",
+   "why": "no data",
+   "name": "Tumulus avec deux dolmens à galerie de Run-er-Sinzen (Erdeven, 56)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00091187"
+  },
+  {
+   "id": "FR-PA00089165",
+   "why": "no data",
+   "name": "Tumulus de Goachauter (Glomel, 22)",
+   "ref": "https://www.pop.culture.gouv.fr/notice/merimee/PA00089165"
+  }
+ ]
+}
