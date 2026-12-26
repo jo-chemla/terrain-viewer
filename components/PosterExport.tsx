@@ -251,13 +251,15 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
     // Kept on screen: a portrait frame turned landscape would run under the panels.
     setFrame((f) => (f ? { ...reshapeFrame(f, from, aspect), width: Math.min(reshapeFrame(f, from, aspect).width, map ? fitFrameToView(map, aspect, 0.94).width : Infinity) } : f))
   }, [aspect, map])
-  // The summary (tiles, zoom, the scale of a view as seen) follows the map.
+  // The summary (tiles, zoom, the scale of a view as seen) and the notices follow the map.
   const [, setTick] = useState(0)
   useEffect(() => {
     if (!map) return
     const redraw = () => setTick((t) => t + 1)
-    map.on("move", redraw); map.on("resize", redraw); map.on("styledata", redraw)
-    return () => { map.off("move", redraw); map.off("resize", redraw); map.off("styledata", redraw) }
+    // "idle" too: a landmark model, a warped map or the detector's candidates
+    // arrive without the map moving, and the notices tell of what is shown now.
+    map.on("move", redraw); map.on("resize", redraw); map.on("styledata", redraw); map.on("idle", redraw)
+    return () => { map.off("move", redraw); map.off("resize", redraw); map.off("styledata", redraw); map.off("idle", redraw) }
   }, [map])
 
   // While exporting: the share done (0 to 1) and what the bar's caption says.
@@ -458,8 +460,9 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
                 <p className="flex gap-1 font-medium text-amber-700 dark:text-amber-400" data-poster-rem-outside><TriangleAlert className="mt-px h-3 w-3 shrink-0" /><span className="min-w-0">The frame goes past the area the REM was computed for: beyond it the heights above the river are wrong. Bring the frame back into the view the river was found in.</span></p>
               )}
               {notices.map((notice) => (
-                <p key={notice.text} className="flex gap-1 font-medium text-amber-700 dark:text-amber-400" data-poster-note data-poster-unprinted={notice.kind}><TriangleAlert className="mt-px h-3 w-3 shrink-0" /><span className="min-w-0 break-words">{notice.text}{notice.kind === "tells" ? ": at the print's zoom the detector finds other candidates than the screen shows" : ""}. The rest of the view is.</span></p>
+                <p key={notice.text} className="flex gap-1 font-medium text-amber-700 dark:text-amber-400" data-poster-note data-poster-unprinted={notice.kind}><TriangleAlert className="mt-px h-3 w-3 shrink-0" /><span className="min-w-0 break-words">{notice.text}{notice.kind === "tells" ? ": at the print's zoom the detector finds other candidates than the screen shows" : ""}.</span></p>
               ))}
+              {notices.length > 0 && <p data-poster-unprinted-rest>The rest of the view is printed.</p>}
               <p className="break-words">Credits: {credits || "none stated by the sources shown"}</p>
               <p>{seen ? "Move, tilt and turn the map: the frame stays on the screen." : tilted ? "Top-down, north up, without the terrain mesh, whatever the view's tilt: pick As seen for the view as it is." : "Drawn top-down, north up."} {split ? "Of the views shown, it is view A that is drawn, at the print's own zoom." : "It shows the view's layers at the print's own zoom."}</p>
             </div>
