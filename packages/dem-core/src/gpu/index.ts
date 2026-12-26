@@ -62,7 +62,7 @@ export function resetGpuAuto(): void {
 }
 
 /** The order "auto" tries the GPU paths in, now. WebGPU first since
- *  2026-12-27: a path that is missing or fails hands the job to the next, so
+ *  2026-12-26: a path that is missing or fails hands the job to the next, so
  *  that WebGL 2 is in more browsers is no reason to try it first, and WebGPU
  *  was the faster of the two as soon as several tiles are asked at once, as a
  *  map does (docs: dev/performance, "Which path first"). WebGL 2 goes first

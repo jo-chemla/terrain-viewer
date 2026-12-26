@@ -96,7 +96,7 @@ if (!values) {                                              // null: compute on 
 }
 ```
 
-- `gpuHorizonValues`, `gpuLocalDominanceValues`, `gpuLocalReliefValues`, `gpuShadowPixels`: `("webgl2" | "webgpu" | "auto", input)`. `"auto"` tries WebGL 2, then WebGPU.
+- `gpuHorizonValues`, `gpuLocalDominanceValues`, `gpuLocalReliefValues`, `gpuShadowPixels`: `("webgl2" | "webgpu" | "auto", input)`. `"auto"` tries WebGPU, then WebGL 2 (a path that is missing or fails hands the tile to the next).
 - They answer `null` when the path is absent (no float render target, no `navigator.gpu`, Node), when the context or the device is lost, or when the input does not fit the shader; the caller then runs the CPU kernel. `await gpuSupport()` tells what the page has, `gpuStats` counts the tiles of each path and the fallbacks.
 - The CPU kernels are the reference. Measured in Chrome on an NVIDIA laptop card: values within 2 × 10⁻⁵ of the CPU's (sky-view factor × 100, degrees), about one pixel in a thousand one Terrarium step away; cast shadows differ on about 0.2 % of the pixels, at shadow edges, because the GPU marches each pixel's own line where the CPU sweep blends two.
 - Worth it for the sky-view factor, openness and local dominance (5 to 40 times faster a tile). The local relief model and cast shadows are faster on the CPU. Numbers: the Performance page of the docs.

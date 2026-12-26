@@ -12,7 +12,7 @@
 // a change of the setting draws the tiles again. "cpu" adds nothing: the
 // addresses, and the cache entries, of before the setting existed.
 //
-// "auto" (since 2026-12-27) lets the core choose for each tile: WebGPU, else
+// "auto" (since 2026-12-26) lets the core choose for each tile: WebGPU, else
 // WebGL 2, else the CPU (autoOrder in packages/dem-core/src/gpu/index.ts).
 import type { ComputePath } from "@iconem/dem-core"
 

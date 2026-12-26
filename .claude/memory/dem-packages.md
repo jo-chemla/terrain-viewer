@@ -43,6 +43,16 @@ The elevation core, the mode tiles and the elevation formats live in three works
 - Headless Chrome through `playwright-core` (in the pnpm store) with `channel: "chrome"` and `--use-angle=d3d11 --enable-gpu --ignore-gpu-blocklist --enable-unsafe-webgpu` gets the real card, fires `requestAnimationFrame` and draws the map: usable for these measures (the agent preview browser is not).
 - `__demo.runBurst` (gpu-bench.ts): tiles asked at once, the paths in turn.
 
+**Which GPU path "auto" tries first (2026-12-26, branch `feat/gpu-auto-order`):** WebGPU, then WebGL 2, then the CPU (`autoOrder` in `packages/dem-core/src/gpu/index.ts`); the app's setting has an Auto choice (`compute=auto` in the tile address). The old order (WebGL 2 first) had one written reason, wider support, which is none since a missing path hands the tile on. Measured in the app (`performance.mdx`, "Which path first"): one mode on a screen, no difference outside the noise (19 ms); two modes, WebGPU 20 to 26 % ahead; Firefox 161 the same. What to remember:
+- WebGPU does not throw on a refused call: the commands are dropped and the read buffer holds another tile's values. Each job runs in two error scopes, pushed and popped with no `await` in between (the scopes are a stack of the device, shared by the jobs).
+- WebGPU had no read timeout (WebGL 2 had 5 s): added, with a 10 s one for the device. `"auto"` puts a path that failed three jobs in a row behind the other for 30 s (`gpuAutoRetry`), and a software adapter behind WebGL 2.
+- `requestAdapter({ powerPreference })` makes Chrome warn in the console on Windows at every load: not passed there.
+- Tests on stand-in devices: `packages/dem-core/test/gpu-auto.test.ts` (`gpuRunners`, `resetWebgpu`, `resetGpuAuto`, `webgpuTimeouts` exist for it).
+- Testing the app in a real browser: `window.__tv.gpu()` (dev build) counts the tiles each path answered. Never `import("/packages/dem-core/src/gpu/index.ts")` from the page to read `gpuStats` after editing a package file while the dev server runs: Vite then serves the app a time-stamped copy, and the import is a second instance whose counters stay at zero. Restart the server, or use the hook.
+- Never edit a file the app imports (a docs `.mdx` read `?raw` included) while a browser test runs: the page reloads and the script dies with "Execution context was destroyed".
+- Playwright (`chromium.launch({ channel: "chrome", headless: false })`) drives the real app; the relief setting is `localStorage.betaEnabled.gpuCompute`, set by `addInitScript`. In 3D two runs with drags do not end on the same camera (a few pixels apart): compare pictures from a fresh load of one address.
+- Playwright cannot drive an installed Firefox (it needs its own build). Firefox answers WebDriver BiDi itself: `firefox.exe --remote-debugging-port 9337 --profile <empty dir> --no-remote`, then a WebSocket on `ws://127.0.0.1:9337/session` (`session.new`, `browsingContext.navigate`, `script.evaluate`, `browsingContext.captureScreenshot`); Node 22 has `WebSocket`. Nothing to install.
+
 **How to apply:**
 - All tests: `pnpm test` (lib and packages). Build a package: `pnpm --filter <name> build` (tsc to `dist/`, dem-core first). Demos: `pnpm --filter <name> demo`.
 - Inside a package, imports carry the `.ts` extension (tsc rewrites them for `dist/`); a package never imports from the app.

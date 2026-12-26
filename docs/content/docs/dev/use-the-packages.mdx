@@ -127,7 +127,7 @@ Most modes share one shape. `<encoding>` is `terrarium` or `mapbox`, `<size>` th
 | `curvature://` | `?mode=` `combined`, `profile`, `plan`, `det-hessian`, `casorati` or `shape-index` |
 | `blobness://` | `?mode=` `blobness`, `eigen-ratio` or `orientation` |
 | `lrm://` | `?k=<levels>`: the radius is 2^k pixels, k from 1 to 6 |
-| `svf://` | `?r=<radius px>&precision=fast` or `precise`, then `&compute=webgl2` or `webgpu` when the beta GPU setting is on |
+| `svf://` | `?r=<radius px>&precision=fast` or `precise`, then `&compute=webgl2`, `webgpu` or `auto` when the beta GPU setting is on |
 | `openness://` | `?r=<radius px>&mode=positive` or `negative`, `&precision=`, then `&compute=` |
 | `local-dominance://` | `?rmin=<px>&rmax=<px>`, then `&compute=` |
 | `shadow://` | `shadow://<azimuth>/<altitude>/<radius px>/<encoding>/<size>/<source>/{z}/{x}/{y}`, then `?compute=` |
@@ -163,7 +163,7 @@ const dem = demSource({ tiles, core: createDemCore({ pool }) })
 
 A worker that cannot load sends the work to the calling thread. Without `Worker` (Node) everything runs there.
 
-**`compute`** (beta): `"cpu"` (default), `"webgl2"`, `"webgpu"` or `"auto"`, on a relief mode and on cast shadows. The GPU paths answer the same kind of tile (values, not colours). A path the page lacks falls back to the CPU, tile by tile. It is a gain for the sky-view factor, openness and local dominance, not for the local relief model nor for shadows. Numbers and their limits: [Tile Performance](/dev/performance#on-the-gpu-beta). In the app it is a beta setting, off by default.
+**`compute`** (beta): `"cpu"` (default), `"webgl2"`, `"webgpu"` or `"auto"`, on a relief mode and on cast shadows. `"auto"` tries WebGPU, then WebGL 2, then the CPU. The GPU paths answer the same kind of tile (values, not colours). A path the page lacks falls back to the CPU, tile by tile. It is a gain for the sky-view factor, openness and local dominance, not for the local relief model nor for shadows. Numbers and their limits: [Tile Performance](/dev/performance#on-the-gpu-beta). In the app it is a beta setting, off by default.
 
 ```ts
 reliefMode(maplibregl, dem, { type: "sky-view-factor", radius: 32, compute: "auto", onTile: ({ ms }) => console.log(ms) })

@@ -15,6 +15,7 @@
 - Relief mode packages: a tile no longer stays loading for good when mode and position change in the same instant.
 - Relief core: a tile fetch stopped by a pan no longer reads as "no tile there" for the next asker.
 - GPU read-back: seven ways measured, none faster on a moving map; code unchanged. Figures in the performance page.
+- GPU compute for relief modes (beta): a new Auto choice, WebGPU first, then WebGL 2, then the CPU. A WebGPU device that hangs or refuses a tile now hands it on.
 - QGIS plugin 0.12.39: tile service of 2026-12-27 with the fetch fix.
 
 # Changelog — OpenCities Landmarks

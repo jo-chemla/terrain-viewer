@@ -83,11 +83,11 @@ The DEM itself is always fetched and decoded on the main thread: that is where M
 
 ## On the GPU (beta)
 
-Since 21 December 2026 the heavy modes also have two GPU paths, in `packages/dem-core/src/gpu`: a WebGL 2 fragment shader and a WebGPU compute shader. Both are off by default. In the app: **Settings > Beta > GPU compute for relief modes** (CPU, WebGL 2 or WebGPU; kept in the browser, not in the URL). In the packages: `compute: "cpu" | "webgl2" | "webgpu" | "auto"` on a mode.
+Since 21 December 2026 the heavy modes also have two GPU paths, in `packages/dem-core/src/gpu`: a WebGL 2 fragment shader and a WebGPU compute shader. Both are off by default. In the app: **Settings > Beta > GPU compute for relief modes** (CPU, Auto, WebGL 2 or WebGPU; kept in the browser, not in the URL). In the packages: `compute: "cpu" | "webgl2" | "webgpu" | "auto"` on a mode. `"auto"` tries WebGPU, then WebGL 2, then the CPU: see [Which path first](#which-path-first).
 
 A GPU tile holds values, as a CPU tile does: the shader writes the measure as 32-bit floats, they are read back, and the same code writes the Terrarium bytes. So `color-relief`, the value under the pointer, iso-lines and the GeoTIFF export work unchanged. A float target is used and not a colour, because a colour would have to be decoded again and would lose bits. The path is part of the tile address, so the tile cache never mixes two paths, and a change of the setting draws the tiles again.
 
-The CPU kernels stay the reference. A GPU path takes the kernel's own input and its own sampling pattern (the same pixels along each ray, the same far rings), so the only difference is 32-bit arithmetic. A browser without WebGL 2 float targets or without `navigator.gpu`, a lost context or a lost device: the tile is computed on the CPU.
+The CPU kernels stay the reference. A GPU path takes the kernel's own input and its own sampling pattern (the same pixels along each ray, the same far rings), so the only difference is 32-bit arithmetic. A browser without WebGL 2 float targets or without `navigator.gpu`, a lost context or a lost device: the tile is computed on the CPU (with `"auto"`, by the other GPU path first).
 
 ### Time per tile
 
@@ -335,7 +335,7 @@ The fourth line, in full. The blocking read and WebGPU run the same code in both
 - **Why the plain read loses in a pan**: commands run in order. In a pan new tiles are drawn while earlier ones wait to be read, and a plain `readPixels` then holds the thread until the tiles drawn after it are computed. The pixel buffer's copy does not wait for them. With 24 tiles sent in one go and read afterwards, nothing is queued behind a read, hence the gain there.
 - Without the pixel buffer in the queue the fence also comes 1 to 2 ms sooner: that is most of the gain for a tile alone. Keeping both (line five) loses it.
 - So the default read stays the pixel buffer and the fence, and `setWebgl2Readback("sync")` stays the fastest for one tile at the price of a blocked thread.
-- **In all these measures WebGPU is ahead of WebGL 2 as soon as several tiles are asked at once**: 25 to 79 ms against 69 to 119 ms for 24 jobs, and 15 to 20 % less on a pan. `"auto"` still tries WebGL 2 first; that order was set on single tiles and is worth another look.
+- **In all these measures WebGPU is ahead of WebGL 2 as soon as several tiles are asked at once**: 25 to 79 ms against 69 to 119 ms for 24 jobs, and 15 to 20 % less on a pan. `"auto"` tried WebGL 2 first until that day; the order was then measured in the app and reversed: see [Which path first](#which-path-first).
 - The parts of one whole sky view tile alone, after all this (WebGL 2, default read): 0.5 ms for the input, 5 to 7 ms on the GPU and its read, 0.8 ms for the Terrarium bytes, 0.5 ms for the picture handed to MapLibre.
 
 **No read at all?** Not with the tile protocol as it is. MapLibre asks a protocol for a picture (an `ImageBitmap` or encoded bytes), and the modes hand it values written as Terrarium by the same code as the CPU tiles, which also serves the value under the pointer, the iso-lines and the export. To skip the read on the page's thread, the shader would have to write the Terrarium bytes itself to the compute canvas, and the tile would be `canvas.transferToImageBitmap()`, which stays on the GPU. It would take: the Terrarium rounding in the shader, bit for bit the CPU's (32-bit floats hold a value near 32768 only to 1/256, so the whole part and the fraction must be kept apart), in GLSL and in WGSL; one canvas image a tile; and values computed again on demand for the pointer and the export. For a `raster-dem` source MapLibre then reads the picture back itself, in its worker, to build the elevation it draws from: the read moves off the page's thread, it does not disappear. Only a painted `raster` tile (`colored`) would go from GPU to GPU with no read. Not built, not measured.
@@ -344,14 +344,77 @@ The fourth line, in full. The blocking read and WebGPU run the same code in both
 
 **Run it again.** `__demo.runBenchmark` (a tile at a time) and `__demo.runBurst` (24 at once, the paths in turn) in the console of the package's `gpu.html`, and `__demo.pan` for a pan.
 
+### Which path first
+
+Until 26 December 2026 `"auto"` tried WebGL 2 first, then WebGPU. The reason written down was: WebGL 2 is in every current browser, and the two were as fast as each other on a tile asked alone. The first half is no reason to try it first, since a path that is missing hands the job to the next. So the question was whether anything else speaks against WebGPU. Each point was checked:
+
+| Could speak against WebGPU first | Found |
+|---|---|
+| A mode in only one path | No: the four kernels exist in both |
+| Different values | No: both within 1.8 × 10⁻⁵ of the CPU (table above); in the app the picture is the CPU's within 2 levels of 255 on every pixel |
+| WebGPU missing in a worker | Does not apply: the GPU paths run on the page's thread |
+| Start-up | The device takes 234 ms in Chrome and 496 ms in Firefox, once a page, against 10 ms and 2 ms for the WebGL 2 context. Paid by the first tiles only |
+| A lost device | A tile in flight and the tiles asked meanwhile are computed by WebGL 2; the next tile asks for a new device |
+| A browser where WebGPU is there but slower | Not on the two tried (Chrome 159, Firefox 161, Windows). A software adapter goes behind WebGL 2 |
+| A browser where WebGPU is there but broken | Three cases were not handled and are now: see below |
+
+So `"auto"` now tries **WebGPU, then WebGL 2, then the CPU** (`autoOrder` in `packages/dem-core/src/gpu/index.ts`), and the app's setting has an **Auto** choice. The default stays the CPU.
+
+**What was missing in the WebGPU path, and is there now.** WebGL 2 already gave a read up after 5 seconds; WebGPU waited for good. WebGPU also does not throw on a call it refuses: the commands are dropped and the buffer read back holds another tile's values, or zeros.
+
+- A read that has not come back after 5 seconds, and a device that has not come after 10, are given up for that tile.
+- Each job runs inside two error scopes (validation, out of memory): a refused job answers nothing, and the next path computes the tile.
+- `"auto"` puts a path that failed three jobs in a row behind the other for 30 seconds, then tries it first again. Without this a device that never answers would cost its 5 seconds on every tile.
+- `"auto"` tries WebGL 2 first when the WebGPU adapter is a software one (`isFallbackAdapter`).
+- On Windows the adapter is asked without a power preference: Chrome ignores it there and wrote a warning in the console at every page load.
+
+**In the app, in Chrome.** Chrome 159 with its window on screen, driven by Playwright, the app's dev server, 2D, sky view / openness at radius 32 (fast) or sky view at radius 16 over local dominance, Mapterhorn tiles, zoom 12, a 1920 × 1080 map: 12 to 15 tiles a mode. A pan is a jump to a place never drawn, timed until the map is at rest (`idle`). The four choices in turn at each of 24 places, in one page; the first one at a place also fetches the elevation ("cold", 6 pans each), the three others find it decoded ("warm", 18 pans each). Medians, ms:
+
+| A pan, ms (median) | CPU | WebGL 2 | WebGPU | Auto |
+|---|---|---|---|---|
+| Sky view, 12 to 15 tiles, warm | 1451 | 147 | 174 | 192 |
+| Openness, 12 to 15 tiles, warm | 1538 | 161 | 185 | 166 |
+| Sky view over local dominance, 24 to 30 tiles, warm | 2135 | 223 | 179 | 164 |
+| Sky view, cold | 2839 | 1383 | 1179 | 1039 |
+| Openness, cold | 2505 | 1494 | 1175 | 1020 |
+| Sky view over local dominance, cold | 3119 | 1977 | 1601 | 1537 |
+
+- **Auto is WebGPU here**: every tile of its 72 pans was counted on the WebGPU path, none on WebGL 2 or the CPU. So "WebGPU" and "Auto" are the same code, and their gap (up to 19 ms either way) is the noise of this measure.
+- **One mode on a screen: no difference that stands out of that noise** (WebGL 2 ahead by 24 to 27 ms on the medians).
+- **Two modes at once: WebGPU ahead by 44 to 59 ms**, 20 to 26 %. That agrees with the package's benchmark: WebGPU gains as more tiles are asked at once.
+- A cold pan is the network's time (1 to 3 s): its differences between paths are the order of the visits, not the paths.
+- Either GPU path is 8 to 13 times faster than the CPU's four workers on a warm pan.
+
+**Checked in the app on each of CPU, WebGL 2, WebGPU and Auto**: sky view, openness, sky view over local dominance, and sky view in 3D with a pitch of 50°. Seven drags with the mouse (three of them while tiles load), a zoom in and a zoom out with the wheel: the map came to rest every time, no tile of the mode was left in a state other than loaded, and the console showed nothing from the modes (60 to 180 tiles a run, all counted on the path chosen). The picture of one view was then compared with the CPU's: in 2D the largest difference is 2 levels of 255 on 770,000 pixels. In 3D the drags leave the camera a few pixels apart from one run to the next, so each choice was loaded straight at one view instead: within 1 level of the CPU's.
+
+**Auto when WebGPU fails, in the app** (each forced in the page before it loads, sky view, a pan of 15 tiles, then another):
+
+| Case | The 15 tiles of the pan were computed by | Picture against the CPU |
+|---|---|---|
+| No `navigator.gpu` | WebGL 2 | the same within 1 level |
+| `requestAdapter` answers null | WebGL 2 | the same within 1 level |
+| `requestDevice` fails | WebGL 2 | the same within 1 level |
+| The compute shader is refused | WebGL 2 | the same within 1 level |
+| `mapAsync` never answers | WebGL 2 (the first tiles after 5 s, the next ones at once) | the same within 1 level |
+| The device destroyed again and again during the pan | WebGL 2; with the setting on WebGPU alone, the CPU, and WebGPU again at the next pan | the same within 1 level |
+| No WebGPU and no WebGL 2 | the CPU | identical |
+
+No tile was left unloaded in any of them. The order and these fallbacks are also unit tests, on stand-in devices (`packages/dem-core/test/gpu-auto.test.ts`).
+
+**In Firefox.** Firefox 161 on the same computer, driven through its own WebDriver BiDi (Playwright cannot drive an installed Firefox). WebGPU is there, Auto used it for every tile, the picture is the CPU's within 1 level on the three GPU choices, and the console stayed empty. Sky view, 15 to 18 tiles, warm, 9 pans each: 2006 ms on the CPU, 225 ms with WebGL 2, 207 ms with WebGPU, 187 ms with Auto.
+
+**Not tested**: Safari, a phone, another graphics card (a computer with only an integrated one, AMD, Apple), Linux, cast shadows in the app.
+
+**Run it again.** In a dev build `window.__tv.gpu()` gives the tiles each path has answered since the page loaded: that is how "which path did Auto pick" was read.
+
 ### What it means
 
 - A GPU path is worth it for sky view, openness and local dominance, and more so as the radius and the number of directions grow. It is not for the local relief model nor for cast shadows.
-- WebGL 2 and WebGPU are as fast as each other for a tile asked alone. WebGL 2 is in every current browser, so `"auto"` tries it first. With many tiles at once WebGPU was ahead on 26 December (see "Reading the values back").
+- WebGL 2 and WebGPU are as fast as each other for a tile asked alone and for one mode on a screen. With more tiles at once (two modes, a large map) WebGPU is ahead by 15 to 26 %. `"auto"` tries WebGPU first since 26 December, and WebGL 2 where WebGPU is missing or fails (see [Which path first](#which-path-first)).
 - The compute runs on the page's own thread: the GPU does the work, but sending and reading back are not in a worker.
 - Keeping the ancestor grids between tiles took 1 to 7.5 ms off the GPU tiles that read them (26 December). It does not change which modes are worth the GPU: the local relief model is still faster on the CPU.
 - The read back has no cheaper form that holds in a pan (26 December): seven were tried, none kept.
-- Not measured: another browser, another graphics card, a phone, a computer with no separate graphics card.
+- Not measured: Safari, another graphics card, a phone, a computer with no separate graphics card. Firefox was measured for the order of the paths only.
 
 ## Before and after the packages
 

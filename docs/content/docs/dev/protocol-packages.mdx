@@ -184,7 +184,7 @@ Choices behind it:
 - **MapLibre is passed in**, not imported. The package then works with the copy the app has.
 - **Each instance claims a scheme of its own** with `addProtocol`, and keeps its options. A revision number in the URL makes MapLibre ask again after `set`.
 - **Values by default, colours on request.** `color-relief` needs a recent MapLibre. For an older one, `colored: true` returns a painted raster with a ramp.
-- **WebGL 2 before WebGPU.** A protocol handler is a plain function: it can compute with anything, WebGPU included, and MapLibre does not need to know. WebGPU is not in every browser yet, so the GPU path is WebGL 2 first, as maplibre-gl-shading does, with WebGPU compute as a later option for the kernels that do not fit a fragment shader.
+- **WebGL 2 before WebGPU.** A protocol handler is a plain function: it can compute with anything, WebGPU included, and MapLibre does not need to know. WebGPU is not in every browser yet, so the GPU path is WebGL 2 first, as maplibre-gl-shading does, with WebGPU compute as a later option for the kernels that do not fit a fragment shader. Both paths exist since 21 December 2026, and since 26 December `"auto"` tries WebGPU first, WebGL 2 where it is missing or fails: [Which path first](/dev/performance#which-path-first).
 - **The CPU kernels stay the reference.** They are what the tests compare with `gdaldem`, and what Node runs. A WebGL 2 path comes per kernel, behind the same options, and only where a measure shows a gain: that is the rule the app follows today, with normals, Phong and matcap on the GPU and the rest in workers.
 
 ## Order of work
