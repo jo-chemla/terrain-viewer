@@ -44,7 +44,7 @@ Every sheet stays in the output with its measures, its score and its reasons in 
 | Archaeology blend (VAT) of [Kokalj and Somrak 2019](https://doi.org/10.3390/rs11070747) | A preset in the header of **Visualization Modes**; computed exactly in the script | Done as a preset, with the limit below |
 | Mérimée and the cadastral parcels as overlays | [Vector library](/features/vector-overlays): **France - Monuments historiques (Mérimée)**, **France - Cadastral parcels** | Done |
 | The batch script | `scripts/screen-forest.mjs` | Done. Run on IGN LiDAR HD (France), USGS 3DEP (Ohio) and AHN (Netherlands) |
-| Detectors of rings and four-sided enclosures | `scripts/earthwork-detectors.mjs`, `--detect rings,rectangles` in the batch script | Done as an option, [measured on known sites](#detectors): they find strong closed works and miss faint ones |
+| Detectors of rings and four-sided enclosures | `scripts/earthwork-detectors.mjs`, `--detect rings,rectangles` in the batch script | Done as an option, [measured on 110 published places](#detectors): 26 of the 30 closed works of the test half found, 21 of them at 24 other shapes per km²; faint works and promontory forts are missed |
 | A mode's values as a GeoTIFF, and at points, for an assistant | [MCP](/features/mcp-server) tools `export_geotiff` (with `mode`) and `values_at_points` | Done, tested |
 
 ### The blend in the app
@@ -87,7 +87,9 @@ The script starts a tile service of its own on port 3477 and stops it at the end
 | `--pictures n` | | Draw the n best sheets only |
 | `--landuse` | `osm` | Built-up ground and water from OpenStreetMap; `none` to leave them out |
 | `--detect rings,rectangles` | off | Look for closed banks and ditches in each drawn sheet; `candidates.geojson`, best first |
-| `--detect-height` | 0.12 | How far a bank or a ditch must stand out, in metres. 0.07 finds fainter works and three times more shapes that are not works |
+| `--detect-height` | 0.07 | How far a bank or a ditch must stand out, in metres |
+| `--detect-score` | 0.7 | A shape is kept as a candidate at this score or above. `0` keeps every closed track (about ten times more); 0.9 keeps a fifth of the default's and loses one known work in five |
+| `--detect-max-size` | 200 | The widest work looked for, in metres. Above 140 m the sheet is read at half its resolution |
 | `--resolution`, `--stats-resolution` | 1, 2 | Metres per pixel of the pictures and of the measures |
 | `--scales`, `--weights` | 8,18,35 and 0.45,0.35,0.2 | The local relief model |
 | `--sheet-m`, `--cells` | 1000, 4 | Side of a sheet; cells along a side |
@@ -135,7 +137,7 @@ The other sheets are not shown here and we did not study them. At a glance they 
 
 ## Other areas and other sources
 
-Three more runs on 25 December 2026, each with `--detect rings,rectangles`:
+Three more runs on 25 December 2026, each with `--detect rings,rectangles` (the first version of the detector; its counts of candidates are not those of [today's](#detectors)):
 
 | Area | Sources | Sheets | Time | What came out |
 |---|---|---|---|---|
@@ -167,48 +169,110 @@ The app has one detector, for mounds ([Mound Candidates](/features/visualization
 
 ### Rings and four-sided enclosures
 
-`scripts/earthwork-detectors.mjs` (the batch script's `--detect rings,rectangles`) looks for closed banks and closed ditches. It replaces the prototype of 24 December, which read fixed circles and was only run on made-up ground.
+`scripts/earthwork-detectors.mjs` (the batch script's `--detect rings,rectangles`) looks for closed banks and closed ditches. It was rewritten on 26 December 2026 after a measure on 110 published places: the first version (25 December) asked a bank of 0.12 m and scored it by a formula set by hand.
 
 1. The ground is reduced to its fine relief: the height minus a Gaussian blur of 4 m. A bank is a ridge there, a ditch a furrow.
-2. From each point of a grid of 3 m, 48 rays leave. On each ray the ridges that stand 0.12 m or more above both their sides are noted with their distance, between 7 and 70 m. The height read is the median of three points across the ray, which removes tree-throw mounds and pits and keeps a bank.
+2. From each point of a grid of 3 m, 48 rays leave. On each ray the ridges that stand 0.07 m or more above both their sides are noted with their distance, between 7 and 70 m. The height read is the median of three points across the ray, which removes tree-throw mounds and pits and keeps a bank.
 3. A closed work around the point shows as one ridge per ray whose distance changes little from a ray to the next. The track is followed around the circle. Its completeness is the share of rays that hold; 70% is asked. A straight bank crosses two rays only.
 4. The shape is read from the points of the track: a ring when they sit at one distance of their centre, a rectangle when they fit four sides better. Anything else is left out.
-5. In the batch script the score is then multiplied by the slope factor of the ground under the shape, as for a sheet: gullies and scarps draw closed ridges too.
+5. Each track gets a score from 0 to 1, a logistic of twelve measures: its completeness, its longest gap, its height, how well it fits the shape, how even its height is around the outline, how far it stands above the other ridges of its rays and above the roughness of the ground, whether the ground steps across it (a platform, a terrace), whether a ditch runs beside the bank, how smooth the track is, the slope under it, and how many ridges its rays cross. The weights were fitted on the tuning half of the labelled places below (`SCORE_WEIGHTS`; `node scripts/evaluate-earthwork-detectors.mjs --fit`).
+6. A second pass at half the resolution reads works of 140 to 200 m.
+7. A bank and the ditch beside it are one answer. A work inside another (a moat in its plot, a motte in its bailey) stays its own answer.
 
-The same is done with the sign turned, for ditches. Each candidate has a kind, a size, a height, a completeness and a score from 0 to 1.
+The same is done with the sign turned, for ditches. Each candidate has a kind, a size, a height, a completeness and its score. The batch keeps the candidates at 0.7 or above (`--detect-score`; 0 keeps every closed track), reads banks from 0.07 m (`--detect-height`) and works up to 200 m (`--detect-max-size`). It ranks, it never drops a sheet.
 
-### Measured on known sites
+### The labelled places
 
-Eleven places with a published position: the Bois de Séry enclosure, the Camp d'Affrique, and the nine rows of the [CHTHONOS catalogue](/features/chthonos) that we read as "clear". A box of 500 m around each (800 m at the camp), at 1 m. Four were used to set the thresholds, the others were not looked at until the thresholds were fixed.
+`scripts/earthwork-ground-truth.json` holds 110 places with a published position, read one by one on a contact sheet of fine relief, and 16 boxes of ground with no known work. Each place has a box of 500 m at 1 m (more for a wide work). They were split in two once, before any tuning: the weights and thresholds were set on one half, the other half was run once at the end.
 
-| Place | What is there | Used for | Found at 0.12 m | Found at 0.07 m |
+| Closed work to find | Tuning | Test | Where from |
+|---|---|---|---|
+| Enclosure (four-sided or round bank and ditch) | 9 | 7 | Historic England (9), CHTHONOS (2), Mérimée (2), the Bois de Séry, a forest plan, one American work |
+| Motte | 8 | 6 | Mérimée (9), Historic England (5) |
+| Moated site | 6 | 6 | Historic England |
+| Ringwork | 5 | 5 | Historic England |
+| Small hill-fort with a closed rampart | 5 | 4 | Historic England |
+| Barrow with a ring ditch | 4 | 2 | CHTHONOS (5), Historic England (1) |
+| **All** | **37** | **30** | England 47, France 15, Netherlands 2, Germany 1, Switzerland 1, United States 1 |
+
+43 more places (22 tuning, 21 test) have no closed work to find at 1 m: 29 barrows without a ring (the twelve Dutch ones of OpenStreetMap among them), 6 promontory forts, 8 enclosures and moats that are ploughed out or open. They count for the false alarms only. 25 others were left out and are listed in the file with the reason: no LiDAR HD yet, a town, a chapel, a reading we were not sure of. The positions of [Beneath the Trees](/features/beneath-the-trees) that its author keeps private were not looked for.
+
+The 16 empty boxes (600 m, 0.36 km² each; 9 tuning, 7 test) were picked for the ground that misleads: flat forest (Chaux, the Landes, Thetford), steep ground (Vosges, Jura, ravines of Ohio), quarries and rocks (Comblanchien, Fontainebleau), forest tracks (Compiègne, Tronçais), plough ridges (Northamptonshire, Leicestershire), hummocks (the dunes of Kootwijk, the shell holes of Verdun), fields and a village (Chilterns, Orléans). "Empty" means no listed work: the Thetford box holds a banked pit and a rectangle that could be one, and they count as false alarms all the same.
+
+A work is found when a candidate's centre is within 0.3 of its size (10 m at least) and the candidate's size between 0.5 and 1.6 of it. The rule is generous to a loose outline: the ring of 152 m drawn around the three-sided moat of Parlour Copse, in the picture below, counts. One label of the test half was corrected after the run: the motte of Exeter Wood sits 23 m from the centre of its scheduled polygon, where the label had been put, so a right answer was counted as a miss by every detector. The figures below are with the corrected label (one more work found in each column). `node scripts/evaluate-earthwork-detectors.mjs` runs the whole measure (it downloads the boxes through a tile service the first time).
+
+### Before and after
+
+The same places, the same rule, the three detectors. "Other shapes" are per km² over the boxes of the half (known-site boxes and empty ground together).
+
+| Test half: 30 closed works, 15.9 km² | Before, 0.12 m (the former default) | Before, 0.07 m | After |
+|---|---|---|---|
+| Found, any score | 20 | 22 | **26** |
+| In the first three of its box | 17 | 18 | 18 |
+| Enclosures (7) | 3 | 5 | 5 |
+| Mottes (6) | 6 | 6 | 6 |
+| Moated sites (6) | 3 | 4 | 6 |
+| Ringworks (5) | 4 | 4 | 5 |
+| Small hill-forts (4) | 4 | 3 | 4 |
+| Barrows with a ring (2) | 0 | 0 | 0 |
+| Other shapes per km², any score | 51 | 125 | 261 |
+| Found at about 25 other shapes per km² | 16 (17 per km²) | 16 (25 per km²) | **21** (24 per km², score 0.7) |
+| Found at about 5 other shapes per km² | 13 (5 per km²) | 13 (7 per km²) | **17** (5 per km², score 0.9) |
+| Found at 2 other shapes per km² or fewer | 8 (under 1 per km²) | 10 (1 per km²) | **16** (2 per km², score 0.95) |
+
+| Tuning half: 37 closed works, 18.0 km² | Before, 0.12 m | Before, 0.07 m | After |
+|---|---|---|---|
+| Found, any score | 31 | 32 | 36 |
+| In the first three of its box | 29 | 28 | 32 |
+| Other shapes per km², any score | 59 | 143 | 302 |
+| Found at about 25 other shapes per km² | 27 (19 per km²) | 29 (29 per km²) | 33 (26 per km², score 0.7) |
+| Found at about 5 other shapes per km² | 22 (5 per km²) | 24 (8 per km²) | 29 (5 per km², score 0.9) |
+
+On the empty boxes alone, per km², tuning box and test box side by side (a box is 0.36 km², so one shape is 2.8 per km²):
+
+| Ground with no known work | Before, 0.12 m, any score | After, any score | After, 0.7 or above | After, 0.9 or above |
 |---|---|---|---|---|
-| Bois de Séry (France) | Four-sided ditch and bank, 76 × 87 m | Tuning | Yes: rectangle, ditch, 94 × 84 m, score 0.84, 2 m from the centre | Yes |
-| CHT-DE-013 (Germany) | Mound of 34 m with a hollow ring | Tuning | Yes: ring ditch of 42 m, score 0.48 | Yes |
-| CHT-NL-004 (Netherlands) | Mound of 24 m with a hollow around it | Tuning | Yes: ring ditch of 28 m, score 0.53 | Yes |
-| CHT-CH-025 (Switzerland) | Mound of 15 m with a faint ring | Tuning | No | No |
-| CHT-FR-301 (France) | Four-sided bank of about 90 m | Test | No | Yes: rectangle, bank, 96 × 92 m, score 0.44, the first of its box |
-| CHT-FR-020 (France) | Rectangle of 90 × 55 m with inner divisions | Test | No | In part: one of its compartments, 60 × 46 m |
-| CHT-NL-701 (Netherlands) | Mounds of 15 m, two with a ring | Test | No | No |
-| CHT-UK-034 (England) | Mound of 30 m with a faint ring | Test | No | No |
-| CHT-NL-015, CHT-NL-112 (Netherlands) | A bank with two mounds; a rise in a banked plot | Test (no closed work to find) | Nothing answered | 23 and 2 other shapes |
-| Camp d'Affrique (France) | Three ramparts across a promontory, open on the cliff side | Test | No | No |
+| Flat forest | 7 and 69 | 168 and 672 | 24 and 33 | 7 and 0 |
+| Steep ground | 181 and 75 | 601 and 344 | 19 and 11 | 4 and 0 |
+| Quarries and rocks | 161 and 119 | 600 and 411 | 36 and 17 | 0 and 3 |
+| Forest tracks | 17 and 28 | 344 and 208 | 31 and 61 | 0 and 17 |
+| Plough ridges | 11 and 36 | 53 and 231 | 17 and 22 | 3 and 3 |
+| Hummocks (dunes, shell holes) | 111 and 236 | 542 and 675 | 14 and 8 | 3 and 0 |
+| Fields and a village | 8 and 28 | 100 and 211 | 44 and 25 | 8 and 3 |
 
-![Two squares of fine relief, 500 m across. Left: the enclosure of the Bois de Séry, a bright four-sided ditch, outlined exactly by the detector with a score of 0.84. Right: the four-sided bank of CHTHONOS row FR-301, fainter and crossed by a track, outlined with a score of 0.44](/screenshots/forest-screening/detector-sery-and-chthonos-fr-301.jpg)
+The whole set, 33.9 km², takes 1,322 s of detection (39 s per km²); the former detector took 1,431 s.
 
-*Left: the Bois de Séry at the default threshold. Right: CHTHONOS FR-301, found only at 0.07 m. Only the shape on the known work is drawn. Terrain: IGN, LiDAR HD.*
+![Twelve squares of fine relief, 300 m across, of works of the test half. Nine carry the detector's outline on the bank or the ditch of a moat, a ringwork, a motte or an enclosure, with its rank in the box and its score; three carry a dashed red circle where a work was missed: a low mound, a faint rectangle with inner divisions, a faint ring of bumps](/screenshots/forest-screening/detector-known-works-test-half.jpg)
 
-The counts, honestly:
+*Twelve of the 30 works of the test half, which the detector had not seen before its weights were frozen, picked to show each case: found first, found far down the list, missed. Yellow: a bank; blue: a ditch; dashed red: a known work that was missed. Only the shape on the known work is drawn. Terrain: Environment Agency (England), IGN LiDAR HD (France), AHN (Netherlands).*
 
-- **Hits on the test places: 0 of 4 closed works at the default threshold.** At 0.07 m: 1 of 4, and 1 in part. The three tuning hits are a deep ditch and two barrows with a marked hollow. The detector finds a closed work whose bank or ditch stands 0.2 m or more out of the ground over most of its outline. It misses the faint ones, which are most of what a trained reader finds.
-- **Shapes that are not the known work: 105 on 3.1 km², 33 per km², at the default.** They are not spread evenly: 56 on the 0.64 km² of the Camp d'Affrique (old field strips, quarries, tracks), 26 on the hummocky dune ground of CHT-NL-004, none on five boxes. At 0.07 m: 357, 114 per km².
-- **The promontory fort is not found**, as expected: its ramparts do not close.
-- **In the batch runs**: 189 candidates on the 4 km² of the Séry polygon (47 per km²), the known enclosure first. 713 on the 5 km² of Fort Ancient (143 per km²), whose ravines draw closed ridges everywhere; the slope factor leaves 32 of them at a score of 0.5 or above. 186 on the 3 km² of the Veluwe, 11 at 0.5 or above.
-- **Mounds mislead it.** A mound leaves a hollow ring around it in the fine relief, so a natural hummock reads as a ring ditch. The two barrows found were found that way. Mounds are the business of the [mound detector](/features/visualization-modes#tells-mound-candidate-detection--beta).
+![Six squares of fine relief, 600 m across, of ground with no known work: flat forest, steep ground, quarries, forest tracks, plough ridges and shell holes, each with the shapes the detector keeps at a score of 0.7 or above, from 3 on the shell holes to 22 on the forest tracks](/screenshots/forest-screening/detector-empty-ground.jpg)
 
-So the candidates are a list to sort by score and look at, on ground that is not hummocky or cut by ravines. A strong, regular enclosure comes first, as at Séry. They are no substitute for reading the pictures, and nothing is dropped because the detector did not flag it: the sheets are ranked without it.
+*Empty ground of the test half, with the shapes kept at 0.7 or above: these are the false alarms a reader has to set aside. Field plots, strips of ridge and furrow and the compartments between forest rides close like enclosures. Terrain: IGN LiDAR HD, Environment Agency.*
 
-Left to do: a test on more listed works, above all faint ones; ovals and polygons with more than four sides; works wider than 140 m; a noise estimate per sheet instead of a fixed height; the detector as a mode of the app, in the frame of the mound detector.
+The reading, honestly:
+
+- **It is better, moderately.** On the test half it finds 26 of the 30 closed works against 20, and at an equal number of other shapes it finds four to eight more (21 against 16 at about 25 per km², 17 against 13 at about 5 per km²). At the very top of the list the gain is on the tuning half only (32 against 29 in the first three there, 18 against 17 here): part of what the score learnt is particular to the places it was fitted on.
+- **Lowering the old threshold alone did little**: 0.07 m with the old score found two more works and doubled the other shapes. The gain comes from the fitted score, which is what lets the bar go down.
+- **Without the score cut the list is long**: 261 shapes per km², five times the old count. The cut is not optional. At the batch's default of 0.7, a 1 km sheet of this kind of ground carries about 25 shapes that are not the work, at 0.9 about 5.
+- **Twelve of the 30 known works of the test half are not in the first three of their box.** A reader who only opens the top of the list misses them.
+- **Faint works are still missed.** The four test misses: the two barrows with a faint ring (CHTHONOS NL-701 and UK-034, none of the two found by any version), a faint rectangle of 90 × 55 m with inner divisions (CHTHONOS FR-020), a faint ring of bumps of 65 m. The one tuning miss is a low four-sided bank in a field. Four more are found far down their list (ranks 21 to 54): a mound with a faint ditch in rough ground, a moat in a wood, a rampart of 130 × 55 m, a three-sided rampart on a steep hilltop.
+- **Forest tracks and field plots are what the score cut does not remove**: 17 shapes per km² remain at 0.9 on the Tronçais box, whose rides and compartments close like enclosures.
+- **43 of the 110 published places have nothing this detector can find**: mounds without a ring, which are the business of the [mound detector](/features/visualization-modes#tells-mound-candidate-detection--beta), and works that no longer close.
+- **England weighs most** (47 of the 67 closed works), on the Environment Agency's 1 m model, mostly under grass. French forest is 15 works. The figures say less about deep forest than about parkland and pasture.
+- **The places were read by us on fine relief, once.** A second reader would move some labels, above all the "faint" and "nothing closed" ones.
+
+### Out of reach
+
+- **Promontory forts and cross-banks.** Their ramparts do not close, and the method is the closing. The Camp d'Affrique and five others in the set are not found and are not expected to be. They need a detector of long banks across a spur, which this is not.
+- **Long narrow rectangles** (a side under half the other): too few rays hold on the short sides.
+- **Two rings on one centre**: the stronger is answered, the weaker is taken for its companion.
+- **Works over 200 m**, and works cut by the edge of a sheet (sheets do not overlap).
+- **Closed plots that are not earthworks**: field boundaries, ridge and furrow, forest compartments. The detector reads a closed bank, not its age.
+
+In the batch run the candidates are a list to sort by score and look at. They are no substitute for reading the pictures, and nothing is dropped because the detector did not flag it: the sheets are ranked without it.
+
+Left to do: more works under French and German forest, with a second reader (and each label's position checked against the relief, after the one found wrong); a detector of open banks for promontory forts; ovals and polygons with more than four sides; overlapping sheets; a noise estimate per sheet in place of the fixed 0.07 m; the detector as a mode of the app, in the frame of the mound detector.
 
 ## Related
 

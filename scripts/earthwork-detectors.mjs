@@ -3,7 +3,9 @@
 // (`--detect rings,rectangles`). They answer candidates with a score, for a
 // person to look at: on real ground most candidates are not sites (see
 // docs/content/docs/features/forest-screening.mdx, "Detectors", for the
-// counts measured on known sites).
+// counts measured on 110 published places and 16 boxes of empty ground,
+// scripts/earthwork-ground-truth.json, by
+// scripts/evaluate-earthwork-detectors.mjs).
 //
 // The method, the same for every shape. The ground is first reduced to its
 // fine relief (height minus a Gaussian blur of a few metres), where a bank is
@@ -18,6 +20,16 @@
 // closed work from a straight bank, which crosses two rays only. The shape is
 // read afterwards from the points of the track: a ring when they sit at one
 // distance of their centre, a rectangle when they fit four sides better.
+//
+// Since 2026-12-26 a track is kept from 0.07 m and judged afterwards by a
+// score fitted on known works (`SCORE_WEIGHTS`), from measures of the track:
+// how complete and how even it is, how far it stands above the other ridges
+// of its rays and above the roughness of the ground, whether the ground
+// steps across it, whether a ditch runs beside the bank, the slope. A second
+// pass at half the resolution reads works of 140 to 200 m. A bank and the
+// ditch beside it are one answer; a work inside another stays its own.
+// Out of reach: banks that do not close (promontory forts), long narrow
+// rectangles, of two rings on one centre the weaker, works over 200 m.
 //
 // It replaces scripts/prototype-ring-detector.mjs (2026-12-24), which read
 // fixed circles and was only run on made-up ground.
@@ -106,7 +118,8 @@ export function slopeDegrees(heights, width, height, pixelM) {
 // The score: a logistic of the measures of a track, fitted on the tuning
 // half of scripts/earthwork-ground-truth.json (the known works against every
 // other shape of the tuning boxes, known-site boxes and empty ground alike)
-// by scripts/evaluate-earthwork-detectors.mjs --fit. The test half was not
+// by scripts/evaluate-earthwork-detectors.mjs --fit (of the tracks on a
+// work, its fullest fifth; a small ridge penalty). The test half was not
 // used. Order: SCORE_FEATURES.
 export const SCORE_FEATURES = ["bias", "completeness", "gap", "logHeight", "fit", "evenness", "dominance", "smoothness", "twoSided", "pair", "slope", "clutter", "snr"]
 export const SCORE_WEIGHTS = [-7.44, 5.45, -1.42, 2.07, -1.17, -3.85, 5.88, -0.46, 0.02, 0.64, -0.36, -0.23, 3.09]

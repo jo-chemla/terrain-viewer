@@ -63,7 +63,7 @@ export function matchOf(shape, works, pixelM) {
 /** Logistic weights of the score from labelled tracks ({ x: inputs, y: 0 | 1, site, weight }):
  *  each known work counts once, whatever the number of tracks on it, and the
  *  other tracks together weigh as much as the works. */
-export function fitScore(rows, { l2 = 0.02, steps = 6000 } = {}) {
+export function fitScore(rows, { l2 = 0.002, steps = 6000 } = {}) {
   const perSite = {}
   for (const r of rows) if (r.y) perSite[r.site] = (perSite[r.site] || 0) + 1
   const nPos = Object.keys(perSite).length
@@ -130,8 +130,13 @@ async function main() {
     const found = detectEarthworks(m.heights, m.width, m.height, m.res, { minHeightM: Number(o["min-height"]), maxSizeM: Number(o["max-size"]), features: true, dedupe: !o.fit })
     const seconds = (Date.now() - t0) / 1000
     if (o.fit) {
-      // Every track of the works, one in five of the others (weighing five).
-      for (const c of found) { const y = matchOf(c, works, m.res); if (y === 1 || (y === 0 && (c.x * 7 + c.y * 13) % 1 < 0.2)) tracks.push({ x: scoreInputs(c), y, site: p.id, weight: y ? 1 : 5 }) }
+      // Of the tracks on a known work, the fullest fifth stand for it (the
+      // others are scans from off its centre); every other track is kept,
+      // but the ones on a part of a work, which are neither.
+      const on = []
+      for (const c of found) { const y = matchOf(c, works, m.res); if (y === 1) on.push(c); else if (y === 0) tracks.push({ x: scoreInputs(c), y, site: p.id }) }
+      on.sort((a, b) => b.completeness * b.dominance - a.completeness * a.dominance)
+      for (const c of on.slice(0, Math.max(3, Math.ceil(on.length / 5)))) tracks.push({ x: scoreInputs(c), y: 1, site: p.id })
       console.log(`${p.id}: ${found.length} tracks`)
       continue
     }
