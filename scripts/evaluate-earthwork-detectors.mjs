@@ -158,8 +158,8 @@ async function main() {
     const faint = works.filter((r) => r.p.faint)
     if (faint.length) console.log(`  (faint ones  ${faint.filter((r) => r.hit).length} of ${faint.length})`)
     console.log(`  other shapes: ${perKm2(boxes).toFixed(0)} per km² on the ${sum(boxes.map((r) => r.km2)).toFixed(2)} km² of the known places, ${perKm2(empty).toFixed(0)} per km² on the ${sum(empty.map((r) => r.km2)).toFixed(2)} km² of ground with no known work`)
-    for (const t of [0.3, 0.5, 0.7, 0.9]) console.log(`  at a score of ${t} or above: ${works.filter((r) => r.hit && r.hit.score >= t).length} of ${works.length} found, ${perKm2(boxes, t).toFixed(1)} and ${perKm2(empty, t).toFixed(1)} other shapes per km²`)
-    for (const k of [...new Set(empty.map((r) => r.p.kind))]) { const E = empty.filter((r) => r.p.kind === k); console.log(`  ${k.padEnd(20)} ${perKm2(E).toFixed(0)} per km², ${perKm2(E, 0.5).toFixed(1)} at 0.5 or above`) }
+    for (const t of [0.3, 0.5, 0.7, 0.8, 0.9, 0.95]) console.log(`  at a score of ${t} or above: ${works.filter((r) => r.hit && r.hit.score >= t).length} of ${works.length} found, ${perKm2(boxes, t).toFixed(1)} and ${perKm2(empty, t).toFixed(1)} other shapes per km²`)
+    for (const k of [...new Set(empty.map((r) => r.p.kind))]) { const E = empty.filter((r) => r.p.kind === k); console.log(`  ${k.padEnd(20)} ${perKm2(E).toFixed(0)} per km², ${perKm2(E, 0.7).toFixed(1)} at 0.7 or above, ${perKm2(E, 0.9).toFixed(1)} at 0.9 or above`) }
   }
   console.log(`\n${sum(rows.map((r) => r.seconds)).toFixed(0)} s of detection on ${sum(rows.map((r) => r.km2)).toFixed(2)} km²`)
   if (o.json) await writeFile(o.json, JSON.stringify(rows.map((r) => ({ id: r.p.id, role: r.p.role, rank: r.rank, km2: r.km2, seconds: r.seconds, found: r.found }))))
