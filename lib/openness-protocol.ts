@@ -27,7 +27,7 @@ import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./
 
 export type OpennessMode = "positive" | "negative"
 
-// The end, `&compute=webgl2` or `&compute=webgpu`, is the beta GPU path (lib/relief-compute.ts).
+// The end, `&compute=webgl2`, `webgpu` or `auto`, is the beta GPU path (lib/relief-compute.ts).
 const OPENNESS_URL_RE = new RegExp(String.raw`^openness:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?r=(\d+)&mode=(positive|negative)&precision=(precise|fast)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 export function buildOpennessProtocolUrl(

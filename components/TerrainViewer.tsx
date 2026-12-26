@@ -1,6 +1,7 @@
 "use client"
 
 import { registerHostDownFix } from "@/lib/host-health"
+import { gpuLevelCache, gpuStats } from "@iconem/dem-core"
 import { openSettingsAt } from "@/lib/toast-actions"
 import { BuildingShadowLayer } from "@/components/LayersAndSources/BuildingShadowLayer"
 import { LandmarksLayers } from "@/components/LayersAndSources/LandmarksLayers"
@@ -2673,7 +2674,9 @@ export function TerrainViewer() {
   // Dev-only handle for poking the live maps and state from the console or
   // an automated browser (window.__tv): the agent preview cannot render a
   // style, but map instances and state exist, so constraints can be checked.
-  if (import.meta.env.DEV) window.__tv = { mapRefs, state, setState }
+  // `gpu()`: the tiles each GPU path of the relief modes has answered since
+  // the page loaded (what "auto" really picked) and the levels kept there.
+  if (import.meta.env.DEV) window.__tv = { mapRefs, state, setState, gpu: () => ({ stats: { ...gpuStats }, levels: gpuLevelCache() }) }
   const setBookmarks = useSetAtom(bookmarksAtom)
   const setTerrainLibraryOpen = useSetAtom(terrainLibraryOpenAtom)
   const setBasemapLibraryOpen = useSetAtom(basemapLibraryOpenAtom)

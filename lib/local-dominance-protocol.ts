@@ -30,7 +30,7 @@ import { appDemCore, buildProtocolUrl, type UpstreamEncoding } from "./normal-de
 import { toTileImage, type TileImage } from "./tile-image"
 import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
-// The end, `&compute=webgl2` or `&compute=webgpu`, is the beta GPU path (lib/relief-compute.ts).
+// The end, `&compute=webgl2`, `webgpu` or `auto`, is the beta GPU path (lib/relief-compute.ts).
 const LD_URL_RE = new RegExp(String.raw`^local-dominance:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?rmin=(\d+)&rmax=(\d+)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 export function buildLocalDominanceProtocolUrl(

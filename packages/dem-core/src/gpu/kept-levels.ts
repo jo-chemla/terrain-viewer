@@ -75,6 +75,15 @@ export class KeptLevels<T> {
     }
   }
 
+  /** Drops one entry and frees it (levels a device refused). */
+  delete(key: string): void {
+    const entry = this.entries.get(key)
+    if (!entry) return
+    this.entries.delete(key)
+    this.bytes -= entry.bytes
+    this.free(entry.resource)
+  }
+
   /** Forgets everything; `free` false when the context that held them is gone. */
   clear(free: boolean): void {
     if (free) for (const entry of this.entries.values()) this.free(entry.resource)

@@ -9,7 +9,7 @@
 //   const pixels = values ? terrariumTile(values) : cpuPixels(input)
 import { horizonJob, localDominanceJob, localReliefJob, shadowJob, type GpuJob, type LocalReliefGpuInput } from "./jobs.ts"
 import { runWebgl2, webgl2LevelCache, webgl2Supported } from "./webgl2.ts"
-import { runWebgpu, webgpuLevelCache, webgpuSupported } from "./webgpu.ts"
+import { runWebgpu, webgpuLevelCache, webgpuSoftware, webgpuSupported } from "./webgpu.ts"
 import { gpuLevelCacheBytes, levelStats } from "./kept-levels.ts"
 import type { HorizonKernelInput } from "../kernels/horizon.ts"
 import type { LocalDominanceKernelInput } from "../kernels/local-dominance.ts"
@@ -18,12 +18,13 @@ import type { ShadowKernelInput } from "../kernels/shadow.ts"
 export { horizonJob, localDominanceJob, localReliefJob, shadowJob, type GpuJob, type GpuKernel, type LocalReliefGpuInput } from "./jobs.ts"
 export { runReference, atanf } from "./reference.ts"
 export { runWebgl2, webgl2Supported, webgl2Context, setWebgl2Readback, type Webgl2Readback } from "./webgl2.ts"
-export { runWebgpu, webgpuSupported, webgpuDevice } from "./webgpu.ts"
+export { runWebgpu, webgpuSupported, webgpuSoftware, webgpuDevice, webgpuTimeouts, resetWebgpu } from "./webgpu.ts"
 export { setGpuLevelCacheBytes } from "./kept-levels.ts"
 
 export type GpuPath = "webgl2" | "webgpu"
-/** Where a tile is computed. "auto": WebGL 2 where it runs, else WebGPU,
- *  else the CPU. A GPU path that cannot run falls back on the CPU. */
+/** Where a tile is computed. "auto": WebGPU where it runs, else WebGL 2,
+ *  else the CPU (see autoOrder). A GPU path that cannot run falls back on
+ *  the CPU. */
 export type ComputePath = "cpu" | GpuPath | "auto"
 
 /** What the GPU paths did since the page loaded: tiles answered by each,
@@ -42,20 +43,50 @@ export async function gpuSupport(): Promise<{ webgl2: boolean; webgpu: boolean }
   return { webgl2: webgl2Supported(), webgpu: await webgpuSupported() }
 }
 
+/** What runs a job on each path, and what tells a software WebGPU adapter.
+ *  A test puts its own here. */
+export const gpuRunners: { webgl2: (job: GpuJob) => Promise<Float32Array | null>; webgpu: (job: GpuJob) => Promise<Float32Array | null>; webgpuSoftware: () => Promise<boolean> } = {
+  webgl2: runWebgl2, webgpu: runWebgpu, webgpuSoftware,
+}
+
+/** "auto" puts a path that failed `failures` jobs in a row behind the other
+ *  for `retryMs`, so that a path that is there but broken (a device that
+ *  never answers costs its whole wait a tile) is not tried first tile after
+ *  tile. It stays the second choice meanwhile, and is tried first again
+ *  afterwards: a lost device or context comes back. */
+export const gpuAutoRetry = { failures: 3, retryMs: 30000 }
+const failed: Record<GpuPath, { row: number; until: number }> = { webgl2: { row: 0, until: 0 }, webgpu: { row: 0, until: 0 } }
+/** Forgets the failures counted so far (for a test). */
+export function resetGpuAuto(): void {
+  for (const p of ["webgl2", "webgpu"] as const) failed[p] = { row: 0, until: 0 }
+}
+
+/** The order "auto" tries the GPU paths in, now. WebGPU first since
+ *  2026-12-27: a path that is missing or fails hands the job to the next, so
+ *  that WebGL 2 is in more browsers is no reason to try it first, and WebGPU
+ *  was the faster of the two as soon as several tiles are asked at once, as a
+ *  map does (docs: dev/performance, "Which path first"). WebGL 2 goes first
+ *  when the WebGPU adapter is a software one, and while WebGPU keeps failing. */
+export async function autoOrder(): Promise<GpuPath[]> {
+  const order: GpuPath[] = (await gpuRunners.webgpuSoftware().catch(() => false)) ? ["webgl2", "webgpu"] : ["webgpu", "webgl2"]
+  const now = performance.now()
+  const behind = (p: GpuPath) => (failed[p].until > now ? 1 : 0)
+  return order.sort((a, b) => behind(a) - behind(b))
+}
+
 /** Runs a job on a path: n × n values, or null (compute on the CPU). */
 export async function runGpuJob(path: GpuPath | "auto", job: GpuJob | null): Promise<Float32Array | null> {
   if (!job) { gpuStats.fallback++; gpuStats.lastPath = "cpu"; return null }
-  // WebGL 2 first for "auto": every current browser has it, and it was as
-  // fast as WebGPU on the tiles measured (docs: dev/performance).
-  const order: GpuPath[] = path === "auto" ? ["webgl2", "webgpu"] : [path]
+  const order: GpuPath[] = path === "auto" ? await autoOrder() : [path]
   for (const p of order) {
     let values: Float32Array | null = null
     try {
-      values = p === "webgl2" ? await runWebgl2(job) : await runWebgpu(job)
+      values = await gpuRunners[p](job)
     } catch (error) {
       warnOnce(p, error)
     }
-    if (values) { gpuStats[p]++; gpuStats.lastPath = p; return values }
+    if (values) { failed[p].row = 0; gpuStats[p]++; gpuStats.lastPath = p; return values }
+    if (++failed[p].row >= gpuAutoRetry.failures) failed[p].until = performance.now() + gpuAutoRetry.retryMs
   }
   gpuStats.fallback++
   gpuStats.lastPath = "cpu"
@@ -66,7 +97,7 @@ const warned = new Set<string>()
 function warnOnce(path: GpuPath, error: unknown): void {
   if (warned.has(path)) return
   warned.add(path)
-  console.warn(`[dem-core] ${path} compute failed, falling back to the CPU:`, error)
+  console.warn(`[dem-core] ${path} compute failed, another path computes the tile:`, error)
 }
 
 /** Sky view factor × 100, or minus the mean horizon angle in degrees

@@ -19,7 +19,7 @@ import { runHorizonAngleProtocol, type HorizonPrecision } from "./horizon-angle"
 import type { TileImage } from "./tile-image"
 import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
-// The end, `&compute=webgl2` or `&compute=webgpu`, is the beta GPU path (lib/relief-compute.ts).
+// The end, `&compute=webgl2`, `webgpu` or `auto`, is the beta GPU path (lib/relief-compute.ts).
 const SVF_URL_RE = new RegExp(String.raw`^svf:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?r=(\d+)&precision=(precise|fast)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 // `radiusPx` is the user-facing "Search Radius" control — how many same-zoom

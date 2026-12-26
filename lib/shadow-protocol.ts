@@ -19,7 +19,7 @@ import { toTileImage, type TileImage } from "./tile-image"
 import { shadowTile } from "@iconem/maplibre-dem-modes/lighting"
 import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
-// The end, `?compute=webgl2` or `?compute=webgpu`, is the beta GPU path (lib/relief-compute.ts).
+// The end, `?compute=webgl2`, `webgpu` or `auto`, is the beta GPU path (lib/relief-compute.ts).
 const SHADOW_URL_RE = new RegExp(String.raw`^shadow:\/\/(-?[\d.]+)\/(-?[\d.]+)\/(\d+)\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 /** `azimuthDeg`/`altitudeDeg` — same compass-clockwise-from-north / degrees-

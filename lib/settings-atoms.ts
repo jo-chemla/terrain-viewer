@@ -862,7 +862,8 @@ export const tileUrlsBetaEnabledAtom = atom(
 )
 /** Settings > Beta, "GPU compute for relief modes": where the tiles of sky
  *  view, openness, local dominance and cast shadows are computed, the CPU
- *  (default, in workers), WebGL 2 or WebGPU. Local only. The tile-address
+ *  (default, in workers), WebGL 2, WebGPU, or "auto" (WebGPU, else WebGL 2,
+ *  else the CPU). Local only. The tile-address
  *  builders read the choice from lib/relief-compute.ts, kept in step here;
  *  a component that builds such an address reads this atom to draw again
  *  when it changes. */

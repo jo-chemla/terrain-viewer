@@ -3,7 +3,11 @@
 // pixel into another, and that buffer is copied out and mapped. Without
 // `navigator.gpu`, an adapter or a device this path answers null and the
 // caller computes another way. A lost device answers null for the jobs in
-// flight; the next job asks for a new one.
+// flight; the next job asks for a new one. A device that does not answer
+// (no adapter after START_TIMEOUT_MS, no values after READ_TIMEOUT_MS) and a
+// job the device refuses (a validation or out-of-memory error, which WebGPU
+// reports apart and does not throw) answer null too: never a tile of zeros,
+// never a tile that waits for good.
 //
 // The coarse levels of a job (ancestor grids, shared by the tiles under one
 // ancestor) are kept in buffers of their own between tiles: see
@@ -39,17 +43,41 @@ interface GpuDevice {
   createComputePipelineAsync(descriptor: { layout: unknown; compute: { module: unknown; entryPoint: string } }): Promise<GpuComputePipeline>
   createBindGroup(descriptor: { layout: GpuBindGroupLayout; entries: { binding: number; resource: { buffer: GpuBuffer } }[] }): unknown
   createCommandEncoder(): GpuCommandEncoder
+  pushErrorScope(filter: "validation" | "out-of-memory"): void
+  popErrorScope(): Promise<{ message: string } | null>
   limits: { maxStorageBufferBindingSize: number }
 }
-interface GpuRoot { requestAdapter(options?: { powerPreference?: string }): Promise<{ requestDevice(): Promise<GpuDevice> } | null> }
+interface GpuAdapter {
+  requestDevice(): Promise<GpuDevice>
+  /** A software adapter (SwiftShader, WARP, llvmpipe): on `info` in today's
+   *  browsers, on the adapter itself in older ones. */
+  info?: { isFallbackAdapter?: boolean }
+  isFallbackAdapter?: boolean
+}
+interface GpuRoot { requestAdapter(options?: { powerPreference?: string }): Promise<GpuAdapter | null> }
 
 const MAP_READ = 0x0001, COPY_SRC = 0x0004, COPY_DST = 0x0008, STORAGE = 0x0080
 const MAP_MODE_READ = 0x0001
 const STAGE_COMPUTE = 0x4
 const WORKGROUP = 8
 
+/** How long a job waits for the device, and for its values, before it is
+ *  given up (the caller computes another way). The same 5 s as the WebGL 2
+ *  read. A test shortens them. */
+export const webgpuTimeouts = { startMs: 10000, readMs: 5000 }
+
+const LATE = Symbol("late")
+function within<T>(promise: Promise<T>, ms: number): Promise<T | typeof LATE> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve(LATE), ms)
+    promise.then((value) => { clearTimeout(timer); resolve(value) }, (error) => { clearTimeout(timer); reject(error) })
+  })
+}
+
 interface State {
   device: GpuDevice
+  /** The adapter computes on the CPU (a software fallback). */
+  software: boolean
   layout: GpuBindGroupLayout
   pipelineLayout: unknown
   pipelines: Map<GpuKernel, Promise<GpuComputePipeline>>
@@ -69,13 +97,17 @@ function gpuRoot(): GpuRoot | undefined {
 }
 
 async function start(): Promise<State | null> {
-  const adapter = await gpuRoot()?.requestAdapter({ powerPreference: "high-performance" })
+  // Chrome ignores the preference on Windows and says so in the console at
+  // every page load (crbug.com/369219127): not asked there.
+  const windows = /Win/.test((navigator as unknown as { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform ?? "")
+  const adapter = await gpuRoot()?.requestAdapter(windows ? undefined : { powerPreference: "high-performance" })
   if (!adapter) return null
   const device = await adapter.requestDevice()
   const layout = device.createBindGroupLayout({
     entries: [0, 1, 2, 3, 4].map((binding) => ({ binding, visibility: STAGE_COMPUTE, buffer: { type: binding === 4 ? "storage" : "read-only-storage" } })),
   })
-  const mine: State = { device, layout, pipelineLayout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), pipelines: new Map(), buffers: [null, null, null, null, null], kept: new KeptLevels<GpuBuffer>((buffer) => buffer.destroy()), readBuffers: new Map() }
+  const software = !!(adapter.info?.isFallbackAdapter ?? adapter.isFallbackAdapter)
+  const mine: State = { device, software, layout, pipelineLayout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), pipelines: new Map(), buffers: [null, null, null, null, null], kept: new KeptLevels<GpuBuffer>((buffer) => buffer.destroy()), readBuffers: new Map() }
   return mine
 }
 
@@ -99,9 +131,29 @@ export function webgpuLevelCache(): { entries: number; bytes: number } {
   return current ? { entries: current.kept.size, bytes: current.kept.bytes } : { entries: 0, bytes: 0 }
 }
 
+/** The device, or null when there is none or it has not answered in time
+ *  (it may still answer a later job). */
+async function readyInTime(): Promise<State | null> {
+  const s = await within(ready(), webgpuTimeouts.startMs)
+  return s === LATE ? null : s
+}
+
 /** Whether `navigator.gpu` gives a device (asks for it). */
 export async function webgpuSupported(): Promise<boolean> {
-  return (await ready()) !== null
+  return (await readyInTime()) !== null
+}
+
+/** Whether the device computes on the CPU (a software adapter, as Chrome
+ *  gives when the graphics card is blocked): "auto" then tries WebGL 2
+ *  first. False without a device. */
+export async function webgpuSoftware(): Promise<boolean> {
+  return (await readyInTime())?.software ?? false
+}
+
+/** Forgets the device, as when the page loads (for a test). */
+export function resetWebgpu(): void {
+  state = undefined
+  current = undefined
 }
 
 /** The page's device, for a test that loses it (`destroy()`). */
@@ -134,9 +186,10 @@ function bufferOf(s: State, slot: number, bytes: number, usage: number): GpuBuff
 }
 
 /** Runs a job: n × n values, or null when WebGPU cannot (unsupported, the
- *  device lost, a grid above the device's limit). */
+ *  device lost or silent, a grid above the device's limit, a job the device
+ *  refuses). */
 export async function runWebgpu(job: GpuJob): Promise<Float32Array | null> {
-  const s = await ready()
+  const s = await readyInTime()
   if (!s) return null
   const { device } = s
   const levelBytes = levelBytesOf(job)
@@ -146,6 +199,11 @@ export async function runWebgpu(job: GpuJob): Promise<Float32Array | null> {
     // From here to submit nothing awaits: jobs share the input buffers, and
     // the queue runs each job's writes and its pass in the order given.
     const outBytes = job.n * job.n * 4
+    // WebGPU does not throw on a call it refuses: the commands are dropped
+    // and the read would then hold the values of another tile, or zeros.
+    // The two scopes catch it (popped below, before anything awaits).
+    device.pushErrorScope("out-of-memory")
+    device.pushErrorScope("validation")
     const params = bufferOf(s, 0, job.params.byteLength, STORAGE | COPY_DST)
     const grid = bufferOf(s, 1, job.grid.byteLength, STORAGE | COPY_DST)
     const aux = bufferOf(s, 2, job.aux.byteLength, STORAGE | COPY_DST)
@@ -185,7 +243,24 @@ export async function runWebgpu(job: GpuJob): Promise<Float32Array | null> {
     pass.end()
     encoder.copyBufferToBuffer(out, 0, read, 0, outBytes)
     device.queue.submit([encoder.finish()])
-    await read.mapAsync(MAP_MODE_READ)
+    const refused = Promise.all([device.popErrorScope(), device.popErrorScope()])
+    const mapped = read.mapAsync(MAP_MODE_READ)
+    // Whatever happens to one, the other is not left without a handler.
+    refused.catch(() => {})
+    mapped.catch(() => {})
+    const done = await within(Promise.all([refused, mapped]), webgpuTimeouts.readMs)
+    if (done === LATE) {
+      // A device that no longer answers: the buffer is not used again.
+      read.destroy()
+      return null
+    }
+    if (done[0][0] || done[0][1]) {
+      // Refused: these kept levels may never have been written.
+      if (key) s.kept.delete(key)
+      read.unmap()
+      free.push(read)
+      return null
+    }
     const values = new Float32Array(read.getMappedRange().slice(0))
     read.unmap()
     free.push(read)

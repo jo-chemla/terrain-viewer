@@ -11,10 +11,13 @@
 // keys on the address, so a tile of one path is never served for another and
 // a change of the setting draws the tiles again. "cpu" adds nothing: the
 // addresses, and the cache entries, of before the setting existed.
+//
+// "auto" (since 2026-12-27) lets the core choose for each tile: WebGPU, else
+// WebGL 2, else the CPU (autoOrder in packages/dem-core/src/gpu/index.ts).
 import type { ComputePath } from "@iconem/dem-core"
 
-export type ReliefComputePath = "cpu" | "webgl2" | "webgpu"
-export const RELIEF_COMPUTE_PATHS: readonly ReliefComputePath[] = ["cpu", "webgl2", "webgpu"]
+export type ReliefComputePath = "cpu" | "auto" | "webgl2" | "webgpu"
+export const RELIEF_COMPUTE_PATHS: readonly ReliefComputePath[] = ["cpu", "auto", "webgl2", "webgpu"]
 
 let current: ReliefComputePath = "cpu"
 
@@ -30,9 +33,9 @@ export function reliefComputeQuery(first: "?" | "&"): string {
 }
 
 /** The end of a tile-address pattern that reads the path back (one group). */
-export const RELIEF_COMPUTE_QUERY_RE = "(?:[?&]compute=(webgl2|webgpu))?"
+export const RELIEF_COMPUTE_QUERY_RE = "(?:[?&]compute=(webgl2|webgpu|auto))?"
 
 /** The path an address asks for. */
 export function reliefComputeOf(captured: string | undefined): ComputePath {
-  return captured === "webgl2" || captured === "webgpu" ? captured : "cpu"
+  return captured === "webgl2" || captured === "webgpu" || captured === "auto" ? captured : "cpu"
 }

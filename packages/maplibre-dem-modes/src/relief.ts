@@ -42,7 +42,7 @@ export interface ReliefOptions extends CommonModeOptions {
   /** Sky-view factor, openness: compass directions searched, 8 (default) or 16. */
   directions?: HorizonDirections
   /** Where the tiles are computed: "cpu" (default, in workers), "webgl2",
-   *  "webgpu", or "auto" (WebGL 2 where it runs, else WebGPU, else the CPU).
+   *  "webgpu", or "auto" (WebGPU where it runs, else WebGL 2, else the CPU).
    *  Beta. A GPU path that cannot run in this browser falls back on the CPU.
    *  It computes in 32-bit floats: the same values within 1/256 of a tile
    *  unit, not the same bytes. */

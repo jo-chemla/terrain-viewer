@@ -1,7 +1,7 @@
 // node scripts/test-lib.mjs lib/relief-compute.test.ts
 // The beta GPU path in the tile addresses of sky view, openness, local
 // dominance and cast shadows: absent for the CPU (the addresses of before),
-// written and read back for WebGL 2 and WebGPU.
+// written and read back for WebGL 2, WebGPU and "auto" (the core chooses).
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { reliefComputeOf, reliefComputePath, setReliefComputePath } from "./relief-compute"
@@ -33,7 +33,7 @@ test("a GPU path is part of the address, and the protocol reads it", async () =>
   const aborted = new AbortController()
   aborted.abort()
   try {
-    for (const path of ["cpu", "webgl2", "webgpu"] as const) {
+    for (const path of ["cpu", "auto", "webgl2", "webgpu"] as const) {
       setReliefComputePath(path)
       for (const [name, build] of Object.entries(builders)) {
         const url = build().replace("{z}", "10").replace("{x}", "530").replace("{y}", "360")
@@ -47,6 +47,7 @@ test("a GPU path is part of the address, and the protocol reads it", async () =>
     setReliefComputePath("cpu")
   }
   assert.equal(reliefComputeOf("webgpu"), "webgpu")
+  assert.equal(reliefComputeOf("auto"), "auto")
   assert.equal(reliefComputeOf(undefined), "cpu")
   assert.equal(reliefComputeOf("nonsense"), "cpu")
 })
