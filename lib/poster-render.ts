@@ -23,9 +23,9 @@ import { drawnCredits } from "./stated-credit"
 import {
   CHUNK_MARGIN_PX, MAX_PIECE_CANVAS_PX, POSTER_MADE_WITH, buildPosterExif, buildPosterPdf, creditsText, formatCoordinates, formatScale,
   frameCenter, frameGroundWidthM, jpegWithMetadata, mapScale, niceScaleBar, paperMm, paperPixels, pngWithMetadata, posterLayout, posterPdfInfo,
-  posterCustomLayerPlan, posterPngText, posterRenderPlan, posterSeenPlan, printModeAddress, rasterTileZoom, seenHorizon, tileSourceNeed, PAPER_SIZES, EARTH_CIRCUMFERENCE_M,
+  frameBox, isTellsSource, lngLatBox, posterCustomLayerPlan, posterNotices, posterPngText, unprintedKindOf, posterRenderPlan, posterSeenPlan, printModeAddress, rasterTileZoom, seenHorizon, tileSourceNeed, PAPER_SIZES, EARTH_CIRCUMFERENCE_M,
   type PaperId, type PosterDpi, type PosterFormat, type PosterFrame, type PosterLayout, type PosterMetadata, type PosterOrientation,
-  type PosterStyle, type PosterView, type Rect, type Size, type TileSourceNeed,
+  type Box, type PosterNotice, type PosterStyle, type PosterView, type Rect, type Size, type TileSourceNeed, type UnprintedLayer,
 } from "./poster"
 
 export interface PosterOptions {
@@ -128,16 +128,33 @@ function tileProgress(map: maplibregl.Map): TileProgress {
  *  after `timeoutMs` (the frame it holds then may miss tiles). `onTiles` is
  *  told a few times a second how many of the view's tiles are in. */
 const waitForIdle = (map: maplibregl.Map, timeoutMs: number, signal?: AbortSignal, onTiles?: (tiles: TileProgress) => void) => new Promise<boolean>((resolve, reject) => {
-  const stop = () => { clearTimeout(timer); clearInterval(poll); signal?.removeEventListener("abort", onAbort); map.off("idle", onIdle) }
+  const canvas = map.getCanvas()
+  const stop = () => { clearTimeout(timer); clearInterval(poll); signal?.removeEventListener("abort", onAbort); canvas.removeEventListener("webglcontextlost", onLost); map.off("idle", onIdle) }
   const finish = (complete: boolean) => { stop(); resolve(complete) }
   const onIdle = () => finish(true)
   const onAbort = () => { stop(); reject(abortError()) }
+  // A map whose context is lost draws no frame and never comes to rest.
+  const onLost = () => { stop(); reject(new ContextLostError()) }
+  if (contextLost(map)) { reject(new ContextLostError()); return }
   const timer = setTimeout(() => finish(false), timeoutMs)
   const poll = setInterval(() => onTiles?.(tileProgress(map)), 250)
   signal?.addEventListener("abort", onAbort)
+  canvas.addEventListener("webglcontextlost", onLost)
   map.once("idle", onIdle)
   map.triggerRepaint()
 })
+
+/** The print map's WebGL context was lost (the graphics driver restarted,
+ *  the GPU ran out of memory, the browser took the context back): what its
+ *  canvas holds is blank. The piece is drawn again on a new map. */
+class ContextLostError extends Error {
+  constructor() { super("The print map's WebGL context was lost"); this.name = "ContextLostError" }
+}
+const contextLost = (map: maplibregl.Map): boolean => {
+  try { return !!(map.painter?.context?.gl as WebGLRenderingContext | undefined)?.isContextLost() } catch { return false }
+}
+/** How many times a poster starts a piece again on a new map after its context was lost. */
+const CONTEXT_RETRIES = 2
 
 /** A piece whose tiles are computed in the browser (sky view, openness at a
  *  deep zoom) can take minutes; past this it is drawn as it is and reported. */
@@ -185,7 +202,8 @@ export function maxPieceCanvasPx(live: maplibregl.Map): number {
 
 /** The live map's style, made for the print: raster tiles sized for the
  *  print's pixel density, the relief modes' pixel radii scaled to the print's
- *  tile zoom (printModeAddress), no custom (WebGL) layers, which belong to the live
+ *  tile zoom (printModeAddress), no tells detector (its candidates at the
+ *  print's zoom are not the screen's), no custom (WebGL) layers, which belong to the live
  *  map's context (addCustomLayers puts copies of the printable ones back),
  *  Mercator. Top-down, the terrain mesh and the sky go; as
  *  seen, they stay, the sky's own colours made transparent: MapLibre places
@@ -197,6 +215,8 @@ function printStyle(live: maplibregl.Map, tileDivisor: number, seen: boolean, pr
   const layerSources = new Set(style.layers.map((layer) => (layer as { source?: string }).source))
   const sources: maplibregl.StyleSpecification["sources"] = {}
   for (const [id, source] of Object.entries(style.sources)) {
+    // The tells detector: not on a poster (posterNoticesFor says so), and not run for it.
+    if (isTellsSource(id)) continue
     if (source.type !== "raster" && source.type !== "raster-dem") { sources[id] = source; continue }
     // The DEM that only carries the terrain mesh keeps the tiles the live map already has.
     if (seen && id === style.terrain?.source && !layerSources.has(id)) { sources[id] = source; continue }
@@ -208,7 +228,7 @@ function printStyle(live: maplibregl.Map, tileDivisor: number, seen: boolean, pr
     sources[id] = { ...source, tileSize, ...(source.tiles ? { tiles: source.tiles.map((address) => printModeAddress(address, deeper)) } : {}) }
   }
   const layers = style.layers
-    .filter((layer) => (layer.type as string) !== "custom")
+    .filter((layer) => (layer.type as string) !== "custom" && !isTellsSource((layer as { source?: string }).source))
     .map((layer) => (layer.type === "raster" ? { ...layer, paint: { ...layer.paint, "raster-fade-duration": 0 } } : layer))
   const { terrain, sky, ...flat } = style
   const print: maplibregl.StyleSpecification = { ...flat, sources, layers, projection: { type: "mercator" } }
@@ -252,10 +272,89 @@ export function posterCustomLayers(live: maplibregl.Map) {
   }))
 }
 
-/** The ids of the layers of the live map a poster leaves out (drawn by WebGL
- *  code that cannot be copied to the print map): the panel names them. */
-export function posterUndrawnLayers(live: maplibregl.Map): string[] {
-  return posterCustomLayers(live).skipped
+type Bounds = [west: number, south: number, east: number, north: number]
+const isBounds = (b: unknown): b is Bounds => Array.isArray(b) && b.length === 4 && b.every((v) => typeof v === "number" && Number.isFinite(v))
+
+/** Where the landmark models now drawn stand: the bounds of the library's
+ *  resident models (a private field of maplibre-landmarks, checked); null
+ *  when it cannot be read. */
+function landmarkModelBounds(implementation: object): Bounds[] | null {
+  const residency = (implementation as { landmarks?: { residency?: { models?: () => { entry?: { bounds?: unknown } }[] } } }).landmarks?.residency
+  if (typeof residency?.models !== "function") return null
+  try { return residency.models().map((m) => m.entry?.bounds).filter(isBounds) } catch { return null }
+}
+
+/** The footprints of the maps an Allmaps layer warps: each map's mask, in
+ *  degrees; the layer's whole extent when the maps cannot be listed; none
+ *  while the annotation is still loading. */
+function warpedMapBounds(implementation: object): Bounds[] {
+  const layer = implementation as { getWarpedMaps?: () => { geoMaskBbox?: unknown }[]; getBounds?: () => unknown }
+  try {
+    const maps = layer.getWarpedMaps?.().map((m) => m.geoMaskBbox).filter(isBounds)
+    if (maps?.length) return maps
+    const all = layer.getBounds?.() as [[number, number], [number, number]] | undefined
+    const flat = all && [all[0]?.[0], all[0]?.[1], all[1]?.[0], all[1]?.[1]]
+    return isBounds(flat) ? [flat] : []
+  } catch { return [] }
+}
+
+/** Zooms below which maplibre-landmarks draws no roof and no tree. */
+const ROOFS_MIN_ZOOM = 14, TREES_MIN_ZOOM = 16
+
+/** What the poster of `target` will miss: the layers of the live map that
+ *  cannot be printed (3D landmark models, roofs and trees, maps warped by
+ *  Allmaps, the tells detector's candidates) and have something inside the
+ *  frame now. A layer that is on with nothing of it in the frame is not
+ *  told, nor one that is off. `aspect` is the picture's width over height. */
+export function posterNoticesFor(live: maplibregl.Map, target: PosterTarget, aspect: number): PosterNotice[] {
+  const seen = target.view === "seen"
+  // Top-down the frame is on the ground (Mercator fractions, which wrap); as seen it is on the screen.
+  const frame: Box = seen
+    ? { minX: target.frameCss.x, minY: target.frameCss.y, maxX: target.frameCss.x + target.frameCss.width, maxY: target.frameCss.y + target.frameCss.height }
+    : frameBox(target.frame, aspect)
+  const place = (b: Bounds): Box => {
+    if (!seen) return lngLatBox(b)
+    const points = ([[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]] as [number, number][]).map((p) => live.project(p))
+    return { minX: Math.min(...points.map((p) => p.x)), minY: Math.min(...points.map((p) => p.y)), maxX: Math.max(...points.map((p) => p.x)), maxY: Math.max(...points.map((p) => p.y)) }
+  }
+  // What is drawn across the whole view (roofs, trees): the screen as seen, the view's bounds top-down.
+  const view = (): Box[] => {
+    if (seen) return [frame]
+    try { const b = live.getBounds(); return [lngLatBox([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()])] } catch { return [] }
+  }
+  const layers: UnprintedLayer[] = []
+  try {
+    const zoom = live.getZoom()
+    for (const id of posterCustomLayers(live).skipped) {
+      const kind = unprintedKindOf(id)
+      const implementation = customImplementation(live, id)
+      if (!implementation) continue
+      if (kind === "landmarks") layers.push({ kind, boxes: landmarkModelBounds(implementation)?.map(place) ?? view() })
+      else if (kind === "roofs") layers.push({ kind, boxes: zoom >= ROOFS_MIN_ZOOM ? view() : [] })
+      else if (kind === "trees") layers.push({ kind, boxes: zoom >= TREES_MIN_ZOOM ? view() : [] })
+      else if (kind === "warped") layers.push({ kind, boxes: warpedMapBounds(implementation).map(place) })
+      else layers.push({ kind, id, boxes: [] })
+    }
+    const tells = tellsCandidates(live)
+    if (tells) layers.push({ kind: "tells", boxes: tells.map(([lng, lat]) => place([lng, lat, lng, lat])) })
+  } catch { /* no style yet: nothing to tell */ }
+  return posterNotices(frame, layers, seen ? 0 : 1)
+}
+
+/** The tells detector's candidates the live map shows (longitude, latitude),
+ *  or null when the detector is off or its markers hidden (the layer stays
+ *  mounted, painted with no stroke: components/LayersAndSources/MapLayers.tsx). */
+function tellsCandidates(live: maplibregl.Map): [number, number][] | null {
+  const layer = live.getLayer("tells-markers") as unknown as { source?: string; sourceLayer?: string } | undefined
+  if (!layer?.source || !isTellsSource(layer.source)) return null
+  const stroke = live.getPaintProperty("tells-markers", "circle-stroke-width")
+  if (typeof stroke === "number" && stroke <= 0) return null
+  const out: [number, number][] = []
+  for (const feature of live.querySourceFeatures(layer.source, layer.sourceLayer ? { sourceLayer: layer.sourceLayer } : undefined)) {
+    const g = feature.geometry
+    if (g.type === "Point") out.push([g.coordinates[0], g.coordinates[1]])
+  }
+  return out
 }
 
 /** Copies the live map's printable custom layers into the print map, each
@@ -445,6 +544,8 @@ export interface PictureResult {
   pieces: number
   /** The piece canvas, in device pixels. */
   canvas: Size
+  /** Times the print map's WebGL context was lost and a piece drawn again on a new map. */
+  contextLosses: number
 }
 
 /** Draws the picture into `ctx` at `rect`, piece by piece. */
@@ -459,50 +560,116 @@ async function renderMapInto(
   const seen = target.view === "seen" ? posterSeenPlan(picture, dpi, target.frameCss, view, maxCanvas, principalIn(live, target.frameCss)) : null
   const plan = (topdown ?? seen)!
   const pieces: Rect[] = topdown ? topdown.chunks : seen!.pieces
-  const container = document.createElement("div")
-  // On the page (a canvas outside it is not always painted), under everything, unseen.
-  Object.assign(container.style, { position: "fixed", left: "0", top: "0", width: `${plan.canvasCss.width}px`, height: `${plan.canvasCss.height}px`, opacity: "0", pointerEvents: "none", zIndex: "-1" })
-  document.body.appendChild(container)
+  const unshiftable = () => new Error("The view cannot be drawn as seen with this version of the map library (its centre of perspective cannot be moved): draw top-down.")
   let errors = 0
   let incomplete = 0
-  let map: maplibregl.Map | null = null
-  try {
-    const camera = topdown
-      ? { center: [topdown.chunks[0].lng, topdown.chunks[0].lat] as [number, number], zoom: topdown.zoom, pitch: 0, bearing: 0, maxPitch: 0 }
-      : {
-        center: live.getCenter(), zoom: live.getZoom() + seen!.zoomDelta, pitch: live.getPitch(), bearing: live.getBearing(), roll: live.getRoll(),
-        // The live camera, not the ground under it once this map's own terrain tiles are in.
-        elevation: live.getCenterElevation(), centerClampedToGround: false, maxPitch: Math.max(60, live.getMaxPitch()),
+  let contextLosses = 0
+
+  /** A print map on the page, its style in and the printable custom layers copied. */
+  const open = async () => {
+    const container = document.createElement("div")
+    // On the page (a canvas outside it is not always painted), under everything, unseen.
+    Object.assign(container.style, { position: "fixed", left: "0", top: "0", width: `${plan.canvasCss.width}px`, height: `${plan.canvasCss.height}px`, opacity: "0", pointerEvents: "none", zIndex: "-1" })
+    document.body.appendChild(container)
+    let map: maplibregl.Map | null = null
+    const close = () => {
+      try { map?.remove() } catch { /* a map whose context is lost may not tear down cleanly */ }
+      container.remove()
+      if (import.meta.env.DEV) delete (window as { __tvPosterMap?: unknown }).__tvPosterMap
+    }
+    try {
+      const camera = topdown
+        ? { center: [topdown.chunks[0].lng, topdown.chunks[0].lat] as [number, number], zoom: topdown.zoom, pitch: 0, bearing: 0, maxPitch: 0 }
+        : {
+          center: live.getCenter(), zoom: live.getZoom() + seen!.zoomDelta, pitch: live.getPitch(), bearing: live.getBearing(), roll: live.getRoll(),
+          // The live camera, not the ground under it once this map's own terrain tiles are in.
+          elevation: live.getCenterElevation(), centerClampedToGround: false, maxPitch: Math.max(60, live.getMaxPitch()),
+        }
+      map = new maplibregl.Map({
+        container,
+        style: printStyle(live, plan.tileDivisor, !!seen, topdown ? topdown.zoom : live.getZoom() + seen!.zoomDelta),
+        ...camera,
+        minZoom: -2, maxZoom: 24,
+        interactive: false, attributionControl: false,
+        pixelRatio: plan.pixelRatio,
+        maxCanvasSize: [plan.canvas.width, plan.canvas.height],
+        // Tiles and labels at full strength on the first frame they are in.
+        fadeDuration: 0,
+        canvasContextAttributes: { preserveDrawingBuffer: true },
+        // The live map already validated this style.
+        validateStyle: false,
+      })
+      const offscreen = map
+      // Dev-only: the print map, for a console or an automated browser.
+      if (import.meta.env.DEV) (window as { __tvPosterMap?: unknown }).__tvPosterMap = offscreen
+      let lost = false
+      offscreen.getCanvas().addEventListener("webglcontextlost", () => { lost = true })
+      offscreen.on("error", () => { errors++ })
+      // Icons and patterns added to the live map at runtime are not in its style.
+      offscreen.on("styleimagemissing", (e: { id: string }) => {
+        const image = live.getImage(e.id)
+        if (image && !offscreen.hasImage(e.id)) offscreen.addImage(e.id, image.data, { pixelRatio: image.pixelRatio, sdf: image.sdf })
+      })
+      // The layers the app draws with its own WebGL code (live Phong, Matcap,
+      // shadows) are not in the style: copies of them, at the same place.
+      await styleLoaded(offscreen, signal)
+      const customLayers = addCustomLayers(live, offscreen)
+      if (seen) offscreen.setVerticalFieldOfView(seen.fov)
+      return { map: offscreen, customLayers, close, isLost: () => lost || contextLost(offscreen) }
+    } catch (error) {
+      close()
+      throw error
+    }
+  }
+  type Print = Awaited<ReturnType<typeof open>>
+
+  /** Draws piece `i` on the print map and copies it to the sheet. Throws a
+   *  ContextLostError when the map's context was lost before the copy was
+   *  safely made: nothing of a lost canvas goes on the sheet. */
+  const drawPiece = async (print: Print, i: number, filter: string) => {
+    const piece = pieces[i]
+    const offscreen = print.map
+    if (print.isLost()) throw new ContextLostError()
+    if (topdown) offscreen.jumpTo({ center: [topdown.chunks[i].lng, topdown.chunks[i].lat], zoom: topdown.zoom })
+    else if (!setCentreOfPerspective(offscreen, seen!.pieces[i].offset)) throw unshiftable()
+    const onTiles = (tiles: TileProgress) => onProgress(i, pieces.length, tiles)
+    // The map at rest, then the tiles the copied layers fetch by themselves,
+    // then the map again (their arrival asks for a repaint, and a frame may
+    // ask for more: a shadow's far field), until both are at rest.
+    const settle = async () => {
+      const started = performance.now()
+      let done = await waitForIdle(offscreen, CHUNK_TIMEOUT_MS, signal, onTiles)
+      for (let round = 0; done && round < 40 && print.customLayers.some((layer) => layer.posterBusy?.()); round++) {
+        const left = CHUNK_TIMEOUT_MS - (performance.now() - started)
+        if (left <= 0 || !(await customLayersSettled(print.customLayers, left, signal))) return false
+        done = await waitForIdle(offscreen, CHUNK_TIMEOUT_MS, signal, onTiles)
       }
-    map = new maplibregl.Map({
-      container,
-      style: printStyle(live, plan.tileDivisor, !!seen, topdown ? topdown.zoom : live.getZoom() + seen!.zoomDelta),
-      ...camera,
-      minZoom: -2, maxZoom: 24,
-      interactive: false, attributionControl: false,
-      pixelRatio: plan.pixelRatio,
-      maxCanvasSize: [plan.canvas.width, plan.canvas.height],
-      // Tiles and labels at full strength on the first frame they are in.
-      fadeDuration: 0,
-      canvasContextAttributes: { preserveDrawingBuffer: true },
-      // The live map already validated this style.
-      validateStyle: false,
-    })
-    const offscreen = map
-    // Dev-only: the print map, for a console or an automated browser.
-    if (import.meta.env.DEV) (window as { __tvPosterMap?: unknown }).__tvPosterMap = offscreen
-    offscreen.on("error", () => { errors++ })
-    // Icons and patterns added to the live map at runtime are not in its style.
-    offscreen.on("styleimagemissing", (e: { id: string }) => {
-      const image = live.getImage(e.id)
-      if (image && !offscreen.hasImage(e.id)) offscreen.addImage(e.id, image.data, { pixelRatio: image.pixelRatio, sdf: image.sdf })
-    })
-    // The layers the app draws with its own WebGL code (live Phong, Matcap,
-    // shadows) are not in the style: copies of them, at the same place.
-    await styleLoaded(offscreen, signal)
-    const customLayers = addCustomLayers(live, offscreen)
+      return done && !print.customLayers.some((layer) => layer.posterBusy?.())
+    }
+    let complete = await settle()
+    // The shift must still be there when the piece is read; put back and drawn again if not.
+    if (seen && !hasCentreOfPerspective(offscreen, seen.pieces[i].offset)) {
+      if (!setCentreOfPerspective(offscreen, seen.pieces[i].offset)) throw unshiftable()
+      complete = await settle()
+    }
+    const canvas = offscreen.getCanvas()
+    if (canvas.width !== plan.canvas.width || canvas.height !== plan.canvas.height) {
+      throw new Error(`The browser gave a ${canvas.width} × ${canvas.height} px canvas where ${plan.canvas.width} × ${plan.canvas.height} px was asked: the poster cannot be drawn at this resolution here.`)
+    }
+    if (print.isLost()) throw new ContextLostError()
+    ctx.save()
+    if (filter && filter !== "none") ctx.filter = filter
+    ctx.drawImage(canvas, CHUNK_MARGIN_PX, CHUNK_MARGIN_PX, piece.width, piece.height, rect.x + piece.x, rect.y + piece.y, piece.width, piece.height)
+    ctx.restore()
+    // Lost while it was being copied: what went on the sheet cannot be trusted.
+    if (print.isLost()) throw new ContextLostError()
+    if (!complete) incomplete++
+  }
+
+  let print: Print | null = null
+  try {
+    print = await open()
     if (seen) {
-      offscreen.setVerticalFieldOfView(seen.fov)
       const sky = live.getSky() as maplibregl.SkySpecification | undefined
       const blend = typeof sky?.["sky-horizon-blend"] === "number" ? sky["sky-horizon-blend"] : 0.8
       const { horizonY, blendPx } = seenHorizon(live.getPitch(), seen, view, blend)
@@ -512,51 +679,42 @@ async function renderMapInto(
     const filter = getComputedStyle(live.getCanvas()).filter
     onProgress(0, pieces.length)
     for (let i = 0; i < pieces.length; i++) {
-      const piece = pieces[i]
       if (signal?.aborted) throw abortError()
-      if (topdown) offscreen.jumpTo({ center: [topdown.chunks[i].lng, topdown.chunks[i].lat], zoom: topdown.zoom })
-      else {
-        if (!setCentreOfPerspective(offscreen, seen!.pieces[i].offset)) {
-          throw new Error("The view cannot be drawn as seen with this version of the map library (its centre of perspective cannot be moved): draw top-down.")
+      const piece = pieces[i]
+      // What lies under the piece (the sheet's paper, the painted sky), to put back if it is drawn again.
+      const under = ctx.getImageData(rect.x + piece.x, rect.y + piece.y, 1, piece.height)
+      for (;;) {
+        try {
+          await drawPiece(print, i, filter)
+          break
+        } catch (error) {
+          if (!(error instanceof ContextLostError)) throw error
+          contextLosses++
+          print.close()
+          print = null
+          if (contextLosses > CONTEXT_RETRIES) {
+            throw new Error(`The browser lost the print map's graphics context ${contextLosses} times (the graphics driver restarted, or the graphics memory ran out): no poster was saved rather than a blank one. Close other tabs that draw maps or 3D, then export again, at 150 dpi or on a smaller paper if it happens again.`)
+          }
+          console.warn(`[poster] WebGL context lost on piece ${i + 1} of ${pieces.length}: drawn again on a new map`)
+          // The piece's place as it was before (a column of it, repeated: paper or sky, the same across).
+          const row = ctx.createImageData(1, piece.height)
+          row.data.set(under.data)
+          const strip = document.createElement("canvas")
+          strip.width = 1; strip.height = piece.height
+          strip.getContext("2d")?.putImageData(row, 0, 0)
+          ctx.drawImage(strip, 0, 0, 1, piece.height, rect.x + piece.x, rect.y + piece.y, piece.width, piece.height)
+          // The browser needs a moment before it hands out a new context.
+          await new Promise((resolve) => setTimeout(resolve, 800))
+          if (signal?.aborted) throw abortError()
+          print = await open()
         }
       }
-      const onTiles = (tiles: TileProgress) => onProgress(i, pieces.length, tiles)
-      // The map at rest, then the tiles the copied layers fetch by themselves,
-      // then the map again (their arrival asks for a repaint, and a frame may
-      // ask for more: a shadow's far field), until both are at rest.
-      const settle = async () => {
-        const started = performance.now()
-        let done = await waitForIdle(offscreen, CHUNK_TIMEOUT_MS, signal, onTiles)
-        for (let round = 0; done && round < 40 && customLayers.some((layer) => layer.posterBusy?.()); round++) {
-          const left = CHUNK_TIMEOUT_MS - (performance.now() - started)
-          if (left <= 0 || !(await customLayersSettled(customLayers, left, signal))) return false
-          done = await waitForIdle(offscreen, CHUNK_TIMEOUT_MS, signal, onTiles)
-        }
-        return done && !customLayers.some((layer) => layer.posterBusy?.())
-      }
-      let complete = await settle()
-      // The shift must still be there when the piece is read; put back and drawn again if not.
-      if (seen && !hasCentreOfPerspective(offscreen, seen.pieces[i].offset)) {
-        if (!setCentreOfPerspective(offscreen, seen.pieces[i].offset)) throw new Error("The view cannot be drawn as seen with this version of the map library (its centre of perspective cannot be moved): draw top-down.")
-        complete = await settle()
-      }
-      if (!complete) incomplete++
-      const canvas = offscreen.getCanvas()
-      if (canvas.width !== plan.canvas.width || canvas.height !== plan.canvas.height) {
-        throw new Error(`The browser gave a ${canvas.width} × ${canvas.height} px canvas where ${plan.canvas.width} × ${plan.canvas.height} px was asked: the poster cannot be drawn at this resolution here.`)
-      }
-      ctx.save()
-      if (filter && filter !== "none") ctx.filter = filter
-      ctx.drawImage(canvas, CHUNK_MARGIN_PX, CHUNK_MARGIN_PX, piece.width, piece.height, rect.x + piece.x, rect.y + piece.y, piece.width, piece.height)
-      ctx.restore()
       onProgress(i + 1, pieces.length)
     }
   } finally {
-    map?.remove()
-    container.remove()
-    if (import.meta.env.DEV) delete (window as { __tvPosterMap?: unknown }).__tvPosterMap
+    print?.close()
   }
-  return { errors, incomplete, pieces: pieces.length, canvas: plan.canvas }
+  return { errors, incomplete, pieces: pieces.length, canvas: plan.canvas, contextLosses }
 }
 
 // ------------------------------------------------------------- the caption
@@ -803,6 +961,11 @@ export async function renderPoster(
   sheet.height = sheetSize.height
   const ctx = sheet.getContext("2d") as Ctx | null
   if (!ctx) throw new Error(`The browser could not allocate a ${sheetSize.width} × ${sheetSize.height} px picture: pick a smaller paper or 150 dpi.`)
+  // A 2D canvas kept on the graphics card is emptied when the browser's
+  // graphics process restarts: the sheet would be saved transparent.
+  let sheetLost = false
+  sheet.addEventListener("contextlost", () => { sheetLost = true })
+  const checkSheet = () => { if (sheetLost || sheetContextLost(sheet)) throw new Error(SHEET_LOST) }
   ctx.fillStyle = layout.background
   ctx.fillRect(0, 0, sheetSize.width, sheetSize.height)
   // The camera as it is when the export starts: the caption describes that.
@@ -817,6 +980,7 @@ export async function renderPoster(
   const started = performance.now()
   const picture = await renderMapInto(ctx, layout.map, live, target, options.dpi, onProgress, signal)
   const pictureMs = performance.now() - started
+  checkSheet()
   const scale = noScale ? null : mapScale(groundWidth, picturePrintWidthMm(options))
   const credits = posterCredits(live, context.extraCredits)
   const imagery = context.imagery ?? null
@@ -833,12 +997,18 @@ export async function renderPoster(
     creditsInCaption: options.showCredits,
     madeWith: options.showMadeWith ? POSTER_MADE_WITH : null,
   })
+  checkSheet()
   const paper = PAPER_SIZES.find((p) => p.id === options.paper)?.label.replace(/ \(.*/, "") ?? options.paper
   const metadata: PosterMetadata = {
     title: options.title, subtitle: options.subtitle, credits, shareUrl: context.shareUrl ?? "", center: centre, scale,
     imageryDate: imagery?.date ?? null, sheet: `${paper} ${options.orientation}, ${options.dpi} dpi`, dpi: options.dpi, created: new Date(),
   }
   return { ...picture, sheet, scale, metadata, pictureMs }
+}
+
+const SHEET_LOST = "The browser emptied the poster's picture while it was drawn (its graphics process restarted): no poster was saved rather than a blank one. Export again."
+const sheetContextLost = (canvas: HTMLCanvasElement): boolean => {
+  try { return !!(canvas.getContext("2d") as (CanvasRenderingContext2D & { isContextLost?: () => boolean }) | null)?.isContextLost?.() } catch { return false }
 }
 
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => new Promise<Blob>((resolve, reject) => {
@@ -850,6 +1020,7 @@ const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => ne
  *  eXIf; the PDF in its Info dictionary, and its JPEG in EXIF). */
 export async function posterFile(canvas: HTMLCanvasElement, options: PosterOptions, metadata: PosterMetadata): Promise<Blob> {
   const exif = buildPosterExif(metadata)
+  if (sheetContextLost(canvas)) throw new Error(SHEET_LOST)
   if (options.format === "png") {
     const png = new Uint8Array(await (await toBlob(canvas, "image/png")).arrayBuffer())
     return new Blob([pngWithMetadata(png, { text: posterPngText(metadata), dpi: options.dpi, exif }) as BlobPart], { type: "image/png" })
