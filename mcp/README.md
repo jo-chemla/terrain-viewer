@@ -14,7 +14,8 @@ and the modes, and shows the view in the conversation.
 | `imagery_dates` | Capture dates of the built-in dated imagery at a place: Esri Wayback, Google Earth historical, EOX Sentinel-2, Bing, the national historical series, and the dated STAC catalogs (OpenAerialMap, Maxar, Vantor, NOAA, Planetary Computer's Sentinel-2) |
 | `search_stac` | Items of any STAC API or static catalog over an area |
 | `elevation` | Heights of points or a profile along a line, on one or several datasets of any type the app reads (tile pyramid, COG, VRT, WMS, LERC, quantized mesh, difference) |
-| `export_geotiff` | The elevation of a box as a Float32 GeoTIFF (EPSG:3857) |
+| `export_geotiff` | The elevation of a box as a Float32 GeoTIFF (EPSG:3857); with `mode` (and `params`, the mode's settings by their URL names), that mode's raw values: slope in degrees, `lrm` in metres, `svf`, `ndsm`… (the tile service's `/bbox/.../{W}x{H}.tif?modes=`) |
+| `values_at_points` | The elevation of up to 300 points and, with `mode`, that mode's value at each |
 | `box_statistics` | The numbers of one mode over a box (mean, percentiles, histogram, share above or below thresholds), from the tile service's `/bbox/.../stats.json` |
 | `screenshot` | A picture of a view, for the model to look at: computed in Node by the tile service's direct engine when the view is flat (2D, north up, one map), rendered in a headless Chrome otherwise |
 
@@ -149,10 +150,8 @@ reader (`dem.mjs`), the direct engine and the app's code bundled for Node
 
 ## Not done: what the tile service would allow
 
-The tile service grew after these tools were written. Three things it answers that no tool exposes yet:
+The tile service grew after these tools were written. A mode's values as a file (`export_geotiff` with `mode`) and a mode's value at points (`values_at_points`) were added on 2026-12-25. One thing it answers that no tool exposes yet:
 
-- **A mode's values as a file.** `export_geotiff` writes elevation only. The direct engine also returns a mode's values before the ramp (`/render.tif?modes=slope`: slope, aspect, TPI, TRI, roughness, curvature, shape index, blobness, LRM, nDSM, REM, sky view, openness, local dominance). A `mode` argument on `export_geotiff` would cover it.
-- **A mode's value at points.** `elevation` reads heights. The same sampling over `drawViewport(..., format: "tif")` would answer "how steep is it here" or "what is the sky-view factor of this pit" with a number.
 - **Vector overlays as data.** Contours, the iso-line and the mound detector's candidates exist as vector tiles (`/terrain-tiles/{z}/{x}/{y}.pbf`). A tool returning the mound candidates of a box as GeoJSON would let a model count and list them.
 
 A statistics tool (minimum, maximum, mean, histogram of a mode over a box) is being added separately.

@@ -5027,6 +5027,7 @@ export function TerrainViewer() {
               sourceId={source}
               referenceMode={state.contourReferenceMode}
               lrmRadius={state.lrmRadius}
+              lrmMetric={lrmMetric}
               contourMinor={state.contourReferenceMode === "lrm" ? state.contourMinorLrm : state.contourMinor}
               contourMajor={state.contourReferenceMode === "lrm" ? state.contourMajorLrm : state.contourMajor}
               contourWeight={state.contourWeight}

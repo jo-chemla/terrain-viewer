@@ -16,7 +16,7 @@ MODE_ALIAS = {"colorRelief": "elevation"}
 SETTING_ALIAS = {
     "hillshade": {"hillshadeExag": "exaggeration", "hillshadeMethod": "method"},
     "curvature": {"curvatureMode": "mode"},
-    "lrm": {"lrmRadius": "radius"},
+    "lrm": {"lrmRadius": "radius", "lrmMethod": "method", "lrmScalesM": "scalesM", "lrmScaleWeights": "scaleWeights"},
     "svf": {"svfRadius": "radius"},
     "openness": {"opennessRadius": "radius", "opennessMode": "mode"},
     "shadows": {"shadowRadiusPx": "radius"},

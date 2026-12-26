@@ -198,7 +198,7 @@ export const DIRECT_MODES = ["hillshade", "colorRelief", "contours", "slope", "a
 export async function contourSource(dem, s) {
   if (s.contourReferenceMode !== "lrm") return { dem, minor: s.contourMinor, major: s.contourMajor }
   const A = await app()
-  return { dem: { ...dem, tiles: A.buildLrmProtocolUrl(dem.tiles, dem.encoding, dem.tileSize, s.lrmRadius), encoding: "terrarium" }, minor: s.contourMinorLrm, major: s.contourMajorLrm }
+  return { dem: { ...dem, tiles: A.buildLrmProtocolUrl(dem.tiles, dem.encoding, dem.tileSize, s.lrmRadius, A.lrmMetricOf(s)), encoding: "terrarium" }, minor: s.contourMinorLrm, major: s.contourMajorLrm }
 }
 
 // ── Colours ───────────────────────────────────────────────────────────────
@@ -932,7 +932,7 @@ export async function draw({ dem, layers, state: s }, { world, x0, y0, width, he
     } else if (layer === "planeSlicer") {
       const paint = A.computePlaneSlicerPaint({ value: s.planeSlicerReferenceMode === "lrm" ? s.planeSlicerValueLrm : s.planeSlicerValue, side: s.planeSlicerSide, color: s.planeSlicerColor, opacity: s.planeSlicerOpacity })
       if (s.planeSlicerReferenceMode === "lrm") {
-        paintValues(resampleS(await protocolSampler({ url: A.buildLrmProtocolUrl(dem.tiles, dem.encoding, dem.tileSize, s.lrmRadius), run: A.lrmProtocol }, zd, side, gx0, gy0, readX, readY)), paint, "terrarium")
+        paintValues(resampleS(await protocolSampler({ url: A.buildLrmProtocolUrl(dem.tiles, dem.encoding, dem.tileSize, s.lrmRadius, A.lrmMetricOf(s)), run: A.lrmProtocol }, zd, side, gx0, gy0, readX, readY)), paint, "terrarium")
       } else paintValues(resampleE(E), paint, dem.encoding)
     } else {
       const p = protocolOf(A, layer, dem, s, baseUrl)
@@ -1409,7 +1409,7 @@ export async function vectorTile({ dem, state: s }, modes, z, x, y, baseUrl = DE
   if (modes.includes("moundDetector")) jobs.push(mvt(tellsTemplate(A, dem, s), A.tellsSourceMaxzoom(dem.maxzoom)).then((l) => named(l, { tells: "tells" })))
   if (modes.includes("planeSlicer")) {
     const lrm = s.planeSlicerReferenceMode === "lrm"
-    const t = lrm ? A.buildLrmProtocolUrl(dem.tiles, dem.encoding, dem.tileSize, s.lrmRadius) : dem.tiles
+    const t = lrm ? A.buildLrmProtocolUrl(dem.tiles, dem.encoding, dem.tileSize, s.lrmRadius, A.lrmMetricOf(s)) : dem.tiles
     const value = lrm ? s.planeSlicerValueLrm : s.planeSlicerValue
     jobs.push(mvt(A.buildIsobandProtocolUrl(t, lrm ? "terrarium" : dem.encoding, dem.tileSize, value), Math.min(dem.maxzoom ?? 19, 19))
       .then((l) => named(l, { isoband: "plane-slicer" }).map((layer) => ({ ...layer, features: layer.features.map((f) => ({ ...f, properties: { ...f.properties, value, side: s.planeSlicerSide ?? "below" } })) }))))

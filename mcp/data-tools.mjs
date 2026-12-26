@@ -4,7 +4,7 @@
 import { appLib, catalogItems } from "./tools.mjs"
 import { IMAGERY_SOURCES } from "../tile-server/url.mjs"
 import { library, resolveDem, resolveDemOrWhy, loadTile, window as demWindow, probe } from "../tile-server/dem.mjs"
-import { plan, statsOf, boxRect, VALUE_MODES } from "../tile-server/direct.mjs"
+import { plan, statsOf, boxRect, valuesOf, encodeValues, valueUnit, VALUE_MODES } from "../tile-server/direct.mjs"
 
 export { resolveDem }
 
@@ -130,9 +130,94 @@ export async function boxStatistics({ bbox, mode = "elevation", source, resoluti
   }
 }
 
+/** The plan of one mode's values on a source (the tile service's direct engine), or a refusal. */
+async function modePlan(mode, source, params = {}) {
+  if (!STAT_MODES.includes(mode)) throw new Error(`No values for ${mode}: a mode is one of ${STAT_MODES.join(", ")}.`)
+  const how = await plan({ ...(source ? { terrainSource: source } : {}), modes: [mode === "elevation" ? "colorRelief" : mode] }, new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])))
+  if (how.engine !== "direct") throw new Error(`The values cannot be computed here: ${how.why}`)
+  return how
+}
+const mercY = (lat) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2
+const exportPath = async (name) => {
+  const { mkdirSync } = await import("node:fs")
+  const { tmpdir } = await import("node:os")
+  const { join } = await import("node:path")
+  const dir = join(tmpdir(), EXPORT_DIR_NAME)
+  mkdirSync(dir, { recursive: true })
+  return join(dir, name)
+}
+
+/** One mode's values over a box as a Float32 GeoTIFF (EPSG:3857, NaN where
+ *  there is no data), written to a file: what the tile service answers at
+ *  /bbox/{w},{s},{e},{n}/{W}x{H}.tif?modes=<mode>. The source's own
+ *  resolution, coarser when a side would pass `maxSide` pixels. */
+async function exportModeGeotiff({ bbox, source, maxSide, mode, params }) {
+  const [west, south, east, north] = bbox
+  const how = await modePlan(mode, source, params)
+  const nativeWorld = how.dem.tileSize * 2 ** how.dem.maxzoom
+  const nativeW = ((east - west) / 360) * nativeWorld, nativeH = (mercY(south) - mercY(north)) * nativeWorld
+  const rect = boxRect(bbox, { width: Math.max(16, Math.round(nativeW * Math.min(1, Math.min(2048, maxSide) / Math.max(nativeW, nativeH)))) })
+  const values = await valuesOf(how, mode, rect)
+  const tiff = await encodeValues(values, { ...rect, format: "tif" })
+  const name = `dem-${String(how.dem.external ? "tiles" : how.dem.id).replace(/[^a-z0-9]+/gi, "-").slice(0, 30)}-${mode}-${Date.now().toString(36)}.tif`
+  const path = await exportPath(name)
+  const { writeFileSync } = await import("node:fs")
+  writeFileSync(path, tiff)
+  let min = Infinity, max = -Infinity, holes = 0, sum = 0
+  for (const v of values) { if (!Number.isFinite(v)) { holes++; continue } sum += v; if (v < min) min = v; if (v > max) max = v }
+  const px = (2 * Math.PI * R) / rect.world, round = (v) => (Number.isFinite(v) ? Number(v.toPrecision(6)) : null)
+  return {
+    path, name, mode, unit: valueUnit(mode, how.state), widthPx: rect.width, heightPx: rect.height, crs: "EPSG:3857", noData: "NaN",
+    pixelSizeM: Math.round(px * 100) / 100, groundResolutionM: Math.round(px * Math.cos((((south + north) / 2) * Math.PI) / 180) * 100) / 100,
+    min: round(min), max: round(max), mean: round(sum / (values.length - holes)),
+    noDataShare: Math.round((holes / values.length) * 1000) / 1000, bytes: tiff.byteLength,
+  }
+}
+
+/** Elevation, and one mode's value when asked, at points. The elevation is
+ *  read bilinearly at the source's deepest level. The mode is computed on
+ *  the source's grid at that level (or coarser with `resolutionM`) and read
+ *  at the pixel that holds the point: one raster when the points fit in
+ *  1536 pixels, else one block of 256 pixels around each group of points. */
+export async function valuesAtPoints({ points, source, mode, params, resolutionM }) {
+  const { dem, why } = await resolveDemOrWhy(source)
+  if (!dem) throw notTiles(source, why)
+  const r = await sample(dem, { zoom: dem.maxzoom, points: points.map((p) => [p.lng, p.lat]) })
+  const out = points.map((p, i) => ({ lat: p.lat, lng: p.lng, elevationM: r.values[i] === null ? null : Math.round(r.values[i] * 100) / 100 }))
+  const result = { source: dem.external ? source : dem.id, elevationTileZoom: r.zoom, elevationResolutionM: r.zoom === null ? null : Math.round(metresPerPixel(points[0].lat, r.zoom, r.side) * 100) / 100 }
+  if (mode && mode !== "elevation") {
+    const how = await modePlan(mode, source, params)
+    let world = how.dem.tileSize * 2 ** how.dem.maxzoom
+    if (resolutionM) world = Math.min(world, (2 * Math.PI * R * Math.cos((points[0].lat * Math.PI) / 180)) / resolutionM)
+    const px = points.map((p) => [Math.floor(((p.lng + 180) / 360) * world), Math.floor(mercY(p.lat) * world)])
+    const xs = px.map((p) => p[0]), ys = px.map((p) => p[1])
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), spanX = Math.max(...xs) - x0 + 1, spanY = Math.max(...ys) - y0 + 1
+    const round = (v) => (Number.isFinite(v) ? Number(v.toPrecision(6)) : null)
+    let rasters = 0
+    if (Math.max(spanX, spanY) <= 1536) {
+      const rect = { world, x0, y0, width: Math.max(16, spanX), height: Math.max(16, spanY) }
+      const values = await valuesOf(how, mode, rect)
+      rasters = 1
+      px.forEach(([x, y], i) => { out[i].value = round(values[(y - y0) * rect.width + (x - x0)]) })
+    } else {
+      const B = 256, blocks = new Map()
+      for (let i = 0; i < px.length; i++) {
+        const bx = Math.floor(px[i][0] / B), by = Math.floor(px[i][1] / B), key = `${bx}/${by}`
+        if (!blocks.has(key)) { blocks.set(key, await valuesOf(how, mode, { world, x0: bx * B, y0: by * B, width: B, height: B })); rasters++ }
+        out[i].value = round(blocks.get(key)[(px[i][1] - by * B) * B + (px[i][0] - bx * B)])
+      }
+    }
+    Object.assign(result, { mode, unit: valueUnit(mode, how.state), valueResolutionM: Math.round(((2 * Math.PI * R * Math.cos((points[0].lat * Math.PI) / 180)) / world) * 100) / 100, rasters })
+  }
+  return { ...result, points: out, ...(out.some((p) => p.elevationM === null || p.value === null) ? { note: "null: the point is outside the dataset, or the source failed for a moment (ask again)." } : {}) }
+}
+
 /** A Float32 GeoTIFF (EPSG:3857) of the elevation over a box, written to a
- *  file. Any source dem.mjs reads, at most `maxSide` pixels a side. */
-export async function exportGeotiff({ bbox, source, maxSide = 1024 }) {
+ *  file. Any source dem.mjs reads, at most `maxSide` pixels a side. With a
+ *  `mode` other than elevation: that mode's values (exportModeGeotiff). */
+export async function exportGeotiff({ bbox, source, maxSide = 1024, mode, params }) {
+  if (!(bbox[2] > bbox[0] && bbox[3] > bbox[1])) throw new Error("bbox is [west, south, east, north] in degrees.")
+  if (mode && mode !== "elevation") return exportModeGeotiff({ bbox, source, maxSide, mode, params })
   const { dem, why } = await resolveDemOrWhy(source)
   if (!dem) throw notTiles(source, why)
   const [west, south, east, north] = bbox

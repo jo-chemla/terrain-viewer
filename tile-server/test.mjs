@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs"
 import { blockOf, viewOf, sources, viewQuery } from "./server.mjs"
 import { DOCS_COPY, docsCopyText } from "./openapi.mjs"
 import { viewToQuery, queryToView } from "./url.mjs"
-import { plan, summarize } from "./direct.mjs"
+import { plan, summarize, contourSource } from "./direct.mjs"
 import { stacItem, PROCESSING_EXT, VERSION } from "./stac.mjs"
 
 // A JSON Schema check, the subset the vendored STAC Processing extension
@@ -54,6 +54,15 @@ function assertStacItem(item) {
   assert.ok(item.links.some((l) => l.rel === "derived_from"))
   assert.ok(Object.values(item.assets).every((a) => typeof a.href === "string"))
   assert.deepEqual(schemaErrors(PROCESSING_SCHEMA, item), [])
+}
+
+// Contours on the local relief model follow the metric model when the view uses it (radii in metres), the pyramid one otherwise.
+{
+  const tilesOf = async (params) => { const how = await plan({ modes: ["contours"] }, new URLSearchParams(params)); return (await contourSource(how.dem, how.state)).dem.tiles }
+  assert.match(await tilesOf({ contourReferenceMode: "lrm", lrmMethod: "gaussian" }), /^lrm:\/\/.*\?g=8,18,35&w=0\.45,0\.35,0\.2$/)
+  assert.match(await tilesOf({ contourReferenceMode: "lrm", lrmMethod: "gaussian", lrmScalesM: "20,60", lrmScaleWeights: "1,2" }), /\?g=20,60&w=1,2$/)
+  assert.match(await tilesOf({ contourReferenceMode: "lrm", lrmRadius: "32" }), /^lrm:\/\/.*\?k=5$/)
+  assert.doesNotMatch(await tilesOf({ lrmMethod: "gaussian" }), /^lrm:/)
 }
 
 // The statistics of a list of values (direct.mjs summarize).
@@ -1052,6 +1061,15 @@ function assertStacItem(item) {
     assert.equal((await get("/bbox/7.6,45.95,7.7,46/stats.json?modes=hillshade")).status, 400, "a mode with values")
     assert.equal((await get("/bbox/7.6,45.95,7.7,46/stats.json?modes=slope&percentiles=150")).status, 400)
     assert.equal((await get("/bbox/7.6,45.95,7.7,46/stats.json?modes=slope&above=x")).status, 400)
+    // The metric local relief model: scales without weights take the default
+    // weights (until 2026-12-25 the first scale was silenced: an empty list of
+    // weights read as one weight of 0), and it is not one scale alone.
+    {
+      const lrmTif = async (q) => Buffer.from(await (await get(`/terrain-tiles/12/2126/1460.tif?modes=lrm&lrmMethod=gaussian&${q}`)).arrayBuffer())
+      const [two, weighted, one] = [await lrmTif("lrmScalesM=150,300"), await lrmTif("lrmScalesM=150,300&lrmScaleWeights=0.45,0.35"), await lrmTif("lrmScalesM=300")]
+      assert.ok(two.equals(weighted), "two scales without weights: the default weights")
+      assert.ok(!two.equals(one), "two scales are not the last one alone")
+    }
     assert.equal((await get("/bbox/7.6,45.95/300x200.png")).status, 400, "a box is four numbers")
     assert.equal((await get("/bbox/7.6,45.95,7.7,46/300.png")).status, 404)
 

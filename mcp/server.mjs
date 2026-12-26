@@ -13,7 +13,8 @@
 //   imagery_dates      the dates of the app's built-in dated imagery at a place
 //   search_stac        items of any STAC catalog over an area
 //   elevation          heights of points, or a profile along a line
-//   export_geotiff     the elevation of an area as a GeoTIFF file
+//   export_geotiff     the elevation, or one mode's values, of an area as a GeoTIFF file
+//   values_at_points   the elevation, and one mode's value, at up to 300 points
 //   screenshot         a picture of a view, for the model to look at
 //
 // Environment: TV_BASE_URL (default https://terrain-viewer.iconem.com/),
@@ -34,7 +35,7 @@ import { McpServer, createMcpHandler } from "@modelcontextprotocol/server"
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server"
 import { buildViewUrl, MODE_NAMES, IMAGERY_SOURCES, DEFAULT_BASE_URL } from "../tile-server/url.mjs"
 import { geocode, datasetsCovering, catalogItems, screenshot, library } from "./tools.mjs"
-import { elevation, exportGeotiff, imageryDates, searchStac, boxStatistics, STAT_MODES, demOrigins, EXPORT_DIR_NAME } from "./data-tools.mjs"
+import { elevation, exportGeotiff, valuesAtPoints, imageryDates, searchStac, boxStatistics, STAT_MODES, demOrigins, EXPORT_DIR_NAME } from "./data-tools.mjs"
 
 const BASE_URL = process.env.TV_BASE_URL || DEFAULT_BASE_URL
 const BASE_ORIGIN = new URL(BASE_URL).origin
@@ -51,7 +52,7 @@ How to answer a request to see a place:
 3. open_view with the modes that answer the question (compare_sources for two datasets or two dates side by side). It shows the view in the conversation and returns the link.
 4. screenshot only when you need to look at the result yourself to describe or check it.
 
-Numbers rather than pictures: elevation gives the height of points or a profile along a line, on one or several datasets (a surface model against a ground model gives heights of buildings and trees). export_geotiff writes the elevation of an area to a file.
+Numbers rather than pictures: elevation gives the height of points or a profile along a line, on one or several datasets (a surface model against a ground model gives heights of buildings and trees). export_geotiff writes the elevation of an area to a file, or one mode's values (slope in degrees, local relief in metres, sky view factor...) with its mode argument. values_at_points reads the elevation and one mode's value at a list of points.
 
 Change through time: imagery_dates lists the dates of the built-in dated imagery (Esri Wayback, Google Earth, EOX Sentinel-2, Bing's current mosaic) of the national historical series (agencies' old orthophotos, Google Earth Timelapse) and of the dated STAC catalogs (OpenAerialMap, Maxar, Sentinel-2 scenes) at a place; catalog_items and search_stac list dated images from open catalogs. Then open_view or compare_sources with imagerySource and imageryDate, or with an item's imageryUrl.
 
@@ -172,6 +173,8 @@ async function viewResult(view, what) {
   screenshot(view, { baseUrl: BASE_URL, width: 1100, height: 780 }).catch(() => { })
   return { content: [{ type: "text", text: `Terrain Viewer link (${label}): ${url}` }], structuredContent: { url, embedUrl, label, origin: BASE_ORIGIN, view, app: await appAssets() } }
 }
+
+const modeParams = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("The mode's own settings, by the app's URL parameter names: ndsmSubtrahend (a terrain source id), ndsmInvert, lrmRadius, lrmMethod ('gaussian' for radii in metres) with lrmScalesM ('8,18,35') and lrmScaleWeights, svfRadius, opennessMode, opennessRadius, curvatureMode")
 
 function makeServer() {
   const server = new McpServer({ name: "terrain-viewer", version: "0.3.0" }, { instructions: INSTRUCTIONS })
@@ -298,7 +301,7 @@ function makeServer() {
       mode: z.enum(STAT_MODES).optional().describe("The measure; 'elevation' by default"),
       source: z.string().optional().describe("Terrain source; 'mapterhorn' by default"),
       resolutionM: z.number().positive().optional().describe("Metres on the ground a pixel sampled. Default: 512 pixels across the box. At most 4096 pixels a side"),
-      params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("The mode's own settings, by the app's URL parameter names: ndsmSubtrahend (a terrain source id), ndsmInvert, lrmRadius, lrmMethod ('gaussian' for radii in metres) with lrmScalesM ('8,18,35'), svfRadius, opennessMode, curvatureMode"),
+      params: modeParams,
       percentiles: z.array(z.number().min(0).max(100)).max(16).optional().describe("Percentiles to return; [5, 25, 50, 75, 95] by default"),
       above: z.array(z.number()).max(8).optional().describe("Thresholds: for each, the share of the valid pixels strictly above it"),
       below: z.array(z.number()).max(8).optional().describe("Thresholds: for each, the share of the valid pixels strictly below it"),
@@ -309,23 +312,38 @@ function makeServer() {
   }, async ({ west, south, east, north, ...rest }) => { try { return json(await boxStatistics({ bbox: [west, south, east, north], ...rest })) } catch (e) { return fail(e) } })
 
   server.registerTool("export_geotiff", {
-    title: "Elevation of an area as a GeoTIFF",
-    description: "Write the elevation of a box to a GeoTIFF file (32-bit float, metres, EPSG:3857, nodata -9999) that opens in QGIS or any GIS. Returns where the file is, its size in pixels, its resolution and its elevation range. At most 2048 pixels a side: a larger box gets a coarser resolution. Reads the datasets the elevation tool reads; the app's own Download section also exports every visualization mode.",
+    title: "Elevation or a mode's values of an area as a GeoTIFF",
+    description: "Write the elevation of a box to a GeoTIFF file (32-bit float, metres, EPSG:3857, nodata -9999) that opens in QGIS or any GIS. With mode: that mode's raw values instead (slope in degrees, lrm in metres, svf 0 to 1, ndsm in metres...; no data is NaN), the numbers box_statistics sums up, as a raster. Returns where the file is, its size in pixels, its resolution and its range of values. At most 2048 pixels a side: a larger box gets a coarser resolution. Reads the datasets the elevation tool reads.",
     inputSchema: z.object({
       west: z.number().min(-180).max(180), south: z.number().min(-85).max(85), east: z.number().min(-180).max(180), north: z.number().min(-85).max(85),
       source: z.string().optional().describe("Terrain source; 'mapterhorn' by default"),
       maxSide: z.number().int().min(64).max(2048).optional().describe("Longest side in pixels, 1024 by default"),
+      mode: z.enum(STAT_MODES).optional().describe("The values to write; 'elevation' by default. Any mode with a value per pixel: slope, aspect, tri, tpi, roughness, curvature, lrm, ndsm, svf, openness, localDominance..."),
+      params: modeParams,
     }),
     annotations: { readOnlyHint: false, openWorldHint: true },
-  }, async ({ west, south, east, north, source, maxSide }) => {
+  }, async ({ west, south, east, north, source, maxSide, mode, params }) => {
     try {
-      const r = await exportGeotiff({ bbox: [west, south, east, north], source, maxSide })
+      const r = await exportGeotiff({ bbox: [west, south, east, north], source, maxSide, mode, params })
       // A file on the computer for a local server; a download link when served over HTTP.
       const where = STDIO ? { file: r.path } : { downloadUrl: `${PUBLIC_URL}/files/${r.name}` }
       const { path, name, ...facts } = r
       return json({ ...where, ...facts })
     } catch (e) { return fail(e) }
   })
+
+  server.registerTool("values_at_points", {
+    title: "Elevation and a mode's value at points",
+    description: "The elevation of up to 300 points at the dataset's full detail, and, with mode, one mode's value at each (slope in degrees, lrm in metres, svf, ndsm: the height above ground for a surface model with params {ndsmSubtrahend: <terrain model id>}...). For a list of sites, sample plots or candidates: one call instead of one box per point. The mode is read at the pixel that holds the point. Reads the datasets the elevation tool reads.",
+    inputSchema: z.object({
+      points: z.array(pointShape).min(1).max(300).describe("The points"),
+      source: z.string().optional().describe("Terrain source; 'mapterhorn' by default"),
+      mode: z.enum(STAT_MODES).optional().describe("A mode to read besides the elevation"),
+      params: modeParams,
+      resolutionM: z.number().positive().optional().describe("Metres on the ground of the pixels the mode is computed on. Default: the dataset's own resolution"),
+    }),
+    annotations: { ...READ_ONLY, openWorldHint: true },
+  }, async (args) => { try { return json(await valuesAtPoints(args)) } catch (e) { return fail(e) } })
 
   server.registerTool("screenshot", {
     title: "Picture of a terrain view",

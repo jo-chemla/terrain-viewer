@@ -197,7 +197,7 @@ def view_vector(dem, extent3857, width_px, mode, opts):
     if mode == "planeSlicer":
         lrm = o["reference"] == "lrm"
         grid, gt, z = view_values(dem, extent3857, width_px, "lrm" if lrm else "elevation",
-                                  {"radius": o["lrmRadius"]} if lrm else {})
+                                  modes._lrm_opts(o) if lrm else {})
         value = o["valueLrm"] if lrm else o["value"]
         return [(w, [value, o["side"]]) for w in side_polygons(grid, gt, value, o["side"])], z
     if mode == "moundDetector":

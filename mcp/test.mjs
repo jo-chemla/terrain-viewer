@@ -57,7 +57,7 @@ console.log(`view page: ${(item.text.length / 1024).toFixed(0)} KB`)
 // The lookups (network): a place, the datasets there, dated imagery, a picture.
 const call = async (name, args) => { const r = await client.callTool({ name, arguments: args }, { timeout: 90000 }); assert.ok(!r.isError, `${name}: ${JSON.stringify(r.content).slice(0, 300)}`); return r }
 const names = tools.map((t) => t.name).sort().join(",")
-assert.equal(names, "box_statistics,catalog_items,compare_sources,datasets_covering,elevation,export_geotiff,geocode,imagery_dates,open_view,screenshot,search_stac")
+assert.equal(names, "box_statistics,catalog_items,compare_sources,datasets_covering,elevation,export_geotiff,geocode,imagery_dates,open_view,screenshot,search_stac,values_at_points")
 
 const geo = (await call("geocode", { query: "Matterhorn" })).structuredContent.places[0]
 assert.ok(Math.abs(geo.lat - 45.976) < 0.05 && Math.abs(geo.lng - 7.658) < 0.05, JSON.stringify(geo))
@@ -90,8 +90,37 @@ assert.equal(img.getGeoKeys().ProjectedCSTypeGeoKey, 3857)
 assert.ok(band.reduce((m, v) => (v > m ? v : m), -Infinity) > 4300, "the summit is in the raster")
 console.log(`export_geotiff: ${tif.widthPx} x ${tif.heightPx} px, ${tif.groundResolutionM} m, ${tif.minM} to ${tif.maxM} m, EPSG:${img.getGeoKeys().ProjectedCSTypeGeoKey}, origin ${img.getOrigin().slice(0, 2).map(Math.round)}`)
 
-// Statistics of a box: the slope around the Matterhorn, and its elevation.
+// A mode's values as a GeoTIFF: the slope of the same box, in degrees, NaN where there is no data.
 const box = { west: 7.62, south: 45.96, east: 7.70, north: 46.0 }
+const slopeTif = (await call("export_geotiff", { ...box, maxSide: 400, mode: "slope" })).structuredContent
+const slopeImg = await (await fromFile(slopeTif.file)).getImage()
+const [slopeBand] = await slopeImg.readRasters()
+assert.equal(slopeTif.unit, "degree"); assert.equal(slopeTif.mode, "slope")
+assert.equal(slopeImg.getWidth(), slopeTif.widthPx); assert.ok(Math.max(slopeTif.widthPx, slopeTif.heightPx) <= 400)
+assert.equal(slopeImg.getGeoKeys().ProjectedCSTypeGeoKey, 3857)
+assert.ok(slopeTif.min >= 0 && slopeTif.max <= 90 && slopeTif.mean > 20 && slopeTif.mean < 60, JSON.stringify(slopeTif))
+assert.ok(Math.abs(slopeBand.reduce((a, v) => a + v, 0) / slopeBand.length - slopeTif.mean) < 0.01, "the file holds the values reported")
+// The same box in elevation and in slope: one footprint (within a pixel of the coarser).
+assert.ok(Math.abs(slopeImg.getOrigin()[0] - img.getOrigin()[0]) < 2 * tif.pixelSizeM + slopeTif.pixelSizeM, `${slopeImg.getOrigin()} against ${img.getOrigin()}`)
+const lrmTif = (await call("export_geotiff", { ...box, maxSide: 256, mode: "lrm", params: { lrmMethod: "gaussian", lrmScalesM: "60,120" } })).structuredContent
+assert.equal(lrmTif.unit, "m"); assert.ok(lrmTif.min < 0 && lrmTif.max > 0, JSON.stringify(lrmTif))
+const badMode = await client.callTool({ name: "export_geotiff", arguments: { ...box, mode: "hillshade" } }).catch(() => ({ isError: true }))
+assert.ok(badMode.isError, "a mode without values is refused")
+console.log(`export_geotiff mode: slope ${slopeTif.widthPx} x ${slopeTif.heightPx} px, ${slopeTif.min} to ${slopeTif.max} ${slopeTif.unit}, mean ${slopeTif.mean}; lrm ${lrmTif.min} to ${lrmTif.max} m`)
+
+// Values at points: the summit and the village, elevation and slope; then points far apart (one block each).
+const at = (await call("values_at_points", { points: [A, B], mode: "slope" })).structuredContent
+assert.equal(at.points.length, 2); assert.equal(at.unit, "degree")
+assert.ok(Math.abs(at.points[0].elevationM - 4450) < 60, JSON.stringify(at.points[0]))
+assert.ok(at.points.every((p) => p.value >= 0 && p.value <= 90), JSON.stringify(at.points))
+const far = (await call("values_at_points", { points: [A, { lat: 45.8326, lng: 6.8652 }], mode: "slope", resolutionM: 30 })).structuredContent
+assert.equal(far.rasters, 2); assert.ok(far.points[1].elevationM > 4500 && Number.isFinite(far.points[1].value), JSON.stringify(far))
+const plain = (await call("values_at_points", { points: [A] })).structuredContent
+assert.ok(plain.points[0].elevationM > 4000 && plain.mode === undefined && plain.points[0].value === undefined)
+// The value of a point is the value of its pixel in the mode's raster.
+console.log(`values_at_points: Matterhorn ${at.points[0].elevationM} m, slope ${at.points[0].value} deg; Mont Blanc ${far.points[1].elevationM} m, slope ${far.points[1].value} deg (${far.rasters} rasters)`)
+
+// Statistics of a box: the slope around the Matterhorn, and its elevation.
 const slopeStats = (await call("box_statistics", { ...box, mode: "slope", above: [30], below: [10], bins: 9, histogramMin: 0, histogramMax: 90 })).structuredContent
 assert.equal(slopeStats.unit, "degree"); assert.equal(slopeStats.validShare, 1)
 assert.ok(slopeStats.mean > 20 && slopeStats.mean < 60 && slopeStats.above[0].share > 0.3 && slopeStats.below[0].share < 0.3, JSON.stringify(slopeStats).slice(0, 300))

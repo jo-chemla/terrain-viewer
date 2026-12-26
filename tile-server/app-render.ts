@@ -10,7 +10,7 @@ export { buildCurvatureProtocolUrl, curvatureProtocol, CURVATURE_ENCODE_SCALE } 
 export { buildTpiProtocolUrl, tpiProtocol } from "../lib/tpi-protocol"
 export { buildRoughnessProtocolUrl, roughnessProtocol } from "../lib/roughness-protocol"
 export { buildBlobnessProtocolUrl, blobnessProtocol } from "../lib/blobness-protocol"
-export { buildLrmProtocolUrl, lrmProtocol, lrmMetricOf } from "../lib/lrm-protocol"
+export { buildLrmProtocolUrl, lrmProtocol, lrmMetricOf, LRM_METRIC_DEFAULT_SCALES, LRM_METRIC_DEFAULT_WEIGHTS } from "../lib/lrm-protocol"
 export { buildSvfProtocolUrl, svfProtocol } from "../lib/svf-protocol"
 export { buildOpennessProtocolUrl, opennessProtocol } from "../lib/openness-protocol"
 export { buildLocalDominanceProtocolUrl, localDominanceProtocol } from "../lib/local-dominance-protocol"

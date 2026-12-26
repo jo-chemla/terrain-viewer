@@ -85,7 +85,7 @@ Measured with `test_live.py --service` (section 2b), Mont Blanc z12 and z13 (z12
 | Curvature | `curvatureMode` (6), ramp, min, max, invert, symmetric | applied | 100 % |
 | Shape index | ramp (custom discrete by default), custom stops, discrete, min, max, invert | applied | 100 % |
 | Blobness, eigenvalue ratio, orientation | ramp, min, max, invert | applied | 100 % |
-| LRM | `lrmRadius`, ramp, min, max, invert, symmetric | applied | 100 % |
+| LRM | `lrmRadius`, `lrmMethod` (`gaussian`: radii in metres, `lrmScalesM`, `lrmScaleWeights`), ramp, min, max, invert, symmetric | applied | 100 % (both methods; the metric one within 0.004 m) |
 | Sky view factor | `svfRadius`, `svfPrecision` (fast, precise), ramp, min, max, invert | applied | 100 % (values 100 % within 0.001) |
 | Openness | `opennessRadius`, `opennessMode`, `opennessPrecision`, ramp, min, max, invert, symmetric | applied | 100 % |
 | Local dominance | min and max radius, ramp, min, max, invert, symmetric | applied | 100 % |

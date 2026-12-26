@@ -45,7 +45,8 @@ The [skill](/features/ai-assistants) teaches an assistant to write a link. The s
 | `imagery_dates` | The capture dates of the built-in dated imagery at a place: Esri Wayback, Google Earth historical, EOX Sentinel-2, Bing, the national historical series covering it, and the dated STAC catalogs (OpenAerialMap, Maxar, Vantor and NOAA open data, Planetary Computer's Sentinel-2 scenes), each day with its footprint and a COG to show |
 | `search_stac` | Items of any STAC API or static catalog over an area |
 | `elevation` | The height of points, or a profile along a line, on one or several datasets of any type the app reads |
-| `export_geotiff` | The elevation of an area as a GeoTIFF file (32-bit float, EPSG:3857) |
+| `export_geotiff` | The elevation of an area as a GeoTIFF file (32-bit float, EPSG:3857). With `mode`, that mode's raw values instead: slope in degrees, local relief in metres, sky view factor from 0 to 1, height above ground (`ndsm`), and the other modes with a value per pixel. `params` holds the mode's settings by their URL names (`lrmMethod`, `lrmScalesM`, `svfRadius`, `ndsmSubtrahend`…). No data is NaN in a mode's file, -9999 in an elevation file |
+| `values_at_points` | The elevation of up to 300 points at the dataset's full detail and, with `mode`, that mode's value at each point ("how steep is it here", "how high is the canopy at these plots"). The mode is read at the pixel that holds the point |
 | `box_statistics` | The numbers of one mode over a box: mean, percentiles, histogram, the share above or below thresholds (for example the share of a sheet under canopy, or its median slope) |
 | `screenshot` | A picture of a view, so the assistant can look at the terrain itself. A flat view (2D, north up, one map) is computed in Node in a fraction of a second; a 3D, tilted or split view is rendered in a headless browser |
 
@@ -71,10 +72,10 @@ The modes are computed by the same code as in the app, which since December 2026
 
 The [tile service](/dev/tile-service) answers more than the tools expose. Not done:
 
-- A mode's values as a GeoTIFF (`export_geotiff` writes elevation only; the service has [`/render.tif`](/dev/tile-service#values-not-colors)).
-- A mode's value at points ("how steep is it here"), as `elevation` does for heights.
 - The mound detector's candidates, or contour lines, as GeoJSON.
-- Statistics of a mode over an area. Being added.
+- The river relative elevation model (`rem`) as values: it needs a river picked first.
+
+Done on 25 December 2026: a mode's values as a GeoTIFF (`export_geotiff` with `mode`), a mode's value at points (`values_at_points`), and statistics of a mode over a box (`box_statistics`).
 
 ## By hand
 

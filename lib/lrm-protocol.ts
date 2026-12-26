@@ -45,9 +45,11 @@ export const LRM_METRIC_DEFAULT_WEIGHTS = "0.45,0.35,0.2"
 /** Radii a scale may take, in metres. */
 export const LRM_METRIC_MIN_M = 0.5, LRM_METRIC_MAX_M = 500
 
-/** A list of numbers as text ("8,18,35"); what does not parse is left out. */
+/** A list of numbers as text ("8,18,35"); what does not parse is left out,
+ *  an empty part too (Number("") is 0: an empty list of weights read as one
+ *  weight of 0 and silenced the first scale, until 2026-12-25). */
 export function parseNumberList(text: string | null | undefined): number[] {
-  return String(text ?? "").split(",").map((v) => Number(v.trim())).filter((v) => Number.isFinite(v))
+  return String(text ?? "").split(",").map((v) => v.trim()).filter((v) => v !== "").map(Number).filter((v) => Number.isFinite(v))
 }
 
 /** The metric settings of a view's state, or undefined when its local

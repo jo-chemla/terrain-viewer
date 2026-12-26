@@ -179,6 +179,132 @@ def lrm(fine, ancestor, n, k, x, y, xp=np):
     return (fine - (top * (1 - fy)[:, None] + bot * fy[:, None])).astype(xp.float32)
 
 
+# The local relief model in metres (packages/dem-core/src/kernels/
+# local-relief.ts, computeGaussianRelief): the tile minus a Gaussian blur of
+# itself whose radii are metres on the ground, at several scales mixed by
+# weight; sigma is half a radius, the blur reads 3 sigma past the tile and at
+# most 256 pixels (a wider scale is narrowed to that).
+LRM_METRIC_SCALES, LRM_METRIC_WEIGHTS = "8,18,35", "0.45,0.35,0.2"
+LRM_METRIC_REACH, LRM_METRIC_MAX_HALO, LRM_METRIC_PASSES = 3, 256, 4
+
+
+def _number_list(text):
+    out = []
+    for part in str(text if text is not None else "").split(","):
+        try:
+            v = float(part.strip())
+        except ValueError:
+            continue
+        if v == v and abs(v) != float("inf"):
+            out.append(v)
+    return out
+
+
+def lrm_metric(opts):
+    """lib/lrm-protocol.ts lrmMetricOf: (radii in metres, weights) when the
+    settings ask for the metric model, else None. Up to six scales of 0.5 to
+    500 m; a missing or negative weight is 1."""
+    if opts.get("method") != "gaussian":
+        return None
+    scales = [min(500.0, max(0.5, v)) for v in _number_list(opts.get("scalesM")) if v > 0][:6]
+    if not scales:
+        scales = _number_list(LRM_METRIC_SCALES)
+    given = _number_list(opts.get("scaleWeights"))
+    weights = [given[i] if i < len(given) and given[i] >= 0 else 1.0 for i in range(len(scales))]
+    if not any(w > 0 for w in weights):
+        weights = [1.0] * len(scales)
+    return scales, weights
+
+
+def lrm_metric_plan(scales_m, pixel_m, n):
+    """gaussianReliefPlan: (sigmas in pixels, halo in pixels)."""
+    max_halo = min(n, LRM_METRIC_MAX_HALO)
+    max_radius = (max_halo / LRM_METRIC_REACH) * pixel_m / 0.5
+    sigmas = [min(max(0.0, r), max_radius) * 0.5 / pixel_m for r in scales_m]
+    return sigmas, int(max(1, min(max_halo, math.ceil(max(sigmas + [0.0]) * LRM_METRIC_REACH))))
+
+
+def _box_pass(a, l, alpha, xp):
+    """One extended box mean (2 l + 1 pixels and the two beyond with weight
+    alpha) along the rows then the columns, the edges repeated."""
+    inv = 1.0 / (2 * (alpha + l) + 1)
+    for axis in (1, 0):
+        pad = [(0, 0), (0, 0)]
+        pad[axis] = (l + 1, l + 1)
+        p = xp.pad(a, pad, mode="edge").astype(xp.float64)
+        zero = xp.zeros((1, p.shape[1]) if axis == 0 else (p.shape[0], 1), xp.float64)
+        c = xp.concatenate([zero, xp.cumsum(p, axis=axis)], axis=axis)
+        m = a.shape[axis]
+        if axis == 0:
+            a = ((c[2 * l + 2:2 * l + 2 + m] - c[1:1 + m]) + alpha * (p[:m] + p[2 * l + 2:2 * l + 2 + m])) * inv
+        else:
+            a = ((c[:, 2 * l + 2:2 * l + 2 + m] - c[:, 1:1 + m]) + alpha * (p[:, :m] + p[:, 2 * l + 2:2 * l + 2 + m])) * inv
+        a = a.astype(xp.float32)
+    return a
+
+
+def gaussian_blur(a, sigma, xp=np):
+    """gaussianBlur of local-relief.ts: the exact kernel cut at 3 sigma under
+    2 pixels, four extended box means above (Gwosdek et al. 2011)."""
+    if not sigma > 0.05:
+        return a.astype(xp.float32)
+    if sigma >= 2:
+        v = sigma * sigma / LRM_METRIC_PASSES
+        l = int(math.floor((math.sqrt(12 * v + 1) - 1) / 2))
+        alpha = ((2 * l + 1) * (l * (l + 1) - 3 * v)) / (6 * (v - (l + 1) * (l + 1)))
+        for _ in range(LRM_METRIC_PASSES):
+            a = _box_pass(a, l, alpha, xp)
+        return a
+    r = max(1, int(math.ceil(sigma * LRM_METRIC_REACH)))
+    k = np.exp(-(np.arange(-r, r + 1) ** 2) / (2 * sigma * sigma))
+    k = k / k.sum()
+    for axis in (1, 0):
+        pad = [(0, 0), (0, 0)]
+        pad[axis] = (r, r)
+        p = xp.pad(a, pad, mode="edge")
+        m = a.shape[axis]
+        acc = xp.zeros(a.shape, xp.float64)
+        for i in range(2 * r + 1):
+            acc += float(k[i]) * (p[i:i + m] if axis == 0 else p[:, i:i + m])
+        a = acc.astype(xp.float32)
+    return a
+
+
+def lrm_gaussian(padded, n, halo, sigmas_px, weights, xp=np):
+    """computeGaussianRelief: (n, n) float32 metres from the tile and `halo`
+    pixels around it. A pixel without data (NaN) is left out of the blur and
+    gives 0."""
+    valid = xp.isfinite(padded)
+    all_valid = bool(valid.all())
+    base = padded[halo + (n >> 1), halo + (n >> 1)]
+    base = base if bool(xp.isfinite(base)) else 0.0
+    h = xp.where(valid, padded - base, 0).astype(xp.float32)
+    mask = None if all_valid else valid.astype(xp.float32)
+    centre = (slice(halo, halo + n), slice(halo, halo + n))
+    out = xp.zeros((n, n), xp.float64)
+    total = 0.0
+    for sigma, weight in zip(sigmas_px, weights):
+        if not weight > 0:
+            continue
+        total += weight
+        smooth = gaussian_blur(h, sigma, xp)[centre]
+        if mask is not None:
+            cover = gaussian_blur(mask, sigma, xp)[centre]
+            smooth = xp.where(cover > 1e-6, smooth / xp.maximum(cover, 1e-6), h[centre])
+        out += weight * (h[centre] - smooth)
+    if total > 0:
+        out /= total
+    if mask is not None:
+        out = xp.where(valid[centre], out, 0)
+    return out.astype(xp.float32)
+
+
+def _lrm_opts(o):
+    """The local relief model's own settings out of a mode that reads it (contours, the plane slicer)."""
+    return {"radius": o["lrmRadius"], "method": o.get("lrmMethod", "pyramid"), "scalesM": o.get("lrmScalesM", LRM_METRIC_SCALES),
+            "scaleWeights": o.get("lrmScaleWeights", LRM_METRIC_WEIGHTS)}
+
+
 def lrm_levels(radius_px):
     """lib/lrm-protocol.ts radiusToLevels."""
     return min(6, max(1, round(math.log2(max(2.0, radius_px)))))
@@ -363,7 +489,8 @@ MODES = {
                     "range": (0, 180), "stops": ORIENTATION_STOPS, "defaults": {},
                     "outputs": ("colour", "values"), "python_supported": True, "service": "orientation"},
     "lrm": {"label": "Local relief model", "unit": "m", "kind": "ramp", "ramp": "RdBu", "invert": True, "range": (-20, 20),
-            "defaults": {"radius": 16}},
+            "defaults": {"radius": 16, "method": "pyramid", "scalesM": LRM_METRIC_SCALES, "scaleWeights": LRM_METRIC_WEIGHTS},
+            "enums": {"method": ("pyramid", "gaussian")}},
     # lib/ndsm-mode.ts, lib/demdiff-protocol.ts: the source minus a second
     # one (`subtrahend`, live/'s id of it, registered by the panel), or the
     # reverse with `invert`, plus `offset` metres; NaN where either has no
@@ -397,8 +524,9 @@ MODES = {
                         "outputs": ("colour", "values"), "python_supported": True, "service": "buildingShadows"},
     "contours": {"label": "Contours", "unit": "1 minor, 2 major", "kind": "mask", "range": (1, 2),
                  "defaults": {"minor": 50.0, "major": 200.0, "reference": "absolute", "minorLrm": 5.0, "majorLrm": 20.0,
-                              "lrmRadius": 16, "weight": 1.0, "color": ""},
-                 "enums": {"reference": ("absolute", "lrm")}, "values": False, "vector": True,
+                              "lrmRadius": 16, "lrmMethod": "pyramid", "lrmScalesM": LRM_METRIC_SCALES,
+                              "lrmScaleWeights": LRM_METRIC_WEIGHTS, "weight": 1.0, "color": ""},
+                 "enums": {"reference": ("absolute", "lrm"), "lrmMethod": ("pyramid", "gaussian")}, "values": False, "vector": True,
                  "vector_layer": {"geometry": "LineString", "fields": (("elev", "double"), ("major", "integer"))}},
     "isoline": {"label": "Iso-line", "unit": "", "kind": "mask", "range": None,
                 "defaults": {"measure": "slope", "at": "value", "value": 30.0, "interval": 10.0, "fill": False,
@@ -413,8 +541,9 @@ MODES = {
                    "vector_layer": {"geometry": "LineString", "fields": (("kind", "string"), ("deg", "double"))}},
     "planeSlicer": {"label": "Plane slicer", "unit": "", "kind": "mask", "range": None,
                     "defaults": {"reference": "absolute", "value": 0.0, "valueLrm": 0.0, "side": "below", "color": "#3388ff",
-                                 "opacity": 0.6, "lrmRadius": 16},
-                    "enums": {"reference": ("absolute", "lrm"), "side": ("below", "above")},
+                                 "opacity": 0.6, "lrmRadius": 16, "lrmMethod": "pyramid", "lrmScalesM": LRM_METRIC_SCALES,
+                                 "lrmScaleWeights": LRM_METRIC_WEIGHTS},
+                    "enums": {"reference": ("absolute", "lrm"), "side": ("below", "above"), "lrmMethod": ("pyramid", "gaussian")},
                     "outputs": ("colour", "vector"), "values": False, "vector": True, "python_supported": True,
                     "service": "planeSlicer",
                     "vector_layer": {"geometry": "Polygon", "fields": (("value", "double"), ("side", "string"))}},
@@ -549,6 +678,11 @@ def prefetch(mode, grid, opts):
         from .rem import prefetch as rem_prefetch
         rem_prefetch(grid, opts)
     elif mode == "lrm":
+        metric = lrm_metric(opts)
+        if metric:
+            from .dem import ground_resolution_m
+            grid(lrm_metric_plan(metric[0], ground_resolution_m(grid.z, grid.y), 256)[1])
+            return
         grid(0)
         k = min(lrm_levels(float(opts["radius"])), grid.z)
         if k:
@@ -564,7 +698,7 @@ def prefetch(mode, grid, opts):
             grid.ancestor(k)
     elif mode == "planeSlicer" or mode == "contours":
         if opts["reference"] == "lrm":
-            prefetch("lrm", grid, {"radius": opts["lrmRadius"]})
+            prefetch("lrm", grid, _lrm_opts(opts))
         else:
             grid(halo_of(mode, opts))
     elif mode in ("svf", "openness"):
@@ -633,6 +767,10 @@ def values(mode, grid, res_m, opts, n=256, xp=np):
     if mode == "elevation":
         return grid(0).astype(xp.float32)
     if mode == "lrm":
+        metric = lrm_metric(opts)
+        if metric:
+            sigmas, halo = lrm_metric_plan(metric[0], res_m, n)
+            return lrm_gaussian(grid(halo), n, halo, sigmas, metric[1], xp)
         k = min(lrm_levels(float(opts["radius"])), grid.z)
         if k == 0:
             return xp.zeros((n, n), xp.float32)
@@ -655,7 +793,7 @@ def values(mode, grid, res_m, opts, n=256, xp=np):
         return xp.asarray(lit(grid.z, grid.x, grid.y, n, opts["azimuth"], opts["altitude"], opts.get("buildings", "")))
     if mode == "planeSlicer":
         if opts["reference"] == "lrm":
-            return values("lrm", grid, res_m, {"radius": opts["lrmRadius"]}, n, xp)
+            return values("lrm", grid, res_m, _lrm_opts(opts), n, xp)
         return grid(0).astype(xp.float32)
     if mode == "isoline":
         return isoline(grid, res_m, opts, n, xp)
@@ -663,7 +801,7 @@ def values(mode, grid, res_m, opts, n=256, xp=np):
         raise ValueError("the mound detector has a vector form only (live/mounds.py)")
     if mode == "contours" and opts.get("reference") == "lrm":
         # ContoursLayer.tsx: the lines of the local relief model, at its intervals.
-        lrm_v = values("lrm", grid, res_m, {"radius": opts["lrmRadius"]}, n, xp)
+        lrm_v = values("lrm", grid, res_m, _lrm_opts(opts), n, xp)
         return contour_mask(xp.pad(lrm_v, 1, mode="edge"), float(opts["minorLrm"]), float(opts["majorLrm"]), xp)
     p = grid(halo_of(mode, opts))
     if mode == "hillshade":
