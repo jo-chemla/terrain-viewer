@@ -93,6 +93,8 @@ The CPU kernels stay the reference. A GPU path takes the kernel's own input and 
 
 Measured on 21 December 2026 in Chrome 159 (not headless) on a laptop with an NVIDIA RTX A1000 and 20 logical cores, shared with other work. Mapterhorn tiles, z12, Mont Blanc, 512 px. Each number is the median of 20 tiles, one after the other, after a warm-up of 3, with the elevation already decoded. It is the whole tile: the padded grid put together (0.5 to 10 ms, the same on every path, the most for the far rings and for local dominance), the kernel, the values read back, the Terrarium bytes written. "Fast" and "precise" are the two precisions of the horizon search. Run it again with the button of the package's demo page (`pnpm --filter @iconem/maplibre-dem-modes demo`, `gpu.html`).
 
+Read this table with one correction, found on 26 December: the benchmark gave every read the same abort signal, each read of a cached tile adds a listener to its signal, and so the reads slowed down as a run went on. The "0.5 to 10 ms" of the padded grid is that slowing. With a signal for each read, as a map gives each tile, putting the grid together takes 0.3 to 2.5 ms, and the last lines of the table (local dominance, the local relief model, cast shadows) are a few milliseconds too high on every path. The table was not measured again as a whole: the computer was too busy for two separate runs to be compared. The before and after of [the kept ancestor grids](#ancestor-grids-kept-between-tiles) below was measured in one run, with the corrected benchmark.
+
 | Time per tile (ms) | CPU, one worker | WebGL 2 | WebGL 2, blocking read | WebGPU | CPU / WebGL 2 |
 |---|---|---|---|---|---|
 | Sky view, fast, radius 8, 8 directions | 63.4 | 11.4 | 8.4 | 9.5 | 5.6x |
@@ -202,11 +204,74 @@ The GPU values against the CPU kernel on the same input, 3 tiles per line (786,4
 
 Checked in Chrome with `WEBGL_lose_context` and `device.destroy()`: a tile in flight when the context or the device goes, and a tile asked while it is gone, come back computed by the CPU (the same bytes as a CPU tile). After the context is restored, or at the next tile for WebGPU, the GPU answers again with the same bytes as before.
 
+Checked again on 26 December with the levels kept on the GPU (next section): the kept textures and buffers are forgotten with the context or the device (none held while it is gone), the first tile afterwards sends its levels again, and its values are the same as before the loss, float for float.
+
+### Ancestor grids kept between tiles
+
+For a radius wider than a tile, sky view and openness in "fast" precision, local dominance and the local relief model read coarser levels: ancestor tiles, each padded by one pixel. All the tiles under one ancestor read the same grids. Until 26 December 2026 each tile put them together again and sent them to the GPU again. They are now kept:
+
+- **In the core** (`core.ancestors`): the padded ancestor grid, by source address, encoding, tile, tile size and padding. It is given back only while the decoded tiles it was made from are still the very objects the source answers, so a source read again, another decoding, a failed neighbour that came back or an emptied tile cache gets a new grid, with nothing to call. It adds no second copy of the elevation: the decoded tiles stay in the one tile cache, held weakly from here. 32 MB at most (`ancestorCacheBytes`), least recently used out first. The CPU kernels read the same kept grids.
+- **On the GPU**: the levels of a job as one texture array (WebGL 2) or one buffer (WebGPU), found by the kept grids' numbers. 32 MB a path at most (`setGpuLevelCacheBytes`), least recently used out first, deleted as it leaves, forgotten when the context or the device is lost. A grid the core does not keep is sent for each tile, as before.
+
+**Where the time went**, per tile, before (medians of 20 tiles, z12, 512 px, elevation decoded; Chrome 159, NVIDIA RTX A1000, 26 December 2026):
+
+| Per tile, before (ms) | Levels | Ancestor grids put together (CPU) | WebGL 2: levels sent (time on the page's thread) | WebGPU: levels written |
+|---|---|---|---|---|
+| Sky view, fast, radius 32 | 2 | 0.9 | 0.2 | 0.8 |
+| Sky view, fast, radius 64 | 3 | 1.1 | 0.4 | 1.1 |
+| Sky view, fast, radius 64, 16 directions | 3 | 1.3 | 0.4 | 1.8 |
+| Openness, fast, radius 64 | 3 | 1.6 | 0.4 | 1.5 |
+| Local dominance, radius 8 to 32 | 3 | 1.3 | 0.4 | 1.5 |
+| Local dominance, radius 8 to 64 | 4 | 1.5 | 0.5 | 2.0 |
+| Local relief model, radius 32 | 1 | 0.6 | 0.1 | 0.6 |
+
+So about 0.4 ms a level on the CPU, 0.1 ms a level to hand to WebGL, 0.5 ms a level to write to WebGPU: 0.7 to 3.5 ms a tile, not the 10 ms noted before (that figure came from the slowing benchmark described above). The rest of a GPU tile is the tile's own grid (0.1 to 0.7 ms to send), the shader, and above all reading the values back: 1.3 to 7 ms for a blocking read.
+
+**Per tile, before and after.** The whole tile function, the two states measured in turn in one page (5 rounds of 20 tiles each, the median round), so that the computer's other work weighs on both alike:
+
+| Time per tile (ms), before → after | WebGL 2 | WebGL 2, blocking read | WebGPU |
+|---|---|---|---|
+| Sky view, fast, radius 32 | 14.6 → 11.6 | 8.1 → 5.9 | 10.1 → 7.7 |
+| Sky view, fast, radius 64 | 14.0 → 10.9 | 10.1 → 6.7 | 12.0 → 8.0 |
+| Sky view, fast, radius 64, 16 directions | 17.7 → 13.7 | 10.3 → 7.4 | 15.4 → 10.1 |
+| Openness, fast, radius 64 | 15.3 → 11.2 | 10.9 → 6.8 | 15.7 → 8.5 |
+| Local dominance, radius 8 to 32 | 13.0 → 10.0 | 9.1 → 4.9 | 12.5 → 7.1 |
+| Local dominance, radius 8 to 64 | 13.2 → 8.7 | 11.1 → 6.1 | 15.3 → 7.7 |
+| Local relief model, radius 32 | 11.3 → 10.2 | 7.8 → 6.3 | 8.8 → 7.0 |
+| Sky view, precise, radius 32 (no ancestor) | 11.3 → 11.9 | 6.3 → 6.1 | 8.2 → 8.5 |
+
+- **1 to 5 ms less a tile in WebGL 2, 2 to 7.5 ms less in WebGPU**: 10 to 45 % and 20 to 50 % of the tile, the least for the local relief model (one level). The last line reads no ancestor and does not move: it shows the noise, about half a millisecond.
+- The kept grid alone (nothing kept on the GPU) gives 0.4 to 3 ms of it; the kept texture or buffer gives the rest. That is more than the time the page's thread spent sending: the copy also costs in the GPU's own process, and shows in the wait for the read.
+- Cast shadows and the "precise" horizon read no ancestor: nothing changes for them. The CPU paths gain the same 0.6 to 1.6 ms a tile, on tiles of 50 to 800 ms.
+
+**A pan.** A 1920 × 1080 map at zoom 10.5 moved by its own width onto 24 tiles whose elevation is decoded and which the mode has not drawn, until the last tile is computed (the `pan` function of the demo page). 7 pans each, the two states in turn. The best is given first and the median in brackets: the computer's stops of about 400 ms (see above) fall into the medians.
+
+| A pan of 24 tiles (ms: best, median), before → after | WebGL 2 | WebGPU |
+|---|---|---|
+| Sky view, fast, radius 32 | 193 → 122 (431 → 207) | 162 → 109 (210 → 162) |
+| Sky view, fast, radius 64 | 187 → 160 (263 → 179) | 185 → 121 (217 → 143) |
+| Sky view, fast, radius 64, 16 directions | 229 → 152 (296 → 203) | 210 → 124 (237 → 168) |
+| Openness, fast, radius 64 | 216 → 165 (311 → 556) | 212 → 133 (257 → 168) |
+| Local dominance, radius 32 | 216 → 158 (373 → 167) | 181 → 107 (260 → 150) |
+| Local dominance, radius 64 | 218 → 157 (298 → 189) | 198 → 111 (228 → 500) |
+| Local relief model, radius 32 | 177 → 117 (432 → 394) | 114 → 87 (196 → 149) |
+| Sky view, precise, radius 32 (no ancestor) | 167 → 197 (228 → 233) | 154 → 135 (182 → 158) |
+
+- **30 to 85 ms less for the screen, best against best**: 15 to 40 %. The line with no ancestor moves by 20 to 30 ms either way, which is the noise of this measure; a gain under that is not shown by it.
+- The two medians that went up (556, 500) are pans that met one of the computer's stops.
+
+**Output.** The same values as before, float for float: 192 tiles (8 modes, 6 tiles, each computed twice in two orders so that kept levels are read again, on both GPU paths; 50,331,648 values) written by the code before the change and by the code after it, compared with no tolerance: no value differs. Against the CPU kernel the largest difference is unchanged, 1.8 × 10⁻⁵. The CPU outputs are unchanged too: `lib/dem-golden.test.ts` and `lib/formats-golden.test.ts` pass with no recorded hash changed.
+
+**Memory.** A grid of a 512 px tile is 1.06 MB, counted with its centre tile as 2.1 MB in the core. One screen of one mode held 1 to 4 grids in the core (2 to 8 MB) and 1 to 6 MB on the GPU path in use. After the whole benchmark (every mode and radius in turn) the core held 6 grids (12.6 MB) and each GPU path 12 entries (29.6 MB, under its bound of 32 MB). An entry on the GPU is the set of levels of a job: two radii that share an ancestor each hold their copy of it. The bounds: 32 MB in the core, 32 MB a GPU path.
+
+Still open: one texture a level instead of one a set of levels (it needs a sampler a level in the three shader copies); the read back, now the largest part of a GPU tile; the worker pool copies the ancestor grids to its worker for each CPU tile (not measured).
+
 ### What it means
 
 - A GPU path is worth it for sky view, openness and local dominance, and more so as the radius and the number of directions grow. It is not for the local relief model nor for cast shadows.
 - WebGL 2 and WebGPU are as fast as each other here. WebGL 2 is in every current browser, so `"auto"` tries it first.
 - The compute runs on the page's own thread: the GPU does the work, but sending and reading back are not in a worker.
+- Keeping the ancestor grids between tiles took 1 to 7.5 ms off the GPU tiles that read them (26 December). It does not change which modes are worth the GPU: the local relief model is still faster on the CPU.
 - Not measured: another browser, another graphics card, a phone, a computer with no separate graphics card.
 
 ## Before and after the packages

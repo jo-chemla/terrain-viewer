@@ -1,6 +1,7 @@
 // @iconem/dem-core: elevation tiles as numbers, the pixels beyond a tile's
 // edge, and the terrain kernels as plain functions. No MapLibre.
 export * from "./dem-core.ts"
+export { keptGridId, markKeptGrid } from "./kept-grids.ts"
 export * from "./dem-source.ts"
 export * from "./tile-math.ts"
 export * from "./elevation-encoding.ts"

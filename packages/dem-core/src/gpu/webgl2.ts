@@ -13,10 +13,16 @@
 // ("async", the default). "sync" reads at once and blocks the thread for the
 // GPU's time.
 //
+// The coarse levels of a job (ancestor grids, shared by the tiles under one
+// ancestor) are kept as textures between tiles: see ./kept-levels.ts. The
+// tile's own grid is sent for each tile.
+//
 // A lost context (the driver restarts, the tab is evicted) answers null until
-// the browser restores it; everything is then made again.
+// the browser restores it; everything is then made again, the kept textures
+// (gone with the context) forgotten.
 import { PARAM_COUNT, type GpuJob, type GpuKernel } from "./jobs.ts"
 import { FRAGMENT_GLSL, VERTEX_GLSL } from "./glsl.ts"
+import { KeptLevels, levelBytes, levelStats, levelsKey } from "./kept-levels.ts"
 
 export type Webgl2Readback = "async" | "sync"
 
@@ -35,7 +41,10 @@ interface State {
   readRed: boolean
   grid: WebGLTexture | null
   aux: WebGLTexture | null
+  /** The levels of a job that has no kept grids: sent for each job. */
   levels: WebGLTexture | null
+  /** The levels kept between jobs, one texture array an entry. */
+  kept: KeptLevels<WebGLTexture>
   packBuffers: WebGLBuffer[]
 }
 
@@ -79,6 +88,8 @@ function makeResources(s: State): void {
   // Extensions go with the context: asked for again after a restore.
   gl.getExtension("EXT_color_buffer_float")
   s.programs = new Map()
+  // The textures of a lost context are gone with it: nothing to delete.
+  s.kept.clear(false)
   s.packBuffers = []
   s.vao = gl.createVertexArray()
   s.fbo = gl.createFramebuffer()
@@ -99,12 +110,13 @@ function start(): State | null {
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) return null
   const s: State = {
     canvas, gl, lost: false, programs: new Map(), vao: null, fbo: null, target: null, targetSize: 0, readRed: false,
-    grid: null, aux: null, levels: null, packBuffers: [],
+    grid: null, aux: null, levels: null, kept: new KeptLevels<WebGLTexture>((texture) => gl.deleteTexture(texture)), packBuffers: [],
   }
   canvas.addEventListener("webglcontextlost", (event) => {
     // Without preventDefault the browser never restores the context.
     event.preventDefault()
     s.lost = true
+    s.kept.clear(false)
   })
   canvas.addEventListener("webglcontextrestored", () => {
     makeResources(s)
@@ -180,10 +192,23 @@ function draw(s: State, job: GpuJob): boolean {
   gl.bindTexture(gl.TEXTURE_2D, s.aux)
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, job.auxW, job.auxH, 0, gl.RGBA, gl.FLOAT, job.aux)
   gl.activeTexture(gl.TEXTURE2)
-  gl.bindTexture(gl.TEXTURE_2D_ARRAY, s.levels)
-  // A sampler must have a texture even when the shader reads none of it.
-  gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.R32F, job.levelW, job.levelH, Math.max(1, job.levels.length), 0, gl.RED, gl.FLOAT, null)
-  job.levels.forEach((level, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, job.levelW, job.levelH, 1, gl.RED, gl.FLOAT, level))
+  s.kept.trim()
+  const key = levelsKey(job)
+  const kept = key ? s.kept.get(key) : undefined
+  if (kept) {
+    // Another tile under the same ancestors has sent them.
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, kept)
+    levelStats.kept++
+  } else {
+    // Kept grids go to a texture of their own, kept for the next tile.
+    const own = key ? makeTexture(gl, gl.TEXTURE_2D_ARRAY) : null
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, own ?? s.levels)
+    // A sampler must have a texture even when the shader reads none of it.
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.R32F, job.levelW, job.levelH, Math.max(1, job.levels.length), 0, gl.RED, gl.FLOAT, null)
+    job.levels.forEach((level, i) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, job.levelW, job.levelH, 1, gl.RED, gl.FLOAT, level))
+    if (own && key) s.kept.add(key, own, levelBytes(job))
+    if (job.levels.length) levelStats.sent++
+  }
 
   const p = job.params.length === PARAM_COUNT ? job.params : Float32Array.from({ length: PARAM_COUNT }, (_, i) => job.params[i] ?? 0)
   gl.uniform1fv(params, p)
@@ -243,6 +268,11 @@ export function webgl2Supported(): boolean {
     try { state = start() } catch { state = null }
   }
   return state !== null
+}
+
+/** The levels kept as textures now. */
+export function webgl2LevelCache(): { entries: number; bytes: number } {
+  return state ? { entries: state.kept.size, bytes: state.kept.bytes } : { entries: 0, bytes: 0 }
 }
 
 /** The page's context, for a test that loses it (WEBGL_lose_context). */

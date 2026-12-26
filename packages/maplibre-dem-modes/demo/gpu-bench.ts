@@ -54,7 +54,10 @@ interface Case {
   compare(path: GpuPath, z: number, x: number, y: number): Promise<{ max?: number; mean?: number; differ: number } | null>
 }
 
-const never = new AbortController().signal
+// A signal of its own for each read, as a map gives each tile: a cached
+// tile read adds a listener to its signal, and one signal shared by the
+// thousands of reads of a run slowed every read down (input from 1 to 100 ms).
+const never = () => new AbortController().signal
 
 function valueDiff(cpu: Float64Array, gpu: Float32Array) {
   let max = 0, sum = 0, differ = 0
@@ -73,10 +76,10 @@ function cases(dem: DemSource): Case[] {
   const list: Case[] = []
   const horizon = (mode: string, options: HorizonTileOptions) => list.push({
     mode,
-    tile: (compute, z, x, y) => horizonTile(dem, z, x, y, { ...options, compute }, never),
-    input: (z, x, y) => horizonInput(dem, z, x, y, options, never),
+    tile: (compute, z, x, y) => horizonTile(dem, z, x, y, { ...options, compute }, never()),
+    input: (z, x, y) => horizonInput(dem, z, x, y, options, never()),
     async compare(path, z, x, y) {
-      const input = await horizonInput(dem, z, x, y, options, never)
+      const input = await horizonInput(dem, z, x, y, options, never())
       const gpu = await gpuHorizonValues(path, input)
       if (!gpu) return null
       const cpu = new Float64Array(n * n)
@@ -97,10 +100,10 @@ function cases(dem: DemSource): Case[] {
     const options = { minRadiusPx: Math.min(8, maxRadiusPx), maxRadiusPx }
     list.push({
       mode: `local dominance, r ${options.minRadiusPx} to ${maxRadiusPx}`,
-      tile: (compute, z, x, y) => localDominanceTile(dem, z, x, y, { ...options, compute }, never),
-      input: (z, x, y) => localDominanceInput(dem, z, x, y, options, never),
+      tile: (compute, z, x, y) => localDominanceTile(dem, z, x, y, { ...options, compute }, never()),
+      input: (z, x, y) => localDominanceInput(dem, z, x, y, options, never()),
       async compare(path, z, x, y) {
-        const input = await localDominanceInput(dem, z, x, y, options, never)
+        const input = await localDominanceInput(dem, z, x, y, options, never())
         const gpu = await gpuLocalDominanceValues(path, input)
         if (!gpu) return null
         const cpu = new Float64Array(n * n)
@@ -113,14 +116,14 @@ function cases(dem: DemSource): Case[] {
     const levels = radiusToLevels(radius)
     const read = async (z: number, x: number, y: number) => {
       const [fine, ancestor] = await Promise.all([
-        fetchDecodedTile(dem.core, dem.tiles.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)), dem.encoding, never),
-        fetchAncestorGrid(dem.core, dem.tiles, dem.encoding, z, x, y, n, levels, never),
+        fetchDecodedTile(dem.core, dem.tiles.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)), dem.encoding, never()),
+        fetchAncestorGrid(dem.core, dem.tiles, dem.encoding, z, x, y, n, levels, never()),
       ])
       return { fine: fine!, ancestor }
     }
     list.push({
       mode: `local relief model, r ${radius}`,
-      tile: (compute, z, x, y) => localReliefValues(dem, z, x, y, { levels, compute }, never).then(terrariumTile),
+      tile: (compute, z, x, y) => localReliefValues(dem, z, x, y, { levels, compute }, never()).then(terrariumTile),
       input: read,
       async compare(path, z, x, y) {
         const { fine, ancestor } = await read(z, x, y)
@@ -138,10 +141,10 @@ function cases(dem: DemSource): Case[] {
     const options = { azimuthDeg: 160, altitudeDeg: 20, radiusPx }
     list.push({
       mode: `cast shadows, sun 160/20, r ${radiusPx}`,
-      tile: (compute, z, x, y) => shadowTile(dem, z, x, y, { ...options, compute }, never),
-      input: (z, x, y) => shadowInput(dem, z, x, y, options, never),
+      tile: (compute, z, x, y) => shadowTile(dem, z, x, y, { ...options, compute }, never()),
+      input: (z, x, y) => shadowInput(dem, z, x, y, options, never()),
       async compare(path, z, x, y) {
-        const input = await shadowInput(dem, z, x, y, options, never)
+        const input = await shadowInput(dem, z, x, y, options, never())
         const gpu = await gpuShadowPixels(path, input)
         if (!gpu) return null
         const cpu = new Uint8ClampedArray(n * n * 4)

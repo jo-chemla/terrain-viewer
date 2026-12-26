@@ -11,6 +11,7 @@ import { readBitmapPixels, RAW_BITMAP } from "./bitmap-pixels.ts"
 import { computeWindowValues, type ElevationWindow } from "./kernels/window.ts"
 import { EARTH_CIRCUMFERENCE_M, tileRowToLatRad, wrapTileX } from "./tile-math.ts"
 import { createComputePool, defaultComputePool, type ComputePool } from "./compute-pool.ts"
+import { markKeptGrid } from "./kept-grids.ts"
 
 export type UpstreamEncoding = "terrarium" | "mapbox"
 
@@ -53,6 +54,9 @@ export interface DemCoreHooks {
   paddedTile?: (template: string, z: number, x: number, y: number, n: number, halo: number) => PaddedTileRead | null
   /** Decoded tiles kept (least recently used out first). Default 400. */
   cacheSize?: number
+  /** Bytes of ancestor grids kept between tiles (least recently used out
+   *  first). Default 32 MB, about fifteen grids of 512 px tiles; 0 keeps none. */
+  ancestorCacheBytes?: number
   /** The worker pool of the heavy kernels. Default: the package's own. */
   pool?: ComputePool
 }
@@ -63,6 +67,8 @@ export interface DemCore {
   readonly cache: Map<string, Promise<DecodedTile | null>>
   readonly hooks: DemCoreHooks
   readonly pool: ComputePool
+  /** The ancestor grids kept between tiles (fetchAncestorGrid). */
+  readonly ancestors: AncestorGridCache
   /** See DecodedTileLoader. */
   decodedTileLoader: DecodedTileLoader | null
   /** A tile as metres (fetchDecodedTile). */
@@ -72,12 +78,93 @@ export interface DemCore {
 }
 
 const TILE_CACHE_MAX = 400
+const ANCESTOR_CACHE_BYTES = 32 * 1024 * 1024
+
+/** The ancestor grids of a core, kept between tiles: the tiles under one
+ *  ancestor all read the same grid, which used to be put together again for
+ *  each of them (about 1 ms a level for 512 px tiles).
+ *
+ *  It holds no elevation of its own beyond the grids: an entry is the grid
+ *  made from decoded tiles of the core's tile cache (or of the decoded-tile
+ *  loader), and it is only given back while those very tiles are still what
+ *  the source answers. A source read again, a decoding that changed, a tile
+ *  that failed and came back, a cache emptied: the tiles are other objects,
+ *  and the grid is made again. So nothing has to be told to this cache. */
+export interface AncestorGridCache {
+  /** Bytes kept at most; set it to change the bound (0: keep none). */
+  maxBytes: number
+  /** Bytes kept now: the grids, their masks and their centre tiles. */
+  readonly bytes: number
+  /** Grids kept now. */
+  readonly size: number
+  /** Grids given back, and grids put together, since the core was made. */
+  readonly hits: number
+  readonly builds: number
+  clear(): void
+}
+
+interface KeptGrid {
+  grid: PaddedElevationGrid
+  /** The decoded tiles the grid was made from, in order (null: none there).
+   *  Held weakly, so that a kept grid does not keep nine tiles alive. */
+  sources: (WeakRef<DecodedTile> | null)[]
+  bytes: number
+}
+
+interface AncestorGrids extends AncestorGridCache {
+  entries: Map<string, KeptGrid>
+  bytes: number
+  hits: number
+  builds: number
+}
+
+function createAncestorGrids(maxBytes: number): AncestorGrids {
+  const kept: AncestorGrids = {
+    entries: new Map(), maxBytes, bytes: 0, hits: 0, builds: 0,
+    get size() { return kept.entries.size },
+    clear() { kept.entries.clear(); kept.bytes = 0 },
+  }
+  return kept
+}
+
+function gridBytes(grid: PaddedElevationGrid): number {
+  const { centerTile } = grid
+  return grid.padded.byteLength + (grid.paddedValid?.byteLength ?? 0) + centerTile.data.byteLength + (centerTile.valid?.byteLength ?? 0)
+}
+
+/** The kept grid of `key`, when it was made from exactly `sources`. */
+function keptGridGet(kept: AncestorGrids, key: string, sources: (DecodedTile | null)[]): PaddedElevationGrid | undefined {
+  const entry = kept.entries.get(key)
+  if (!entry) return undefined
+  const same = entry.sources.length === sources.length && entry.sources.every((ref, i) => (ref ? ref.deref() : null) === sources[i])
+  kept.entries.delete(key)
+  if (!same) { kept.bytes -= entry.bytes; return undefined }
+  kept.entries.set(key, entry)
+  kept.hits++
+  return entry.grid
+}
+
+function keptGridSet(kept: AncestorGrids, key: string, sources: (DecodedTile | null)[], grid: PaddedElevationGrid): void {
+  kept.builds++
+  const bytes = gridBytes(grid)
+  if (bytes > kept.maxBytes) return
+  // From now on the grid is shared between tiles and never written again.
+  markKeptGrid(grid.padded)
+  kept.entries.set(key, { grid, sources: sources.map((tile) => (tile ? new WeakRef(tile) : null)), bytes })
+  kept.bytes += bytes
+  for (const [oldest, entry] of kept.entries) {
+    if (kept.bytes <= kept.maxBytes) break
+    kept.entries.delete(oldest)
+    kept.bytes -= entry.bytes
+  }
+}
 
 export function createDemCore(hooks: DemCoreHooks = {}): DemCore {
   const core: DemCore = {
     cache: new Map<string, Promise<DecodedTile | null>>(),
     hooks,
     pool: hooks.pool ?? defaultComputePool(),
+    ancestors: createAncestorGrids(hooks.ancestorCacheBytes ?? ANCESTOR_CACHE_BYTES),
     decodedTileLoader: null,
     tile: (url, encoding, signal) => fetchDecodedTile(core, url, encoding, signal),
     padded: (template, encoding, z, x, y, n, signal, halo, fetchTile) => fetchPaddedElevationGrid(core, template, encoding, z, x, y, n, signal, halo, fetchTile),
@@ -325,7 +412,7 @@ function fitTileToSize(t: DecodedTile, n: number): DecodedTile {
  *      end of a small archive), the centre tile's own edge pixels, repeated.
  *  What lies further than the halo comes from ancestor tiles, one level per
  *  octave: fetchAncestorGrid. */
-export async function fetchPaddedElevationGrid(
+export function fetchPaddedElevationGrid(
   core: DemCore,
   upstreamTemplate: string,
   encoding: UpstreamEncoding,
@@ -344,6 +431,17 @@ export async function fetchPaddedElevationGrid(
    *  Every other caller/upstream type leaves this at its default. */
   fetchTile?: (url: string, signal: AbortSignal) => Promise<DecodedTile | null>,
 ): Promise<PaddedElevationGrid> {
+  return paddedGrid(core, upstreamTemplate, encoding, z, x, y, n, abortSignal, halo, fetchTile, false)
+}
+
+/** fetchPaddedElevationGrid, and with `keep` the grid kept in the core for
+ *  the next tile that asks the same one (the ancestor grids). */
+async function paddedGrid(
+  core: DemCore, upstreamTemplate: string, encoding: UpstreamEncoding, z: number, x: number, y: number, n: number,
+  abortSignal: AbortSignal, halo: number,
+  fetchTile: ((url: string, signal: AbortSignal) => Promise<DecodedTile | null>) | undefined,
+  keep: boolean,
+): Promise<PaddedElevationGrid> {
   const worldSize = 1 << z
 
   // A source that answers any box at any size gives the tile and its halo in
@@ -356,6 +454,9 @@ export async function fetchPaddedElevationGrid(
     const own = core.hooks.paddedTile(upstreamTemplate, z, x, y, n, halo)
     if (own) {
       const grid = await fetchOwnBorderGrid(core, own, n, halo, abortSignal)
+      // Its heights are the cached read's own array: the same one for every
+      // tile that asks, and never written.
+      if (grid && keep) markKeptGrid(grid.padded)
       if (grid) return grid
     }
   }
@@ -405,6 +506,17 @@ export async function fetchPaddedElevationGrid(
   // derived mode.
   const offsets = Array.from({ length: 2 * rings + 1 }, (_, i) => i - rings)
   const sources: (DecodedTile | null)[][] = offsets.map((tdy) => offsets.map((tdx) => resolved.get(`${tdx},${tdy}`) ?? null))
+
+  // A kept grid, when these very tiles made it (see AncestorGridCache).
+  // (A bound set to nothing empties it.)
+  if (keep && core.ancestors.maxBytes <= 0 && core.ancestors.size) core.ancestors.clear()
+  const kept = keep && core.ancestors.maxBytes > 0 ? (core.ancestors as AncestorGrids) : null
+  const keptKey = kept ? `${upstreamTemplate}\n${encoding}\n${z}/${x}/${y}\n${n}\n${halo}` : ""
+  const keptSources = kept ? sources.flat() : []
+  if (kept) {
+    const grid = keptGridGet(kept, keptKey, keptSources)
+    if (grid) return grid
+  }
   const anyHoles = Array.from(resolved.values()).some((t) => t?.valid)
 
   const stride = n + 2 * halo
@@ -449,7 +561,9 @@ export async function fetchPaddedElevationGrid(
     }
   }
 
-  return paddedValid ? { padded, stride, centerTile, paddedValid } : { padded, stride, centerTile }
+  const grid: PaddedElevationGrid = paddedValid ? { padded, stride, centerTile, paddedValid } : { padded, stride, centerTile }
+  if (kept) keptGridSet(kept, keptKey, keptSources, grid)
+  return grid
 }
 
 /** An ancestor tile as a coarse level of the tile z/x/y. */
@@ -469,8 +583,10 @@ export interface AncestorGrid {
  *  zooms up (capped at the world's root), padded by one pixel. A pixel of it
  *  covers 2^levels pixels of the tile, so a ring at a radius of 2^levels
  *  pixels is one step on it. Fetched once through the cache and shared by
- *  every tile under the ancestor. The local relief model, local dominance
- *  and the fast sky view read it. */
+ *  every tile under the ancestor: the grid itself is kept (core.ancestors),
+ *  so two tiles under one ancestor are given the same object, which must
+ *  not be written. The local relief model, local dominance and the fast sky
+ *  view read it. */
 export function fetchAncestorGrid(
   core: DemCore, upstreamTemplate: string, encoding: UpstreamEncoding, z: number, x: number, y: number, n: number,
   wantedLevels: number, signal: AbortSignal,
@@ -481,7 +597,7 @@ export function fetchAncestorGrid(
   const ancestorZ = z - levels
   const ancestorX = x >> levels
   const ancestorY = y >> levels
-  return fetchPaddedElevationGrid(core, upstreamTemplate, encoding, ancestorZ, ancestorX, ancestorY, n, signal, 1, fetchTile)
+  return paddedGrid(core, upstreamTemplate, encoding, ancestorZ, ancestorX, ancestorY, n, signal, 1, fetchTile, true)
     .then((grid) => ({
       grid,
       levels,

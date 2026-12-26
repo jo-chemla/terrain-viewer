@@ -67,7 +67,9 @@ Decoded tiles are kept (400 by default, `cacheSize`) and a tile asked twice at o
 - `loadTile(url, signal)`: read a tile address yourself (an archive, a scheme of your own); returns an `ImageBitmap` or null.
 - `noData(url)`: a test of the opaque pixels that hold no data.
 - `paddedTile(...)`: answer a padded grid in one request (a WMS asked for a larger picture).
-- `cacheSize`, `pool`.
+- `cacheSize`, `ancestorCacheBytes`, `pool`.
+
+The ancestor grids are kept too (`core.ancestors`, 32 MB by default, `ancestorCacheBytes`; least recently used out first): the tiles under one ancestor are given the same grid, which must not be written. A kept grid is only given back while the decoded tiles it was made from are still the ones the source answers, so a source read again or decoded another way gets a new one with nothing to call.
 
 ## Workers
 
@@ -98,6 +100,7 @@ if (!values) {                                              // null: compute on 
 - They answer `null` when the path is absent (no float render target, no `navigator.gpu`, Node), when the context or the device is lost, or when the input does not fit the shader; the caller then runs the CPU kernel. `await gpuSupport()` tells what the page has, `gpuStats` counts the tiles of each path and the fallbacks.
 - The CPU kernels are the reference. Measured in Chrome on an NVIDIA laptop card: values within 2 × 10⁻⁵ of the CPU's (sky-view factor × 100, degrees), about one pixel in a thousand one Terrarium step away; cast shadows differ on about 0.2 % of the pixels, at shadow edges, because the GPU marches each pixel's own line where the CPU sweep blends two.
 - Worth it for the sky-view factor, openness and local dominance (5 to 40 times faster a tile). The local relief model and cast shadows are faster on the CPU. Numbers: the Performance page of the docs.
+- The coarse levels of a job (the ancestor grids) stay on the GPU between tiles, as textures in WebGL 2 and buffers in WebGPU: 32 MB a path at most, least recently used out first, deleted as they leave and forgotten with a lost context or device. `setGpuLevelCacheBytes(bytes)` changes the bound (0: every tile sends its levels), `gpuLevelCache()` tells what is held. Only grids the core keeps are kept there; any other array is sent for each tile.
 - One WebGL 2 context and one WebGPU device serve every tile. The values are read back through a pixel buffer and a fence, so the page is not blocked; `setWebgl2Readback("sync")` reads at once.
 
 `directions: 16` on the horizon kernel's input doubles the directions searched (eight is the default); it works on the CPU and on both GPU paths.

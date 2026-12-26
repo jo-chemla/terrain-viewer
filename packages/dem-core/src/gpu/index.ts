@@ -8,8 +8,9 @@
 //   const values = await gpuHorizonValues("webgl2", input)   // Float32Array, n × n, or null
 //   const pixels = values ? terrariumTile(values) : cpuPixels(input)
 import { horizonJob, localDominanceJob, localReliefJob, shadowJob, type GpuJob, type LocalReliefGpuInput } from "./jobs.ts"
-import { runWebgl2, webgl2Supported } from "./webgl2.ts"
-import { runWebgpu, webgpuSupported } from "./webgpu.ts"
+import { runWebgl2, webgl2LevelCache, webgl2Supported } from "./webgl2.ts"
+import { runWebgpu, webgpuLevelCache, webgpuSupported } from "./webgpu.ts"
+import { gpuLevelCacheBytes, levelStats } from "./kept-levels.ts"
 import type { HorizonKernelInput } from "../kernels/horizon.ts"
 import type { LocalDominanceKernelInput } from "../kernels/local-dominance.ts"
 import type { ShadowKernelInput } from "../kernels/shadow.ts"
@@ -18,6 +19,7 @@ export { horizonJob, localDominanceJob, localReliefJob, shadowJob, type GpuJob, 
 export { runReference, atanf } from "./reference.ts"
 export { runWebgl2, webgl2Supported, webgl2Context, setWebgl2Readback, type Webgl2Readback } from "./webgl2.ts"
 export { runWebgpu, webgpuSupported, webgpuDevice } from "./webgpu.ts"
+export { setGpuLevelCacheBytes } from "./kept-levels.ts"
 
 export type GpuPath = "webgl2" | "webgpu"
 /** Where a tile is computed. "auto": WebGL 2 where it runs, else WebGPU,
@@ -27,6 +29,13 @@ export type ComputePath = "cpu" | GpuPath | "auto"
 /** What the GPU paths did since the page loaded: tiles answered by each,
  *  and the jobs handed back to the CPU. */
 export const gpuStats = { webgl2: 0, webgpu: 0, fallback: 0, lastPath: "cpu" as "cpu" | GpuPath }
+
+/** The coarse levels (ancestor grids) kept on the GPU between tiles: the
+ *  bound of each path, what each holds now, and since the page loaded the
+ *  jobs that found their levels there (`kept`) and those that sent them. */
+export function gpuLevelCache(): { maxBytes: number; kept: number; sent: number; webgl2: { entries: number; bytes: number }; webgpu: { entries: number; bytes: number } } {
+  return { maxBytes: gpuLevelCacheBytes(), ...levelStats, webgl2: webgl2LevelCache(), webgpu: webgpuLevelCache() }
+}
 
 /** Which paths this browser has. */
 export async function gpuSupport(): Promise<{ webgl2: boolean; webgpu: boolean }> {

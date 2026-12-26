@@ -4,8 +4,13 @@
 // `navigator.gpu`, an adapter or a device this path answers null and the
 // caller computes another way. A lost device answers null for the jobs in
 // flight; the next job asks for a new one.
+//
+// The coarse levels of a job (ancestor grids, shared by the tiles under one
+// ancestor) are kept in buffers of their own between tiles: see
+// ./kept-levels.ts. They belong to the device: a new device starts with none.
 import type { GpuJob, GpuKernel } from "./jobs.ts"
 import { COMPUTE_WGSL } from "./wgsl.ts"
+import { KeptLevels, levelBytes as levelBytesOf, levelStats, levelsKey } from "./kept-levels.ts"
 
 // The few parts of WebGPU used here (TypeScript's DOM library has no WebGPU
 // types yet, and the package takes no dependency for them).
@@ -50,6 +55,8 @@ interface State {
   pipelines: Map<GpuKernel, Promise<GpuComputePipeline>>
   /** The input and output buffers, grown when a job needs more. */
   buffers: (GpuBuffer | null)[]
+  /** The levels kept between jobs, one buffer an entry. */
+  kept: KeptLevels<GpuBuffer>
   /** Mapped-read buffers free for a job, by size. */
   readBuffers: Map<number, GpuBuffer[]>
 }
@@ -68,7 +75,7 @@ async function start(): Promise<State | null> {
   const layout = device.createBindGroupLayout({
     entries: [0, 1, 2, 3, 4].map((binding) => ({ binding, visibility: STAGE_COMPUTE, buffer: { type: binding === 4 ? "storage" : "read-only-storage" } })),
   })
-  const mine: State = { device, layout, pipelineLayout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), pipelines: new Map(), buffers: [null, null, null, null, null], readBuffers: new Map() }
+  const mine: State = { device, layout, pipelineLayout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), pipelines: new Map(), buffers: [null, null, null, null, null], kept: new KeptLevels<GpuBuffer>((buffer) => buffer.destroy()), readBuffers: new Map() }
   return mine
 }
 
@@ -76,10 +83,20 @@ function ready(): Promise<State | null> {
   if (!state) {
     const mine: Promise<State | null> = gpuRoot() ? start().catch(() => null) : Promise.resolve(null)
     state = mine
-    // A lost device: forget it, so the next job asks for a new one.
-    void mine.then((s) => s?.device.lost.then(() => { if (state === mine) state = undefined }))
+    // A lost device: forget it, so the next job asks for a new one. Its kept
+    // buffers went with it.
+    void mine.then((s) => s?.device.lost.then(() => { s.kept.clear(false); if (state === mine) state = undefined; if (current === s) current = undefined }))
+    void mine.then((s) => { if (s && state === mine) current = s })
   }
   return state
+}
+
+/** The state of the device in use, once it has answered. */
+let current: State | undefined
+
+/** The levels kept in buffers now. */
+export function webgpuLevelCache(): { entries: number; bytes: number } {
+  return current ? { entries: current.kept.size, bytes: current.kept.bytes } : { entries: 0, bytes: 0 }
 }
 
 /** Whether `navigator.gpu` gives a device (asks for it). */
@@ -122,7 +139,7 @@ export async function runWebgpu(job: GpuJob): Promise<Float32Array | null> {
   const s = await ready()
   if (!s) return null
   const { device } = s
-  const levelBytes = Math.max(1, job.levels.length) * job.levelW * job.levelH * 4
+  const levelBytes = levelBytesOf(job)
   if (Math.max(job.grid.byteLength, levelBytes) > device.limits.maxStorageBufferBindingSize) return null
   try {
     const pipeline = await pipelineOf(s, job.kind)
@@ -132,12 +149,26 @@ export async function runWebgpu(job: GpuJob): Promise<Float32Array | null> {
     const params = bufferOf(s, 0, job.params.byteLength, STORAGE | COPY_DST)
     const grid = bufferOf(s, 1, job.grid.byteLength, STORAGE | COPY_DST)
     const aux = bufferOf(s, 2, job.aux.byteLength, STORAGE | COPY_DST)
-    const levels = bufferOf(s, 3, levelBytes, STORAGE | COPY_DST)
+    s.kept.trim()
+    const key = levelsKey(job)
+    let levels = key ? s.kept.get(key) : undefined
+    const send = !levels
+    if (levels) levelStats.kept++
+    else if (key) {
+      // Kept grids go to a buffer of their own, kept for the next tile. An
+      // older one freed here has served: its jobs are already in the queue.
+      levels = device.createBuffer({ size: Math.max(16, levelBytes), usage: STORAGE | COPY_DST })
+      s.kept.add(key, levels, levelBytes)
+    } else levels = bufferOf(s, 3, levelBytes, STORAGE | COPY_DST)
     const out = bufferOf(s, 4, outBytes, STORAGE | COPY_SRC)
     device.queue.writeBuffer(params, 0, job.params)
     device.queue.writeBuffer(grid, 0, job.grid)
     device.queue.writeBuffer(aux, 0, job.aux)
-    job.levels.forEach((level, i) => device.queue.writeBuffer(levels, i * job.levelW * job.levelH * 4, level))
+    if (send) {
+      const into = levels
+      job.levels.forEach((level, i) => device.queue.writeBuffer(into, i * job.levelW * job.levelH * 4, level))
+      if (job.levels.length) levelStats.sent++
+    }
     const group = device.createBindGroup({
       layout: s.layout,
       entries: [params, grid, aux, levels, out].map((buffer, binding) => ({ binding, resource: { buffer } })),
