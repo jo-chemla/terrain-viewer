@@ -146,3 +146,11 @@ export async function riverRemProtocol(
   for (const listener of slot.listeners) listener()
   return { data }
 }
+
+/** The extent (Web Mercator metres) of the trend the tiles read now, or null
+ *  before any: beyond it a tile reads the grid's edge. The poster export
+ *  checks its frame against it. */
+export function riverRemTrendExtent(): { x0: number; y0: number; x1: number; y1: number } | null {
+  const g = slot.grid
+  return g ? { x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1 } : null
+}

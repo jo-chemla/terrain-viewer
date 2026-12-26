@@ -1,13 +1,17 @@
 // Run with: node scripts/test-lib.mjs lib/poster.test.ts
 // The poster export's pure parts: paper to pixels, the layout, the frame, the
-// scale, the scale bar, the chunk plan and the PDF bytes.
+// scale, the scale bar, the plans of the pieces (top-down and as seen), the
+// tiles a poster needs, and the files' bytes read back (PNG chunks, EXIF, the
+// JPEG's segments, the PDF and its Info dictionary).
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
   PAPER_SIZES, POSTER_STYLES, paperMm, paperPixels, posterLayout, mercatorX, mercatorY, lngFromMercatorX, latFromMercatorY,
   clampFrame, reshapeFrame, frameFromCorners, frameCorners, frameCenter, frameGroundWidthM, mapScale, formatScale,
-  niceScaleBar, formatCoordinates, creditsText, posterRenderPlan, buildPosterPdf, jpegSize, CHUNK_CANVAS_PX, CHUNK_MARGIN_PX,
-  EARTH_CIRCUMFERENCE_M, type PosterFrame,
+  niceScaleBar, formatCoordinates, creditsText, posterRenderPlan, posterPieces, posterSeenPlan, seenHorizon, tileSourceNeed, tileNeedText,
+  buildPosterPdf, jpegSize, CHUNK_MARGIN_PX, MAX_PIECE_CANVAS_PX, EARTH_CIRCUMFERENCE_M, crc32, pngChunks, pngText, pngWithMetadata,
+  buildPosterExif, jpegWithMetadata, posterPdfInfo, pdfInfo, posterPngText, posterDescription, POSTER_MADE_WITH,
+  type PosterFrame, type PosterMetadata,
 } from "./poster.ts"
 
 test("paper sizes in pixels", () => {
@@ -118,33 +122,134 @@ test("coordinates and credits as text", () => {
   )
 })
 
-test("the render plan covers the picture exactly, chunk by chunk", () => {
+test("the pieces: as few as the canvas allows, a canvas no larger than a piece and its margin", () => {
+  for (const [picture, dpi] of [[{ width: 1091, height: 1404 }, 150], [{ width: 2182, height: 1280 }, 150], [{ width: 4366, height: 5608 }, 300], [{ width: 5198, height: 6740 }, 300], [{ width: 3543, height: 2870 }, 300]] as const) {
+    const p = posterPieces(picture, dpi)
+    assert.equal(p.pixelRatio, dpi / 96)
+    // Whole CSS pixels that are whole device pixels.
+    for (const v of [p.canvasCss.width, p.canvasCss.height, p.canvas.width, p.canvas.height]) assert.ok(Number.isInteger(v), `${v}`)
+    assert.equal(p.canvasCss.width * p.pixelRatio, p.canvas.width)
+    assert.equal(p.canvasCss.height * p.pixelRatio, p.canvas.height)
+    assert.ok(p.canvas.width <= MAX_PIECE_CANVAS_PX && p.canvas.height <= MAX_PIECE_CANVAS_PX)
+    // No gap, no overlap, every piece inside its canvas with the margin around it.
+    let area = 0
+    for (const c of p.pieces) {
+      area += c.width * c.height
+      assert.ok(c.width > 0 && c.height > 0 && c.x + c.width <= picture.width && c.y + c.height <= picture.height)
+      assert.ok(c.width + 2 * CHUNK_MARGIN_PX <= p.canvas.width && c.height + 2 * CHUNK_MARGIN_PX <= p.canvas.height)
+    }
+    assert.equal(area, picture.width * picture.height)
+    // The canvas is not wider than a piece, its margin and the rounding to whole CSS pixels (under 25 device pixels).
+    assert.ok(p.canvas.width - (p.pieces[0].width + 2 * CHUNK_MARGIN_PX) < 25, `${p.canvas.width} for ${p.pieces[0].width}`)
+    assert.ok(p.canvas.height - (p.pieces[0].height + 2 * CHUNK_MARGIN_PX) < 25)
+  }
+  // An A4 and an A3 at 150 dpi, an A3 at 300 dpi: one piece. An A2 at 300 dpi: four, a 50 x 70 cm: four.
+  assert.equal(posterPieces({ width: 1091, height: 1404 }, 150).pieces.length, 1)
+  assert.equal(posterPieces({ width: 2182, height: 1280 }, 150).pieces.length, 1)
+  assert.equal(posterPieces({ width: 3087, height: 3998 }, 300).pieces.length, 2)
+  assert.equal(posterPieces({ width: 4366, height: 5608 }, 300).pieces.length, 4)
+  assert.equal(posterPieces({ width: 5198, height: 6740 }, 300).pieces.length, 4)
+  // The A4's canvas is 1300 x 1625 px, not the 2000 x 2000 px of before: 2.1 Mpx of tiles to load instead of 4.
+  assert.deepEqual(posterPieces({ width: 1091, height: 1404 }, 150).canvas, { width: 1300, height: 1625 })
+  // A GPU with a smaller limit gets more, smaller pieces.
+  const small = posterPieces({ width: 4366, height: 5608 }, 300, 2048)
+  assert.ok(small.canvas.width <= 2048 && small.canvas.height <= 2048)
+  assert.equal(small.pieces.length, 12)
+})
+
+test("the top-down plan puts the frame on the picture, piece by piece", () => {
   const frame: PosterFrame = { cx: mercatorX(6.8652), cy: mercatorY(45.8326), width: 0.0006 }
   for (const [picture, dpi] of [[{ width: 4961, height: 5800 }, 300], [{ width: 1240, height: 1400 }, 150], [{ width: 3508, height: 2000 }, 300]] as const) {
     const plan = posterRenderPlan(picture, dpi, frame)
-    assert.equal(plan.pixelRatio, dpi / 96)
-    assert.ok(Number.isInteger(plan.canvasCss), "a whole number of CSS pixels")
-    assert.equal(plan.canvasCss * plan.pixelRatio, CHUNK_CANVAS_PX)
     assert.equal(plan.tileDivisor, dpi === 300 ? 4 : 2)
     // The frame's width at the plan's zoom is the picture's width.
     assert.ok(Math.abs(512 * 2 ** plan.zoom * frame.width * plan.pixelRatio - picture.width) < 1e-6)
-    // No gap, no overlap.
-    let area = 0
-    for (const c of plan.chunks) {
-      area += c.width * c.height
-      assert.ok(c.width > 0 && c.height > 0 && c.x + c.width <= picture.width && c.y + c.height <= picture.height)
-      assert.ok(c.width <= CHUNK_CANVAS_PX - 2 * CHUNK_MARGIN_PX)
-    }
-    assert.equal(area, picture.width * picture.height)
-    // A chunk's centre is where its canvas' centre falls in the frame.
-    const first = plan.chunks[0]
-    const inner = CHUNK_CANVAS_PX - 2 * CHUNK_MARGIN_PX
-    assert.ok(Math.abs(mercatorX(first.lng) - (frame.cx - frame.width / 2 + (inner / 2 / picture.width) * frame.width)) < 1e-12)
+    // A piece's centre is where its canvas' centre falls in the frame.
     const c = frameCorners(frame, picture.width / picture.height)
-    assert.ok(Math.abs(mercatorY(first.lat) - (c.north + (inner / 2 / picture.width) * frame.width)) < 1e-12)
+    const perPixel = frame.width / picture.width
+    for (const chunk of plan.chunks) {
+      assert.ok(Math.abs(mercatorX(chunk.lng) - (c.west + (chunk.x - CHUNK_MARGIN_PX + plan.canvas.width / 2) * perPixel)) < 1e-12)
+      assert.ok(Math.abs(mercatorY(chunk.lat) - (c.north + (chunk.y - CHUNK_MARGIN_PX + plan.canvas.height / 2) * perPixel)) < 1e-12)
+    }
   }
   assert.equal(posterRenderPlan({ width: 1240, height: 1400 }, 150, frame).chunks.length, 1)
-  assert.equal(posterRenderPlan({ width: 4961, height: 5800 }, 300, frame).chunks.length, 12)
+  assert.equal(posterRenderPlan({ width: 4961, height: 5800 }, 300, frame).chunks.length, 4)
+})
+
+test("the plan of a view as seen: one perspective cut in sub-frusta", () => {
+  // A screen rectangle of 600 x 772 CSS px of a view 900 px tall, on an A4 picture at 150 dpi.
+  const view = { height: 900, fov: 36.87 }
+  const one = posterSeenPlan({ width: 1091, height: 1404 }, 150, { width: 600, height: 772 }, view)
+  assert.equal(one.pieces.length, 1)
+  assert.ok(Math.abs(one.magnification - 1091 / 1.5625 / 600) < 1e-12)
+  assert.ok(Math.abs(2 ** one.zoomDelta - one.magnification) < 1e-12)
+  // The camera's distance to the centre is the live one, magnified: (h / 2) / tan(fov / 2).
+  const distance = (one.magnification * 900) / 2 / Math.tan((36.87 * Math.PI) / 360)
+  assert.ok(Math.abs(one.canvasCss.height / 2 / Math.tan((one.fov * Math.PI) / 360) - distance) < 1e-6)
+  // One piece: its canvas is centred on the picture up to the rounding of the canvas (under 8 CSS px).
+  assert.ok(Math.abs(one.pieces[0].offset.x) < 8 && Math.abs(one.pieces[0].offset.y) < 8)
+
+  // An A2 at 300 dpi: four pieces, each a sub-frustum of the same camera.
+  const picture = { width: 4366, height: 5608 }
+  const four = posterSeenPlan(picture, 300, { width: 600, height: (600 * 5608) / 4366 }, view)
+  assert.equal(four.pieces.length, 4)
+  const d4 = (four.magnification * 900) / 2 / Math.tan((36.87 * Math.PI) / 360)
+  assert.ok(Math.abs(four.canvasCss.height / 2 / Math.tan((four.fov * Math.PI) / 360) - d4) < 1e-6)
+  for (const p of four.pieces) {
+    // The centre of perspective, from the piece's canvas centre, is the picture's centre.
+    const canvasCentre = { x: (p.x - CHUNK_MARGIN_PX + four.canvas.width / 2) / four.pixelRatio, y: (p.y - CHUNK_MARGIN_PX + four.canvas.height / 2) / four.pixelRatio }
+    assert.ok(Math.abs(canvasCentre.x + p.offset.x - picture.width / 2 / four.pixelRatio) < 1e-9)
+    assert.ok(Math.abs(canvasCentre.y + p.offset.y - picture.height / 2 / four.pixelRatio) < 1e-9)
+  }
+  // The four shifts are symmetric: left and right pieces mirror each other up to the rounding of the canvas.
+  assert.ok(four.pieces[0].offset.x > 0 && four.pieces[1].offset.x < 0 && four.pieces[0].offset.y > 0 && four.pieces[2].offset.y < 0)
+
+  // The horizon: at 60 degrees of pitch it is tan(30) x 0.85 camera distances above the centre.
+  const h = seenHorizon(60, one, view, 0.5)
+  assert.ok(Math.abs(one.principalY - 386 * one.magnification * 1.5625) < 1e-9)
+  assert.ok(Math.abs(h.horizonY - (one.principalY - distance * Math.tan(Math.PI / 6) * 0.85 * 1.5625)) < 1e-6)
+  assert.ok(Math.abs(h.blendPx - 0.5 * one.magnification * 450 * 1.5625) < 1e-9)
+  // Top-down the horizon is far above the picture.
+  assert.ok(seenHorizon(0, one, view, 0.5).horizonY < -10000)
+  // A rectangle off the view's centre of perspective: the same camera, the shifts moved with it.
+  const off = posterSeenPlan({ width: 1091, height: 1404 }, 150, { width: 600, height: 772 }, view, undefined, { x: 100, y: 500 })
+  assert.equal(off.fov, one.fov)
+  assert.ok(Math.abs(off.pieces[0].offset.x - one.pieces[0].offset.x - (100 - 300) * one.magnification) < 1e-9)
+  assert.ok(Math.abs(off.pieces[0].offset.y - one.pieces[0].offset.y - (500 - 386) * one.magnification) < 1e-9)
+  assert.ok(Math.abs(off.principalY - 500 * one.magnification * 1.5625) < 1e-9)
+})
+
+test("the tiles a poster needs, and whether the source has the print's resolution", () => {
+  // A frame of 1/1024 of the world on a 2048 px picture at 300 dpi: the map is at zoom 12 - log2(3.125) + ... = log2(2048 / 3.125 / (512 / 1024)).
+  const frame: PosterFrame = { cx: 0.5 + 1 / 4096, cy: 0.4, width: 1 / 1024 }
+  const picture = { width: 2048, height: 2048 }
+  const zoom = Math.log2(2048 / 3.125 / (512 / 1024))
+  // A 512 px DEM drawn with 128 px tiles: zoom 12.36 + 2 rounds to 12, where the frame is exactly 4 x 4 tiles... of zoom 12.
+  const dem = tileSourceNeed(picture, frame, zoom, { printTileSize: 128, texels: 512, maxzoom: 14 })
+  assert.equal(dem.zoom, 12)
+  assert.equal(dem.tiles, 4 * 5)
+  assert.equal(dem.atCeiling, false)
+  // 2048 px over 4 tiles of 512 texels: one printed pixel per texel.
+  assert.equal(dem.stretch, 1)
+  assert.equal(tileNeedText("Terrain", dem, 300), "Terrain: 20 tiles at z12, matches 300 dpi")
+  // The same source ending at z10: a quarter of the tiles across, enlarged 4 times.
+  const capped = tileSourceNeed(picture, frame, zoom, { printTileSize: 128, texels: 512, maxzoom: 10 })
+  assert.deepEqual([capped.zoom, capped.atCeiling, capped.stretch], [10, true, 4])
+  assert.equal(capped.tiles, 2 * 2)
+  assert.equal(tileNeedText("Terrain", capped, 300), "Terrain: 4 tiles at z10, the source ends at z10, so it is enlarged 4× (about 75 dpi)")
+  // Imagery in 256 px tiles drawn with 128 px tiles: one zoom deeper than its texels need, 0.5 px per texel... of zoom 13.
+  const imagery = tileSourceNeed(picture, frame, zoom, { printTileSize: 128, texels: 256, maxzoom: 19 })
+  assert.deepEqual([imagery.zoom, imagery.stretch], [12, 2])
+  assert.equal(tileNeedText("Imagery", imagery, 300), "Imagery: 20 tiles at z12, drawn at about 150 dpi (the source goes to z19)")
+  // An estimate says so; a source that starts deeper than the print has nothing to draw.
+  assert.equal(tileNeedText("Terrain", dem, 300, true), "Terrain: about 20 tiles at z12, matches 300 dpi")
+  const none = tileSourceNeed(picture, frame, zoom, { printTileSize: 128, texels: 512, minzoom: 13, maxzoom: 14 })
+  assert.equal(none.tiles, 0)
+  assert.equal(tileNeedText("Terrain", none, 300), "Terrain: no tiles at z12, the source starts deeper")
+  // A frame across the antimeridian counts its tiles on both sides.
+  const across = tileSourceNeed({ width: 1024, height: 512 }, { cx: 1, cy: 0.5, width: 0.25 }, 3, { printTileSize: 512, texels: 512 })
+  assert.equal(across.zoom, 3)
+  assert.equal(across.tiles, 2 * 2)
 })
 
 test("the PDF is one well-formed page of the paper's size", () => {
@@ -183,4 +288,120 @@ test("the PDF is one well-formed page of the paper's size", () => {
   assert.deepEqual([...pdf.subarray(at, at + jpeg.length)], [...jpeg])
   assert.equal(text.slice(at + jpeg.length, at + jpeg.length + 10), "\nendstream")
   assert.match(text, /trailer\n<< \/Size 7 \/Root 1 0 R \/Info 6 0 R >>/)
+})
+
+const META: PosterMetadata = {
+  title: "Chamonix (été)", subtitle: "Mont Blanc", credits: "© Mapterhorn · Esri, Maxar, Earthstar Geographics",
+  shareUrl: "https://terrain-viewer.iconem.com/?lat=45.8326&lng=6.8652&zoom=11", center: { lat: 45.8326, lng: 6.8652 }, scale: 57400,
+  imageryDate: "2021-06-12", sheet: "A4 portrait, 150 dpi", dpi: 150, created: new Date(Date.UTC(2026, 11, 26, 9, 30, 5)),
+}
+
+/** A TIFF directory read back: tag to its values (ASCII as a string, rationals as numbers). */
+function readIfd(tiff: Uint8Array, at: number): Map<number, string | number[]> {
+  const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength)
+  const out = new Map<number, string | number[]>()
+  const n = view.getUint16(at, true)
+  for (let i = 0; i < n; i++) {
+    const e = at + 2 + i * 12
+    const tag = view.getUint16(e, true), type = view.getUint16(e + 2, true), count = view.getUint32(e + 4, true)
+    const size = [0, 1, 1, 2, 4, 8][type] * count
+    const where = size > 4 ? view.getUint32(e + 8, true) : e + 8
+    if (type === 2) out.set(tag, new TextDecoder().decode(tiff.subarray(where, where + count - 1)))
+    else if (type === 5) out.set(tag, Array.from({ length: count }, (_, k) => view.getUint32(where + 8 * k, true) / view.getUint32(where + 8 * k + 4, true)))
+    else out.set(tag, Array.from({ length: count }, (_, k) => (type === 3 ? view.getUint16(where + 2 * k, true) : type === 4 ? view.getUint32(where + 4 * k, true) : tiff[where + k])))
+  }
+  return out
+}
+
+function checkExif(exif: Uint8Array) {
+  assert.deepEqual([...exif.subarray(0, 8)], [0x49, 0x49, 42, 0, 8, 0, 0, 0], "a little-endian TIFF whose directory is at 8")
+  const main = readIfd(exif, 8)
+  assert.match(main.get(0x010e) as string, /^Chamonix \(été\), Mont Blanc\. Centre 45\.8326° N, 6\.8652° E\. Scale 1:57 400\. Imagery of 2021-06-12\. A4 portrait, 150 dpi\. View: https:\/\/terrain-viewer\.iconem\.com\/\?lat=45\.8326/)
+  assert.equal(main.get(0x0131), "Terrain Viewer (https://terrain-viewer.iconem.com)")
+  assert.equal(main.get(0x8298), "© Mapterhorn · Esri, Maxar, Earthstar Geographics")
+  assert.equal(main.get(0x0132), "2026:12:26 09:30:05")
+  assert.deepEqual([main.get(0x011a), main.get(0x011b), main.get(0x0128)], [[150], [150], [2]])
+  const gps = readIfd(exif, (main.get(0x8825) as number[])[0])
+  assert.deepEqual([gps.get(1), gps.get(3)], ["N", "E"])
+  const degrees = (v: number[]) => v[0] + v[1] / 60 + v[2] / 3600
+  assert.ok(Math.abs(degrees(gps.get(2) as number[]) - 45.8326) < 1e-6)
+  assert.ok(Math.abs(degrees(gps.get(4) as number[]) - 6.8652) < 1e-6)
+}
+
+test("the metadata of a PNG, read back: text chunks, the print resolution, EXIF", () => {
+  // CRC-32 of "IEND" (the last chunk of every PNG) and of the standard check string.
+  assert.equal(crc32(Uint8Array.from("IEND", (c) => c.charCodeAt(0))), 0xae426082)
+  assert.equal(crc32(Uint8Array.from("123456789", (c) => c.charCodeAt(0))), 0xcbf43926)
+
+  // The smallest PNG: a 1 x 1 transparent pixel.
+  const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"))
+  assert.deepEqual(pngChunks(png).map((c) => c.type), ["IHDR", "IDAT", "IEND"])
+  const exif = buildPosterExif(META)
+  const out = pngWithMetadata(png, { text: posterPngText(META), dpi: 150, exif })
+  const chunks = pngChunks(out)
+  // Everything new sits between the header and the pixels; the pixels are untouched.
+  // (é, ©, · and ° are all Latin-1: plain tEXt chunks.)
+  assert.deepEqual(chunks.map((c) => c.type), ["IHDR", "pHYs", "eXIf", "tEXt", "tEXt", "tEXt", "tEXt", "tEXt", "tEXt", "tEXt", "IDAT", "IEND"])
+  // A text outside Latin-1 goes in an iTXt chunk, as UTF-8, and reads back whole.
+  const wide = pngWithMetadata(png, { text: { Title: "Ōtautahi 東京 – 🗻" } })
+  assert.deepEqual(pngChunks(wide).map((c) => c.type), ["IHDR", "iTXt", "IDAT", "IEND"])
+  assert.equal(pngText(wide).Title, "Ōtautahi 東京 – 🗻")
+  assert.deepEqual([...chunks.at(-2)!.data], [...pngChunks(png)[1].data])
+  // Every chunk's CRC is right.
+  for (let at = 8; at < out.length;) {
+    const length = new DataView(out.buffer).getUint32(at)
+    assert.equal(new DataView(out.buffer).getUint32(at + 8 + length), crc32(out.subarray(at + 4, at + 8 + length)))
+    at += 12 + length
+  }
+  // 150 dpi is 5906 pixels per metre.
+  const phys = new DataView(chunks[1].data.buffer, chunks[1].data.byteOffset, 9)
+  assert.deepEqual([phys.getUint32(0), phys.getUint32(4), phys.getUint8(8)], [5906, 5906, 1])
+  const text = pngText(out)
+  assert.equal(text.Title, "Chamonix (été)")
+  assert.equal(text.Software, "Terrain Viewer (https://terrain-viewer.iconem.com)")
+  assert.equal(text.Source, META.shareUrl)
+  assert.equal(text.Copyright, META.credits)
+  assert.equal(text.Description, posterDescription(META))
+  assert.equal(text["Creation Time"], "2026-12-26T09:30:05.000Z")
+  assert.equal(text.Comment, POSTER_MADE_WITH)
+  checkExif(chunks[2].data)
+
+  // A tilted view has no scale and no imagery date to state; an untitled poster still has a title.
+  const tilted = posterPngText({ ...META, title: "", subtitle: "", scale: null, imageryDate: null })
+  assert.equal(tilted.Title, "Terrain Viewer poster")
+  assert.match(tilted.Description, /^Centre 45\.8326° N, 6\.8652° E\. Tilted view, no single scale\. A4 portrait/)
+  // The bytes come back as they were when they are not a PNG.
+  assert.equal(pngWithMetadata(Uint8Array.of(1, 2, 3), { dpi: 150 }).length, 3)
+})
+
+test("the metadata of the PDF and of its JPEG, read back", () => {
+  const jpeg = Uint8Array.from([
+    0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
+    0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0xc8, 0x01, 0x2c, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xff, 0xd9,
+  ])
+  const exif = buildPosterExif(META)
+  const out = jpegWithMetadata(jpeg, { dpi: 300, exif })
+  // The JFIF header now says 300 dots per inch.
+  assert.deepEqual([...out.subarray(13, 18)], [1, 0x01, 0x2c, 0x01, 0x2c])
+  // The EXIF segment follows the JFIF one, and the frame header is still found after it.
+  assert.deepEqual([...out.subarray(20, 22)], [0xff, 0xe1])
+  assert.equal((out[22] << 8) | out[23], exif.length + 8)
+  assert.equal(String.fromCharCode(...out.subarray(24, 28)), "Exif")
+  checkExif(out.subarray(30, 30 + exif.length))
+  assert.deepEqual(jpegSize(out), { width: 300, height: 200 })
+  assert.equal(out.length, jpeg.length + exif.length + 10)
+
+  const info = posterPdfInfo(META)
+  const pdf = buildPosterPdf(out, { width: 300, height: 200 }, { width: 297, height: 210 }, info)
+  const back = pdfInfo(pdf)
+  assert.equal(back.Title, "Chamonix (été)")
+  assert.equal(back.Creator, "Terrain Viewer (https://terrain-viewer.iconem.com)")
+  assert.equal(back.Producer, "Terrain Viewer poster export")
+  assert.equal(back.Subject, `${posterDescription(META)} Credits: ${META.credits}`)
+  assert.equal(back.Author, undefined)
+  assert.equal(back.Keywords, "Terrain Viewer, map, poster, 45.8326° N, 6.8652° E, 1:57 400, imagery 2021-06-12")
+  assert.match(Buffer.from(pdf).toString("latin1"), /\/CreationDate \(D:20261226093005Z\)/)
+  // The JPEG in the PDF is the one with the EXIF.
+  const text = Buffer.from(pdf).toString("latin1")
+  assert.match(text, new RegExp(`/Filter /DCTDecode /Length ${out.length} `))
 })

@@ -123,7 +123,7 @@ export const DownloadSection: React.FC<{
   const [isExporting, setIsExporting] = useState(false)
   const [isCopying, setIsCopying] = useState(false)
   const [snapshotAction, setSnapshotAction] = useAtom(snapshotActionAtom)
-  // Beta (Settings > Beta): the poster panel and its frame, components/PosterExport.tsx.
+  // The poster panel and its frame, components/PosterExport.tsx.
   const setPosterOpen = useSetAtom(posterOpenAtom)
   // The menu hangs from the whole split button, left edges aligned, not from its arrow.
   const snapshotSplitRef = useRef<HTMLDivElement>(null)
@@ -456,14 +456,10 @@ export const DownloadSection: React.FC<{
             <Copy className="h-4 w-4" /> Copy snapshot to clipboard
             {toClipboard && <Check className="ml-auto h-4 w-4 shrink-0" />}
           </DropdownMenuItem>
-          {state.posterBeta && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="cursor-pointer" onClick={() => setPosterOpen(true)}>
-                <Printer className="h-4 w-4" /> Poster (beta)…
-              </DropdownMenuItem>
-            </>
-          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem className="cursor-pointer" onClick={() => setPosterOpen(true)}>
+            <Printer className="h-4 w-4" /> Poster…
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

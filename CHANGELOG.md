@@ -4,7 +4,7 @@
 
 #### TL;DR
 
-- **Poster export** (beta, Settings > Beta): frame an area, pick a paper size, get a print-resolution PNG or PDF with title, scale and credits. See [Poster export](/docs/features/poster-export).
+- **Poster export**: frame an area, pick a paper size, get a print-resolution PNG or PDF with title, scale and credits, top-down or as the 3D view shows it. See [Poster export](/docs/features/poster-export).
 - **Earthworks under American forests**: a gallery page on the 244-site lidar sweep, with three listed earthworks retraced.
 - **Amazon geoglyphs**: our own three candidates, with positions and app links.
 - **Forest screening ranks, it no longer vetoes**: every 1 km sheet is scored on 250 m cells and kept with its reasons.
