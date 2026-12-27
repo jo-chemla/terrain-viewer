@@ -247,3 +247,47 @@ test("OpenCities: models are slices of one pack, with or without Range", async (
     assert.equal((await get("https://landmarks.terrain-viewer.invalid/opencities/nothing.glb")).status, 404)
   })
 })
+
+test("OpenCities in the desktop app: the list and the pack come from the website, whole when a Range is refused", async () => {
+  const glb = new TextEncoder().encode("glTF the papal cross"), zipped = new Uint8Array(gzipSync(glb))
+  const list = { commit: "e93776c5048f", pack: { bytes: zipped.length, sha256: "ef".repeat(32) }, credits: ["OpenCities (MIT)"], models: [{ id: "warsaw/papal-cross-warsaw", name: "Papal Cross", anchor: [21.0128, 52.2412], bounds: [21.0127, 52.2411, 21.0129, 52.2413], height: 9, far: [0, zipped.length, glb.length], credit: 0, outline: [] }] }
+  const real = globalThis.fetch, asked: string[] = [], scope = globalThis as { location?: unknown }
+  const site = "https://terrain-viewer.iconem.com/landmarks/opencities"
+  scope.location = { protocol: "views:" }
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const range = new Headers(init?.headers).get("range")
+    asked.push(`${input}${range ? ` ${range}` : ""}`)
+    if (input === `${site}.json`) return Response.json(list)
+    if (input.startsWith(`${site}.bin`)) { if (range) throw new TypeError("Failed to fetch"); return new Response(zipped as BodyInit) }
+    return new Response("", { status: 404 })
+  }) as typeof fetch
+  try {
+    const catalog = await openCitiesCatalog()
+    const [cross] = await catalog.cell(cellOf([21.0128, 52.2412]))
+    const get = landmarksFetch(["opencities"])
+    assert.equal(await (await get(cross.lods.low.url)).text(), "glTF the papal cross")
+    assert.equal(await (await get(cross.lods.low.url)).text(), "glTF the papal cross")
+    assert.deepEqual(asked, [`${site}.json`, `${site}.bin?v=efefefefefef bytes=0-${zipped.length - 1}`, `${site}.bin?v=efefefefefef`])
+  } finally { globalThis.fetch = real; delete scope.location }
+})
+
+test("an outline of the very buildings replaced: small holes filled, the library's margin given back", async () => {
+  const { withoutSmallHoles, withMarginBack } = await import("./landmark-sources")
+  // 200 m by 200 m at the equator, a hole of 20 m by 20 m (400 m2) and one of 100 m by 100 m (10,000 m2).
+  const d = 1 / 111319.49, square = (x: number, y: number, side: number) => [[x, y], [x + side, y], [x + side, y + side], [x, y + side], [x, y]].map(([a, b]) => [a * d, b * d])
+  const outline = [[square(0, 0, 200), square(10, 10, 20), square(60, 60, 100)]]
+  const filled = withoutSmallHoles(outline)
+  assert.equal(filled[0].length, 2)
+  assert.deepEqual(filled[0][1], outline[0][2])
+  // The library's own shrinking (each corner 1.5 m toward the middle of its ring, a hole's away) undoes it.
+  const shrink = (ring: number[][], by: number) => {
+    const pts = ring.slice(0, -1), cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length
+    return pts.map(([x, y]) => { const dist = Math.hypot(x - cx, y - cy) / d, f = (dist - by) / dist; return [cx + (x - cx) * f, cy + (y - cy) * f] })
+  }
+  const [[outer, hole]] = withMarginBack(filled)
+  assert.ok(Math.abs(outer[0][0] / d + 1.5 / Math.SQRT2) < 0.01, "a corner is 1.5 m further out")
+  shrink(outer, 1.5).forEach((p, i) => assert.ok(Math.hypot(p[0] - outline[0][0][i][0], p[1] - outline[0][0][i][1]) / d < 0.01))
+  shrink(hole, -1.5).forEach((p, i) => assert.ok(Math.hypot(p[0] - outline[0][2][i][0], p[1] - outline[0][2][i][1]) / d < 0.01))
+  // What hides nothing stays a point.
+  assert.deepEqual(withMarginBack([[[[2, 3], [2, 3], [2, 3], [2, 3]]]]), [[[[2, 3], [2, 3], [2, 3], [2, 3]]]])
+})

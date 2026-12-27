@@ -6,7 +6,8 @@
 // On the web nothing changes: the same origin served the picture or not.
 export const ONLINE_SITE = "https://terrain-viewer.iconem.com"
 
-const isDesktop = () => typeof location !== "undefined" && !/^https?:$/.test(location.protocol)
+/** The desktop app: its page is served by a scheme of its own (views://), never http(s). */
+export const isDesktop = () => typeof location !== "undefined" && !/^https?:$/.test(location.protocol)
 
 /** `onError` for an <img> whose src is a docs-site picture. */
 export function fallbackToOnline(e: React.SyntheticEvent<HTMLImageElement>): void {
