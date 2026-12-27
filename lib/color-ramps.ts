@@ -6,8 +6,9 @@ import chroma, { type Scale } from 'chroma-js';
 import { createParser } from "nuqs"
 import { atom } from "jotai"
 
-// import { parsePalette, colorRampCanvas } from 'cpt2js';
-import {parsePalette} from './cpt-city/cpt2js-stops';
+// cpt2js 2.0.1 (2026-12-27) carries our fixes (weatherlayers/cpt2js PR 6 and PR 7): the
+// vendored copy that stood here until then is gone. Checked equal on all 288 ramps.
+import { parsePalette } from 'cpt2js';
 import { SLOPE_SCHEMES } from './profile-slope'
 
 export function extractStops(colors: unknown[]): number[] {

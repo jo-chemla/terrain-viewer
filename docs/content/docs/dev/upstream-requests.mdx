@@ -18,7 +18,12 @@ When a draft is posted, move its row to [Still open, opened by us](#still-open-o
 
 ## To open
 
-None on 2026-12-16. Three drafts wait for a go under [Drafts](#drafts-not-posted-yet): the comment on MapLibre's narrow lens (issue 7146), the screen-space clip and the community posts.
+Two on 2026-12-27, both drafted under [Drafts](#drafts-not-posted-yet) and waiting for a go:
+
+- **MapLibre GL JS, a discussion on the public terrain API.** The maintainers asked that what we listed in [our comment on PR 9281](https://github.com/maplibre/maplibre-gl-js/pull/9281#issuecomment-7842519485) (elevation at a point with or without 3D terrain, along a line, the range in view, the decoded DEM for other consumers) go to a discussion of its own, apart from the redesign's PR. To open as a GitHub discussion on maplibre-gl-js, then link from the PR.
+- **MapLibre GL JS, a feature request for a view offset on the camera**: drawing one part of a larger view, so a pitched map can be exported in pieces without reaching into the transform, as the [poster export](/features/poster-export) does.
+
+Three older drafts also wait: the comment on MapLibre's narrow lens (issue 7146, on hold until the terrain redesign lands), the screen-space clip and the community posts.
 
 ### People to write to
 
@@ -37,7 +42,7 @@ None on 2026-12-16. Three drafts wait for a go under [Drafts](#drafts-not-posted
 Written, ready to paste (each block has a copy button), each fold titled with its state: not posted first, then the posted ones kept as drafted, then the dropped ones. They live on [Post drafts](/dev/advocacy/post-drafts), with the community posts.
 
 <details open>
-<summary>14 drafts: 5 not posted, 7 posted, 2 dropped</summary>
+<summary>16 drafts: 7 not posted, 7 posted, 2 dropped</summary>
 
 <include>./advocacy/post-drafts.mdx#drafts</include>
 
@@ -75,10 +80,11 @@ Written, ready to paste (each block has a copy button), each fold titled with it
 ## Merged, shipped or closed
 
 <details>
-<summary>8 requests, merged, shipped or closed</summary>
+<summary>9 requests, merged, shipped or closed</summary>
 
 | Request | To | Status |
 |---|---|---|
+| Stop values exposed by `parsePalette`, not only colors, and cpt-city files with trailing spaces or tabs parsed (for MapLibre `color-relief` ramps) | cpt2js, [issue 5](https://github.com/weatherlayers/cpt2js/issues/5), [PR 6](https://github.com/weatherlayers/cpt2js/pull/6) (ours) and [PR 7](https://github.com/weatherlayers/cpt2js/pull/7) (zakjan: chroma-js 3.3.0, `domain()` returns every stop) | Both merged on 2026-12-27 and released as 2.0.1 the same day. Our vendored copy (`lib/cpt-city/cpt2js-stops.ts`) is dropped for the package: equal output on all 288 ramps |
 | Terrain Viewer in the list of LiDAR tools | awesome-lidar, [PR 37](https://github.com/szenergy/awesome-lidar/pull/37) | Merged 2026-12-17 |
 | The launcher's command line handed to the main process (Windows 2.0.2 confirmed, the ntdll workaround, 554 as the Linux twin) | Electrobun, a comment on [issue 483](https://github.com/blackboardsh/electrobun/issues/483#issuecomment-6169050660) | Commented 2026-10-14 Closed 2026-12-02 (completed). |
 | A lightbox and a gallery for prose images (loop, captions, video; a hero plus filmstrip gallery), ours in `lightbox.tsx` and `gallery.tsx` ([Fumadocs integration](/dev/fumadocs-customization#content-components)) | Fumadocs, [issue 3697](https://github.com/fuma-nama/fumadocs/issues/3697) | Shipped 2026-10-14 in [16.17.3](https://github.com/fuma-nama/fumadocs/releases/tag/fumadocs%4016.17.3): a `<Lightbox>` wrapper over `ImageZoom` images (arrow keys, swipe, side buttons, counter, caption from `title` or a `caption` prop), no loop, no video, no gallery component |

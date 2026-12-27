@@ -180,6 +180,74 @@ Context: https://terrain-viewer.iconem.com (drawing tools, GeoJSON/CSV/KML layer
 ````
 
 </Accordion>
+<Accordion title="Not posted · MapLibre GL JS discussion: a public terrain API for apps">
+
+**Status: not posted** (drafted 2026-12-27). A new discussion on maplibre-gl-js, asked for by the maintainers: the uses we listed in [our comment on PR 9281](https://github.com/maplibre/maplibre-gl-js/pull/9281#issuecomment-7842519485) belong in a thread of their own, not on the redesign's PR (HarelM, 2026-12-22: the deprecated methods go, and "if people need stuff they should ask for a public API addition"). Post once the user says so; then link it from the 9281 comment.
+
+````md
+Title: Public terrain API: elevation queries and the decoded DEM, after the terrain redesign (#9281)
+
+Following up on my comment on #9281, as asked there: a separate place for what an app would like from the terrain's public API once the redesign has landed, so that PR stays about the design.
+
+Context: [Terrain Viewer](https://terrain-viewer.iconem.com) reads terrain internals for four user-facing features. Each one below says what we do today and the smallest public call that would replace it. None of them needs to be in #9281.
+
+1. **Elevation at a point, with or without 3D terrain.**
+   Today: with terrain off (2D map with a hillshade) we read the decoded tiles of the raster-dem source's tile manager (`tile.dem.get(x, y)`), because `queryTerrainElevation` needs terrain on and answers exaggerated and relative to the center.
+   Wished: metres above the datum, or `null`, at a `LngLat`, for any raster-dem source, with the zoom of the tile the value came from. Something like `map.queryElevation(lngLat, { source })` returning `{ elevation, zoom } | null`.
+
+2. **Along a line.**
+   Today: elevation profiles sample hundreds of points with the same internals.
+   Wished: the call above is enough, plus a way to know that finer DEM tiles have arrived (a revision counter or an event on the source), so a profile can refine itself.
+
+3. **Lowest and highest elevation in view.**
+   Today: we stretch a color-relief ramp to the view by scanning every pixel of the loaded DEM tiles.
+   Wished: the per-tile minimum and maximum that `ElevationProvider` already keeps, public, over the visible tiles or over bounds.
+
+4. **The decoded DEM, for other consumers.**
+   Today: contours and our computed modes (slope, curvature, sky-view factor) go through `addProtocol`, so each DEM tile is fetched and decoded a second time.
+   Wished: a successor to `getTerrainData` that returns a loaded tile's elevations with its border, by tile id; or a tile strategy on the DEM source that such a consumer can register.
+
+Two questions for the design:
+
+- With the deprecated methods removed in #9281, which of `queryTerrainElevation`, `getTerrainData` and `terrain.getElevation` have a planned public successor?
+- Would elevation queries on a raster-dem source that no terrain uses be in scope, or should an app keep its own decoder for the 2D case?
+
+Happy to test branches against the app, and to send small PRs for any of these once the shape is agreed.
+````
+
+</Accordion>
+<Accordion title="Not posted · MapLibre GL JS feature request: drawing one part of a larger view">
+
+**Status: not posted** (drafted 2026-12-27). A feature request on maplibre-gl-js. Background: the [poster export](/features/poster-export) draws a tilted view larger than a WebGL canvas in pieces, by reaching into the transform (`.claude/memory/poster-export.md`).
+
+````md
+Title: A view offset on the camera: draw one part of a larger view (tiled high-resolution export of a pitched map)
+
+**Use case.** Exporting a map at print size (A2 at 300 dpi is 7016 × 4961 px, A1 is 9933 × 7016 px) is larger than the biggest WebGL canvas many devices give. A top-down map is easy to draw in pieces: move the center, draw, stitch. A pitched map is not: each piece must be the same camera with only a part of its image plane, an off-axis sub-frustum. Moving the center changes the perspective, and the pieces no longer line up.
+
+**What we do today.** In [Terrain Viewer](https://terrain-viewer.iconem.com/docs/features/poster-export) each piece is drawn by an offscreen map with the full view's camera, and the centre of perspective moved off the canvas' centre by the piece's offset. That needs internals: the transform behind `map._camera`, its helper's `centerPoint`, and a wrap of `clone()` because symbol placement works on a clone. `padding` cannot do it: `EdgeInsets` are clamped to the canvas, so the centre of perspective cannot leave it.
+
+**Proposal.** A public way to render a sub-rectangle of a virtual, larger viewport, as three.js has with `PerspectiveCamera.setViewOffset(fullWidth, fullHeight, x, y, width, height)`:
+
+```ts
+map.setViewOffset({ fullWidth: 9933, fullHeight: 7016, x: 4096, y: 0, width: 4096, height: 4096 });
+// the canvas (width × height) now shows that part of the full view;
+map.setViewOffset(null); // back to normal
+```
+
+What it has to cover, from what we met:
+
+- tile selection (covering tiles) for the sub-frustum, with the level of detail of the full view, so neighbouring pieces load the same zoom at their shared edge;
+- symbol placement and collision, at least consistent within a piece (we draw labels with a margin and crop);
+- terrain, sky and fog, which read the horizon from the transform;
+- custom layers: the matrices handed to `render` already carry the offset in our workaround, so nothing more is needed there.
+
+**Alternatives considered.** A larger canvas (device limits, memory); `pixelRatio` above 1 (same limit); padding (clamped); a server-side renderer (not possible for a client-side app with user data and custom layers).
+
+Happy to share our workaround's code as a starting point, and to help test a PR.
+````
+
+</Accordion>
 <Accordion title="Not posted · MapLibre GL JS issue 7146: coarse tiles with a narrow field of view">
 
 **Status: not posted** (drafted 2026-12-15; reworded 2026-12-17 to point at the terrain redesign and say it should wait for it; 2026-12-18 it opens with our workaround and says how the analysis was made). **On hold**: the nudge went into the [comment on PR 9281](https://github.com/maplibre/maplibre-gl-js/pull/9281#issuecomment-7842519485) on 2026-12-18, and this waits for feedback there. A comment on [issue 7146](https://github.com/maplibre/maplibre-gl-js/issues/7146), ours. The first table runs `coveringTiles` from the 6.13.0 sources in Node; the second is a real Chrome with terrain, see [MapLibre terrain findings](/dev/maplibre-terrain-findings#narrow-lens).
