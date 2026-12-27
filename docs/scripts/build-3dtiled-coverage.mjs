@@ -82,6 +82,13 @@ const args = process.argv.slice(2)
 const OUT = resolve(args.find((a) => !a.startsWith("--")) ?? resolve(HERE, "../../public/coverage/3dtiled.geojson"))
 const SERVER = (args.find((a) => a.startsWith("--server="))?.slice(9) ?? "https://3dtiled.iconem.com").replace(/\/$/, "")
 const SETS = ["world", "cities"]
+// Sets that are rules over the others (the server resolves them): each
+// footprint lists the ones it belongs to in `in`. open-regional also holds
+// what "world" leaves out (the US regional lidar, lidar-usa and
+// lidar-usa-regional, since 2026-12-26): those are added with `extra: true`,
+// which keeps them out of the format-and-size leaves (they bury the
+// site-scale data) and leaves them to the "By set" leaves.
+const RULE_SETS = ["open-regional", "open-nc", "licence-unknown"]
 const LARGE_KM = 50
 const MAX_RADIUS_M = 1_500_000
 const MAX_FOOTPRINT_DEG = 30
@@ -132,10 +139,9 @@ async function footprints(sets) {
 
 /** source URL -> rings from the server's live /aggregate/footprints.geojson
  *  (computed from each placed dataset's root, sets without a manifest too). */
-async function liveFootprints() {
-  const out = new Map()
+async function liveFootprints(set = "world", out = new Map()) {
   try {
-    const res = await fetch(`${SERVER}/aggregate/footprints.geojson?set=world`, { headers: { "user-agent": "terrain-viewer coverage build" } })
+    const res = await fetch(`${SERVER}/aggregate/footprints.geojson?set=${set}`, { headers: { "user-agent": "terrain-viewer coverage build" } })
     if (!res.ok) return out
     for (const f of (await res.json()).features ?? []) {
       const g = f.geometry
@@ -178,10 +184,14 @@ function sideKm(ring) {
 const kindOf = (d) => (d.format === "sog" || d.set === "splats-world" ? "splat" : d.format)
 
 const [world, cities] = await Promise.all(SETS.map(index))
+const rules = await Promise.all(RULE_SETS.map(index))
+const ruleUrls = rules.map((r) => new Set(r.datasets.map((d) => d.url)))
+const inWorld = new Set(world.datasets.map((d) => d.url))
 const inCities = new Set(cities.datasets.map((d) => d.url))
 const byUrl = new Map()
-for (const d of [...world.datasets, ...cities.datasets]) if (!byUrl.has(d.url)) byUrl.set(d.url, d)
-const [fps, live] = await Promise.all([footprints(new Set([...byUrl.values()].map((d) => d.set).filter(Boolean))), liveFootprints()])
+for (const d of [...world.datasets, ...cities.datasets, ...rules.flatMap((r) => r.datasets)]) if (!byUrl.has(d.url)) byUrl.set(d.url, d)
+// a dataset the index tags with a rule's own name (the RESOURCES.md demos) has no manifest
+const [fps, live] = await Promise.all([footprints(new Set([...byUrl.values()].map((d) => d.set).filter((x) => x && !RULE_SETS.includes(x) && x !== "world"))), liveFootprints().then((m) => liveFootprints("open-regional", m))])
 const sourceUrls = (u) => { const c = [u]; try { const q = new URL(u).searchParams.get("url"); if (q) c.push(q) } catch { /* not a URL */ } return c }
 
 const features = [], skipped = [], badFootprint = [], circles = []
@@ -209,6 +219,8 @@ for (const d of byUrl.values()) {
     name: d.name,
     set: d.set ?? null,
     cities: inCities.has(d.url) || undefined,
+    in: RULE_SETS.filter((_, i) => ruleUrls[i].has(d.url)),
+    extra: !inWorld.has(d.url) && !inCities.has(d.url) || undefined,
     format: d.format,
     kind: kindOf(d),
     size: sizeKm >= LARGE_KM ? "large" : "small",
@@ -242,6 +254,9 @@ if (badFootprint.length) console.log(["footprint too wide (bounds bug upstream):
 if (circles.length) console.log(["drawn as circles:", ...circles].join("\n  "))
 if (skipped.length) console.log(["left out, no usable footprint or bounding sphere:", ...skipped].join("\n  "))
 console.log(bySet)
+const byRule = {}
+for (const f of features) for (const r of f.properties.in) byRule[r] = (byRule[r] ?? 0) + 1
+console.log("rule sets:", byRule, "outside world:", features.filter((f) => f.properties.extra).length)
 const byKind = {}
-for (const f of features) { const k = f.properties.kind; byKind[k] ??= { small: 0, large: 0 }; byKind[k][f.properties.size]++ }
+for (const f of features) { if (f.properties.extra) continue; const k = f.properties.kind; byKind[k] ??= { small: 0, large: 0 }; byKind[k][f.properties.size]++ }
 console.log(byKind, "cities:", features.filter((f) => f.properties.cities).length)
