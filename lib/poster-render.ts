@@ -358,6 +358,23 @@ function tellsCandidates(live: maplibregl.Map): [number, number][] | null {
   return out
 }
 
+/** Whether the live map draws things that stand up from the ground and print:
+ *  extruded buildings, or a custom layer drawn in 3D that has a copy for the
+ *  print map (the landmark models). Seen from above they lean away from the
+ *  centre of perspective, so pieces of a poster must share one. */
+function standsUp(live: maplibregl.Map): boolean {
+  try {
+    for (const id of live.getLayersOrder()) {
+      const layer = live.getLayer(id) as unknown as { type?: string; implementation?: { renderingMode?: string }; renderingMode?: string } | undefined
+      if (!layer || live.getLayoutProperty(id, "visibility") === "none") continue
+      if (layer.type === "fill-extrusion") return true
+      const implementation = customImplementation(live, id) as { renderingMode?: string; posterClone?: unknown } | null
+      if (implementation?.renderingMode === "3d" && typeof implementation.posterClone === "function") return true
+    }
+  } catch { /* no style yet */ }
+  return false
+}
+
 /** Copies the live map's printable custom layers into the print map, each
  *  under the layer it sits under on screen. Returns the copies. */
 function addCustomLayers(live: maplibregl.Map, print: maplibregl.Map): { posterBusy?: () => boolean }[] {
@@ -565,6 +582,17 @@ async function renderMapInto(
   const view = { height: live.getContainer().clientHeight, fov: live.getVerticalFieldOfView() }
   const topdown = target.view === "topdown" ? posterRenderPlan(picture, dpi, target.frame, maxCanvas) : null
   const seen = target.view === "seen" ? posterSeenPlan(picture, dpi, target.frameCss, view, maxCanvas, principalIn(live, target.frameCss)) : null
+  // Top-down in several pieces with things that stand up (extruded buildings,
+  // 3D models): moving the map over each piece gave each its own centre of
+  // perspective, and a building leaned one way on one side of a seam and the
+  // other way past it. Such a poster is drawn from one camera over the
+  // frame's centre, as far as a screen showing exactly the frame would put
+  // it, each piece a sub-frustum of it: what "as seen" does.
+  const cssPicture = topdown ? { width: picture.width / topdown.pixelRatio, height: picture.height / topdown.pixelRatio } : null
+  const upright = topdown && cssPicture && topdown.chunks.length > 1 && standsUp(live)
+    ? posterSeenPlan(picture, dpi, cssPicture, { height: cssPicture.height, fov: view.fov }, maxCanvas) : null
+  /** The plan whose pieces are sub-frusta of one camera. */
+  const frustum = seen ?? upright
   const plan = (topdown ?? seen)!
   const pieces: Rect[] = topdown ? topdown.chunks : seen!.pieces
   const unshiftable = () => new Error("The view cannot be drawn as seen with this version of the map library (its centre of perspective cannot be moved): draw top-down.")
@@ -585,8 +613,9 @@ async function renderMapInto(
       if (import.meta.env.DEV) delete (window as { __tvPosterMap?: unknown }).__tvPosterMap
     }
     try {
+      const overFrame = target.view === "topdown" ? frameCenter(target.frame) : null
       const camera = topdown
-        ? { center: [topdown.chunks[0].lng, topdown.chunks[0].lat] as [number, number], zoom: topdown.zoom, pitch: 0, bearing: 0, maxPitch: 0 }
+        ? { center: (upright && overFrame ? [overFrame.lng, overFrame.lat] : [topdown.chunks[0].lng, topdown.chunks[0].lat]) as [number, number], zoom: topdown.zoom, pitch: 0, bearing: 0, maxPitch: 0 }
         : {
           center: live.getCenter(), zoom: live.getZoom() + seen!.zoomDelta, pitch: live.getPitch(), bearing: live.getBearing(), roll: live.getRoll(),
           // The live camera, not the ground under it once this map's own terrain tiles are in.
@@ -621,7 +650,7 @@ async function renderMapInto(
       // shadows) are not in the style: copies of them, at the same place.
       await styleLoaded(offscreen, signal)
       const customLayers = addCustomLayers(live, offscreen)
-      if (seen) offscreen.setVerticalFieldOfView(seen.fov)
+      if (frustum) offscreen.setVerticalFieldOfView(frustum.fov)
       return { map: offscreen, customLayers, close, isLost: () => lost || contextLost(offscreen) }
     } catch (error) {
       close()
@@ -637,8 +666,8 @@ async function renderMapInto(
     const piece = pieces[i]
     const offscreen = print.map
     if (print.isLost()) throw new ContextLostError()
-    if (topdown) offscreen.jumpTo({ center: [topdown.chunks[i].lng, topdown.chunks[i].lat], zoom: topdown.zoom })
-    else if (!setCentreOfPerspective(offscreen, seen!.pieces[i].offset)) throw unshiftable()
+    if (frustum) { if (!setCentreOfPerspective(offscreen, frustum.pieces[i].offset)) throw unshiftable() }
+    else offscreen.jumpTo({ center: [topdown!.chunks[i].lng, topdown!.chunks[i].lat], zoom: topdown!.zoom })
     const onTiles = (tiles: TileProgress) => onProgress(i, pieces.length, tiles)
     // The map at rest, then the tiles the copied layers fetch by themselves,
     // then the map again (their arrival asks for a repaint, and a frame may
@@ -655,8 +684,8 @@ async function renderMapInto(
     }
     let complete = await settle()
     // The shift must still be there when the piece is read; put back and drawn again if not.
-    if (seen && !hasCentreOfPerspective(offscreen, seen.pieces[i].offset)) {
-      if (!setCentreOfPerspective(offscreen, seen.pieces[i].offset)) throw unshiftable()
+    if (frustum && !hasCentreOfPerspective(offscreen, frustum.pieces[i].offset)) {
+      if (!setCentreOfPerspective(offscreen, frustum.pieces[i].offset)) throw unshiftable()
       complete = await settle()
     }
     const canvas = offscreen.getCanvas()
