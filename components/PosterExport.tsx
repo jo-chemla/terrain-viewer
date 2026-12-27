@@ -163,6 +163,8 @@ function FrameSurround({ size, hole, at, look }: { size: { width: number; height
   const bar = Math.min(c.width * 0.26, u * 24) * 0.75
   const barRight = c.width - (texts.north ? arrow * 0.52 + u * 2.6 : 0)
   const left = Math.max(u, c.width - (texts.scale ? c.width - barRight + bar + u * 3 : texts.north ? arrow : 0))
+  // The credits end before the "Made with" line they share their row with (about half an em a letter).
+  const creditsRoom = c.width - (texts.madeWith ? POSTER_MADE_WITH.length * u * 0.5 + u * 3 : 0)
   let y = 0
   const titleY = texts.title ? (y += u * 4) : 0
   if (texts.title) y += u * 0.5
@@ -188,7 +190,11 @@ function FrameSurround({ size, hole, at, look }: { size: { width: number; height
           </>
         )}
         {/* The last line: the credits on the left, the "Made with" line on the right. */}
-        {texts.credits && <text x={0} y={c.height} fontSize={u * 1.1} fill={layout.muted} clipPath={`url(#${clip})`}>{texts.credits}</text>}
+        {texts.credits && (
+          <svg x={0} y={c.height - u * 2} width={Math.max(0, creditsRoom)} height={u * 3} style={{ overflow: "hidden" }}>
+            <text x={0} y={u * 2} fontSize={u * 1.1} fill={layout.muted}>{texts.credits}</text>
+          </svg>
+        )}
         {texts.madeWith && <text data-poster-made-with x={c.width} y={c.height} fontSize={u * 0.95} textAnchor="end" fill={layout.muted}>{POSTER_MADE_WITH}</text>}
       </g>
     </g>
