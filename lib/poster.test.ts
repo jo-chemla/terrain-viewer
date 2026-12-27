@@ -465,6 +465,33 @@ test("a custom layer under another one, on top of the style, or not printable", 
   assert.deepEqual(posterCustomLayerPlan([{ id: "a", custom: false }]), { add: [], skipped: [] })
 })
 
+test("landmark models and a warped map with a copy are printed; roofs and trees are told", () => {
+  // The live map with the Landmarks section on and an Allmaps overlay: the
+  // models and the warped map hand a copy to the print (posterClone), the
+  // roofs and the trees do not.
+  const plan = posterCustomLayerPlan([
+    { id: "basemap", custom: false },
+    { id: "overlay-basemap-abc", custom: true, printable: true },
+    { id: "labels", custom: false },
+    { id: "landmarks-trees", custom: true, printable: false },
+    { id: "landmarks-roofs", custom: true, printable: false },
+    { id: "landmarks-models", custom: true, printable: true },
+  ])
+  assert.deepEqual(plan.add, [
+    { id: "landmarks-models", before: undefined },
+    { id: "overlay-basemap-abc", before: "labels" },
+  ])
+  assert.deepEqual(plan.skipped, ["landmarks-trees", "landmarks-roofs"])
+  // Only what is left out is told: no notice for the models or the warped map.
+  const frame = frameBox({ cx: mercatorX(2.35), cy: mercatorY(48.855), width: 0.0001 }, 1)
+  const notices = posterNotices(frame, plan.skipped.map((id) => ({ kind: unprintedKindOf(id), boxes: [frame] })), 1)
+  assert.deepEqual(notices.map((n) => n.kind), ["roofs", "trees"])
+  assert.ok(!notices.some((n) => /models|Allmaps/.test(n.text)))
+  // A models layer or a warped map with no copy (an older library) is still told.
+  const old = posterCustomLayerPlan([{ id: "landmarks-models", custom: true }, { id: "overlay-basemap-abc", custom: true }])
+  assert.deepEqual(posterNotices(frame, old.skipped.map((id) => ({ kind: unprintedKindOf(id), boxes: [frame] })), 1).map((n) => n.kind), ["landmarks", "warped"])
+})
+
 test("a notice for a layer the poster leaves out, only when something of it is in the frame", () => {
   // A top-down frame over Paris, about 4 km wide, in Mercator fractions.
   const frame = frameBox({ cx: mercatorX(2.35), cy: mercatorY(48.855), width: 0.0001 }, 1)
