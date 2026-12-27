@@ -17,6 +17,10 @@ host (`landmarks.terrain-viewer.invalid`) with merged z12 cells. URL field `land
 - **Outlines decide everything:** the library hides buildings whose center or 40 % of area is inside `replacementFootprint`, shrunk
   1.5 m. `null` means the whole `bounds` rectangle, so "hides nothing" is a point. `basemapReplacement` ids are Protomaps'
   ids: dropped, our walls are Overture's.
+- **Index (stale since 2026-12-27):** Barrelman has 3,598 models against the 3,114 of the tracked index, and a rebuild writes 621 KB, over the
+  script's own limit of 600, so it throws before writing. Codriver's 675 entries come out identical after the move of the outline code to
+  scripts/landmark-outline.mjs; 2,870 of Barrelman's 2,900 outlines too (30 changed upstream). Dropping the holes under 5,000 m2 in the
+  builder, now that the app fills them anyway, is the way back under the limit.
 - **Index:** `node scripts/build-landmark-index.mjs` (`--refresh` asks the servers again; 570 KB, limit 600) writes
   `lib/landmark-index.json`: Barrelman's outlines (its repo's `web/replacement-footprints.json`, not on its site) and Codriver's
   list (`/asset-catalog.json`, 8 MB) with outlines drawn from each far GLB seen from above. Checked on Overture's z14 tiles:
@@ -48,7 +52,7 @@ host (`landmarks.terrain-viewer.invalid`) with merged z12 cells. URL field `land
   them the catalog is empty (a 404, or the page itself as on Vite's dev server), not an error.
 - **A model is a slice of the pack:** the list gives offset and length, `landmarksFetch` answers `…invalid/opencities/<hash>/<at>-<length>.glb`
   with a Range request and gunzips it. The pack's hash is in the address (`?v=`), so an old cached slice is never read from a new pack. A server
-  that ignores Range sends the whole 29 MB once (kept in memory): check the desktop build before shipping the pack in it.
+  that ignores Range sends the whole 29 MB once (kept in memory).
 - **Positions must stay 32-bit floats:** the library's Grounding writes the footing's corners back (`setXYZ`) to follow the terrain, which a
   quantized integer attribute would truncate. Meshopt's exponential filter keeps floats and packs them like integers. Colors on 8 bits, linear:
   16 bits doubled the pack (60 MB without meshopt, 40 with 16-bit colors, 29 now).
@@ -58,7 +62,18 @@ host (`landmarks.terrain-viewer.invalid`) with merged z12 cells. URL field `land
   model is the entry of its place's `sources` that its `source` starts with, else its author.
 - **Rank: third**, after Barrelman, before Codriver (five places side by side; see the comment on `LANDMARK_SOURCES`). 95 of 167 drawn with all four.
 - **A "lit" surface is not emissive:** with an emissive factor OpenCities' Tokyo Tower came out pale pink by day.
-- Overture keeps a dark red box under Tokyo Tower with Barrelman's model as with this one: not the conversion.
+- **The dark red boxes under Tokyo Tower (fixed 2026-12-27)** were Overture buildings, not a model: OpenStreetMap maps each face of the
+  four legs as a `building=roof` way (w12453187xx, red, 40 m, skillion roof of 33 m), thin slivers that Overture carries as buildings.
+  Barrelman's outline is the union of the buildings replaced, so (1) it has holes, and the slivers in a hole are never hidden (the library's
+  point-in-polygon honours holes), and (2) the library shrinks every outline 1.5 m toward its middle, which leaves the slivers along the
+  outer edge with their center 0.1 to 0.5 m outside. `assetOf` now passes Barrelman's index outlines through `withoutSmallHoles` (under
+  5,000 m2, 803 of the 923 holes in the index) and `withMarginBack` (the library's shrink backwards); Open Landmarks' own outlines get
+  the holes filled only. To look for the same defect elsewhere: in the page, `layer.implementation.landmarks.replacement.regions` are the
+  outlines in use, and a building left standing is a `landmarks-overture` feature inside one whose feature-state `landmarks:fade` is not 1.
+  How many pieces show changes from one load to the next (tiles arrive in another order): judge by the claims, not by one picture.
+- **The desktop app reads the list and the pack from the website** (`openCitiesBase`, since 2026-12-27; `landmarks/` is in `WEB_ONLY` of
+  desktop/gen-config.mjs and in `DATASETS_SKIP` of desktop.yml). Measured on the light Windows build: 65.9 MB with the pack, 36.9 MB
+  without; `views://` answered a Range with 200 and the whole 28.9 MB in 3.6 s; from `views://app` the website answers 206 with CORS `*`.
 
 **Not in the app:**
 
