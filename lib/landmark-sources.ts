@@ -14,7 +14,8 @@
 //     own (MIT, CC BY 4.0, ODbL). Its models are in a format of its own, so they are converted
 //     by scripts/build-landmarks-opencities.mjs and served from this site: a list
 //     (landmarks/opencities.json) and one file of every model (landmarks/opencities.bin, read a
-//     slice at a time). Neither is in the repository; without them the catalog is empty.
+//     slice at a time). Neither is in the repository; without them the catalog is empty. The
+//     desktop app reads both from the website.
 //
 // An outline (replacementFootprint) is what tells the library which buildings to hide: those
 // whose center, or 40 % of whose area, is inside. Without one it hides the whole rectangle
@@ -24,6 +25,8 @@
 // the lists, before any model is fetched, and never again while the layer is there: see landmarksFetch.
 //
 //   node scripts/test-lib.mjs lib/landmark-sources.test.ts   (offline)
+
+import { isDesktop, ONLINE_SITE } from "./online-asset-fallback"
 
 export type LandmarkSourceId = "open" | "codriver" | "barrelman" | "opencities"
 
@@ -233,11 +236,15 @@ interface OpenCitiesIndex {
   /** `far` and `near`: where the gzipped GLB is in the pack, its length there, its length once read. */
   models: { id: string; name: string; anchor: LngLat; bounds: Bounds; height: number; far: [number, number, number]; near?: [number, number, number]; credit: number; outline: string[] }[]
 }
-const siteBase = () => (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"
+/** Where the list and the pack are read: this site, or the website from the desktop app. Its bundle
+ *  carries neither (desktop/gen-config.mjs, WEB_ONLY): the pack would double the light installer,
+ *  and views:// serves a file whole, never a slice (29 MB in memory for one model). The other
+ *  catalogs are read from the network too, so nothing is lost offline. */
+const openCitiesBase = () => `${isDesktop() ? `${ONLINE_SITE}/` : (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}landmarks/`
 
 /** The list, or null where the files were not put (a checkout without them): the catalog is then empty, not broken. */
 async function openCitiesIndex(): Promise<OpenCitiesIndex | null> {
-  const res = await fetch(`${siteBase()}landmarks/opencities.json`, { cache: "no-cache" })
+  const res = await fetch(`${openCitiesBase()}opencities.json`, { cache: "no-cache" })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`HTTP ${res.status} for landmarks/opencities.json`)
   // A server that answers every unknown address with the page itself.
@@ -258,7 +265,9 @@ export async function openCitiesCatalog(): Promise<Catalog> {
     cells.get(key)!.push({
       id: `opencities:${m.id}`, source: "opencities", revision: index!.commit.slice(0, 12), name: m.name, anchor: m.anchor, bounds: m.bounds, minZoom: 15, detailZoom: m.near ? 17 : 99,
       lods: { low: lod(m.far), ...(m.near ? { detail: lod(m.near) } : {}) },
-      replacementFootprint: { type: "MultiPolygon", coordinates: m.outline.length ? decodeOutline(m.outline) : nothingAt(m.anchor) },
+      // The buildings replaced, as OpenStreetMap draws them (139 of 167): the margin back, or the thin parts along a
+      // front stay (138 buttresses of the Palace of Westminster). The few drawn from the model get it a second time.
+      replacementFootprint: { type: "MultiPolygon", coordinates: m.outline.length ? withMarginBack(decodeOutline(m.outline)) : nothingAt(m.anchor) },
       attribution: index!.credits[m.credit] ?? "",
     })
   }
@@ -271,13 +280,16 @@ const wholePacks = new Map<string, Promise<ArrayBuffer>>()
 async function openCitiesModel(url: string, init?: RequestInit): Promise<Response> {
   const [, hash, at, length] = /\/opencities\/([0-9a-f]+)\/(\d+)-(\d+)\.glb$/.exec(url) ?? []
   if (!hash) return new Response("", { status: 404 })
-  const pack = `${siteBase()}landmarks/opencities.bin?v=${hash}`, [from, size] = [Number(at), Number(length)]
+  const pack = `${openCitiesBase()}opencities.bin?v=${hash}`, [from, size] = [Number(at), Number(length)]
   const cut = async (all: Promise<ArrayBuffer>) => new Blob([(await all).slice(from, from + size)]).stream()
   let body: ReadableStream<Uint8Array> | null
   const known = wholePacks.get(pack)
   if (known) body = await cut(known)
   else {
+    // From another origin (the desktop app), a webview that asks the server's leave before a Range
+    // gets none from a static host, and the request fails: asked again whole.
     const res = await fetch(pack, { signal: init?.signal, headers: { Range: `bytes=${from}-${from + size - 1}` } })
+      .catch((err) => { if (init?.signal?.aborted || !isDesktop()) throw err; return fetch(pack, { signal: init?.signal }) })
     if (res.status === 206) body = res.body
     else if (res.ok) {
       const all = res.arrayBuffer()
@@ -288,6 +300,43 @@ async function openCitiesModel(url: string, init?: RequestInit): Promise<Respons
   }
   if (!body) return new Response("", { status: 502 })
   return new Response(body.pipeThrough(new DecompressionStream("gzip") as unknown as TransformStream<Uint8Array, Uint8Array>), { headers: { "content-type": "model/gltf-binary" } })
+}
+
+/** A hole of an outline is kept from this area on: the same in scripts/landmark-outline.mjs. */
+const MIN_HOLE_M2 = 5000
+function ringAreaM2(ring: number[][]): number {
+  let twice = 0
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) twice += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1]
+  return (Math.abs(twice) / 2) * M_PER_DEG * M_PER_DEG * Math.cos(((ring[0]?.[1] ?? 0) * Math.PI) / 180)
+}
+/** An outline with its small holes filled. A catalog's outline is the buildings its model replaces,
+ *  as OpenStreetMap draws them, and a hole in one is rarely an empty yard under a model: it is
+ *  what is mapped apart inside the building. Under Tokyo Tower, each face of the four legs is a
+ *  red "roof" 40 m high in a hole of the hall, and those stood through the model, dark red boxes at its
+ *  foot. Only a large yard is left open, where other buildings stand (the Louvre, a stadium's
+ *  field): the rule of the outlines drawn from a model. Exported for its test. */
+export const withoutSmallHoles = (polygons: Polygons): Polygons => polygons.map(([outer, ...holes]) => [outer, ...holes.filter((h) => ringAreaM2(h) >= MIN_HOLE_M2)])
+
+/** What the library takes off every outline before it looks for the buildings inside (its `footprintInsetM`). */
+const LIBRARY_INSET_M = 1.5
+/** An outline that is the very buildings replaced, made larger by what the library takes off: each
+ *  corner moved away from the middle of its ring (a hole's toward it), the library's own shrinking
+ *  backwards. Without it, a thin building along the edge of its own outline has its center just
+ *  outside the shrunk one and stays: the outer faces of Tokyo Tower's legs, 0.1 to 0.5 m out. */
+export function withMarginBack(polygons: Polygons, margin = LIBRARY_INSET_M): Polygons {
+  const moved = (ring: number[][], by: number) => {
+    const pts = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring
+    if (pts.length < 3) return ring
+    const cx = pts.reduce((sum, p) => sum + p[0], 0) / pts.length, cy = pts.reduce((sum, p) => sum + p[1], 0) / pts.length
+    const kx = M_PER_DEG * Math.cos((cy * Math.PI) / 180)
+    const out = pts.map(([x, y]) => {
+      const d = Math.hypot((x - cx) * kx, (y - cy) * M_PER_DEG)
+      const f = d > 0 ? Math.max(0, d + by) / d : 1
+      return [cx + (x - cx) * f, cy + (y - cy) * f]
+    })
+    return [...out, out[0]]
+  }
+  return polygons.map(([outer, ...holes]) => [moved(outer, margin), ...holes.map((h) => moved(h, -margin))])
 }
 
 /** A Barrelman model newer than the index: no outline yet, so the middle of its rectangle. */
@@ -301,9 +350,9 @@ function assetOf(source: "open" | "barrelman", base: string, raw: RawAsset, outl
   const bounds = raw.bounds ?? [raw.anchor[0], raw.anchor[1], raw.anchor[0], raw.anchor[1]]
   const own = raw.replacementFootprint
   const polygons: Polygons =
-    own?.type === "Polygon" ? [own.coordinates as number[][][]]
-    : own?.type === "MultiPolygon" ? own.coordinates as Polygons
-    : outlines?.[raw.id] ? decodeOutline(outlines[raw.id])
+    own?.type === "Polygon" ? withoutSmallHoles([own.coordinates as number[][][]])
+    : own?.type === "MultiPolygon" ? withoutSmallHoles(own.coordinates as Polygons)
+    : outlines?.[raw.id] ? withMarginBack(withoutSmallHoles(decodeOutline(outlines[raw.id])))
     // Barrelman names the OpenStreetMap element a model replaces; a statue has none.
     : raw.osm ? middleOf(bounds)
     : nothingAt(raw.anchor)

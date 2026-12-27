@@ -147,3 +147,15 @@ Hutch 0.29 also writes `stable-<platform>-update-v2.json`, read by Electrobun
 2.0.6+; 2.0.2 reads `update.json`. The macOS menu bar (`installMacMenu`) was
 read against nativeWrapper.mm 2.0.2 but never run on a Mac: a marker file
 leaves it out after two launches that died within ten seconds of setting it.
+
+## views:// ignores Range; testing a build without installing it (2026-12-27)
+
+Measured in the light Windows build (Electrobun 2.0.2): `fetch("./landmarks/opencities.bin", { headers: { Range } })` under
+`views://app/` answers 200 with the whole file (28.9 MB, 3.6 s), no `Accept-Ranges`. Anything read in slices (a pack, a PMTiles, a
+COG) must come from the website or a local port, never from the bundle: see `WEB_ONLY` in gen-config.mjs.
+
+To run a build beside the installed apps: after `node gen-config.mjs --docs=online`, replace in electrobun.config.ts the name, the
+identifier (`com.iconem.lmtest-…`) and `baseUrl` (empty: no updater), `hutch electrobun build --env=stable` from a plain copy in
+C:\tmp (PowerShell), unpack `build/stable-win-x64/*-Setup.tar.zst` with Python's zstandard and start `bin/launcher.exe` with
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<n>`. It still writes `%LOCALAPPDATA%\<identifier>`: delete it after.
+Request headers and sizes: a CDP session with `Network.enable` (Playwright's `page.on("response")` misses views://).
