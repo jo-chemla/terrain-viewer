@@ -1,8 +1,10 @@
 ---
 title: Poster Export
 icon: Printer
-description: Frame an area on the map, pick a paper size and a layout, type a title, and save a print-resolution PNG or PDF, top-down or as the 3D view shows it, with the coordinates, the map scale, a scale bar, a north arrow, the imagery date and the credits of the sources shown
+description: Frame an area on the map, preview the sheet around it, pick a paper size and a layout, type a title, and save a print-resolution PNG (with a world file) or a geospatial PDF, top-down or as the 3D view shows it, with the coordinates, the map scale, a scale bar, a north arrow, the imagery date and the credits of the sources shown
 ---
+
+import { Gallery } from "@/components/gallery";
 
 Poster export turns what the map shows into a sheet ready for a printer: the framed area drawn at 150 or 300 dpi, and under it a caption with a title, the coordinates of the centre, the scale and the credits.
 
@@ -18,7 +20,19 @@ Poster export turns what the map shows into a sheet ready for a printer: the fra
 
    ![The poster panel on the left with the view, paper, orientation, resolution, layout, title, subtitle, the toggles and the summary, and the frame over the Mont Blanc massif with its four corner handles and its centre grip](/screenshots/poster-export/panel-frame.jpg)
 
-3. Set the options, read the summary, then **Export PNG** or **Export PDF**. A bar follows the pieces and their tiles; **Cancel** stops it at once and leaves no file.
+3. **Preview** chooses how the frame is shown while it is placed, and the choice is remembered on this computer:
+
+   - **Outline**: the frame's border alone, the map as it is.
+   - **Dimmed**: the map outside the frame is darkened, as in a crop tool.
+   - **Sheet**: the whole sheet is drawn around the frame, with its paper margins, the title, the coordinates, the credits and the "Made with" line where they will be printed, in the layout's colours. The map outside the sheet is darkened. **Fit to view** then makes the whole sheet fit, not only the picture.
+
+   The paper and the darkened area never take the pointer: the map is dragged and zoomed through them. The caption of the preview is a sketch of the real one (the scale bar is a plain line, long credits are cut where the printed ones wrap).
+
+   ![The poster panel with Preview on Sheet: an A3 sheet lies on the map around the frame, white margins, the title Mont Blanc, the coordinates, the credits and the Made with line under the picture](/screenshots/poster-export/panel-sheet-preview.jpg)
+
+   ![The same frame with Preview on Dimmed: the map outside the frame is darkened](/screenshots/poster-export/panel-dimmed-preview.jpg)
+
+4. Set the options, read the summary, then **Export PNG** or **Export PDF**. A bar follows the pieces and their tiles; **Cancel** stops it at once and leaves no file.
 
 ## Options
 
@@ -37,7 +51,8 @@ Poster export turns what the map shows into a sheet ready for a printer: the fra
 | Imagery date | Shown when the view holds dated imagery: writes the date drawn and its source beside the coordinates, as the timeline's pill does |
 | Credits line | The attribution of the sources shown, as the last line of the caption |
 | "Made with Terrain Viewer" line | A small line at the caption's bottom right, on by default |
-| Format | PNG, or a one-page PDF of exactly the paper's size (the picture inside is a JPEG) |
+| Format | PNG, or a one-page PDF of exactly the paper's size (the picture inside is a JPEG). Top-down, the PDF is a geospatial PDF |
+| World file | PNG, top-down only: the PNG comes in a zip with a world file and its projection, see [Georeferenced files](#georeferenced-files) |
 
 **The credits never leave the sheet.** With **Credits line** off they are written in small print in the picture's bottom-right corner, because most sources require them. The line holds what the map's own attribution holds, plus the credit of the terrain source the relief modes are computed from.
 
@@ -121,7 +136,7 @@ The live renderers of Matcap, Phong and the shadows draw with WebGL code of the 
 
 The panel tells what will be missing only when it matters: the layer is on **and** something of it is inside the frame. "3D landmark models are not printed" shows when a model stands in the frame, "Warped maps (Allmaps) are not printed" when the frame touches a warped map's footprint, "Tells candidates are not printed" when a candidate lies in it. A layer that is on with nothing of it in the frame gives no notice, and a layer that is off gives none. The notices follow the frame as it is moved, are shown again when the export starts, and are repeated in the closing message. The export goes on: the rest of the view is printed.
 
-![The poster panel over Notre-Dame with the 3D landmarks on: three notices in the summary say that the landmark models, the roof shapes and the trees inside the frame are not printed](/screenshots/poster-export/poster-notices-panel.jpg)
+![The poster panel over Notre-Dame with the 3D landmarks on and the sheet preview around the frame: three notices in the summary say that the landmark models, the roof shapes and the trees inside the frame are not printed, then once that the rest of the view is printed](/screenshots/poster-export/poster-notices-panel.jpg)
 
 ### Dated imagery
 
@@ -140,7 +155,48 @@ In River REM mode the poster shows the height above the river with its colour ra
 The file carries its own description, so a poster found later can be traced back:
 
 - **PNG**: text entries Title, Description (place, centre, scale, imagery date, paper, and the link back to the view), Software ("Terrain Viewer" and its address), Source (the link), Copyright (the credits), Creation Time and Comment; the print resolution (pHYs); and an EXIF block with the same, plus the centre as GPS coordinates.
-- **PDF**: Title, Subject (the description and the credits), Keywords, Creator, Producer and the creation date; the JPEG inside carries the EXIF block.
+- **PDF**: Title, Subject (the description and the credits), Keywords, Creator, Producer and the creation date; the JPEG inside carries the EXIF block. Top-down, the page also says where it lies on the ground, see [Georeferenced files](#georeferenced-files).
+
+## Georeferenced files
+
+A top-down poster is a map with north up and one scale, so GIS software can place it on the ground. The coordinates are those of the map itself, Web Mercator (EPSG:3857), and they cover the whole sheet: the picture sits where it lies on the ground, and the margins and the caption get the coordinates of the ground that would be under them.
+
+- **PDF**: always a geospatial PDF when the view is top-down. The page carries a viewport over the map picture (`/VP`, with a `/Measure` of subtype `/GEO`: the projection as EPSG 3857 and as WKT, and the four corners of the picture as latitude and longitude). QGIS and GDAL open it as a georeferenced raster.
+- **PNG**: turn on **World file (.pgw, .prj), in a zip**. The export is then one zip with four files: the PNG, its world file (`.pgw`: pixel size and the position of the first pixel), the projection as a `.prj`, and `.png.aux.xml`, which is where GDAL and QGIS read the projection of a PNG. One zip rather than four downloads, since a browser asks for permission before saving several files at once.
+- **As seen**: not georeferenced. A tilted or turned view has no single scale and is not north up; the switch is off and the panel says why.
+
+A top-down poster is north up whatever the bearing of the view it was framed on (the frame is then turned on the screen), so the world file never needs rotation terms.
+
+Checked with GDAL 3.x from QGIS 3.44, with dots drawn at known coordinates and found again in the files: an A4 at 150 dpi, the same on a view turned 30 degrees, and an A3 at 300 dpi drawn in two pieces. The corners GDAL reads are the frame's corners to the millimetre; the dots are within 0.2 pixel in the PNG and in the PDF's own picture. GDAL redraws a PDF page at 150 dpi by default, which moves things by up to one pixel of that redrawing; at a higher resolution (`GDAL_PDF_DPI`) the dots are back within 0.2 pixel. Not checked in Acrobat or ArcGIS.
+
+## Gallery
+
+Posters exported from the app, each reduced to at most 3840 pixels on its long side. Click one to open it; the arrows step through them all.
+
+<Gallery
+  groups={[
+    {
+      items: [
+        { title: "Grand Canyon, A1 landscape, 150 dpi, white margin, top-down (two pieces)", image: "/docs/screenshots/poster-export/poster-grand-canyon-a1-landscape.jpg", alt: "Poster of the Grand Canyon in imagery and hillshade on an A1 landscape sheet, white margin" },
+        { title: "Yosemite Valley, A2 landscape, 150 dpi, dark, as seen (tilted 62°, turned 70°)", image: "/docs/screenshots/poster-export/poster-yosemite-a2-landscape-as-seen.jpg", alt: "Poster of Yosemite Valley drawn as seen in 3D with imagery, A2 landscape, dark layout" },
+        { title: "Matterhorn, sky view factor, A3 landscape, 150 dpi, dark, top-down", image: "/docs/screenshots/poster-export/poster-matterhorn-a3-landscape-dark-sky-view.jpg", alt: "Poster of the Matterhorn in sky view factor, A3 landscape, dark layout" },
+        { title: "Jungfrau-Aletsch, hillshade and hypsometric tint, A4 landscape, 150 dpi, white margin, credits in the picture's corner, top-down", image: "/docs/screenshots/poster-export/poster-aletsch-a4-landscape-hypso-small-credits.jpg", alt: "Poster of the Aletsch glacier in hillshade with a hypsometric tint, A4 landscape" },
+        { title: "Mount Fuji, contours and hypsometric tint, A3 portrait, 150 dpi, white margin, top-down", image: "/docs/screenshots/poster-export/poster-fuji-a3-contours-hypso.jpg", alt: "Poster of Mount Fuji with contour lines over a hypsometric tint and hillshade, A3 portrait" },
+        { title: "Mont Blanc, hillshade, A4 portrait, 150 dpi, white margin, top-down", image: "/docs/screenshots/poster-export/poster-mont-blanc-a4-margin.jpg", alt: "Poster of the Mont Blanc massif in hillshade, A4 portrait, white margin" },
+        { title: "Mont Blanc and the Mer de Glace, imagery and hillshade, A2 portrait, 300 dpi, dark, top-down (four pieces)", image: "/docs/screenshots/poster-export/poster-mont-blanc-a2-300dpi.jpg", alt: "Poster of the Mont Blanc massif in imagery and hillshade, A2 at 300 dpi, dark layout" },
+        { title: "Chamonix, contours, roads and place names, A2 portrait, 300 dpi, top-down (four pieces)", image: "/docs/screenshots/poster-export/poster-chamonix-a2-contours-labels.jpg", alt: "Poster of Chamonix with contours, roads and labels, A2 at 300 dpi" },
+        { title: "Santorini, imagery and hillshade, square 30 cm, 300 dpi, full bleed with caption band, top-down", image: "/docs/screenshots/poster-export/poster-santorini-square-300dpi-band.jpg", alt: "Poster of Santorini in imagery and hillshade on a 30 cm square, caption band" },
+        { title: "Matterhorn, imagery and hillshade, A3 portrait, as seen (tilted 68°, turned 35°)", image: "/docs/screenshots/poster-export/poster-matterhorn-a3-as-seen.jpg", alt: "Poster of the Matterhorn drawn as seen in 3D, A3 portrait" },
+        { title: "Matterhorn, Matcap live renderer, A4 portrait, 150 dpi, dark, as seen (tilted 60°, turned 20°)", image: "/docs/screenshots/poster-export/poster-matterhorn-a4-matcap-as-seen.jpg", alt: "Poster of the Matterhorn in Matcap drawn as seen, A4, dark layout" },
+        { title: "Matterhorn, Phong with three coloured lights, A4 portrait, 150 dpi, white margin, top-down", image: "/docs/screenshots/poster-export/poster-matterhorn-a4-phong-three-lights.jpg", alt: "Poster of the Matterhorn under three coloured Phong lights, A4, white margin" },
+        { title: "Midtown Manhattan, imagery and building shadows, A3 portrait, 150 dpi, full bleed with caption band, top-down", image: "/docs/screenshots/poster-export/poster-manhattan-a3-building-shadows.jpg", alt: "Poster of Midtown Manhattan in imagery with building shadows, A3 portrait, caption band" },
+        { title: "The Louvre, OpenStreetMap and building shadows, A4 portrait, 150 dpi, white margin, top-down", image: "/docs/screenshots/poster-export/poster-louvre-a4-building-shadows.jpg", alt: "Poster of the Louvre on the OpenStreetMap basemap with building shadows, A4" },
+        { title: "Mississippi near Greenville, River REM, A3 portrait, dark, top-down", image: "/docs/screenshots/poster-export/poster-mississippi-a3-river-rem.jpg", alt: "River REM poster of the Mississippi's meanders, A3 portrait, dark layout" },
+        { title: "Paris, Google Earth historical imagery of 2022-03-27, A3 portrait, top-down", image: "/docs/screenshots/poster-export/poster-paris-a3-imagery-date.jpg", alt: "Poster of Paris on historical imagery with its date in the caption, A3 portrait" },
+      ],
+    },
+  ]}
+/>
 
 ## Limits
 

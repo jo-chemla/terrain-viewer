@@ -25,7 +25,7 @@ import {
   frameCenter, frameGroundWidthM, jpegWithMetadata, mapScale, niceScaleBar, paperMm, paperPixels, pngWithMetadata, posterLayout, posterPdfInfo,
   frameBox, isTellsSource, lngLatBox, posterCustomLayerPlan, posterNotices, posterPngText, unprintedKindOf, posterRenderPlan, posterSeenPlan, printModeAddress, rasterTileZoom, seenHorizon, tileSourceNeed, PAPER_SIZES, EARTH_CIRCUMFERENCE_M,
   type PaperId, type PosterDpi, type PosterFormat, type PosterFrame, type PosterLayout, type PosterMetadata, type PosterOrientation,
-  type Box, type PosterNotice, type PosterStyle, type PosterView, type Rect, type Size, type TileSourceNeed, type UnprintedLayer,
+  posterGeoref, type PosterGeoref, type Box, type PosterNotice, type PosterStyle, type PosterView, type Rect, type Size, type TileSourceNeed, type UnprintedLayer,
 } from "./poster"
 
 export interface PosterOptions {
@@ -50,12 +50,15 @@ export interface PosterOptions {
   showImageryDate: boolean
   /** "Made with Terrain Viewer", small, beside the credits. */
   showMadeWith: boolean
+  /** A PNG comes in a zip with its world file (.pgw) and its projection
+   *  (.prj, .png.aux.xml). Top-down only; a top-down PDF is always geospatial. */
+  worldFile: boolean
 }
 
 export const DEFAULT_POSTER_OPTIONS: PosterOptions = {
   paper: "a3", orientation: "portrait", dpi: 150, style: "margin", format: "png", view: "topdown",
   title: "", subtitle: "", showCoordinates: true, showScaleBar: true, showScaleText: true, showNorth: true, showCredits: true,
-  showImageryDate: true, showMadeWith: true,
+  showImageryDate: true, showMadeWith: true, worldFile: false,
 }
 
 /** What the picture shows: a frame anchored to the ground, drawn top-down,
@@ -964,6 +967,8 @@ export interface PosterResult extends PictureResult {
   metadata: PosterMetadata
   /** Milliseconds spent drawing the picture (tiles included). */
   pictureMs: number
+  /** Where the map picture lies on the ground (Web Mercator); null for a view as seen. */
+  georef: PosterGeoref | null
 }
 
 /** Whether a view drawn as seen is tilted or turned: it has no single scale. */
@@ -1028,7 +1033,7 @@ export async function renderPoster(
     title: options.title, subtitle: options.subtitle, credits, shareUrl: context.shareUrl ?? "", center: centre, scale,
     imageryDate: imagery?.date ?? null, sheet: `${paper} ${options.orientation}, ${options.dpi} dpi`, dpi: options.dpi, created: new Date(),
   }
-  return { ...picture, sheet, scale, metadata, pictureMs }
+  return { ...picture, sheet, scale, metadata, pictureMs, georef: target.view === "topdown" ? posterGeoref(target.frame, layout) : null }
 }
 
 /** The browser emptied the sheet (its graphics process restarted) before it
@@ -1056,8 +1061,9 @@ const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => ne
 
 /** The sheet as a file: a PNG, or a one-page PDF of the paper's exact size,
  *  each carrying the poster's metadata (the PNG in text chunks, pHYs and
- *  eXIf; the PDF in its Info dictionary, and its JPEG in EXIF). */
-export async function posterFile(canvas: HTMLCanvasElement, options: PosterOptions, metadata: PosterMetadata): Promise<Blob> {
+ *  eXIf; the PDF in its Info dictionary, and its JPEG in EXIF). With
+ *  `georef` (a top-down poster) the PDF is a geospatial one. */
+export async function posterFile(canvas: HTMLCanvasElement, options: PosterOptions, metadata: PosterMetadata, georef: PosterGeoref | null = null): Promise<Blob> {
   const exif = buildPosterExif(metadata)
   if (sheetEmptied(canvas)) throw new PosterSheetLostError()
   if (options.format === "png") {
@@ -1070,6 +1076,6 @@ export async function posterFile(canvas: HTMLCanvasElement, options: PosterOptio
   const encoded = await toBlob(canvas, "image/jpeg", 0.93)
   if (sheetEmptied(canvas)) throw new PosterSheetLostError()
   const jpeg = jpegWithMetadata(new Uint8Array(await encoded.arrayBuffer()), { dpi: options.dpi, exif })
-  const pdf = buildPosterPdf(jpeg, { width: canvas.width, height: canvas.height }, paperMm(options.paper, options.orientation), posterPdfInfo(metadata))
+  const pdf = buildPosterPdf(jpeg, { width: canvas.width, height: canvas.height }, paperMm(options.paper, options.orientation), posterPdfInfo(metadata), georef)
   return new Blob([pdf as BlobPart], { type: "application/pdf" })
 }

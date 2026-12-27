@@ -5099,6 +5099,12 @@
     },
     {
       "file": "lib/settings-atoms.ts",
+      "key": "posterPreview",
+      "default": "\"sheet\"",
+      "note": ""
+    },
+    {
+      "file": "lib/settings-atoms.ts",
       "key": "galleryFlattenGroups",
       "default": "true",
       "note": "Bookmarks gallery modal: on (default) flattens every group's cards into one continuous grid (each card's label prefixed with its project name) so nothing but the real bookmark count determines how mu…"
