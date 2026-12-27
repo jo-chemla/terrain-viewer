@@ -96,13 +96,23 @@ function fitRect(map: MaplibreMap, aspect: number, share: number, around: Around
 const seenFrameRect = (map: MaplibreMap, aspect: number, around: Around | null): Rect => fitRect(map, aspect, around ? 0.96 : 0.92, around)
 
 /** A frame that fills `share` of what the map shows beside the panel (of
- *  the room the whole sheet takes, with `around`). */
+ *  the room the whole sheet takes, with `around`). On a turned map the
+ *  frame, north up on the ground, is turned on the screen: it is made to fit
+ *  as it lies there. */
 function fitFrameToView(map: MaplibreMap, aspect: number, around: Around | null, share = around ? 0.9 : 0.74): PosterFrame {
-  const rect = fitRect(map, aspect, share, around)
-  const cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2, width = rect.width
+  const free = freeArea(map)
+  const a = around ?? { left: 0, right: 0, top: 0, bottom: 0 }
+  const across = 1 + a.left + a.right, down = 1 / aspect + a.top + a.bottom
+  const turn = (map.getBearing() * Math.PI) / 180, cos = Math.cos(turn), sin = Math.sin(turn)
+  // The box the turned sheet takes on the screen, per unit of the frame's width.
+  const boxWidth = across * Math.abs(cos) + down * Math.abs(sin), boxHeight = across * Math.abs(sin) + down * Math.abs(cos)
+  const width = Math.max(60, Math.min((free.right - free.left) / boxWidth, (free.bottom - free.top) / boxHeight) * share)
+  // The picture's centre from the sheet's, on the sheet, then turned as the map is.
+  const ox = ((a.left - a.right) / 2) * width, oy = ((a.top - a.bottom) / 2) * width
+  const cx = (free.left + free.right) / 2 + ox * cos + oy * sin, cy = (free.top + free.bottom) / 2 - ox * sin + oy * cos
   const merc = (x: number, y: number): Point => { const ll = map.unproject([x, y]); return { x: mercatorX(ll.lng), y: mercatorY(ll.lat) } }
-  const a = merc(cx - width / 2, cy), b = merc(cx + width / 2, cy), c = merc(cx, cy)
-  return clampFrame({ cx: c.x, cy: c.y, width: Math.hypot(b.x - a.x, b.y - a.y) }, aspect)
+  const p = merc(cx - width / 2, cy), q = merc(cx + width / 2, cy), c = merc(cx, cy)
+  return clampFrame({ cx: c.x, cy: c.y, width: Math.hypot(q.x - p.x, q.y - p.y) }, aspect)
 }
 
 function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
