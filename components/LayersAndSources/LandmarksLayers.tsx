@@ -58,6 +58,7 @@ import { ROOF_SHAPE_FIELD } from "@/lib/landmarks-tiles"
 import { landmarksCredit, landmarksFetch, MERGED_CATALOGUE_URL, warmLandmarks, type LandmarkSourceId } from "@/lib/landmark-sources"
 import { cameraPose, modelsInSight, modelView, type WantedModel } from "@/lib/landmark-view"
 import { setStatedCredit } from "@/lib/stated-credit"
+import { makeLandmarksPrintable } from "@/lib/landmarks-poster"
 
 type LandmarksLib = typeof import("maplibre-landmarks")
 let libPromise: Promise<LandmarksLib> | null = null
@@ -251,19 +252,22 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
         }
         if (models && sourcesKey && (!roofs || roofUrl)) {
           addCustom(MODELS, () => {
-            const layer = new lib.LandmarksLayer({
+            const shared = {
               id: MODELS,
               catalogueUrl: MERGED_CATALOGUE_URL,
               fetch: landmarksFetch(sourcesKey.split(",") as LandmarkSourceId[], (err, source) => console.warn(`[landmarks] ${source}`, err)),
               replaceBuildings: roofs ? [WALLS, WALL_PARTS] : [],
               showFrom: LANDMARKS_MIN_ZOOM,
-              maxResident: MODELS_IN_VIEW,
-              maxCached: 2 * MODELS_IN_VIEW,
-              maxCacheBytes: 64 * 1024 * 1024,
               // No fades. The library fades a model in over the one it replaces (its finer version, from
               // zoom 17) or over the walls still sinking under it, both drawn at once: two versions of
               // Notre-Dame through each other for half a second. At 0 the swap takes one frame.
               fadeMs: 0,
+            }
+            const layer = new lib.LandmarksLayer({
+              ...shared,
+              maxResident: MODELS_IN_VIEW,
+              maxCached: 2 * MODELS_IN_VIEW,
+              maxCacheBytes: 64 * 1024 * 1024,
               onModelsChanged: (list) => {
                 setModels((all) => ({ ...all, [viewKey]: list.map((m) => ({ id: m.id, name: m.name ?? m.id, lod: String(m.lod) })) }))
                 setStatedCredit(map, "landmarks", landmarksCredit(list) || undefined)
@@ -274,6 +278,12 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
             // (a private field, checked), the credit above names each catalog with its own.
             const module = (layer as unknown as { landmarks?: { getAttribution?: () => string } }).landmarks
             if (typeof module?.getAttribution === "function") module.getAttribution = () => ""
+            // On a poster: a second layer on the print map, shown the same models (lib/landmarks-poster.ts).
+            // It keeps nothing once the print map is gone (no cache past its own models).
+            makeLandmarksPrintable(layer, () => new lib.LandmarksLayer({
+              ...shared, maxResident: Infinity, maxCached: 0,
+              onError: (err, ctx) => console.warn("[landmarks] poster models", ctx, err),
+            }))
             return layer
           })
           hideWallsAtOnce(map)

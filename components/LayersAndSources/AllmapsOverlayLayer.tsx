@@ -13,6 +13,7 @@ import type { WarpedMapLayer as WarpedMapLayerType } from "@allmaps/maplibre"
 import { useAtomValue } from "jotai"
 import { allmapsRemoveColorAtom, type AllmapsRemoveColor } from "@/lib/settings-atoms"
 import { estimatePaper, type PaperEstimate } from "@/lib/allmaps-paper"
+import { makeWarpedMapPrintable } from "@/lib/allmaps-poster"
 import { pushToast } from "@/components/ui/toast"
 import { buildUnpaperUrl, sampleTileFor } from "@/lib/unpaper-protocol"
 
@@ -71,6 +72,8 @@ export function AllmapsOverlayLayer({ id, annotationUrl, opacity, beforeId, alwa
       const { WarpedMapLayer } = await import("@allmaps/maplibre")
       if (cancelled) return
       const created = new WarpedMapLayer({ layerId })
+      // On a poster: a copy of the layer for the print map (lib/allmaps-poster.ts).
+      makeWarpedMapPrintable(created, WarpedMapLayer)
       layer = created
       layerRef.current = created
       const tryAdd = () => {
