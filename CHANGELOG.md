@@ -1,3 +1,30 @@
+# Changelog — Georeferenced Posters, Sheet Preview
+
+<!-- released: 2026-12-27T18:00 -->
+
+#### TL;DR
+
+- **Georeferenced posters**: a top-down PDF is a geospatial PDF, and a PNG can come with a world file (.pgw, .prj) in a zip. QGIS and GDAL read both in EPSG:3857. See [Poster export](https://terrain-viewer.iconem.com/docs/features/poster-export).
+- **Sheet preview**: the poster panel draws the whole sheet around the frame (margins, title, credits), or dims the map outside it, or shows the outline only.
+- **Warped maps and 3D landmark models print**: Allmaps warped maps and the landmark models are now on the poster, top-down and as seen.
+- **Poster gallery** in the docs: 16 posters in the lightbox.
+- **3DTiled coverage by set**: 25 switches, with the open, non-commercial and no-licence groups and the US regional lidar.
+
+#### Details
+
+##### Changes
+
+- cpt2js 2.0.1 replaces our vendored copy of its parser (our fixes are merged upstream).
+- The 3DTiled coverage file holds 11,526 outlines (3,364 before).
+
+##### Fixes
+
+- After a graphics restart (lost WebGL context) the 3D terrain and the live layers (Matcap, Phong, shadows, building shadows, warped maps, landmarks) come back; the map stayed one flat colour.
+- Poster: a top-down sheet in pieces broke at the seam on buildings and models.
+- Poster: Fit to view overflowed on a turned map.
+
+---
+
 # Changelog — Poster Notices, GPU Auto
 
 <!-- released: 2026-12-27T09:00 -->

@@ -7,7 +7,7 @@
 // changes (every cached normal texture would otherwise be for the wrong
 // terrain), material/rotation/exaggeration/opacity changes go through
 // updateOptions() instead.
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { MapRef } from "react-map-gl/maplibre"
 import type { CustomLayerInterface } from "maplibre-gl"
 import type { TerrainSource } from "@/lib/terrain-types"
@@ -20,6 +20,7 @@ import { useAtomValue } from "jotai"
 import { nativeTerrainDrapeAtom } from "@/lib/settings-atoms"
 import { useClientDemUpstream } from "./MapSources"
 import { LAYER_SLOTS } from "./MapLayers"
+import { onContextLoss } from "@/lib/webgl-context-loss"
 
 const LIVE_LAYER_ID = "matcap-live"
 
@@ -45,6 +46,8 @@ export function MatcapLiveGlLayer({
   const layerRef = useRef<MatcapLiveLayerImpl | MatcapLiveLayerLegacy | null>(null)
 
   const nativeDrape = useAtomValue(nativeTerrainDrapeAtom)
+  // Counts the WebGL contexts restored: the layer is built again for each.
+  const [contextEpoch, setContextEpoch] = useState(0)
   useEffect(() => {
     if (!enabled || !clientUpstream) return
     const map = mapRef.current?.getMap()
@@ -63,11 +66,20 @@ export function MatcapLiveGlLayer({
     let cancelled = false
     let rafHandle: number | null = null
 
+    // A lost WebGL context kills this instance's programs and textures: it is
+    // removed while the style is still there, and a new one is made once
+    // MapLibre has its style back (lib/webgl-context-loss.ts).
+    let released = false
+    const stopWatching = onContextLoss(map, {
+      lost: () => { released = true; if (map.style && map.getLayer(LIVE_LAYER_ID)) map.removeLayer(LIVE_LAYER_ID) },
+      restored: () => setContextEpoch((n) => n + 1),
+    })
+
     // The LAYER_SLOTS.MATCAP marker must already exist for `beforeId` to
     // resolve — retry across frames rather than assuming a single effect
     // run wins the race (same reasoning as PhongLiveGlLayer.tsx).
     const tryAddLayer = () => {
-      if (cancelled) return
+      if (cancelled || released) return
       if (!map.getLayer(LIVE_LAYER_ID) && map.getLayer(LAYER_SLOTS.MATCAP)) {
         map.addLayer(layer as unknown as CustomLayerInterface, LAYER_SLOTS.MATCAP)
         return
@@ -85,17 +97,18 @@ export function MatcapLiveGlLayer({
       cancelled = true
       if (rafHandle !== null) cancelAnimationFrame(rafHandle)
       map.off("styledata", onStyleData)
+      stopWatching()
       layerRef.current = null
       // Same map-teardown guard as PhongLiveGlLayer.tsx: after map.remove()
       // the style is gone and getLayer() itself throws.
       if (map.style && map.getLayer(LIVE_LAYER_ID)) map.removeLayer(LIVE_LAYER_ID)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, clientUpstream?.template, clientUpstream?.encoding, clientUpstream?.tileSize, clientUpstream?.minzoom, clientUpstream?.maxzoom, mapRef, nativeDrape])
+  }, [enabled, clientUpstream?.template, clientUpstream?.encoding, clientUpstream?.tileSize, clientUpstream?.minzoom, clientUpstream?.maxzoom, mapRef, nativeDrape, contextEpoch])
 
   useEffect(() => {
     layerRef.current?.updateOptions({ matcapUrl, rotationDeg, exaggeration, opacity, lightRelativeToCamera })
-  }, [matcapUrl, rotationDeg, exaggeration, opacity, lightRelativeToCamera])
+  }, [matcapUrl, rotationDeg, exaggeration, opacity, lightRelativeToCamera, contextEpoch])
 
   return null
 }

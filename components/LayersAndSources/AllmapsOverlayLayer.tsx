@@ -6,13 +6,15 @@
 // One layer per overlay source of type "iiif"; the annotation URL is the
 // source's url (https://annotations.allmaps.org/maps/<id>, or any URL
 // serving an annotation, a manifest's or an image's).
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useMap } from "react-map-gl/maplibre"
 import type { CustomLayerInterface } from "maplibre-gl"
 import type { WarpedMapLayer as WarpedMapLayerType } from "@allmaps/maplibre"
 import { useAtomValue } from "jotai"
 import { allmapsRemoveColorAtom, type AllmapsRemoveColor } from "@/lib/settings-atoms"
 import { estimatePaper, type PaperEstimate } from "@/lib/allmaps-paper"
+import { makeWarpedMapPrintable } from "@/lib/allmaps-poster"
+import { onContextLoss } from "@/lib/webgl-context-loss"
 import { pushToast } from "@/components/ui/toast"
 import { buildUnpaperUrl, sampleTileFor } from "@/lib/unpaper-protocol"
 
@@ -59,6 +61,8 @@ export function AllmapsOverlayLayer({ id, annotationUrl, opacity, beforeId, alwa
   const opacityRef = useRef(opacity); opacityRef.current = opacity
   const alwaysTilesRef = useRef(alwaysTiles); alwaysTilesRef.current = alwaysTiles
   const syncRef = useRef<(() => void) | null>(null)
+  // Counts the WebGL contexts restored: the layer is built again for each.
+  const [contextEpoch, setContextEpoch] = useState(0)
   const apply = () => { try { layerRef.current?.setMapsOptions(() => removeColorOptions(removeColorRef.current, paperRef.current)) } catch {} }
 
   useEffect(() => {
@@ -71,6 +75,8 @@ export function AllmapsOverlayLayer({ id, annotationUrl, opacity, beforeId, alwa
       const { WarpedMapLayer } = await import("@allmaps/maplibre")
       if (cancelled) return
       const created = new WarpedMapLayer({ layerId })
+      // On a poster: a copy of the layer for the print map (lib/allmaps-poster.ts).
+      makeWarpedMapPrintable(created, WarpedMapLayer)
       layer = created
       layerRef.current = created
       const tryAdd = () => {
@@ -121,11 +127,25 @@ export function AllmapsOverlayLayer({ id, annotationUrl, opacity, beforeId, alwa
     map.on("pitch", syncPitch)
     map.on("terrain", syncPitch)
     add().catch((e) => console.error("[allmaps] layer failed:", e))
+    // A lost WebGL context kills the layer's renderer (programs, tile
+    // textures), and put back as it is it has no map left to draw: removed
+    // while the style is still there, built again with its annotation once
+    // MapLibre has its style back (lib/webgl-context-loss.ts).
+    const stopWatching = onContextLoss(map, {
+      lost: () => {
+        cancelled = true
+        if (map.style && map.getLayer(layerId)) map.removeLayer(layerId)
+        layer = null
+        layerRef.current = null
+      },
+      restored: () => setContextEpoch((n) => n + 1),
+    })
     // A style swap drops every layer: put it back once the style is there.
     const onStyleData = () => { if (layer && !map.getLayer(layerId) && map.getLayer(beforeId)) { map.addLayer(layer as CustomLayerInterface, beforeId); layer.setOpacity(opacity); syncPitch() } else if (map.getLayer(beforeId) && (alwaysTilesRef.current || map.getPitch() > 0.5 || !!map.getTerrain()) && !map.getLayer(tilesLayer)) syncPitch() }
     map.on("styledata", onStyleData)
     return () => {
       cancelled = true
+      stopWatching()
       if (raf !== null) cancelAnimationFrame(raf)
       map.off("styledata", onStyleData)
       map.off("pitch", syncPitch)
@@ -137,7 +157,7 @@ export function AllmapsOverlayLayer({ id, annotationUrl, opacity, beforeId, alwa
       if (map.style && map.getLayer(layerId)) map.removeLayer(layerId)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapRef, layerId, annotationUrl, beforeId])
+  }, [mapRef, layerId, annotationUrl, beforeId, contextEpoch])
 
   useEffect(() => {
     try { layerRef.current?.setOpacity(opacity) } catch {}

@@ -119,10 +119,10 @@ Every visualization mode of the panel comes out on a poster, top-down and as see
 | GPU compute for relief modes (beta) | Yes | |
 | River REM | Yes | Within the area the river was found in, see below |
 | Tells detection (beta) | No | Left out on purpose: run again at the print's zoom, the detector finds other candidates than the screen shows. It does not run for the poster; the rest of the view is printed |
-| 3D landmark models | No | Drawn by a 3D engine of their own. The rest of the view is printed |
-| 3D buildings of the Landmarks section | Walls only | The roof shapes and the facade colours are not printed; the walls are, as plain blocks |
-| 3D trees | No | Same engine as the landmark models |
-| Georeferenced map warped in the browser (Allmaps) | No | Its own renderer. In 3D or tilted the same map comes as tiles from Allmaps' server, and those are printed |
+| 3D landmark models | Yes | The models the screen shows, at the same level of detail, top-down or as seen. A top-down poster in several pieces is drawn from one camera over the frame's centre, so a model keeps one lean across a seam |
+| 3D buildings of the Landmarks section | Walls only | The roof shapes and the facade colours are not printed; the walls are, as plain blocks. The library draws the 2,000 buildings nearest to the centre of its own map and gives no signal when they are ready: each piece of a poster would pick other buildings |
+| 3D trees | No | The library thins them by distance and by zoom, at most 4,000 around the centre of its own map: a poster's pieces and its deeper zoom would not show the trees of the screen |
+| Georeferenced map warped in the browser (Allmaps) | Yes | Warped again for the poster, from the image server's tiles at the print's resolution: an A3 at 300 dpi reads the scan at full size where the screen reads it at one eighth. In 3D or tilted the same map comes as tiles from Allmaps' server, and those are printed too |
 
 ![Phong lighting on a poster: the Matterhorn under three colored lights with a Fresnel rim, drawn by the live renderer, A4 at 150 dpi, white margin](/screenshots/poster-export/poster-matterhorn-a4-phong-three-lights.jpg)
 
@@ -130,13 +130,17 @@ Every visualization mode of the panel comes out on a poster, top-down and as see
 
 ![Building shadows on a poster: the Louvre on the OpenStreetMap basemap, the sun in the south-east at 20 degrees, A4, white margin](/screenshots/poster-export/poster-louvre-a4-building-shadows.jpg)
 
-The live renderers of Matcap, Phong and the shadows draw with WebGL code of the app's own, which is not part of the map style the poster copies. Each hands a copy of itself to the poster's map, with the same settings, and the export waits for the terrain tiles they fetch.
+The live renderers of Matcap, Phong and the shadows draw with WebGL code of the app's own, which is not part of the map style the poster copies. Each hands a copy of itself to the poster's map, with the same settings, and the export waits for the terrain tiles they fetch. The Allmaps warp and the landmark models do the same: the export waits for the scan's tiles and for the models to be placed, and stops waiting with a message if they do not come.
+
+![A georeferenced map warped by Allmaps on a poster: a 1960s land use plan of Boston's Government Center over satellite imagery, A3 at 300 dpi in two pieces, the scan read at full resolution](/screenshots/poster-export/poster-boston-a3-allmaps-warped-map.jpg)
+
+![A 3D landmark model on a poster drawn as seen: Notre-Dame de Paris on the Île de la Cité, tilted 55 degrees over terrain and satellite imagery, A4 at 150 dpi](/screenshots/poster-export/poster-paris-a4-landmark-models-as-seen.jpg)
 
 ### What a poster leaves out
 
-The panel tells what will be missing only when it matters: the layer is on **and** something of it is inside the frame. "3D landmark models are not printed" shows when a model stands in the frame, "Warped maps (Allmaps) are not printed" when the frame touches a warped map's footprint, "Tells candidates are not printed" when a candidate lies in it. A layer that is on with nothing of it in the frame gives no notice, and a layer that is off gives none. The notices follow the frame as it is moved, are shown again when the export starts, and are repeated in the closing message. The export goes on: the rest of the view is printed.
+The panel tells what will be missing only when it matters: the layer is on **and** something of it is inside the frame. "3D trees are not printed" shows when the trees layer is on and the view is close enough for trees, "Roof shapes and facade colours of the 3D buildings are not printed (their walls are)" likewise for the buildings, "Tells candidates are not printed" when a candidate lies in the frame. A layer that is on with nothing of it in the frame gives no notice, and a layer that is off gives none. The notices follow the frame as it is moved, are shown again when the export starts, and are repeated in the closing message. The export goes on: the rest of the view is printed.
 
-![The poster panel over Notre-Dame with the 3D landmarks on and the sheet preview around the frame: three notices in the summary say that the landmark models, the roof shapes and the trees inside the frame are not printed, then once that the rest of the view is printed](/screenshots/poster-export/poster-notices-panel.jpg)
+![The poster panel over Notre-Dame with the 3D landmarks on and the sheet preview around the frame, as it was before the landmark models were printed: three notices in the summary, of which the two about roof shapes and trees remain](/screenshots/poster-export/poster-notices-panel.jpg)
 
 ### Dated imagery
 
@@ -201,7 +205,7 @@ Posters exported from the app, each reduced to at most 3840 pixels on its long s
 ## Limits
 
 - **View A only**, and not what the page adds over the map: a split's blend of two views, the timeline, markers of the click tools. In a split or a grid with modes set per view, the poster shows view A's own modes (checked on a side-by-side split and a 2 × 2 grid, top-down and as seen, PNG and PDF); to print another view, swap it into A.
-- **Not printed**: the 3D landmark models, roof shapes and trees, the in-browser Allmaps warp, and the tells detector's candidates. See [What a poster leaves out](#what-a-poster-leaves-out).
+- **Not printed**: the roof shapes and facade colours of the 3D buildings, the 3D trees, and the tells detector's candidates. See [What a poster leaves out](#what-a-poster-leaves-out).
 - **A lost graphics context does not give a blank poster.** If the browser takes back the poster map's WebGL context while a piece is drawn (the graphics driver restarted, the graphics memory ran out), the piece is drawn again on a new map, up to twice; if the browser emptied the sheet itself, the sheet is drawn again once. Past that the export stops with a message and saves nothing.
 - **Large sheets take time and memory.** The picture is drawn in as few pieces as the graphics card allows (at most 4096 px a side) and stitched: an A4 or an A3 at 150 dpi and a 30 cm square at 300 dpi are one piece; an A2 at 300 dpi is 4961 × 7016 px in 4 pieces, a 50 × 70 cm 5906 × 8268 px in 4, an A1 at 150 dpi 3508 × 4967 px in 2, an A1 at 300 dpi 7016 × 9933 px in 6. Pieces are a whole number of screen pixels apart, so the tiles of every piece fall on the same grid and no row is repeated at a seam. Measured on a desktop with a fast connection: an A4 hillshade at 150 dpi in 2 to 3 s, an A2 with imagery at 300 dpi (192 terrain and 720 imagery tiles) in about 35 s, a 50 × 70 cm in about 25 s. The time is mostly the tiles' download: a second export of the same frame takes about a second.
 - **Paper larger than A3, checked** (Chrome, Mont Blanc at zoom 11.5, Phong live with three lights and Matcap live, a desktop with 32 GB of memory, tiles not cached). No blank piece, and the rows and columns across each seam differ no more than their neighbours do:
