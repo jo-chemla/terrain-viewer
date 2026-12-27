@@ -265,7 +265,9 @@ export async function openCitiesCatalog(): Promise<Catalog> {
     cells.get(key)!.push({
       id: `opencities:${m.id}`, source: "opencities", revision: index!.commit.slice(0, 12), name: m.name, anchor: m.anchor, bounds: m.bounds, minZoom: 15, detailZoom: m.near ? 17 : 99,
       lods: { low: lod(m.far), ...(m.near ? { detail: lod(m.near) } : {}) },
-      replacementFootprint: { type: "MultiPolygon", coordinates: m.outline.length ? decodeOutline(m.outline) : nothingAt(m.anchor) },
+      // The buildings replaced, as OpenStreetMap draws them (139 of 167): the margin back, or the thin parts along a
+      // front stay (138 buttresses of the Palace of Westminster). The few drawn from the model get it a second time.
+      replacementFootprint: { type: "MultiPolygon", coordinates: m.outline.length ? withMarginBack(decodeOutline(m.outline)) : nothingAt(m.anchor) },
       attribution: index!.credits[m.credit] ?? "",
     })
   }

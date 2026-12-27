@@ -71,6 +71,14 @@ host (`landmarks.terrain-viewer.invalid`) with merged z12 cells. URL field `land
   the holes filled only. To look for the same defect elsewhere: in the page, `layer.implementation.landmarks.replacement.regions` are the
   outlines in use, and a building left standing is a `landmarks-overture` feature inside one whose feature-state `landmarks:fade` is not 1.
   How many pieces show changes from one load to the next (tiles arrive in another order): judge by the claims, not by one picture.
+- **OpenCities' outlines get the margin back too** (`openCitiesCatalog`, all of them: the 16 drawn from a model get it twice, the json does
+  not say which are which). Checked 2026-12-27 in headed Chrome, every one of the 167 models visited (`replacement.regions` against the
+  unhidden `landmarks-overture` features), OpenCities alone and all four catalogs: no building left inside an outline, but one roof of
+  121 m2 under Barrelman's Tokyo Metropolitan Government Building (not looked into). Left along the edges with OpenCities alone before
+  the margin: 335 thin parts (138 buttresses of the Palace of Westminster, 62 at the Abbey).
+- **Still open, OpenCities alone:** 12 leg faces of Tokyo Tower stand beside its model. Its `replaces` names the hall, the shafts and the
+  four pads, not the ways w1245318715 to 743. Ways out: report it upstream, or add in the builder the model's own outline seen from above
+  to the OpenStreetMap one (needs the clone at commit e93776c5 and a new opencities.json; the pack would not change).
 - **The desktop app reads the list and the pack from the website** (`openCitiesBase`, since 2026-12-27; `landmarks/` is in `WEB_ONLY` of
   desktop/gen-config.mjs and in `DATASETS_SKIP` of desktop.yml). Measured on the light Windows build: 65.9 MB with the pack, 36.9 MB
   without; `views://` answered a Range with 200 and the whole 28.9 MB in 3.6 s; from `views://app` the website answers 206 with CORS `*`.
