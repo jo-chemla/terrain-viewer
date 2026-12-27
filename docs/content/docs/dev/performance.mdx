@@ -407,9 +407,77 @@ No tile was left unloaded in any of them. The order and these fallbacks are also
 
 **Run it again.** In a dev build `window.__tv.gpu()` gives the tiles each path has answered since the page loaded: that is how "which path did Auto pick" was read.
 
+### Every mode, the four choices
+
+Which modes the setting reaches at all:
+
+| Modes | Computed | Reached by the setting |
+|---|---|---|
+| Sky view factor, openness (positive, negative) | tiles, the `horizon` kernel | yes |
+| Local dominance | tiles, the `localDominance` kernel | yes |
+| Cast shadows drawn as tiles (`shadowRenderer=raster`) | tiles, the `shadow` kernel | yes |
+| Local relief model | tiles; the `localRelief` kernel exists in both GPU paths, the app's `lrm://` does not ask for it (the CPU is faster, see the first table) | no: CPU |
+| Slope, aspect, TRI, TPI, roughness, curvature, shape index, blobness, eigen ratio, orientation, difference, River REM, mound detector, iso-lines, contours | tiles, CPU (3 × 3 windows and the like) | no: CPU |
+| Normals, Phong and matcap as tiles | tiles, their own WebGL shaders, always | no |
+| Hillshade, hypsometric tint, Phong live, matcap live, terrain shadows live, building shadows | drawn by a shader on the map, no tile compute | not concerned |
+
+Measured on 27 December 2026 for every mode the setting reaches: Chrome 159, window on screen, NVIDIA RTX A1000 laptop, the app's dev server, a 1920 × 1080 map, Mapterhorn 512 px tiles, zoom 12, 2D unless said. The same pan as above (a jump to a place never drawn, until `idle`), the four choices in turn at each place in one page, in a balanced order (each choice in each position equally often: a choice that always follows WebGPU finds its levels on the GPU and reads 40 ms faster). Warm: the elevation is already decoded. Medians of 18 to 21 pans, 9 where marked *. Other work ran on the computer: read a difference under 30 ms as none.
+
+| A pan, warm, ms (median) | Tiles | CPU | WebGL 2 | WebGPU | Auto |
+|---|---|---|---|---|---|
+| Sky view, radius 8 | 12 to 15 | 850 | 221 | 210 | 214 |
+| Sky view, radius 32 | 12 to 15 | 1876 | 243 | 213 | 223 |
+| Sky view, radius 64 | 12 to 15 | 2441 | 192 | 187 | 197 |
+| Sky view, radius 32, precise * | 12 to 15 | 1614 | 217 | 180 | 178 |
+| Openness, positive, radius 32 | 12 to 15 | 2463 | 233 | 195 | 181 |
+| Openness, negative, radius 32 | 12 to 15 | 1817 | 227 | 213 | 205 |
+| Local dominance, radius 8 to 8 * | 12 to 15 | 433 | 206 | 214 | 206 |
+| Local dominance, radius 8 to 32 | 12 to 15 | 1584 | 199 | 213 | 200 |
+| Local dominance, radius 8 to 64 | 12 to 15 | 2320 | 214 | 210 | 207 |
+| Cast shadows as tiles, radius 64 * | 12 to 15 | 264 | 255 | 234 | 238 |
+| Cast shadows as tiles, radius 256 | 12 to 15 | 216 | 246 | 193 | 195 |
+| Cast shadows as tiles, radius 512 | 12 to 15 | 235 | 263 | 219 | 211 |
+| Two modes (sky view, local dominance) | 24 to 30 | 2573 | 407 | 237 | 264 |
+| Three modes (plus openness) * | 36 to 45 | 4393 | 346 | 253 | 255 |
+| Four modes (plus cast shadows) * | 48 to 60 | 4689 | 857 | 632 | 481 |
+| Sky view, 256 px tiles (AWS) | 40 to 54 | 1606 | 266 | 250 | 259 |
+| Two modes, 256 px tiles (AWS) | 80 to 108 | 1887 | 208 | 212 | 193 |
+| Sky view, zoom 8 | 15 | 1521 | 259 | 247 | 258 |
+| Sky view, zoom 14 | 12 to 15 | 1421 | 257 | 250 | 244 |
+| Sky view, 3D, pitch 50° | 22 to 32 | 2839 | 240 | 195 | 183 |
+| Two modes, 3D, pitch 50° | 44 to 64 | 4318 | 413 | 331 | 315 |
+| Sky view, a 900 × 600 map * | 4 to 9 | 545 | 297 | 297 | 295 |
+
+- **Each run used the path it claims.** Of 1920 pans (47,661 tiles), none had a tile counted on another path (`window.__tv.gpu()` read before and after each pan), and Auto's 480 pans were all WebGPU, none handed to WebGL 2 or the CPU.
+- **One mode on a screen: no difference between WebGL 2 and WebGPU that stands out of the noise**, whatever the mode, the radius, the tile size, the zoom. WebGL 2 is never ahead by more than 14 ms. "WebGPU" and "Auto" are the same code and differ by up to 27 ms (151 on the four-mode row).
+- **Two and three modes at once: WebGPU ahead by 90 to 160 ms** (the only rows, with sky view in 3D, where the 95 % interval of the difference leaves out zero). Four modes point the same way but that row is too noisy to count. With 256 px tiles two modes show no difference: four times the tiles, each a quarter of the work.
+- **Cast shadows: the CPU, WebGL 2 and WebGPU are equal.** The GPU gains nothing there.
+- **`idle` has a floor of 200 to 300 ms in the app** (the 900 × 600 row: 297 ms on every GPU path), which hides part of the compute. Timed to the last tile of the mode loaded instead (9 pans), the same order holds: sky view 150 (WebGL 2), 118 (WebGPU), 133 (Auto); local dominance 98, 91, 88; cast shadows 106, 128, 102 against 107 on the CPU; two modes 401, 232, 270; three modes 343, 251, 250.
+- A cold pan (3 to 7 each) took 1 to 12 s, the network's time: no path can be told from another there.
+- Three cold pans of two modes in 3D did not come to rest within 90 s, one on each of the CPU, WebGL 2 and WebGPU, with 4 to 10 tiles still loading; the elevation took 20 to 60 s to arrive that hour. Not seen warm, not looked into further.
+
+**So `"auto"` keeps WebGPU first for every mode.** No mode, radius, tile size, zoom or number of modes has WebGL 2 ahead outside the noise, so a rule by mode or by number of modes would have nothing to stand on. Nothing was changed in `autoOrder`.
+
+**The picture against the CPU's**, a fresh load of one view (1500 × 880 pixels, levels of 255), the three GPU choices alike:
+
+| Mode | Largest difference | Pixels over 2 levels |
+|---|---|---|
+| Sky view (radius 8, 32, 64, precise, 256 px tiles, zoom 8, zoom 14), openness positive, local dominance (8 to 32, 8 to 64), three modes | 1 or 2 | 0 |
+| Openness, negative | 7 | 28 to 30 of 1,320,000 |
+| Sky view, 3D, pitch 50° | 9 | 10, near the horizon |
+| Cast shadows, sun at azimuth 315 (a diagonal) | 0 | 0 |
+| Cast shadows, sun at azimuth 290 | 153 | 10,166 (0.8 %), mean 0.33 |
+
+- Negative openness: the values agree within 1.4 × 10⁻⁵ degrees (the nine tiles of the view, the 32-bit arithmetic against the CPU kernel). The pixels are those whose value is zero: the CPU finds +1 × 10⁻¹⁶, 32 bits find −5 × 10⁻⁸, and the Terrarium bytes on either side of zero are `128,0,0` and `127,255,255` (42 pixels of 2,359,296). The two decode 1/256 of a degree apart, but drawn between neighbours they give up to 7 levels. Not an error of a GPU path; left as it is.
+- Cast shadows off a diagonal: the march against the sweep, as said above (shadow edges).
+- 3D: ten pixels near the horizon, the same on both GPU paths; not looked into further.
+
+**In Firefox** (162, WebDriver BiDi, the same computer, 6 warm pans each): sky view 863 ms on the CPU, 172 with WebGL 2, 175 with WebGPU, 202 with Auto; local dominance 800, 192, 170, 168; two modes 1550, 312, 318, 253; cast shadows 224, 222, 228, 221. Auto was WebGPU for every tile, the pictures are the CPU's within 1 level (cast shadows as in Chrome). No difference between the GPU paths outside the noise.
+
 ### What it means
 
 - A GPU path is worth it for sky view, openness and local dominance, and more so as the radius and the number of directions grow. It is not for the local relief model nor for cast shadows.
+- In the app (27 December, [every mode](#every-mode-the-four-choices)): Auto is 8 to 17 times faster than the CPU on a warm pan of sky view, openness or local dominance at radius 32 and more (one mode or several), 2 to 4 times at radius 8, and the same as the CPU for cast shadows.
 - WebGL 2 and WebGPU are as fast as each other for a tile asked alone and for one mode on a screen. With more tiles at once (two modes, a large map) WebGPU is ahead by 15 to 26 %. `"auto"` tries WebGPU first since 26 December, and WebGL 2 where WebGPU is missing or fails (see [Which path first](#which-path-first)).
 - The compute runs on the page's own thread: the GPU does the work, but sending and reading back are not in a worker.
 - Keeping the ancestor grids between tiles took 1 to 7.5 ms off the GPU tiles that read them (26 December). It does not change which modes are worth the GPU: the local relief model is still faster on the CPU.
