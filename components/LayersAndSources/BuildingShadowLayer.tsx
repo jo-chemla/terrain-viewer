@@ -27,7 +27,8 @@
 // drawn on (a shadow falling up a slope is not shortened). For shadows cast
 // by real shapes (a spire, a dome) and falling on slopes, the terrain Shadows
 // mode with a surface model (DSM) source is the way.
-import { memo, useEffect, useId, useRef } from "react"
+import { memo, useEffect, useId, useRef, useState } from "react"
+import { onContextLoss } from "@/lib/webgl-context-loss"
 import { useAtomValue, useSetAtom } from "jotai"
 import { Layer, Source, useMap } from "react-map-gl/maplibre"
 import * as maplibregl from "maplibre-gl"
@@ -591,6 +592,8 @@ export const BuildingShadowLayer = memo(({ enabled, opacity, sunAzimuth, sunAlti
   // What this view's tiles hold, for the panel (one record per view).
   const setStats = useSetAtom(buildingShadowStatsAtom)
   const viewKey = useId()
+  // Counts the WebGL contexts restored: the layer is built again for each.
+  const [contextEpoch, setContextEpoch] = useState(0)
 
   useEffect(() => {
     const map = mapRef?.getMap()
@@ -601,8 +604,16 @@ export const BuildingShadowLayer = memo(({ enabled, opacity, sunAzimuth, sunAlti
     layer.setDefaultHeight(defaultHeightRef.current)
     layer.setSource(entryRef.current)
     const schedule = () => layer.schedule()
+    // A lost WebGL context kills this instance's programs and textures: it is
+    // removed while the style is still there, and a new one is made once
+    // MapLibre has its style back (lib/webgl-context-loss.ts).
+    let released = false
+    const stopWatching = onContextLoss(map, {
+      lost: () => { released = true; if (map.style && map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID) },
+      restored: () => setContextEpoch((n) => n + 1),
+    })
     const add = () => {
-      if (map.getLayer(LAYER_ID) || !map.getLayer(LAYER_SLOTS.SHADOWS)) return
+      if (released || map.getLayer(LAYER_ID) || !map.getLayer(LAYER_SLOTS.SHADOWS)) return
       map.addLayer(layer, LAYER_SLOTS.SHADOWS)
       schedule()
     }
@@ -611,17 +622,18 @@ export const BuildingShadowLayer = memo(({ enabled, opacity, sunAzimuth, sunAlti
     map.on("moveend", schedule)
     return () => {
       map.off("styledata", add); map.off("moveend", schedule)
+      stopWatching()
       layerRef.current = null
       if (map.style && map.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID)
       layer.onStats = null
       layer.dispose()
       setStats((all) => { const { [viewKey]: _gone, ...rest } = all; return rest })
     }
-  }, [enabled, mapRef, setStats, viewKey])
+  }, [enabled, mapRef, setStats, viewKey, contextEpoch])
 
   // Another source: the same layer and map, other tiles.
-  useEffect(() => { layerRef.current?.setSource(entry) }, [entry, enabled])
-  useEffect(() => { layerRef.current?.setDefaultHeight(defaultHeight) }, [defaultHeight, enabled])
+  useEffect(() => { layerRef.current?.setSource(entry) }, [entry, enabled, contextEpoch])
+  useEffect(() => { layerRef.current?.setDefaultHeight(defaultHeight) }, [defaultHeight, enabled, contextEpoch])
 
   useEffect(() => {
     const layer = layerRef.current
@@ -631,7 +643,7 @@ export const BuildingShadowLayer = memo(({ enabled, opacity, sunAzimuth, sunAlti
     layer.color = [r, g, b, opacity]
     layer.terrainTileRevision++
     mapRef?.getMap()?.triggerRepaint()
-  }, [sunAzimuth, sunAltitude, opacity, color, mapRef, enabled])
+  }, [sunAzimuth, sunAltitude, opacity, color, mapRef, enabled, contextEpoch])
 
   // The tiles are fetched by the layer itself: nothing of them to mount in
   // the style. MapLibre's attribution line only knows sources of the style

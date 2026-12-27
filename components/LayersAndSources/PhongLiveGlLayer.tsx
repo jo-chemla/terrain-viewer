@@ -7,7 +7,7 @@
 // upstream DEM changes (every cached normal texture would otherwise be for
 // the wrong terrain), light/strength/exaggeration/opacity changes go through
 // updateOptions() instead — a live uniform write, never a remount.
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { MapRef } from "react-map-gl/maplibre"
 import type { CustomLayerInterface } from "maplibre-gl"
 import type { TerrainSource } from "@/lib/terrain-types"
@@ -20,6 +20,7 @@ import { useAtomValue } from "jotai"
 import { nativeTerrainDrapeAtom } from "@/lib/settings-atoms"
 import { useClientDemUpstream } from "./MapSources"
 import { LAYER_SLOTS } from "./MapLayers"
+import { onContextLoss } from "@/lib/webgl-context-loss"
 
 const LIVE_LAYER_ID = "phong-live"
 
@@ -62,6 +63,8 @@ export function PhongLiveGlLayer({
   const layerRef = useRef<PhongLiveLayerImpl | PhongLiveLayerLegacy | null>(null)
 
   const nativeDrape = useAtomValue(nativeTerrainDrapeAtom)
+  // Counts the WebGL contexts restored: the layer is built again for each.
+  const [contextEpoch, setContextEpoch] = useState(0)
   useEffect(() => {
     if (!enabled || !clientUpstream) return
     const map = mapRef.current?.getMap()
@@ -81,6 +84,15 @@ export function PhongLiveGlLayer({
     let cancelled = false
     let rafHandle: number | null = null
 
+    // A lost WebGL context kills this instance's programs and textures: it is
+    // removed while the style is still there, and a new one is made once
+    // MapLibre has its style back (lib/webgl-context-loss.ts).
+    let released = false
+    const stopWatching = onContextLoss(map, {
+      lost: () => { released = true; if (map.style && map.getLayer(LIVE_LAYER_ID)) map.removeLayer(LIVE_LAYER_ID) },
+      restored: () => setContextEpoch((n) => n + 1),
+    })
+
     // The LAYER_SLOTS.PHONG marker (a `background`-type layer rendered by
     // MapLayers.tsx's LayerOrderSlots) must already exist for `beforeId` to
     // resolve — on first mount/a basemap style swap that isn't guaranteed to
@@ -88,7 +100,7 @@ export function PhongLiveGlLayer({
     // effect run wins the race (same reasoning the prior, now-deleted
     // PhongGlLayer wrapper had for the same problem).
     const tryAddLayer = () => {
-      if (cancelled) return
+      if (cancelled || released) return
       if (!map.getLayer(LIVE_LAYER_ID) && map.getLayer(LAYER_SLOTS.PHONG)) {
         map.addLayer(layer as unknown as CustomLayerInterface, LAYER_SLOTS.PHONG)
         return
@@ -109,6 +121,7 @@ export function PhongLiveGlLayer({
       cancelled = true
       if (rafHandle !== null) cancelAnimationFrame(rafHandle)
       map.off("styledata", onStyleData)
+      stopWatching()
       layerRef.current = null
       // The whole <Map> may be tearing down in this same commit (e.g.
       // turning split mode off unmounts pane B's map entirely) — after
@@ -118,7 +131,7 @@ export function PhongLiveGlLayer({
       if (map.style && map.getLayer(LIVE_LAYER_ID)) map.removeLayer(LIVE_LAYER_ID)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, clientUpstream?.template, clientUpstream?.encoding, clientUpstream?.tileSize, clientUpstream?.minzoom, clientUpstream?.maxzoom, mapRef, nativeDrape])
+  }, [enabled, clientUpstream?.template, clientUpstream?.encoding, clientUpstream?.tileSize, clientUpstream?.minzoom, clientUpstream?.maxzoom, mapRef, nativeDrape, contextEpoch])
 
   const extraKey = JSON.stringify(extraLights ?? [])
   useEffect(() => {

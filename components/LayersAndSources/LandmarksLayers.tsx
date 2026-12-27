@@ -59,6 +59,7 @@ import { landmarksCredit, landmarksFetch, MERGED_CATALOGUE_URL, warmLandmarks, t
 import { cameraPose, modelsInSight, modelView, type WantedModel } from "@/lib/landmark-view"
 import { setStatedCredit } from "@/lib/stated-credit"
 import { makeLandmarksPrintable } from "@/lib/landmarks-poster"
+import { isContextLost, onContextLoss } from "@/lib/webgl-context-loss"
 
 type LandmarksLib = typeof import("maplibre-landmarks")
 let libPromise: Promise<LandmarksLib> | null = null
@@ -218,7 +219,7 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
     // Everything missing is (re)added: on first run, once the Overture address is known,
     // and after a style change dropped the layers.
     const ensure = () => {
-      if (cancelled || !map.style || !map.getLayer(LAYER_SLOTS.VECTOR_OVERLAYS)) return
+      if (cancelled || !map.style || !map.getLayer(LAYER_SLOTS.VECTOR_OVERLAYS) || isContextLost(map)) return
       try {
         if (roofs && roofUrl) {
           const entry = findVectorSource("overture-buildings")!
@@ -343,8 +344,19 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
     }
     ensure()
     map.on("styledata", ensure)
+    // A lost WebGL context: the three.js layers are removed while the style is still there (the
+    // library's own teardown, which also disposes the view's renderer), and ensure() makes new ones,
+    // with a new renderer, once MapLibre has its style back (lib/webgl-context-loss.ts).
+    const stopWatching = onContextLoss(map, {
+      lost: () => {
+        treesRef.current = null
+        if (map.style) for (const id of [TREES, MODELS, ROOFS]) if (map.getLayer(id)) map.removeLayer(id)
+      },
+      restored: ensure,
+    })
     return () => {
       cancelled = true
+      stopWatching()
       map.off("styledata", ensure)
       treesRef.current = null
       if (map.style) {

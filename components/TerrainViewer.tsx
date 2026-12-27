@@ -64,6 +64,7 @@ import { terrainShortLabel } from "@/lib/terrain-sources"
 import { HistoricalTimelinePanel, SOURCE_CONFIG } from "./TerrainControlPanel/historical-timeline-panel"
 import { isHistoricalSourceActive, resolveActiveHistoricalSource, TIMELINE_SOURCE_IDS, timelineSourceOn } from "@/lib/historical-sources"
 import { isEliBasemapId } from "@/lib/eli-timeline"
+import { rebuildTerrainOnContextRestore } from "@/lib/webgl-context-loss"
 import { isCatalogBasemapId, catalogBasemap, catalogTick, catalogStatusAtom, historicalTimelineGroupOn, resolveCatalogSourceId } from "@/lib/timeline-catalogs"
 import { itemRefOf } from "@/lib/catalog-item-ref"
 import { sourceLabelParts, viewSourceLabels, type SourceLabelParts } from "@/lib/view-source-label"
@@ -4390,6 +4391,9 @@ export function TerrainViewer() {
           // its tiles, so the height index clicks are cast against stayed at
           // sea level (2.6 km off over Zermatt). Bound again here, once per
           // replaced source. docs/dev/maplibre-terrain-findings.
+          // A restored WebGL context (the graphics process restarted): MapLibre keeps the
+          // terrain of the dead context, which draws nothing right. lib/webgl-context-loss.ts.
+          rebuildTerrainOnContextRestore(mapInstance)
           mapInstance.on('sourcedata', (e) => {
             if (e.sourceId !== 'terrainSource') return
             const terrain = mapInstance.getTerrain()
