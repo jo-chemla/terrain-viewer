@@ -899,23 +899,35 @@ export function pdfInfo(pdf: Uint8Array): Record<string, string> {
  *  the page. Written by hand (PDF 1.4: catalog, page tree, page, image,
  *  content stream, info, cross-reference table): no library. `info` is the
  *  Info dictionary's text entries (posterPdfInfo), or just a title. */
-export function buildPosterPdf(jpeg: Uint8Array, image: Size, pageMm: Size, info: string | Record<string, string> = ""): Uint8Array {
+export function buildPosterPdf(jpeg: Uint8Array, image: Size, pageMm: Size, info: string | Record<string, string> = "", georef: PosterGeoref | null = null): Uint8Array {
   const pt = (mm: number) => Number(((mm / 25.4) * 72).toFixed(3))
   const w = pt(pageMm.width), h = pt(pageMm.height)
   const content = `q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q\n`
   const entries = typeof info === "string"
     ? { Title: info, Creator: POSTER_SOFTWARE, Producer: `${POSTER_SOFTWARE} poster export` }
     : info
+  // A geospatial PDF (ISO 32000-2, 12.10): the page's viewport is the map
+  // picture, measured in Web Mercator. Its two objects come after the Info
+  // dictionary, which stays object 6.
+  const geo = georef ? pdfGeoViewport(georef, { width: w, height: h }) : null
+  const list = (values: number[]) => values.map((v) => Number(v.toFixed(9))).join(" ")
   const objects: (string | [string, Uint8Array, string])[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R${geo ? ` /VP [ << /Type /Viewport /Name (Map) /BBox [${list(geo.bbox)}] /Measure 7 0 R >> ]` : ""} >>`,
     [`<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, "\nendstream"],
     `<< /Length ${content.length} >>\nstream\n${content}endstream`,
     // A date is an ASCII literal (D:YYYYMMDDHHmmSSZ); every other entry a UTF-16 text string.
     `<< ${Object.entries(entries).filter(([, v]) => v).map(([k, v]) => `/${k} ${k.endsWith("Date") ? `(${v})` : pdfHexString(v)}`).join(" ")} >>`,
   ]
-  const parts: Uint8Array[] = [latin1("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n")]
+  if (geo) {
+    objects.push(
+      `<< /Type /Measure /Subtype /GEO /Bounds [${list(geo.bounds)}] /GPTS [${list(geo.gpts)}] /LPTS [${list(geo.lpts)}] /GCS 8 0 R /PDU [/M /SQM /DEG] >>`,
+      `<< /Type /PROJCS /EPSG 3857 /WKT (${WEB_MERCATOR_WKT}) >>`,
+    )
+  }
+  const infoObject = 6
+  const parts: Uint8Array[] = [latin1(`%PDF-${geo ? "1.7" : "1.4"}\n%\xE2\xE3\xCF\xD3\n`)]
   let length = parts[0].length
   const push = (bytes: Uint8Array) => { parts.push(bytes); length += bytes.length }
   const offsets: number[] = []
@@ -929,6 +941,78 @@ export function buildPosterPdf(jpeg: Uint8Array, image: Size, pageMm: Size, info
   const xref = length
   // Each entry is exactly 20 bytes: ten digits, five digits, a letter, CR LF.
   push(latin1(`xref\n0 ${objects.length + 1}\n0000000000 65535 f\r\n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n\r\n`).join("")}`))
-  push(latin1(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info ${objects.length} 0 R >>\nstartxref\n${xref}\n%%EOF\n`))
+  push(latin1(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info ${infoObject} 0 R >>\nstartxref\n${xref}\n%%EOF\n`))
   return concat(parts)
+}
+
+// ----------------------------------------------------------- georeference
+
+/** Web Mercator (EPSG:3857) as WKT 1, in the wording a .prj file and a PDF's
+ *  /GCS carry: GDAL, QGIS and ArcGIS all read it back as EPSG:3857. No
+ *  parenthesis in it: it goes as it is in a PDF literal string. */
+export const WEB_MERCATOR_WKT = 'PROJCS["WGS 84 / Pseudo-Mercator",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4326"]],PROJECTION["Mercator_1SP"],PARAMETER["central_meridian",0],PARAMETER["scale_factor",1],PARAMETER["false_easting",0],PARAMETER["false_northing",0],UNIT["metre",1,AUTHORITY["EPSG","9001"]],AXIS["Easting",EAST],AXIS["Northing",NORTH],EXTENSION["PROJ4","+proj=merc +a=6378137 +b=6378137 +lat_ts=0 +lon_0=0 +x_0=0 +y_0=0 +k=1 +units=m +nadgrids=@null +wktext +no_defs"],AUTHORITY["EPSG","3857"]]'
+
+/** Where a top-down poster lies on the ground: the edges of its map picture
+ *  in Web Mercator metres (EPSG:3857), and where that picture sits on the
+ *  sheet. A top-down poster is north up whatever the live view's bearing, so
+ *  there is no rotation. A view as seen has none of this. */
+export interface PosterGeoref {
+  west: number; east: number; north: number; south: number
+  /** The sheet and the map picture on it, in pixels. */
+  sheet: Size
+  map: Rect
+}
+
+export function posterGeoref(frame: PosterFrame, layout: Pick<PosterLayout, "sheet" | "map">): PosterGeoref {
+  // The copy of the world between 180° W and 180° E, for a frame dragged onto another.
+  const turns = Math.floor(frame.cx)
+  const c = frameCorners({ ...frame, cx: frame.cx - turns }, layout.map.width / layout.map.height)
+  const x = (v: number) => (v - 0.5) * EARTH_CIRCUMFERENCE_M, y = (v: number) => (0.5 - v) * EARTH_CIRCUMFERENCE_M
+  return { west: x(c.west), east: x(c.east), north: y(c.north), south: y(c.south), sheet: layout.sheet, map: layout.map }
+}
+
+/** The six numbers of a world file (.pgw) for the whole sheet: pixel width,
+ *  two rotation terms (0: north up), minus the pixel height, then x and y of
+ *  the centre of the sheet's top-left pixel. The sheet's margins and caption
+ *  get coordinates too (those of the ground that would lie under them). */
+export function worldFileNumbers(geo: PosterGeoref): [number, number, number, number, number, number] {
+  const px = (geo.east - geo.west) / geo.map.width, py = (geo.north - geo.south) / geo.map.height
+  return [px, 0, 0, -py, geo.west - (geo.map.x - 0.5) * px, geo.north + (geo.map.y - 0.5) * py]
+}
+
+export function worldFile(geo: PosterGeoref): string {
+  return worldFileNumbers(geo).map((v) => (v === 0 ? "0.0" : String(v))).join("\n") + "\n"
+}
+
+/** GDAL's side file for a PNG (name.png.aux.xml): the projection, which a
+ *  world file cannot say and which GDAL does not read from a .prj beside a PNG. */
+export function pngAuxXml(): string {
+  const escaped = WEB_MERCATOR_WKT.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
+  return `<PAMDataset>\n  <SRS dataAxisToSRSAxisMapping="1,2">${escaped}</SRS>\n</PAMDataset>\n`
+}
+
+/** The viewport of a geospatial PDF for a page of `page` points: the map
+ *  picture's box on the page (lower-left and upper-right corners, y up), and
+ *  the four corners of that box as latitude and longitude (GPTS) matched to
+ *  the unit square of the box (LPTS), in the order south-west, north-west,
+ *  north-east, south-east. In Web Mercator a north-up map is an exact affine
+ *  image of the projected plane, so four corners say it all. */
+export function pdfGeoViewport(geo: PosterGeoref, page: Size): { bbox: number[]; gpts: number[]; lpts: number[]; bounds: number[] } {
+  const sx = page.width / geo.sheet.width, sy = page.height / geo.sheet.height
+  const lng = (x: number) => (x / EARTH_CIRCUMFERENCE_M) * 360
+  const lat = (y: number) => latFromMercatorY(0.5 - y / EARTH_CIRCUMFERENCE_M)
+  const unit = [0, 0, 0, 1, 1, 1, 1, 0]
+  return {
+    bbox: [geo.map.x * sx, (geo.sheet.height - geo.map.y - geo.map.height) * sy, (geo.map.x + geo.map.width) * sx, (geo.sheet.height - geo.map.y) * sy],
+    gpts: [lat(geo.south), lng(geo.west), lat(geo.north), lng(geo.west), lat(geo.north), lng(geo.east), lat(geo.south), lng(geo.east)],
+    lpts: unit, bounds: unit,
+  }
+}
+
+/** The files that go beside a poster's PNG so GIS software places it: the
+ *  world file, the projection as a .prj (ArcGIS, QGIS) and as GDAL's own
+ *  side file. `png` is the PNG's file name. */
+export function posterSidecars(png: string, geo: PosterGeoref): Record<string, string> {
+  const stem = png.replace(/\.png$/i, "")
+  return { [`${stem}.pgw`]: worldFile(geo), [`${stem}.prj`]: WEB_MERCATOR_WKT, [`${png}.aux.xml`]: pngAuxXml() }
 }

@@ -12,7 +12,7 @@
 //
 // A floating panel rather than the Dialog or Sheet primitives: both are
 // modal, with a backdrop over the map, and the frame has to stay in reach.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { atom, useAtom, useAtomValue } from "jotai"
 import type { MapRef } from "react-map-gl/maplibre"
@@ -26,15 +26,16 @@ import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SegmentedToggle } from "@/components/TerrainControlPanel/controls-components"
 import { pushToast } from "@/components/ui/toast"
-import { posterOpenAtom, customTerrainSourcesAtom } from "@/lib/settings-atoms"
+import { zipSync, strToU8 } from "fflate"
+import { posterOpenAtom, posterPreviewAtom, customTerrainSourcesAtom, type PosterPreview } from "@/lib/settings-atoms"
 import { terrainCreditById } from "@/lib/terrain-credit"
 import { saveFile } from "@/lib/save-file"
 import { sanitizeExportName, defaultExportName } from "@/lib/export-names"
 import { track } from "@/lib/analytics"
 import {
-  EARTH_CIRCUMFERENCE_M, MANY_TILES, PAPER_SIZES, POSTER_STYLES, clampFrame, formatScale, frameCorners, frameFromCorners, frameGroundWidthM, latFromMercatorY,
+  EARTH_CIRCUMFERENCE_M, MANY_TILES, PAPER_SIZES, POSTER_MADE_WITH, POSTER_STYLES, clampFrame, formatCoordinates, formatScale, frameCenter, frameCorners, posterSidecars, frameFromCorners, frameGroundWidthM, latFromMercatorY,
   lngFromMercatorX, mapScale, mercatorX, mercatorY, paperMm, paperPixels, posterLayout, posterPieces, reshapeFrame, tileNeedText,
-  type PaperId, type PosterDpi, type PosterFormat, type PosterFrame, type PosterOrientation, type PosterStyle, type PosterView, type Rect,
+  type PaperId, type PosterDpi, type PosterFormat, type PosterFrame, type PosterLayout, type PosterOrientation, type PosterStyle, type PosterView, type Rect,
 } from "@/lib/poster"
 import {
   DEFAULT_POSTER_OPTIONS, maxPieceCanvasPx, pictureAspect, picturePrintWidthMm, posterCredits, posterFile, posterNoticesFor, posterTileNeeds, renderPoster, seenHasNoScale, PosterSheetLostError,
@@ -69,21 +70,36 @@ function freeArea(map: MaplibreMap): { left: number; right: number; top: number;
   }
 }
 
+/** What the sheet adds around its picture (margins, caption), in widths of
+ *  the picture. */
+type Around = { left: number; right: number; top: number; bottom: number }
+const sheetAround = (layout: PosterLayout): Around => {
+  const { sheet, map } = layout
+  return { left: map.x / map.width, right: (sheet.width - map.x - map.width) / map.width, top: map.y / map.width, bottom: (sheet.height - map.y - map.height) / map.width }
+}
+
+/** A rectangle of the picture's shape in the room beside the panel: as large
+ *  as `share` of that room and in its middle, or, with `around`, such that
+ *  the whole sheet around the picture fits there. */
+function fitRect(map: MaplibreMap, aspect: number, share: number, around: Around | null): Rect {
+  const free = freeArea(map)
+  const a = around ?? { left: 0, right: 0, top: 0, bottom: 0 }
+  const across = 1 + a.left + a.right, down = 1 / aspect + a.top + a.bottom
+  const width = Math.max(60, Math.min((free.right - free.left) / across, (free.bottom - free.top) / down) * share)
+  return { x: (free.left + free.right - width * across) / 2 + a.left * width, y: (free.top + free.bottom - width * down) / 2 + a.top * width, width, height: width / aspect }
+}
+
 /** The screen rectangle a view is drawn "as seen" from: the picture's shape,
  *  as large as fits beside the panel, in the middle of that room. It need
  *  not be centred on the view's centre of perspective: the print draws the
  *  rectangle as the part of the screen's perspective it is. */
-function seenFrameRect(map: MaplibreMap, aspect: number, share = 0.92): Rect {
-  const free = freeArea(map)
-  const width = Math.max(60, Math.min(free.right - free.left, (free.bottom - free.top) * aspect) * share)
-  return { x: (free.left + free.right - width) / 2, y: (free.top + free.bottom - width / aspect) / 2, width, height: width / aspect }
-}
+const seenFrameRect = (map: MaplibreMap, aspect: number, around: Around | null): Rect => fitRect(map, aspect, around ? 0.96 : 0.92, around)
 
-/** A frame that fills `share` of what the map shows beside the panel. */
-function fitFrameToView(map: MaplibreMap, aspect: number, share = 0.74): PosterFrame {
-  const { left, right, top, bottom } = freeArea(map)
-  const cx = (left + right) / 2, cy = (top + bottom) / 2
-  const width = Math.max(60, Math.min(right - left, (bottom - top) * aspect) * share)
+/** A frame that fills `share` of what the map shows beside the panel (of
+ *  the room the whole sheet takes, with `around`). */
+function fitFrameToView(map: MaplibreMap, aspect: number, around: Around | null, share = around ? 0.9 : 0.74): PosterFrame {
+  const rect = fitRect(map, aspect, share, around)
+  const cx = rect.x + rect.width / 2, cy = rect.y + rect.height / 2, width = rect.width
   const merc = (x: number, y: number): Point => { const ll = map.unproject([x, y]); return { x: mercatorX(ll.lng), y: mercatorY(ll.lat) } }
   const a = merc(cx - width / 2, cy), b = merc(cx + width / 2, cy), c = merc(cx, cy)
   return clampFrame({ cx: c.x, cy: c.y, width: Math.hypot(b.x - a.x, b.y - a.y) }, aspect)
@@ -98,18 +114,80 @@ function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; ch
   )
 }
 
-function Toggle({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ id, label, checked, onChange, disabled }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-2 min-w-0">
-      <Label htmlFor={id} className="text-xs cursor-pointer min-w-0 break-words">{label}</Label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} className="cursor-pointer shrink-0" />
+      <Label htmlFor={id} className={`text-xs min-w-0 break-words ${disabled ? "text-muted-foreground" : "cursor-pointer"}`}>{label}</Label>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} disabled={disabled} className="cursor-pointer shrink-0" />
     </div>
   )
 }
 
+/** What the sheet's caption will say, for the sheet preview. */
+interface SheetTexts { title: string; subtitle: string; facts: string | null; credits: string; madeWith: boolean; north: boolean; scale: boolean }
+
+/** How the frame is shown: what lies around the picture, and where the label goes. */
+interface FrameLook { preview: PosterPreview; layout: PosterLayout; texts: SheetTexts }
+
+const DIM = "rgba(0,0,0,0.38)"
+const ring = (points: Point[]) => `M${points.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" L")}Z`
+
+/** What is drawn around the picture's outline: nothing, the map outside it
+ *  darkened, or the sheet (paper, caption, credit line) with the map outside
+ *  the sheet darkened. `at` places a point of the sheet (in the sheet's own
+ *  pixels) on the screen; `hole` is the picture's outline. Returns the
+ *  elements and the middle of the top edge, where the label goes. Never
+ *  takes a pointer event: the map under the paper is still dragged. */
+function FrameSurround({ size, hole, at, look }: { size: { width: number; height: number }; hole: Point[]; at: (x: number, y: number) => Point; look: FrameLook }) {
+  const clip = useId()
+  const screen = `M0 0H${size.width}V${size.height}H0Z`
+  if (look.preview === "outline") return null
+  if (look.preview === "dim") return <path d={`${screen} ${ring(hole)}`} fillRule="evenodd" fill={DIM} />
+  const { layout, texts } = look
+  const { sheet, caption: c, unit: u } = layout
+  const paper = [at(0, 0), at(sheet.width, 0), at(sheet.width, sheet.height), at(0, sheet.height)]
+  // The caption's own pixels to the screen: exact while the view is not tilted, close when it is.
+  const o = at(c.x, c.y), ex = at(c.x + c.width, c.y), ey = at(c.x, c.y + c.height)
+  const matrix = [(ex.x - o.x) / c.width, (ex.y - o.y) / c.width, (ey.x - o.x) / c.height, (ey.y - o.y) / c.height, o.x, o.y].map((v) => v.toFixed(5)).join(" ")
+  const arrow = u * 6.4
+  const bar = Math.min(c.width * 0.26, u * 24) * 0.75
+  const barRight = c.width - (texts.north ? arrow * 0.52 + u * 2.6 : 0)
+  const left = Math.max(u, c.width - (texts.scale ? c.width - barRight + bar + u * 3 : texts.north ? arrow : 0))
+  let y = 0
+  const titleY = texts.title ? (y += u * 4) : 0
+  if (texts.title) y += u * 0.5
+  const subtitleY = texts.subtitle ? (y += u * 2.7) : 0
+  const factsY = texts.facts ? (y += u * 2.5) : 0
+  return (
+    <g data-poster-sheet>
+      <path d={`${screen} ${ring(paper)}`} fillRule="evenodd" fill={DIM} />
+      <path d={`${ring(paper)} ${ring(hole)}`} fillRule="evenodd" fill={layout.background} fillOpacity={0.94} />
+      <path d={ring(paper)} fill="none" stroke="rgba(0,0,0,0.5)" strokeWidth={1} />
+      <clipPath id={clip}><rect x={0} y={-u} width={left} height={c.height + 2 * u} /></clipPath>
+      <g transform={`matrix(${matrix})`} fontFamily="Inter, Helvetica, Arial, sans-serif">
+        <g clipPath={`url(#${clip})`} fill={layout.ink}>
+          {texts.title && <text x={0} y={titleY} fontSize={u * 4.6} fontWeight={700}>{texts.title}</text>}
+          {texts.subtitle && <text x={0} y={subtitleY} fontSize={u * 2.05}>{texts.subtitle}</text>}
+          {texts.facts && <text x={0} y={factsY} fontSize={u * 1.4} fill={layout.muted}>{texts.facts}</text>}
+        </g>
+        {texts.north && <path d={`M${c.width - arrow * 0.26} ${-u * 0.2}l${arrow * 0.26} ${arrow * 0.7}l${-arrow * 0.26} ${-arrow * 0.2}l${-arrow * 0.26} ${arrow * 0.2}Z`} fill={layout.ink} />}
+        {texts.scale && (
+          <>
+            <rect x={barRight - bar} y={u * 1.6} width={bar} height={Math.max(u * 0.42, 0.5)} fill={layout.ink} />
+            <text x={barRight} y={u * 4} fontSize={u * 1.3} textAnchor="end" fill={layout.muted}>scale</text>
+          </>
+        )}
+        {/* The last line: the credits on the left, the "Made with" line on the right. */}
+        {texts.credits && <text x={0} y={c.height} fontSize={u * 1.1} fill={layout.muted} clipPath={`url(#${clip})`}>{texts.credits}</text>}
+        {texts.madeWith && <text data-poster-made-with x={c.width} y={c.height} fontSize={u * 0.95} textAnchor="end" fill={layout.muted}>{POSTER_MADE_WITH}</text>}
+      </g>
+    </g>
+  )
+}
+
 /** The frame drawn over the map, in the map's own container. */
-function FrameOverlay({ map, frame, aspect, label, onChange }: {
-  map: MaplibreMap; frame: PosterFrame; aspect: number; label: string; onChange: (frame: PosterFrame) => void
+function FrameOverlay({ map, frame, aspect, label, look, onChange }: {
+  map: MaplibreMap; frame: PosterFrame; aspect: number; label: string; look: FrameLook; onChange: (frame: PosterFrame) => void
 }) {
   const container = map.getContainer()
   const [, setTick] = useState(0)
@@ -133,7 +211,12 @@ function FrameOverlay({ map, frame, aspect, label, onChange }: {
   const mercCorners: Point[] = [{ x: c.west, y: c.north }, { x: c.east, y: c.north }, { x: c.east, y: c.south }, { x: c.west, y: c.south }]
   const center = project(frame.cx, frame.cy)
   const quad = corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")
-  const topMid = { x: (corners[0].x + corners[1].x) / 2, y: Math.min(corners[0].y, corners[1].y) }
+  // A point of the sheet on the ground, then on the screen: the sheet lies on the map as the frame does.
+  const perPixel = frame.width / look.layout.map.width
+  const at = (x: number, y: number) => project(c.west + (x - look.layout.map.x) * perPixel, c.north + (y - look.layout.map.y) * perPixel)
+  // The label sits above the sheet when the sheet is shown, above the frame otherwise.
+  const top = look.preview === "sheet" ? [at(0, 0), at(look.layout.sheet.width, 0)] : [corners[0], corners[1]]
+  const topMid = { x: (top[0].x + top[1].x) / 2, y: Math.min(top[0].y, top[1].y) }
 
   const drag = useRef<{ kind: "move"; start: Point; frame: PosterFrame } | { kind: "resize"; anchor: Point } | null>(null)
   const mercAt = (e: React.PointerEvent): Point => {
@@ -163,8 +246,8 @@ function FrameOverlay({ map, frame, aspect, label, onChange }: {
   const moveHandlers = { onPointerDown: begin((e) => ({ kind: "move", start: mercAt(e), frame })), onPointerMove, onPointerUp: end, onPointerCancel: end }
 
   return createPortal(
-    <svg data-poster-frame width={size.width} height={size.height} className="absolute inset-0 z-[5] pointer-events-none select-none touch-none" style={{ overflow: "hidden" }}>
-      <path d={`M0 0H${size.width}V${size.height}H0Z M${corners.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" L")}Z`} fillRule="evenodd" fill="rgba(0,0,0,0.38)" />
+    <svg data-poster-frame data-poster-preview={look.preview} width={size.width} height={size.height} className="absolute inset-0 z-[5] pointer-events-none select-none touch-none" style={{ overflow: "hidden" }}>
+      <FrameSurround size={size} hole={corners} at={at} look={look} />
       <polygon points={quad} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={4} />
       <polygon points={quad} fill="none" stroke="#fff" strokeWidth={2} />
       {/* A wide, unseen stroke to grab: the border moves the frame, its inside stays the map's. */}
@@ -193,16 +276,20 @@ function FrameOverlay({ map, frame, aspect, label, onChange }: {
 
 /** The frame of a view drawn as seen: a rectangle of the screen, not of the
  *  ground. Nothing to drag: the map is moved under it. */
-function SeenFrameOverlay({ map, rect, label }: { map: MaplibreMap; rect: Rect; label: string }) {
+function SeenFrameOverlay({ map, rect, label, look }: { map: MaplibreMap; rect: Rect; label: string; look: FrameLook }) {
   const container = map.getContainer()
   const size = { width: container.clientWidth, height: container.clientHeight }
   const { x, y, width, height } = rect
+  const perPixel = width / look.layout.map.width
+  const at = (px: number, py: number): Point => ({ x: x + (px - look.layout.map.x) * perPixel, y: y + (py - look.layout.map.y) * perPixel })
+  const hole = [{ x, y }, { x: x + width, y }, { x: x + width, y: y + height }, { x, y: y + height }]
+  const labelY = look.preview === "sheet" ? at(0, 0).y : y
   return createPortal(
-    <svg data-poster-frame width={size.width} height={size.height} className="absolute inset-0 z-[5] pointer-events-none select-none" style={{ overflow: "hidden" }}>
-      <path d={`M0 0H${size.width}V${size.height}H0Z M${x.toFixed(1)} ${y.toFixed(1)}h${width.toFixed(1)}v${height.toFixed(1)}h${(-width).toFixed(1)}Z`} fillRule="evenodd" fill="rgba(0,0,0,0.38)" />
+    <svg data-poster-frame data-poster-preview={look.preview} width={size.width} height={size.height} className="absolute inset-0 z-[5] pointer-events-none select-none" style={{ overflow: "hidden" }}>
+      <FrameSurround size={size} hole={hole} at={at} look={look} />
       <rect x={x} y={y} width={width} height={height} fill="none" stroke="rgba(0,0,0,0.55)" strokeWidth={4} />
       <rect x={x} y={y} width={width} height={height} fill="none" stroke="#fff" strokeWidth={2} />
-      <text x={x + width / 2} y={y - 10} textAnchor="middle" fontSize={12} fontWeight={600} fill="#fff" stroke="rgba(0,0,0,0.7)" strokeWidth={3} paintOrder="stroke">{label}</text>
+      <text x={x + width / 2} y={Math.max(14, labelY - 10)} textAnchor="middle" fontSize={12} fontWeight={600} fill="#fff" stroke="rgba(0,0,0,0.7)" strokeWidth={3} paintOrder="stroke">{label}</text>
     </svg>,
     container,
   )
@@ -229,7 +316,14 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
   const set = useCallback(<K extends keyof PosterOptions>(key: K, value: PosterOptions[K]) => setOptions((o) => ({ ...o, [key]: value })), [setOptions])
   const map = open ? mapRef.current?.getMap() ?? null : null
 
+  const [preview, setPreview] = useAtom(posterPreviewAtom)
   const aspect = pictureAspect(options)
+  const sheet = paperPixels(options.paper, options.orientation, options.dpi)
+  const layout = useMemo(() => posterLayout(sheet, options.style), [sheet.width, sheet.height, options.style]) // eslint-disable-line react-hooks/exhaustive-deps
+  // With the sheet shown around the frame, the frame is placed so that the whole sheet is in view.
+  const around = useMemo(() => (preview === "sheet" ? sheetAround(layout) : null), [preview, layout])
+  const aroundRef = useRef(around)
+  aroundRef.current = around
   const [frame, setFrame] = useState<PosterFrame | null>(null)
   const aspectRef = useRef(aspect)
   const tiltedRef = useRef(tilted)
@@ -238,7 +332,7 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
   // offered as the subtitle, and a tilted, turned or 3D view is drawn as seen.
   useEffect(() => {
     if (!open || !map) { setFrame(null); return }
-    setFrame(fitFrameToView(map, aspectRef.current))
+    setFrame(fitFrameToView(map, aspectRef.current, aroundRef.current))
     setOptions((o) => ({ ...o, view: tiltedRef.current ? "seen" : "topdown", subtitle: o.subtitle || place }))
     // `place` and the tilt are read once, at opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -249,7 +343,7 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
     const from = aspectRef.current
     aspectRef.current = aspect
     // Kept on screen: a portrait frame turned landscape would run under the panels.
-    setFrame((f) => (f ? { ...reshapeFrame(f, from, aspect), width: Math.min(reshapeFrame(f, from, aspect).width, map ? fitFrameToView(map, aspect, 0.94).width : Infinity) } : f))
+    setFrame((f) => (f ? { ...reshapeFrame(f, from, aspect), width: Math.min(reshapeFrame(f, from, aspect).width, map ? fitFrameToView(map, aspect, aroundRef.current, 0.94).width : Infinity) } : f))
   }, [aspect, map])
   // The summary (tiles, zoom, the scale of a view as seen) and the notices follow the map.
   const [, setTick] = useState(0)
@@ -272,13 +366,11 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
     pushToast({ key: "poster", tone: "warn", title: "Poster export stopped", body: "The view was rebuilt while the poster was drawn: no file was saved. Open the poster panel and export again." })
   }, [])
 
-  const sheet = paperPixels(options.paper, options.orientation, options.dpi)
   const sheetMm = paperMm(options.paper, options.orientation)
-  const layout = useMemo(() => posterLayout(sheet, options.style), [sheet.width, sheet.height, options.style]) // eslint-disable-line react-hooks/exhaustive-deps
   const picture = useMemo(() => ({ width: layout.map.width, height: layout.map.height }), [layout])
   const printWidthMm = picturePrintWidthMm(options)
   const seen = options.view === "seen"
-  const seenRect = map && seen ? seenFrameRect(map, aspect) : null
+  const seenRect = map && seen ? seenFrameRect(map, aspect, around) : null
   // A view as seen has one scale only while it is neither tilted nor turned.
   const noScale = !!map && seen && seenHasNoScale(map)
   const target: PosterTarget | null = !map ? null
@@ -340,7 +432,7 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
         try {
           const result = await renderPoster(map, target, options, { extraCredits, imagery, shareUrl: window.location.href }, onProgress, controller.signal)
           const drawn = performance.now()
-          return { result, drawn, blob: await posterFile(result.sheet, options, result.metadata) }
+          return { result, drawn, blob: await posterFile(result.sheet, options, result.metadata, result.georef) }
         } catch (error) {
           if (!(error instanceof PosterSheetLostError) || attempt >= 1 || controller.signal.aborted) throw error
           console.warn("[poster] the sheet was emptied by the browser before it was encoded: drawn again")
@@ -348,11 +440,17 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
         }
       }
       const { result, drawn, blob } = await draw(0)
-      const name = `${options.title.trim() ? sanitizeExportName(options.title) : defaultExportName()}_poster.${options.format}`
-      saveFile(blob, name)
+      const file = `${options.title.trim() ? sanitizeExportName(options.title) : defaultExportName()}_poster.${options.format}`
+      // A PNG with its world file: one zip, since a browser asks before it saves several files at once.
+      const sidecars = options.format === "png" && options.worldFile && result.georef ? posterSidecars(file, result.georef) : null
+      const name = sidecars ? file.replace(/\.png$/, ".zip") : file
+      if (sidecars) {
+        const zip = zipSync({ [file]: [new Uint8Array(await blob.arrayBuffer()), { level: 0 }], ...Object.fromEntries(Object.entries(sidecars).map(([k, v]) => [k, strToU8(v)])) })
+        saveFile(new Blob([zip as BlobPart], { type: "application/zip" }), name)
+      } else saveFile(blob, name)
       const seconds = (performance.now() - started) / 1000
       // Dev-only: the last run's figures, for a console or an automated browser.
-      if (import.meta.env.DEV) Object.assign((window as { __tvPoster?: object }).__tvPoster ?? {}, { last: { pictureMs: Math.round(result.pictureMs), encodeMs: Math.round(performance.now() - drawn), pieces: result.pieces, canvas: result.canvas, errors: result.errors, incomplete: result.incomplete, contextLosses: result.contextLosses, notices: missing, bytes: blob.size } })
+      if (import.meta.env.DEV) Object.assign((window as { __tvPoster?: object }).__tvPoster ?? {}, { last: { pictureMs: Math.round(result.pictureMs), encodeMs: Math.round(performance.now() - drawn), pieces: result.pieces, canvas: result.canvas, errors: result.errors, incomplete: result.incomplete, contextLosses: result.contextLosses, notices: missing, bytes: blob.size, name, georef: result.georef } })
       track("actions-export", { kind: "poster", paper: options.paper, dpi: options.dpi, style: options.style, format: options.format, view: options.view })
       pushToast({
         key: "poster",
@@ -383,13 +481,22 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
 
   if (!open || !map || !target || (!seen && !frame)) return null
   const busy = progress !== null
+  const centre = seen ? map.getCenter() : frame ? frameCenter(frame) : null
+  const look: FrameLook = {
+    preview, layout,
+    texts: {
+      title: options.title.trim(), subtitle: options.subtitle.trim(),
+      facts: [options.showCoordinates && centre ? formatCoordinates(centre.lat, centre.lng) : "", options.showImageryDate && imagery ? `Imagery of ${imagery.date}` : ""].filter(Boolean).join("  ·  ") || null,
+      credits: options.showCredits ? credits : "", madeWith: options.showMadeWith, north: options.showNorth, scale: !noScale && (options.showScaleBar || options.showScaleText),
+    },
+  }
   const shape = `${paperLabel}${square ? "" : `, ${options.orientation}`}`
 
   return (
     <>
       {seen && seenRect
-        ? <SeenFrameOverlay map={map} rect={seenRect} label={`${shape} · ${scale ? formatScale(scale) : "as seen"}`} />
-        : frame && <FrameOverlay map={map} frame={frame} aspect={aspect} label={`${shape} · ${scale ? formatScale(scale) : ""}`} onChange={setFrame} />}
+        ? <SeenFrameOverlay map={map} rect={seenRect} label={`${shape} · ${scale ? formatScale(scale) : "as seen"}`} look={look} />
+        : frame && <FrameOverlay map={map} frame={frame} aspect={aspect} label={`${shape} · ${scale ? formatScale(scale) : ""}`} look={look} onChange={setFrame} />}
       {createPortal(
         <div
           data-poster-panel
@@ -401,6 +508,9 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
             <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 cursor-pointer" aria-label="Close the poster export" onClick={() => { abortRef.current?.abort(); setOpen(false) }}><X className="h-4 w-4" /></Button>
           </div>
           <div className="space-y-2.5 overflow-y-auto px-3 py-2.5 min-w-0">
+            <Row label="Preview">
+              <SegmentedToggle<PosterPreview> value={preview} onChange={setPreview} className="w-full" options={[{ value: "outline", label: "Outline" }, { value: "dim", label: "Dimmed" }, { value: "sheet", label: "Sheet" }]} />
+            </Row>
             <Row label="View">
               <SegmentedToggle<PosterView> value={options.view} onChange={(v) => set("view", v)} disabled={busy} className="w-full" options={[{ value: "seen", label: "As seen" }, { value: "topdown", label: "Top-down" }]} />
             </Row>
@@ -447,6 +557,14 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
             <Row label="Format">
               <SegmentedToggle<PosterFormat> value={options.format} onChange={(v) => set("format", v)} className="w-full" options={[{ value: "png", label: "PNG" }, { value: "pdf", label: "PDF" }]} />
             </Row>
+            <div className="space-y-1" data-poster-georef>
+              {options.format === "png" && <Toggle id="poster-world-file" label="World file (.pgw, .prj), in a zip" checked={options.worldFile && !seen} disabled={seen || busy} onChange={(v) => set("worldFile", v)} />}
+              {(seen || options.format === "pdf" || options.worldFile) && <p className="text-[11px] text-muted-foreground">
+                {seen ? "A view as seen cannot be georeferenced: tilted or turned, it is not a map with one scale and north up. Pick Top-down for a file a GIS can place."
+                  : options.format === "pdf" ? "A geospatial PDF: QGIS and other GIS software place it on the map (Web Mercator, EPSG:3857)."
+                  : "The PNG comes in a zip with its world file and its projection (Web Mercator, EPSG:3857): a GIS places it on the map."}
+              </p>}
+            </div>
             <div className="space-y-1 rounded-md bg-muted/60 px-2 py-1.5 text-[11px] text-muted-foreground" data-poster-summary>
               {scale
                 ? <p><span className="font-semibold text-foreground">{formatScale(scale)}</span> on paper: the frame is {formatGround(groundWidth)} wide, printed on {Math.round(printWidthMm)} mm.</p>
@@ -475,7 +593,7 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
               </div>
             )}
             <div className="flex gap-2 min-w-0">
-              <Button variant="outline" size="sm" className="flex-1 min-w-0 cursor-pointer" disabled={busy || seen} onClick={() => setFrame(fitFrameToView(map, aspect))}>
+              <Button variant="outline" size="sm" className="flex-1 min-w-0 cursor-pointer" disabled={busy || seen} onClick={() => setFrame(fitFrameToView(map, aspect, around))}>
                 <Frame className="h-4 w-4 shrink-0" /><span className="truncate">Fit to view</span>
               </Button>
               {busy ? (

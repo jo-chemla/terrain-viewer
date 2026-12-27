@@ -12,6 +12,7 @@ import {
   buildPosterPdf, jpegSize, CHUNK_MARGIN_PX, MAX_PIECE_CANVAS_PX, EARTH_CIRCUMFERENCE_M, crc32, pngChunks, pngText, pngWithMetadata,
   buildPosterExif, jpegWithMetadata, posterPdfInfo, pdfInfo, posterPngText, posterDescription, POSTER_MADE_WITH,
   posterCustomLayerPlan, posterNotices, boxMeetsFrame, frameBox, lngLatBox, unprintedKindOf, isTellsSource, printModeAddress, rasterTileZoom, PRINT_MAX_RAY_PX,
+  posterGeoref, worldFileNumbers, worldFile, pdfGeoViewport, posterSidecars, pngAuxXml, WEB_MERCATOR_WKT,
   type PosterFrame, type PosterMetadata,
 } from "./poster.ts"
 
@@ -558,4 +559,93 @@ test("an address is left alone when the zoom is the same or the mode has no radi
   assert.equal(printModeAddress(`svf://${dem}?r=8&precision=fast`, -1), `svf://${dem}?r=4&precision=fast`)
   assert.equal(printModeAddress(`svf://${dem}?r=2&precision=fast`, -3), `svf://${dem}?r=1&precision=fast`)
   assert.equal(printModeAddress(`lrm://${dem}?k=2`, -3), `lrm://${dem}?k=1`)
+})
+
+// A frame over Chamonix on an A3 portrait with a white margin, 150 dpi.
+const geoSheet = paperPixels("a3", "portrait", 150)
+const geoLayout = posterLayout(geoSheet, "margin")
+const geoFrame: PosterFrame = { cx: mercatorX(6.8652), cy: mercatorY(45.8326), width: 0.0004 }
+
+test("the georeference of a top-down poster: the picture's edges in Web Mercator metres", () => {
+  const geo = posterGeoref(geoFrame, geoLayout)
+  const half = (0.0004 * EARTH_CIRCUMFERENCE_M) / 2
+  // EPSG:3857 by its textbook formula: x = R λ, y = R ln tan(π/4 + φ/2), R = 6 378 137 m.
+  const R = 6378137, rad = Math.PI / 180
+  assert.ok(Math.abs((geo.west + geo.east) / 2 - R * 6.8652 * rad) < 1e-6, String((geo.west + geo.east) / 2))
+  assert.ok(Math.abs((geo.north + geo.south) / 2 - R * Math.log(Math.tan(Math.PI / 4 + (45.8326 * rad) / 2))) < 1e-6, String((geo.north + geo.south) / 2))
+  assert.ok(Math.abs(geo.east - geo.west - 2 * half) < 1e-6)
+  // The picture's shape is the frame's: square pixels.
+  assert.ok(Math.abs((geo.north - geo.south) / geoLayout.map.height - (geo.east - geo.west) / geoLayout.map.width) < 1e-9)
+  assert.deepEqual(geo.map, geoLayout.map)
+  // A frame on another copy of the world comes back between 180° W and 180° E.
+  const far = posterGeoref({ ...geoFrame, cx: geoFrame.cx + 2 }, geoLayout)
+  assert.ok(Math.abs(far.west - geo.west) < 1e-3)
+})
+
+test("the world file: square pixels, no rotation, the centre of the sheet's first pixel", () => {
+  const geo = posterGeoref(geoFrame, geoLayout)
+  const [a, d, b, e, c, f] = worldFileNumbers(geo)
+  const res = (geo.east - geo.west) / geoLayout.map.width
+  assert.ok(Math.abs(a - res) < 1e-12 && Math.abs(e + res) < 1e-9)
+  assert.equal(d, 0); assert.equal(b, 0)
+  // Pixel (col, row) has its centre at (c + a * col, f + e * row): the map
+  // picture's first pixel starts half a pixel before, on the frame's north-west corner.
+  const m = geoLayout.map
+  assert.ok(Math.abs(c + a * (m.x - 0.5) - geo.west) < 1e-6)
+  assert.ok(Math.abs(f + e * (m.y - 0.5) - geo.north) < 1e-6)
+  assert.ok(Math.abs(c + a * (m.x + m.width - 0.5) - geo.east) < 1e-6)
+  assert.ok(Math.abs(f + e * (m.y + m.height - 0.5) - geo.south) < 1e-6)
+  // Full bleed: the picture starts at the sheet's corner.
+  const band = posterLayout(geoSheet, "band")
+  const bandGeo = posterGeoref(geoFrame, band)
+  const w = worldFileNumbers(bandGeo)
+  assert.ok(Math.abs(w[4] - (bandGeo.west + w[0] / 2)) < 1e-6 && Math.abs(w[5] - (bandGeo.north - w[0] / 2)) < 1e-6)
+  const lines = worldFile(geo).trim().split("\n")
+  assert.equal(lines.length, 6)
+  assert.deepEqual(lines.map(Number), [a, d, b, e, c, f])
+  const files = posterSidecars("Chamonix_poster.png", geo)
+  assert.deepEqual(Object.keys(files), ["Chamonix_poster.pgw", "Chamonix_poster.prj", "Chamonix_poster.png.aux.xml"])
+  assert.equal(files["Chamonix_poster.prj"], WEB_MERCATOR_WKT)
+  assert.match(pngAuxXml(), /<SRS[^>]*>PROJCS\[&quot;WGS 84 \/ Pseudo-Mercator&quot;/)
+  assert.ok(!/[()\\]/.test(WEB_MERCATOR_WKT), "the WKT goes as it is in a PDF string")
+})
+
+test("the PDF's viewport: the picture's box on the page and its corners in degrees", () => {
+  const geo = posterGeoref(geoFrame, geoLayout)
+  const page = { width: 841.89, height: 1190.551 }
+  const vp = pdfGeoViewport(geo, page)
+  const m = geoLayout.map
+  // Lower-left and upper-right, y up, in points.
+  assert.ok(Math.abs(vp.bbox[0] - (m.x / geoSheet.width) * page.width) < 1e-9)
+  assert.ok(Math.abs(vp.bbox[3] - (1 - m.y / geoSheet.height) * page.height) < 1e-9)
+  assert.ok(vp.bbox[0] < vp.bbox[2] && vp.bbox[1] < vp.bbox[3])
+  assert.ok(Math.abs((vp.bbox[2] - vp.bbox[0]) / (vp.bbox[3] - vp.bbox[1]) - m.width / m.height) < 1e-3)
+  // South-west, north-west, north-east, south-east as latitude then longitude.
+  const c = frameCorners(geoFrame, m.width / m.height)
+  const want = [
+    latFromMercatorY(c.south), lngFromMercatorX(c.west), latFromMercatorY(c.north), lngFromMercatorX(c.west),
+    latFromMercatorY(c.north), lngFromMercatorX(c.east), latFromMercatorY(c.south), lngFromMercatorX(c.east),
+  ]
+  vp.gpts.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 1e-9, `GPTS ${i}: ${v} for ${want[i]}`))
+  assert.deepEqual(vp.lpts, [0, 0, 0, 1, 1, 1, 1, 0])
+  assert.ok(Math.abs((vp.gpts[0] + vp.gpts[2]) / 2 - 45.8326) < 0.01 && Math.abs((vp.gpts[1] + vp.gpts[5]) / 2 - 6.8652) < 1e-6)
+})
+
+test("a geospatial PDF carries the viewport; a poster as seen has none", () => {
+  const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9)
+  const text = (pdf: Uint8Array) => Array.from(pdf, (ch) => String.fromCharCode(ch)).join("")
+  const plain = text(buildPosterPdf(jpeg, geoSheet, { width: 297, height: 420 }, { Title: "Chamonix" }))
+  assert.ok(!plain.includes("/VP") && !plain.includes("/Measure") && plain.startsWith("%PDF-1.4"))
+  const bytes = buildPosterPdf(jpeg, geoSheet, { width: 297, height: 420 }, { Title: "Chamonix" }, posterGeoref(geoFrame, geoLayout))
+  const geo = text(bytes)
+  assert.match(geo, /\/VP \[ << \/Type \/Viewport \/Name \(Map\) \/BBox \[[\d. ]+\] \/Measure 7 0 R >> \]/)
+  assert.match(geo, /7 0 obj\n<< \/Type \/Measure \/Subtype \/GEO \/Bounds \[0 0 0 1 1 1 1 0\] \/GPTS \[[\d. -]+\] \/LPTS \[0 0 0 1 1 1 1 0\] \/GCS 8 0 R/)
+  assert.match(geo, /8 0 obj\n<< \/Type \/PROJCS \/EPSG 3857 \/WKT \(PROJCS\[/)
+  assert.match(geo, /\/Size 9 \/Root 1 0 R \/Info 6 0 R/)
+  assert.equal(pdfInfo(bytes).Title, "Chamonix")
+  // Every object where the cross-reference table says.
+  const xref = Number(/startxref\n(\d+)/.exec(geo)![1])
+  const offsets = [...geo.slice(xref).matchAll(/(\d{10}) 00000 n/g)].map((mm) => Number(mm[1]))
+  assert.equal(offsets.length, 8)
+  offsets.forEach((o, i) => assert.ok(geo.startsWith(`${i + 1} 0 obj`, o), `object ${i + 1}`))
 })

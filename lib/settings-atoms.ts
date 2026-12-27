@@ -845,6 +845,11 @@ export const georefBetaEnabledAtom = booleanField(betaEnabledAtom, "georef")
 /** The poster export left beta on 2026-12-26 (always on; a stored `poster`
  *  key from before is ignored). The poster panel and its frame on the map are open. Not stored. */
 export const posterOpenAtom = atom(false)
+/** How the poster's frame is shown on the map while it is placed: its
+ *  outline alone, the map outside it darkened (as a crop tool does), or the
+ *  whole sheet around it (paper margins, caption, credit line). Local only. */
+export type PosterPreview = "outline" | "dim" | "sheet"
+export const posterPreviewAtom = atomWithStorage<PosterPreview>("posterPreview", "sheet")
 /** Saved views behind short links, in the Share dialog: sign in with an AT
  *  Protocol (Bluesky) account, save the view as one record of the account.
  *  Local only; a ?view=at/… link opens for everyone whatever this says. A
