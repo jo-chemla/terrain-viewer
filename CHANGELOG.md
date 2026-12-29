@@ -7,7 +7,7 @@
 - **GPU for fourteen more modes**: slope, aspect, TRI, TPI, roughness, the curvatures, blobness, eigenvalue ratio, orientation and the local relief model follow the GPU setting (WebGL 2 or WebGPU). Eight modes stacked draw in 0.6 s instead of 1.5 s. The default stays CPU. See [Performance](https://terrain-viewer.iconem.com/docs/dev/performance).
 - **Landmarks offline on the desktop**: the full desktop build carries the OpenCities models and reads them by byte range; the index holds 3,724 Barrelman models.
 - **Allmaps on large posters**: warped maps print up to A1 at 300 dpi from five image servers, and a tile that fails no longer hangs the export.
-- **River REM gallery**: eight European reaches after Joe Davies's posters, each opening the app at that view. See [River REM](https://terrain-viewer.iconem.com/docs/features/river-rem).
+- **River REM gallery**: eight rivers of the American West, each opening the app at that view. See [River REM](https://terrain-viewer.iconem.com/docs/features/river-rem).
 - **3DTiled coverage by licence**: four switches (open only, full, open with US regional lidar, non-commercial) replace the 25 per-set ones.
 - **AI-built cities and 3D generators** listed on the [Landmarks](https://terrain-viewer.iconem.com/docs/features/landmarks) page.
 
