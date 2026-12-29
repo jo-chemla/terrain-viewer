@@ -126,34 +126,15 @@ export const NATIONAL_LIDAR_LEAVES: { id: string; source: string; label: string;
  *  out, and it shows under its own set and under "open-regional". vexcel is
  *  not in the server's index (its tiles need a key); neither is flai since
  *  2026-12-08 (FLAI has its own leaf, "FLAI open LiDAR"), and a
- *  `3dtiled-set-flai` id left in a link loads nothing. The 3 built-in
+ *  `3dtiled-set-flai` id left in a link loads nothing. Since 2026-12-29
+ *  only four switches are left, all rules, cut by licence (the user did not
+ *  want one per set): an older `3dtiled-set-<name>` id loads nothing. The 3 built-in
  *  RESOURCES.md demos are tagged set "world" and have no leaf here. */
 export const TILED3D_SETS: { set: string; label: string; count: number; color: string; rule?: boolean }[] = [
-  { set: "open-regional", label: "Open data with regional lidar", count: 5067, color: "#059669", rule: true },
-  { set: "licence-unknown", label: "Licence not stated", count: 4542, color: "#6b7280", rule: true },
+  { set: "open", label: "Open data only", count: 1970, color: "#059669", rule: true },
+  { set: "world", label: "Full: open plus vendor, viewing-only and non-commercial", count: 8290, color: "#ea580c", rule: true },
+  { set: "open-regional", label: "Open data with the US regional lidar", count: 5094, color: "#15803d", rule: true },
   { set: "open-nc", label: "Open, non-commercial (CC NC/ND)", count: 442, color: "#db2777", rule: true },
-  { set: "esri-sites", label: "Esri scene layers of sites", count: 2609, color: "#2563eb" },
-  { set: "lidar-usa-regional", label: "US regional lidar (state and region wide)", count: 2236, color: "#15803d" },
-  { set: "photomeshes-world", label: "City photomeshes worldwide", count: 1184, color: "#e11d48" },
-  { set: "esri-pointclouds", label: "Esri point-cloud layers", count: 965, color: "#0369a1" },
-  { set: "lidar-usa", label: "US city and county lidar", count: 841, color: "#4d7c0f" },
-  { set: "vendor-meshes", label: "Vendor demo meshes (not open)", count: 768, color: "#ea580c" },
-  { set: "openheritage3d", label: "Open Heritage 3D", count: 441, color: "#be185d" },
-  { set: "esri-pointclouds-intensity", label: "Esri point clouds, intensity only", count: 407, color: "#0e7490" },
-  { set: "vendor-scans", label: "Vendor scans (not open)", count: 360, color: "#c2410c" },
-  { set: "plateau", label: "PLATEAU (Japan 3D city models)", count: 315, color: "#dc2626" },
-  { set: "small-scans", label: "Small scans (interiors, objects, under 20 m)", count: 264, color: "#ca8a04" },
-  { set: "restricted-meshes", label: "Restricted meshes (not open)", count: 244, color: "#78716c" },
-  { set: "disasters", label: "Disaster flights (FEMA, Civil Air Patrol)", count: 234, color: "#b91c1c" },
-  { set: "pointclouds-world", label: "Colour point clouds worldwide", count: 216, color: "#0284c7" },
-  { set: "splats-world", label: "Gaussian-splat tilesets", count: 148, color: "#7c3aed" },
-  { set: "japan-pointclouds", label: "Japan colour point clouds", count: 109, color: "#16a34a" },
-  { set: "buildings-3d", label: "Open 3D buildings (LoD1, LoD2)", count: 75, color: "#64748b" },
-  { set: "cities", label: "Open city and national photomeshes", count: 57, color: "#f59e0b" },
-  { set: "heritage-meshes", label: "Heritage meshes", count: 35, color: "#a16207" },
-  { set: "aerometrex", label: "Aerometrex (not open)", count: 11, color: "#0891b2" },
-  { set: "esri-3d", label: "Esri Living Atlas meshes", count: 2, color: "#9333ea" },
-  { set: "funes", label: "funes.world splats", count: 2, color: "#c026d3" },
 ]
 
 /** NextGIS QMS: the services whose declared extent intersects the view, from
@@ -348,11 +329,11 @@ export async function loadAllmapsCoverage(leafId: string, bounds: { getWest(): n
  *  the leaf details. Rerun docs/scripts/build-3dtiled-coverage.mjs and copy
  *  its per-kind table here. */
 export const TILED3D_KINDS: { kind: string; label: string; color: string; note: string; counts: { small: number; large: number } }[] = [
-  { kind: "3dtiles", label: "3D Tiles", color: "#0d9488", counts: { small: 1132, large: 46 }, note: "OGC 3D Tiles: photomeshes, city models (PLATEAU, CityGML), Japanese point clouds, vendor demos. Splats published as 3D Tiles are under Gaussian splats." },
-  { kind: "i3s", label: "I3S (Esri scene layers)", color: "#0284c7", counts: { small: 6564, large: 53 }, note: "Esri I3S scene layers: integrated meshes and point-cloud layers found on ArcGIS Online, streamed through the 3DTiled server." },
-  { kind: "copc", label: "COPC", color: "#65a30d", counts: { small: 2, large: 0 }, note: "Cloud Optimized Point Clouds. The FLAI national LiDAR surveys are not in the world aggregate: see FLAI open LiDAR under 3D and point-cloud sources." },
-  { kind: "ept", label: "EPT (Entwine)", color: "#4d7c0f", counts: { small: 1, large: 2 }, note: "Entwine Point Tiles point clouds." },
-  { kind: "potree", label: "Potree", color: "#ca8a04", counts: { small: 488, large: 2 }, note: "Potree point clouds: OpenHeritage3D scans and other heritage sites." },
+  { kind: "3dtiles", label: "3D Tiles", color: "#0d9488", counts: { small: 1152, large: 46 }, note: "OGC 3D Tiles: photomeshes, city models (PLATEAU, CityGML), Japanese point clouds, vendor demos. Splats published as 3D Tiles are under Gaussian splats." },
+  { kind: "i3s", label: "I3S (Esri scene layers)", color: "#0284c7", counts: { small: 6233, large: 34 }, note: "Esri I3S scene layers: integrated meshes and point-cloud layers found on ArcGIS Online, streamed through the 3DTiled server." },
+  { kind: "copc", label: "COPC", color: "#65a30d", counts: { small: 1, large: 0 }, note: "Cloud Optimized Point Clouds. The FLAI national LiDAR surveys are not in the world aggregate: see FLAI open LiDAR under 3D and point-cloud sources." },
+  { kind: "ept", label: "EPT (Entwine)", color: "#4d7c0f", counts: { small: 0, large: 1 }, note: "Entwine Point Tiles point clouds." },
+  { kind: "potree", label: "Potree", color: "#ca8a04", counts: { small: 672, large: 1 }, note: "Potree point clouds: OpenHeritage3D scans and other heritage sites." },
   { kind: "splat", label: "Gaussian splats", color: "#be185d", counts: { small: 150, large: 0 }, note: "Tiled Gaussian splats: 3D Tiles with splat content (Esri's splat scenes and others) and SOG." },
 ]
 const TILED3D_CITIES_COUNT = 57
@@ -427,8 +408,8 @@ export function coverageGroups(ctx: { terrains: CustomTerrainSource[]; basemaps:
         : "Footprints 50 km or more across, one switch per format: national surveys and datasets whose root boxes span a country, drawn hollow. Off unless asked for: ticking 3DTiled aggregates or the section leaves them unticked, this box turns them all on.",
       leaves: TILED3D_KINDS.map((k) => ({ id: `3dtiled-${k.kind}-${size}`, optIn: size === "large", label: k.label, color: k.color,
         detail: k.counts[size] ? `${k.counts[size].toLocaleString("en-US").replace(/,/g, " ")} tilesets` : "none in the last build" })) })),
-    { section: "Terrain", key: "tiled3d-sets", parent: "tiled3d", label: "By set", color: OVERLAY_COLORS.tiled3d,
-      note: "The same footprints, one switch per 3DTiled set (each set's large ones drawn hollow). The first three are rules over the other sets, not lists of their own: every open dataset plus the US regional lidar, datasets under a non-commercial licence, and datasets whose source states no licence. The US regional lidar shows only here, not under the format switches. Opt-in: ticking 3DTiled aggregates or a section leaves these off, so nothing is drawn twice.",
+    { section: "Terrain", key: "tiled3d-sets", parent: "tiled3d", label: "By licence", color: OVERLAY_COLORS.tiled3d,
+      note: "The same footprints, cut by licence, as four of the 3DTiled server's aggregates (each one's large footprints drawn hollow): open data only; the full world aggregate, which adds vendor demos, meshes published for viewing only and non-commercial data; open data with the US regional lidar, which shows only here and not under the format switches; and the non-commercial datasets alone. Opt-in: ticking 3DTiled aggregates or a section leaves these off, so nothing is drawn twice.",
       leaves: TILED3D_SETS.map((s) => ({ id: `3dtiled-set-${s.set}`, label: s.label, color: s.color, optIn: true,
         detail: `${s.count.toLocaleString("en-US").replace(/,/g, " ")} tilesets`, url: "https://github.com/jo-chemla/3dtiled-to-3dtiles" })) },
     { section: "Terrain", key: "opentopo", parent: "sources3d", label: "OpenTopography", color: OVERLAY_COLORS.otRaster,

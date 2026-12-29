@@ -83,12 +83,15 @@ const OUT = resolve(args.find((a) => !a.startsWith("--")) ?? resolve(HERE, "../.
 const SERVER = (args.find((a) => a.startsWith("--server="))?.slice(9) ?? "https://3dtiled.iconem.com").replace(/\/$/, "")
 const SETS = ["world", "cities"]
 // Sets that are rules over the others (the server resolves them): each
-// footprint lists the ones it belongs to in `in`. open-regional also holds
+// footprint lists the ones it belongs to in `in`. These four are the app's
+// "By licence" switches since 2026-12-29 (open only; world = open plus vendor,
+// viewing-only and non-commercial data; open with the US regional lidar;
+// non-commercial alone). open-regional also holds
 // what "world" leaves out (the US regional lidar, lidar-usa and
 // lidar-usa-regional, since 2026-12-26): those are added with `extra: true`,
 // which keeps them out of the format-and-size leaves (they bury the
 // site-scale data) and leaves them to the "By set" leaves.
-const RULE_SETS = ["open-regional", "open-nc", "licence-unknown"]
+const RULE_SETS = ["open", "world", "open-regional", "open-nc"]
 const LARGE_KM = 50
 const MAX_RADIUS_M = 1_500_000
 const MAX_FOOTPRINT_DEG = 30

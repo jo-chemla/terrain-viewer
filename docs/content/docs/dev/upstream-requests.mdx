@@ -25,6 +25,14 @@ Two on 2026-12-27, both drafted under [Drafts](#drafts-not-posted-yet) and waiti
 
 Three older drafts also wait: the comment on MapLibre's narrow lens (issue 7146, on hold until the terrain redesign lands), the screen-space clip and the community posts.
 
+### Copies and patches we still carry
+
+Checked on 2026-12-29. The vendored copy of cpt2js is gone (the package, 2.0.1, has our changes). No other copy of a package lives in the code; three packages are patched at install (`patches/`):
+
+- **coachmark** (the product tour): `waitForAnimationFrames` gets a 500 ms fallback timer, so a step does not hang in a tab where `requestAnimationFrame` does not fire (a hidden tab). Six lines, nothing sent yet: worth a small pull request to [sglza/coachmark](https://github.com/sglza/coachmark). Not drafted.
+- **@geomatico/maplibre-cog-protocol**: bilinear reading when a tile is upsampled from a coarser level. Asked on issue 56 and resolved another way upstream (the row under Merged), so the patch stays ours.
+- **@allmaps/maplibre**: the padded-camera fix of our PR 914, merged upstream; the patch goes when a release carries it (under Watch).
+
 ### People to write to
 
 - **Evan Applegate** ([site](https://evanapplegate.com/)): say that [five of his maps](/features/evan-applegate) open in the app, ask the licence of Los Angeles Vegetation (with Ezra Butt's drawings) and Coastal Maine, and the credit line he wants.

@@ -49,7 +49,7 @@ test("3DTiled: large footprints and by-set leaves are opt-in, nothing else is", 
   assert.ok(optIn.length > TILED3D_KINDS.length)
   assert.ok(optIn.every((id) => id.endsWith("-large") || id.startsWith("3dtiled-set-")))
   const sets = groups.find((g) => g.key === "tiled3d-sets")
-  assert.ok(sets?.leaves.some((l) => l.id === "3dtiled-set-splats-world"))
+  assert.ok(sets?.leaves.some((l) => l.id === "3dtiled-set-open-nc"))
 })
 
 test("national LiDAR: one leaf per programme, folded in a link", () => {
