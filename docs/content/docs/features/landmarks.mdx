@@ -240,6 +240,49 @@ The app's loader can read it without a change to the library. A test page gave i
 
 **Who makes it.** The [terms](https://immersivemap.dev/terms/) say the site is "made and run by one person, Artem Bobkin", and the repositories say "a single-maintainer project". Where they live or work is not stated on the site, in the repositories or on the [GitHub profile](https://github.com/artembobkin), whose location and company are empty. Their X and Threads pages were not read.
 
+### Cities rebuilt with AI agents
+
+Pablo Heredia Pastor's [compilation](https://x.com/pabloheredia24/status/2137247872139559209) (27 December 2026) of the replies to his question on recreating real cities in 3D from existing data. Each site was read on its own page on 2026-12-29; no model file was downloaded.
+
+| Project | What it is | Format | Licence | Could we load it? |
+|---|---|---|---|---|
+| [OpenCities](https://opencities.dev) | "Build our cities in 3D, together": landmark models made with coding agents | Its own JSON and binary files | Places ODbL; models MIT, ODbL or CC BY 4.0 | **In the app** (table above) |
+| [WorldKit](https://worldkit.build) by Philipp Comans ([harness](https://github.com/pcomans/worldkit-harness), [places](https://github.com/pcomans/worldkit-places), [assets](https://github.com/pcomans/worldkit-assets)) | A harness that gives a coding agent the streets, the hills and the plain shapes of buildings from OpenStreetMap and survey terrain, then lets it add "decorated" and "hero" buildings; one shared world, starting with the San Francisco Bay Area, played in a Bevy player | Places: its own records (`place.json`, `building.json`, structure and piece files), not glTF. Assets: 159 trees in 53 species as GLB files in metres | Code MIT; place data ODbL 1.0; assets CC BY 4.0 | Buildings: a converter first, as was done for OpenCities; the hero buildings of San Francisco are the part worth it. Trees: the GLB files could be read as they are. **A candidate**, not started |
+| [True Scale Earth](https://truescale.earth) by Isaiah Macadam ([code](https://github.com/isaiahmacadam/true-scale-earth)) | Vancouver at true scale from open lidar and map data, to ride, walk or fly through in the browser; built by volunteers and their agents | Not read | Code AGPL-3.0 with additional terms (the credit stays visible); city data ODbL | The data's licence allows it with credit; the format is *unverified*, and its code cannot be copied into ours (AGPL). One city |
+| [Virtua.City](https://virtua.city) | Nine cities to fly through (Casablanca, Kyoto, London, Montréal, New York, Paris, San Francisco, Singapore, Tokyo), with a [3D Library](https://virtua.city/library) of landmarks, vehicles, people and wildlife: several dozen named towers of San Francisco among them | A viewer; no download offered | None stated for the models (the page credits its data sources only) | **No**, until a licence and files are published |
+| [Singapore in 3D](https://sg3d.chazrt.com) by Roy Tan | The centre of Singapore to cycle, fly or tour, by day, night and rain, from OpenStreetMap and Copernicus heights | A site; no download | None stated for the models | **No** |
+| [Noosa Heads in 3D](https://noosa.tongesy.com) | Hastings Street and Main Beach to walk, "an unofficial recreation, made for fun" | A site; no download | None stated; part of its ground heights is CC BY-NC | **No** |
+
+Also named in the post: [StreetShots](https://www.streetshots.io), a German service where municipal teams photograph streets and a model reads the traffic signs (its pictures are CC BY-SA 4.0), given as a place to find street-level imagery beside Mapillary and Panoramax; and a [guide to building 3D worlds in three.js with agents](https://x.com/div8k/status/2135876050848530511). The approaches it quotes without a link (single buildings rebuilt from Mapillary pictures on existing roof models, agents researching each building's height and floors, a reusable language to describe buildings, tall buildings and landmarks first) have no public catalog yet.
+
+So, as options for our landmarks: one is in (OpenCities), one is a real candidate (WorldKit's hero buildings and trees), one needs its format read (True Scale Earth), and three publish no files or licence. A question from the post fits a landmark layer well: how much of a city has to be accurate for someone who lives there to recognise it?
+
+### AI generators of 3D models
+
+Models and services that make a 3D model from a picture or a sentence, and the generators of whole cities. Each was read on its repository or its own documentation on 2026-12-29; none was run. "Loadable" means: a glTF or GLB file under a licence that lets us serve it.
+
+| Tool | What it makes | Output | Licence of the tool | Licence of what it makes | Loadable here? |
+|---|---|---|---|---|---|
+| [TRELLIS.2](https://github.com/microsoft/TRELLIS.2) (Microsoft) | One object from one image, with PBR materials | GLB | MIT, code and model (two rendering dependencies have their own) | No term on outputs in the licence | Yes as a file; no position |
+| [TripoSG](https://github.com/VAST-AI-Research/TripoSG) (VAST AI Research) | The shape of one object from one image, or from a scribble and a sentence | GLB | MIT, code and weights (the demo's background remover is non-commercial) | No term on outputs in the licence | Yes as a file; no position |
+| [Hunyuan3D 2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1) (Tencent) | Shape, then PBR texture, from images | GLB, or OBJ with materials | Tencent Hunyuan 3D 2.1 Community License, which "does not apply in the European Union, United Kingdom and South Korea" | Under the same agreement | **No** for a project run from France |
+| [SPAR3D](https://github.com/Stability-AI/stable-point-aware-3d) (Stability AI) | One object from one image, through a point cloud | GLB | Stability AI Community License: research, non-commercial and limited commercial use | Not read beyond the licence's opening | File yes; licence to read first |
+| [SAM 3D Objects](https://github.com/facebookresearch/sam-3d-objects) (Meta) | An object lifted out of a photo | Gaussian splat (`.ply`) in its example; a mesh export was not checked | SAM License (Meta's own) | Not read | Not as it is: splats |
+| [Skyfall-GS](https://github.com/jayin92/Skyfall-GS) (ECCV 2026) | A city block to fly through, from satellite imagery of the real place | Gaussian splats (a fused `.ply`) | Apache 2.0 | No term on outputs in the licence | Not as it is: splats, no meshes |
+| [CityDreamer](https://github.com/hzxie/CityDreamer) and [GaussianCity](https://github.com/hzxie/GaussianCity) (NTU S-Lab) | Unbounded invented cities | Rendered views and Gaussian splats; no mesh export named | S-Lab License 1.0, non-commercial | Same | **No** |
+| [Meshy](https://docs.meshy.ai/en/api/image-to-3d) | Objects from a sentence or an image, remeshed and textured | GLB, FBX, OBJ, STL, USDZ, 3MF | A paid service | *Unverified*: its pricing and terms pages refuse automated reads | File yes; licence to check |
+| [Tripo](https://platform.tripo3d.ai/docs/generation) | The same, by the makers of TripoSG | GLB, FBX, OBJ, USDZ | A paid service | *Unverified*, same reason | File yes; licence to check |
+| [Rodin](https://hyper3d.ai/subscribe) (Hyper3D) | Objects from an image or a sentence | Formats not read | A paid service | "Unlimited export and any use" from the Creator plan, "commercial license included" on Business | Licence yes on a paid plan; format to check |
+| [Marble](https://docs.worldlabs.ai/) (World Labs) | A whole scene from a sentence, images or a video | Gaussian splats (SPZ, PLY), a collider mesh and a textured mesh of about 600,000 triangles (GLB) | A paid service; its documentation says it "will be discontinued on January 8, 2027", replaced by Atlas (not read) | Not read | Not worth starting on |
+
+What this means for the Landmarks layer:
+
+- **The file is the easy part.** The open models write GLB, which three.js reads. What a catalog entry needs beyond the file is what no generator gives: a position, a heading, a size in metres and the footprint of the buildings it replaces (see [Offlined Landmarks 3D](#landmark-projects), where each model must be turned by hand).
+- **A generated landmark is a likeness, not a survey.** The back of a building seen from one photo is invented. If such models ever enter the layer, each should say so in its credit, as OpenCities and WorldKit record what was "measured, seen or guessed". The catalogs in the app today are modelled by people or scripted from measurements.
+- **The licence of the picture counts too.** A model made from a photo follows that photo's rights; WorldTour's per-photo credits ([Related Work](/resources/related-work)) are the example to follow.
+- **Usable without more reading**: TRELLIS.2 and TripoSG (MIT). Hunyuan3D is excluded by its territory clause, the S-Lab generators by non-commercial terms, and the paid services until their output terms are read.
+
+Not looked at: the other image-to-3D models of 2024 to 2026 (TripoSR, InstantMesh, Stable Fast 3D and others), text-to-city research with no public code, and procedural generators without a learned model.
 ### City models with LoD3 buildings
 
 LoD3 is the level with windows, doors and true roof details. Few cities have it in the open, and almost none as files a web map can read directly.
