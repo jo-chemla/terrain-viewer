@@ -706,11 +706,11 @@ The modes added on 29 December had been measured in Chrome, in 2D, on 512 px til
 
 - **3D**: the terrain on (`setTerrain`), a pitch of 50° and a bearing of 20°. 22 tiles a mode in Chrome, 26 in Firefox, at three zooms.
 - **256 px tiles**: the AWS Terrarium source, 2D. 45 tiles a mode.
-- **Firefox** 162, in 3D and on 256 px tiles, and in 2D on 512 px tiles for slope and orientation only (the elevation servers answered in 6 to 18 s a tile when the full 2D run was tried, twice, and the pages no longer loaded). Playwright cannot drive the installed Firefox; it was driven through its own WebDriver BiDi. Chrome is 159. The same NVIDIA RTX A1000 laptop, a 1920 × 1080 map, zoom 12, the Alps.
+- **Firefox** 162, in 2D on 512 px tiles (15 tiles a mode), in 3D and on 256 px tiles. Playwright cannot drive the installed Firefox; it was driven through its own WebDriver BiDi. Chrome is 159. The same NVIDIA RTX A1000 laptop, a 1920 × 1080 map, zoom 12, the Alps.
 
 One page a path. In it each mode in turn: switched on at one place, the picture taken once two captures in a row are the same, then jumps to places not drawn yet whose elevation is decoded (warmed with a mode that is not measured), timed to the last tile of the mode. `window.__tv.gpu()` is read before and after each mode.
 
-**No page error and nothing in the console from the modes**, in any case. **Every tile was counted on the path asked**: 17,576 GPU tiles in 1,142 pans (CPU pans included), none handed to the CPU or to the other GPU path, and no GPU tile counted in a CPU page.
+**No page error and nothing in the console from the modes**, in any case. **Every tile was counted on the path asked**: 18,988 GPU tiles in 1,328 pans (CPU pans included), none handed to the CPU or to the other GPU path, and no GPU tile counted in a CPU page.
 
 **Time per pan.** Medians of few pans (the number is under each table): read a difference under 100 ms as none.
 
@@ -752,10 +752,31 @@ One page a path. In it each mode in turn: switched on at one place, the picture 
 | Local relief model, radius 16 | 290 | 1085 | 920 | 198 | 137 | 122 |
 | Local relief model, radius 64 | 172 | 212 | 201 | 87 | 138 | 112 |
 
-Chrome, 3D: 10 pans a GPU path and 15 on the CPU (two runs). 256 px, and Firefox: 3 pans a GPU path, 6 on the CPU. The slope row of Chrome in 3D is not valid: slope was the mode used to warm the places, so its tiles were already computed. Firefox, 2D, 512 px, one pan each: slope 155 ms on the CPU, 216 with WebGL 2, 122 with WebGPU; orientation 365, 175, 153.
+Chrome, 3D: 10 pans a GPU path and 15 on the CPU (two runs). 256 px, and Firefox: 3 pans a GPU path, 6 on the CPU. The slope row of Chrome in 3D is not valid: slope was the mode used to warm the places, so its tiles were already computed.
+
+| Firefox, 2D, 512 px tiles, ms to the last tile of the mode (median) | CPU | WebGL 2 | WebGPU |
+|---|---|---|---|
+| Slope | 143 | 170 | 119 |
+| Aspect | 186 | 132 | 95 |
+| TRI | 116 | 127 | 104 |
+| TPI | 113 | 124 | 135 |
+| Roughness | 291 | 193 | 110 |
+| Curvature, combined | 108 | 137 | 130 |
+| Curvature, profile | 232 | 141 | 119 |
+| Curvature, plan | 224 | 129 | 93 |
+| Curvature, determinant of the Hessian | 142 | 130 | 117 |
+| Curvature, Casorati | 169 | 139 | 96 |
+| Shape index | 282 | 128 | 131 |
+| Blobness | 159 | 128 | 112 |
+| Eigenvalue ratio | 213 | 126 | 95 |
+| Orientation | 369 | 127 | 106 |
+| Local relief model, radius 16 | 98 | 134 | 93 |
+| Local relief model, radius 64 | 97 | 144 | 138 |
+
+Three pans a GPU path, 6 on the CPU.
 
 - **Nothing breaks in 3D, on 256 px tiles or in Firefox**, and the order is the one measured in 2D: a GPU path is ahead for the dearer modes (aspect, roughness, shape index, eigenvalue ratio, orientation), level with the CPU for the cheap ones (TRI, TPI, combined curvature), and the local relief model gains nothing.
-- **In Firefox WebGPU is ahead of WebGL 2 in 3D** by 30 to 130 ms on most rows. On 256 px tiles the two are level, in both browsers.
+- **In Firefox WebGPU is ahead of WebGL 2 in 3D** by 30 to 130 ms on most rows, and in 2D by 20 to 80 ms on most. On 256 px tiles the two are level, in both browsers.
 - **256 px tiles**: four times the tiles, each a quarter of the work. The gain is smaller than on 512 px tiles (0 to 190 ms a pan), and in Firefox a cheap mode alone is 30 to 50 ms slower on a GPU path than on the CPU.
 - **The local relief model at radius 16** has pans of 0.5 to 2 s on every path, the CPU's too: its ancestor tile, four zooms up, is fetched at each new place. With three to five pans a row that fetch decides the median. Its rows say nothing about the paths.
 
@@ -765,7 +786,7 @@ Chrome, 3D: 10 pans a GPU path and 15 on the CPU (two runs). 256 px, and Firefox
 |---|---|---|---|
 | Chrome, 256 px tiles | 0 or 1 | 0 or 1; slope 3 on 2 pixels | 0 or 1; slope 3 on 2 pixels |
 | Firefox, 256 px tiles | 0 | 0 or 1; slope 3 on 2 pixels | 0 or 1; slope 3 on 3 pixels |
-| Firefox, 2D, 512 px (slope, orientation) | not run | slope 0; orientation 175 on 15 pixels | slope 0; orientation 170 on 15 pixels |
+| Firefox, 2D, 512 px tiles | 0 | 0 or 1; orientation 175 on 15 pixels | 0 or 1; orientation 170 on 15 pixels |
 | Chrome, 3D | 0 to 2 on most modes; **71 on 610 pixels** (plan curvature), 25 on 5 (shape index), 7 on 5 (local relief) | the same: 0 to 2, or the CPU's own 71 on 610; orientation 84 on 104 | the same: 0 to 2, or 68 to 71 on 590 to 615; orientation 32 on 17 |
 | Firefox, 3D | 0 on every mode | 0 or 1 on eight modes; up to 99 on 50 to 206 pixels for the curvatures, 19 on 20 for slope, 5 on 11 for TRI; orientation 87 on 132 | 0 or 1; orientation 85 on 130 |
 
@@ -812,7 +833,7 @@ What would make the switch safe:
 - The compute runs on the page's own thread: the GPU does the work, but sending and reading back are not in a worker.
 - Keeping the ancestor grids between tiles took 1 to 7.5 ms off the GPU tiles that read them (26 December). It does not change which modes are worth the GPU: the local relief model is no faster there.
 - The read back has no cheaper form that holds in a pan (26 December): seven were tried, none kept.
-- Not measured: Safari, another graphics card, a phone, a computer with no separate graphics card. Firefox was measured for the order of the paths, and for the modes added on 29 December in 3D and on 256 px tiles ([three more checks](#3d-256-px-tiles-firefox-29-december)).
+- Not measured: Safari, another graphics card, a phone, a computer with no separate graphics card. Firefox was measured for the order of the paths, and for the modes added on 29 December in 2D, in 3D and on 256 px tiles ([three more checks](#3d-256-px-tiles-firefox-29-december)).
 - Still on the CPU, with the numbers that say why ([more modes](#more-modes-29-december)): the metric local relief model, the difference of two terrains, River REM, the mound detector, iso-lines and contours. The mound detector left the page's thread on 29 December, for the workers and not for the GPU: 400 to 480 ms of long tasks less a pan with the difference of Gaussians ([measured](#the-mound-detector-in-the-workers-29-december)).
 - Auto is not the default yet: see [Auto as the default](#auto-as-the-default).
 
