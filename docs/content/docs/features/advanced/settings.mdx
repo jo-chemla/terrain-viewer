@@ -58,6 +58,7 @@ Features that work but are not finished, or are expensive enough to be opt-in:
 | **Tells (mound candidates) detection** | the `tells` mode, plus Difference-of-Gaussians of the LRM, plan curvature / divergence and det-Hessian |
 | **Image Georeferencer** | the [Image Georeferencer](/features/tools#image-georeferencer) in the Tools group |
 | **Tile service URLs** | the tile addresses of the current view in the **Tile service** section ([below](#tile-service)) |
+| **GPU compute for relief modes** | where the tiles of the relief and terrain analysis modes are computed: CPU (the default), Auto, WebGL 2 or WebGPU. Auto uses WebGPU where the browser has it, else WebGL 2, else the CPU. Which modes follow it, what it gains and the known picture differences: [the setting in short](/dev/performance#the-setting-in-short) |
 
 Defaults are `{ tells: false, georef: false }`. The historical imagery sources left beta on 2026-10-08 and are always on. The flags are this browser's settings only, stored locally: a shared link does not switch them, and the Home button, which clears the view's URL, leaves them as they are. The Sun Shadow Calculator and the STAC catalog search were betas until October 2026 and are now always on.
 
