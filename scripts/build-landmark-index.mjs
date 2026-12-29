@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url"
 import { Vector3 } from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
-import { encodePolygons, silhouette, simplify, toLngLat, toMetres, TOLERANCE_M } from "./landmark-outline.mjs"
+import { encodePolygons, MIN_HOLE_M2, ringArea, silhouette, simplify, toLngLat, toMetres, TOLERANCE_M } from "./landmark-outline.mjs"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const OUT = join(ROOT, "lib/landmark-index.json")
@@ -33,7 +33,14 @@ const REFRESH = process.argv.includes("--refresh")
 const BARRELMAN = "https://landmarks.barrelman.dev"
 const BARRELMAN_OUTLINES = "https://raw.githubusercontent.com/alexwohlbruck/landmarks/HEAD/web/replacement-footprints.json"
 const CODRIVER = "https://3d-assets.codriver.io"
-const MAX_KB = 600
+/** Over this, the build says so and still writes: both catalogs grow (Barrelman by about 300 models a
+ *  week in December 2026), and an index left stale costs more than a larger one, since a model
+ *  without an outline hides the middle of its rectangle. */
+const WARN_KB = 600
+/** What stops the build: more bytes per model than the encoding should give (127 on 2026-12-29),
+ *  i.e. a simplification or an encoding that went wrong, not a catalog that grew. */
+const MAX_BYTES_PER_MODEL = 140
+const CODRIVER_FIELDS = ["id", "name", "folder", "anchor", "bounds", "height", "bytes", "outline"] // the same order in lib/landmark-sources.ts
 
 async function fetched(url, file, revive) {
   const path = join(CACHE, file)
@@ -92,9 +99,13 @@ async function barrelman() {
   const { assets } = await json(`${BARRELMAN}${catalogue.assets}`, "barrelman/assets.json")
   const outlines = await json(BARRELMAN_OUTLINES, "barrelman/outlines.json")
   const out = {}
-  let drawn = 0
+  let drawn = 0, holesDropped = 0
   await pool(assets, 8, async (a) => {
-    let polygons = (outlines.assets[a.id] ?? []).map((rings) => rings.map((r) => simplify(r.slice(0, -1).map((p) => toMetres(a.anchor, p)), TOLERANCE_M)).filter((r) => r.length >= 3)).filter((p) => p.length)
+    // A hole under MIN_HOLE_M2 is left out: the app fills it anyway (withoutSmallHoles in
+    // lib/landmark-sources.ts), so it only made the index larger. Judged on the ring as published.
+    let polygons = (outlines.assets[a.id] ?? []).map((rings) => rings.map((r) => r.slice(0, -1).map((p) => toMetres(a.anchor, p)))
+      .filter((r, i) => { if (i === 0 || Math.abs(ringArea(r)) >= MIN_HOLE_M2) return true; holesDropped++; return false })
+      .map((r) => simplify(r, TOLERANCE_M)).filter((r) => r.length >= 3)).filter((p) => p.length)
     if (!polygons.length && outlines.refs[a.id]) {
       // It replaces something OpenStreetMap has no building outline for (a bridge, a stadium): from the model.
       const { url } = a.lods.low
@@ -104,7 +115,7 @@ async function barrelman() {
     if (polygons.length) out[a.id] = encodePolygons(polygons.map((rings) => rings.map((r) => r.map((p) => toLngLat(a.anchor, p)))))
   })
   const sorted = Object.fromEntries(Object.keys(out).sort().map((k) => [k, out[k]]))
-  console.log(`Barrelman: ${assets.length} models, ${Object.keys(out).length} with an outline (${drawn} drawn from the model), ${assets.length - Object.keys(out).length} that replace no building`)
+  console.log(`Barrelman: ${assets.length} models, ${Object.keys(out).length} with an outline (${drawn} drawn from the model), ${assets.length - Object.keys(out).length} that replace no building, ${holesDropped} holes under ${MIN_HOLE_M2} m2 left out`)
   return { release: pointer.release, count: assets.length, outlines: sorted }
 }
 
@@ -130,7 +141,10 @@ async function codriver() {
   })
   models.sort((a, b) => (a.id < b.id ? -1 : 1))
   console.log(`Codriver: ${models.length} models, ${models.filter((m) => m.outline.length).length} with an outline`)
-  return { count: models.length, models }
+  // A row per model, in the order of CODRIVER_FIELDS, the folder as its place in `folders`: the
+  // eight names repeated 675 times were 48 KB of the file.
+  const folders = [...new Set(models.map((m) => m.folder))].sort()
+  return { count: models.length, fields: CODRIVER_FIELDS, folders, models: models.map((m) => CODRIVER_FIELDS.map((f) => (f === "folder" ? folders.indexOf(m.folder) : m[f]))) }
 }
 
 function boundsOf(triangles) {
@@ -156,5 +170,8 @@ ${models.map((m) => JSON.stringify(m)).join(",\n")}]}}
 JSON.parse(text)
 const kb = Math.round(Buffer.byteLength(text) / 1000)
 console.log(`lib/landmark-index.json: ${kb} KB`)
-if (kb > MAX_KB) throw new Error(`over ${MAX_KB} KB: raise TOLERANCE_M`)
+const perModel = Math.round(Buffer.byteLength(text) / (index.barrelman.count + index.codriver.count))
+console.log(`${perModel} bytes per model (limit ${MAX_BYTES_PER_MODEL})`)
+if (perModel > MAX_BYTES_PER_MODEL) throw new Error(`${perModel} bytes per model, over ${MAX_BYTES_PER_MODEL}: look at what grew (holes, simplification, a new field) before raising it`)
+if (kb > WARN_KB) console.warn(`WARNING: over ${WARN_KB} KB. Written all the same; see WARN_KB.`)
 writeFileSync(OUT, text)

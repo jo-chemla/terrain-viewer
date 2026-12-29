@@ -10,18 +10,25 @@ Public write-up: docs/content/docs/features/landmarks.mdx, "Where the models com
 
 **In the app:** one `LandmarksLayer` with `catalogueUrl` and `fetch` from `lib/landmark-sources.ts`, which answers a made-up
 host (`landmarks.terrain-viewer.invalid`) with merged z12 cells. URL field `landmarksSources` (`open,barrelman,codriver`, all by default).
-3,877 models, 3,602 drawn (open 84, barrelman 3,096, codriver 422).
+4,654 models, 4,297 drawn on 2026-12-29 (open 84, barrelman 3,707 of 3,724, opencities 95, codriver 411).
 
 - **Channel:** Open Landmarks' `latest` is 24 approved models, `preview` all 88. The library defaults to `latest`: before this
   merge the app drew 24 while its docs said 88. We ask for `preview`.
 - **Outlines decide everything:** the library hides buildings whose center or 40 % of area is inside `replacementFootprint`, shrunk
   1.5 m. `null` means the whole `bounds` rectangle, so "hides nothing" is a point. `basemapReplacement` ids are Protomaps'
   ids: dropped, our walls are Overture's.
-- **Index (stale since 2026-12-27):** Barrelman has 3,598 models against the 3,114 of the tracked index, and a rebuild writes 621 KB, over the
-  script's own limit of 600, so it throws before writing. Codriver's 675 entries come out identical after the move of the outline code to
-  scripts/landmark-outline.mjs; 2,870 of Barrelman's 2,900 outlines too (30 changed upstream). Dropping the holes under 5,000 m2 in the
-  builder, now that the app fills them anyway, is the way back under the limit.
-- **Index:** `node scripts/build-landmark-index.mjs` (`--refresh` asks the servers again; 570 KB, limit 600) writes
+- **Index rebuilt 2026-12-29:** Barrelman 3,724 models (3,114 on 12-16, 3,598 on 12-27: about 300 a week), 3,483 outlines. 558 KB
+  (331 gzipped) where the old format gave 631: the builder leaves out the holes under 5,000 m2 (1,128; the app filled them anyway, and it
+  ends with the very same 128 holes as before, checked) and writes Codriver's list as rows (`fields`, `folders`; `codriverModels` in
+  lib/landmark-sources.ts makes them models again), 51 KB less. No outer ring moved (0 of 3,483 against a build with the holes kept).
+  Not done: coarser steps or tolerance (0.55 m steps and 1.5 m already; more would move outlines over 0.5 m), and the first point of
+  each ring written from the last (10 KB, a second encoding beside OpenCities' list). The 600 KB stop became a warning: what stops the
+  build now is bytes per model (127; limit 140), since a catalog that grows is not a fault and a stale index is worse (a model without an
+  outline hides the middle of its rectangle).
+- **Count what is drawn:** a throw-away test in lib/ that gives landmarksFetch a `fetch` answering Barrelman from
+  .cache/landmark-index/barrelman (assets.json cut in z12 cells with `cellOf`) and OpenCities from public/landmarks, then reads every
+  occupied cell of the merged catalogue.
+- **Index:** `node scripts/build-landmark-index.mjs` (`--refresh` asks the servers again) writes
   `lib/landmark-index.json`: Barrelman's outlines (its repo's `web/replacement-footprints.json`, not on its site) and Codriver's
   list (`/asset-catalog.json`, 8 MB) with outlines drawn from each far GLB seen from above. Checked on Overture's z14 tiles:
   Barrelman leaves a visible piece in 11 of 363 sampled models, Codriver in 80 of 650. Holes of a drawn outline are filled under 5,000 m2
@@ -74,14 +81,23 @@ host (`landmarks.terrain-viewer.invalid`) with merged z12 cells. URL field `land
 - **OpenCities' outlines get the margin back too** (`openCitiesCatalog`, all of them: the 16 drawn from a model get it twice, the json does
   not say which are which). Checked 2026-12-27 in headed Chrome, every one of the 167 models visited (`replacement.regions` against the
   unhidden `landmarks-overture` features), OpenCities alone and all four catalogs: no building left inside an outline, but one roof of
-  121 m2 under Barrelman's Tokyo Metropolitan Government Building (not looked into). Left along the edges with OpenCities alone before
+  121 m2 under Barrelman's Tokyo Metropolitan Government Building. Looked into 2026-12-29: not a fault. It stands (no height, so
+  nothing shows) in the Citizens' Plaza, a hole of 11,093 m2 in the outline that is kept as a large yard, 7.5 m from its edge, and
+  Barrelman does not name it as replaced. Left along the edges with OpenCities alone before
   the margin: 335 thin parts (138 buttresses of the Palace of Westminster, 62 at the Abbey).
 - **Still open, OpenCities alone:** 12 leg faces of Tokyo Tower stand beside its model. Its `replaces` names the hall, the shafts and the
   four pads, not the ways w1245318715 to 743. Ways out: report it upstream, or add in the builder the model's own outline seen from above
   to the OpenStreetMap one (needs the clone at commit e93776c5 and a new opencities.json; the pack would not change).
-- **The desktop app reads the list and the pack from the website** (`openCitiesBase`, since 2026-12-27; `landmarks/` is in `WEB_ONLY` of
-  desktop/gen-config.mjs and in `DATASETS_SKIP` of desktop.yml). Measured on the light Windows build: 65.9 MB with the pack, 36.9 MB
-  without; `views://` answered a Range with 200 and the whole 28.9 MB in 3.6 s; from `views://app` the website answers 206 with CORS `*`.
+- **Desktop: the full build carries the pack, the light one reads the website** (2026-12-29; before, both read the website).
+  gen-config.mjs keeps `landmarks/` when `--docs=bundled`, and the main process serves the two files on 127.0.0.1 with Range
+  (`serveLandmarks`, Bun.serve); the page asks for the address (`openCitiesLocal`, host-message `landmarks-local`) and falls back to
+  the website. Details and measures: [[desktop-electrobun-gotchas]] and desktop/README.md. Measured on the light Windows build on
+  2026-12-27: 65.9 MB with the pack, 36.9 MB without; `views://` answered a Range with 200 and the whole 28.9 MB in 3.6 s; from
+  `views://app` the website answers 206 with CORS `*`.
+- **Checked in headed Chrome 2026-12-29** after the rebuild (all four catalogs): Tokyo Tower (41 buildings hidden, none left),
+  Westminster (Palace 254, Abbey 248, Elizabeth Tower 23), Christiansborg in Copenhagen (new since the old index, 80 hidden, none left,
+  its riding ground open), Warsaw by eye for the first time (Palace of Culture, Royal Castle, the cathedral: nothing standing through).
+  Left: one part beside Shakespeare's Globe whose center is 1 m inside the outline's edge (the same outline before and after).
 
 **Not in the app:**
 

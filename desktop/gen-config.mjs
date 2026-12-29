@@ -45,12 +45,21 @@ const docsBundled = docsArg === "bundled" || (docsArg === "auto" && docsExported
 // bundles too: INFOMAR's survey grids (lib/custom-sources.json points at
 // https://terrain-viewer.iconem.com/bathymetry/infomar-wrecks.pmtiles; 43 MB
 // on 2026-12-16 and growing), and the heights we host (hosted-terrain/). desktop.yml does not even download them
-// (DATASETS_SKIP); a local dist/ may hold them. And OpenCities' landmark models
-// (landmarks/opencities.bin, 29 MB, with its list): the pack is read a slice at
-// a time, which views:// cannot do (a file is served whole, from memory), and it
-// would nearly double the light installer; lib/landmark-sources.ts reads both
-// from the website in the desktop app.
-const WEB_ONLY = ["bathymetry/", "hosted-terrain/", "landmarks/"]
+// (DATASETS_SKIP); a local dist/ may hold them.
+// OpenCities' landmark models (landmarks/opencities.bin, 29 MB, with its list)
+// are in the full build only, so its landmarks work offline: the pack is read
+// a slice at a time, which views:// cannot do (a file is served whole, from
+// memory), so the main process serves it from a local port (src/bun/index.ts,
+// serveLandmarks). It would nearly double the light installer, which leaves it
+// out: lib/landmark-sources.ts then reads both files from the website.
+// `--landmarks=required` (ci-bundle.sh, full build) refuses a dist/ without them.
+const landmarkPack = ["landmarks/opencities.bin", "landmarks/opencities.json"].every((f) => existsSync(join(dist, f)))
+if (docsBundled && !landmarkPack && process.argv.includes("--landmarks=required")) {
+  console.error("desktop/gen-config.mjs: --landmarks=required but no ../dist/landmarks/opencities.bin and .json (build without public/landmarks in DATASETS_SKIP)")
+  process.exit(1)
+}
+const landmarksBundled = docsBundled && landmarkPack
+const WEB_ONLY = ["bathymetry/", "hosted-terrain/", ...(landmarksBundled ? [] : ["landmarks/"])]
 const kept = files.filter((f) => !WEB_ONLY.some((d) => f.startsWith(d))).filter((f) => docsBundled || !f.startsWith("docs/") || f.startsWith("docs/screenshots/thumbs/"))
 // The app version is the build day as YYYY.M.D (a valid three-part version
 // for the installers; the updater compares bundle hashes, not versions), so
@@ -132,4 +141,4 @@ export default {
 } satisfies ElectrobunConfig;
 `
 writeFileSync(join(here, "electrobun.config.ts"), out)
-console.log(`desktop/electrobun.config.ts: ${kept.length} files from dist/${docsBundled ? " (docs bundled)" : " (docs online: stand-in page)"}, ${tileServiceFiles ? `${tileServiceFiles} files of the tile service` : "no tile service"}`)
+console.log(`desktop/electrobun.config.ts: ${kept.length} files from dist/${docsBundled ? " (docs bundled)" : " (docs online: stand-in page)"}, ${tileServiceFiles ? `${tileServiceFiles} files of the tile service` : "no tile service"}, ${landmarksBundled ? "OpenCities' landmark models inside" : "landmark models from the website"}`)

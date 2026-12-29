@@ -646,12 +646,70 @@ mainWindow.webview.on("host-message", (event: unknown) => {
   // Settings > Tile service, Service (desktop app) (lib/desktop-bridge.ts).
   if (msg?.type === "tile-service-status") reportTileService(tileService.status());
   if (msg?.type === "tile-service-set") void tileService.update(msg as { enabled?: unknown; port?: unknown });
+  // lib/landmark-sources.ts asks where the bundled landmark models are: "" in the light build.
+  if (msg?.type === "landmarks-local") {
+    try { mainWindow.webview.executeJavascript(`window.dispatchEvent(new CustomEvent("tv-desktop-landmarks", { detail: ${JSON.stringify({ url: landmarksUrl })} }))`); } catch (e) { console.warn("landmarks:", e); }
+  }
   // The page has loaded (or wants a refresh): replay the latest state.
   if (msg?.type === "update-status" && lastUpdateDetail) {
     const { status, version, ...rest } = lastUpdateDetail;
     announceUpdate(status, version, rest);
   }
 });
+
+// OpenCities' landmark models, in the full build only (gen-config.mjs leaves
+// landmarks/ out of the light one): a list (opencities.json) and one 29 MB
+// file of every model (opencities.bin), of which the page reads one model at a
+// time by a Range request (lib/landmark-sources.ts). views:// cannot do that:
+// it loads a file whole into memory and answers 200 whatever the Range
+// (measured 2026-12-27: 28.9 MB and 3.6 s for one model). So the two files are
+// served from here, on a port of this computer the system picks, by Bun.serve,
+// where Bun.file(path).slice(a, b) reads only those bytes from disk. 127.0.0.1
+// only (no firewall prompt, nothing on the network), these two names only,
+// read only. The page asks for the address (host-message "landmarks-local")
+// and falls back to the website when it gets none or when a read fails, which
+// is also what the light build does. Checked on Windows (cottontail 0.6 and
+// 0.7, 2026-12-29); not run on macOS or Linux.
+let landmarksUrl = "";
+function serveLandmarks() {
+  const dir = join(dirname(process.execPath), "..", "Resources", "app", "views", "app", "landmarks");
+  if (!existsSync(join(dir, "opencities.bin")) || !existsSync(join(dir, "opencities.json"))) return;
+  try {
+    // The page is views://app, another origin: a webview may ask leave for the Range header first.
+    const cors = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "range",
+      "access-control-allow-methods": "GET, HEAD, OPTIONS",
+      "access-control-allow-private-network": "true",
+      "access-control-expose-headers": "content-range, accept-ranges, content-length",
+      "access-control-max-age": "86400",
+    };
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(req) {
+        if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+        const name = /^\/landmarks\/(opencities\.(?:bin|json))$/.exec(new URL(req.url).pathname)?.[1];
+        if (!name || (req.method !== "GET" && req.method !== "HEAD")) return new Response("", { status: 404, headers: cors });
+        const file = Bun.file(join(dir, name));
+        // no-store: WebView2's cache cannot keep a slice that comes without a validator, and two of
+        // 23 slices asked together failed with ERR_CACHE_OPERATION_NOT_SUPPORTED. A read from this
+        // disk needs no cache.
+        const headers = { ...cors, "content-type": name.endsWith(".json") ? "application/json" : "application/octet-stream", "accept-ranges": "bytes", "cache-control": "no-store" };
+        const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("range") ?? "");
+        if (!range) return new Response(file, { headers });
+        const size = file.size, from = Number(range[1]), to = Math.min(range[2] ? Number(range[2]) : size - 1, size - 1);
+        if (from > to) return new Response("", { status: 416, headers: { ...cors, "content-range": `bytes */${size}` } });
+        return new Response(file.slice(from, to + 1), { status: 206, headers: { ...headers, "content-range": `bytes ${from}-${to}/${size}` } });
+      },
+    });
+    landmarksUrl = `http://127.0.0.1:${server.port}/landmarks/`;
+    console.log("landmarks: the bundled models are served at", landmarksUrl);
+  } catch (e) {
+    console.warn("landmarks: no local server, the page reads the website:", e);
+  }
+}
+serveLandmarks();
 
 // The local tile service (tile-service.ts): off by default, started here at
 // launch when the user left it on, its state sent to the page as a

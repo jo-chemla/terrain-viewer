@@ -15,7 +15,8 @@
 //     by scripts/build-landmarks-opencities.mjs and served from this site: a list
 //     (landmarks/opencities.json) and one file of every model (landmarks/opencities.bin, read a
 //     slice at a time). Neither is in the repository; without them the catalog is empty. The
-//     desktop app reads both from the website.
+//     full desktop app carries both and reads them from a port of its own; the light one reads
+//     them from the website.
 //
 // An outline (replacementFootprint) is what tells the library which buildings to hide: those
 // whose center, or 40 % of whose area, is inside. Without one it hides the whole rectangle
@@ -44,7 +45,7 @@ export interface LandmarkSource { id: LandmarkSourceId; name: string; url: strin
  *  read live. 95 of its 167 models are drawn when all four are on. */
 export const LANDMARK_SOURCES: readonly LandmarkSource[] = [
   { id: "open", name: "Open Landmarks", url: "https://open-landmarks.benmaps.fr/", licence: "CC BY 4.0", licenceUrl: "https://open-landmarks.benmaps.fr/licenses/", about: "88 models, mostly Paris, then San Francisco and London", page: "Gallery of the models" },
-  { id: "barrelman", name: "Barrelman Landmarks", url: "https://landmarks.barrelman.dev/", licence: "CC0", licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/", about: "over 3,100 models, three quarters of them in North America", page: "Map and viewer of the models" },
+  { id: "barrelman", name: "Barrelman Landmarks", url: "https://landmarks.barrelman.dev/", licence: "CC0", licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/", about: "over 3,700 models, two thirds of them in North America", page: "Map and viewer of the models" },
   { id: "opencities", name: "OpenCities", url: "https://opencities.dev/", licence: "ODbL 1.0", licenceUrl: "https://github.com/william-wei-zhu/opencities/blob/main/DATA-LICENSE.md", about: "167 hand-made models in 19 places: Warsaw, London, Tokyo, Prague, Düsseldorf, Baghdad", page: "The cities, to walk through" },
   { id: "codriver", name: "Codriver", url: "https://3d-assets.codriver.io/", licence: "CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/", about: "675 landmarks and bridges in 217 cities", page: "Gallery of the models" },
 ]
@@ -189,13 +190,19 @@ export function decodeOutline(encoded: readonly string[]): Polygons {
   }))
 }
 
+interface CodriverModel { id: string; name: string; folder: string; anchor: LngLat; bounds: Bounds; height: number; bytes: [number, number]; outline: string[] }
+/** A row of the index: a CodriverModel's values in that order, its folder as a place in `folders`. */
+type CodriverRow = [id: string, name: string, folder: number, anchor: LngLat, bounds: Bounds, height: number, bytes: [number, number], outline: string[]]
 interface LandmarkIndex {
   built: string
   barrelman: { release: string; count: number; outlines: Record<string, string[]> }
-  codriver: { count: number; models: { id: string; name: string; folder: string; anchor: LngLat; bounds: Bounds; height: number; bytes: [number, number]; outline: string[] }[] }
+  codriver: { count: number; fields: string[]; folders: string[]; models: CodriverRow[] }
 }
+/** Codriver's list out of the index, a row made a model again. Exported for its test. */
+export const codriverModels = ({ folders, models }: { folders: string[]; models: unknown[] }): CodriverModel[] =>
+  (models as CodriverRow[]).map(([id, name, folder, anchor, bounds, height, bytes, outline]) => ({ id, name, folder: folders[folder], anchor, bounds, height, bytes, outline }))
 let indexPromise: Promise<LandmarkIndex> | null = null
-/** Fetched once, when a source that needs it is first on (about 320 KB compressed). */
+/** Fetched once, when a source that needs it is first on (about 330 KB compressed). */
 const loadIndex = () => (indexPromise ??= import("./landmark-index.json").then((m) => m.default as unknown as LandmarkIndex, (err) => { indexPromise = null; throw err }))
 
 // --- The catalogs --------------------------------------------------------------------------
@@ -236,19 +243,67 @@ interface OpenCitiesIndex {
   /** `far` and `near`: where the gzipped GLB is in the pack, its length there, its length once read. */
   models: { id: string; name: string; anchor: LngLat; bounds: Bounds; height: number; far: [number, number, number]; near?: [number, number, number]; credit: number; outline: string[] }[]
 }
-/** Where the list and the pack are read: this site, or the website from the desktop app. Its bundle
- *  carries neither (desktop/gen-config.mjs, WEB_ONLY): the pack would double the light installer,
- *  and views:// serves a file whole, never a slice (29 MB in memory for one model). The other
- *  catalogs are read from the network too, so nothing is lost offline. */
-const openCitiesBase = () => `${isDesktop() ? `${ONLINE_SITE}/` : (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}landmarks/`
+/** Where the list and the pack are read on the network: this site, or the website from the desktop
+ *  app, whose own scheme (views://) serves a file whole, never a slice (29 MB in memory for one model). */
+const openCitiesSite = () => `${isDesktop() ? `${ONLINE_SITE}/` : (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/"}landmarks/`
 
-/** The list, or null where the files were not put (a checkout without them): the catalog is then empty, not broken. */
-async function openCitiesIndex(): Promise<OpenCitiesIndex | null> {
-  const res = await fetch(`${openCitiesBase()}opencities.json`, { cache: "no-cache" })
+/** The full desktop app carries the list and the pack (desktop/gen-config.mjs), and its main process
+ *  serves them from a port of this computer that honours Range (desktop/src/bun/index.ts,
+ *  serveLandmarks): the page asks for the address over the host channel and is answered by a
+ *  "tv-desktop-landmarks" event, `url` empty in the light build, which carries neither. Null
+ *  anywhere else, and when no answer comes in time (asked again next time). */
+let localAnswer: Promise<string | null> | null = null
+const LOCAL_WAIT_MS = 1500
+function openCitiesLocal(): Promise<string | null> {
+  if (localAnswer) return localAnswer
+  const host = globalThis as unknown as { __electrobunSendToHost?: (message: unknown) => void; addEventListener?: (type: string, listener: (ev: Event) => void) => void; removeEventListener?: (type: string, listener: (ev: Event) => void) => void }
+  if (!isDesktop() || !host.__electrobunSendToHost || !host.addEventListener) return Promise.resolve(null)
+  const asked = new Promise<string | null>((done) => {
+    const heard = (ev: Event) => { finish((ev as CustomEvent<{ url?: string }>).detail?.url || null, true) }
+    const finish = (url: string | null, answered: boolean) => {
+      clearTimeout(timer)
+      host.removeEventListener?.("tv-desktop-landmarks", heard)
+      if (!answered) localAnswer = null
+      done(url)
+    }
+    const timer = setTimeout(() => finish(null, false), LOCAL_WAIT_MS)
+    host.addEventListener!("tv-desktop-landmarks", heard)
+    host.__electrobunSendToHost!({ type: "landmarks-local" })
+  })
+  return (localAnswer = asked)
+}
+
+/** The base each pack was listed at, by the start of its hash: a model is read where its list was. */
+const packBases = new Map<string, string>()
+
+/** The list at `base`, or null where the files were not put (a checkout without them). */
+async function openCitiesListAt(base: string): Promise<OpenCitiesIndex | null> {
+  const res = await fetch(`${base}opencities.json`, { cache: "no-cache" })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`HTTP ${res.status} for landmarks/opencities.json`)
   // A server that answers every unknown address with the page itself.
   try { const body = await res.json() as OpenCitiesIndex; return Array.isArray(body?.models) ? body : null } catch { return null }
+}
+
+/** The list, or null without the files: the catalog is then empty, not broken. From the desktop
+ *  app's own copy when it has one, else (or when that read fails) from the site. */
+async function openCitiesIndex(): Promise<OpenCitiesIndex | null> {
+  const local = await openCitiesLocal()
+  const own = local ? await openCitiesListAt(local).catch(() => null) : null
+  const index = own ?? await openCitiesListAt(openCitiesSite())
+  if (index?.pack?.sha256) packBases.set(index.pack.sha256.slice(0, 12), own ? local! : openCitiesSite())
+  return index
+}
+
+/** Whether the website's pack is the one with this hash: asked once, when the desktop app's own copy cannot be read. */
+const sitePacks = new Map<string, Promise<boolean>>()
+function siteHasPack(hash: string): Promise<boolean> {
+  let job = sitePacks.get(hash)
+  if (!job) {
+    sitePacks.set(hash, (job = openCitiesListAt(openCitiesSite()).then((list) => list?.pack?.sha256?.startsWith(hash) === true)))
+    job.catch(() => sitePacks.delete(hash))
+  }
+  return job
 }
 
 /** OpenCities as a catalog. Exported for its test: the page opens it through catalogOf. */
@@ -276,29 +331,40 @@ export async function openCitiesCatalog(): Promise<Catalog> {
 
 // A server that ignores Range sends the whole pack: read once, then cut from memory.
 const wholePacks = new Map<string, Promise<ArrayBuffer>>()
+/** `size` bytes of the pack at `base` from `from`, still gzipped; or the status of the answer that gave none. */
+async function openCitiesSlice(base: string, hash: string, from: number, size: number, signal?: AbortSignal | null): Promise<ReadableStream<Uint8Array> | number> {
+  const pack = `${base}opencities.bin?v=${hash}`
+  const cut = async (all: Promise<ArrayBuffer>) => new Blob([(await all).slice(from, from + size)]).stream()
+  const known = wholePacks.get(pack)
+  if (known) return cut(known)
+  // From another origin (the desktop app), a webview that asks the server's leave before a Range
+  // gets none from a static host, and the request fails: asked again whole.
+  // The desktop app's own copy is never kept by the webview: its cache cannot hold a slice without
+  // a validator, and failed two of 23 asked together (ERR_CACHE_OPERATION_NOT_SUPPORTED).
+  const own: RequestInit = base === openCitiesSite() ? {} : { cache: "no-store" }
+  const res = await fetch(pack, { ...own, signal, headers: { Range: `bytes=${from}-${from + size - 1}` } })
+    .catch((err) => { if (signal?.aborted || !isDesktop() || base !== openCitiesSite()) throw err; return fetch(pack, { signal }) })
+  if (res.status === 206) return res.body ?? 502
+  if (!res.ok) return res.status
+  const all = res.arrayBuffer()
+  wholePacks.set(pack, all)
+  all.catch(() => wholePacks.delete(pack))
+  return cut(all)
+}
+
 /** One model out of the pack: the address names its slice ("<hash>/<offset>-<length>.glb"), stored gzipped. */
 async function openCitiesModel(url: string, init?: RequestInit): Promise<Response> {
   const [, hash, at, length] = /\/opencities\/([0-9a-f]+)\/(\d+)-(\d+)\.glb$/.exec(url) ?? []
   if (!hash) return new Response("", { status: 404 })
-  const pack = `${openCitiesBase()}opencities.bin?v=${hash}`, [from, size] = [Number(at), Number(length)]
-  const cut = async (all: Promise<ArrayBuffer>) => new Blob([(await all).slice(from, from + size)]).stream()
-  let body: ReadableStream<Uint8Array> | null
-  const known = wholePacks.get(pack)
-  if (known) body = await cut(known)
-  else {
-    // From another origin (the desktop app), a webview that asks the server's leave before a Range
-    // gets none from a static host, and the request fails: asked again whole.
-    const res = await fetch(pack, { signal: init?.signal, headers: { Range: `bytes=${from}-${from + size - 1}` } })
-      .catch((err) => { if (init?.signal?.aborted || !isDesktop()) throw err; return fetch(pack, { signal: init?.signal }) })
-    if (res.status === 206) body = res.body
-    else if (res.ok) {
-      const all = res.arrayBuffer()
-      wholePacks.set(pack, all)
-      all.catch(() => wholePacks.delete(pack))
-      body = await cut(all)
-    } else return new Response("", { status: res.status })
+  const site = openCitiesSite(), base = packBases.get(hash) ?? site, [from, size] = [Number(at), Number(length)]
+  let body = base === site ? await openCitiesSlice(site, hash, from, size, init?.signal)
+    // The desktop app's own copy; when it cannot be read (its port gone), the website's, if it has the same pack.
+    : await openCitiesSlice(base, hash, from, size, init?.signal).catch((err) => { if (init?.signal?.aborted) throw err; return 502 })
+  if (typeof body === "number" && base !== site && await siteHasPack(hash).catch(() => false)) {
+    packBases.set(hash, site)
+    body = await openCitiesSlice(site, hash, from, size, init?.signal)
   }
-  if (!body) return new Response("", { status: 502 })
+  if (typeof body === "number") return new Response("", { status: body })
   return new Response(body.pipeThrough(new DecompressionStream("gzip") as unknown as TransformStream<Uint8Array, Uint8Array>), { headers: { "content-type": "model/gltf-binary" } })
 }
 
@@ -387,7 +453,8 @@ async function remoteCatalog(source: "open" | "barrelman", base: string, channel
 }
 
 async function codriverCatalog(): Promise<Catalog> {
-  const { built, codriver: { models } } = await loadIndex()
+  const { built, codriver } = await loadIndex()
+  const models = codriverModels(codriver)
   const cells = new Map<string, LandmarkAsset[]>()
   let maxHeightM = 0
   for (const m of models) {

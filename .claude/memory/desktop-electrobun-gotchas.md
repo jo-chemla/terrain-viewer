@@ -154,6 +154,20 @@ Measured in the light Windows build (Electrobun 2.0.2): `fetch("./landmarks/open
 `views://app/` answers 200 with the whole file (28.9 MB, 3.6 s), no `Accept-Ranges`. Anything read in slices (a pack, a PMTiles, a
 COG) must come from the website or a local port, never from the bundle: see `WEB_ONLY` in gen-config.mjs.
 
+**A local port for a bundled file read in slices (2026-12-29).** The cottontail runtime (0.6.0 and 0.7.3 probed, Bun 1.3.10 API) has
+`Bun.serve` and `Bun.file(path).slice(a, b)`: `serveLandmarks` in src/bun/index.ts serves the full build's
+`Resources/app/views/app/landmarks/opencities.{bin,json}` on `127.0.0.1`, port 0 (the system picks), with 206 and `Content-Range`,
+CORS `*` plus `Access-Control-Allow-Headers: range` (and an answer to OPTIONS), and the page learns the address by a host-message
+(`landmarks-local` → event `tv-desktop-landmarks`). WebView2 fetches `http://127.0.0.1:<port>` from `views://app` without complaint.
+Send `Cache-Control: no-store` and fetch with `cache: "no-store"`: with `no-cache`, 2 of 23 slices asked together failed with
+`net::ERR_CACHE_OPERATION_NOT_SUPPORTED` (a 206 without a validator, which the webview's cache cannot keep). The same pattern would
+serve a PMTiles or a COG from the bundle. Not run on macOS or Linux (WKWebView may refuse plain http to 127.0.0.1 from a custom
+scheme): the page falls back to the website there.
+
+In a CDP run, `Network.setBlockedURLs` with `*terrain-viewer.iconem.com*` takes the website away from the app alone, and the Network
+events give each request's Range, status and size. Moving a folder aside inside `dist/` does not leave it out of a build (it is copied
+under its new name): move it out of `dist/`.
+
 To run a build beside the installed apps: after `node gen-config.mjs --docs=online`, replace in electrobun.config.ts the name, the
 identifier (`com.iconem.lmtest-…`) and `baseUrl` (empty: no updater), `hutch electrobun build --env=stable` from a plain copy in
 C:\tmp (PowerShell), unpack `build/stable-win-x64/*-Setup.tar.zst` with Python's zstandard and start `bin/launcher.exe` with
