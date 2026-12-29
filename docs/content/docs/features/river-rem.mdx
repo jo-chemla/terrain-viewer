@@ -4,6 +4,8 @@ icon: MountainSnow
 description: Height above the river, live in the browser - the River REM app mode, and Iconem's companion River-REM app
 ---
 
+import { Gallery } from "@/components/gallery";
+
 <OpenInApp href="/?appMode=rem&viewMode=2d&lat=33.1467&lng=-91.1258&zoom=10.5&remRiver=named&remRiverName=Mississippi+River&splitStyle=side-by-side&showRasterBasemap=true&basemapPerView=true&overlayBasemapIdsB=custom-basemap-cat-cat-allmaps--ac79c53138d6b057&overlaysStack=top&showHillshade=false">Open the River REM mode on the Mississippi, beside Harold Fisk's 1944 map</OpenInApp>
 
 <LinkButtons quiet links={[
@@ -56,6 +58,28 @@ The same reach from IGN's LiDAR HD terrain (0.5 m, read as raw floats from the n
 
 **After Dan Coe: the Lena delta and the Ivalo River.** Two Featured bookmarks follow his [Lena River Delta](https://dancoecarto.com/lena-river-delta) (the whole delta's channels in white on blue, *REM Glacier*, every waterway in view, 0 to 8 m) and his [Ivalo River](https://dancoecarto.com/ivalo-river-geomorphology) (the Ivalojoki's meanders in pale blue on plum, *REM Lavender*, over the hillshade). A hundred and twenty-eight of his rivers, each picture opening the same place here, are on [REMs after Dan Coe](/features/rems-after-dan-coe).
 
+## Gallery: after Joe Davies
+
+[Joe Davies](https://x.com/joewdavies) posted "[Where rivers used to run](https://x.com/joewdavies/status/2137606809305403414)" on 28 December 2026: nine posters of European rivers as height above the river, from each country's lidar, "using Dan Coe's REM method", each with its place and coordinates. Below are eight of the same reaches as this mode draws them, live, from the default terrain (Mapterhorn, which carries the national lidar in these places). They are our renders, not copies of his maps, which are worth seeing for their typography and framing. Click a picture to enlarge it; its title opens the app at that view.
+
+<Gallery
+  groups={[
+    {
+      items: [
+        { title: "Rhine around Speyer, Germany (REM Copper, 0 to 10 m)", image: "/docs/screenshots/river-rem-gallery/rhine-speyer.jpg", alt: "River REM of the Rhine around Speyer in copper tones: the straightened channel between the loops of its former meanders", href: "/?appMode=rem&viewMode=2d&lat=49.32&lng=8.42&zoom=12.2&remColorRamp=rem-copper&showHillshade=false" },
+        { title: "Loire around Digoin, France (REM Glacier, 0 to 10 m)", image: "/docs/screenshots/river-rem-gallery/loire-digoin.jpg", alt: "River REM of the Loire around Digoin in pale blue: the channel belt and the Arroux joining from the north-east", href: "/?appMode=rem&viewMode=2d&lat=46.49&lng=3.95&zoom=12.3&remColorRamp=rem-glacier&showHillshade=false" },
+        { title: "Danube around Straubing, Germany (REM Lavender, 0 to 10 m)", image: "/docs/screenshots/river-rem-gallery/danube-straubing.jpg", alt: "River REM of the Danube around Straubing in lavender: scroll bars and cut-off loops on both banks", href: "/?appMode=rem&viewMode=2d&lat=48.89&lng=12.67&zoom=12.2&remColorRamp=rem-lavender&showHillshade=false" },
+        { title: "Ebro and Aragón near Calahorra, Spain (REM Magma, 0 to 10 m)", image: "/docs/screenshots/river-rem-gallery/ebro-calahorra.jpg", alt: "River REM of the Ebro near Calahorra in magma tones, the Aragón joining from the north", href: "/?appMode=rem&viewMode=2d&lat=42.25&lng=-1.78&zoom=12.3&remColorRamp=rem-magma&showHillshade=false" },
+        { title: "Trent upstream of Newark, England (REM Copper, 0 to 10 m)", image: "/docs/screenshots/river-rem-gallery/trent-newark.jpg", alt: "River REM of the Trent upstream of Newark in copper tones: a wide floodplain crossed by old channels", href: "/?appMode=rem&viewMode=2d&lat=53.07&lng=-0.91&zoom=12.4&remColorRamp=rem-copper&showHillshade=false" },
+        { title: "Wye near Hay-on-Wye, Wales (REM Blues, 0 to 10 m)", image: "/docs/screenshots/river-rem-gallery/wye-hay-on-wye.jpg", alt: "River REM of the Wye near Hay-on-Wye in blues: a narrow valley floor with the traces of former channels", href: "/?appMode=rem&viewMode=2d&lat=52.05&lng=-3.16&zoom=12.6&remColorRamp=rem-blues&showHillshade=false" },
+        { title: "Severn south of Welshpool, Wales (REM Magma, 0 to 5 m)", image: "/docs/screenshots/river-rem-gallery/severn-welshpool.jpg", alt: "River REM of the Severn south of Welshpool in magma tones: a floodplain covered in old meanders", href: "/?appMode=rem&viewMode=2d&lat=52.62&lng=-3.18&zoom=12.6&remMax=5&remColorRamp=rem-magma&showHillshade=false" },
+        { title: "Garonne around Castelsarrasin, France (REM Mako, 0 to 14 m)", image: "/docs/screenshots/river-rem-gallery/garonne-castelsarrasin.jpg", alt: "River REM of the Garonne around Castelsarrasin in mako tones: the river and its gravel pits in a broad floodplain", href: "/?appMode=rem&viewMode=2d&lat=44.01&lng=1.08&zoom=12.3&remMax=14&showHillshade=false" },
+      ],
+    },
+  ]}
+/>
+
+The positions are the ones printed on his posters. Each view sets only the place, the ramp and, twice, the range (5 m on the Severn and 14 m on the Garonne, as on his legends); the river is the one the mode picks, with the default detrending. His ninth poster, the Danube at Vienna with the Lobau, is left out: the regulated river and the city beside it come out as one pale block here.
 ## How to use it
 
 Click the sidebar's title and choose **River REM**, or open a link with `appMode=rem`. The sidebar keeps General Settings, the terrain source and the tools, and gets a **River REM** group of three panels in place of the Options group: **River Centerline**, **Detrending** (folded until wanted: its defaults rarely need a hand) and **REM Symbology**. The sidebar's fold all / expand all button moves them with the other sections.
@@ -292,6 +316,7 @@ The **Open In** list no longer carries it (December 2026, since this mode comput
 - **Iconem RiverREM_UI**, our original implementation (server engine around RiverREM; client engine with IDW, nearest centerline and EDT): [github.com/Iconem/RiverREM_UI](https://github.com/Iconem/RiverREM_UI), running at [rem.prod.heritagewatch.ai](https://rem.prod.heritagewatch.ai/).
 - **OpenTopography RiverREM**, the Python package: [github.com/OpenTopography/RiverREM](https://github.com/OpenTopography/RiverREM), [documentation](https://opentopography.github.io/RiverREM/), and the [announcement](https://opentopography.org/blog/new-package-automates-river-relative-elevation-model-rem-generation).
 - **Dan Coe**, [Creating REMs in QGIS: the IDW method](https://dancoecarto.com/creating-rems-in-qgis-the-idw-method), and his [river maps](https://dancoecarto.com/).
+- **Joe Davies**, [Where rivers used to run](https://x.com/joewdavies/status/2137606809305403414) (28 December 2026): nine lidar REM posters of European rivers, the inspiration of the [gallery](#gallery-after-joe-davies) above.
 - P. F. Felzenszwalb and D. P. Huttenlocher, [Distance Transforms of Sampled Functions](https://cs.brown.edu/people/pfelzens/dt/), *Theory of Computing* 8 (2012): the distance transform behind EDT.
 - G. Rong and T.-S. Tan, *Jump Flooding in GPU with Applications to Voronoi Diagram and Distance Transform*, ACM Symposium on Interactive 3D Graphics and Games (2006): the jump flood behind JFA.
 - H. N. Fisk, *Geological Investigation of the Alluvial Valley of the Lower Mississippi River*, US Army Corps of Engineers (1944): the meander maps of the split example.
