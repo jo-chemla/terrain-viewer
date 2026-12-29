@@ -44,15 +44,17 @@ import type { TileImage } from "./tile-image"
 // The formulas are plain functions of a 3 x 3 window (packages/dem-core, src/kernels/curvature.ts).
 import type { CurvatureMode } from "@iconem/dem-core"
 import { curvatureValues } from "@iconem/maplibre-dem-modes/analysis"
+import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
 export { computeCombined, computeProfileAndPlan, computeDetHessian, type CurvatureMode } from "@iconem/dem-core"
 
-const CURVATURE_URL_RE = /^curvature:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?mode=(combined|profile|plan|det-hessian|casorati|shape-index)$/
+// The end, `&compute=webgl2`, `webgpu` or `auto`, is the beta GPU path (lib/relief-compute.ts).
+const CURVATURE_URL_RE = new RegExp(String.raw`^curvature:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?mode=(combined|profile|plan|det-hessian|casorati|shape-index)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 export function buildCurvatureProtocolUrl(
   upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number, mode: CurvatureMode = "combined",
 ): string {
-  return `${buildProtocolUrl("curvature", upstreamTileTemplate, encoding, tileSize)}?mode=${mode}`
+  return `${buildProtocolUrl("curvature", upstreamTileTemplate, encoding, tileSize)}?mode=${mode}${reliefComputeQuery("&")}`
 }
 
 
@@ -77,5 +79,5 @@ export async function curvatureProtocol(
   // the formula picked once per tile, its numbers times the wire scale);
   // the address and the writing as Terrarium are this protocol's.
   const { dem, z, x, y, match } = parseModeUrl(params.url, CURVATURE_URL_RE)
-  return valuesTile(await curvatureValues(dem, z, x, y, match[7] as CurvatureMode, CURVATURE_ENCODE_SCALE, abortController.signal), dem.tileSize)
+  return valuesTile(await curvatureValues(dem, z, x, y, match[7] as CurvatureMode, CURVATURE_ENCODE_SCALE, abortController.signal, reliefComputeOf(match[8])), dem.tileSize)
 }

@@ -85,7 +85,7 @@ The worker's entry is `@iconem/dem-core/worker`. Without `Worker` (Node) everyth
 
 ## GPU paths (beta)
 
-The horizon kernel (sky-view factor, openness), local dominance, the local relief model and cast shadows also exist as a WebGL 2 fragment shader and as a WebGPU compute shader, in `src/gpu`. They answer values (a `Float32Array` in the kernel's own units; the shadow mask as pixels, like its kernel), not colours, from the same input as the CPU kernel:
+The horizon kernel (sky-view factor, openness), local dominance, the local relief model, cast shadows and the measures of a pixel and its neighbours (slope, aspect, TPI, TRI, roughness, the six curvatures, blobness, eigenvalue ratio, orientation: one "window" kernel for the fourteen) also exist as a WebGL 2 fragment shader and as a WebGPU compute shader, in `src/gpu`. They answer values (a `Float32Array` in the kernel's own units; the shadow mask as pixels, like its kernel), not colours, from the same input as the CPU kernel:
 
 ```ts
 import { computeHorizonValues, gpuHorizonValues } from "@iconem/dem-core"
@@ -96,10 +96,10 @@ if (!values) {                                              // null: compute on 
 }
 ```
 
-- `gpuHorizonValues`, `gpuLocalDominanceValues`, `gpuLocalReliefValues`, `gpuShadowPixels`: `("webgl2" | "webgpu" | "auto", input)`. `"auto"` tries WebGPU, then WebGL 2 (a path that is missing or fails hands the tile to the next).
+- `gpuHorizonValues`, `gpuLocalDominanceValues`, `gpuLocalReliefValues`, `gpuWindowValues`, `gpuShadowPixels`: `("webgl2" | "webgpu" | "auto", input)`. `gpuWindowValues` takes `{ padded, stride, n, halo, measure, pixelSizeM }`, `measure` one of `GPU_WINDOW_MEASURES` and `halo` at least `windowHalo(measure)` (1, or 2 for the structure tensor); it answers the kernel's numbers before any tile scale. `"auto"` tries WebGPU, then WebGL 2 (a path that is missing or fails hands the tile to the next).
 - They answer `null` when the path is absent (no float render target, no `navigator.gpu`, Node), when the context or the device is lost, or when the input does not fit the shader; the caller then runs the CPU kernel. `await gpuSupport()` tells what the page has, `gpuStats` counts the tiles of each path and the fallbacks.
 - The CPU kernels are the reference. Measured in Chrome on an NVIDIA laptop card: values within 2 × 10⁻⁵ of the CPU's (sky-view factor × 100, degrees), about one pixel in a thousand one Terrarium step away; cast shadows differ on about 0.2 % of the pixels, at shadow edges, because the GPU marches each pixel's own line where the CPU sweep blends two.
-- Worth it for the sky-view factor, openness and local dominance (5 to 40 times faster a tile). The local relief model and cast shadows are faster on the CPU. Numbers: the Performance page of the docs.
+- Worth it for the sky-view factor, openness and local dominance (5 to 40 times faster a tile). The window measures cost 5 to 20 ms a tile on the CPU and 6 to 10 ms on a GPU path asked for one tile; asked for a screen of tiles at once, as a map does, the GPU is 1.7 to 6.6 times faster, because the CPU computes them one after the other on the calling thread. The local relief model and cast shadows cost the same on either. Numbers: the Performance page of the docs.
 - The coarse levels of a job (the ancestor grids) stay on the GPU between tiles, as textures in WebGL 2 and buffers in WebGPU: 32 MB a path at most, least recently used out first, deleted as they leave and forgotten with a lost context or device. `setGpuLevelCacheBytes(bytes)` changes the bound (0: every tile sends its levels), `gpuLevelCache()` tells what is held. Only grids the core keeps are kept there; any other array is sent for each tile.
 - One WebGL 2 context and one WebGPU device serve every tile. The values are read back through a pixel buffer and a fence, so the page is not blocked; `setWebgl2Readback("sync")` reads at once (the fastest for one tile, and the thread waits for the GPU). The read is one float a pixel where the browser offers it. Other ways to read were measured in December 2026 (one buffer for several tiles, a plain read after the fence, one `mapAsync` for several tiles): none was faster when a map moves; the numbers are on the Performance page of the docs.
 

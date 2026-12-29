@@ -10,21 +10,23 @@ import {
 } from "./normal-derived-protocol"
 import type { TileImage } from "./tile-image"
 
-const ROUGHNESS_URL_RE = /^roughness:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
+// The end, `?compute=webgl2`, `webgpu` or `auto`, is the beta GPU path (lib/relief-compute.ts).
+const ROUGHNESS_URL_RE = new RegExp(String.raw`^roughness:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 export function buildRoughnessProtocolUrl(upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number): string {
-  return buildProtocolUrl("roughness", upstreamTileTemplate, encoding, tileSize)
+  return buildProtocolUrl("roughness", upstreamTileTemplate, encoding, tileSize) + reliefComputeQuery("?")
 }
 
-import { windowValues, WINDOW_MEASURES } from "@iconem/maplibre-dem-modes/analysis"
+import { measureValues } from "@iconem/maplibre-dem-modes/analysis"
+import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 export { roughnessValue } from "@iconem/dem-core"
 
 export async function roughnessProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
-  // The measure is the package's (windowValues of @iconem/maplibre-dem-modes/analysis);
+  // The measure is the package's (measureValues of @iconem/maplibre-dem-modes/analysis);
   // the address and the writing as Terrarium are this protocol's.
-  const { dem, z, x, y } = parseModeUrl(params.url, ROUGHNESS_URL_RE)
-  return valuesTile(await windowValues(dem, z, x, y, WINDOW_MEASURES.roughness, abortController.signal), dem.tileSize)
+  const { dem, z, x, y, match } = parseModeUrl(params.url, ROUGHNESS_URL_RE)
+  return valuesTile(await measureValues(dem, z, x, y, "roughness", abortController.signal, reliefComputeOf(match[7])), dem.tileSize)
 }

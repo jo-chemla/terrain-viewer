@@ -16,7 +16,23 @@ import { buildHorizonRays, horizonDirections, FAR_SUB_ANGLES, type HorizonKernel
 import type { LocalDominanceKernelInput } from "../kernels/local-dominance.ts"
 import type { ShadowKernelInput } from "../kernels/shadow.ts"
 
-export type GpuKernel = "horizon" | "localDominance" | "localRelief" | "shadow"
+export type GpuKernel = "horizon" | "localDominance" | "localRelief" | "shadow" | "window"
+
+/** The measures of the "window" kernel: one pixel and its neighbours, 3 × 3
+ *  (slope to shape-index) or, for the structure tensor's three, 5 × 5. The
+ *  shaders know a measure by its place in this list. */
+export const GPU_WINDOW_MEASURES = [
+  "slope", "aspect", "tpi", "tri", "roughness",
+  "combined", "profile", "plan", "det-hessian", "casorati", "shape-index",
+  "blobness", "eigen-ratio", "orientation",
+] as const
+export type WindowMeasure = (typeof GPU_WINDOW_MEASURES)[number]
+/** The first measure of the structure tensor (a halo of two pixels). */
+export const WINDOW_TENSOR = GPU_WINDOW_MEASURES.indexOf("blobness")
+/** Pixels a measure reads around the tile. */
+export function windowHalo(measure: WindowMeasure): number {
+  return GPU_WINDOW_MEASURES.indexOf(measure) >= WINDOW_TENSOR ? 2 : 1
+}
 
 export interface GpuJob {
   kind: GpuKernel
@@ -45,9 +61,9 @@ export const MAX_DIRECTIONS = 16
 // Where each number sits in `params`. The shaders read the same indices.
 export const P = {
   N: 0,
-  /** horizon, shadow: width of a padded row. localDominance, localRelief: width of the tile's own grid. */
+  /** horizon, shadow, window: width of a padded row. localDominance, localRelief: width of the tile's own grid. */
   STRIDE: 1,
-  /** horizon, shadow: the halo of the padded grid. */
+  /** horizon, shadow, window: the halo of the padded grid. */
   HALO: 2,
   /** horizon: directions. localDominance: directions (8). */
   DIRS: 3,
@@ -74,6 +90,10 @@ export const P = {
   STEPS: 52,
   /** shadow: the highest point a step can meet. */
   TOP: 53,
+  /** window: which measure, its place in GPU_WINDOW_MEASURES. */
+  MEASURE: 54,
+  /** window: 1 / the size of a pixel on the ground, metres. */
+  INV_RES: 55,
   GRID_W: 60,
   AUX_W: 61,
   LEVEL_W: 62,
@@ -213,6 +233,36 @@ export function localReliefJob(input: LocalReliefGpuInput): GpuJob | null {
     kind: "localRelief", n, params, grid: fine, gridW: fineWidth, gridH: fine.length / fineWidth,
     aux: EMPTY, auxW: 1, auxH: 1, levels: [coarse], levelW: coarseStride, levelH: coarseRows,
   }
+}
+
+export interface WindowGpuInput {
+  /** The tile and `halo` pixels around it (windowHalo of the measure, or
+   *  more): `stride` a row. */
+  padded: Float32Array
+  stride: number
+  n: number
+  halo: number
+  measure: WindowMeasure
+  /** The size of a pixel on the ground, metres (Mercator-corrected). */
+  pixelSizeM: number
+}
+
+/** A measure of the 3 × 3 window (slope, aspect, TPI, TRI, roughness, the
+ *  curvatures) or of the structure tensor (blobness, eigenvalue ratio,
+ *  orientation): the numbers of the kernels in ../kernels (slope.ts,
+ *  terrain.ts, curvature.ts, structure-tensor.ts), before any tile scale.
+ *  Null when the grid is not what the measure reads. */
+export function windowJob(input: WindowGpuInput): GpuJob | null {
+  const { padded, stride, n, halo, measure, pixelSizeM } = input
+  const index = GPU_WINDOW_MEASURES.indexOf(measure)
+  if (index < 0 || halo < windowHalo(measure) || stride < n + 2 * halo || padded.length % stride !== 0 || padded.length / stride < n + 2 * halo) return null
+  if (!(pixelSizeM > 0)) return null
+  const params = baseParams(n, stride, 1, 1, 1)
+  params[P.STRIDE] = stride
+  params[P.HALO] = halo
+  params[P.MEASURE] = index
+  params[P.INV_RES] = 1 / pixelSizeM
+  return { kind: "window", n, params, grid: padded, gridW: stride, gridH: padded.length / stride, aux: EMPTY, auxW: 1, auxH: 1, levels: [], levelW: 1, levelH: 1 }
 }
 
 /** Cast shadows, as a march of each pixel toward the sun: 1 in shadow, 0

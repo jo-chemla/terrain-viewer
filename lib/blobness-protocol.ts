@@ -46,15 +46,17 @@ import { terrariumTile } from "./elevation-encoding"
 import { toTileImage, type TileImage } from "./tile-image"
 import type { BlobnessMode } from "@iconem/dem-core"
 import { structureTensorValues } from "@iconem/maplibre-dem-modes/analysis"
+import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
 export { computeStructureTensor, computeBlobness, eigenRatioFromTensor, orientationFromTensor, type BlobnessMode } from "@iconem/dem-core"
 
-const BLOBNESS_URL_RE = /^blobness:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?mode=(blobness|eigen-ratio|orientation)$/
+// The end, `&compute=webgl2`, `webgpu` or `auto`, is the beta GPU path (lib/relief-compute.ts).
+const BLOBNESS_URL_RE = new RegExp(String.raw`^blobness:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?mode=(blobness|eigen-ratio|orientation)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 export function buildBlobnessProtocolUrl(
   upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number, mode: BlobnessMode = "blobness",
 ): string {
-  return `${buildProtocolUrl("blobness", upstreamTileTemplate, encoding, tileSize)}?mode=${mode}`
+  return `${buildProtocolUrl("blobness", upstreamTileTemplate, encoding, tileSize)}?mode=${mode}${reliefComputeQuery("&")}`
 }
 
 // The measure is the package's (structureTensorValues of @iconem/maplibre-dem-modes/analysis,
@@ -65,6 +67,6 @@ export async function blobnessProtocol(
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
   const { dem, z, x, y, match } = parseModeUrl(params.url, BLOBNESS_URL_RE)
-  const values = await structureTensorValues(dem, z, x, y, match[7] as BlobnessMode, abortController.signal)
+  const values = await structureTensorValues(dem, z, x, y, match[7] as BlobnessMode, abortController.signal, reliefComputeOf(match[8]))
   return { data: await toTileImage(terrariumTile(values), dem.tileSize, dem.tileSize) }
 }

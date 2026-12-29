@@ -1175,14 +1175,18 @@ export const SettingsDialog: React.FC<{ isOpen: boolean; onOpenChange: (open: bo
               <p className="text-xs text-muted-foreground">
                 Where the tiles of <span className="font-semibold text-foreground">Sky View Factor</span>,{" "}
                 <span className="font-semibold text-foreground">Openness</span>,{" "}
-                <span className="font-semibold text-foreground">Local Dominance</span> and{" "}
-                <span className="font-semibold text-foreground">Hard Shadows</span> are computed: on the CPU
-                (the default, in background workers), or on the graphics card with WebGL 2 or WebGPU.{" "}
+                <span className="font-semibold text-foreground">Local Dominance</span>,{" "}
+                <span className="font-semibold text-foreground">Hard Shadows</span>, the{" "}
+                <span className="font-semibold text-foreground">Local Relief Model</span> (pyramid) and the{" "}
+                <span className="font-semibold text-foreground">Terrain Analysis</span> modes (slope, aspect, TRI,
+                TPI, roughness, curvature, shape index, blobness, eigenvalue ratio, orientation) are computed:
+                on the CPU (the default), or on the graphics card with WebGL 2 or WebGPU.{" "}
                 <span className="font-semibold text-foreground">Auto</span> uses WebGPU where the browser
                 has it, else WebGL 2, else the CPU.
                 The graphics card computes the same values in 32-bit numbers (within 1/256 of a tile unit
                 of the CPU's; shadow edges can move by a pixel). A browser without the chosen path
-                computes on the CPU. The other modes are not affected.
+                computes on the CPU. The other modes are not affected (the metric Local Relief Model,
+                River REM, the difference of two terrains, the mound detector, iso-lines, contours).
               </p>
             </div>
 

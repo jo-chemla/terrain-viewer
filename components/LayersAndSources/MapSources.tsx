@@ -986,6 +986,8 @@ export const SlopeSource = memo(({
     titilerEndpoint: string
 }) => {
     const clientUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint)
+    // The beta GPU path is part of the address the builder writes (see NormalDerivedSource).
+    const compute = useAtomValue(reliefComputeAtom)
 
     if (!enabled) return null
 
@@ -1000,7 +1002,7 @@ export const SlopeSource = memo(({
                 // maxzoom too: react-map-gl never applies a changed maxzoom to a
                 // mounted Source, so the per-location coverage probe (see
                 // useClientDemUpstream) has to remount to take effect.
-                key={`slope-client-${terrainSource}-${clientUpstream.template}-z${clientUpstream.maxzoom}`}
+                key={`slope-client-${terrainSource}-${clientUpstream.template}-z${clientUpstream.maxzoom}-${compute}`}
                 type="raster-dem"
                 tiles={[url]}
                 tileSize={clientUpstream.tileSize}
@@ -1045,13 +1047,17 @@ interface NormalDerivedSourceProps {
 
 const NormalDerivedSource = memo(({ enabled, sourceId, terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint, buildUrl, keySuffix = "", lat, lng }: NormalDerivedSourceProps) => {
     const clientUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint, lat, lng)
+    // The beta GPU path (lib/relief-compute.ts) is part of the address most
+    // builders write: reading the setting here draws the source again when it
+    // changes, and the key gives the new path a source and tile cache of its own.
+    const compute = useAtomValue(reliefComputeAtom)
     if (!enabled || !clientUpstream) return null
     const url = buildUrl(clientUpstream.template, clientUpstream.encoding, clientUpstream.tileSize)
     return (
         <Source
             id={sourceId}
             // clientUpstream.template: same re-pick staleness reasoning as SlopeSource above.
-            key={`${sourceId}-${terrainSource}${keySuffix}-${clientUpstream.template}-z${clientUpstream.maxzoom}`}
+            key={`${sourceId}-${terrainSource}${keySuffix}-${clientUpstream.template}-z${clientUpstream.maxzoom}-${compute}`}
             type="raster-dem"
             tiles={[url]}
             tileSize={clientUpstream.tileSize}

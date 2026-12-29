@@ -83,7 +83,7 @@ The DEM itself is always fetched and decoded on the main thread: that is where M
 
 ## On the GPU (beta)
 
-Since 21 December 2026 the heavy modes also have two GPU paths, in `packages/dem-core/src/gpu`: a WebGL 2 fragment shader and a WebGPU compute shader. Both are off by default. In the app: **Settings > Beta > GPU compute for relief modes** (CPU, Auto, WebGL 2 or WebGPU; kept in the browser, not in the URL). In the packages: `compute: "cpu" | "webgl2" | "webgpu" | "auto"` on a mode. `"auto"` tries WebGPU, then WebGL 2, then the CPU: see [Which path first](#which-path-first).
+Since 21 December 2026 the heavy modes also have two GPU paths, in `packages/dem-core/src/gpu`: a WebGL 2 fragment shader and a WebGPU compute shader. Since 29 December the local relief model (pyramid) and the terrain analysis modes (slope, aspect, TRI, TPI, roughness, the curvatures, shape index, blobness, eigenvalue ratio, orientation) have them too: see [More modes](#more-modes-29-december). Both are off by default. In the app: **Settings > Beta > GPU compute for relief modes** (CPU, Auto, WebGL 2 or WebGPU; kept in the browser, not in the URL). In the packages: `compute: "cpu" | "webgl2" | "webgpu" | "auto"` on a mode. `"auto"` tries WebGPU, then WebGL 2, then the CPU: see [Which path first](#which-path-first).
 
 A GPU tile holds values, as a CPU tile does: the shader writes the measure as 32-bit floats, they are read back, and the same code writes the Terrarium bytes. So `color-relief`, the value under the pointer, iso-lines and the GeoTIFF export work unchanged. A float target is used and not a colour, because a colour would have to be decoded again and would lose bits. The path is part of the tile address, so the tile cache never mixes two paths, and a change of the setting draws the tiles again.
 
@@ -416,12 +416,15 @@ Which modes the setting reaches at all:
 | Sky view factor, openness (positive, negative) | tiles, the `horizon` kernel | yes |
 | Local dominance | tiles, the `localDominance` kernel | yes |
 | Cast shadows drawn as tiles (`shadowRenderer=raster`) | tiles, the `shadow` kernel | yes |
-| Local relief model | tiles; the `localRelief` kernel exists in both GPU paths, the app's `lrm://` does not ask for it (the CPU is faster, see the first table) | no: CPU |
-| Slope, aspect, TRI, TPI, roughness, curvature, shape index, blobness, eigen ratio, orientation, difference, River REM, mound detector, iso-lines, contours | tiles, CPU (3 × 3 windows and the like) | no: CPU |
+| Local relief model, pyramid | tiles, the `localRelief` kernel | yes, since 29 December (no faster: see [More modes](#more-modes-29-december)) |
+| Slope, aspect, TRI, TPI, roughness, curvature (combined, profile, plan, determinant of the Hessian, Casorati), shape index, blobness, eigenvalue ratio, orientation | tiles, the `window` kernel (one for the fourteen) | yes, since 29 December |
+| Local relief model, metric (Gaussian) | tiles, in the workers | no: CPU |
+| Difference of two terrains, River REM | tiles, CPU | no: CPU |
+| Mound detector, iso-lines, contours | vector tiles, CPU | no: CPU |
 | Normals, Phong and matcap as tiles | tiles, their own WebGL shaders, always | no |
 | Hillshade, hypsometric tint, Phong live, matcap live, terrain shadows live, building shadows | drawn by a shader on the map, no tile compute | not concerned |
 
-Measured on 27 December 2026 for every mode the setting reaches: Chrome 159, window on screen, NVIDIA RTX A1000 laptop, the app's dev server, a 1920 × 1080 map, Mapterhorn 512 px tiles, zoom 12, 2D unless said. The same pan as above (a jump to a place never drawn, until `idle`), the four choices in turn at each place in one page, in a balanced order (each choice in each position equally often: a choice that always follows WebGPU finds its levels on the GPU and reads 40 ms faster). Warm: the elevation is already decoded. Medians of 18 to 21 pans, 9 where marked *. Other work ran on the computer: read a difference under 30 ms as none.
+Measured on 27 December 2026 for every mode the setting reached that day (the table above is the state of 29 December; the modes added then are measured in [More modes](#more-modes-29-december)): Chrome 159, window on screen, NVIDIA RTX A1000 laptop, the app's dev server, a 1920 × 1080 map, Mapterhorn 512 px tiles, zoom 12, 2D unless said. The same pan as above (a jump to a place never drawn, until `idle`), the four choices in turn at each place in one page, in a balanced order (each choice in each position equally often: a choice that always follows WebGPU finds its levels on the GPU and reads 40 ms faster). Warm: the elevation is already decoded. Medians of 18 to 21 pans, 9 where marked *. Other work ran on the computer: read a difference under 30 ms as none.
 
 | A pan, warm, ms (median) | Tiles | CPU | WebGL 2 | WebGPU | Auto |
 |---|---|---|---|---|---|
@@ -474,15 +477,124 @@ Measured on 27 December 2026 for every mode the setting reaches: Chrome 159, win
 
 **In Firefox** (162, WebDriver BiDi, the same computer, 6 warm pans each): sky view 863 ms on the CPU, 172 with WebGL 2, 175 with WebGPU, 202 with Auto; local dominance 800, 192, 170, 168; two modes 1550, 312, 318, 253; cast shadows 224, 222, 228, 221. Auto was WebGPU for every tile, the pictures are the CPU's within 1 level (cast shadows as in Chrome). No difference between the GPU paths outside the noise.
 
+### More modes (29 December)
+
+Until 29 December 2026 the setting reached sky view, openness, local dominance and cast shadows. Every other mode was measured first, on the CPU, to see which would gain: Chrome 159, window on screen, NVIDIA RTX A1000 laptop, the app's dev server, Mapterhorn 512 px tiles, zoom 12, Mont Blanc, the elevation already decoded. "One tile" is the protocol's handler called in the page for one tile, the whole tile (grid put together, kernel, Terrarium bytes, picture), median of 12 to 14. "A pan" is the same pan as above on a 1920 × 1080 map, timed to the last tile of the mode loaded, median of 8, the tiles of the place computed afresh each time.
+
+| CPU, before any change | One tile, ms | A pan (12 to 15 tiles a mode), ms | Where it runs |
+|---|---|---|---|
+| TPI, TRI, curvature (combined) | 5 to 6 | 75 (TPI) | the page's thread |
+| Blobness, curvature (determinant of the Hessian, Casorati) | 7 to 8 | | the page's thread |
+| Roughness, curvature (profile, plan), eigenvalue ratio, slope | 10 to 12 | 135 (profile curvature) to 188 (slope) | the page's thread |
+| Shape index, aspect, orientation | 16 to 20 | 222 (shape index) to 289 (orientation) | the page's thread |
+| Four of them at once (aspect, profile curvature, shape index, orientation) | | 949 | the page's thread |
+| Eight of them at once | | 1426 | the page's thread |
+| Local relief model, pyramid, radius 16 and 64 | 3 | 73 to 80 | the page's thread |
+| Local relief model, metric, three scales (8, 18, 35 m and 50, 150, 400 m) | 29 to 43 | 260 | four workers |
+| Local relief model, metric, one scale (500 m) | 14 | | four workers |
+| Difference of two terrains | 5 | | the page's thread |
+| River REM tile (the trend grid already made) | 4 | | the page's thread |
+| Mound detector, local relief method | 21 | 367 | the page's thread |
+| Mound detector, difference of Gaussians | 109 | 2329 | the page's thread |
+
+None of the 3 × 3 modes reaches 30 ms a tile. But they run one after the other on the page's thread, so a screen of them adds up: 950 ms for four modes, 1.4 s for eight, during which the page answers nothing. That is what a GPU path can take away, and what decided:
+
+| Mode | Decision | Why |
+|---|---|---|
+| Slope, aspect, TRI, TPI, roughness, the five curvatures, shape index, blobness, eigenvalue ratio, orientation | **Ported, as one kernel** | A stack of four gains 500 to 740 ms a pan; one mode alone gains 50 to 250 ms when it costs 10 ms a tile or more (10 to 40 for the profile curvature), and nothing when it costs 5 (TPI, TRI, combined curvature), where it does not lose either. One kernel serves the fourteen, so the cheap ones cost no code of their own |
+| Local relief model, pyramid | **Wired** (the kernel existed) | No gain and no loss: 3 ms a tile on the CPU. Wired so that one setting covers the relief modes, and a stack with sky view and local dominance is not held back by it |
+| Local relief model, metric | Not ported | Its Gaussian is four box means by running sums: a cost that does not grow with the radius, and that needs the sum of the pixel before, which a shader does not have. A shader would read every pixel of the window instead (up to 110 a pass at the largest radius, eight passes a scale), and need passes chained on the GPU, which the jobs do not have. It already runs in the workers, off the page's thread |
+| Difference of two terrains, River REM tiles | Not ported | 4 to 5 ms a tile: under what sending and reading back cost |
+| Mound detector | Not ported | The heaviest by far (109 ms a tile, 2.3 s a pan, on the page's thread), but its output is points, not a picture: a dozen Gaussian levels, then a search for extrema over position and scale whose ties are settled by exact equality. In 32 bits the points found would not be the same. It would also need a dozen passes chained on the GPU and a dozen levels read back. The cheaper gain is to run it in the worker pool (four at once, the page free); not done here |
+| Iso-lines, contours | Not ported | Vector output |
+
+**The kernel.** `window` in `packages/dem-core/src/gpu` (`windowJob`, `gpuWindowValues`): one pixel and its neighbours, 3 × 3 for eleven measures and 5 × 5 for the structure tensor's three, the measure chosen by a number. Every height is read as its difference with the centre pixel, which is exact on Terrarium heights, so the 32-bit arithmetic works on small numbers whatever the altitude. Angles come from the shaders' own arctangent, as for openness. It is written three times (GLSL, WGSL, the plain function Node tests), like the others. The tile functions of `@iconem/maplibre-dem-modes/analysis` take `compute`, and `analysisMode` has the option.
+
+**One tile, and twelve asked at once** (one page, the three paths in turn; medians of 14 and of 7):
+
+| ms | CPU, one tile | WebGL 2 | WebGPU | CPU, twelve at once | WebGL 2 | WebGPU |
+|---|---|---|---|---|---|---|
+| Slope | 9.6 | 9.8 | 8.0 | 110 | 46 | 36 |
+| Aspect | 10.9 | 8.9 | 6.6 | 128 | 42 | 35 |
+| TRI | 5.6 | 9.4 | 6.5 | 60 | 42 | 35 |
+| TPI | 4.8 | 8.7 | 6.1 | 59 | 43 | 35 |
+| Roughness | 10.7 | 9.8 | 7.0 | 125 | 40 | 35 |
+| Curvature, combined | 5.5 | 10.0 | 6.5 | 63 | 48 | 38 |
+| Curvature, profile | 11.5 | 9.0 | 6.8 | 137 | 50 | 39 |
+| Curvature, plan | 11.2 | 9.3 | 7.8 | 135 | 47 | 39 |
+| Curvature, determinant of the Hessian | 10.3 | 9.9 | 6.8 | 120 | 48 | 41 |
+| Curvature, Casorati | 14.0 | 9.2 | 6.9 | 159 | 48 | 45 |
+| Shape index | 26.6 | 10.3 | 7.0 | 258 | 50 | 39 |
+| Blobness | 7.9 | 8.9 | 7.1 | 95 | 46 | 35 |
+| Eigenvalue ratio | 10.7 | 9.8 | 7.8 | 127 | 47 | 37 |
+| Orientation | 21.7 | 10.0 | 6.9 | 255 | 46 | 41 |
+| Local relief model, radius 16 | 2.9 | 8.8 | 6.9 | 34 | 46 | 34 |
+| Local relief model, radius 64 | 2.9 | 9.3 | 6.1 | 34 | 43 | 34 |
+
+- **A GPU tile costs 6 to 10 ms whatever the measure**; a CPU tile costs 5 to 27 ms. Asked alone, a cheap measure is faster on the CPU by 1 to 4 ms.
+- **Asked twelve at once, as a map asks them, the GPU is ahead for every window measure**: 35 to 45 ms on WebGPU against 59 to 258 ms, 1.7 to 6.6 times faster. The CPU computes its tiles one after the other; the GPU paths send twelve jobs and read them as they come.
+- The local relief model is equal on WebGPU and 10 ms behind on WebGL 2 for twelve tiles.
+
+**A pan in the app**, warm, the four choices in turn at each place in a balanced order, 12 pans each (two series of 6). Milliseconds to the last tile of the modes loaded, and to `idle` in brackets:
+
+| A pan, warm, ms (median) | Tiles | CPU | WebGL 2 | WebGPU | Auto |
+|---|---|---|---|---|---|
+| Slope | 12 to 15 | 164 (284) | 114 (199) | 91 (199) | 93 (200) |
+| Aspect | 12 to 15 | 180 (202) | 85 (365) | 74 (199) | 69 (205) |
+| TPI | 12 to 15 | 96 (210) | 86 (190) | 80 (188) | 91 (191) |
+| Curvature, profile | 12 to 15 | 140 (164) | 101 (185) | 102 (182) | 130 (200) |
+| Shape index | 12 to 15 | 202 (218) | 88 (191) | 80 (199) | 70 (189) |
+| Orientation | 12 to 15 | 322 (339) | 96 (195) | 76 (200) | 79 (210) |
+| Four modes (aspect, profile curvature, shape index, orientation) | 48 to 60 | 1081 (1168) | 565 (572) | 466 (471) | 340 (496) |
+| Eight modes (plus slope, TRI, TPI, roughness) | 96 to 120 | 1560 (1632) | 998 (1023) | 615 (752) | 867 (974) |
+| Local relief model, radius 16 | 12 to 15 | 92 (162) | 111 (177) | 96 (178) | 106 (182) |
+| Local relief model, radius 64 | 12 to 15 | 68 (206) | 86 (189) | 77 (202) | 78 (186) |
+| Local relief model over sky view (radius 16) and local dominance | 36 to 45 | 1474 (1478) | 222 (235) | 159 (163) | 193 (201) |
+
+- **Each run used the path it claims**: of 704 pans (20,424 tiles), none had a tile counted on another path, and Auto's 176 pans were all WebGPU (`window.__tv.gpu()` read before and after each pan). No tile was left unloaded.
+- **Four modes at once: 520 to 740 ms less** (1081 ms on the CPU, 340 to 565 on a GPU path). Eight: 560 to 950 ms less. WebGPU is ahead of WebGL 2 by 100 ms with four modes and by 380 with eight; "WebGPU" and "Auto" are the same code, and their gap (up to 250 ms on the eight-mode row) is the noise of 12 pans of a hundred tiles.
+- **One mode: 50 to 250 ms less to the last tile** for slope, aspect, shape index and orientation, 10 to 40 for the profile curvature, and nothing for TPI (5 to 16 ms, inside the noise). To `idle` most of it is hidden by the floor of about 200 ms.
+- **The local relief model alone: the same on the CPU and on WebGPU** (within 15 ms, the noise of 12 pans), about 20 ms more on WebGL 2. Nothing to gain, as its first measure said; nothing lost either.
+- A GPU tile of these modes still spends most of its 6 ms on the page's thread (the grid put together, the values copied to 64 bits and written as Terrarium, the picture made). Eight modes are 100 tiles: that is why they take 600 ms and more on the GPU too.
+
+**The picture against the CPU's**, a fresh load of one view (1500 × 880 pixels, levels of 255, the app's default colours), the three GPU choices alike unless said:
+
+| Mode | Largest difference | Pixels over 2 levels |
+|---|---|---|
+| Slope, TPI, roughness, curvature (Casorati), shape index, local relief model (radius 16 and 64) | 0 | 0 |
+| Aspect, TRI, curvature (combined, profile, plan, determinant of the Hessian), eigenvalue ratio | 1 | 0 |
+| Blobness | 3 | 2 (WebGPU) to 12 (WebGL 2) of 1,320,000 |
+| Orientation | 152 | 13 (WebGPU) to 36 (WebGL 2) of 1,320,000 |
+
+- **Orientation**: the pixels are those whose structure tensor is the same in every direction (a summit, a pit, ground with no grain). The angle is the arctangent of two numbers that are both zero but for rounding: the CPU's answer there is rounding too, and 32 bits round otherwise. On the 3.1 million pixels of twelve tiles, 17 (WebGPU) to 74 (WebGL 2) differ by more than 0.01 degree, up to the whole quarter turn. Not an error of a GPU path; left as it is.
+- **Blobness**: the default colours are drawn in bands; a value that sits on the edge of a band falls on either side. The values agree within one Terrarium step (1/256).
+- The values, read back from the tiles: within one Terrarium step of the CPU's on every pixel of twelve tiles for aspect, TRI, TPI, roughness, shape index, blobness, eigenvalue ratio and the local relief model (which is identical); slope within its step of 0.1 degree on 5 pixels; the curvatures within 4 steps (their tiles hold values up to 32768, which 32 bits keep to seven digits), far below a level of their colours. A curvature beyond the range a Terrarium tile holds (± 32768, far past the end of any colour ramp) is written with wrapped bytes by the CPU path too, so its bytes can differ where the picture does not.
+
+**A path that fails, in the app** (each forced in the page before it loads; slope, orientation and the local relief model, 24 tiles each):
+
+| Case | Setting on WebGPU | Setting on Auto | Setting on WebGL 2 | Picture against the CPU's |
+|---|---|---|---|---|
+| No `navigator.gpu` | the CPU | WebGL 2 | WebGL 2 | as without the failure |
+| The compute shader (WGSL) is refused | the CPU | WebGL 2 | WebGL 2 | as without the failure |
+| The fragment shader (GLSL) is refused | WebGPU | WebGPU | the CPU | as without the failure |
+| Both shaders refused | the CPU | the CPU | the CPU | identical (1 level on one load of slope) |
+| No WebGPU and no WebGL 2 | the CPU | the CPU | the CPU | identical |
+
+Every tile was counted on the path named, and none was left unloaded. The same cases are unit tests on stand-in paths that run the shaders' arithmetic: `packages/dem-core/test/gpu-window.test.ts` (each measure against its CPU kernel) and `packages/maplibre-dem-modes/test/gpu-modes.test.ts` (each mode's tile within 2 levels of the CPU's, Auto on WebGPU, WebGPU failing, no path at all).
+
+**Not tested**: Firefox, Safari, a phone, another graphics card, 256 px tiles, 3D, the modes of this section in the packages' demo pages. The lost device and the read that never answers were tested on 26 December for the path itself ([Which path first](#which-path-first)), not again for these kernels.
+
 ### What it means
 
-- A GPU path is worth it for sky view, openness and local dominance, and more so as the radius and the number of directions grow. It is not for the local relief model nor for cast shadows.
+- A GPU path is worth it for sky view, openness and local dominance, and more so as the radius and the number of directions grow. It is not for the local relief model nor for cast shadows: they cost the same either way.
+- For the terrain analysis modes (slope, aspect, TRI, TPI, roughness, curvature, shape index, blobness, eigenvalue ratio, orientation; 29 December, [more modes](#more-modes-29-december)) a tile is cheap on the CPU, 5 to 27 ms, but the tiles are computed one after the other on the page's thread. A GPU path takes 50 to 250 ms off a pan of one of the dearer ones and 500 to 950 ms off a pan of four to eight stacked. The cheapest (TPI, TRI, combined curvature) gain nothing alone and lose nothing.
 - In the app (27 December, [every mode](#every-mode-the-four-choices)): Auto is 8 to 17 times faster than the CPU on a warm pan of sky view, openness or local dominance at radius 32 and more (one mode or several), 2 to 4 times at radius 8, and the same as the CPU for cast shadows.
 - WebGL 2 and WebGPU are as fast as each other for a tile asked alone and for one mode on a screen. With more tiles at once (two modes, a large map) WebGPU is ahead by 15 to 26 %. `"auto"` tries WebGPU first since 26 December, and WebGL 2 where WebGPU is missing or fails (see [Which path first](#which-path-first)).
 - The compute runs on the page's own thread: the GPU does the work, but sending and reading back are not in a worker.
-- Keeping the ancestor grids between tiles took 1 to 7.5 ms off the GPU tiles that read them (26 December). It does not change which modes are worth the GPU: the local relief model is still faster on the CPU.
+- Keeping the ancestor grids between tiles took 1 to 7.5 ms off the GPU tiles that read them (26 December). It does not change which modes are worth the GPU: the local relief model is no faster there.
 - The read back has no cheaper form that holds in a pan (26 December): seven were tried, none kept.
-- Not measured: Safari, another graphics card, a phone, a computer with no separate graphics card. Firefox was measured for the order of the paths only.
+- Not measured: Safari, another graphics card, a phone, a computer with no separate graphics card. Firefox was measured for the order of the paths only, and not for the modes added on 29 December.
+- Still on the CPU, with the numbers that say why ([more modes](#more-modes-29-december)): the metric local relief model, the difference of two terrains, River REM, the mound detector, iso-lines and contours. The mound detector is the one that would gain most from leaving the page's thread, in the workers rather than on the GPU.
 
 ## Before and after the packages
 

@@ -5,7 +5,7 @@
 // arctangent can be from them. The shaders themselves (./glsl.ts, ./wgsl.ts)
 // are this function written twice more, and are compared with the CPU
 // kernels in a browser.
-import { P, type GpuJob } from "./jobs.ts"
+import { P, WINDOW_TENSOR, type GpuJob } from "./jobs.ts"
 
 const f = Math.fround
 const RAD_TO_DEG = f(180 / Math.PI)
@@ -24,6 +24,35 @@ export function atanf(x: number): number {
   p = f(f(f(p * z) * a) + a)
   const r = f(y + p)
   return x < 0 ? -r : r
+}
+
+const PI = f(Math.PI), HALF_PI = f(Math.PI / 2), TWO_OVER_PI = f(2 / Math.PI)
+
+/** The angle of (x, y), from atanf of a ratio at most 1: no overflow, and
+ *  exactly 0, a quarter or half a turn on the axes. */
+function atan2f(y: number, x: number): number {
+  const ax = Math.abs(x), ay = Math.abs(y)
+  const hi = Math.max(ax, ay)
+  if (hi === 0) return 0
+  let a = atanf(f(Math.min(ax, ay) / hi))
+  if (ay > ax) a = f(HALF_PI - a)
+  if (x < 0) a = f(PI - a)
+  return y < 0 ? -a : a
+}
+
+/** Blobness, the eigenvalue ratio or the orientation of a structure tensor. */
+function tensorValue(m: number, xx: number, yy: number, xy: number): number {
+  const trace = f(xx + yy)
+  if (trace < 1e-9) return 0
+  if (m === WINDOW_TENSOR) return f(f(f(f(xx * yy) - f(xy * xy)) / trace) * 1.5625)
+  const dif = f(xx - yy)
+  if (m === WINDOW_TENSOR + 1) {
+    const disc = f(Math.sqrt(f(f(dif * dif) + f(4 * f(xy * xy)))))
+    const lmax = f(f(trace + disc) * 0.5), lmin = f(f(trace - disc) * 0.5)
+    return lmax > 1e-12 ? f(f(lmin / lmax) * 100) : 0
+  }
+  const compass = f(180 - f(f(0.5 * atan2f(f(2 * xy), dif)) * RAD_TO_DEG))
+  return compass >= 180 ? f(compass - 180) : compass
 }
 
 /** Runs a job: n × n values. */
@@ -119,6 +148,67 @@ export function runReference(job: GpuJob): Float32Array {
       for (let col = 0; col < n; col++) {
         const gx = levelCoord(P.LEVEL, 1, col)
         out[row * n + col] = -bilinearDiff(0, gx, 0, 0, gy, 0, 0, grid[row * gridW + col])
+      }
+    }
+  } else if (job.kind === "window") {
+    // One pixel and its neighbours, every height as its difference with the
+    // centre pixel (see WINDOW in ./glsl.ts, the same lines).
+    const halo = p[P.HALO], m = p[P.MEASURE], inv = p[P.INV_RES], inv2 = f(inv * inv)
+    const e = new Float32Array(25)
+    const sq = (x: number) => f(x * x)
+    for (let row = 0; row < n; row++) {
+      for (let col = 0; col < n; col++) {
+        const base = (row + halo) * gridW + col + halo
+        const c = grid[base]
+        let v = 0
+        if (m >= WINDOW_TENSOR) {
+          for (let j = 0; j < 25; j++) e[j] = grid[base + (Math.floor(j / 5) - 2) * gridW + (j % 5) - 2] - c
+          let xx = 0, yy = 0, xy = 0
+          for (let dr = 0; dr < 3; dr++) {
+            for (let dc = 0; dc < 3; dc++) {
+              const o = dr * 5 + dc
+              const gx = f(f(f(f(e[o] - e[o + 2]) + f(2 * f(e[o + 5] - e[o + 7]))) + f(e[o + 10] - e[o + 12])) * inv)
+              const gy = f(f(f(f(e[o + 10] - e[o]) + f(2 * f(e[o + 11] - e[o + 1]))) + f(e[o + 12] - e[o + 2])) * inv)
+              xx = f(xx + f(gx * gx)); yy = f(yy + f(gy * gy)); xy = f(xy + f(gx * gy))
+            }
+          }
+          v = tensorValue(m, f(xx / 9), f(yy / 9), f(xy / 9))
+        } else {
+          const d0 = f(grid[base - gridW - 1] - c), d1 = f(grid[base - gridW] - c), d2 = f(grid[base - gridW + 1] - c)
+          const d3 = f(grid[base - 1] - c), d5 = f(grid[base + 1] - c)
+          const d6 = f(grid[base + gridW - 1] - c), d7 = f(grid[base + gridW] - c), d8 = f(grid[base + gridW + 1] - c)
+          if (m <= 1) {
+            const gx = f(f(f(f(d0 - d2) + f(2 * f(d3 - d5))) + f(d6 - d8)) * inv)
+            const gy = f(f(f(f(d6 - d0) + f(2 * f(d7 - d1))) + f(d8 - d2)) * inv)
+            if (m === 0) v = f(atanf(f(f(Math.sqrt(f(sq(gx) + sq(gy)))) * 0.125)) * RAD_TO_DEG)
+            else { v = f(atan2f(gx, gy) * RAD_TO_DEG); if (v < 0) v = f(v + 360) }
+          } else if (m === 2) {
+            v = f(0 - f(f(f(f(f(f(f(f(d0 + d1) + d2) + d3) + d5) + d6) + d7) + d8) * 0.125))
+          } else if (m === 3) {
+            v = f(Math.sqrt(f(f(f(f(f(f(f(sq(d0) + sq(d1)) + sq(d2)) + sq(d3)) + sq(d5)) + sq(d6)) + sq(d7)) + sq(d8))))
+          } else if (m === 4) {
+            v = f(Math.max(d0, d1, d2, d3, d5, d6, d7, d8, 0) - Math.min(d0, d1, d2, d3, d5, d6, d7, d8, 0))
+          } else if (m === 5) {
+            v = f(f(f(f(f(f(d1 + d3) + d5) + d7) * inv) * inv) * 100)
+          } else if (m === 10) {
+            const tr = f(f(d5 + d3) + f(d7 + d1)), df = f(f(d5 + d3) - f(d7 + d1)), s = f(f(f(d2 - d0) + f(d6 - d8)) * 0.25)
+            v = f(0 - f(TWO_OVER_PI * atan2f(tr, f(Math.sqrt(f(sq(df) + f(4 * sq(s))))))))
+          } else {
+            const pp = f(f(f(d5 - d3) * inv) * 0.5), q = f(f(f(d7 - d1) * inv) * 0.5)
+            const r = f(f(d5 + d3) * inv2), t = f(f(d7 + d1) * inv2), s = f(f(f(f(d2 - d0) + f(d6 - d8)) * inv2) * 0.25)
+            const g = f(sq(pp) + sq(q))
+            if (m === 6) {
+              if (g >= 1e-12) v = f(f(100 * f(f(f(f(r * pp) * pp) + f(f(f(2 * s) * pp) * q)) + f(f(t * q) * q))) / f(f(g * f(1 + g)) * f(Math.sqrt(f(1 + g)))))
+            } else if (m === 7) {
+              if (g >= 1e-12) v = f(f(100 * f(f(f(f(r * q) * q) - f(f(f(2 * s) * pp) * q)) + f(f(t * pp) * pp))) / f(g * f(Math.sqrt(g))))
+            } else if (m === 8) {
+              v = f(f(f(r * t) - sq(s)) * 10000)
+            } else {
+              v = f(50 * f(Math.sqrt(f(f(sq(f(r + t)) + sq(f(r - t))) + f(4 * sq(s))))))
+            }
+          }
+        }
+        out[row * n + col] = v
       }
     }
   } else {

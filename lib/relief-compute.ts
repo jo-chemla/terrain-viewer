@@ -1,9 +1,11 @@
-// Where the heavy relief tiles are computed: the beta setting "GPU compute
-// for relief modes" (Settings > Beta; local, not in the URL).
+// Where the relief and analysis tiles are computed: the beta setting "GPU
+// compute for relief modes" (Settings > Beta; local, not in the URL).
 //
 // The setting lives in lib/settings-atoms.ts (reliefComputeAtom), which keeps
 // this module's copy in step: the tile-address builders of sky view,
-// openness, local dominance and cast shadows read it here, so they need no
+// openness, local dominance, cast shadows, the local relief model (pyramid)
+// and, since 2026-12-29, slope, aspect, TRI, TPI, roughness, the curvatures
+// and the structure tensor's measures read it here, so they need no
 // argument for it and the tile service, which has no settings, builds the
 // addresses it always built.
 //

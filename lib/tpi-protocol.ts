@@ -10,21 +10,23 @@ import {
 } from "./normal-derived-protocol"
 import type { TileImage } from "./tile-image"
 
-const TPI_URL_RE = /^tpi:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
+// The end, `?compute=webgl2`, `webgpu` or `auto`, is the beta GPU path (lib/relief-compute.ts).
+const TPI_URL_RE = new RegExp(String.raw`^tpi:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 export function buildTpiProtocolUrl(upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number): string {
-  return buildProtocolUrl("tpi", upstreamTileTemplate, encoding, tileSize)
+  return buildProtocolUrl("tpi", upstreamTileTemplate, encoding, tileSize) + reliefComputeQuery("?")
 }
 
-import { windowValues, WINDOW_MEASURES } from "@iconem/maplibre-dem-modes/analysis"
+import { measureValues } from "@iconem/maplibre-dem-modes/analysis"
+import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 export { tpiValue } from "@iconem/dem-core"
 
 export async function tpiProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
-  // The measure is the package's (windowValues of @iconem/maplibre-dem-modes/analysis);
+  // The measure is the package's (measureValues of @iconem/maplibre-dem-modes/analysis);
   // the address and the writing as Terrarium are this protocol's.
-  const { dem, z, x, y } = parseModeUrl(params.url, TPI_URL_RE)
-  return valuesTile(await windowValues(dem, z, x, y, WINDOW_MEASURES.tpi, abortController.signal), dem.tileSize)
+  const { dem, z, x, y, match } = parseModeUrl(params.url, TPI_URL_RE)
+  return valuesTile(await measureValues(dem, z, x, y, "tpi", abortController.signal, reliefComputeOf(match[7])), dem.tileSize)
 }

@@ -3,7 +3,7 @@
 // and ./glsl.ts, line for line; the indices of `P` are those of P in
 // ./jobs.ts. Everything is a storage buffer (no texture): the grids are read
 // by index, as the CPU kernels read them.
-import { P as I, type GpuKernel } from "./jobs.ts"
+import { P as I, WINDOW_TENSOR as T, type GpuKernel } from "./jobs.ts"
 
 const COMMON = /* wgsl */ `
 @group(0) @binding(0) var<storage, read> P: array<f32>;
@@ -72,7 +72,7 @@ fn levelCoord(base: i32, offset: i32, i: i32) -> f32 {
 }
 `
 
-const main = (body: string) => /* wgsl */ `${COMMON}
+const main = (body: string, before = "") => /* wgsl */ `${COMMON}${before}
 @compute @workgroup_size(8, 8)
 fn main(@builtin(global_invocation_id) id: vec3u) {
   let n = i32(P[${I.N}]);
@@ -174,9 +174,113 @@ const SHADOW = main(`
   }
   O[row * n + col] = shadow;`)
 
+// One pixel and its neighbours: see WINDOW in ./glsl.ts, the same lines.
+const WINDOW = main(`
+  let halo = i32(P[${I.HALO}]);
+  let m = i32(P[${I.MEASURE}]);
+  let inv = P[${I.INV_RES}];
+  let px = col + halo;
+  let py = row + halo;
+  let c = grid(px, py);
+  var v = 0.0;
+  if (m >= ${T}) {
+    var e: array<f32, 25>;
+    for (var j = 0; j < 25; j++) { e[j] = grid(px + j % 5 - 2, py + j / 5 - 2) - c; }
+    var xx = 0.0;
+    var yy = 0.0;
+    var xy = 0.0;
+    for (var dr = 0; dr < 3; dr++) {
+      for (var dc = 0; dc < 3; dc++) {
+        let o = dr * 5 + dc;
+        let gx = ((e[o] - e[o + 2]) + 2.0 * (e[o + 5] - e[o + 7]) + (e[o + 10] - e[o + 12])) * inv;
+        let gy = ((e[o + 10] - e[o]) + 2.0 * (e[o + 11] - e[o + 1]) + (e[o + 12] - e[o + 2])) * inv;
+        xx += gx * gx;
+        yy += gy * gy;
+        xy += gx * gy;
+      }
+    }
+    v = tensorValue(m, xx / 9.0, yy / 9.0, xy / 9.0);
+  } else {
+    let d0 = grid(px - 1, py - 1) - c;
+    let d1 = grid(px, py - 1) - c;
+    let d2 = grid(px + 1, py - 1) - c;
+    let d3 = grid(px - 1, py) - c;
+    let d5 = grid(px + 1, py) - c;
+    let d6 = grid(px - 1, py + 1) - c;
+    let d7 = grid(px, py + 1) - c;
+    let d8 = grid(px + 1, py + 1) - c;
+    if (m <= 1) {
+      let gx = ((d0 - d2) + 2.0 * (d3 - d5) + (d6 - d8)) * inv;
+      let gy = ((d6 - d0) + 2.0 * (d7 - d1) + (d8 - d2)) * inv;
+      if (m == 0) { v = atanf(sqrt(gx * gx + gy * gy) * 0.125) * RAD_TO_DEG; }
+      else { v = atan2f(gx, gy) * RAD_TO_DEG; if (v < 0.0) { v += 360.0; } }
+    } else if (m == 2) {
+      v = 0.0 - (d0 + d1 + d2 + d3 + d5 + d6 + d7 + d8) * 0.125;
+    } else if (m == 3) {
+      v = sqrt(d0 * d0 + d1 * d1 + d2 * d2 + d3 * d3 + d5 * d5 + d6 * d6 + d7 * d7 + d8 * d8);
+    } else if (m == 4) {
+      let hi = max(max(max(d0, d1), max(d2, d3)), max(max(d5, d6), max(d7, d8)));
+      let lo = min(min(min(d0, d1), min(d2, d3)), min(min(d5, d6), min(d7, d8)));
+      v = max(hi, 0.0) - min(lo, 0.0);
+    } else if (m == 5) {
+      v = (d1 + d3 + d5 + d7) * inv * inv * 100.0;
+    } else if (m == 10) {
+      let tr = (d5 + d3) + (d7 + d1);
+      let df = (d5 + d3) - (d7 + d1);
+      let s = ((d2 - d0) + (d6 - d8)) * 0.25;
+      v = 0.0 - 0.6366197723675814 * atan2f(tr, sqrt(df * df + 4.0 * s * s));
+    } else {
+      let inv2 = inv * inv;
+      let p = (d5 - d3) * inv * 0.5;
+      let q = (d7 - d1) * inv * 0.5;
+      let r = (d5 + d3) * inv2;
+      let t = (d7 + d1) * inv2;
+      let s = ((d2 - d0) + (d6 - d8)) * inv2 * 0.25;
+      let g = p * p + q * q;
+      if (m == 6) { if (g >= 1.0e-12) { v = 100.0 * (r * p * p + 2.0 * s * p * q + t * q * q) / (g * (1.0 + g) * sqrt(1.0 + g)); } }
+      else if (m == 7) { if (g >= 1.0e-12) { v = 100.0 * (r * q * q - 2.0 * s * p * q + t * p * p) / (g * sqrt(g)); } }
+      else if (m == 8) { v = (r * t - s * s) * 10000.0; }
+      else { v = 50.0 * sqrt((r + t) * (r + t) + (r - t) * (r - t) + 4.0 * s * s); }
+    }
+  }
+  O[row * n + col] = v;`, /* wgsl */ `
+const PI: f32 = 3.141592653589793;
+const HALF_PI: f32 = 1.5707963267948966;
+
+fn atan2f(y: f32, x: f32) -> f32 {
+  let ax = abs(x);
+  let ay = abs(y);
+  let hi = max(ax, ay);
+  if (hi == 0.0) { return 0.0; }
+  var a = atanf(min(ax, ay) / hi);
+  if (ay > ax) { a = HALF_PI - a; }
+  if (x < 0.0) { a = PI - a; }
+  if (y < 0.0) { return -a; }
+  return a;
+}
+
+fn tensorValue(m: i32, xx: f32, yy: f32, xy: f32) -> f32 {
+  let trace = xx + yy;
+  if (trace < 1.0e-9) { return 0.0; }
+  if (m == ${T}) { return (xx * yy - xy * xy) / trace * 1.5625; }
+  let dif = xx - yy;
+  if (m == ${T + 1}) {
+    let disc = sqrt(dif * dif + 4.0 * xy * xy);
+    let lmax = (trace + disc) * 0.5;
+    let lmin = (trace - disc) * 0.5;
+    if (lmax > 1.0e-12) { return lmin / lmax * 100.0; }
+    return 0.0;
+  }
+  let compass = 180.0 - 0.5 * atan2f(2.0 * xy, dif) * RAD_TO_DEG;
+  if (compass >= 180.0) { return compass - 180.0; }
+  return compass;
+}
+`)
+
 export const COMPUTE_WGSL: Record<GpuKernel, string> = {
   horizon: HORIZON,
   localDominance: LOCAL_DOMINANCE,
   localRelief: LOCAL_RELIEF,
   shadow: SHADOW,
+  window: WINDOW,
 }
