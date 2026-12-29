@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { gzipSync } from "node:zlib"
 import assert from "node:assert/strict"
 import index from "./landmark-index.json"
-import { cellOf, decodeOutline, LANDMARK_SOURCE_IDS, landmarksCredit, landmarksFetch, landmarkSourceOf, MERGED_CATALOGUE_URL, mergeLandmarks, neighborsNear, openCitiesCatalog, samePlace, shareInside, type LandmarkAsset, type LandmarkSourceId } from "./landmark-sources"
+import { cellOf, codriverModels, decodeOutline, LANDMARK_SOURCE_IDS, landmarksCredit, landmarksFetch, landmarkSourceOf, MERGED_CATALOGUE_URL, mergeLandmarks, neighborsNear, openCitiesCatalog, samePlace, shareInside, type LandmarkAsset, type LandmarkSourceId } from "./landmark-sources"
 
 // Near the equator a hundred-thousandth of a degree is 1.11 m both ways.
 const M = 1 / 111319.49
@@ -69,7 +69,7 @@ test("the index: outlines decode around their model", () => {
   const [x, y] = eiffel[0][0][0]
   assert.ok(Math.abs(x - 2.2945) < 0.002 && Math.abs(y - 48.8583) < 0.002)
   assert.deepEqual(eiffel[0][0][0], eiffel[0][0].at(-1)) // closed
-  for (const m of index.codriver.models) {
+  for (const m of codriverModels(index.codriver)) {
     const [w, s, e, n] = m.bounds, pad = 1e-4
     for (const [outer] of decodeOutline(m.outline)) for (const [px, py] of outer) assert.ok(px > w - pad && px < e + pad && py > s - pad && py < n + pad, `${m.id}: ${px}, ${py}`)
   }
@@ -208,7 +208,7 @@ test("OpenCities: models are slices of one pack, with or without Range", async (
   const glbs = [new TextEncoder().encode("glTF the far gherkin"), new TextEncoder().encode("glTF the near gherkin, finer")]
   const zipped = glbs.map((g) => new Uint8Array(gzipSync(g)))
   const pack = new Uint8Array([...new Uint8Array(7), ...zipped[0], ...zipped[1]])
-  const outline = index.codriver.models.find((m) => m.id === "london-the-gherkin" || /gherkin/.test(m.id))!
+  const outline = codriverModels(index.codriver).find((m) => m.id === "london-the-gherkin" || /gherkin/.test(m.id))!
   const list = {
     commit: "e93776c5048ff446189f739bb720c229aaa8b8b8", pack: { bytes: pack.length, sha256: "ab".repeat(32) }, credits: ["Boris Bikes, Altan Tutar and contributors (MIT), model by altanapps"],
     models: [
@@ -268,6 +268,72 @@ test("OpenCities in the desktop app: the list and the pack come from the website
     assert.equal(await (await get(cross.lods.low.url)).text(), "glTF the papal cross")
     assert.equal(await (await get(cross.lods.low.url)).text(), "glTF the papal cross")
     assert.deepEqual(asked, [`${site}.json`, `${site}.bin?v=efefefefefef bytes=0-${zipped.length - 1}`, `${site}.bin?v=efefefefefef`])
+  } finally { globalThis.fetch = real; delete scope.location }
+})
+
+test("OpenCities in the full desktop app: its own copy by slices, the website's when that port is gone", async () => {
+  const glbs = [new TextEncoder().encode("glTF the papal cross"), new TextEncoder().encode("glTF the papal cross, finer")]
+  const zipped = glbs.map((g) => new Uint8Array(gzipSync(g))), pack = new Uint8Array([...zipped[0], ...zipped[1]])
+  const model = { id: "warsaw/papal-cross-warsaw", name: "Papal Cross", anchor: [21.0128, 52.2412], bounds: [21.0127, 52.2411, 21.0129, 52.2413], height: 9, far: [0, zipped[0].length, glbs[0].length], near: [zipped[0].length, zipped[1].length, glbs[1].length], credit: 0, outline: [] }
+  const list = { commit: "e93776c5048f", pack: { bytes: pack.length, sha256: "12".repeat(32) }, credits: ["OpenCities (MIT)"], models: [model] }
+  const own = "http://127.0.0.1:50123/landmarks/opencities", site = "https://terrain-viewer.iconem.com/landmarks/opencities"
+  const real = globalThis.fetch, asked: string[] = []
+  const scope = globalThis as { location?: unknown; __electrobunSendToHost?: unknown; addEventListener?: unknown; removeEventListener?: unknown }
+  const kept = { add: scope.addEventListener, remove: scope.removeEventListener }
+  let heard: ((ev: unknown) => void) | null = null, port = true, sitePack = "12".repeat(32)
+  scope.location = { protocol: "views:" }
+  scope.addEventListener = (_: string, listener: (ev: unknown) => void) => { heard = listener }
+  scope.removeEventListener = () => { heard = null }
+  // The main process answers the page's question with an event.
+  scope.__electrobunSendToHost = (message: { type: string }) => { if (message.type === "landmarks-local") queueMicrotask(() => heard?.({ detail: { url: "http://127.0.0.1:50123/landmarks/" } })) }
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const range = new Headers(init?.headers).get("range")
+    asked.push(`${input}${range ? ` ${range}` : ""}`)
+    const [, from, to] = /bytes=(\d+)-(\d+)/.exec(range ?? "") ?? []
+    const slice = () => new Response(pack.slice(Number(from), Number(to) + 1) as BodyInit, { status: 206 })
+    if (input.startsWith(own)) { if (!port) throw new TypeError("Failed to fetch"); return input === `${own}.json` ? Response.json(list) : slice() }
+    if (input === `${site}.json`) return Response.json({ ...list, pack: { ...list.pack, sha256: sitePack } })
+    if (input.startsWith(`${site}.bin`)) return slice()
+    return new Response("", { status: 404 })
+  }) as typeof fetch
+  try {
+    const [cross] = await (await openCitiesCatalog()).cell(cellOf([21.0128, 52.2412]))
+    const get = landmarksFetch(["opencities"])
+    assert.equal(await (await get(cross.lods.low.url)).text(), "glTF the papal cross")
+    assert.deepEqual(asked, [`${own}.json`, `${own}.bin?v=121212121212 bytes=0-${zipped[0].length - 1}`])
+    // The port is gone, and the website has another pack: nothing is read from it.
+    port = false; sitePack = "34".repeat(32); asked.length = 0
+    assert.equal((await get(cross.lods.detail!.url)).status, 502)
+    assert.deepEqual(asked, [`${own}.bin?v=121212121212 bytes=${zipped[0].length}-${pack.length - 1}`, `${site}.json`])
+  } finally {
+    globalThis.fetch = real; delete scope.location; delete scope.__electrobunSendToHost
+    scope.addEventListener = kept.add; scope.removeEventListener = kept.remove
+  }
+})
+
+test("OpenCities in the full desktop app: the website's slice when the port is gone and the pack is the same", async () => {
+  const glb = new TextEncoder().encode("glTF the mermaid"), zipped = new Uint8Array(gzipSync(glb))
+  const list = { commit: "e93776c5048f", pack: { bytes: zipped.length, sha256: "56".repeat(32) }, credits: ["OpenCities (MIT)"], models: [{ id: "warsaw/mermaid", name: "Mermaid", anchor: [21.0128, 52.2412], bounds: [21.0127, 52.2411, 21.0129, 52.2413], height: 9, far: [0, zipped.length, glb.length], credit: 0, outline: [] }] }
+  const own = "http://127.0.0.1:50123/landmarks/opencities", site = "https://terrain-viewer.iconem.com/landmarks/opencities"
+  const real = globalThis.fetch, asked: string[] = [], scope = globalThis as { location?: unknown }
+  let port = true
+  scope.location = { protocol: "views:" } // the address of the app's own copy is remembered from the test above
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const range = new Headers(init?.headers).get("range")
+    asked.push(`${input}${range ? ` ${range}` : ""}`)
+    if (input.startsWith(own)) { if (!port) throw new TypeError("Failed to fetch"); return Response.json(list) }
+    if (input === `${site}.json`) return Response.json(list)
+    if (input.startsWith(`${site}.bin`)) return new Response(zipped as BodyInit, { status: 206 })
+    return new Response("", { status: 404 })
+  }) as typeof fetch
+  try {
+    const [mermaid] = await (await openCitiesCatalog()).cell(cellOf([21.0128, 52.2412]))
+    port = false
+    const get = landmarksFetch(["opencities"])
+    assert.equal(await (await get(mermaid.lods.low.url)).text(), "glTF the mermaid")
+    assert.equal(await (await get(mermaid.lods.low.url)).text(), "glTF the mermaid")
+    const slice = `bin?v=565656565656 bytes=0-${zipped.length - 1}`
+    assert.deepEqual(asked, [`${own}.json`, `${own}.${slice}`, `${site}.json`, `${site}.${slice}`, `${site}.${slice}`])
   } finally { globalThis.fetch = real; delete scope.location }
 })
 

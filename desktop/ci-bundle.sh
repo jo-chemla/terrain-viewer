@@ -27,7 +27,9 @@ if [ ! -f tile-service/server.mjs ]; then
   py=$(command -v python3 || command -v python)
   "$py" ../qgis-plugin/make_zip.py --server-dir "$target" tile-service
 fi
-node gen-config.mjs --docs="$docs" --tile-service=required
+# The full build carries OpenCities' landmark models (dist/landmarks/, 29 MB),
+# served to the page by the main process; the light one reads the website.
+node gen-config.mjs --docs="$docs" --tile-service=required --landmarks=required
 
 if [ "$(uname -s)" != "Darwin" ] && [ "$(uname -s)" != "Linux" ] && [ -z "${COTTONTAIL_NAMED:-}" ]; then
   # cottontail.exe (the Bun-compatible runtime that owns the window) ships
