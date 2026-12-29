@@ -34,11 +34,11 @@ import { sanitizeExportName, defaultExportName } from "@/lib/export-names"
 import { track } from "@/lib/analytics"
 import {
   EARTH_CIRCUMFERENCE_M, MANY_TILES, PAPER_SIZES, POSTER_MADE_WITH, POSTER_STYLES, clampFrame, formatCoordinates, formatScale, frameCenter, frameCorners, posterSidecars, frameFromCorners, frameGroundWidthM, latFromMercatorY,
-  lngFromMercatorX, mapScale, mercatorX, mercatorY, paperMm, paperPixels, posterLayout, posterPieces, reshapeFrame, tileNeedText,
+  lngFromMercatorX, mapScale, mercatorX, mercatorY, paperMm, paperPixels, posterLayout, posterPieces, posterShareUrl, reshapeFrame, tileNeedText,
   type PaperId, type PosterDpi, type PosterFormat, type PosterFrame, type PosterLayout, type PosterOrientation, type PosterStyle, type PosterView, type Rect,
 } from "@/lib/poster"
 import {
-  DEFAULT_POSTER_OPTIONS, maxPieceCanvasPx, pictureAspect, picturePrintWidthMm, posterCredits, posterFile, posterNoticesFor, posterTileNeeds, renderPoster, seenHasNoScale, PosterSheetLostError,
+  DEFAULT_POSTER_OPTIONS, maxPieceCanvasPx, pictureAspect, picturePrintWidthMm, posterCredits, posterFile, posterNoticesFor, posterTileNeeds, renderPoster, seenCentre, seenHasNoScale, PosterSheetLostError,
   type PosterOptions, type PosterTarget,
 } from "@/lib/poster-render"
 import { riverRemTrendExtent } from "@/lib/river-rem-protocol"
@@ -93,7 +93,7 @@ function fitRect(map: MaplibreMap, aspect: number, share: number, around: Around
  *  as large as fits beside the panel, in the middle of that room. It need
  *  not be centred on the view's centre of perspective: the print draws the
  *  rectangle as the part of the screen's perspective it is. */
-const seenFrameRect = (map: MaplibreMap, aspect: number, around: Around | null): Rect => fitRect(map, aspect, around ? 0.96 : 0.92, around)
+const seenFrameRect = (map: MaplibreMap, aspect: number, around: Around): Rect => fitRect(map, aspect, 0.96, around)
 
 /** A frame that fills `share` of what the map shows beside the panel (of
  *  the room the whole sheet takes, with `around`). On a turned map the
@@ -386,7 +386,11 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
   const picture = useMemo(() => ({ width: layout.map.width, height: layout.map.height }), [layout])
   const printWidthMm = picturePrintWidthMm(options)
   const seen = options.view === "seen"
-  const seenRect = map && seen ? seenFrameRect(map, aspect, around) : null
+  // As seen, the rectangle is the one the whole sheet fits around, whatever the
+  // preview: it used to be larger without the sheet, and the printed view
+  // changed with the Preview choice.
+  const seenAround = useMemo(() => sheetAround(layout), [layout])
+  const seenRect = map && seen ? seenFrameRect(map, aspect, seenAround) : null
   // A view as seen has one scale only while it is neither tilted nor turned.
   const noScale = !!map && seen && seenHasNoScale(map)
   const target: PosterTarget | null = !map ? null
@@ -446,9 +450,9 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
       // Drawn and encoded again, once, when the browser emptied the sheet before the file was made.
       const draw = async (attempt: number): Promise<{ result: Awaited<ReturnType<typeof renderPoster>>; drawn: number; blob: Blob }> => {
         try {
-          const result = await renderPoster(map, target, options, { extraCredits, imagery, shareUrl: window.location.href }, onProgress, controller.signal)
+          const result = await renderPoster(map, target, options, { extraCredits, imagery, shareUrl: target.view === "topdown" ? posterShareUrl(window.location.href, target.frame, map.getContainer().clientWidth) : window.location.href }, onProgress, controller.signal)
           const drawn = performance.now()
-          return { result, drawn, blob: await posterFile(result.sheet, options, result.metadata, result.georef) }
+          return { result, drawn, blob: await posterFile(result.sheet, options, result.metadata, result.georef, result.text) }
         } catch (error) {
           if (!(error instanceof PosterSheetLostError) || attempt >= 1 || controller.signal.aborted) throw error
           console.warn("[poster] the sheet was emptied by the browser before it was encoded: drawn again")
@@ -466,7 +470,7 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
       } else saveFile(blob, name)
       const seconds = (performance.now() - started) / 1000
       // Dev-only: the last run's figures, for a console or an automated browser.
-      if (import.meta.env.DEV) Object.assign((window as { __tvPoster?: object }).__tvPoster ?? {}, { last: { pictureMs: Math.round(result.pictureMs), encodeMs: Math.round(performance.now() - drawn), pieces: result.pieces, canvas: result.canvas, errors: result.errors, incomplete: result.incomplete, contextLosses: result.contextLosses, notices: missing, bytes: blob.size, name, georef: result.georef } })
+      if (import.meta.env.DEV) Object.assign((window as { __tvPoster?: object }).__tvPoster ?? {}, { last: { pictureMs: Math.round(result.pictureMs), encodeMs: Math.round(performance.now() - drawn), pieces: result.pieces, canvas: result.canvas, errors: result.errors, incomplete: result.incomplete, contextLosses: result.contextLosses, notices: missing, bytes: blob.size, name, georef: result.georef, target, text: result.text } })
       track("actions-export", { kind: "poster", paper: options.paper, dpi: options.dpi, style: options.style, format: options.format, view: options.view })
       pushToast({
         key: "poster",
@@ -497,7 +501,7 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
 
   if (!open || !map || !target || (!seen && !frame)) return null
   const busy = progress !== null
-  const centre = seen ? map.getCenter() : frame ? frameCenter(frame) : null
+  const centre = seen ? (seenRect ? seenCentre(map, seenRect) : map.getCenter()) : frame ? frameCenter(frame) : null
   const look: FrameLook = {
     preview, layout,
     texts: {

@@ -357,6 +357,37 @@ export function posterSeenPlan(
   }
 }
 
+/** The camera of a top-down poster that shows things standing up (extruded
+ *  buildings, 3D models): one camera, as high above the ground as the
+ *  screen's own and over the point the screen's is over, each piece a
+ *  sub-frustum of it. Seen from above, a tower leans away from the point
+ *  under the camera by its height over the camera's height: with the
+ *  screen's camera the poster leans as the screen does, and a model stands on
+ *  the poster where it stands on the screen. The print map's own camera will
+ *  not do: it sits half its canvas' CSS height over the tangent of half the
+ *  field of view above the ground, lower than the screen's when the picture
+ *  takes less than the screen's height (202 m for an A4 at zoom 18, where the
+ *  screen was at 462 m: Notre-Dame's roofs came out a third too large and its
+ *  spire, 96 m tall, fell 54 m off its foot), and over each piece's centre.
+ *  `print` is the top-down plan's zoom, `live` the screen's zoom, CSS height
+ *  and vertical field of view in degrees. `under` is the point the screen's
+ *  camera is over (the view's centre), in widths and heights of the picture
+ *  from its top-left corner; kept within one picture of the picture, so a
+ *  frame left far from the view does not lean out of reason; the picture's
+ *  centre when left out. The plan's `under` is the point used. */
+export function posterUprightPlan(
+  picture: Size, dpi: number, print: { zoom: number }, live: { zoom: number; height: number; fov: number }, maxCanvasPx = MAX_PIECE_CANVAS_PX,
+  under: { x: number; y: number } = { x: 0.5, y: 0.5 },
+): PosterSeenPlan & { under: { x: number; y: number } } {
+  const { pixelRatio } = posterPieces(picture, dpi, maxCanvasPx)
+  // The picture as it would lie on the screen: its CSS pixels at the screen's zoom.
+  const onScreen = 2 ** (live.zoom - print.zoom) / pixelRatio
+  const css = { width: picture.width * onScreen, height: picture.height * onScreen }
+  const within = (v: number) => (Number.isFinite(v) ? Math.min(2, Math.max(-1, v)) : 0.5)
+  const point = { x: within(under.x), y: within(under.y) }
+  return { ...posterSeenPlan(picture, dpi, css, { height: live.height, fov: live.fov }, maxCanvasPx, { x: point.x * css.width, y: point.y * css.height }), under: point }
+}
+
 /** Where the horizon and the sky's blend fall on a picture drawn as seen, in
  *  the picture's pixels from its top: MapLibre's own sky (render/program/
  *  sky_program) places them from the canvas' centre, which is wrong for an
@@ -874,6 +905,25 @@ export function jpegSize(jpeg: Uint8Array): Size | null {
   return null
 }
 
+/** The address that opens a top-down poster's frame: the view's own address
+ *  with its centre moved to the frame's, a zoom at which the frame takes
+ *  six tenths of a screen `screenWidth` CSS pixels wide, no tilt and north up
+ *  (what the poster shows), every other setting kept. The view's address
+ *  alone opened the place the screen was at, which need not be the frame's. */
+export function posterShareUrl(href: string, frame: PosterFrame, screenWidth: number): string {
+  let url: URL
+  try { url = new URL(href) } catch { return href }
+  const centre = frameCenter(frame)
+  const zoom = Math.log2((0.6 * Math.max(200, screenWidth)) / (512 * frame.width))
+  if (![centre.lat, centre.lng, zoom].every(Number.isFinite)) return href
+  url.searchParams.set("lat", centre.lat.toFixed(5))
+  url.searchParams.set("lng", (((((centre.lng + 180) % 360) + 360) % 360) - 180).toFixed(5))
+  url.searchParams.set("zoom", Math.min(22, Math.max(0, zoom)).toFixed(2))
+  url.searchParams.delete("pitch")
+  url.searchParams.delete("bearing")
+  return url.toString()
+}
+
 /** The Info dictionary of a poster's PDF: Title, Subject (the description,
  *  with the share link, then the credits: a PDF has no copyright entry, and
  *  the data's owners are not the poster's author), Keywords, Creator,
@@ -901,14 +951,118 @@ export function pdfInfo(pdf: Uint8Array): Record<string, string> {
   return out
 }
 
+/** Words drawn on the sheet: one piece of a line (a word and the space after
+ *  it), where it is drawn. In sheet pixels, y down. */
+export interface PosterTextRun {
+  text: string
+  /** The left end of the piece. */
+  x: number
+  /** Its alphabetic baseline. */
+  y: number
+  /** The font's size. */
+  size: number
+  /** The width it is drawn with. */
+  width: number
+}
+
+/** Characters of Windows-1252 (WinAnsiEncoding) that are not at their Unicode number. */
+const WIN_ANSI_HIGH: Record<string, number> = {
+  "€": 0x80, "‚": 0x82, "ƒ": 0x83, "„": 0x84, "…": 0x85, "†": 0x86, "‡": 0x87, "ˆ": 0x88, "‰": 0x89, "Š": 0x8a, "‹": 0x8b, "Œ": 0x8c, "Ž": 0x8e,
+  "‘": 0x91, "’": 0x92, "“": 0x93, "”": 0x94, "•": 0x95, "–": 0x96, "—": 0x97, "˜": 0x98, "™": 0x99, "š": 0x9a, "›": 0x9b, "œ": 0x9c, "ž": 0x9e, "Ÿ": 0x9f,
+}
+/** Characters outside Windows-1252 written with ones inside it. */
+const WIN_ANSI_ALIKE: Record<string, string> = {
+  "′": "'", "″": "\"", "‐": "-", "‑": "-", "‒": "-", "―": "-", "−": "-", "⁄": "/", "∕": "/", "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ı": "i", "ħ": "h", "Ħ": "H",
+  "→": "->", "←": "<-", "≤": "<=", "≥": ">=", "≈": "~", "‚": ",", "‹": "<", "›": ">", "ﬁ": "fi", "ﬂ": "fl",
+}
+
+/** `text` as bytes of WinAnsiEncoding (Windows-1252), the encoding of the
+ *  PDF's text layer. A character outside it is written without its accents
+ *  (ń as n), or as a look-alike (a prime as an apostrophe, any space as a
+ *  space), or left out: the layer is for search and copy, the picture keeps
+ *  the true characters. */
+export function winAnsiBytes(text: string): number[] {
+  const out: number[] = []
+  const put = (ch: string, deep: boolean) => {
+    const code = ch.codePointAt(0)!
+    if ((code >= 0x20 && code <= 0x7e) || (code >= 0xa1 && code <= 0xff && code !== 0xad)) { out.push(code); return }
+    if (WIN_ANSI_HIGH[ch] !== undefined) { out.push(WIN_ANSI_HIGH[ch]); return }
+    // Every space (no-break, thin, narrow no-break, tab) is a space; a soft hyphen is nothing.
+    if (/^\s$/u.test(ch) || code === 0xa0) { out.push(0x20); return }
+    if (!deep) return
+    const alike = WIN_ANSI_ALIKE[ch]
+    if (alike !== undefined) { for (const c of alike) put(c, false); return }
+    // The letter without its marks; nothing when it has no such form (Greek, Cyrillic, CJK, emoji).
+    for (const c of ch.normalize("NFKD")) if (c !== ch && !/\p{M}/u.test(c)) put(c, false)
+  }
+  for (const ch of text) put(ch, true)
+  return out
+}
+
+/** Helvetica's advance widths (Adobe's AFM, thousandths of the font size) for
+ *  WinAnsi codes 32 to 126, then 128 to 255. The standard font the text layer
+ *  names: every PDF reader has it or a metric twin, so no font file is embedded. */
+const HELVETICA_LOW = [
+  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+]
+const HELVETICA_HIGH = [
+  556, 0, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 0, 611, 0, 0, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 0, 500, 667,
+  278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611,
+  667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611,
+  556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500,
+]
+/** The width of WinAnsi bytes set in Helvetica, in thousandths of the font size. */
+export function helveticaWidth(bytes: readonly number[]): number {
+  let width = 0
+  for (const b of bytes) width += b >= 128 ? HELVETICA_HIGH[b - 128] ?? 0 : HELVETICA_LOW[b - 32] ?? 0
+  return width
+}
+
+/** The text layer of a poster's PDF page: the words of the sheet as invisible
+ *  text (render mode 3) over the picture, each piece at the place and size it
+ *  is drawn, so a reader can select, search and copy them. Helvetica is not
+ *  the font of the picture: each piece is stretched (Tz) to the width it is
+ *  drawn with, so its selection box covers the drawn word. `image` is the
+ *  sheet in pixels, `page` the page in points. Empty when nothing can be written. */
+export function pdfTextLayer(runs: readonly PosterTextRun[], image: Size, page: Size): string {
+  const sx = page.width / image.width, sy = page.height / image.height
+  const n = (v: number) => String(Number(v.toFixed(3)))
+  const lines: string[] = []
+  for (const run of runs) {
+    const bytes = winAnsiBytes(run.text)
+    const natural = helveticaWidth(bytes)
+    const size = run.size * sy
+    if (!bytes.length || !(natural > 0) || !(size > 0) || !(run.width > 0) || ![run.x, run.y].every(Number.isFinite)) continue
+    // The drawn width over Helvetica's own, in percent.
+    const stretch = Math.min(1000, Math.max(10, ((run.width * sx) / ((natural / 1000) * size)) * 100))
+    lines.push(`/F1 ${n(size)} Tf ${n(stretch)} Tz 1 0 0 1 ${n(run.x * sx)} ${n((image.height - run.y) * sy)} Tm <${bytes.map((b) => b.toString(16).padStart(2, "0").toUpperCase()).join("")}> Tj`)
+  }
+  return lines.length ? `BT 3 Tr\n${lines.join("\n")}\nET\n` : ""
+}
+
+/** The text a PDF's text layer holds, piece by piece, read back from its
+ *  content stream (for tests: WinAnsi bytes as characters). */
+export function pdfTextLayerText(pdf: Uint8Array): string[] {
+  const text = Array.from(pdf.subarray(Math.max(0, pdf.length - 400000)), (c) => String.fromCharCode(c)).join("")
+  const high = Object.fromEntries(Object.entries(WIN_ANSI_HIGH).map(([ch, code]) => [code, ch]))
+  return Array.from(text.matchAll(/ Tm <([0-9A-F]*)> Tj/g), ([, hex]) => (hex.match(/../g) ?? []).map((h) => high[parseInt(h, 16)] ?? String.fromCharCode(parseInt(h, 16))).join(""))
+}
+
 /** A one-page PDF of exactly the paper's size, holding one JPEG that covers
  *  the page. Written by hand (PDF 1.4: catalog, page tree, page, image,
  *  content stream, info, cross-reference table): no library. `info` is the
- *  Info dictionary's text entries (posterPdfInfo), or just a title. */
-export function buildPosterPdf(jpeg: Uint8Array, image: Size, pageMm: Size, info: string | Record<string, string> = "", georef: PosterGeoref | null = null): Uint8Array {
+ *  Info dictionary's text entries (posterPdfInfo), or just a title. `text` is
+ *  what is written on the sheet (pdfTextLayer): invisible text over the
+ *  picture, in the standard Helvetica (no font file in the PDF). */
+export function buildPosterPdf(jpeg: Uint8Array, image: Size, pageMm: Size, info: string | Record<string, string> = "", georef: PosterGeoref | null = null, text: readonly PosterTextRun[] = []): Uint8Array {
   const pt = (mm: number) => Number(((mm / 25.4) * 72).toFixed(3))
   const w = pt(pageMm.width), h = pt(pageMm.height)
-  const content = `q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q\n`
+  const textLayer = pdfTextLayer(text, image, { width: w, height: h })
+  const content = `q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q\n${textLayer}`
+  // The font comes last: the Info dictionary stays object 6, the georeference 7 and 8.
+  const fontObject = textLayer ? (georef ? 9 : 7) : 0
   const entries = typeof info === "string"
     ? { Title: info, Creator: POSTER_SOFTWARE, Producer: `${POSTER_SOFTWARE} poster export` }
     : info
@@ -920,7 +1074,7 @@ export function buildPosterPdf(jpeg: Uint8Array, image: Size, pageMm: Size, info
   const objects: (string | [string, Uint8Array, string])[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R${geo ? ` /VP [ << /Type /Viewport /Name (Map) /BBox [${list(geo.bbox)}] /Measure 7 0 R >> ]` : ""} >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 4 0 R >>${fontObject ? ` /Font << /F1 ${fontObject} 0 R >>` : ""} >> /Contents 5 0 R${geo ? ` /VP [ << /Type /Viewport /Name (Map) /BBox [${list(geo.bbox)}] /Measure 7 0 R >> ]` : ""} >>`,
     [`<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`, jpeg, "\nendstream"],
     `<< /Length ${content.length} >>\nstream\n${content}endstream`,
     // A date is an ASCII literal (D:YYYYMMDDHHmmSSZ); every other entry a UTF-16 text string.
@@ -932,6 +1086,7 @@ export function buildPosterPdf(jpeg: Uint8Array, image: Size, pageMm: Size, info
       `<< /Type /PROJCS /EPSG 3857 /WKT (${WEB_MERCATOR_WKT}) >>`,
     )
   }
+  if (fontObject) objects.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
   const infoObject = 6
   const parts: Uint8Array[] = [latin1(`%PDF-${geo ? "1.7" : "1.4"}\n%\xE2\xE3\xCF\xD3\n`)]
   let length = parts[0].length

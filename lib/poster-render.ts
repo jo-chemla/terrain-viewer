@@ -23,9 +23,9 @@ import { drawnCredits } from "./stated-credit"
 import {
   layerDrawnAt, CHUNK_MARGIN_PX, MAX_PIECE_CANVAS_PX, POSTER_MADE_WITH, buildPosterExif, buildPosterPdf, creditsText, formatCoordinates, formatScale,
   frameCenter, frameGroundWidthM, jpegWithMetadata, mapScale, niceScaleBar, paperMm, paperPixels, pngWithMetadata, posterLayout, posterPdfInfo,
-  frameBox, isTellsSource, lngLatBox, posterCustomLayerPlan, posterNotices, posterPngText, unprintedKindOf, posterRenderPlan, posterSeenPlan, printModeAddress, rasterTileZoom, seenHorizon, tileSourceNeed, PAPER_SIZES, EARTH_CIRCUMFERENCE_M,
+  frameBox, frameCorners, mercatorX, mercatorY, lngFromMercatorX, latFromMercatorY, isTellsSource, lngLatBox, posterCustomLayerPlan, posterNotices, posterPngText, unprintedKindOf, posterRenderPlan, posterSeenPlan, posterUprightPlan, printModeAddress, rasterTileZoom, seenHorizon, tileSourceNeed, PAPER_SIZES, EARTH_CIRCUMFERENCE_M,
   type PaperId, type PosterDpi, type PosterFormat, type PosterFrame, type PosterLayout, type PosterMetadata, type PosterOrientation,
-  posterGeoref, type PosterGeoref, type Box, type PosterNotice, type PosterStyle, type PosterView, type Rect, type Size, type TileSourceNeed, type UnprintedLayer,
+  posterGeoref, type PosterGeoref, type PosterTextRun, type Box, type PosterNotice, type PosterStyle, type PosterView, type Rect, type Size, type TileSourceNeed, type UnprintedLayer,
 } from "./poster"
 
 export interface PosterOptions {
@@ -600,15 +600,25 @@ async function renderMapInto(
   const view = { height: live.getContainer().clientHeight, fov: live.getVerticalFieldOfView() }
   const topdown = target.view === "topdown" ? posterRenderPlan(picture, dpi, target.frame, maxCanvas) : null
   const seen = target.view === "seen" ? posterSeenPlan(picture, dpi, target.frameCss, view, maxCanvas, principalIn(live, target.frameCss)) : null
-  // Top-down in several pieces with things that stand up (extruded buildings,
-  // 3D models): moving the map over each piece gave each its own centre of
-  // perspective, and a building leaned one way on one side of a seam and the
-  // other way past it. Such a poster is drawn from one camera over the
-  // frame's centre, as far as a screen showing exactly the frame would put
-  // it, each piece a sub-frustum of it: what "as seen" does.
-  const cssPicture = topdown ? { width: picture.width / topdown.pixelRatio, height: picture.height / topdown.pixelRatio } : null
-  const upright = topdown && cssPicture && topdown.chunks.length > 1 && standsUp(live)
-    ? posterSeenPlan(picture, dpi, cssPicture, { height: cssPicture.height, fov: view.fov }, maxCanvas) : null
+  // Top-down with things that stand up (extruded buildings, 3D models): the
+  // print map's own camera is lower than the screen's (the smaller its canvas
+  // in CSS pixels, the lower), so a tower leaned further than on screen, and
+  // further still at 300 dpi; and moving the map over each piece gave each
+  // its own centre of perspective, a building leaning one way on one side of
+  // a seam and the other way past it. Such a poster is drawn from one camera,
+  // as high as the screen's and over the point the screen's is over
+  // (posterUprightPlan), each piece a sub-frustum of it: what "as seen" does.
+  const corners = target.view === "topdown" ? frameCorners(target.frame, picture.width / picture.height) : null
+  const upright = topdown && corners && standsUp(live)
+    ? posterUprightPlan(picture, dpi, topdown, { zoom: live.getZoom(), ...view }, maxCanvas, (() => {
+      const c = live.getCenter()
+      // The nearest copy of the world to the frame.
+      const dx = mercatorX(c.lng) - corners.west, x = dx - Math.round(dx - 0.5 * (corners.east - corners.west))
+      return { x: x / (corners.east - corners.west), y: (mercatorY(c.lat) - corners.north) / (corners.south - corners.north) }
+    })()) : null
+  /** The ground point the upright camera is over. */
+  const uprightCentre = upright && corners
+    ? [lngFromMercatorX(corners.west + upright.under.x * (corners.east - corners.west)), latFromMercatorY(corners.north + upright.under.y * (corners.south - corners.north))] as [number, number] : null
   /** The plan whose pieces are sub-frusta of one camera. */
   const frustum = seen ?? upright
   const plan = (topdown ?? seen)!
@@ -631,9 +641,8 @@ async function renderMapInto(
       if (import.meta.env.DEV) delete (window as { __tvPosterMap?: unknown }).__tvPosterMap
     }
     try {
-      const overFrame = target.view === "topdown" ? frameCenter(target.frame) : null
       const camera = topdown
-        ? { center: (upright && overFrame ? [overFrame.lng, overFrame.lat] : [topdown.chunks[0].lng, topdown.chunks[0].lat]) as [number, number], zoom: topdown.zoom, pitch: 0, bearing: 0, maxPitch: 0 }
+        ? { center: uprightCentre ?? [topdown.chunks[0].lng, topdown.chunks[0].lat] as [number, number], zoom: topdown.zoom, pitch: 0, bearing: 0, maxPitch: 0 }
         : {
           center: live.getCenter(), zoom: live.getZoom() + seen!.zoomDelta, pitch: live.getPitch(), bearing: live.getBearing(), roll: live.getRoll(),
           // The live camera, not the ground under it once this map's own terrain tiles are in.
@@ -892,8 +901,49 @@ export interface CaptionContent {
   madeWith: string | null
 }
 
-/** Writes the caption of a sheet whose picture is already drawn. */
-export function drawCaption(ctx: Ctx, layout: PosterLayout, content: CaptionContent) {
+/** Where `text` drawn by `fillText(text, x, y)` lies on the canvas, one piece
+ *  per word (the word and the space after it), from the context's font,
+ *  alignment, baseline and translation as they are now. The PDF's text layer
+ *  is made of these (pdfTextLayer in lib/poster.ts). */
+function textRuns(ctx: Ctx, text: string, x: number, y: number): PosterTextRun[] {
+  const size = Number(/([\d.]+)px/.exec(ctx.font)?.[1])
+  if (!(size > 0)) return []
+  const full = ctx.measureText(text).width
+  const left = ctx.textAlign === "right" || ctx.textAlign === "end" ? x - full : ctx.textAlign === "center" ? x - full / 2 : x
+  // The alphabetic baseline: under the middle of the em box by about a third of the size.
+  const base = ctx.textBaseline === "middle" ? y + size * 0.35 : y
+  const t = ctx.getTransform()
+  const runs: PosterTextRun[] = []
+  for (const word of text.matchAll(/\S+\s*/g)) {
+    const from = ctx.measureText(text.slice(0, word.index)).width
+    const to = word.index + word[0].length === text.length ? full : ctx.measureText(text.slice(0, word.index + word[0].length)).width
+    runs.push({ text: word[0], x: t.a * (left + from) + t.c * base + t.e, y: t.b * (left + from) + t.d * base + t.f, size: size * Math.hypot(t.c, t.d), width: (to - from) * Math.hypot(t.a, t.b) })
+  }
+  return runs
+}
+
+/** Writes the caption of a sheet whose picture is already drawn. Returns the
+ *  words it wrote, each where it is drawn, for the PDF's text layer. */
+export function drawCaption(ctx: Ctx, layout: PosterLayout, content: CaptionContent): PosterTextRun[] {
+  // Every fillText of the caption (the north arrow's N and the scale bar's
+  // figures too) is noted as it is drawn: the list cannot drift from the picture.
+  const written: PosterTextRun[] = []
+  const fillText = ctx.fillText
+  ctx.fillText = function (this: Ctx, text: string, x: number, y: number, maxWidth?: number) {
+    try { written.push(...textRuns(this, text, x, y)) } catch { /* the picture matters more than its text layer */ }
+    if (maxWidth === undefined) fillText.call(this, text, x, y)
+    else fillText.call(this, text, x, y, maxWidth)
+  }
+  try {
+    drawCaptionInk(ctx, layout, content)
+  } finally {
+    // The prototype's own again.
+    delete (ctx as { fillText?: unknown }).fillText
+  }
+  return written
+}
+
+function drawCaptionInk(ctx: Ctx, layout: PosterLayout, content: CaptionContent) {
   const u = layout.unit
   const c = layout.caption
   ctx.save()
@@ -1015,6 +1065,19 @@ export interface PosterResult extends PictureResult {
   pictureMs: number
   /** Where the map picture lies on the ground (Web Mercator); null for a view as seen. */
   georef: PosterGeoref | null
+  /** The words written on the sheet, each where it is drawn (sheet pixels). */
+  text: PosterTextRun[]
+}
+
+/** The ground point at the middle of a rectangle of the screen; the view's
+ *  centre when the map cannot say (the middle is in the sky). */
+export function seenCentre(live: maplibregl.Map, rect: Rect): { lng: number; lat: number } {
+  const view = live.getCenter()
+  try {
+    const at = live.unproject([rect.x + rect.width / 2, rect.y + rect.height / 2])
+    if (Number.isFinite(at.lng) && Number.isFinite(at.lat)) return { lng: at.lng, lat: at.lat }
+  } catch { /* the view's centre */ }
+  return { lng: view.lng, lat: view.lat }
 }
 
 /** Whether a view drawn as seen is tilted or turned: it has no single scale. */
@@ -1040,7 +1103,10 @@ export async function renderPoster(
   const seen = target.view === "seen"
   const bearing = seen ? live.getBearing() : 0
   const noScale = seen && seenHasNoScale(live)
-  const centre = seen ? { lng: live.getCenter().lng, lat: live.getCenter().lat } : frameCenter(target.frame)
+  // The picture's centre: the frame's, or as seen the ground under the middle
+  // of the framed part of the screen, which is not the view's centre when the
+  // frame is beside it (the panel takes the screen's left).
+  const centre = seen ? seenCentre(live, target.frameCss) : frameCenter(target.frame)
   // The ground width of the picture: the frame's own, or (as seen, and flat) the screen rectangle's.
   const groundWidth = seen
     ? (target.frameCss.width * EARTH_CIRCUMFERENCE_M * Math.cos((centre.lat * Math.PI) / 180)) / (512 * 2 ** live.getZoom())
@@ -1050,13 +1116,14 @@ export async function renderPoster(
   const imagery = context.imagery ?? null
   const started = performance.now()
   let picture: PictureResult
+  let text: PosterTextRun[]
   // The sheet is drawn again, once, when the browser emptied it meanwhile
   // (its graphics process restarted): never a transparent sheet saved.
   for (let attempt = 0; ; attempt++) {
     ctx.fillStyle = layout.background
     ctx.fillRect(0, 0, sheetSize.width, sheetSize.height)
     picture = await renderMapInto(ctx, layout.map, live, target, options.dpi, onProgress, signal)
-    drawCaption(ctx, layout, {
+    text = drawCaption(ctx, layout, {
       title: options.title,
       subtitle: options.subtitle,
       coordinates: options.showCoordinates ? formatCoordinates(centre.lat, centre.lng) : null,
@@ -1079,7 +1146,7 @@ export async function renderPoster(
     title: options.title, subtitle: options.subtitle, credits, shareUrl: context.shareUrl ?? "", center: centre, scale,
     imageryDate: imagery?.date ?? null, sheet: `${paper} ${options.orientation}, ${options.dpi} dpi`, dpi: options.dpi, created: new Date(),
   }
-  return { ...picture, sheet, scale, metadata, pictureMs, georef: target.view === "topdown" ? posterGeoref(target.frame, layout) : null }
+  return { ...picture, sheet, scale, metadata, pictureMs, text, georef: target.view === "topdown" ? posterGeoref(target.frame, layout) : null }
 }
 
 /** The browser emptied the sheet (its graphics process restarted) before it
@@ -1108,8 +1175,10 @@ const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => ne
 /** The sheet as a file: a PNG, or a one-page PDF of the paper's exact size,
  *  each carrying the poster's metadata (the PNG in text chunks, pHYs and
  *  eXIf; the PDF in its Info dictionary, and its JPEG in EXIF). With
- *  `georef` (a top-down poster) the PDF is a geospatial one. */
-export async function posterFile(canvas: HTMLCanvasElement, options: PosterOptions, metadata: PosterMetadata, georef: PosterGeoref | null = null): Promise<Blob> {
+ *  `georef` (a top-down poster) the PDF is a geospatial one. `text` (the
+ *  words on the sheet) becomes the PDF's invisible text layer: selectable,
+ *  searchable. */
+export async function posterFile(canvas: HTMLCanvasElement, options: PosterOptions, metadata: PosterMetadata, georef: PosterGeoref | null = null, text: readonly PosterTextRun[] = []): Promise<Blob> {
   const exif = buildPosterExif(metadata)
   if (sheetEmptied(canvas)) throw new PosterSheetLostError()
   if (options.format === "png") {
@@ -1122,6 +1191,6 @@ export async function posterFile(canvas: HTMLCanvasElement, options: PosterOptio
   const encoded = await toBlob(canvas, "image/jpeg", 0.93)
   if (sheetEmptied(canvas)) throw new PosterSheetLostError()
   const jpeg = jpegWithMetadata(new Uint8Array(await encoded.arrayBuffer()), { dpi: options.dpi, exif })
-  const pdf = buildPosterPdf(jpeg, { width: canvas.width, height: canvas.height }, paperMm(options.paper, options.orientation), posterPdfInfo(metadata), georef)
+  const pdf = buildPosterPdf(jpeg, { width: canvas.width, height: canvas.height }, paperMm(options.paper, options.orientation), posterPdfInfo(metadata), georef, text)
   return new Blob([pdf as BlobPart], { type: "application/pdf" })
 }
