@@ -129,3 +129,4 @@
 - [Console noise](console-noise.md) — what was fixed on 2026-12-26 (sandboxed contours, split dependency list, center tile, HEAD probe, isoline maxzoom), what is left and why, how to reproduce
 - [WebGL context loss](webgl-context-loss.md) — MapLibre 6.13 drops custom layers without onRemove and keeps a dead Terrain; onContextLoss and rebuildTerrainOnContextRestore; how to test by killing only the test browser's graphics process
 - [basemapSource in a link](basemap-source-link.md) — view A reads basemapSourceA (per-view basemaps on by default); a link naming basemapSource alone is carried to view A on load since 2026-12-29, and what that costs
+- [Imagery shadow removal](imagery-deshadow.md) — deshadow:// (beta): the one-prop <Source> update trap, second module instances in Playwright, what was measured, what to do next

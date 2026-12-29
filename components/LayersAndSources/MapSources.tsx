@@ -12,6 +12,7 @@ import type { TerrainSource } from "@/lib/terrain-types"
 import { useCogProtocolVsTitilerAtom, highResTerrainAtom, viewportCenterAtom, cesiumDetailOffsetAtom, osmBuildings3dAtom, allmapsRemoveColorAtom, geHiDpiTilesAtom, reliefComputeAtom, type CustomTerrainSource, type CustomBasemapSource, type AllmapsRemoveColor } from "@/lib/settings-atoms"
 import { buildUnpaperUrl, sampleTileFor } from "@/lib/unpaper-protocol"
 import { buildTileTransformUrl, resolveAlphaMode, wantsTileTransform } from "@/lib/tile-transform-protocol"
+import { buildDeshadowUrl, deshadowableTiles, noteMapDeshadow, publishDeshadowView, type DeshadowSettings, type DeshadowView } from "@/lib/deshadow-protocol"
 import { LIBRARY_BASEMAPS } from "@/lib/source-alpha"
 import type { RasterSourceEntry } from "@/lib/source-schema"
 
@@ -449,11 +450,20 @@ const RASTER_SOURCE_DEBOUNCE_MS = 150
 // not while stepping or dragging past it.
 const PLANET_DATE_DEBOUNCE_MS = 800
 
+const NO_TERRAIN_SOURCES: CustomTerrainSource[] = []
+
 export const RasterBasemapSource = memo(({
     // basemapSource, mapboxKey, hereKey, customBasemapSources, titilerEndpoint,
     basemapSource: rawBasemapSource, mapboxKey, maptilerKey, hereKey, planetKey, date: rawDate, latitude, longitude, zoom, customBasemapSources, titilerEndpoint, onZoomRangeChange,
     vectorVisible = true, vectorOpacity = 1, datedInUse = true,
+    viewId, terrainSource = "", customTerrainSources = NO_TERRAIN_SOURCES, deshadow = null,
 }: {
+    /** Shadow removal (lib/deshadow-protocol.ts): its settings when on, the
+     *  view this basemap draws in and the terrain whose elevations light it. */
+    viewId?: string
+    terrainSource?: TerrainSource | string
+    customTerrainSources?: CustomTerrainSource[]
+    deshadow?: DeshadowSettings | null
     /** False where the view is hidden or draws no basemap: no per-place
      *  lookups (Wayback's walk and imagery dates) for a layer nobody sees. */
     datedInUse?: boolean
@@ -555,6 +565,38 @@ export const RasterBasemapSource = memo(({
         return { tiles: [tileUrl], tileSize: basemap.tileSize ?? 256, maxzoom: basemap.maxzoom, attribution: STATIC_BASEMAP_ATTRIBUTIONS[basemap.id] }
     }, [customBasemap, basemapSource, resolvedWaybackItem, date, planetKey, useCogProtocol, titilerEndpoint, mapboxKey, maptilerKey, hereKey, isCogLocal, resolvedCogUrl, removeColor, geHiDpi])
 
+    // Shadow removal: the image tiles through deshadow://, lit by this view's
+    // elevations. What the view offers (or why not) is published for the
+    // sidebar whether the removal is on or not: its button reads it.
+    const demUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey ?? "", titilerEndpoint)
+    const datedId = findDatedImagery(basemapSource)?.historicalEntry ? basemapSource : null
+    const deshadowView = useMemo<DeshadowView>(() => {
+        const dem = demUpstream ? { template: demUpstream.template, encoding: demUpstream.encoding, tileSize: demUpstream.tileSize, minzoom: demUpstream.minzoom, maxzoom: demUpstream.maxzoom } : null
+        if (basemapSource === "osm") return { image: null, dem, reason: "vector" }
+        if (basemapSource === "none" || !sourceProps) return { image: null, dem, reason: "none" }
+        if (!deshadowableTiles(sourceProps)) return { image: null, dem, reason: "no-tiles" }
+        const props = sourceProps as { tiles: string[]; scheme?: "xyz" | "tms"; tileSize?: number; maxzoom?: number }
+        return {
+            image: { template: props.tiles[0], scheme: props.scheme, tileSize: props.tileSize ?? rasterTileSize(customBasemap), maxzoom: props.maxzoom ?? customBasemap?.maxzoom },
+            dem, ...(dem ? {} : { reason: "no-dem" as const }),
+            // HLS is one day's passes: its date is the day the image was taken.
+            ...(datedId === "hls" && date ? { captureDayMs: date } : {}),
+        }
+    }, [demUpstream, basemapSource, sourceProps, customBasemap, datedId, date])
+    useEffect(() => {
+        if (!viewId) return
+        publishDeshadowView(viewId, deshadowView)
+        return () => publishDeshadowView(viewId, null)
+    }, [viewId, deshadowView])
+    const deshadowOn = !!deshadow && !!deshadowView.image && !!deshadowView.dem
+    // Requests of older settings are dropped by the protocol.
+    useEffect(() => { if (viewId === "A" || !viewId) noteMapDeshadow(deshadow) }, [viewId, deshadow])
+    const drawnProps = useMemo(() => {
+        if (!deshadowOn || !sourceProps) return sourceProps
+        const { image, dem } = deshadowView
+        return { ...sourceProps, tiles: [buildDeshadowUrl(image!.template, image!.scheme, dem!, deshadow!)], scheme: "xyz" as const }
+    }, [deshadowOn, sourceProps, deshadowView, deshadow])
+
     const zoomRange = useMemo(() => {
         if (customBasemap) return { minzoom: customBasemap.minzoom ?? 0, maxzoom: customBasemap.maxzoom ?? 22, isCustom: true }
         const dated = findDatedImagery(basemapSource)
@@ -585,7 +627,9 @@ export const RasterBasemapSource = memo(({
             // by the old blob: URL.
             // The credit too: <Source> cannot patch `attribution` in place, so
             // an edited custom source's new credit needs a fresh source.
-            key={`raster-${basemapSource}-${resolvedCogUrl}-${(sourceProps as { attribution?: string }).attribution ?? ""}`}
+            // Shadow removal on or off too: its tiles are always xyz, and <Source>
+            // applies one changed prop at a time (its settings then only change `tiles`).
+            key={`raster-${basemapSource}-${resolvedCogUrl}-${(sourceProps as { attribution?: string }).attribution ?? ""}-${deshadowOn ? "deshadow" : ""}`}
             type="raster"
             // 256, or a custom XYZ source's own 512 (lib/source-builder.ts);
             // the dated and built-in branches state theirs in sourceProps,
@@ -604,7 +648,7 @@ export const RasterBasemapSource = memo(({
             // issue 56); without it MapLibre overzooms the last tile.
             minzoom={zoomRange.minzoom}
             {...(isCogProtocolBasemap && customBasemap?.maxzoom == null ? {} : { maxzoom: zoomRange.maxzoom })}
-            {...sourceProps}
+            {...drawnProps}
         />
     </>)
 })

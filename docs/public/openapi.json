@@ -4384,6 +4384,56 @@
             }
           },
           {
+            "name": "deshadow",
+            "in": "query",
+            "required": false,
+            "description": "State. Shadow removal on the imagery basemap (beta; lib/deshadow.ts): the terrain's shading and cast shadows for one sun, divided out of the image tiles.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "deshadowStrength",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "number",
+              "default": 1
+            }
+          },
+          {
+            "name": "deshadowAz",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "number",
+              "default": 135
+            }
+          },
+          {
+            "name": "deshadowAlt",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "number",
+              "default": 45
+            }
+          },
+          {
+            "name": "deshadowSky",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "number",
+              "default": 0.3
+            }
+          },
+          {
             "name": "overlaysOpacity",
             "in": "query",
             "required": false,

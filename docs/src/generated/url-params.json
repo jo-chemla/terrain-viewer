@@ -3903,6 +3903,56 @@
       "note": "Basemap-solo opacity (the \"Basemap Opacity\" slider inside the Basemap Source section) — only affects the single/split basemap layer, not overlays."
     },
     {
+      "key": "deshadow",
+      "stateKey": "deshadow",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "default": false,
+      "defaultSource": "false",
+      "note": "Shadow removal on the imagery basemap (beta; lib/deshadow.ts): the terrain's shading and cast shadows for one sun, divided out of the image tiles."
+    },
+    {
+      "key": "deshadowStrength",
+      "stateKey": "deshadowStrength",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 1,
+      "defaultSource": "1",
+      "note": ""
+    },
+    {
+      "key": "deshadowAz",
+      "stateKey": "deshadowAz",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 135,
+      "defaultSource": "135",
+      "note": ""
+    },
+    {
+      "key": "deshadowAlt",
+      "stateKey": "deshadowAlt",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 45,
+      "defaultSource": "45",
+      "note": ""
+    },
+    {
+      "key": "deshadowSky",
+      "stateKey": "deshadowSky",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 0.3,
+      "defaultSource": "0.3",
+      "note": ""
+    },
+    {
       "key": "overlaysOpacity",
       "stateKey": "overlaysOpacity",
       "type": "number",

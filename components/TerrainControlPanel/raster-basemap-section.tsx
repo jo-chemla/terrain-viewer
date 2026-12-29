@@ -21,6 +21,7 @@ import { timelineSourceOn } from "@/lib/historical-sources"
 import type { MapRef } from "react-map-gl/maplibre"
 import { Section, CycleButtonGroup, SliderControl, SourceGridToggle, GroupHeading } from "./controls-components"
 import { BasemapByodSection } from "./basemap-byod-section"
+import { DeshadowControls } from "./deshadow-controls"
 import { BuiltinSourceInfoButton } from "./builtin-source-info"
 import { useBingCaptureDate } from "@/lib/bing"
 import { resolveEsriLiveCaptureDate, useEsriLiveCaptureDate } from "@/lib/wayback"
@@ -339,6 +340,7 @@ export const RasterBasemapSection: React.FC<{
           )}
         </CollapsibleContent>
       </Collapsible>
+      <DeshadowControls state={state} setState={setState} mapRef={mapRef} />
       <BasemapByodSection state={state} setState={setState} mapRef={mapRef} />
     </Section>
   )
