@@ -83,11 +83,84 @@ The DEM itself is always fetched and decoded on the main thread: that is where M
 
 ## On the GPU (beta)
 
-Since 21 December 2026 the heavy modes also have two GPU paths, in `packages/dem-core/src/gpu`: a WebGL 2 fragment shader and a WebGPU compute shader. Since 29 December the local relief model (pyramid) and the terrain analysis modes (slope, aspect, TRI, TPI, roughness, the curvatures, shape index, blobness, eigenvalue ratio, orientation) have them too: see [More modes](#more-modes-29-december). Both are off by default. In the app: **Settings > Beta > GPU compute for relief modes** (CPU, Auto, WebGL 2 or WebGPU; kept in the browser, not in the URL). In the packages: `compute: "cpu" | "webgl2" | "webgpu" | "auto"` on a mode. `"auto"` tries WebGPU, then WebGL 2, then the CPU: see [Which path first](#which-path-first).
+Since 21 December 2026 the heavy modes also have two GPU paths, in `packages/dem-core/src/gpu`: a WebGL 2 fragment shader and a WebGPU compute shader. Since 29 December the local relief model (pyramid) and the terrain analysis modes (slope, aspect, TRI, TPI, roughness, the curvatures, shape index, blobness, eigenvalue ratio, orientation) have them too: see [More modes](#more-modes-29-december). Both are off by default; [the setting in short](#the-setting-in-short) says which modes follow it, what it gains and what differs. In the app: **Settings > Beta > GPU compute for relief modes** (CPU, Auto, WebGL 2 or WebGPU; kept in the browser, not in the URL). In the packages: `compute: "cpu" | "webgl2" | "webgpu" | "auto"` on a mode. `"auto"` tries WebGPU, then WebGL 2, then the CPU: see [Which path first](#which-path-first).
 
 A GPU tile holds values, as a CPU tile does: the shader writes the measure as 32-bit floats, they are read back, and the same code writes the Terrarium bytes. So `color-relief`, the value under the pointer, iso-lines and the GeoTIFF export work unchanged. A float target is used and not a colour, because a colour would have to be decoded again and would lose bits. The path is part of the tile address, so the tile cache never mixes two paths, and a change of the setting draws the tiles again.
 
 The CPU kernels stay the reference. A GPU path takes the kernel's own input and its own sampling pattern (the same pixels along each ray, the same far rings), so the only difference is 32-bit arithmetic. A browser without WebGL 2 float targets or without `navigator.gpu`, a lost context or a lost device: the tile is computed on the CPU (with `"auto"`, by the other GPU path first).
+
+### The setting in short
+
+Everything a reader needs about the setting is in this section. The sections after it are the measurements, in the order they were made.
+
+**Where it is.** **Settings > Beta > GPU compute for relief modes**: CPU, Auto, WebGL 2 or WebGPU. It is kept in the browser, not in the URL, so a shared link does not carry it. In the packages it is the option `compute` of a mode.
+
+**What each choice does.**
+
+| Choice | The tiles are computed |
+|---|---|
+| **CPU** (the default) | by the CPU kernels, in the worker pool or on the page's thread |
+| **WebGL 2** | by a fragment shader; on the CPU where WebGL 2 float targets are missing or the context is lost |
+| **WebGPU** | by a compute shader; on the CPU where `navigator.gpu` is missing or the device is lost |
+| **Auto** | by WebGPU, else by WebGL 2, else by the CPU. A software WebGPU adapter goes behind WebGL 2. A path that fails three tiles in a row goes behind the other for 30 seconds |
+
+**Which modes follow it.**
+
+| Visualisation mode | Follows the setting | Why, or why not |
+|---|---|---|
+| Sky view factor | yes | 8 to 14 times faster on a warm pan at radius 32 and more |
+| Openness, positive and negative | yes | the same kernel as sky view, the same gain |
+| Local dominance | yes | 2 to 11 times faster |
+| Cast shadows drawn as tiles (hard shadows, `shadowRenderer=raster`) | yes | no gain: the CPU sweep and the GPU march cost the same |
+| Local relief model, pyramid | yes | no gain and no loss: 3 ms a tile on the CPU. Wired so that a stack with sky view is not held back |
+| Slope, aspect, TRI, TPI, roughness | yes | one mode alone: 0 to 250 ms less a pan. Four to eight stacked: 500 to 950 ms less |
+| Curvature (combined, profile, plan, determinant of the Hessian, Casorati), shape index | yes | the same kernel, the same gain |
+| Blobness, eigenvalue ratio, orientation | yes | the same kernel, the same gain |
+| Local relief model, metric (Gaussian) | no | its blur is box means by running sums, which a shader does not have. It runs in the workers |
+| Difference of two terrains (nDSM, comparison) | no | 5 ms a tile: less than sending a tile to the GPU and reading it back |
+| River REM | no | 4 ms a tile, for the same reason |
+| Mound detector (beta) | no | its output is points, and the points of a 32-bit blur are not the CPU's (10 % differ in a tag). It runs in the workers since 29 December: see [the mound detector in the workers](#the-mound-detector-in-the-workers-29-december) |
+| Iso-lines, contours | no | vector output |
+| Normals, Phong and matcap drawn as tiles | no | they have their own WebGL shaders, always |
+| Hillshade, hypsometric tint, live Phong, live matcap, live terrain shadows, building shadows | not concerned | drawn by a shader on the map: no tile is computed |
+
+**The measured numbers.** A warm pan (the elevation already decoded) of a 1920 × 1080 map, Chrome 159, an NVIDIA RTX A1000 laptop, 512 px tiles, zoom 12, 2D. Milliseconds, medians. Auto was WebGPU on every tile.
+
+| A warm pan, ms | Tiles | CPU | Auto | Timed until |
+|---|---|---|---|---|
+| Sky view, radius 32 | 12 to 15 | 1876 | 223 | the map is at rest |
+| Openness, positive, radius 32 | 12 to 15 | 2463 | 181 | the map is at rest |
+| Local dominance, radius 8 to 32 | 12 to 15 | 1584 | 200 | the map is at rest |
+| Cast shadows as tiles, radius 256 | 12 to 15 | 216 | 195 | the map is at rest |
+| Sky view and local dominance | 24 to 30 | 2573 | 264 | the map is at rest |
+| Sky view, local dominance and openness | 36 to 45 | 4393 | 255 | the map is at rest |
+| Slope | 12 to 15 | 164 | 93 | the last tile of the mode |
+| Orientation | 12 to 15 | 322 | 79 | the last tile of the mode |
+| TPI | 12 to 15 | 96 | 91 | the last tile of the mode |
+| Local relief model, radius 16 | 12 to 15 | 92 | 106 | the last tile of the mode |
+| Aspect, profile curvature, shape index, orientation | 48 to 60 | 1081 | 340 | the last tile of the modes |
+| The same four plus slope, TRI, TPI, roughness | 96 to 120 | 1560 | 867 (615 on WebGPU chosen by hand: the same code, the noise of 12 pans) | the last tile of the modes |
+
+The map takes 200 to 300 ms to come to rest whatever is computed, so a row timed "until the map is at rest" cannot go under that. The full tables: [every mode, the four choices](#every-mode-the-four-choices) and [more modes](#more-modes-29-december). In 3D, on 256 px tiles and in Firefox: [three more checks](#3d-256-px-tiles-firefox-29-december).
+
+**Why the CPU is still the default.**
+
+- It was measured on one graphics card (an NVIDIA laptop card), on Windows, in Chrome and Firefox. Not on an integrated card, AMD, Apple, a phone, Safari or Linux.
+- A GPU tile is sent and read back on the page's own thread. On a slow graphics card that work competes with the drawing of the map. This was not measured.
+- Three modes gain nothing (cast shadows, the pyramid local relief model, a cheap analysis mode alone).
+- A few pixels are not the CPU's (below).
+
+See [Auto as the default](#auto-as-the-default) for what would have to be tested first.
+
+**Known picture differences.** A GPU path computes in 32-bit numbers. The picture is the CPU's within 1 or 2 levels of 255, except:
+
+| Mode | Difference | Why |
+|---|---|---|
+| Orientation | up to the whole range, on 13 to about 100 pixels of a screen of 1.3 million | where the ground has no grain (a summit, a pit, a flat) the angle is the arctangent of two numbers that are zero but for rounding. The angle is undefined there: the CPU's answer is rounding too |
+| Blobness | 3 levels on a dozen pixels | the default colours are bands: a value on the edge of a band falls on either side |
+| Openness, negative | 7 levels on about 30 pixels | values of exactly zero, written on either side of zero |
+| Cast shadows as tiles, sun off a diagonal | shadow edges move by a pixel (0.8 % of the pixels) | the GPU marches each pixel's own line toward the sun, the CPU sweep blends two lines |
+| Any mode in 3D | 600 pixels along ridge outlines, up to 71 levels | not the compute: two loads on the CPU differ the same way (the terrain mesh) |
 
 ### Time per tile
 
@@ -409,7 +482,7 @@ No tile was left unloaded in any of them. The order and these fallbacks are also
 
 ### Every mode, the four choices
 
-Which modes the setting reaches at all:
+Which modes the setting reaches at all (the same list with the reasons: [the setting in short](#the-setting-in-short)):
 
 | Modes | Computed | Reached by the setting |
 |---|---|---|
@@ -420,7 +493,8 @@ Which modes the setting reaches at all:
 | Slope, aspect, TRI, TPI, roughness, curvature (combined, profile, plan, determinant of the Hessian, Casorati), shape index, blobness, eigenvalue ratio, orientation | tiles, the `window` kernel (one for the fourteen) | yes, since 29 December |
 | Local relief model, metric (Gaussian) | tiles, in the workers | no: CPU |
 | Difference of two terrains, River REM | tiles, CPU | no: CPU |
-| Mound detector, iso-lines, contours | vector tiles, CPU | no: CPU |
+| Mound detector | vector tiles, in the workers since 29 December | no: CPU ([measured](#the-mound-detector-in-the-workers-29-december)) |
+| Iso-lines, contours | vector tiles, CPU | no: CPU |
 | Normals, Phong and matcap as tiles | tiles, their own WebGL shaders, always | no |
 | Hillshade, hypsometric tint, Phong live, matcap live, terrain shadows live, building shadows | drawn by a shader on the map, no tile compute | not concerned |
 
@@ -505,7 +579,7 @@ None of the 3 × 3 modes reaches 30 ms a tile. But they run one after the other 
 | Local relief model, pyramid | **Wired** (the kernel existed) | No gain and no loss: 3 ms a tile on the CPU. Wired so that one setting covers the relief modes, and a stack with sky view and local dominance is not held back by it |
 | Local relief model, metric | Not ported | Its Gaussian is four box means by running sums: a cost that does not grow with the radius, and that needs the sum of the pixel before, which a shader does not have. A shader would read every pixel of the window instead (up to 110 a pass at the largest radius, eight passes a scale), and need passes chained on the GPU, which the jobs do not have. It already runs in the workers, off the page's thread |
 | Difference of two terrains, River REM tiles | Not ported | 4 to 5 ms a tile: under what sending and reading back cost |
-| Mound detector | Not ported | The heaviest by far (109 ms a tile, 2.3 s a pan, on the page's thread), but its output is points, not a picture: a dozen Gaussian levels, then a search for extrema over position and scale whose ties are settled by exact equality. In 32 bits the points found would not be the same. It would also need a dozen passes chained on the GPU and a dozen levels read back. The cheaper gain is to run it in the worker pool (four at once, the page free); not done here |
+| Mound detector | Not ported | The heaviest by far (109 ms a tile, 2.3 s a pan, on the page's thread), but its output is points, not a picture: a dozen Gaussian levels, then a search for extrema over position and scale whose ties are settled by exact equality. In 32 bits the points found would not be the same. It would also need a dozen passes chained on the GPU and a dozen levels read back. The cheaper gain is to run it in the worker pool (four at once, the page free): done the same day, and a GPU blur measured against it, see [the mound detector in the workers](#the-mound-detector-in-the-workers-29-december) |
 | Iso-lines, contours | Not ported | Vector output |
 
 **The kernel.** `window` in `packages/dem-core/src/gpu` (`windowJob`, `gpuWindowValues`): one pixel and its neighbours, 3 × 3 for eleven measures and 5 × 5 for the structure tensor's three, the measure chosen by a number. Every height is read as its difference with the centre pixel, which is exact on Terrarium heights, so the 32-bit arithmetic works on small numbers whatever the altitude. Angles come from the shaders' own arctangent, as for openness. It is written three times (GLSL, WGSL, the plain function Node tests), like the others. The tile functions of `@iconem/maplibre-dem-modes/analysis` take `compute`, and `analysisMode` has the option.
@@ -582,7 +656,173 @@ None of the 3 × 3 modes reaches 30 ms a tile. But they run one after the other 
 
 Every tile was counted on the path named, and none was left unloaded. The same cases are unit tests on stand-in paths that run the shaders' arithmetic: `packages/dem-core/test/gpu-window.test.ts` (each measure against its CPU kernel) and `packages/maplibre-dem-modes/test/gpu-modes.test.ts` (each mode's tile within 2 levels of the CPU's, Auto on WebGPU, WebGPU failing, no path at all).
 
-**Not tested**: Firefox, Safari, a phone, another graphics card, 256 px tiles, 3D, the modes of this section in the packages' demo pages. The lost device and the read that never answers were tested on 26 December for the path itself ([Which path first](#which-path-first)), not again for these kernels.
+**Not tested here**: Firefox, 256 px tiles and 3D, which were run afterwards ([three more checks](#3d-256-px-tiles-firefox-29-december)). Still not tested: Safari, a phone, another graphics card, the modes of this section in the packages' demo pages. The lost device and the read that never answers were tested on 26 December for the path itself ([Which path first](#which-path-first)), not again for these kernels.
+
+### The mound detector in the workers (29 December)
+
+Until 29 December 2026 the mound detector computed its tiles on the page's thread: 21 ms a tile for the local relief method, 44 to 390 ms for the difference of Gaussians, one tile after the other, while the page answered nothing. It now runs in the worker pool, as sky view and the metric local relief model do.
+
+**What moved.** The detection itself (`computeMoundLrm`, `detectDogBlobs`) is in `packages/dem-core/src/mounds`, as the kernels `moundLrm` and `moundDog` of the pool. `moundTile` of `@iconem/maplibre-dem-modes/mounds` reads the grids on the page's thread (the tile cache lives there), sends them to a worker, and writes the vector tile from the numbers that come back. The rest is as for the other modes: the fetches stop when a tile is cancelled, a tile whose grids are in hand is computed to the end so that it reaches the result cache, and where workers cannot load the same kernel runs on the page's thread. The points are the same: the recorded tiles of `lib/dem-golden.test.ts` did not change, and a test sends both kernels through a worker and compares.
+
+**Long tasks while panning.** Chrome 159, window on screen, a 1920 × 1080 map, Mapterhorn 512 px tiles, zoom 12, the Alps east of Mont Blanc. Six drags of 800 pixels with the mouse, the same in every state, each followed until the map is at rest. A long task is a stretch of more than 50 ms during which the page's thread answers nothing (`PerformanceObserver`, `longtask`). Two runs a state in alternating order, 12 pans each. "Page's thread" is the same build with the pool switched off: the same kernel run where it ran before.
+
+| While panning | Long tasks a pan (median) | Their total a pan, ms (median, mean) | Longest, ms |
+|---|---|---|---|
+| Detector off | 2 | 235, 225 | 266 |
+| Local relief method, page's thread (before) | 2 | 256, 217 | 239 |
+| Local relief method, workers | 2 | 241, 233 | 239 |
+| Difference of Gaussians, 100 to 600 m, page's thread (before) | 7.5 | 677, 773 | 486 |
+| Difference of Gaussians, 100 to 600 m, workers | 2 | 274, 293 | 331 |
+
+- **Difference of Gaussians: 400 to 480 ms of long tasks less a pan**, and no more of them than with the detector off (2 a pan, the map's own).
+- **Local relief method: nothing to see.** Its tiles cost 21 ms each, under the 50 ms that make a long task. They no longer run on the page's thread either.
+- The same points in both states: 30,122 for the local relief method and 4,787 for the difference of Gaussians, over the ground of the six pans.
+- The time until the map is at rest is not given: the elevation was slow to arrive that day (1 to 120 s a pan), and the detector reads two rings of neighbour tiles.
+
+**A screen of tiles, the elevation decoded.** Fifteen tiles (z12, 512 px) asked at once in the page, as a map asks them. Medians of 5 rounds (7 for the local relief method), the states in turn.
+
+| Fifteen tiles, ms | One tile on the CPU | Page's thread (before) | Four workers | A GPU prototype |
+|---|---|---|---|---|
+| Local relief method | 21 | 318 | 125 | more than 73 (see below) |
+| Difference of Gaussians, 100 to 600 m | 44 | 678 | 314 | 357 |
+| Difference of Gaussians, 10 to 60 m (the default) | 106 | 1627 | 687 | 783 |
+| Difference of Gaussians, 30 to 200 m | 390 | 6250 | 2416 | 1556 |
+
+- **The workers: 2.2 to 2.6 times faster for the screen**, and the page is free meanwhile.
+
+**Would a GPU path pay?** A prototype was measured, not kept.
+
+- **Difference of Gaussians.** Its cost is the ladder of Gaussian blurs (12 to 14 a tile). The prototype does each blur in a WebGL 2 fragment shader (two passes, a blocking read, the fastest read for one tile) and leaves the search for extrema to the same CPU code. One tile: 24, 52 and 97 ms against 44, 106 and 390. A screen: slower than the four workers at two ranges of three (357 against 314 ms, 783 against 687), 1.55 times faster at the third (1556 against 2416). And the whole of it runs on the page's thread, which the workers leave free.
+- **Its points are not the CPU's.** The extrema are settled by comparing neighbours, and a 32-bit blur rounds otherwise. On the fifteen tiles, 10 % of the points have another relief or diameter in the last digit written (348 of 3398, 3104 of 27,714, 2843 of 29,367), and 0.3 to 0.5 % of the points exist on one side only (10, 136, 104). No tile of the fifteen came out the same.
+- **Local relief method.** A port would compute its two smoothed grounds with the local relief kernel that exists. Those two jobs a tile alone take 73 ms for the screen on WebGL 2 and 74 on WebGPU, before the search for extrema and the vetoes, which would stay on the page's thread. The workers do the whole of it in 125 ms off the page's thread.
+
+**So the mound detector stays on the CPU, in the workers.** No range gains clearly, the page's thread would be held again, and the points would differ. The setting does not reach it.
+
+Run it again: `detectDogBlobs` takes the blur as its last argument (nothing in the app passes it), and `appDemCore.pool.setEnabled(false)` puts the kernels back on the page's thread.
+
+### 3D, 256 px tiles, Firefox (29 December)
+
+The modes added on 29 December had been measured in Chrome, in 2D, on 512 px tiles. Three more cases were run the same day, each for the fourteen terrain analysis modes and the pyramid local relief model at two radii, on `cpu`, `webgl2` and `webgpu`:
+
+- **3D**: the terrain on (`setTerrain`), a pitch of 50° and a bearing of 20°. 22 tiles a mode in Chrome, 26 in Firefox, at three zooms.
+- **256 px tiles**: the AWS Terrarium source, 2D. 45 tiles a mode.
+- **Firefox** 162, in 2D on 512 px tiles (15 tiles a mode), in 3D and on 256 px tiles. Playwright cannot drive the installed Firefox; it was driven through its own WebDriver BiDi. Chrome is 159. The same NVIDIA RTX A1000 laptop, a 1920 × 1080 map, zoom 12, the Alps.
+
+One page a path. In it each mode in turn: switched on at one place, the picture taken once two captures in a row are the same, then jumps to places not drawn yet whose elevation is decoded (warmed with a mode that is not measured), timed to the last tile of the mode. `window.__tv.gpu()` is read before and after each mode.
+
+**No page error and nothing in the console from the modes**, in any case. **Every tile was counted on the path asked**: 18,988 GPU tiles in 1,328 pans (CPU pans included), none handed to the CPU or to the other GPU path, and no GPU tile counted in a CPU page.
+
+**Time per pan.** Medians of few pans (the number is under each table): read a difference under 100 ms as none.
+
+| Chrome, a warm pan, ms to the last tile of the mode (median) | 3D: CPU | WebGL 2 | WebGPU | 256 px: CPU | WebGL 2 | WebGPU |
+|---|---|---|---|---|---|---|
+| Slope | not valid | not valid | not valid | 251 | 91 | 85 |
+| Aspect | 349 | 145 | 167 | 152 | 77 | 82 |
+| TRI | 319 | 144 | 147 | 87 | 70 | 135 |
+| TPI | 241 | 164 | 159 | 83 | 70 | 85 |
+| Roughness | 305 | 148 | 149 | 104 | 84 | 127 |
+| Curvature, combined | 184 | 166 | 172 | 85 | 84 | 63 |
+| Curvature, profile | 312 | 238 | 152 | 149 | 101 | 172 |
+| Curvature, plan | 291 | 269 | 171 | 150 | 82 | 83 |
+| Curvature, determinant of the Hessian | 213 | 594 | 173 | 99 | 81 | 98 |
+| Curvature, Casorati | 265 | 196 | 202 | 126 | 88 | 117 |
+| Shape index | 394 | 249 | 238 | 210 | 113 | 83 |
+| Blobness | 244 | 187 | 144 | 108 | 86 | 126 |
+| Eigenvalue ratio | 303 | 154 | 151 | 151 | 75 | 99 |
+| Orientation | 596 | 171 | 160 | 260 | 78 | 71 |
+| Local relief model, radius 16 | 395 | 483 | 571 | 59 | 79 | 741 |
+| Local relief model, radius 64 | 135 | 262 | 195 | 57 | 77 | 61 |
+
+| Firefox, the same | 3D: CPU | WebGL 2 | WebGPU | 256 px: CPU | WebGL 2 | WebGPU |
+|---|---|---|---|---|---|---|
+| Slope | 303 | 319 | 267 | 105 | 154 | 130 |
+| Aspect | 337 | 290 | 194 | 147 | 165 | 128 |
+| TRI | 199 | 269 | 206 | 103 | 136 | 134 |
+| TPI | 207 | 234 | 193 | 101 | 129 | 136 |
+| Roughness | 467 | 242 | 176 | 187 | 125 | 133 |
+| Curvature, combined | 228 | 250 | 224 | 108 | 140 | 146 |
+| Curvature, profile | 312 | 239 | 178 | 184 | 136 | 132 |
+| Curvature, plan | 432 | 283 | 184 | 182 | 126 | 108 |
+| Curvature, determinant of the Hessian | 329 | 295 | 167 | 115 | 196 | 137 |
+| Curvature, Casorati | 304 | 301 | 164 | 152 | 139 | 121 |
+| Shape index | 463 | 277 | 175 | 229 | 128 | 135 |
+| Blobness | 283 | 211 | 183 | 180 | 129 | 110 |
+| Eigenvalue ratio | 438 | 207 | 162 | 158 | 123 | 110 |
+| Orientation | 658 | 223 | 182 | 275 | 150 | 146 |
+| Local relief model, radius 16 | 290 | 1085 | 920 | 198 | 137 | 122 |
+| Local relief model, radius 64 | 172 | 212 | 201 | 87 | 138 | 112 |
+
+Chrome, 3D: 10 pans a GPU path and 15 on the CPU (two runs). 256 px, and Firefox: 3 pans a GPU path, 6 on the CPU. The slope row of Chrome in 3D is not valid: slope was the mode used to warm the places, so its tiles were already computed.
+
+| Firefox, 2D, 512 px tiles, ms to the last tile of the mode (median) | CPU | WebGL 2 | WebGPU |
+|---|---|---|---|
+| Slope | 143 | 170 | 119 |
+| Aspect | 186 | 132 | 95 |
+| TRI | 116 | 127 | 104 |
+| TPI | 113 | 124 | 135 |
+| Roughness | 291 | 193 | 110 |
+| Curvature, combined | 108 | 137 | 130 |
+| Curvature, profile | 232 | 141 | 119 |
+| Curvature, plan | 224 | 129 | 93 |
+| Curvature, determinant of the Hessian | 142 | 130 | 117 |
+| Curvature, Casorati | 169 | 139 | 96 |
+| Shape index | 282 | 128 | 131 |
+| Blobness | 159 | 128 | 112 |
+| Eigenvalue ratio | 213 | 126 | 95 |
+| Orientation | 369 | 127 | 106 |
+| Local relief model, radius 16 | 98 | 134 | 93 |
+| Local relief model, radius 64 | 97 | 144 | 138 |
+
+Three pans a GPU path, 6 on the CPU.
+
+- **Nothing breaks in 3D, on 256 px tiles or in Firefox**, and the order is the one measured in 2D: a GPU path is ahead for the dearer modes (aspect, roughness, shape index, eigenvalue ratio, orientation), level with the CPU for the cheap ones (TRI, TPI, combined curvature), and the local relief model gains nothing.
+- **In Firefox WebGPU is ahead of WebGL 2 in 3D** by 30 to 130 ms on most rows, and in 2D by 20 to 80 ms on most. On 256 px tiles the two are level, in both browsers.
+- **256 px tiles**: four times the tiles, each a quarter of the work. The gain is smaller than on 512 px tiles (0 to 190 ms a pan), and in Firefox a cheap mode alone is 30 to 50 ms slower on a GPU path than on the CPU.
+- **The local relief model at radius 16** has pans of 0.5 to 2 s on every path, the CPU's too: its ancestor tile, four zooms up, is fetched at each new place. With three to five pans a row that fetch decides the median. Its rows say nothing about the paths.
+
+**The picture against the CPU's**, levels of 255 on 1,260,000 pixels (a capture of 1400 × 900). Each case has a second CPU page as a control: what two loads on the same path differ by.
+
+| Case | CPU against CPU | WebGL 2 against CPU | WebGPU against CPU |
+|---|---|---|---|
+| Chrome, 256 px tiles | 0 or 1 | 0 or 1; slope 3 on 2 pixels | 0 or 1; slope 3 on 2 pixels |
+| Firefox, 256 px tiles | 0 | 0 or 1; slope 3 on 2 pixels | 0 or 1; slope 3 on 3 pixels |
+| Firefox, 2D, 512 px tiles | 0 | 0 or 1; orientation 175 on 15 pixels | 0 or 1; orientation 170 on 15 pixels |
+| Chrome, 3D | 0 to 2 on most modes; **71 on 610 pixels** (plan curvature), 25 on 5 (shape index), 7 on 5 (local relief) | the same: 0 to 2, or the CPU's own 71 on 610; orientation 84 on 104 | the same: 0 to 2, or 68 to 71 on 590 to 615; orientation 32 on 17 |
+| Firefox, 3D | 0 on every mode | 0 or 1 on eight modes; up to 99 on 50 to 206 pixels for the curvatures, 19 on 20 for slope, 5 on 11 for TRI; orientation 87 on 132 | 0 or 1; orientation 85 on 130 |
+
+- **In 2D and on 256 px tiles the pictures are the CPU's within 1 level**, orientation aside (the pixels where its angle is undefined, as in Chrome: see [more modes](#more-modes-29-december)).
+- **In 3D the capture itself is not steady in Chrome.** Two pages on the CPU differ by up to 71 levels on 610 pixels: thin lines along ridge outlines, where the terrain mesh was not drawn the same. The GPU pages differ from the CPU page by the same lines and by nothing else, orientation aside. A first capture, taken as soon as the map was at rest, differed by 249 levels on 20,000 pixels between two CPU pages: the terrain was still settling. Wait for two equal captures.
+- **Firefox, 3D, WebGL 2**: a strip of 50 to 200 pixels differs for the curvatures, slope and TRI, in two loads of two, after the page had jumped to six places and come back. It is not the tiles. The 29 tiles the map held, all computed by WebGL 2 in the page's own rush, were read back and compared with CPU tiles: no slope differs by more than 0.02 degree. And a page loaded straight at the view gives the CPU's picture exactly (no pixel over 2 levels). So the values are right and something in the drawing differs after the jumps. Not explained further; WebGPU does not show it.
+
+**Not tested, still**: Safari, a phone, another graphics card (integrated, AMD, Apple), Linux, the modes in the packages' demo pages, a lost device or context for the window kernel (tested for the paths themselves on 26 December).
+
+### Auto as the default
+
+**Recommendation: not yet. Make Auto the default once it has been run on an integrated graphics card and on a Mac, and keep the CPU for phones until one has been measured.**
+
+What speaks for Auto:
+
+- On the one computer measured it is never slower outside the noise, in Chrome and in Firefox, in 2D and in 3D, on 512 and 256 px tiles. It is 8 to 17 times faster for sky view, openness and local dominance, and takes 500 to 950 ms off a pan of four to eight analysis modes.
+- It falls back by itself. No WebGPU, a refused shader, a device that never answers, a lost device, no GPU path at all: each was forced in the app and every tile was computed by the next path ([which path first](#which-path-first), [more modes](#more-modes-29-december)).
+- The picture is the CPU's within 1 or 2 levels. The exceptions are known and small (the table in [the setting in short](#the-setting-in-short)).
+
+What is not known:
+
+| To test | Why it matters |
+|---|---|
+| A computer with only an integrated graphics card (Intel, AMD) | The GPU tiles are sent and read back on the page's thread, and the same card draws the map. A slow card could make panning worse where the workers would not. The share of visitors on such a card is large |
+| A Mac (Apple silicon), Chrome and Safari | Another driver (Metal). Safari has WebGPU only in its recent versions, and its WebGL 2 float targets and pixel-buffer reads were never run |
+| A phone, Android and iOS | Less memory (each GPU path keeps up to 32 MB of levels), float targets that may be missing, heat. The CPU kernels in four workers may be the better choice there |
+| Linux | Chrome has WebGPU off by default there; Auto would use WebGL 2, on Mesa or a vendor driver |
+| Long sessions | Hours of panning with a GPU path on: memory, a context lost when the computer sleeps. The loss was forced by hand, not met |
+| Firefox, 3D, WebGL 2 | The strip of pixels noted above. Auto uses WebGPU in Firefox, so it would not meet it, but it should be understood |
+
+What would make the switch safe:
+
+1. Run `window.__tv.gpu()` and the pans of this page on an integrated card and on a Mac. About a day of work.
+2. Keep the CPU where the pointer is coarse (a phone or a tablet) until one is measured.
+3. Let Auto keep the CPU for the modes that gain nothing (cast shadows, the pyramid local relief model alone), so that a browser with a weak card risks nothing for them.
+4. Count the fallbacks: when Auto has put both GPU paths behind three times in a session, stay on the CPU for that session.
 
 ### What it means
 
@@ -593,8 +833,9 @@ Every tile was counted on the path named, and none was left unloaded. The same c
 - The compute runs on the page's own thread: the GPU does the work, but sending and reading back are not in a worker.
 - Keeping the ancestor grids between tiles took 1 to 7.5 ms off the GPU tiles that read them (26 December). It does not change which modes are worth the GPU: the local relief model is no faster there.
 - The read back has no cheaper form that holds in a pan (26 December): seven were tried, none kept.
-- Not measured: Safari, another graphics card, a phone, a computer with no separate graphics card. Firefox was measured for the order of the paths only, and not for the modes added on 29 December.
-- Still on the CPU, with the numbers that say why ([more modes](#more-modes-29-december)): the metric local relief model, the difference of two terrains, River REM, the mound detector, iso-lines and contours. The mound detector is the one that would gain most from leaving the page's thread, in the workers rather than on the GPU.
+- Not measured: Safari, another graphics card, a phone, a computer with no separate graphics card. Firefox was measured for the order of the paths, and for the modes added on 29 December in 2D, in 3D and on 256 px tiles ([three more checks](#3d-256-px-tiles-firefox-29-december)).
+- Still on the CPU, with the numbers that say why ([more modes](#more-modes-29-december)): the metric local relief model, the difference of two terrains, River REM, the mound detector, iso-lines and contours. The mound detector left the page's thread on 29 December, for the workers and not for the GPU: 400 to 480 ms of long tasks less a pan with the difference of Gaussians ([measured](#the-mound-detector-in-the-workers-29-december)).
+- Auto is not the default yet: see [Auto as the default](#auto-as-the-default).
 
 ## Before and after the packages
 

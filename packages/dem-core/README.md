@@ -73,7 +73,7 @@ The ancestor grids are kept too (`core.ancestors`, 32 MB by default, `ancestorCa
 
 ## Workers
 
-The heavy kernels (horizon, local dominance, cast shadows) run in a pool of workers when the page has `Worker`: `core.pool`. The default pool starts `new Worker(new URL("./worker.js", import.meta.url), { type: "module" })`, which Vite, webpack 5, Rollup and esbuild-based bundlers resolve. With another setup, give the worker yourself:
+The heavy kernels (horizon, local dominance, cast shadows, the metric local relief model, the two mound detectors) run in a pool of workers when the page has `Worker`: `core.pool`. The default pool starts `new Worker(new URL("./worker.js", import.meta.url), { type: "module" })`, which Vite, webpack 5, Rollup and esbuild-based bundlers resolve. With another setup, give the worker yourself:
 
 ```ts
 import { createComputePool, createDemCore } from "@iconem/dem-core"
