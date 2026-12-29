@@ -123,6 +123,7 @@ import { RiverRemLayers } from './RiverRem/RiverRemLayers'
 import { lumaProtocol } from '@/lib/luma-protocol'
 import { isobandProtocol } from '@/lib/isoband-protocol'
 import { unpaperProtocol } from '@/lib/unpaper-protocol'
+import { deshadowProtocol } from '@/lib/deshadow-protocol'
 import { tileTransformProtocol } from '@/lib/tile-transform-protocol'
 import { epsg3395Protocol, epsg4326Protocol } from '@/lib/epsg3395-protocol'
 import { googleTimelapseProtocol } from '@/lib/google-timelapse'
@@ -1086,6 +1087,17 @@ export const QUERY_STATE_PARSERS = {
     // Basemap-solo opacity (the "Basemap Opacity" slider inside the Basemap Source
     // section) — only affects the single/split basemap layer, not overlays.
     basemapSourceOpacity: parseAsFloat.withDefault(1.0),
+    // Shadow removal on the imagery basemap (beta; lib/deshadow.ts): the
+    // terrain's shading and cast shadows for one sun, divided out of the
+    // image tiles. The sun is where the image's own sun was (deshadowAz
+    // clockwise from north, deshadowAlt above the horizon), set by hand or
+    // by "Estimate from the image"; deshadowSky is sky light over sunlight
+    // (more of it lifts shadows less); deshadowStrength 0..1.
+    deshadow: parseAsBoolean.withDefault(false),
+    deshadowStrength: parseAsFloat.withDefault(1),
+    deshadowAz: parseAsFloat.withDefault(135),
+    deshadowAlt: parseAsFloat.withDefault(45),
+    deshadowSky: parseAsFloat.withDefault(0.3),
     // Every overlay basemap at once (the Overlays heading's pill); each
     // overlay's own opacity (its pill) is the source's `opacity` in local
     // storage. Not overlayOpacity above, which is the compare-blend fade.
@@ -2038,6 +2050,9 @@ export function TerrainViewer() {
     registerProtocol('luma', withTileResultCache(lumaProtocol))
     registerProtocol('isoband', withTileResultCache(isobandProtocol))
     registerProtocol('unpaper', withTileResultCache(unpaperProtocol))
+    // deshadow://... - terrain shading and cast shadows divided out of an
+    // imagery basemap's tiles (lib/deshadow-protocol.ts).
+    registerProtocol('deshadow', withTileResultCache(deshadowProtocol))
     // tiletx://<template>/{z}/{x}/{y}?o=..&mz=..&uz=.. - a source's alphaMode
     // and underzoom fixes (lib/tile-transform-protocol.ts).
     registerProtocol('tiletx', withTileResultCache(tileTransformProtocol))
@@ -4228,6 +4243,13 @@ export function TerrainViewer() {
   // (uniform writes per slider frame).
   const shadowLightDir = useThrottledValue(state.illuminationDir, LIGHT_TILE_THROTTLE_MS)
   const shadowLightAlt = useThrottledValue(state.illuminationAlt, LIGHT_TILE_THROTTLE_MS)
+  // Shadow removal's settings as the basemap sources read them: settled for
+  // a quarter second, so a slider drag makes one set of tiles, not thirty.
+  const deshadowLive = useMemo(
+    () => (state.deshadow ? { azimuthDeg: state.deshadowAz, altitudeDeg: state.deshadowAlt, sky: state.deshadowSky, strength: state.deshadowStrength } : null),
+    [state.deshadow, state.deshadowAz, state.deshadowAlt, state.deshadowSky, state.deshadowStrength],
+  )
+  const deshadowSettings = useDebouncedValue(deshadowLive, 250)
   const shadowLiveUnsupported = useAtomValue(shadowLiveUnsupportedAtom)
   // River REM: the hillshade stands in while the first REM is computed (the
   // rivers fetched, the trend built), even when the link turns it off, so a
@@ -4606,6 +4628,10 @@ export function TerrainViewer() {
             customBasemapSources={customBasemapSources}
             titilerEndpoint={titilerEndpoint}
             onZoomRangeChange={basemapZoomRangeSetters[side]}
+            viewId={side}
+            terrainSource={source}
+            customTerrainSources={customTerrainSources}
+            deshadow={deshadowSettings}
           />
           {/* Overlays draw in both basemap modes: "Simple" (basemapPerView
               off) reads the one overlayBasemapIds list for every view
