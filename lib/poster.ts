@@ -494,6 +494,12 @@ export function posterNotices(frame: Box, layers: readonly UnprintedLayer[], wor
   return notices
 }
 
+/** Whether a style layer draws at a map zoom: MapLibre draws it from its
+ *  minzoom on and stops at its maxzoom (excluded). */
+export function layerDrawnAt(layer: { minzoom?: number; maxzoom?: number }, zoom: number): boolean {
+  return zoom >= (layer.minzoom ?? -Infinity) && zoom < (layer.maxzoom ?? Infinity)
+}
+
 /** The kind of a custom layer the print cannot copy, from its id. */
 export function unprintedKindOf(id: string): PosterUnprintedKind {
   return id === "landmarks-models" ? "landmarks"

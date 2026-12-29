@@ -18,7 +18,7 @@ Poster export turns what the map shows into a sheet ready for a printer: the fra
 
 2. A panel opens on the left of the map and a frame appears on the map, in the shape of the sheet's picture. Top-down, the frame is anchored to the ground: pan and zoom the map under it as usual. Drag its border or the grip at its centre to move it, a corner to resize it (the shape is kept). **Fit to view** puts it back in the middle of the view.
 
-   ![The poster panel on the left with the view, paper, orientation, resolution, layout, title, subtitle, the toggles and the summary, and the frame over the Mont Blanc massif with its four corner handles and its centre grip](/screenshots/poster-export/panel-frame.jpg)
+   ![The poster panel on the left with the Preview row (Outline, Dimmed, Sheet), the view, paper, orientation, resolution, layout, title, subtitle, the toggles, the format, the world file switch and the summary, and the frame over the Mont Blanc massif with its four corner handles and its centre grip](/screenshots/poster-export/panel-frame.jpg)
 
 3. **Preview** chooses how the frame is shown while it is placed, and the choice is remembered on this computer:
 
@@ -51,7 +51,7 @@ Poster export turns what the map shows into a sheet ready for a printer: the fra
 | Imagery date | Shown when the view holds dated imagery: writes the date drawn and its source beside the coordinates, as the timeline's pill does |
 | Credits line | The attribution of the sources shown, as the last line of the caption |
 | "Made with Terrain Viewer" line | A small line at the caption's bottom right, on by default |
-| Format | PNG, or a one-page PDF of exactly the paper's size (the picture inside is a JPEG). Top-down, the PDF is a geospatial PDF |
+| Format | PNG, or a one-page PDF of exactly the paper's size (the whole sheet inside is one JPEG: the title, the caption and the credits are part of the picture, not text a reader can select or search). Top-down, the PDF is a geospatial PDF |
 | World file | PNG, top-down only: the PNG comes in a zip with a world file and its projection, see [Georeferenced files](#georeferenced-files) |
 
 **The credits never leave the sheet.** With **Credits line** off they are written in small print in the picture's bottom-right corner, because most sources require them. The line holds what the map's own attribution holds, plus the credit of the terrain source the relief modes are computed from.
@@ -130,7 +130,7 @@ Every visualization mode of the panel comes out on a poster, top-down and as see
 
 ![Building shadows on a poster: the Louvre on the OpenStreetMap basemap, the sun in the south-east at 20 degrees, A4, white margin](/screenshots/poster-export/poster-louvre-a4-building-shadows.jpg)
 
-The live renderers of Matcap, Phong and the shadows draw with WebGL code of the app's own, which is not part of the map style the poster copies. Each hands a copy of itself to the poster's map, with the same settings, and the export waits for the terrain tiles they fetch. The Allmaps warp and the landmark models do the same: the export waits for the scan's tiles and for the models to be placed, and stops waiting with a message if they do not come.
+The live renderers of Matcap, Phong and the shadows draw with WebGL code of the app's own, which is not part of the map style the poster copies. Each hands a copy of itself to the poster's map, with the same settings, and the export waits for the terrain tiles they fetch. The Allmaps warp and the landmark models do the same: the export waits for the scan's tiles and for the models to be placed, and stops waiting with a message if they do not come. A tile of the scan that fails (an image server that drops requests when many come at once) is asked again, three times in all; a tile that still does not come is counted in the closing message ("… tiles could not be loaded: check the picture for blank areas") and the export ends, where it used to wait out its time limit. Checked on A2 and A1 sheets at 150 and 300 dpi, top-down and as seen, with scans served by Digital Commonwealth, the David Rumsey collection, Gallica, the Library of Congress and a library's own Cantaloupe server: an A1 at 300 dpi (7016 × 9933 px, 6 pieces) takes 12 to 66 s, reads the scan at full size where the print needs it (100 tiles for a 14 609 × 15 920 px sheet) and shows no seam.
 
 ![A georeferenced map warped by Allmaps on a poster: a 1960s land use plan of Boston's Government Center over satellite imagery, A3 at 300 dpi in two pieces, the scan read at full resolution](/screenshots/poster-export/poster-boston-a3-allmaps-warped-map.jpg)
 
@@ -140,7 +140,7 @@ The live renderers of Matcap, Phong and the shadows draw with WebGL code of the 
 
 The panel tells what will be missing only when it matters: the layer is on **and** something of it is inside the frame. "3D trees are not printed" shows when the trees layer is on and the view is close enough for trees, "Roof shapes and facade colours of the 3D buildings are not printed (their walls are)" likewise for the buildings, "Tells candidates are not printed" when a candidate lies in the frame. A layer that is on with nothing of it in the frame gives no notice, and a layer that is off gives none. The notices follow the frame as it is moved, are shown again when the export starts, and are repeated in the closing message. The export goes on: the rest of the view is printed.
 
-![The poster panel over Notre-Dame with the 3D landmarks on and the sheet preview around the frame, as it was before the landmark models were printed: three notices in the summary, of which the two about roof shapes and trees remain](/screenshots/poster-export/poster-notices-panel.jpg)
+![The poster panel over Notre-Dame with the 3D landmarks on and the sheet preview around the frame: two notices in the summary, one for the roof shapes and facade colours of the 3D buildings, one for the 3D trees; the cathedral's model itself is printed](/screenshots/poster-export/poster-notices-panel.jpg)
 
 ### Dated imagery
 
@@ -171,7 +171,7 @@ A top-down poster is a map with north up and one scale, so GIS software can plac
 
 A top-down poster is north up whatever the bearing of the view it was framed on (the frame is then turned on the screen), so the world file never needs rotation terms.
 
-Checked with GDAL 3.x from QGIS 3.44, with dots drawn at known coordinates and found again in the files: an A4 at 150 dpi, the same on a view turned 30 degrees, and an A3 at 300 dpi drawn in two pieces. The corners GDAL reads are the frame's corners to the millimetre; the dots are within 0.2 pixel in the PNG and in the PDF's own picture. GDAL redraws a PDF page at 150 dpi by default, which moves things by up to one pixel of that redrawing; at a higher resolution (`GDAL_PDF_DPI`) the dots are back within 0.2 pixel. Not checked in Acrobat or ArcGIS.
+Checked with GDAL 3.x from QGIS 3.44, with dots drawn at known coordinates and found again in the files: an A4 at 150 dpi, the same on a view turned 30 degrees, and an A3 at 300 dpi drawn in two pieces. The corners GDAL reads are the frame's corners to the millimetre; the dots are within 0.2 pixel in the PNG and in the PDF's own picture. GDAL redraws a PDF page at 150 dpi by default, which moves things by up to one pixel of that redrawing; at a higher resolution (`GDAL_PDF_DPI`) the dots are back within 0.2 pixel. Acrobat Reader opens the file and shows the page; its geospatial location tool was not tried (it needs a hand on the mouse). Not checked in ArcGIS.
 
 ## Gallery
 

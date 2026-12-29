@@ -287,7 +287,27 @@ export function basemapFieldFor(state: { basemapPerView?: unknown }, side: ViewI
   return viewFieldName(side, "basemapSource", !!state.basemapPerView)
 }
 
-const PER_VIEW_BASES: PerViewBase[] = ["basemapSource", "date", "historicalActiveSource", "timelineSources"]
+/** The basemap a link means for view A when it names `basemapSource` alone.
+ *  Per-view basemaps are on by default, so view A reads `basemapSourceA` and
+ *  a hand-written `?basemapSource=osm` was dropped without a word (the view
+ *  stayed on the default, Esri). Such a link gets its basemap on view A,
+ *  unless it says otherwise itself: it names `basemapSourceA`, or it sets
+ *  `basemapPerView` (off, `basemapSource` is read as it is; on, the link
+ *  chose per-view basemaps knowingly). `overrides` is what the page adds on
+ *  load (a project's initial state, `basemapUrl`'s embedded source): a
+ *  `basemapSource` there is carried the same way, the link's own first, and
+ *  yields to a `basemapSourceA` or a `basemapPerView` set beside it.
+ *  Returns the id for `basemapSourceA`, or null when nothing is to be done. */
+export function sharedBasemapForViewA(params: URLSearchParams, overrides: Record<string, unknown> = {}): string | null {
+  if (params.has("basemapSourceA") || params.has("basemapPerView")) return null
+  if (overrides.basemapPerView !== undefined) return null
+  const fromLink = params.get("basemapSource")
+  if (fromLink) return fromLink
+  const added = overrides.basemapSource
+  return typeof added === "string" && added && overrides.basemapSourceA === undefined ? added : null
+}
+
+const PER_VIEW_BASES: PerViewBase[] =["basemapSource", "date", "historicalActiveSource", "timelineSources"]
 
 /** URL-state updates that move what view `from[i]` shows into view `to[i]`
  *  (a swap is from=[X,"A"], to=["A",X]; a reorder passes the sorted order
