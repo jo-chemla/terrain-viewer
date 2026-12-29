@@ -73,3 +73,46 @@ test("a worker that cannot be made at all: the same", async () => {
   assert.deepEqual(reasons, ["SecurityError: blocked"])
   assert.equal(pool.inWorker(), false)
 })
+
+// The mound detectors answer numbers, not pixels. Their jobs must survive the
+// copy to a worker (structuredClone here) and come back as the same numbers
+// the calling thread computes.
+test("the mound detectors through a worker: the same candidates as on the calling thread", async () => {
+  const { computeMoundLrm, MOUND_LRM_FIELDS } = await import("../src/mounds/mound-lrm.ts")
+  const { detectDogBlobs } = await import("../src/mounds/dog-blobs.ts")
+  const { kernelNumbers, moundDogBlobs } = await import("../src/run-kernel.ts")
+  class CloningWorker extends FakeWorker {
+    override postMessage(req: RasterComputeRequest) { super.postMessage(structuredClone(req)) }
+  }
+  const pool = createComputePool({ size: 1, createWorker: () => new CloningWorker("works") as unknown as Worker })
+
+  // A 20 m mound, 12 px wide, on a gentle slope; 64 px tile, 4 m pixels.
+  const n = 64, halo = 24, stride = n + 2 * halo
+  const ground = (row: number, col: number) => 100 + 0.02 * col + 20 * Math.exp(-((row - 30) ** 2 + (col - 34) ** 2) / (2 * 6 * 6))
+  const padded = Float32Array.from({ length: stride * stride }, (_, i) => ground(Math.floor(i / stride) - halo, (i % stride) - halo))
+  const options = { minDiameterM: 30, maxDiameterM: 120, thresholdM: 1, edgeRatio: 6, polarity: "mounds" as const }
+  const dog = { padded, stride, halo, n, groundResM: 4, options, valid: null }
+  const blobs = moundDogBlobs(await pool.compute("moundDog", dog))
+  assert.deepEqual(blobs, detectDogBlobs(padded, stride, halo, n, 4, options, null))
+  assert.equal(blobs.length, 1)
+  assert.ok(Math.abs(blobs[0].row - 30.5) < 1 && Math.abs(blobs[0].col - 34.5) < 1, `the mound is found where it is (${blobs[0].row}, ${blobs[0].col})`)
+
+  // The "lrm" method: the same ground as two ancestors (2 and 16 tile pixels a pixel), padded by one.
+  const scaleGrid = (scale: number) => {
+    const m = n / scale, s = m + 2
+    return {
+      padded: Float32Array.from({ length: s * s }, (_, i) => ground((Math.floor(i / s) - 1 + 0.5) * scale - 0.5, ((i % s) - 1 + 0.5) * scale - 0.5)),
+      stride: s, paddedValid: null, scale, xOffsetTiles: 0, yOffsetTiles: 0,
+    }
+  }
+  const lrm = {
+    n, groundResM: 4, small: scaleGrid(2), large: scaleGrid(16), native: null, polarity: "both" as const,
+    tellSizeMeters: 100, minReliefMeters: 1.5, blobnessMin: 0, planMin: 0, detHessianMin: 0, measureScale: true, vetoResolution: "coarse" as const,
+  }
+  const found = kernelNumbers(await pool.compute("moundLrm", lrm))
+  assert.deepEqual(Array.from(found), Array.from(computeMoundLrm(lrm)))
+  assert.ok(found.length >= MOUND_LRM_FIELDS && found.length % MOUND_LRM_FIELDS === 0)
+  assert.ok(found[2] > 5 && Math.abs(found[0] - 30) <= 2 && Math.abs(found[1] - 34) <= 2, "the strongest candidate is the mound")
+  assert.ok(found[6] > 0, "its size is measured")
+  pool.terminate()
+})

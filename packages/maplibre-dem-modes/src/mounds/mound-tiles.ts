@@ -50,16 +50,19 @@
 // once in each of the two neighboring tiles, or missed by both if the true peak
 // falls just outside one tile's own fetched neighborhood — acceptable for this
 // exploratory feature, not worth the cost of a cross-tile dedup pass.
+//
+// Since 2026-12-29 this file reads the grids and writes the vector tile; the
+// detection between the two (described above) is computeMoundLrm and
+// detectDogBlobs of @iconem/dem-core, run in the core's worker pool.
 
 import vtpbf from "vt-pbf"
 import {
-  fetchPaddedElevationGrid, bilinearSamplePadded, bilinearValidPadded,
-  tileRowToLatRad, groundResolutionM, RAD_TO_DEG, radiusToLevels,
-  computeProfileAndPlan, computeDetHessian, computeBlobness,
-  type ElevationWindow, type PaddedElevationGrid,
+  fetchPaddedElevationGrid, tileRowToLatRad, groundResolutionM, RAD_TO_DEG, radiusToLevels,
+  runRasterKernel, kernelNumbers, moundDogBlobs, yieldToMainThread, MOUND_LRM_FIELDS,
+  type MoundScaleGrid, type RasterKernelInputs,
 } from "@iconem/dem-core"
 import type { DemAddress } from "../address.ts"
-import { detectDogBlobs, dogHaloPx, sigmaForDiameter } from "./dog-blobs.ts"
+import { dogHaloPx, sigmaForDiameter } from "./dog-blobs.ts"
 
 
 /** Which extrema the detector reports: local maxima of the DoG relief
@@ -165,17 +168,10 @@ export const MOUND_DEFAULTS: MoundOptions = {
   vetoResolution: "coarse",
 }
 
-interface AncestorScale {
-  grid: PaddedElevationGrid
-  scale: number
-  xOffsetTiles: number
-  yOffsetTiles: number
-}
-
 async function fetchAncestorScale(
   dem: DemAddress, n: number,
   z: number, x: number, y: number, k: number, signal: AbortSignal,
-): Promise<AncestorScale> {
+): Promise<MoundScaleGrid> {
   const levels = Math.min(k, z)
   const scale = 1 << levels
   const ancestorZ = z - levels
@@ -184,70 +180,18 @@ async function fetchAncestorScale(
   const xOffsetTiles = x - (ancestorX << levels)
   const yOffsetTiles = y - (ancestorY << levels)
   const grid = await fetchPaddedElevationGrid(dem.core, dem.tiles, dem.encoding, ancestorZ, ancestorX, ancestorY, n, signal)
-  return { grid, scale, xOffsetTiles, yOffsetTiles }
+  return { padded: grid.padded, stride: grid.stride, paddedValid: grid.paddedValid, scale, xOffsetTiles, yOffsetTiles }
 }
 
-// Same half-pixel ancestor-recentering as the local relief model's own loop (see that
-// file's header comment for why the `+0.5`/`-0.5` matters) — evaluated here at an
-// arbitrary (row, col), including positions just outside the tile's own 0..n-1
-// range, so the non-max-suppression pass below can compare a border pixel against
-// its neighbors just across the tile edge without an extra tile fetch.
-function lowpassAt(a: AncestorScale, n: number, row: number, col: number): number {
-  const ancestorPxY = (a.yOffsetTiles * n + row + 0.5) / a.scale - 0.5
-  const ancestorPxX = (a.xOffsetTiles * n + col + 0.5) / a.scale - 0.5
-  return bilinearSamplePadded(a.grid, ancestorPxX, ancestorPxY)
+/** One tile of a mound kernel: in the core's worker pool where there is one
+ *  (four tiles at once, the page free), else here after the caller's turn.
+ *  As for the relief modes, the compute is not dropped on abort: the grids
+ *  are in hand, and a dropped tile would never reach a result cache. */
+async function runMoundKernel<K extends "moundLrm" | "moundDog">(dem: DemAddress, kind: K, input: RasterKernelInputs[K]): Promise<Uint8ClampedArray<ArrayBuffer>> {
+  if (dem.core.pool.inWorker()) return dem.core.pool.compute(kind, input)
+  await yieldToMainThread()
+  return runRasterKernel({ kind, input } as Parameters<typeof runRasterKernel>[0])
 }
-
-interface Candidate { row: number; col: number; a: number }
-
-const RAY_DIRS: [number, number][] = [
-  [-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1],
-]
-
-/** Half-prominence radius (in native pixels) of a candidate mound, by marching
- *  8 rays outward from its peak through the already-computed DoG grid until the
- *  value drops below half the peak, linearly interpolating the crossing for a
- *  sub-pixel distance. Rays that hit the grid edge before crossing are censored
- *  (dropped) rather than counted at their clipped length, which would bias the
- *  estimate low near tile borders; the median of the surviving crossings is
- *  robust to the one or two rays that wander along a connecting ridge. Returns
- *  null if no ray crossed (candidate hard against a corner). */
-function measureHalfMaxRadiusPx(
-  aGrid: Float32Array, strideA: number, haloA: number, cand: Candidate,
-  validA: Uint8Array | null,
-): number | null {
-  // A pit is measured on the flipped signal, so the same half-max rule reads
-  // its rim; `cand.a` is the signed DoG, `peak` its magnitude.
-  const sgn = cand.a < 0 ? -1 : 1
-  const peak = sgn * cand.a
-  const halfMax = peak / 2
-  const pr = cand.row + haloA
-  const pc = cand.col + haloA
-  const crossings: number[] = []
-  for (const [dr, dc] of RAY_DIRS) {
-    const stepLen = Math.hypot(dr, dc)
-    let prev = peak
-    for (let s = 1; ; s++) {
-      const r = pr + dr * s
-      const c = pc + dc * s
-      if (r < 0 || r >= strideA || c < 0 || c >= strideA) break
-      // A hole censors the ray like the tile edge does: the value there is a
-      // drop to sea level, not the mound's flank.
-      if (validA && !validA[r * strideA + c]) break
-      const v = sgn * aGrid[r * strideA + c]
-      if (v < halfMax) {
-        crossings.push((s - 1 + (prev - halfMax) / (prev - v)) * stepLen)
-        break
-      }
-      prev = v
-    }
-  }
-  if (crossings.length === 0) return null
-  crossings.sort((p, q) => p - q)
-  const mid = crossings.length >> 1
-  return crossings.length % 2 ? crossings[mid] : (crossings[mid - 1] + crossings[mid]) / 2
-}
-
 
 /** method "dog": the tile and a halo of 3σ of the largest blur (at most two
  *  tiles), dog-blobs.ts on it, one point per blob. Tags as the LRM
@@ -268,7 +212,9 @@ async function dogTile(
   }
   const halo = Math.min(2 * n, dogHaloPx(dogOpts, groundResM))
   const grid = await fetchPaddedElevationGrid(dem.core, dem.tiles, dem.encoding, z, x, y, n, signal, halo)
-  const blobs = detectDogBlobs(grid.padded, grid.stride, halo, n, groundResM, dogOpts, grid.paddedValid)
+  const blobs = moundDogBlobs(await runMoundKernel(dem, "moundDog", {
+    padded: grid.padded, stride: grid.stride, halo, n, groundResM, options: dogOpts, valid: grid.paddedValid,
+  }))
   const extent = 4096
   const features = blobs.map((b) => ({
     type: 1 as const,
@@ -301,7 +247,6 @@ export async function moundTile(
 
   const latDeg = tileRowToLatRad(y + 0.5, z) * RAD_TO_DEG
   const groundResM = groundResolutionM(latDeg, z, n)
-  const pxForMeters = (m: number) => m / groundResM
 
   // DoG scale pair: kSmall fixed at the finest pyramid level (denoise floor only,
   // deliberately independent of tellSizeMeters — see MoundOptions.tellSizeMeters
@@ -324,163 +269,39 @@ export async function moundTile(
       : Promise.resolve(null),
   ])
 
-  // ── A: DoG(LRM) over a 1px-haloed grid (n+2 x n+2) — just enough margin for
-  // the 3x3 strict-extremum check to see across the tile's own edge. One grid
-  // serves both polarities: its local maxima are mounds, its local minima pits.
-  const haloA = 1
-  const strideA = n + 2 * haloA
-  const aGrid = new Float32Array(strideA * strideA)
-  // Nodata (a VRT gap, the outside of a LiDAR block) decodes as elevation 0,
-  // so a DoG that blends a hole reads the coverage edge as a 30 m cliff and
-  // lines every edge with a mound inside and a huge pit outside. A cell is
-  // only trusted when every pixel both lowpass samples blend is real.
-  const holes = !!(ancestorSmall.grid.paddedValid || ancestorLarge.grid.paddedValid || nativeGrid?.paddedValid)
-  const validA = holes ? new Uint8Array(strideA * strideA) : null
-  const lowpassValid = (a: AncestorScale, row: number, col: number) => {
-    const ancestorPxY = (a.yOffsetTiles * n + row + 0.5) / a.scale - 0.5
-    const ancestorPxX = (a.xOffsetTiles * n + col + 0.5) / a.scale - 0.5
-    return bilinearValidPadded(a.grid, ancestorPxX, ancestorPxY)
-  }
-  for (let pr = 0; pr < strideA; pr++) {
-    const row = pr - haloA
-    for (let pc = 0; pc < strideA; pc++) {
-      const col = pc - haloA
-      aGrid[pr * strideA + pc] = lowpassAt(ancestorSmall, n, row, col) - lowpassAt(ancestorLarge, n, row, col)
-      if (validA) validA[pr * strideA + pc] = lowpassValid(ancestorSmall, row, col) && lowpassValid(ancestorLarge, row, col) ? 1 : 0
-    }
-  }
-  const wantMounds = opts.polarity !== "pits"
-  const wantPits = opts.polarity !== "mounds"
+  // The detection itself (the DoG grid, its extrema, the merge, the vetoes,
+  // the measured size) is computeMoundLrm of @iconem/dem-core, run in the
+  // worker pool: see runMoundKernel.
+  const found = kernelNumbers(await runMoundKernel(dem, "moundLrm", {
+    n, groundResM, small: ancestorSmall, large: ancestorLarge,
+    native: nativeGrid ? { padded: nativeGrid.padded, paddedValid: nativeGrid.paddedValid } : null,
+    polarity: opts.polarity, tellSizeMeters: opts.tellSizeMeters, minReliefMeters: opts.minReliefMeters,
+    blobnessMin: opts.blobnessMin, planMin: opts.planMin, detHessianMin: opts.detHessianMin,
+    measureScale: opts.measureScale, vetoResolution: opts.vetoResolution,
+  }))
 
-  // ── Candidates: strict 3x3 extrema beyond the relief threshold, their whole
-  // 3x3 on real data. `a` keeps its sign: negative is a pit. ────────────────
-  const MAX_CANDIDATES = 2000 // defensive cap for pathologically noisy input tiles
-  const candidates: Candidate[] = []
-  for (let row = 0; row < n && candidates.length < MAX_CANDIDATES * 4; row++) {
-    const pr = row + haloA
-    for (let col = 0; col < n; col++) {
-      const pc = col + haloA
-      const a = aGrid[pr * strideA + pc]
-      const isMoundCandidate = wantMounds && a >= opts.minReliefMeters
-      const isPitCandidate = wantPits && a <= -opts.minReliefMeters
-      if (!isMoundCandidate && !isPitCandidate) continue
-      let isExtremum = true
-      for (let dr = -1; dr <= 1 && isExtremum; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          if (validA && !validA[(pr + dr) * strideA + (pc + dc)]) { isExtremum = false; break }
-          if (dr === 0 && dc === 0) continue
-          const v = aGrid[(pr + dr) * strideA + (pc + dc)]
-          if (isMoundCandidate ? v > a : v < a) { isExtremum = false; break }
-        }
-      }
-      if (isExtremum) candidates.push({ row, col, a })
-    }
-  }
-  // Strongest relief first, whichever its sign.
-  candidates.sort((p, q2) => Math.abs(q2.a) - Math.abs(p.a))
-  candidates.length = Math.min(candidates.length, MAX_CANDIDATES)
-
-  // ── Greedy point-wise non-max suppression by tell-size-derived radius, one
-  // pass over both kinds: a mound and a pit closer than one radius are the
-  // two sides of the same feature (a spoil heap beside its quarry), and the
-  // stronger one stands for it. ─────────────────────────────────────────────
-  const nmsRadiusPx = Math.max(1, pxForMeters(opts.tellSizeMeters * 0.5))
-  const nmsRadiusSq = nmsRadiusPx * nmsRadiusPx
-  const accepted: Candidate[] = []
-  for (const cand of candidates) {
-    let tooClose = false
-    for (const acc of accepted) {
-      const dr = cand.row - acc.row, dc = cand.col - acc.col
-      if (dr * dr + dc * dc < nmsRadiusSq) { tooClose = true; break }
-    }
-    if (!tooClose) accepted.push(cand)
-  }
-
-  // ── Veto filters: D (blobness), C (plan curvature, clipped positive), F (det
-  // Hessian) — evaluated only at surviving candidates, each independently able to
-  // reject (AND, not a weighted score). A pit is vetoed on the flipped surface,
-  // where it is a mound: plan curvature flips sign with it, while blobness
-  // (quadratic in the gradients) and the Hessian determinant do not. ─────────
-  const nativeStride = n + 2 * nativeHalo
-  const invGroundRes = 1 / groundResM
   const geojsonFeatures: { type: 1; geometry: [[number, number]]; tags: Record<string, number> }[] = []
   const extent = 4096
-
-  for (const cand of accepted) {
-    const sgn = cand.a < 0 ? -1 : 1
-    const pr = cand.row + nativeHalo
-    const pc = cand.col + nativeHalo
-    // The veto kernels reach two pixels out (blobness' 5x5); a hole there
-    // would make every one of them read a cliff.
-    let touchesHole = false
-    if (holes) {
-      outer: for (let dr = -2; dr <= 2; dr++) {
-        for (let dc = -2; dc <= 2; dc++) {
-          const ok = opts.vetoResolution === "fine"
-            ? !nativeGrid?.paddedValid || nativeGrid.paddedValid[(pr + dr) * nativeStride + (pc + dc)] === 1
-            : lowpassValid(ancestorSmall, cand.row + dr, cand.col + dc)
-          if (!ok) { touchesHole = true; break outer }
-        }
-      }
-    }
-    if (touchesHole) continue
-    // "fine": raw native-resolution pixels — exact same per-pixel GLO-30 stripe/
-    // quantization noise the primary detector (A) was deliberately built to avoid
-    // (see kSmall's comment above), which is why D/C/F's second-derivative-based
-    // formulas are far noisier here and any veto threshold above ~0 rejects nearly
-    // everything. "coarse": bilinearly resample ancestorSmall — the same kSmall
-    // lowpass grid A's own "mound survives here" term is built from — at the
-    // candidate's position, so the veto quantities see the same denoised mound
-    // shape A found, not amplified raw-pixel noise (ancestorLarge, the DoG's
-    // *background* term, is deliberately not used here: at that scale the mound
-    // itself has already been smoothed away, which would make every veto reject).
-    const sample = opts.vetoResolution === "fine"
-      ? (dr: number, dc: number) => sgn * nativeGrid!.padded[(pr + dr) * nativeStride + (pc + dc)]
-      : (dr: number, dc: number) => sgn * lowpassAt(ancestorSmall, n, cand.row + dr, cand.col + dc)
-
-    const blobness = computeBlobness(sample, groundResM)
-    if (blobness < opts.blobnessMin) continue
-
-    const window: ElevationWindow = {
-      a0: sample(-1, -1), a1: sample(-1, 0), a2: sample(-1, 1),
-      a3: sample(0, -1), a4: sample(0, 0), a5: sample(0, 1),
-      a6: sample(1, -1), a7: sample(1, 0), a8: sample(1, 1),
-      invEwresXscale: invGroundRes, invNsresYscale: invGroundRes, groundResolutionM: groundResM,
-    }
-    // See planMin's doc comment: a real mound's flank has plan <= 0 by
-    // construction (positive=concave/valley, negative=convex/ridge convention),
-    // so the veto quantity is outward convexity = -plan, clipped to positive.
-    const { plan } = computeProfileAndPlan(window)
-    const planConvexity = Math.max(0, -plan)
-    if (planConvexity < opts.planMin) continue
-
-    const detHessian = computeDetHessian(window)
-    if (detHessian < opts.detHessianMin) continue
-
-    const tx = Math.round(((cand.col + 0.5) / n) * extent)
-    const ty = Math.round(((cand.row + 0.5) / n) * extent)
+  for (let i = 0; i + MOUND_LRM_FIELDS <= found.length; i += MOUND_LRM_FIELDS) {
+    const row = found[i], col = found[i + 1], a = found[i + 2]
+    const blobness = found[i + 3], planConvexity = found[i + 4], detHessian = found[i + 5], halfMaxRadiusPx = found[i + 6]
+    const tx = Math.round(((col + 0.5) / n) * extent)
+    const ty = Math.round(((row + 0.5) / n) * extent)
     const tags: Record<string, number> = {
       // Relief magnitude: a mound's height or a pit's depth above/below its
       // surroundings, positive either way.
-      a: Math.round(Math.abs(cand.a) * 100) / 100,
+      a: Math.round(Math.abs(a) * 100) / 100,
       blobness: Math.round(blobness * 100) / 100,
       plan: Math.round(planConvexity * 100) / 100,
       // 3 decimals (not 2 like the others): the veto slider steps by 0.001, and
       // real candidate values cluster well below 0.05 — 2-decimal rounding would
       // show most of them as 0.00, uncomparable against the threshold.
       detHessian: Math.round(detHessian * 1000) / 1000,
-      pit: sgn < 0 ? 1 : 0,
+      pit: a < 0 ? 1 : 0,
     }
-    if (opts.measureScale) {
-      const halfMaxRadiusPx = measureHalfMaxRadiusPx(aGrid, strideA, haloA, cand, validA)
-      // Diameter, not radius — same real-world quantity the Tell Size control is in.
-      if (halfMaxRadiusPx !== null) tags.scaleM = Math.round(2 * halfMaxRadiusPx * groundResM)
-    }
-    geojsonFeatures.push({
-      type: 1,
-      geometry: [[tx, ty]],
-      tags,
-    })
+    // Diameter, not radius — same real-world quantity the Tell Size control is in.
+    if (opts.measureScale && !Number.isNaN(halfMaxRadiusPx)) tags.scaleM = Math.round(2 * halfMaxRadiusPx * groundResM)
+    geojsonFeatures.push({ type: 1, geometry: [[tx, ty]], tags })
   }
 
   // @types/vt-pbf types each layer as a whole geojson-vt index; vt-pbf reads
