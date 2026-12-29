@@ -11,7 +11,7 @@ import {
   niceScaleBar, formatCoordinates, creditsText, posterRenderPlan, posterPieces, posterSeenPlan, seenHorizon, tileSourceNeed, tileNeedText,
   buildPosterPdf, jpegSize, CHUNK_MARGIN_PX, MAX_PIECE_CANVAS_PX, EARTH_CIRCUMFERENCE_M, crc32, pngChunks, pngText, pngWithMetadata,
   buildPosterExif, jpegWithMetadata, posterPdfInfo, pdfInfo, posterPngText, posterDescription, POSTER_MADE_WITH,
-  posterCustomLayerPlan, posterNotices, boxMeetsFrame, frameBox, lngLatBox, unprintedKindOf, isTellsSource, printModeAddress, rasterTileZoom, PRINT_MAX_RAY_PX,
+  posterCustomLayerPlan, posterNotices, boxMeetsFrame, frameBox, lngLatBox, unprintedKindOf, layerDrawnAt, isTellsSource, printModeAddress, rasterTileZoom, PRINT_MAX_RAY_PX,
   posterGeoref, worldFileNumbers, worldFile, pdfGeoViewport, posterSidecars, pngAuxXml, WEB_MERCATOR_WKT,
   type PosterFrame, type PosterMetadata,
 } from "./poster.ts"
@@ -675,4 +675,14 @@ test("a geospatial PDF carries the viewport; a poster as seen has none", () => {
   const offsets = [...geo.slice(xref).matchAll(/(\d{10}) 00000 n/g)].map((mm) => Number(mm[1]))
   assert.equal(offsets.length, 8)
   offsets.forEach((o, i) => assert.ok(geo.startsWith(`${i + 1} 0 obj`, o), `object ${i + 1}`))
+})
+
+test("a layer outside its zoom range draws nothing on the print", () => {
+  // OpenFreeMap Liberty's shaded relief: a raster layer that ends at zoom 7.
+  assert.equal(layerDrawnAt({ maxzoom: 7 }, 13.1), false)
+  assert.equal(layerDrawnAt({ maxzoom: 7 }, 6.9), true)
+  assert.equal(layerDrawnAt({ maxzoom: 7 }, 7), false)
+  assert.equal(layerDrawnAt({ minzoom: 14 }, 13.9), false)
+  assert.equal(layerDrawnAt({ minzoom: 14 }, 14), true)
+  assert.equal(layerDrawnAt({}, 3), true)
 })

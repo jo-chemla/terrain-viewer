@@ -21,7 +21,7 @@
 import * as maplibregl from "maplibre-gl"
 import { drawnCredits } from "./stated-credit"
 import {
-  CHUNK_MARGIN_PX, MAX_PIECE_CANVAS_PX, POSTER_MADE_WITH, buildPosterExif, buildPosterPdf, creditsText, formatCoordinates, formatScale,
+  layerDrawnAt, CHUNK_MARGIN_PX, MAX_PIECE_CANVAS_PX, POSTER_MADE_WITH, buildPosterExif, buildPosterPdf, creditsText, formatCoordinates, formatScale,
   frameCenter, frameGroundWidthM, jpegWithMetadata, mapScale, niceScaleBar, paperMm, paperPixels, pngWithMetadata, posterLayout, posterPdfInfo,
   frameBox, isTellsSource, lngLatBox, posterCustomLayerPlan, posterNotices, posterPngText, unprintedKindOf, posterRenderPlan, posterSeenPlan, printModeAddress, rasterTileZoom, seenHorizon, tileSourceNeed, PAPER_SIZES, EARTH_CIRCUMFERENCE_M,
   type PaperId, type PosterDpi, type PosterFormat, type PosterFrame, type PosterLayout, type PosterMetadata, type PosterOrientation,
@@ -251,8 +251,12 @@ function printStyle(live: maplibregl.Map, tileDivisor: number, seen: boolean, pr
  *  which MapLibre's idle event does not know. The live Phong, Matcap and
  *  terrain shadow layers are (lib/live-dem-gl-layer.ts, lib/shadow-live-gl-layer.ts). */
 export interface PosterPrintableLayer {
-  posterClone(): maplibregl.CustomLayerInterface & { posterBusy?: () => boolean }
+  posterClone(): maplibregl.CustomLayerInterface & PrintCopy
 }
+/** What a copy may say: whether it still fetches, and how many of its own
+ *  tiles could not be had since it was last asked (MapLibre's error event
+ *  knows nothing of them). */
+type PrintCopy = { posterBusy?: () => boolean; posterErrors?: () => number }
 
 const customImplementation = (map: maplibregl.Map, id: string): (Partial<PosterPrintableLayer> & object) | null => {
   try {
@@ -380,8 +384,8 @@ function standsUp(live: maplibregl.Map): boolean {
 
 /** Copies the live map's printable custom layers into the print map, each
  *  under the layer it sits under on screen. Returns the copies. */
-function addCustomLayers(live: maplibregl.Map, print: maplibregl.Map): { posterBusy?: () => boolean }[] {
-  const copies: { posterBusy?: () => boolean }[] = []
+function addCustomLayers(live: maplibregl.Map, print: maplibregl.Map): PrintCopy[] {
+  const copies: PrintCopy[] = []
   for (const { id, before } of posterCustomLayers(live).add) {
     const implementation = customImplementation(live, id)
     if (!implementation?.posterClone || print.getLayer(id)) continue
@@ -426,12 +430,23 @@ export interface PosterTileNeed extends TileSourceNeed {
 export function posterTileNeeds(live: maplibregl.Map, target: PosterTarget, picture: Size, dpi: number): PosterTileNeed[] {
   let style: maplibregl.StyleSpecification
   try { style = live.getStyle() } catch { return [] }
+  const maxCanvas = maxPieceCanvasPx(live)
+  // The zoom the print map is at: a layer whose zoom range leaves it out draws
+  // nothing there (the OSM basemap's shaded relief ends at zoom 7, and the
+  // panel said "1 tile at z6, enlarged 420 times" of a street map).
+  let printZoom = live.getZoom()
+  try {
+    if (target.view === "topdown") printZoom = posterRenderPlan(picture, dpi, target.frame, maxCanvas).zoom
+    else {
+      const screen = live.getContainer()
+      printZoom += posterSeenPlan(picture, dpi, target.frameCss, { height: screen.clientHeight, fov: live.getVerticalFieldOfView() }, maxCanvas, principalIn(live, target.frameCss)).zoomDelta
+    }
+  } catch { /* the live zoom */ }
   const used = new Set<string>()
   for (const layer of style.layers) {
     const source = (layer as { source?: string }).source
-    if (source && layer.layout?.visibility !== "none") used.add(source)
+    if (source && layer.layout?.visibility !== "none" && layerDrawnAt(layer, printZoom)) used.add(source)
   }
-  const maxCanvas = maxPieceCanvasPx(live)
   const best: Partial<Record<PosterTileNeed["kind"], PosterTileNeed>> = {}
   for (const [id, source] of Object.entries(style.sources)) {
     if (!used.has(id) || (source.type !== "raster" && source.type !== "raster-dem")) continue
@@ -696,6 +711,8 @@ async function renderMapInto(
       throw new Error(`The browser gave a ${canvas.width} × ${canvas.height} px canvas where ${plan.canvas.width} × ${plan.canvas.height} px was asked: the poster cannot be drawn at this resolution here.`)
     }
     if (print.isLost()) throw new ContextLostError()
+    // The tiles the copied layers fetch by themselves and could not have.
+    for (const layer of print.customLayers) errors += layer.posterErrors?.() ?? 0
     ctx.save()
     if (filter && filter !== "none") ctx.filter = filter
     ctx.drawImage(canvas, CHUNK_MARGIN_PX, CHUNK_MARGIN_PX, piece.width, piece.height, rect.x + piece.x, rect.y + piece.y, piece.width, piece.height)

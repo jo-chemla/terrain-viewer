@@ -90,7 +90,7 @@ import { findUnknownSourceIds, unknownSourceMessages } from "@/lib/unknown-sourc
 import { reloadIntoNewerBuild } from "@/lib/newer-build"
 import { bookmarksAtom, mergeImportedBookmarks, type Bookmark } from "@/lib/bookmarks"
 import { COVERAGE_ID_ALIASES, coverageGroups, parseAsCoverageOverlays } from "@/lib/coverage-overlays"
-import { GRID_LAYOUTS, visibleViews, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, sourceFieldName, permuteViewsUpdates, bottomRightView, rightmostViewsPerRow, SPLIT_STYLES, splitBlendCss, compositeSteps, compositeUsesEdges, effectiveSideColor, tintedCompositeOn, edgeFilterPrimitives, EDGE_FILTER_ID, EDGE_FILTER_A_ID, BLEND_MODES, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
+import { GRID_LAYOUTS, visibleViews, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, sharedBasemapForViewA, sourceFieldName, permuteViewsUpdates, bottomRightView, rightmostViewsPerRow, SPLIT_STYLES, splitBlendCss, compositeSteps, compositeUsesEdges, effectiveSideColor, tintedCompositeOn, edgeFilterPrimitives, EDGE_FILTER_ID, EDGE_FILTER_A_ID, BLEND_MODES, type ViewId, type GridLayoutId } from "@/lib/grid-layouts"
 import { cn } from "@/lib/utils"
 
 import * as maplibregl from 'maplibre-gl'
@@ -2531,6 +2531,11 @@ export function TerrainViewer() {
         for (const { key, message, body } of unknownSourceMessages(unknown)) pushToast({ key, tone: "warn", title: message, body, duration: 15000 })
       })
     }
+
+    // A link (or a project, or basemapUrl) that names `basemapSource` alone:
+    // view A reads basemapSourceA, per-view basemaps being on by default.
+    const sharedBasemap = sharedBasemapForViewA(searchParams, stateOverrides)
+    if (sharedBasemap) stateOverrides.basemapSourceA = sharedBasemap
 
     if (Object.keys(stateOverrides).length > 0) {
       // The usage-diff effect above already took its baseline from the

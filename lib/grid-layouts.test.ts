@@ -3,8 +3,28 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import {
   BLEND_MODES, BLEND_MODE_GROUPS, SIDE_COLORS, canvasBlendOp, complementColor, compositeSteps, compositeTint,
-  compositeUsesEdges, edgeFilterPrimitives, effectiveSideColor, splitBlendCss, timelineViews, tintedCompositeOn, visibleViews,
+  compositeUsesEdges, edgeFilterPrimitives, effectiveSideColor, sharedBasemapForViewA, splitBlendCss, timelineViews, tintedCompositeOn, visibleViews,
 } from "./grid-layouts.ts"
+
+test("a link that names basemapSource alone gets it on view A", () => {
+  const q = (s: string) => new URLSearchParams(s)
+  // The Manhattan poster's link: it came out on Esri, view A's default.
+  assert.equal(sharedBasemapForViewA(q("lat=40.78&lng=-73.97&showRasterBasemap=true&basemapSource=osm")), "osm")
+  assert.equal(sharedBasemapForViewA(q("basemapSource=https%3A%2F%2Fhost%2F%7Bz%7D%2F%7Bx%7D%2F%7By%7D.png")), "https://host/{z}/{x}/{y}.png")
+  // The link says itself what view A draws.
+  assert.equal(sharedBasemapForViewA(q("basemapSource=osm&basemapSourceA=google")), null)
+  assert.equal(sharedBasemapForViewA(q("basemapSource=osm&basemapPerView=false")), null)
+  assert.equal(sharedBasemapForViewA(q("basemapSource=osm&basemapPerView=true")), null)
+  // Nothing named, or named empty.
+  assert.equal(sharedBasemapForViewA(q("lat=1")), null)
+  assert.equal(sharedBasemapForViewA(q("basemapSource=")), null)
+  // What the page adds on load: basemapUrl's embedded source, a project's state.
+  assert.equal(sharedBasemapForViewA(q("basemapUrl=x"), { basemapSource: "__embed_basemap__" }), "__embed_basemap__")
+  assert.equal(sharedBasemapForViewA(q(""), { basemapSource: "bing", basemapSourceA: "historical" }), null)
+  assert.equal(sharedBasemapForViewA(q(""), { basemapSource: "bing", basemapPerView: false }), null)
+  // The link's own basemap wins over a default the page adds for view A (the historical host's).
+  assert.equal(sharedBasemapForViewA(q("basemapSource=osm"), { basemapSourceA: "historical" }), "osm")
+})
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
 
