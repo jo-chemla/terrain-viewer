@@ -7,6 +7,7 @@
 - **Remove terrain shadows from imagery (beta)**: a switch under the basemap list evens slope shading and lifts cast shadows, using the terrain and a sun estimated from the image. See [Shadow removal](https://terrain-viewer.iconem.com/docs/features/shadow-removal).
 - **Selectable text in the poster PDF**: the title, credits, scale and coordinates can be selected, searched and copied.
 - **Tall models stand on their footprint in top-down posters**: the print uses the screen's camera height.
+- **Mound detector off the page's thread**: it computes in the worker pool, so panning stays smooth (long tasks a pan from 677 ms to 274 ms).
 - **3DTiled coverage**: rebuilt, with six XGRIDS splat scenes.
 
 # Changelog — GPU for Terrain Analysis, River Gallery
