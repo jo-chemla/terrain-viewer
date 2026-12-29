@@ -1,3 +1,14 @@
+# Changelog — Shadow Removal, Selectable Poster Text
+
+<!-- released: 2026-12-29T21:30 -->
+
+#### TL;DR
+
+- **Remove terrain shadows from imagery (beta)**: a switch under the basemap list evens slope shading and lifts cast shadows, using the terrain and a sun estimated from the image. See [Shadow removal](https://terrain-viewer.iconem.com/docs/features/shadow-removal).
+- **Selectable text in the poster PDF**: the title, credits, scale and coordinates can be selected, searched and copied.
+- **Tall models stand on their footprint in top-down posters**: the print uses the screen's camera height.
+- **3DTiled coverage**: rebuilt, with six XGRIDS splat scenes.
+
 # Changelog — GPU for Terrain Analysis, River Gallery
 
 <!-- released: 2026-12-29T07:00 -->
