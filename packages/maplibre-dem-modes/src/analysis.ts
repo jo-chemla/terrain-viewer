@@ -6,9 +6,9 @@
 //   const slope = analysisMode(maplibregl, dem, { type: "slope" })
 //   slope.addTo(map, "slope")
 //   map.addLayer({ id: "slope", type: "color-relief", source: "slope", paint: { "color-relief-color": slope.ramp("ylorrd") } })
-import { terrariumTile, type BlobnessMode, type CurvatureMode, type DemSource } from "@iconem/dem-core"
+import { terrariumTile, type BlobnessMode, type ComputePath, type CurvatureMode, type DemSource } from "@iconem/dem-core"
 import { createMode, type CommonModeOptions, type DemMode, type MapLibreProtocols, type Measure } from "./mode.ts"
-import { curvatureValues, slopeValues, structureTensorValues, windowValues, WINDOW_MEASURES } from "./analysis-tiles.ts"
+import { curvatureValues, measureValues, slopeValues, structureTensorValues } from "./analysis-tiles.ts"
 
 export interface AnalysisOptions extends CommonModeOptions {
   type: "slope" | "aspect" | "curvature" | "tpi" | "tri" | "roughness" | "blobness"
@@ -16,6 +16,12 @@ export interface AnalysisOptions extends CommonModeOptions {
   curvature?: CurvatureMode
   /** Which measure of the structure tensor. Default "blobness". */
   blobness?: BlobnessMode
+  /** Where the tiles are computed. Default "cpu". "webgl2", "webgpu" or
+   *  "auto" (WebGPU where it runs, else WebGL 2, else the CPU) compute on the
+   *  page's thread through a GPU, in 32-bit floats; a path that cannot run
+   *  falls back on the CPU. Worth it when several of these modes are drawn at
+   *  once (docs: dev/performance). */
+  compute?: ComputePath
 }
 
 /** Curvatures are small numbers (1/m): their tiles carry them times this,
@@ -55,14 +61,14 @@ function measureOf(options: AnalysisOptions): Measure {
 /** One tile of a terrain measure, as Terrarium RGBA. */
 export async function analysisTile(dem: DemSource, z: number, x: number, y: number, options: AnalysisOptions, signal: AbortSignal): Promise<Uint8ClampedArray> {
   switch (options.type) {
-    case "slope": return terrariumTile(await slopeValues(dem, z, x, y, signal))
+    case "slope": return terrariumTile(await slopeValues(dem, z, x, y, signal, options.compute))
     case "aspect": case "tpi": case "tri": case "roughness":
-      return terrariumTile(await windowValues(dem, z, x, y, WINDOW_MEASURES[options.type], signal))
+      return terrariumTile(await measureValues(dem, z, x, y, options.type, signal, options.compute))
     case "curvature": {
       const kind = options.curvature ?? "combined"
-      return terrariumTile(await curvatureValues(dem, z, x, y, kind, CURVATURE_TILE_SCALE[kind] / CURVATURE_KERNEL_SCALE[kind], signal))
+      return terrariumTile(await curvatureValues(dem, z, x, y, kind, CURVATURE_TILE_SCALE[kind] / CURVATURE_KERNEL_SCALE[kind], signal, options.compute))
     }
-    case "blobness": return terrariumTile(await structureTensorValues(dem, z, x, y, options.blobness ?? "blobness", signal))
+    case "blobness": return terrariumTile(await structureTensorValues(dem, z, x, y, options.blobness ?? "blobness", signal, options.compute))
     default: throw new Error(`analysisMode: unknown type "${(options as { type: string }).type}"`)
   }
 }

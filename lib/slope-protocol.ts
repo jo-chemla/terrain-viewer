@@ -2,6 +2,7 @@ import { pixelView, writeTerrainrgbPx } from "./elevation-encoding"
 import { appDemCore } from "./normal-derived-protocol"
 import { toTileImage, type TileImage } from "./tile-image"
 import { slopeValues } from "@iconem/maplibre-dem-modes/analysis"
+import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
 // Client-side slope-angle tile computation, registered as the `slope://` maplibre
 // custom protocol — a from-scratch equivalent of PlanTopo's server-side slope-server
@@ -27,14 +28,15 @@ import { slopeValues } from "@iconem/maplibre-dem-modes/analysis"
 // URL encoding
 // -------------------------
 
-const SLOPE_URL_RE = /^slope:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
+// The end, `?compute=webgl2`, `webgpu` or `auto`, is the beta GPU path (lib/relief-compute.ts).
+const SLOPE_URL_RE = new RegExp(String.raw`^slope:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 export function buildSlopeProtocolUrl(upstreamTileTemplate: string, encoding: "terrarium" | "mapbox", tileSize: number): string {
   // The embedded upstream template's own {z}/{x}/{y} placeholders are percent-encoded
   // so maplibre's tile-URL substitution (a literal string replace) only touches the
   // trailing, real {z}/{x}/{y} — the handler below decodes and substitutes the
   // embedded ones itself, once per neighbor tile.
-  return `slope://${encoding}/${tileSize}/${encodeURIComponent(upstreamTileTemplate)}/{z}/{x}/{y}`
+  return `slope://${encoding}/${tileSize}/${encodeURIComponent(upstreamTileTemplate)}/{z}/{x}/{y}${reliefComputeQuery("?")}`
 }
 
 // Web Mercator tile-row -> latitude (radians) of the tile's top edge; standard inverse
@@ -45,7 +47,7 @@ export async function slopeProtocol(
 ): Promise<{ data: TileImage }> {
   const match = params.url.match(SLOPE_URL_RE)
   if (!match) throw new Error(`Invalid slope protocol URL: ${params.url}`)
-  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr] = match
+  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, computeRaw] = match
   const encoding = encodingRaw as "terrarium" | "mapbox"
   const n = parseInt(tileSizeStr, 10)
   const upstreamTemplate = decodeURIComponent(encodedTemplate)
@@ -55,7 +57,7 @@ export async function slopeProtocol(
   // The measure (Horn's slope in degrees, Mercator-corrected) is slopeValues
   // of @iconem/maplibre-dem-modes/analysis; only the writing as terrain-rgb
   // is this protocol's.
-  const degrees = await slopeValues({ core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y, abortController.signal)
+  const degrees = await slopeValues({ core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y, abortController.signal, reliefComputeOf(computeRaw))
 
   const outData = new Uint8ClampedArray(n * n * 4)
   const out32 = pixelView(outData)

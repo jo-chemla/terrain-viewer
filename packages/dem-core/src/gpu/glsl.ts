@@ -7,7 +7,7 @@
 // is gl_FragCoord.y. The render and readPixels are both bottom-up, which
 // cancels: the values read back are row by row from the north (the same
 // trick as the app's packages/maplibre-dem-modes/src/gpu/normals.ts).
-import { P, PARAM_COUNT, type GpuKernel } from "./jobs.ts"
+import { P, PARAM_COUNT, WINDOW_TENSOR as T, type GpuKernel } from "./jobs.ts"
 
 export const VERTEX_GLSL = `#version 300 es
 void main() {
@@ -164,9 +164,107 @@ void main() {
 }
 `
 
+// One pixel and its neighbours: the measures of WINDOW_MEASURES (./jobs.ts),
+// by their place in that list. Every height is read as its difference with
+// the centre pixel, which is exact on Terrarium heights: the measure then
+// works on small numbers and loses nothing to the height of the ground.
+const WINDOW = `${COMMON}
+const float PI = 3.141592653589793;
+const float HALF_PI = 1.5707963267948966;
+
+// The angle of (x, y), from atanf of a ratio at most 1: no overflow, and
+// exactly 0, a quarter or half a turn on the axes.
+float atan2f(float y, float x) {
+  float ax = abs(x), ay = abs(y);
+  float hi = max(ax, ay);
+  if (hi == 0.0) return 0.0;
+  float a = atanf(min(ax, ay) / hi);
+  if (ay > ax) a = HALF_PI - a;
+  if (x < 0.0) a = PI - a;
+  return y < 0.0 ? -a : a;
+}
+
+float tensorValue(int m, float xx, float yy, float xy) {
+  float trace = xx + yy;
+  if (trace < 1.0e-9) return 0.0;
+  if (m == ${T}) return (xx * yy - xy * xy) / trace * 1.5625;
+  float dif = xx - yy;
+  if (m == ${T + 1}) {
+    float disc = sqrt(dif * dif + 4.0 * xy * xy);
+    float lmax = (trace + disc) * 0.5, lmin = (trace - disc) * 0.5;
+    return lmax > 1.0e-12 ? lmin / lmax * 100.0 : 0.0;
+  }
+  float compass = 180.0 - 0.5 * atan2f(2.0 * xy, dif) * RAD_TO_DEG;
+  return compass >= 180.0 ? compass - 180.0 : compass;
+}
+
+void main() {
+  int row = int(gl_FragCoord.y), col = int(gl_FragCoord.x);
+  int halo = int(u_p[${P.HALO}]), m = int(u_p[${P.MEASURE}]);
+  float inv = u_p[${P.INV_RES}];
+  int px = col + halo, py = row + halo;
+  float c = grid(px, py);
+  float v = 0.0;
+  if (m >= ${T}) {
+    // The structure tensor: the Horn gradient of the nine cells around the
+    // pixel, from the 5 x 5 heights around it.
+    float e[25];
+    for (int j = 0; j < 25; j++) e[j] = grid(px + j % 5 - 2, py + j / 5 - 2) - c;
+    float xx = 0.0, yy = 0.0, xy = 0.0;
+    for (int dr = 0; dr < 3; dr++) {
+      for (int dc = 0; dc < 3; dc++) {
+        int o = dr * 5 + dc;
+        float gx = ((e[o] - e[o + 2]) + 2.0 * (e[o + 5] - e[o + 7]) + (e[o + 10] - e[o + 12])) * inv;
+        float gy = ((e[o + 10] - e[o]) + 2.0 * (e[o + 11] - e[o + 1]) + (e[o + 12] - e[o + 2])) * inv;
+        xx += gx * gx; yy += gy * gy; xy += gx * gy;
+      }
+    }
+    v = tensorValue(m, xx / 9.0, yy / 9.0, xy / 9.0);
+  } else {
+    // 0 1 2 / 3 4 5 / 6 7 8, the centre is 4 (GDAL's order).
+    float d0 = grid(px - 1, py - 1) - c, d1 = grid(px, py - 1) - c, d2 = grid(px + 1, py - 1) - c;
+    float d3 = grid(px - 1, py) - c, d5 = grid(px + 1, py) - c;
+    float d6 = grid(px - 1, py + 1) - c, d7 = grid(px, py + 1) - c, d8 = grid(px + 1, py + 1) - c;
+    if (m <= 1) {
+      // Horn: west minus east, south minus north, times 8.
+      float gx = ((d0 - d2) + 2.0 * (d3 - d5) + (d6 - d8)) * inv;
+      float gy = ((d6 - d0) + 2.0 * (d7 - d1) + (d8 - d2)) * inv;
+      if (m == 0) v = atanf(sqrt(gx * gx + gy * gy) * 0.125) * RAD_TO_DEG;
+      else { v = atan2f(gx, gy) * RAD_TO_DEG; if (v < 0.0) v += 360.0; }
+    } else if (m == 2) {
+      v = 0.0 - (d0 + d1 + d2 + d3 + d5 + d6 + d7 + d8) * 0.125;
+    } else if (m == 3) {
+      v = sqrt(d0 * d0 + d1 * d1 + d2 * d2 + d3 * d3 + d5 * d5 + d6 * d6 + d7 * d7 + d8 * d8);
+    } else if (m == 4) {
+      float hi = max(max(max(d0, d1), max(d2, d3)), max(max(d5, d6), max(d7, d8)));
+      float lo = min(min(min(d0, d1), min(d2, d3)), min(min(d5, d6), min(d7, d8)));
+      v = max(hi, 0.0) - min(lo, 0.0);
+    } else if (m == 5) {
+      v = (d1 + d3 + d5 + d7) * inv * inv * 100.0;
+    } else if (m == 10) {
+      // The shape index has no unit: from the second differences as they are.
+      float tr = (d5 + d3) + (d7 + d1), df = (d5 + d3) - (d7 + d1), s = ((d2 - d0) + (d6 - d8)) * 0.25;
+      v = 0.0 - 0.6366197723675814 * atan2f(tr, sqrt(df * df + 4.0 * s * s));
+    } else {
+      // Zevenbergen and Thorne's derivatives.
+      float inv2 = inv * inv;
+      float p = (d5 - d3) * inv * 0.5, q = (d7 - d1) * inv * 0.5;
+      float r = (d5 + d3) * inv2, t = (d7 + d1) * inv2, s = ((d2 - d0) + (d6 - d8)) * inv2 * 0.25;
+      float g = p * p + q * q;
+      if (m == 6) { if (g >= 1.0e-12) v = 100.0 * (r * p * p + 2.0 * s * p * q + t * q * q) / (g * (1.0 + g) * sqrt(1.0 + g)); }
+      else if (m == 7) { if (g >= 1.0e-12) v = 100.0 * (r * q * q - 2.0 * s * p * q + t * p * p) / (g * sqrt(g)); }
+      else if (m == 8) v = (r * t - s * s) * 10000.0;
+      else v = 50.0 * sqrt((r + t) * (r + t) + (r - t) * (r - t) + 4.0 * s * s);
+    }
+  }
+  o_value = vec4(v, 0.0, 0.0, 1.0);
+}
+`
+
 export const FRAGMENT_GLSL: Record<GpuKernel, string> = {
   horizon: HORIZON,
   localDominance: LOCAL_DOMINANCE,
   localRelief: LOCAL_RELIEF,
   shadow: SHADOW,
+  window: WINDOW,
 }

@@ -8,23 +8,25 @@ import {
   parseModeUrl, valuesTile, buildProtocolUrl,
   type UpstreamEncoding,
 } from "./normal-derived-protocol"
-import { windowValues, WINDOW_MEASURES } from "@iconem/maplibre-dem-modes/analysis"
+import { measureValues } from "@iconem/maplibre-dem-modes/analysis"
+import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 import type { TileImage } from "./tile-image"
 
 export { aspectCompassDeg } from "@iconem/dem-core"
 
-const ASPECT_URL_RE = /^aspect:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
+// The end, `?compute=webgl2`, `webgpu` or `auto`, is the beta GPU path (lib/relief-compute.ts).
+const ASPECT_URL_RE = new RegExp(String.raw`^aspect:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 export function buildAspectProtocolUrl(upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number): string {
-  return buildProtocolUrl("aspect", upstreamTileTemplate, encoding, tileSize)
+  return buildProtocolUrl("aspect", upstreamTileTemplate, encoding, tileSize) + reliefComputeQuery("?")
 }
 
 export async function aspectProtocol(
   params: { url: string },
   abortController: AbortController,
 ): Promise<{ data: TileImage }> {
-  // The measure is the package's (windowValues of @iconem/maplibre-dem-modes/analysis);
+  // The measure is the package's (measureValues of @iconem/maplibre-dem-modes/analysis);
   // the address and the writing as Terrarium are this protocol's.
-  const { dem, z, x, y } = parseModeUrl(params.url, ASPECT_URL_RE)
-  return valuesTile(await windowValues(dem, z, x, y, WINDOW_MEASURES.aspect, abortController.signal), dem.tileSize)
+  const { dem, z, x, y, match } = parseModeUrl(params.url, ASPECT_URL_RE)
+  return valuesTile(await measureValues(dem, z, x, y, "aspect", abortController.signal, reliefComputeOf(match[7])), dem.tileSize)
 }

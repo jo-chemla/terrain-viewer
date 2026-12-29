@@ -1,5 +1,7 @@
-// The heavy kernels on the GPU, in WebGL 2 or in WebGPU: sky view factor,
-// openness, local dominance, the local relief model, cast shadows. Each
+// The kernels on the GPU, in WebGL 2 or in WebGPU: sky view factor,
+// openness, local dominance, the local relief model, cast shadows, and the
+// measures of a pixel and its neighbours (slope, aspect, TPI, TRI, roughness,
+// the curvatures, the structure tensor's). Each
 // function takes the input of the CPU kernel and answers the same values as
 // 32-bit floats, or null when the path cannot run here (no WebGL 2, no float
 // target, no `navigator.gpu`, a lost context): the caller then runs the CPU
@@ -7,7 +9,7 @@
 //
 //   const values = await gpuHorizonValues("webgl2", input)   // Float32Array, n × n, or null
 //   const pixels = values ? terrariumTile(values) : cpuPixels(input)
-import { horizonJob, localDominanceJob, localReliefJob, shadowJob, type GpuJob, type LocalReliefGpuInput } from "./jobs.ts"
+import { horizonJob, localDominanceJob, localReliefJob, shadowJob, windowJob, type GpuJob, type LocalReliefGpuInput, type WindowGpuInput } from "./jobs.ts"
 import { runWebgl2, webgl2LevelCache, webgl2Supported } from "./webgl2.ts"
 import { runWebgpu, webgpuLevelCache, webgpuSoftware, webgpuSupported } from "./webgpu.ts"
 import { gpuLevelCacheBytes, levelStats } from "./kept-levels.ts"
@@ -15,7 +17,7 @@ import type { HorizonKernelInput } from "../kernels/horizon.ts"
 import type { LocalDominanceKernelInput } from "../kernels/local-dominance.ts"
 import type { ShadowKernelInput } from "../kernels/shadow.ts"
 
-export { horizonJob, localDominanceJob, localReliefJob, shadowJob, type GpuJob, type GpuKernel, type LocalReliefGpuInput } from "./jobs.ts"
+export { horizonJob, localDominanceJob, localReliefJob, shadowJob, windowJob, windowHalo, GPU_WINDOW_MEASURES, type GpuJob, type GpuKernel, type LocalReliefGpuInput, type WindowGpuInput, type WindowMeasure } from "./jobs.ts"
 export { runReference, atanf } from "./reference.ts"
 export { runWebgl2, webgl2Supported, webgl2Context, setWebgl2Readback, type Webgl2Readback } from "./webgl2.ts"
 export { runWebgpu, webgpuSupported, webgpuSoftware, webgpuDevice, webgpuTimeouts, resetWebgpu } from "./webgpu.ts"
@@ -114,6 +116,14 @@ export function gpuLocalDominanceValues(path: GpuPath | "auto", input: LocalDomi
 /** The local relief model in metres: the values of computeLocalRelief. */
 export function gpuLocalReliefValues(path: GpuPath | "auto", input: LocalReliefGpuInput): Promise<Float32Array | null> {
   return runGpuJob(path, localReliefJob(input))
+}
+
+/** A measure of a pixel and its neighbours (GPU_WINDOW_MEASURES): the values of
+ *  computeSlopeDegrees, of the window functions (aspectValue, tpiValue,
+ *  triValue, roughnessValue, the curvatures) and of
+ *  computeStructureTensorValues, before any tile scale. */
+export function gpuWindowValues(path: GpuPath | "auto", input: WindowGpuInput): Promise<Float32Array | null> {
+  return runGpuJob(path, windowJob(input))
 }
 
 /** Cast shadows as the pixels of computeShadowTile (n × n RGBA, alpha 255

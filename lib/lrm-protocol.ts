@@ -31,6 +31,7 @@ import {
 import { toTileImage, type TileImage } from "./tile-image"
 import { radiusToLevels } from "@iconem/dem-core"
 import { localReliefValues, metricLocalReliefTile } from "@iconem/maplibre-dem-modes/relief"
+import { RELIEF_COMPUTE_QUERY_RE, reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
 export { radiusToLevels }
 
@@ -64,7 +65,10 @@ export function lrmMetricOf(state: { lrmMethod?: string | null; lrmScalesM?: str
   return { scalesM, weights: weights.some((w) => w > 0) ? weights : scalesM.map(() => 1) }
 }
 
-const LRM_URL_RE = /^lrm:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?k=(\d+)$/
+// The end, `&compute=webgl2`, `webgpu` or `auto`, is the beta GPU path
+// (lib/relief-compute.ts), for the pyramid model only: the metric model is a
+// box mean by running sums, which stays in the workers.
+const LRM_URL_RE = new RegExp(String.raw`^lrm:\/\/(terrarium|mapbox)\/(\d+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)\?k=(\d+)${RELIEF_COMPUTE_QUERY_RE}$`)
 
 // A WMS-raw ("float32dem-bbox://") upstream has no real pre-built overview
 // pyramid the way TMS/COG do — each tile is generated on the fly by asking
@@ -130,7 +134,7 @@ export function buildLrmProtocolUrl(
   upstreamTileTemplate: string, encoding: UpstreamEncoding, tileSize: number, radiusPx = 16, metric?: LrmMetric,
 ): string {
   if (metric) return `${buildProtocolUrl("lrm", upstreamTileTemplate, encoding, tileSize)}?g=${metric.scalesM.join(",")}&w=${metric.weights.join(",")}`
-  return `${buildProtocolUrl("lrm", upstreamTileTemplate, encoding, tileSize)}?k=${radiusToLevels(radiusPx)}`
+  return `${buildProtocolUrl("lrm", upstreamTileTemplate, encoding, tileSize)}?k=${radiusToLevels(radiusPx)}${reliefComputeQuery("&")}`
 }
 
 export async function lrmProtocol(
@@ -149,7 +153,7 @@ export async function lrmProtocol(
   }
   const match = params.url.match(LRM_URL_RE)
   if (!match) throw new Error(`Invalid LRM protocol URL: ${params.url}`)
-  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, kStr] = match
+  const [, encodingRaw, tileSizeStr, encodedTemplate, zStr, xStr, yStr, kStr, computeRaw] = match
   const encoding = encodingRaw as UpstreamEncoding
   const n = parseInt(tileSizeStr, 10)
   const upstreamTemplate = decodeURIComponent(encodedTemplate)
@@ -186,7 +190,7 @@ export async function lrmProtocol(
   // relief kernel of @iconem/dem-core, through localReliefValues.
   const values = await localReliefValues(
     { core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y,
-    { levels: k, ancestor: ancestorOf }, signal,
+    { levels: k, ancestor: ancestorOf, compute: reliefComputeOf(computeRaw) }, signal,
   )
 
   const outData = new Uint8ClampedArray(n * n * 4)
