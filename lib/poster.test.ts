@@ -8,11 +8,11 @@ import assert from "node:assert/strict"
 import {
   PAPER_SIZES, POSTER_STYLES, paperMm, paperPixels, posterLayout, mercatorX, mercatorY, lngFromMercatorX, latFromMercatorY,
   clampFrame, reshapeFrame, frameFromCorners, frameCorners, frameCenter, frameGroundWidthM, mapScale, formatScale,
-  niceScaleBar, formatCoordinates, creditsText, posterRenderPlan, posterPieces, posterSeenPlan, seenHorizon, tileSourceNeed, tileNeedText,
+  niceScaleBar, formatCoordinates, creditsText, posterRenderPlan, posterPieces, posterSeenPlan, posterUprightPlan, seenHorizon, tileSourceNeed, tileNeedText,
   buildPosterPdf, jpegSize, CHUNK_MARGIN_PX, MAX_PIECE_CANVAS_PX, EARTH_CIRCUMFERENCE_M, crc32, pngChunks, pngText, pngWithMetadata,
   buildPosterExif, jpegWithMetadata, posterPdfInfo, pdfInfo, posterPngText, posterDescription, POSTER_MADE_WITH,
   posterCustomLayerPlan, posterNotices, boxMeetsFrame, frameBox, lngLatBox, unprintedKindOf, layerDrawnAt, isTellsSource, printModeAddress, rasterTileZoom, PRINT_MAX_RAY_PX,
-  posterGeoref, worldFileNumbers, worldFile, pdfGeoViewport, posterSidecars, pngAuxXml, WEB_MERCATOR_WKT,
+  winAnsiBytes, helveticaWidth, pdfTextLayer, pdfTextLayerText, posterShareUrl, posterGeoref, worldFileNumbers, worldFile, pdfGeoViewport, posterSidecars, pngAuxXml, WEB_MERCATOR_WKT,
   type PosterFrame, type PosterMetadata,
 } from "./poster.ts"
 
@@ -685,4 +685,162 @@ test("a layer outside its zoom range draws nothing on the print", () => {
   assert.equal(layerDrawnAt({ minzoom: 14 }, 13.9), false)
   assert.equal(layerDrawnAt({ minzoom: 14 }, 14), true)
   assert.equal(layerDrawnAt({}, 3), true)
+})
+
+// ------------------------------------------------- the PDF's text layer
+
+test("WinAnsi bytes: Latin-1 as it is, Windows-1252's own, look-alikes, the rest dropped", () => {
+  const str = (t: string) => winAnsiBytes(t).map((b) => b.toString(16).padStart(2, "0")).join(" ")
+  assert.equal(str("Az~"), "41 7a 7e")
+  assert.equal(str("été © 45.8326° N · ×"), "e9 74 e9 20 a9 20 34 35 2e 38 33 32 36 b0 20 4e 20 b7 20 d7")
+  assert.equal(str("… – — ’ € ™ œ"), "85 20 96 20 97 20 92 20 80 20 99 20 9c")
+  // The scale's narrow no-break space, a no-break space, a tab: spaces.
+  assert.equal(str("1:25\u202f000\u00a0m\tx"), "31 3a 32 35 20 30 30 30 20 6d 20 78")
+  // Outside the encoding: without its accent, a look-alike, or nothing.
+  assert.equal(str("Łódź Kraków ń ș"), "4c f3 64 7a 20 4b 72 61 6b f3 77 20 6e 20 73")
+  assert.equal(str("48°51′24″ → ﬁn"), "34 38 b0 35 31 27 32 34 22 20 2d 3e 20 66 69 6e")
+  assert.equal(str("富士山 Fuji 🗻 Ελλάδα"), "20 46 75 6a 69 20 20")
+  assert.equal(str("a\u00adb\u0301\u0000"), "61 62")
+  for (const b of winAnsiBytes("Żółć 日本 \u{1f600} ĀāŐő ½ ﬃ")) assert.ok(b >= 0x20 && b <= 0xff && b !== 0x7f)
+})
+
+test("Helvetica widths", () => {
+  assert.equal(helveticaWidth(winAnsiBytes(" ")), 278)
+  assert.equal(helveticaWidth(winAnsiBytes("Hello")), 722 + 556 + 222 + 222 + 556)
+  assert.equal(helveticaWidth(winAnsiBytes("é©…")), 556 + 737 + 1000)
+  // Every code the encoder can give has a width.
+  for (let b = 0x20; b <= 0xff; b++) {
+    const defined = ![0x7f, 0x81, 0x8d, 0x8f, 0x90, 0x9d].includes(b)
+    if (defined) assert.ok(helveticaWidth([b]) > 0, `code ${b.toString(16)}`)
+  }
+})
+
+test("the text layer: invisible, each piece at its place, its size and its drawn width", () => {
+  // An A4 at 150 dpi: 1240 x 1754 px on 595.276 x 841.89 pt, 0.48 pt per px.
+  const image = { width: 1240, height: 1754 }, page = { width: 595.276, height: 841.89 }
+  const layer = pdfTextLayer([{ text: "Mont ", x: 100, y: 1600, size: 50, width: 140 }, { text: "Blanc", x: 240, y: 1600, size: 50, width: 130 }], image, page)
+  const lines = layer.trim().split("\n")
+  assert.equal(lines[0], "BT 3 Tr")
+  assert.equal(lines.at(-1), "ET")
+  const piece = /^\/F1 ([\d.]+) Tf ([\d.]+) Tz 1 0 0 1 ([\d.]+) ([\d.]+) Tm <([0-9A-F]+)> Tj$/
+  const [, size, stretch, x, y, hex] = piece.exec(lines[1])!.map(Number) as unknown as number[]
+  const k = 595.276 / 1240
+  assert.ok(Math.abs(size - 50 * k) < 0.01)
+  assert.ok(Math.abs(x - 100 * k) < 0.01)
+  // Up from the page's bottom.
+  assert.ok(Math.abs(y - (1754 - 1600) * (841.89 / 1754)) < 0.01)
+  assert.equal(piece.exec(lines[1])![5], "4D6F6E7420")
+  assert.ok(Number.isNaN(hex))
+  // Stretched so that Helvetica's own width becomes the drawn one.
+  const natural = (helveticaWidth(winAnsiBytes("Mont ")) / 1000) * size
+  assert.ok(Math.abs((natural * stretch) / 100 - 140 * k) < 0.05)
+  assert.match(lines[2], piece)
+  // Nothing to write: no layer. A piece with no character left, or no width, is skipped.
+  assert.equal(pdfTextLayer([], image, page), "")
+  assert.equal(pdfTextLayer([{ text: "富士山", x: 1, y: 1, size: 10, width: 30 }, { text: "a", x: 1, y: 1, size: 10, width: 0 }, { text: "a", x: NaN, y: 1, size: 10, width: 5 }], image, page), "")
+})
+
+test("a PDF with a text layer: a font named, not embedded; the same objects before it", () => {
+  const jpeg = Uint8Array.of(0xff, 0xd8, 0xff, 0xd9)
+  const ascii = (bytes: Uint8Array) => Array.from(bytes, (c) => String.fromCharCode(c)).join("")
+  const image = { width: 1240, height: 1754 }, pageMm = { width: 210, height: 297 }
+  const runs = [
+    { text: "Kraków ", x: 80, y: 1500, size: 46, width: 190 }, { text: "(Łódź) \\ 富士", x: 270, y: 1500, size: 46, width: 200 },
+    { text: "1:25\u202f000", x: 1000, y: 1600, size: 13, width: 60 }, { text: "© OpenStreetMap…", x: 80, y: 1700, size: 11, width: 150 },
+  ]
+  const plain = ascii(buildPosterPdf(jpeg, image, pageMm, { Title: "Kraków" }))
+  assert.ok(!plain.includes("/Font") && !plain.includes(" Tj"))
+  const bytes = buildPosterPdf(jpeg, image, pageMm, { Title: "Kraków" }, null, runs)
+  const pdf = ascii(bytes)
+  assert.match(pdf, /\/Resources << \/XObject << \/Im0 4 0 R >> \/Font << \/F1 7 0 R >> >>/)
+  assert.match(pdf, /7 0 obj\n<< \/Type \/Font \/Subtype \/Type1 \/BaseFont \/Helvetica \/Encoding \/WinAnsiEncoding >>/)
+  assert.ok(!pdf.includes("/FontFile") && !pdf.includes("/FontDescriptor"))
+  assert.match(pdf, /\/Im0 Do Q\nBT 3 Tr\n/)
+  assert.deepEqual(pdfTextLayerText(bytes), ["Kraków ", "(Lódz) \\ ", "1:25 000", "© OpenStreetMap…"])
+  assert.equal(pdfInfo(bytes).Title, "Kraków")
+  // The content stream's stated length is its true length, and every offset of the table points at its object.
+  const stream = /5 0 obj\n<< \/Length (\d+) >>\nstream\n([\s\S]*?)endstream/.exec(pdf)!
+  assert.equal(Number(stream[1]), stream[2].length)
+  const xref = Number(/startxref\n(\d+)/.exec(pdf)![1])
+  assert.equal(pdf.slice(xref, xref + 4), "xref")
+  const offsets = Array.from(pdf.slice(xref).matchAll(/(\d{10}) 00000 n/g), (m) => Number(m[1]))
+  assert.equal(offsets.length, 7)
+  offsets.forEach((o, i) => assert.equal(pdf.slice(o, o + `${i + 1} 0 obj`.length), `${i + 1} 0 obj`))
+  assert.match(pdf, /\/Size 8 \/Root 1 0 R \/Info 6 0 R/)
+  // Only plain ASCII in the text layer, whatever was written.
+  assert.ok(/^[\x20-\x7e\n]*$/.test(stream[2]))
+  // Geospatial: the georeference keeps objects 7 and 8, the font is 9.
+  const frame: PosterFrame = { cx: 0.519, cy: 0.357, width: 0.0002 }
+  const layout = posterLayout(image, "margin")
+  const geo = ascii(buildPosterPdf(jpeg, image, pageMm, { Title: "Kraków" }, posterGeoref(frame, layout), runs))
+  assert.match(geo, /\/Font << \/F1 9 0 R >> >> \/Contents 5 0 R \/VP \[ << \/Type \/Viewport/)
+  assert.match(geo, /\/Measure 7 0 R/)
+  assert.match(geo, /7 0 obj\n<< \/Type \/Measure/)
+  assert.match(geo, /8 0 obj\n<< \/Type \/PROJCS/)
+  assert.match(geo, /9 0 obj\n<< \/Type \/Font/)
+  assert.match(geo, /\/Size 10 /)
+})
+
+// ------------------------------- things that stand up on a top-down poster
+
+test("a top-down poster with standing things: the screen's camera, whatever the paper and the resolution", () => {
+  // The screen: 900 px high at zoom 17.2, MapLibre's field of view. Its camera is
+  // 1350 screen pixels from the ground (462 m at Notre-Dame's latitude).
+  const live = { zoom: 17.2, height: 900, fov: 36.87 }
+  const liveDistance = live.height / 2 / Math.tan((live.fov * Math.PI) / 360)
+  const frame: PosterFrame = { cx: 0.50653, cy: 0.35218, width: 0.0000075 }
+  for (const [paper, orientation, dpi] of [["a4", "landscape", 150], ["a4", "landscape", 300], ["a3", "landscape", 300], ["a2", "portrait", 150], ["a1", "portrait", 300], ["letter", "portrait", 150]] as const) {
+    const picture = posterLayout(paperPixels(paper, orientation, dpi), "margin").map
+    const print = posterRenderPlan(picture, dpi, frame)
+    const plan = posterUprightPlan(picture, dpi, print, live)
+    // The camera's distance to the ground, read from a piece's canvas and its field of view,
+    // in the print map's CSS pixels; brought to the screen's zoom it is the screen's.
+    const distance = plan.canvasCss.height / 2 / Math.tan((plan.fov * Math.PI) / 360)
+    assert.ok(Math.abs(distance * 2 ** (live.zoom - print.zoom) - liveDistance) < 1e-6 * liveDistance, `${paper} ${dpi}: ${distance * 2 ** (live.zoom - print.zoom)} against ${liveDistance}`)
+    // What the print map's own camera gave: nearer the ground when the canvas is lower than the screen at that zoom.
+    const own = plan.canvasCss.height / 2 / Math.tan((live.fov * Math.PI) / 360)
+    if (paper === "a4") assert.ok(own * 2 ** (live.zoom - print.zoom) < 0.6 * liveDistance)
+    // The same pieces as the top-down plan, and one centre of perspective for all:
+    // each piece's shift, brought back to the picture, is the same point.
+    assert.deepEqual(plan.pieces.map(({ x, y, width, height }) => ({ x, y, width, height })), print.chunks.map(({ x, y, width, height }) => ({ x, y, width, height })))
+    for (const piece of plan.pieces) {
+      const cx = (piece.offset.x + (piece.x - CHUNK_MARGIN_PX + plan.canvas.width / 2) / plan.pixelRatio) * plan.pixelRatio
+      const cy = (piece.offset.y + (piece.y - CHUNK_MARGIN_PX + plan.canvas.height / 2) / plan.pixelRatio) * plan.pixelRatio
+      assert.ok(Math.abs(cx - picture.width / 2) < 1e-6 && Math.abs(cy - picture.height / 2) < 1e-6)
+    }
+  }
+})
+
+test("a top-down poster with standing things: the camera over the point the screen's is over", () => {
+  const live = { zoom: 17.2, height: 900, fov: 36.87 }
+  const picture = { width: 1606, height: 874 }
+  const print = { zoom: 18 }
+  // The view's centre a third of the way across the picture: a tower there stands straight.
+  const plan = posterUprightPlan(picture, 150, print, live, undefined, { x: 0.18, y: 0.6 })
+  assert.deepEqual(plan.under, { x: 0.18, y: 0.6 })
+  const piece = plan.pieces[0]
+  const cx = (piece.offset.x + (piece.x - CHUNK_MARGIN_PX + plan.canvas.width / 2) / plan.pixelRatio) * plan.pixelRatio
+  const cy = (piece.offset.y + (piece.y - CHUNK_MARGIN_PX + plan.canvas.height / 2) / plan.pixelRatio) * plan.pixelRatio
+  assert.ok(Math.abs(cx - 0.18 * picture.width) < 1e-6 && Math.abs(cy - 0.6 * picture.height) < 1e-6)
+  // A frame left far from the view: no further than one picture away. No number: the middle.
+  assert.deepEqual(posterUprightPlan(picture, 150, print, live, undefined, { x: -40, y: 7 }).under, { x: -1, y: 2 })
+  assert.deepEqual(posterUprightPlan(picture, 150, print, live, undefined, { x: NaN, y: 0.5 }).under, { x: 0.5, y: 0.5 })
+  assert.deepEqual(posterUprightPlan(picture, 150, print, live).under, { x: 0.5, y: 0.5 })
+})
+
+test("the link of a top-down poster opens its frame, not the screen the export was made on", () => {
+  // The view was at Notre-Dame, tilted and turned; the frame is over the Louvre.
+  const frame: PosterFrame = { cx: mercatorX(2.3376), cy: mercatorY(48.8606), width: 0.00002 }
+  const link = new URL(posterShareUrl("https://terrain-viewer.iconem.com/?viewMode=3d&lat=48.853&lng=2.3499&zoom=17.2&pitch=55&bearing=-30&showLandmarks=true", frame, 1440))
+  assert.equal(link.searchParams.get("lat"), "48.86060")
+  assert.equal(link.searchParams.get("lng"), "2.33760")
+  // The frame takes six tenths of the screen: 864 px of 512 x 2^zoom x 0.00002.
+  assert.ok(Math.abs(512 * 2 ** Number(link.searchParams.get("zoom")) * frame.width - 864) < 5)
+  assert.equal(link.searchParams.get("pitch"), null)
+  assert.equal(link.searchParams.get("bearing"), null)
+  assert.equal(link.searchParams.get("viewMode"), "3d")
+  assert.equal(link.searchParams.get("showLandmarks"), "true")
+  // A frame dragged onto another copy of the world: a longitude between 180 W and 180 E.
+  assert.equal(new URL(posterShareUrl("https://x.test/?lat=1", { ...frame, cx: frame.cx + 1 }, 1440)).searchParams.get("lng"), "2.33760")
+  assert.equal(posterShareUrl("not an address", frame, 1440), "not an address")
 })

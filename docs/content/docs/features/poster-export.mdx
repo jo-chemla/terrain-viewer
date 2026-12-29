@@ -44,14 +44,14 @@ Poster export turns what the map shows into a sheet ready for a printer: the fra
 | Resolution | 150 dpi (a draft, or a poster seen from a step back) or 300 dpi |
 | Layout | Full bleed with a caption band, white margin with the caption under the picture, or dark |
 | Title, subtitle | Free text; the subtitle starts as the place searched for, when there is one |
-| Coordinates of the centre | Decimal degrees, four decimals (about 11 m) |
+| Coordinates of the centre | Decimal degrees, four decimals (about 11 m). The centre of the picture: top-down the frame's, as seen the ground under the middle of the framed part of the screen |
 | Scale bar | A round length (1, 2 or 5 times a power of ten), computed at the latitude of the frame's centre. Top-down only |
 | Scale | The 1:N figure, see below. Top-down only |
 | North arrow | Points up on a top-down poster; as seen, it turns with the view's bearing |
 | Imagery date | Shown when the view holds dated imagery: writes the date drawn and its source beside the coordinates, as the timeline's pill does |
 | Credits line | The attribution of the sources shown, as the last line of the caption |
 | "Made with Terrain Viewer" line | A small line at the caption's bottom right, on by default |
-| Format | PNG, or a one-page PDF of exactly the paper's size (the whole sheet inside is one JPEG: the title, the caption and the credits are part of the picture, not text a reader can select or search). Top-down, the PDF is a geospatial PDF |
+| Format | PNG, or a one-page PDF of exactly the paper's size (the sheet inside is one JPEG, with an invisible text layer over it: see [Text in the PDF](#text-in-the-pdf)). Top-down, the PDF is a geospatial PDF |
 | World file | PNG, top-down only: the PNG comes in a zip with a world file and its projection, see [Georeferenced files](#georeferenced-files) |
 
 **The credits never leave the sheet.** With **Credits line** off they are written in small print in the picture's bottom-right corner, because most sources require them. The line holds what the map's own attribution holds, plus the credit of the terrain source the relief modes are computed from.
@@ -66,7 +66,7 @@ Web Mercator stretches with latitude, so on a frame that spans many degrees the 
 
 ## As seen: tilt, rotation, 3D terrain
 
-With **As seen**, the poster is the framed part of the screen: the same camera, pitch and bearing, the terrain mesh with its exaggeration, the fog and the sky. The frame then stays on the screen, and it is the map that moves, tilts and turns under it.
+With **As seen**, the poster is the framed part of the screen: the same camera, pitch and bearing, the terrain mesh with its exaggeration, the fog and the sky. The frame then stays on the screen, and it is the map that moves, tilts and turns under it. The frame is the same size whatever the Preview: the one the whole sheet fits around.
 
 A tilted or turned picture has no single scale (the foreground is larger than the background), so the scale bar and the 1:N figure are left out and the panel says so. The north arrow follows the bearing.
 
@@ -119,7 +119,7 @@ Every visualization mode of the panel comes out on a poster, top-down and as see
 | GPU compute for relief modes (beta) | Yes | |
 | River REM | Yes | Within the area the river was found in, see below |
 | Tells detection (beta) | No | Left out on purpose: run again at the print's zoom, the detector finds other candidates than the screen shows. It does not run for the poster; the rest of the view is printed |
-| 3D landmark models | Yes | The models the screen shows, at the same level of detail, top-down or as seen. A top-down poster in several pieces is drawn from one camera over the frame's centre, so a model keeps one lean across a seam |
+| 3D landmark models | Yes | The models the screen shows, at the same level of detail, top-down or as seen. Seen from above, a tall model leans away from the point under the camera, as on the screen. A top-down poster is drawn from the screen's own camera: the same height above the ground, over the same point (the view's centre). A model then stands on the poster where it stands on the screen, on any paper and at both resolutions, and keeps one lean across a seam. If the frame is far from the view's centre, the camera stays within one picture of it |
 | 3D buildings of the Landmarks section | Walls only | The roof shapes and the facade colours are not printed; the walls are, as plain blocks. The library draws the 2,000 buildings nearest to the centre of its own map and gives no signal when they are ready: each piece of a poster would pick other buildings |
 | 3D trees | No | The library thins them by distance and by zoom, at most 4,000 around the centre of its own map: a poster's pieces and its deeper zoom would not show the trees of the screen |
 | Georeferenced map warped in the browser (Allmaps) | Yes | Warped again for the poster, from the image server's tiles at the print's resolution: an A3 at 300 dpi reads the scan at full size where the screen reads it at one eighth. In 3D or tilted the same map comes as tiles from Allmaps' server, and those are printed too |
@@ -158,8 +158,20 @@ In River REM mode the poster shows the height above the river with its colour ra
 
 The file carries its own description, so a poster found later can be traced back:
 
-- **PNG**: text entries Title, Description (place, centre, scale, imagery date, paper, and the link back to the view), Software ("Terrain Viewer" and its address), Source (the link), Copyright (the credits), Creation Time and Comment; the print resolution (pHYs); and an EXIF block with the same, plus the centre as GPS coordinates.
+- **PNG**: text entries Title, Description (place, centre, scale, imagery date, paper, and a link). Top-down, the link opens the frame: its centre, a zoom that shows it, no tilt, north up, every other setting as it was. As seen, it is the view's own link, Software ("Terrain Viewer" and its address), Source (the link), Copyright (the credits), Creation Time and Comment; the print resolution (pHYs); and an EXIF block with the same, plus the centre as GPS coordinates.
 - **PDF**: Title, Subject (the description and the credits), Keywords, Creator, Producer and the creation date; the JPEG inside carries the EXIF block. Top-down, the page also says where it lies on the ground, see [Georeferenced files](#georeferenced-files).
+
+### Text in the PDF
+
+The words of the sheet are in the PDF twice: drawn in the picture, and as invisible text over it. The title, the subtitle, the coordinates, the imagery date, the scale, the scale bar's figures, the N of the north arrow, the credits and the "Made with" line can be selected, searched and copied, each at the place and size where it is drawn.
+
+- The text layer names the standard Helvetica font. No font file is in the PDF, so it stays as small as before.
+- Each word is stretched to the width it is drawn with, so the selection covers the drawn word.
+- Helvetica holds Western European characters only. A character outside them is written without its accent (ń as n), as a look-alike, or left out, in the text layer only. The picture keeps the true characters.
+- Labels inside the map picture (place names of a vector basemap) are not in the text layer.
+- A PNG has no text layer.
+
+Checked on A4, A3 and A2 exports at 150 and 300 dpi, top-down and as seen: pdf.js reads every line at its place within 0.01 pt, at its size and its width; `pdftotext` gives the same words; Chrome's viewer selects each word where it is drawn; GDAL still reads the georeference.
 
 ## Georeferenced files
 
