@@ -120,7 +120,7 @@ To see another catalog's version of a building, uncheck the ones above it. The m
 
 - A Codriver model that covers only a part of a large mapped building leaves it standing around the model: 80 of its 675 models have a piece of at least 25 m² showing. The largest are at the ballparks of Baltimore and Anaheim.
 - With OpenCities alone checked, the outer faces of Tokyo Tower's legs still stand beside its model, dark red: OpenStreetMap maps each face as a building of its own, and OpenCities' model names only some of them as replaced. With all four catalogs, Barrelman's model is drawn there and hides them all.
-- A Barrelman model published after the index was built has no outline yet: the middle of its rectangle is used until the next build (`node scripts/build-landmark-index.mjs`).
+- A Barrelman model published after the index was built has no outline yet: the middle of its rectangle is used until the next build (`node scripts/build-landmark-index.mjs`). The index ships inside the app (558 KB on 2026-12-29) and grows with the catalogues, about 300 Barrelman models a week, so the build has no fixed size limit: it warns above 600 KB and stops only above 140 bytes per model (127 now), which catches a format mistake rather than growth.
 - In a dense center, only the 48 models in view nearest to its middle are drawn. Signs and statues count among them.
 - If a catalog's server is down, the others are still drawn. A slow one is waited for, up to 4 seconds after the first catalog has answered. After that the others take its place, and they keep it until Landmarks is turned off and on, or the page is reloaded.
 

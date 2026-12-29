@@ -132,7 +132,7 @@ export const NATIONAL_LIDAR_LEAVES: { id: string; source: string; label: string;
  *  RESOURCES.md demos are tagged set "world" and have no leaf here. */
 export const TILED3D_SETS: { set: string; label: string; count: number; color: string; rule?: boolean }[] = [
   { set: "open", label: "Open data only", count: 1970, color: "#059669", rule: true },
-  { set: "world", label: "Full: open plus vendor, viewing-only and non-commercial", count: 8290, color: "#ea580c", rule: true },
+  { set: "world", label: "Full: open plus vendor, viewing-only and non-commercial", count: 8296, color: "#ea580c", rule: true },
   { set: "open-regional", label: "Open data with the US regional lidar", count: 5094, color: "#15803d", rule: true },
   { set: "open-nc", label: "Open, non-commercial (CC NC/ND)", count: 442, color: "#db2777", rule: true },
 ]
@@ -334,7 +334,7 @@ export const TILED3D_KINDS: { kind: string; label: string; color: string; note: 
   { kind: "copc", label: "COPC", color: "#65a30d", counts: { small: 1, large: 0 }, note: "Cloud Optimized Point Clouds. The FLAI national LiDAR surveys are not in the world aggregate: see FLAI open LiDAR under 3D and point-cloud sources." },
   { kind: "ept", label: "EPT (Entwine)", color: "#4d7c0f", counts: { small: 0, large: 1 }, note: "Entwine Point Tiles point clouds." },
   { kind: "potree", label: "Potree", color: "#ca8a04", counts: { small: 672, large: 1 }, note: "Potree point clouds: OpenHeritage3D scans and other heritage sites." },
-  { kind: "splat", label: "Gaussian splats", color: "#be185d", counts: { small: 150, large: 0 }, note: "Tiled Gaussian splats: 3D Tiles with splat content (Esri's splat scenes and others) and SOG." },
+  { kind: "splat", label: "Gaussian splats", color: "#be185d", counts: { small: 156, large: 0 }, note: "Tiled Gaussian splats: 3D Tiles with splat content (Esri's splat scenes and others) SOG, and XGRIDS LCC2 samples." },
 ]
 const TILED3D_CITIES_COUNT = 57
 const TILED3D_SIZES = ["small", "large"] as const
@@ -771,7 +771,7 @@ async function build(id: string, ctx: { terrains: CustomTerrainSource[]; basemap
       const res = await fetch(`${import.meta.env.BASE_URL}coverage/3dtiled.geojson`, { cache: "no-cache" })
       if (!res.ok) return empty
       const fc = (await res.json()) as FeatureCollection
-      const formatLabel: Record<string, string> = { "3dtiles": "3D Tiles", i3s: "I3S", copc: "COPC", ept: "EPT", potree: "Potree", sog: "splats (SOG)" }
+      const formatLabel: Record<string, string> = { "3dtiles": "3D Tiles", i3s: "I3S", copc: "COPC", ept: "EPT", potree: "Potree", sog: "splats (SOG)", lcc2: "splats (XGRIDS LCC2, streamed as 3D Tiles)" }
       const colorOf = Object.fromEntries(TILED3D_KINDS.map((k) => [k.kind, k.color]))
       const features: Feature[] = fc.features.flatMap((f) => {
         const p = (f.properties ?? {}) as { name?: string; set?: string; cities?: boolean; in?: string[]; extra?: boolean; format?: string; kind?: string; size?: string; sizeKm?: number; tileset?: string; provider?: string; date?: string; licence?: string; country?: string; radiusM?: number }

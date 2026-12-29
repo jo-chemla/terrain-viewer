@@ -184,7 +184,7 @@ function sideKm(ring) {
   return Math.max(w, h)
 }
 
-const kindOf = (d) => (d.format === "sog" || d.set === "splats-world" ? "splat" : d.format)
+const kindOf = (d) => (d.format === "sog" || d.format === "lcc2" || d.set === "splats-world" ? "splat" : d.format)
 
 const [world, cities] = await Promise.all(SETS.map(index))
 const rules = await Promise.all(RULE_SETS.map(index))

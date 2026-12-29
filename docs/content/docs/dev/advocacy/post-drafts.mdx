@@ -15,6 +15,65 @@ The drafts behind the list above, as Markdown ready to paste. Each fold is one p
 <section id="drafts">
 
 <Accordions type="single">
+<Accordion title="Not posted · coachmark: a step never opens when requestAnimationFrame does not fire">
+
+**Status: not posted** (drafted 2026-12-29).
+
+For a new issue on [sglza/coachmark](https://github.com/sglza/coachmark/issues). Its contributing guide asks for one focused issue before code, so this is an issue with the fix offered as a pull request. Checked on 2026-12-29: version 0.1.1 is still the latest (2026-08-12), `waitForAnimationFrames` in `src/coachmark.tsx` on `main` has no timer, and no open issue covers it. The 1.0 redesign ([PR 9](https://github.com/sglza/coachmark/pull/9)) is open and may rewrite this function. Our copy of the fix is `patches/coachmark.patch`.
+
+````md
+Title: A step never opens when requestAnimationFrame does not fire (hidden or throttled tab)
+
+**Coachmark version**: 0.1.1 · **React**: 19 · **Browser**: Chrome 143, Windows 11
+
+### What happens
+
+`waitForAnimationFrames(count, signal)` resolves only from a `requestAnimationFrame` callback or an abort. Where the browser does not run animation frames, the promise never resolves and the step waits for ever: the popup does not open and Next does nothing.
+
+We met it in three places:
+
+- a tab that is in the background when the tour starts or when a step changes (Chrome pauses `requestAnimationFrame` in hidden tabs);
+- an embedded or automated browser view that never paints (ours was an agent's preview pane);
+- a page whose frames are starved for a while by heavy WebGL work.
+
+### Expected
+
+The step opens after a short bounded wait even when no frame comes.
+
+### Steps to reproduce
+
+1. Start a tour whose second step waits on frames (any step with a target that scrolls into view).
+2. Click Next, and switch to another tab before the step opens.
+3. Come back after a few seconds. With the tab hidden the wait had no end; coming back resumes it, but in a view that never paints it stays stuck.
+
+### Suggested fix
+
+A fallback timer beside the frame loop, cleared in the same cleanup. Six lines:
+
+```ts
+function waitForAnimationFrames(count: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    let animationFrame = 0;
+    let remaining = count;
+    let fallbackTimeout = 0;
+
+    const cleanup = () => {
+      window.cancelAnimationFrame(animationFrame);
+      window.clearTimeout(fallbackTimeout);
+      signal.removeEventListener("abort", finish);
+    };
+    // finish() and next() unchanged
+    signal.addEventListener("abort", finish, { once: true });
+    fallbackTimeout = window.setTimeout(finish, 500);
+    next();
+  });
+}
+```
+
+500 ms is far above the two or three frames the callers ask for, so nothing changes where frames run. We have shipped this as a local patch since October without a regression. Happy to open the pull request with a test (fake timers, `requestAnimationFrame` stubbed to never call back) if that suits you.
+````
+
+</Accordion>
 <Accordion title="Not posted · Esri Community: Wayback releases on a timeline, built on wayback-core">
 
 **Status: not posted** (drafted 2026-12-01).

@@ -29,8 +29,8 @@ Three older drafts also wait: the comment on MapLibre's narrow lens (issue 7146,
 
 Checked on 2026-12-29. The vendored copy of cpt2js is gone (the package, 2.0.1, has our changes). No other copy of a package lives in the code; three packages are patched at install (`patches/`):
 
-- **coachmark** (the product tour): `waitForAnimationFrames` gets a 500 ms fallback timer, so a step does not hang in a tab where `requestAnimationFrame` does not fire (a hidden tab). Six lines, nothing sent yet: worth a small pull request to [sglza/coachmark](https://github.com/sglza/coachmark). Not drafted.
-- **@geomatico/maplibre-cog-protocol**: bilinear reading when a tile is upsampled from a coarser level. Asked on issue 56 and resolved another way upstream (the row under Merged), so the patch stays ours.
+- **coachmark** (the product tour): `waitForAnimationFrames` gets a 500 ms fallback timer, so a step does not hang in a tab where `requestAnimationFrame` does not fire (a hidden tab). Six lines, nothing sent yet. [Drafted on 2026-12-29](/dev/advocacy/post-drafts#drafts) as an issue for [sglza/coachmark](https://github.com/sglza/coachmark) (its contributing guide asks for an issue first), not posted. Upstream is still 0.1.1 (2026-08-12) without the timer; a 1.0 redesign is open as its PR 9. The library is small (about 6,000 downloads a week); the popular tours are driver.js (4.1 million) and react-joyride (1.9 million), should we ever move.
+- **@geomatico/maplibre-cog-protocol**: bilinear reading when a tile is upsampled from a coarser level. Asked on issue 56 and resolved another way upstream (the row under Merged): we use that way since 2026-10-20, sources are declared by `url` with no explicit `maxzoom`, so MapLibre overzooms the last tile. The patch only still acts on the last zoom level, where a tile is stretched by less than two, and on the contour worker, which asks the protocol for tiles itself. It stays ours.
 - **@allmaps/maplibre**: the padded-camera fix of our PR 914, merged upstream; the patch goes when a release carries it (under Watch).
 
 ### People to write to
