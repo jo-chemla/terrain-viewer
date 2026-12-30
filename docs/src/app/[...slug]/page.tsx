@@ -14,6 +14,7 @@ import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { gitConfig } from '@/lib/shared';
 import { StudioLink } from '@/components/studio-link';
+import { PageLinkActions } from '@/components/page-link-actions';
 import { changelogToc } from '@/components/changelog-list';
 import { withAttributionToc } from '@/components/attribution-groups';
 import { withWreckToc } from '@/components/wreck-groups';
@@ -42,7 +43,7 @@ export default async function Page(props: PageProps<'/[...slug]'>) {
     <DocsPage toc={toc} full={page.data.full}>
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
-      <div className="flex flex-row gap-2 items-center border-b pb-6">
+      <div className="flex flex-row flex-wrap gap-2 items-center border-b pb-6">
         <MarkdownCopyButton markdownUrl={markdownUrl} />
         <ViewOptionsPopover
           markdownUrl={markdownUrl}
@@ -52,6 +53,7 @@ export default async function Page(props: PageProps<'/[...slug]'>) {
           // the repo layout, the URL is assembled right here).
           githubUrl={`https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/docs/content/docs/${page.path}`}
         />
+        <PageLinkActions />
         <StudioLink path={page.path} />
       </div>
       <DocsBody>
