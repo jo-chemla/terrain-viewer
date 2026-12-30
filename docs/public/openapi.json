@@ -4434,6 +4434,76 @@
             }
           },
           {
+            "name": "deshadowMethod",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "string",
+              "default": "c"
+            }
+          },
+          {
+            "name": "deshadowShow",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "string",
+              "default": "corrected"
+            }
+          },
+          {
+            "name": "deshadowDetail",
+            "in": "query",
+            "required": false,
+            "description": "State. Zooms added to the finest zoom the light is computed at (14): finer and shorter shadows, for buildings in a surface model.",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          },
+          {
+            "name": "deshadowBuildings",
+            "in": "query",
+            "required": false,
+            "description": "State. OpenStreetMap's buildings stood on the elevations before the light is computed: their cast shadows, where the terrain is a bare-earth model.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "sharpen",
+            "in": "query",
+            "required": false,
+            "description": "State. Unsharp mask on the imagery basemap, with or without the shadow removal: sharpenAmount times (image - blur), the blur of sharpenRadius px.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "sharpenAmount",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "number",
+              "default": 0.6
+            }
+          },
+          {
+            "name": "sharpenRadius",
+            "in": "query",
+            "required": false,
+            "description": "State.",
+            "schema": {
+              "type": "number",
+              "default": 1
+            }
+          },
+          {
             "name": "overlaysOpacity",
             "in": "query",
             "required": false,

@@ -3953,6 +3953,76 @@
       "note": ""
     },
     {
+      "key": "deshadowMethod",
+      "stateKey": "deshadowMethod",
+      "type": "string",
+      "items": null,
+      "enum": null,
+      "default": "c",
+      "defaultSource": "\"c\"",
+      "note": ""
+    },
+    {
+      "key": "deshadowShow",
+      "stateKey": "deshadowShow",
+      "type": "string",
+      "items": null,
+      "enum": null,
+      "default": "corrected",
+      "defaultSource": "\"corrected\"",
+      "note": ""
+    },
+    {
+      "key": "deshadowDetail",
+      "stateKey": "deshadowDetail",
+      "type": "integer",
+      "items": null,
+      "enum": null,
+      "default": 0,
+      "defaultSource": "0",
+      "note": "Zooms added to the finest zoom the light is computed at (14): finer and shorter shadows, for buildings in a surface model."
+    },
+    {
+      "key": "deshadowBuildings",
+      "stateKey": "deshadowBuildings",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "default": false,
+      "defaultSource": "false",
+      "note": "OpenStreetMap's buildings stood on the elevations before the light is computed: their cast shadows, where the terrain is a bare-earth model."
+    },
+    {
+      "key": "sharpen",
+      "stateKey": "sharpen",
+      "type": "boolean",
+      "items": null,
+      "enum": null,
+      "default": false,
+      "defaultSource": "false",
+      "note": "Unsharp mask on the imagery basemap, with or without the shadow removal: sharpenAmount times (image - blur), the blur of sharpenRadius px."
+    },
+    {
+      "key": "sharpenAmount",
+      "stateKey": "sharpenAmount",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 0.6,
+      "defaultSource": "0.6",
+      "note": ""
+    },
+    {
+      "key": "sharpenRadius",
+      "stateKey": "sharpenRadius",
+      "type": "number",
+      "items": null,
+      "enum": null,
+      "default": 1,
+      "defaultSource": "1",
+      "note": ""
+    },
+    {
       "key": "overlaysOpacity",
       "stateKey": "overlaysOpacity",
       "type": "number",

@@ -5,6 +5,7 @@ import { LinkButtons, OpenInApp } from '@/components/open-in-app';
 import { AppEmbed } from '@/components/app-embed';
 import { ExternalEmbed } from '@/components/external-embed';
 import { SunEstimatorEmbed } from '@/components/sun-estimator-embed';
+import { ImageSwitch } from '@/components/image-switch';
 import { Camera } from 'lucide-react';
 
 // Static asset paths (as opposed to other docs pages) are authored
@@ -95,6 +96,7 @@ export function getMDXComponents(components?: MDXComponents) {
     AppEmbed,
     ExternalEmbed,
     SunEstimatorEmbed,
+    ImageSwitch,
     LinkButtons,
     ...components,
   } satisfies MDXComponents;

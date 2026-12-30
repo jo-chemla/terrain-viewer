@@ -1,8 +1,16 @@
 // Terrain shading and cast shadows taken out of an aerial or satellite image,
 // with the elevation the app already loads. The pure part: no DOM, no fetch.
-// The idea comes from Mapshaper's experimental `-deshadow` command (Matthew
-// Bloch, MPL-2.0); none of its code is here. See
-// docs/content/docs/features/shadow-removal.mdx.
+//
+// Credit: the idea (take terrain shadows out of imagery with an elevation
+// model, find the sun by scoring candidate suns against the image) comes from
+// Mapshaper's experimental `-deshadow` command by Matthew Bloch
+// (https://github.com/mbloch/mapshaper, MPL-2.0), described in its notes:
+// https://github.com/mbloch/mapshaper/blob/master/docs/development/deshadow-notes.md
+// None of Mapshaper's code is here: this file was written from the method,
+// not from its source (src/rasters/mapshaper-deshadow.mjs), and a line by
+// line comparison on 2026-12-30 found no line in common. The light model is
+// the C-correction of Teillet, Guindon and Goodenough (1982).
+// The docs: docs/content/docs/features/shadow-removal.mdx.
 //
 // The light model (the "C-correction" of Teillet, Guindon and Goodenough,
 // 1982), per band, in linear light:
@@ -168,27 +176,80 @@ export function tileLight(padded: Float32Array, stride: number, n: number, halo:
       const dzdx = (padded[i + 1] - padded[i - 1]) * inv2
       const dzdy = (padded[i - stride] - padded[i + stride]) * inv2
       let e = (-dzdx * sx - dzdy * sy + sz) / Math.sqrt(1 + dzdx * dzdx + dzdy * dzdy)
-      if (e <= 0) continue
+      // A slope that faces away keeps one level, so the light view can tell
+      // it from a cast shadow (0); to the correction the two are the same.
+      if (e <= 0) { out[y * n + x] = 1; continue }
       if (shadowRgba) {
         let sum = 0, count = 0
         for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const v = lit(x + k, y + j); if (v >= 0) { sum += v; count++ } }
         e *= sum / count
       }
       out[y * n + x] = Math.min(255, Math.round(e * 255))
+      if (!shadowRgba && out[y * n + x] === 0) out[y * n + x] = 1
     }
   }
   return out
 }
 
+/** Buildings stood on a grid of elevations, in place: every cell whose centre
+ *  is inside a footprint is raised to the ground there plus the building's
+ *  height (the highest, where footprints overlap). `ground` is the grid as
+ *  it was. Rings are in grid coordinates (cell centres at half integers),
+ *  outer ring and holes together, filled by the even-odd rule. Roofs are
+ *  flat: a terrain model with boxes on it, enough for the shadows they cast. */
+export function addBuildingHeights(grid: Float32Array, ground: Float32Array, w: number, h: number, buildings: Iterable<{ rings: ArrayLike<ArrayLike<number>>[]; height: number }>): number {
+  let raised = 0
+  const xs: number[] = []
+  for (const b of buildings) {
+    if (!(b.height > 0)) continue
+    let y0 = Infinity, y1 = -Infinity
+    for (const ring of b.rings) for (let i = 0; i < ring.length; i++) { const y = ring[i][1]; if (y < y0) y0 = y; if (y > y1) y1 = y }
+    const ra = Math.max(0, Math.ceil(y0 - 0.5)), rb = Math.min(h - 1, Math.floor(y1 - 0.5))
+    for (let row = ra; row <= rb; row++) {
+      const yc = row + 0.5
+      xs.length = 0
+      for (const ring of b.rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const ya = ring[j][1], yb = ring[i][1]
+        if ((ya <= yc) !== (yb <= yc)) xs.push(ring[j][0] + ((yc - ya) / (yb - ya)) * (ring[i][0] - ring[j][0]))
+      }
+      xs.sort((a, c) => a - c)
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const ca = Math.max(0, Math.ceil(xs[k] - 0.5)), cb = Math.min(w - 1, Math.floor(xs[k + 1] - 0.5))
+        for (let col = ca; col <= cb; col++) {
+          const i = row * w + col, top = ground[i] + b.height
+          if (top > grid[i]) { grid[i] = top; raised++ }
+        }
+      }
+    }
+  }
+  return raised
+}
+
 // ─── the correction ─────────────────────────────────────────────────────────
+
+/** How the light is taken out of a pixel (docs: features/shadow-removal).
+ *  - `c`: the C-correction, value x (sin(alt) + c) / (E + c), c per band, with the guards.
+ *  - `ratio`: a plain division by the light, value x sin(alt) / max(E, floor);
+ *    the "sky light" setting is the floor, the same for the three bands.
+ *  - `log`: the light's log taken from the pixel's log, on the brightness
+ *    alone (one gain for the three bands, so the hue is kept).
+ *  - `full`: the C-correction with the guards turned off: what the data holds, noise and all. */
+export type DeshadowMethod = "c" | "ratio" | "log" | "full"
+export const DESHADOW_METHODS: readonly DeshadowMethod[] = ["c", "ratio", "log", "full"]
+export const STRENGTH_MAX = 2
 
 export interface CorrectionParams {
   /** Sun altitude, degrees: sets what flat ground receives. */
   altitudeDeg: number
   /** Sky light over sunlight (c), for luminance; the bands scale it. */
   sky: number
-  /** 0 leaves the image as it is, 1 is the full correction. */
+  /** 0 leaves the image as it is, 1 is the full correction, up to 2 overdoes it. */
   strength: number
+  method?: DeshadowMethod
+  /** The sunlit reference at the tile's four corners (NW, NE, SW, SE; four
+   *  numbers each, see SunlitRef), shared with the neighbouring tiles. Without
+   *  it the reference is the tile's own sunlit ground. */
+  ref?: Float32Array | null
 }
 
 /** The gain of one band for a light E (0..1). */
@@ -204,19 +265,11 @@ export interface LightWindow { light: Uint8Array | Float32Array; width: number; 
 
 let lightScratch = new Float32Array(0)
 
-/** Corrects RGBA pixels in place. Transparent pixels are left alone; pixels
- *  near black keep part of their darkness (a gain on noise shows the noise);
- *  a lifted pixel is held back past the tile's sunlit brightness, and a dark
- *  one takes the sunlit ground's colour. */
-export function correctPixels(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, win: LightWindow, params: CorrectionParams): void {
+/** The light of every pixel of a w x h image, into a scratch array that the
+ *  next call reuses. */
+function pixelLight(w: number, h: number, win: LightWindow): Float32Array {
   const { light, width: lw, height: lh, x0, y0, scale } = win
   const lightScale = light instanceof Uint8Array ? 1 / 255 : 1
-  const sinAlt = Math.sin(params.altitudeDeg * DEG)
-  const sky = Math.min(SKY_MAX, Math.max(SKY_MIN, params.sky))
-  const s = Math.min(1, Math.max(0, params.strength))
-  if (s === 0) return
-  const cr = sky * SKY_BAND_FACTORS[0], cg = sky * SKY_BAND_FACTORS[1], cb = sky * SKY_BAND_FACTORS[2]
-  const floorSpan = 1 / (NOISE_FLOOR_HI - NOISE_FLOOR_LO)
   // Horizontal taps once per tile.
   const tx0 = new Int32Array(w), tx1 = new Int32Array(w), tfx = new Float32Array(w)
   for (let i = 0; i < w; i++) {
@@ -224,69 +277,206 @@ export function correctPixels(rgba: Uint8ClampedArray | Uint8Array, w: number, h
     const a = Math.floor(gx)
     tx0[i] = a; tx1[i] = Math.min(lw - 1, a + 1); tfx[i] = gx - a
   }
-  // First pass: the light of every pixel, and the mean brightness of the sunlit ones.
   if (lightScratch.length < w * h) lightScratch = new Float32Array(w * h)
   const eOf = lightScratch
-  const litMin = LIT_SHARE * sinAlt
-  let litR = 0, litG = 0, litB = 0, litCount = 0, opaque = 0
   for (let j = 0; j < h; j++) {
     const gy = Math.min(lh - 1, Math.max(0, y0 + (j + 0.5) * scale - 0.5))
     const ya = Math.floor(gy), yb = Math.min(lh - 1, ya + 1), fy = gy - ya
     const ra = ya * lw, rb = yb * lw
-    for (let i = 0, p = j * w * 4, q = j * w; i < w; i++, p += 4, q++) {
+    for (let i = 0, q = j * w; i < w; i++, q++) {
       const fx = tfx[i], a = tx0[i], b = tx1[i]
       const top = light[ra + a] + (light[ra + b] - light[ra + a]) * fx
       const bottom = light[rb + a] + (light[rb + b] - light[rb + a]) * fx
-      const e = (top + (bottom - top) * fy) * lightScale
-      eOf[q] = e
-      if (rgba[p + 3] === 0) continue
-      opaque++
-      if (e >= litMin) { litR += TO_LINEAR[rgba[p]]; litG += TO_LINEAR[rgba[p + 1]]; litB += TO_LINEAR[rgba[p + 2]]; litCount++ }
+      eOf[q] = (top + (bottom - top) * fy) * lightScale
     }
   }
-  // No reference where the tile has too little sunlit ground to say what sunlit looks like.
+  return eOf
+}
+
+/** The sunlit ground of an image: sums of the linear red, green and blue of
+ *  the pixels lit at least LIT_SHARE of flat ground, their count, and the
+ *  count of opaque pixels. Sums, so that several images add up. */
+export type LitStats = [r: number, g: number, b: number, lit: number, opaque: number]
+
+function litStatsOf(rgba: Uint8ClampedArray | Uint8Array, count: number, eOf: Float32Array, sinAlt: number): LitStats {
+  const litMin = LIT_SHARE * sinAlt
+  let litR = 0, litG = 0, litB = 0, litCount = 0, opaque = 0
+  for (let q = 0, p = 0; q < count; q++, p += 4) {
+    if (rgba[p + 3] === 0) continue
+    opaque++
+    if (eOf[q] >= litMin) { litR += TO_LINEAR[rgba[p]]; litG += TO_LINEAR[rgba[p + 1]]; litB += TO_LINEAR[rgba[p + 2]]; litCount++ }
+  }
+  return [litR, litG, litB, litCount, opaque]
+}
+
+export function litStats(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, win: LightWindow, altitudeDeg: number): LitStats {
+  return litStatsOf(rgba, w * h, pixelLight(w, h, win), Math.sin(altitudeDeg * DEG))
+}
+
+/** What sunlit ground looks like: its mean linear luminance (`knee`, 0 when
+ *  there is too little sunlit ground to say) and its colour as three factors
+ *  of that luminance, drawn toward neutral grey as the sunlit share falls. */
+export type SunlitRef = [knee: number, r: number, g: number, b: number]
+
+export function sunlitRef(stats: LitStats): SunlitRef {
+  const [litR, litG, litB, litCount, opaque] = stats
   const litLum = 0.2126 * litR + 0.7152 * litG + 0.0722 * litB
-  const hasRef = litCount >= 0.02 * opaque && litCount >= 16 && litLum > 0
-  const knee = hasRef ? litLum / litCount : Infinity
-  // The sunlit colour, or neutral grey as the tile has less sunlit ground (a
-  // tile wholly in shadow has none): neighbouring tiles then differ little.
-  const refWeight = hasRef ? Math.min(1, litCount / (0.25 * opaque)) : 0
-  const refR = hasRef ? 1 + (litR / litLum - 1) * refWeight : 1, refG = hasRef ? 1 + (litG / litLum - 1) * refWeight : 1, refB = hasRef ? 1 + (litB / litLum - 1) * refWeight : 1
+  if (!(litCount >= 0.02 * opaque && litCount >= 16 && litLum > 0)) return [0, 1, 1, 1]
+  const wt = Math.min(1, litCount / (0.25 * opaque))
+  return [litLum / litCount, 1 + (litR / litLum - 1) * wt, 1 + (litG / litLum - 1) * wt, 1 + (litB / litLum - 1) * wt]
+}
+
+/** The sunlit reference at the four corners of a tile from the statistics of
+ *  wider tiles around it (`statsAt(i, j)` for the tile at column i, row j of
+ *  a lattice `span` tiles wide each; null where there is none): each corner
+ *  takes the bilinear mix of the four lattice tiles whose centres surround
+ *  it. Two tiles that share a corner get the same reference there, so the
+ *  reference has no step at a tile edge. null when no corner has one. */
+export function cornerRefs(x: number, y: number, span: number, statsAt: (i: number, j: number) => LitStats | null | undefined): Float32Array | null {
+  const out = new Float32Array(16)
+  let valid = 0
+  const mean: SunlitRef = [0, 0, 0, 0]
+  for (let c = 0; c < 4; c++) {
+    const u = (x + (c & 1)) / span - 0.5, v = (y + (c >> 1)) / span - 0.5
+    const i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0
+    const sum: LitStats = [0, 0, 0, 0, 0]
+    for (let k = 0; k < 4; k++) {
+      const wgt = (k & 1 ? fu : 1 - fu) * (k >> 1 ? fv : 1 - fv)
+      if (wgt <= 0) continue
+      const st = statsAt(i0 + (k & 1), j0 + (k >> 1))
+      if (st) for (let m = 0; m < 5; m++) sum[m] += st[m] * wgt
+    }
+    const ref = sunlitRef(sum)
+    out.set(ref, c * 4)
+    if (ref[0] > 0) { valid++; for (let m = 0; m < 4; m++) mean[m] += ref[m] }
+  }
+  if (!valid) return null
+  // A corner with no sunlit ground around it takes the mean of the others.
+  if (valid < 4) for (let c = 0; c < 4; c++) if (!(out[c * 4] > 0)) for (let m = 0; m < 4; m++) out[c * 4 + m] = mean[m] / valid
+  return out
+}
+
+/** Corrects RGBA pixels in place. Transparent pixels are left alone. The
+ *  guards (not in the `full` method): pixels near black keep part of their
+ *  darkness (a gain on noise shows the noise); a lifted pixel is held back
+ *  past the sunlit brightness, and a dark one takes the sunlit ground's colour. */
+export function correctPixels(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, win: LightWindow, params: CorrectionParams): void {
+  const sinAlt = Math.sin(params.altitudeDeg * DEG)
+  const sky = Math.min(SKY_MAX, Math.max(SKY_MIN, params.sky))
+  const s = Math.min(STRENGTH_MAX, Math.max(0, params.strength))
+  if (s === 0) return
+  const method = params.method ?? "c"
+  const guards = method !== "full"
+  const perBand = method === "c" || method === "full"
+  const borrow = method === "c" || method === "ratio"
+  const cr = perBand ? sky * SKY_BAND_FACTORS[0] : sky, cg = sky, cb = perBand ? sky * SKY_BAND_FACTORS[2] : sky
+  const floorSpan = 1 / (NOISE_FLOOR_HI - NOISE_FLOOR_LO)
+  const eOf = pixelLight(w, h, win)
+  // The sunlit reference: the shared field when given, else the tile's own.
+  const field = guards && params.ref && params.ref.length >= 16 ? params.ref : null
+  const own = guards && !field ? sunlitRef(litStatsOf(rgba, w * h, eOf, sinAlt)) : null
+  let knee = own && own[0] > 0 ? own[0] : Infinity, refR = own ? own[1] : 1, refG = own ? own[2] : 1, refB = own ? own[3] : 1
   const chromaSpan = 1 / (CHROMA_TRUST_HI - CHROMA_TRUST_LO)
+  for (let j = 0, q = 0, p = 0; j < h; j++) {
+    const fy = (j + 0.5) / h
+    for (let i = 0; i < w; i++, q++, p += 4) {
+      if (rgba[p + 3] === 0) continue
+      const e = eOf[q]
+      const r = TO_LINEAR[rgba[p]], g = TO_LINEAR[rgba[p + 1]], bl = TO_LINEAR[rgba[p + 2]]
+      const lum = 0.2126 * r + 0.7152 * g + 0.0722 * bl
+      // Near black the gain fades to 1.
+      let k = s
+      if (guards && lum < NOISE_FLOOR_HI) { const t = Math.max(0, (lum - NOISE_FLOOR_LO) * floorSpan); k = s * t * t * (3 - 2 * t) }
+      if (k === 0) continue
+      let gr: number, gg: number, gb: number
+      if (method === "ratio") gr = gg = gb = sinAlt / Math.max(e, sky)
+      else if (method === "log") gr = gg = gb = (sinAlt + cg) / (e + cg)
+      else { gr = (sinAlt + cr) / (e + cr); gg = (sinAlt + cg) / (e + cg); gb = (sinAlt + cb) / (e + cb) }
+      if (k !== 1) { gr = Math.pow(gr, k); gg = Math.pow(gg, k); gb = Math.pow(gb, k) }
+      let or = r * gr, og = g * gg, ob = bl * gb
+      if (guards && gg > 1) {
+        if (field) {
+          const fx = (i + 0.5) / w, a = (1 - fx) * (1 - fy), b = fx * (1 - fy), c = (1 - fx) * fy, d = fx * fy
+          knee = field[0] * a + field[4] * b + field[8] * c + field[12] * d
+          refR = field[1] * a + field[5] * b + field[9] * c + field[13] * d
+          refG = field[2] * a + field[6] * b + field[10] * c + field[14] * d
+          refB = field[3] * a + field[7] * b + field[11] * c + field[15] * d
+        }
+        let outLum = 0.2126 * or + 0.7152 * og + 0.0722 * ob
+        if (outLum > knee && outLum > lum) {
+          // Past the sunlit reference: a power of the rest, never under the pixel's own brightness.
+          const f = Math.max(lum, knee * Math.pow(outLum / knee, LIFT_KNEE_POWER)) / outLum
+          or *= f; og *= f; ob *= f; outLum *= f
+        }
+        const lift = outLum / lum
+        if (borrow && lift > 1.2) {
+          // A dark pixel, lifted: the colour of the sunlit ground, by how dark
+          // it was and how much it was lifted; and half of it for any pixel
+          // lifted more than four times (a blue shadow on snow comes out cyan).
+          const t = Math.min(1, Math.max(0, (CHROMA_TRUST_HI - lum) * chromaSpan))
+          const u = Math.min(1, (lift - 1.2) / 1.3)
+          const v = Math.min(1, Math.max(0, (lift - 2) / 2))
+          const wt = Math.max(t * t * (3 - 2 * t) * u, 0.5 * v)
+          or += (outLum * refR - or) * wt; og += (outLum * refG - og) * wt; ob += (outLum * refB - ob) * wt
+        }
+      }
+      rgba[p] = TO_SRGB[Math.min(TO_SRGB_N, (or * TO_SRGB_N + 0.5) | 0)]
+      rgba[p + 1] = TO_SRGB[Math.min(TO_SRGB_N, (og * TO_SRGB_N + 0.5) | 0)]
+      rgba[p + 2] = TO_SRGB[Math.min(TO_SRGB_N, (ob * TO_SRGB_N + 0.5) | 0)]
+    }
+  }
+}
+
+/** The modelled light as a picture, in place of the image: grey by the light
+ *  a pixel gets over what flat ground gets (flat ground is level 150, a slope
+ *  facing the sun lighter, a slope facing away black), cast shadows dark blue.
+ *  Transparent pixels stay transparent. */
+export function paintLight(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, win: LightWindow, altitudeDeg: number): void {
+  const eOf = pixelLight(w, h, win)
+  const k = 150 / Math.sin(altitudeDeg * DEG)
   for (let q = 0, p = 0, count = w * h; q < count; q++, p += 4) {
     if (rgba[p + 3] === 0) continue
     const e = eOf[q]
-    const r = TO_LINEAR[rgba[p]], g = TO_LINEAR[rgba[p + 1]], bl = TO_LINEAR[rgba[p + 2]]
-    // Near black the gain fades to 1.
-    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * bl
-    let k = s
-    if (lum < NOISE_FLOOR_HI) { const t = Math.max(0, (lum - NOISE_FLOOR_LO) * floorSpan); k = s * t * t * (3 - 2 * t) }
-    if (k === 0) continue
-    let gr = (sinAlt + cr) / (e + cr), gg = (sinAlt + cg) / (e + cg), gb = (sinAlt + cb) / (e + cb)
-    if (k !== 1) { gr = Math.pow(gr, k); gg = Math.pow(gg, k); gb = Math.pow(gb, k) }
-    let or = r * gr, og = g * gg, ob = bl * gb
-    if (gg > 1) {
-      let outLum = 0.2126 * or + 0.7152 * og + 0.0722 * ob
-      if (outLum > knee && outLum > lum) {
-        // Past the sunlit reference: a power of the rest, never under the pixel's own brightness.
-        const f = Math.max(lum, knee * Math.pow(outLum / knee, LIFT_KNEE_POWER)) / outLum
-        or *= f; og *= f; ob *= f; outLum *= f
-      }
-      const lift = outLum / lum
-      if (lift > 1.2) {
-        // A dark pixel, lifted: the colour of the tile's sunlit ground, by how
-        // dark it was and how much it was lifted; and half of it for any pixel
-        // lifted more than four times (a blue shadow on snow comes out cyan).
-        const t = Math.min(1, Math.max(0, (CHROMA_TRUST_HI - lum) * chromaSpan))
-        const u = Math.min(1, (lift - 1.2) / 1.3)
-        const v = Math.min(1, Math.max(0, (lift - 2) / 2))
-        const wt = Math.max(t * t * (3 - 2 * t) * u, 0.5 * v)
-        or += (outLum * refR - or) * wt; og += (outLum * refG - og) * wt; ob += (outLum * refB - ob) * wt
-      }
+    const v = Math.min(255, e * k)
+    // Under one level of light: the core of a cast shadow.
+    const t = Math.max(0, 1 - e * 255)
+    rgba[p] = v + (24 - v) * t; rgba[p + 1] = v + (40 - v) * t; rgba[p + 2] = v + (110 - v) * t
+  }
+}
+
+/** Unsharp mask, in place: the brightness minus its Gaussian blur (`radius`
+ *  is the blur's sigma, in pixels), times `amount`, added to the three bands.
+ *  On the brightness alone, so edges get no colour fringe. The blur stops at
+ *  the image's edge. */
+export function unsharpMask(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, amount: number, radius: number): void {
+  if (!(amount > 0) || !(radius > 0)) return
+  const half = Math.max(1, Math.ceil(radius * 2.5))
+  const kernel = new Float32Array(half + 1)
+  let sum = 0
+  for (let i = 0; i <= half; i++) { kernel[i] = Math.exp(-(i * i) / (2 * radius * radius)); sum += i ? 2 * kernel[i] : kernel[i] }
+  for (let i = 0; i <= half; i++) kernel[i] /= sum
+  const n = w * h
+  const lum = new Float32Array(n), tmp = new Float32Array(n), blur = new Float32Array(n)
+  for (let q = 0, p = 0; q < n; q++, p += 4) lum[q] = 0.2126 * rgba[p] + 0.7152 * rgba[p + 1] + 0.0722 * rgba[p + 2]
+  for (let y = 0; y < h; y++) {
+    const row = y * w
+    for (let x = 0; x < w; x++) {
+      let acc = lum[row + x] * kernel[0]
+      for (let i = 1; i <= half; i++) acc += (lum[row + Math.max(0, x - i)] + lum[row + Math.min(w - 1, x + i)]) * kernel[i]
+      tmp[row + x] = acc
     }
-    rgba[p] = TO_SRGB[Math.min(TO_SRGB_N, (or * TO_SRGB_N + 0.5) | 0)]
-    rgba[p + 1] = TO_SRGB[Math.min(TO_SRGB_N, (og * TO_SRGB_N + 0.5) | 0)]
-    rgba[p + 2] = TO_SRGB[Math.min(TO_SRGB_N, (ob * TO_SRGB_N + 0.5) | 0)]
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let acc = tmp[y * w + x] * kernel[0]
+      for (let i = 1; i <= half; i++) acc += (tmp[Math.max(0, y - i) * w + x] + tmp[Math.min(h - 1, y + i) * w + x]) * kernel[i]
+      blur[y * w + x] = acc
+    }
+  }
+  for (let q = 0, p = 0; q < n; q++, p += 4) {
+    if (rgba[p + 3] === 0) continue
+    const d = amount * (lum[q] - blur[q])
+    rgba[p] = Math.min(255, Math.max(0, rgba[p] + d + 0.5)); rgba[p + 1] = Math.min(255, Math.max(0, rgba[p + 1] + d + 0.5)); rgba[p + 2] = Math.min(255, Math.max(0, rgba[p + 2] + d + 0.5))
   }
 }
 
@@ -387,6 +577,19 @@ export function sunAt(latDeg: number, declinationDeg: number, solarHour: number)
   const east = -Math.cos(dec) * Math.sin(H)
   const north = Math.cos(lat) * Math.sin(dec) - Math.sin(lat) * Math.cos(dec) * Math.cos(H)
   return { azimuthDeg: (Math.atan2(east, north) / DEG + 360) % 360, altitudeDeg: alt / DEG }
+}
+
+/** The sun at a place at a time (epoch ms, UTC): the day's declination, and
+ *  the local solar hour from the longitude and the equation of time. Good to
+ *  about a degree, which is finer than the estimate from an image. */
+export function sunAtTime(latDeg: number, lngDeg: number, timeMs: number): Sun {
+  const d = new Date(timeMs)
+  const day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000
+  const b = (2 * Math.PI * (day - 81)) / 364
+  const equationMin = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b)
+  const utcHours = d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600
+  const solarHour = (((utcHours + lngDeg / 15 + equationMin / 60) % 24) + 24) % 24
+  return sunAt(latDeg, solarDeclination(day), solarHour)
 }
 
 /** The suns of one day, every quarter of an hour, at least `minAltitudeDeg` high. */

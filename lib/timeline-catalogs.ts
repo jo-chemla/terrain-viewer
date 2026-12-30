@@ -44,7 +44,7 @@ import { rumseyBatch, rumseyIdOf, type RumseyBatch } from "./rumsey-batch"
 import { allmapsItemId, catalogItemRef, noteCatalogItemUrl } from "./catalog-item-ref"
 import { bboxKey, createQueryCache } from "./query-cache"
 import { captureOutline, itemBounds, outlineOf, type Outline } from "./item-footprint"
-import { captureDateFromStac } from "./capture-date"
+import { captureDateFromStac, captureSunFromStac } from "./capture-date"
 
 const ALLMAPS_ANNOTATIONS = "https://annotations.allmaps.org"
 import { gsdFromZoom } from "./gsd"
@@ -573,6 +573,8 @@ export function stacTickBuilder(catalog: string, spec: StacSpec, bbox: Bbox): (f
     // The day, for the source a pick of this item can be kept as; none for
     // a year-long mosaic (lib/capture-date.ts).
     const captureDate = captureDateFromStac(f) ?? undefined
+    // The sun of the pass, when the item says it (the shadow removal reads it).
+    const captureSun = captureSunFromStac(f)
     if (!href) {
       const bounds = unionBbox(items.flatMap((it) => { const b = itemBounds(it); return b ? [b] : [] }))
       return noImageTick(catalog, f.id, dateMs, label, { ...meta, url: info, bounds, footprint: captureOutline(items) })
@@ -583,12 +585,12 @@ export function stacTickBuilder(catalog: string, spec: StacSpec, bbox: Bbox): (f
       const cogs = items.flatMap((it) => { const c = stacAssetHref(it.assets, spec.assetKeys), b = itemBounds(it); return c && b ? [{ href: c, bbox: b }] : [] })
       if (cogs.length) {
         const bounds = updateCapture(captureId, cogs, bbox)
-        const t = register(catalog, group, dateMs, label, { name, url: captureTileUrl(captureId), type: "tms", role: "basemap", bounds, description, infoUrl: info, maxzoom: 21, captureDate } as Omit<CustomBasemapSource, "id">, { ...meta, footprint: captureOutline(items) })
+        const t = register(catalog, group, dateMs, label, { name, url: captureTileUrl(captureId), type: "tms", role: "basemap", bounds, description, infoUrl: info, maxzoom: 21, captureDate, ...captureSun } as Omit<CustomBasemapSource, "id">, { ...meta, footprint: captureOutline(items) })
         noteAssetUrls(t.ref, items)
         return t
       }
     }
-    const t = register(catalog, f.id, dateMs, label, { ...cogSource(name, href, itemBounds(f), description, info), captureDate }, { ...meta, footprint: captureOutline([f]) })
+    const t = register(catalog, f.id, dateMs, label, { ...cogSource(name, href, itemBounds(f), description, info), captureDate, ...captureSun }, { ...meta, footprint: captureOutline([f]) })
     noteAssetUrls(t.ref, [f])
     return t
   }

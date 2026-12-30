@@ -12,7 +12,7 @@ import type { TerrainSource } from "@/lib/terrain-types"
 import { useCogProtocolVsTitilerAtom, highResTerrainAtom, viewportCenterAtom, cesiumDetailOffsetAtom, osmBuildings3dAtom, allmapsRemoveColorAtom, geHiDpiTilesAtom, reliefComputeAtom, type CustomTerrainSource, type CustomBasemapSource, type AllmapsRemoveColor } from "@/lib/settings-atoms"
 import { buildUnpaperUrl, sampleTileFor } from "@/lib/unpaper-protocol"
 import { buildTileTransformUrl, resolveAlphaMode, wantsTileTransform } from "@/lib/tile-transform-protocol"
-import { buildDeshadowUrl, deshadowableTiles, noteMapDeshadow, publishDeshadowView, type DeshadowSettings, type DeshadowView } from "@/lib/deshadow-protocol"
+import { buildDeshadowUrl, deshadowActive, deshadowableTiles, noteMapDeshadow, publishDeshadowView, type DeshadowSettings, type DeshadowView } from "@/lib/deshadow-protocol"
 import { LIBRARY_BASEMAPS } from "@/lib/source-alpha"
 import type { RasterSourceEntry } from "@/lib/source-schema"
 
@@ -67,7 +67,7 @@ import { buildTellsProtocolUrl, tellsSourceMaxzoom, type TellsOptions } from "@/
 import { buildMatcapProtocolUrl } from "@/lib/matcap-protocol"
 import { buildPhongProtocolUrl } from "@/lib/phong-protocol"
 import { buildShadowProtocolUrl, noteMapShadowLight } from "@/lib/shadow-protocol"
-import { useResolvedWaybackRelease } from "@/lib/wayback"
+import { useResolvedWaybackRelease, useWaybackCaptureDate } from "@/lib/wayback"
 import { STATIC_BASEMAP_ATTRIBUTIONS } from "@/lib/basemap-attribution"
 import { sourceCredit } from "@/lib/source-credit"
 import { terrainCredit as terrainCreditOf, terrainCreditById } from "@/lib/terrain-credit"
@@ -569,7 +569,13 @@ export const RasterBasemapSource = memo(({
     // elevations. What the view offers (or why not) is published for the
     // sidebar whether the removal is on or not: its button reads it.
     const demUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey ?? "", titilerEndpoint)
-    const datedId = findDatedImagery(basemapSource)?.historicalEntry ? basemapSource : null
+    const datedEntry = findDatedImagery(basemapSource)
+    // Wayback's date is the one asked for: the release drawn is the nearest,
+    // and its tile here was taken on a day of its own (looked up at the view's centre).
+    const { label: waybackCaptureLabel } = useWaybackCaptureDate(latitude, longitude, zoom, waybackInUse ? resolvedWaybackItem?.releaseNum ?? 0 : 0)
+    const captureDay = datedEntry?.id === "wayback"
+        ? (waybackCaptureLabel ? Date.parse(waybackCaptureLabel) : 0)
+        : datedEntry?.historicalEntry && (datedEntry.id === "hls" || (datedEntry.granularity === "capture" && datedEntry.realDates)) ? date ?? 0 : 0
     const deshadowView = useMemo<DeshadowView>(() => {
         const dem = demUpstream ? { template: demUpstream.template, encoding: demUpstream.encoding, tileSize: demUpstream.tileSize, minzoom: demUpstream.minzoom, maxzoom: demUpstream.maxzoom } : null
         if (basemapSource === "osm") return { image: null, dem, reason: "vector" }
@@ -579,22 +585,30 @@ export const RasterBasemapSource = memo(({
         return {
             image: { template: props.tiles[0], scheme: props.scheme, tileSize: props.tileSize ?? rasterTileSize(customBasemap), maxzoom: props.maxzoom ?? customBasemap?.maxzoom },
             dem, ...(dem ? {} : { reason: "no-dem" as const }),
-            // HLS is one day's passes: its date is the day the image was taken.
-            ...(datedId === "hls" && date ? { captureDayMs: date } : {}),
+            // The day the image was taken, where the date is one: HLS is one
+            // day's passes, Google Earth historical is dated by capture,
+            // Wayback by the tile's own capture date; a monthly or yearly
+            // mosaic (Planet, EOX) has no day.
+            ...(captureDay ? { captureDayMs: captureDay } : {}),
+            // A source that carries its own date, time or sun (a STAC item).
+            ...(customBasemap?.captureDate && Number.isFinite(Date.parse(customBasemap.captureDate)) ? { captureDayMs: Date.parse(customBasemap.captureDate) } : {}),
+            ...(customBasemap?.captureTimeMs ? { captureTimeMs: customBasemap.captureTimeMs } : {}),
+            ...(customBasemap?.captureSun ? { captureSun: customBasemap.captureSun } : {}),
         }
-    }, [demUpstream, basemapSource, sourceProps, customBasemap, datedId, date])
+    }, [demUpstream, basemapSource, sourceProps, customBasemap, captureDay])
     useEffect(() => {
         if (!viewId) return
         publishDeshadowView(viewId, deshadowView)
         return () => publishDeshadowView(viewId, null)
     }, [viewId, deshadowView])
-    const deshadowOn = !!deshadow && !!deshadowView.image && !!deshadowView.dem
+    // Sharpening needs no elevation; the removal does.
+    const deshadowOn = !!deshadowView.image && deshadowActive(deshadow) && (!!deshadowView.dem || deshadow.sharpen > 0)
     // Requests of older settings are dropped by the protocol.
     useEffect(() => { if (viewId === "A" || !viewId) noteMapDeshadow(deshadow) }, [viewId, deshadow])
     const drawnProps = useMemo(() => {
         if (!deshadowOn || !sourceProps) return sourceProps
         const { image, dem } = deshadowView
-        return { ...sourceProps, tiles: [buildDeshadowUrl(image!.template, image!.scheme, dem!, deshadow!)], scheme: "xyz" as const }
+        return { ...sourceProps, tiles: [buildDeshadowUrl(image!.template, image!.scheme, dem, deshadow!)], scheme: "xyz" as const }
     }, [deshadowOn, sourceProps, deshadowView, deshadow])
 
     const zoomRange = useMemo(() => {

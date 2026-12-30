@@ -80,6 +80,24 @@ const MAX_CAPTURE_INTERVAL_MS = 31 * 86_400_000
 /** A STAC item's (or STAC-like JSON's) date: properties.datetime, else
  *  start_datetime, else `acquired` (Planet), at the top level too. None for
  *  an item that covers more than a month, nor for a bare 1 January. */
+/** What a STAC item says of the sun it was taken under: its acquisition
+ *  time when `datetime` has a time of day (midnight sharp is a date alone),
+ *  and the sun's place when the view extension gives it (view:sun_azimuth,
+ *  degrees clockwise from north; view:sun_elevation, degrees above the
+ *  horizon). Empty for an item that says neither. */
+export function captureSunFromStac(json: unknown): { captureTimeMs?: number; captureSun?: { azimuthDeg: number; altitudeDeg: number } } {
+  if (!json || typeof json !== "object") return {}
+  const o = json as Record<string, unknown>
+  const p = (o.properties && typeof o.properties === "object" ? o.properties : o) as Record<string, unknown>
+  const out: { captureTimeMs?: number; captureSun?: { azimuthDeg: number; altitudeDeg: number } } = {}
+  const dt = typeof p.datetime === "string" ? p.datetime : ""
+  const t = Date.parse(dt)
+  if (/T\d{2}:\d{2}/.test(dt) && Number.isFinite(t) && t % 86_400_000 !== 0) out.captureTimeMs = t
+  const az = p["view:sun_azimuth"], el = p["view:sun_elevation"]
+  if (typeof az === "number" && typeof el === "number" && Number.isFinite(az) && el > 0 && el <= 90) out.captureSun = { azimuthDeg: ((az % 360) + 360) % 360, altitudeDeg: el }
+  return out
+}
+
 export function captureDateFromStac(json: unknown, now = Date.now()): string | null {
   if (!json || typeof json !== "object") return null
   const o = json as Record<string, unknown>
