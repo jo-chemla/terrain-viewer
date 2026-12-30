@@ -312,6 +312,10 @@ async function sharedReference(a: TileAddress, z: number, x: number, y: number):
   return cornerRefs(x, y, span, (i, j) => got.get(`${i}/${j}`))
 }
 
+/** Dev only, for measuring the seams: `window.__deshadowOwnRef = true` before
+ *  the first tile puts every tile back on its own sunlit reference. */
+const ownReferenceOnly = () => import.meta.env.DEV && (globalThis as { __deshadowOwnRef?: boolean }).__deshadowOwnRef === true
+
 // ─── the protocol ───────────────────────────────────────────────────────────
 
 const aborted = () => new DOMException("Aborted", "AbortError")
@@ -373,7 +377,7 @@ export async function deshadowProtocol(params: { url: string }, abortController:
   const [light, ref] = await Promise.all([
     demTileLight(dem, lt.z, lt.x, lt.y, sun, buildings),
     // The `full` method has no guard, so no reference; nor has the light view.
-    paint || method === "full" ? null : sharedReference(address, z, x, y),
+    paint || method === "full" || ownReferenceOnly() ? null : sharedReference(address, z, x, y),
   ])
   if (stale()) throw aborted()
   if (!light) return asServed()
