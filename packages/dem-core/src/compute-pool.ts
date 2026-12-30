@@ -1,4 +1,5 @@
 import { runRasterKernel, type RasterComputeRequest, type RasterComputeResponse, type RasterKernel, type RasterKernelInputs } from "./run-kernel.ts"
+import { gpuStats } from "./gpu/index.ts"
 
 /**
  * Raster compute in workers.
@@ -95,6 +96,10 @@ export function createComputePool(options: ComputePoolOptions = {}): ComputePool
         if (!entry) return
         pending.delete(e.data.id)
         entry.slot.busy--
+        // A tile that asked for a GPU path (the mound detectors): the worker
+        // says what computed it, and it is counted with the page's own.
+        if (e.data.path === "cpu") gpuStats.fallback++
+        else if (e.data.path) gpuStats[e.data.path]++
         if (e.data.pixels) entry.resolve(e.data.pixels)
         else entry.reject(new Error(e.data.error ?? "raster compute failed"))
       }

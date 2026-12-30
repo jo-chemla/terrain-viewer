@@ -82,6 +82,23 @@ function decimationFactor(sigmaMaxPx: number): number {
   return Math.max(1, Math.ceil(sigmaMaxPx / MAX_SIGMA_PX))
 }
 
+/** The sizes of a tile's search: the decimation factor, the side of the
+ *  working grid, the first detection scale (working pixels), the number of
+ *  detection scales and of blur levels. dogSetup uses these very numbers. */
+export function dogLadder(stride: number, opts: Pick<DogBlobOptions, "minDiameterM" | "maxDiameterM">, groundResM: number): { f: number; m: number; sigma0: number; S: number; levels: number } {
+  const k = DOG_SCALE_STEP, sqrtK = Math.sqrt(k)
+  const dMin = Math.max(0, Math.min(opts.minDiameterM, opts.maxDiameterM))
+  const dMax = Math.max(opts.minDiameterM, opts.maxDiameterM)
+  const f = decimationFactor(sigmaForDiameter(dMax) * sqrtK / groundResM)
+  const resC = groundResM * f
+  let sigma0 = sigmaForDiameter(dMin) / resC
+  const sigmaTop = sigmaForDiameter(dMax) / resC
+  const floor0 = MIN_BLUR_PX * k * sqrtK // lowest blur level σ0/(k√k) ≥ MIN_BLUR_PX
+  if (sigma0 < floor0) sigma0 = floor0
+  const S = Math.max(1, Math.round(Math.log(Math.max(sigmaTop, sigma0) / sigma0) / Math.log(k)) + 1)
+  return { f, m: Math.floor(stride / f), sigma0, S, levels: S + 3 }
+}
+
 /** In-place convolution with a sampled, normalised Gaussian kernel (radius
  *  ⌈3σ⌉), edges repeating the end value. */
 function fir1d(buf: Float32Array, start: number, step: number, len: number, kernel: Float64Array, tmp: Float64Array) {
@@ -112,27 +129,47 @@ export function dogGaussianBlur(src: Float32Array, w: number, h: number, sigma: 
   return out
 }
 
+/** The working grid of one tile and its ladder of blurs: what the search for
+ *  extrema reads. Made by dogSetup. */
+export interface DogSetup {
+  /** The (decimated) grid, m × m, minus the mean of its data. */
+  base: Float32Array
+  m: number
+  /** The blur of each level in working-grid pixels: S + 3 of them. */
+  sigmas: number[]
+  /** The search itself, given the blurred level j (asked once each, in order). */
+  search(level: (j: number) => Float32Array): DogBlob[]
+}
+
 /**
  * Detect blobs in one tile. `padded` is the tile with `halo` pixels on every
  * side (stride = n + 2·halo), as fetchPaddedElevationGrid returns it, and
  * `valid` its optional nodata mask (1 = data). The halo should be at least
  * dogHaloPx(opts, groundResM). `blur` replaces the Gaussian blur of the
- * working grid: it is there to measure another blur (a GPU one was tried on
- * 2026-12-29 and not kept, see the docs' performance page), not for use.
+ * working grid, for a measurement; the GPU paths (gpu/ladder.ts) give the
+ * levels to dogSetup's `search` instead.
  */
 export function detectDogBlobs(
   padded: Float32Array, stride: number, halo: number, n: number, groundResM: number,
   opts: DogBlobOptions, valid?: Uint8Array | null, maxBlobs = 2000,
   blur: (src: Float32Array, w: number, h: number, sigma: number) => Float32Array = dogGaussianBlur,
 ): DogBlob[] {
+  const setup = dogSetup(padded, stride, halo, n, groundResM, opts, valid, maxBlobs)
+  return setup ? setup.search((j) => blur(setup.base, setup.m, setup.m, setup.sigmas[j])) : []
+}
+
+/** The first half of detectDogBlobs: the working grid and the ladder. Null
+ *  when the tile holds nothing to search (too small, or no data). */
+export function dogSetup(
+  padded: Float32Array, stride: number, halo: number, n: number, groundResM: number,
+  opts: DogBlobOptions, valid?: Uint8Array | null, maxBlobs = 2000,
+): DogSetup | null {
   const k = DOG_SCALE_STEP, sqrtK = Math.sqrt(k)
   const dMin = Math.max(0, Math.min(opts.minDiameterM, opts.maxDiameterM))
   const dMax = Math.max(opts.minDiameterM, opts.maxDiameterM)
-  const sigmaMaxPx = sigmaForDiameter(dMax) * sqrtK / groundResM
-  const f = decimationFactor(sigmaMaxPx)
+  const { f, m, sigma0, S } = dogLadder(stride, opts, groundResM)
   const resC = groundResM * f
-  const m = Math.floor(stride / f)
-  if (m < 3) return []
+  if (m < 3) return null
 
   // ── The (decimated) working grid, holes filled with the mean of the data
   // so they blur in as flat ground; candidates near one are dropped below.
@@ -155,7 +192,7 @@ export function detectDogBlobs(
       if (bad && holes > 0) bad[i] = 1
     }
   }
-  if (count === 0) return []
+  if (count === 0) return null
   const mean = sum / count
   for (let i = 0; i < N; i++) base[i] = Number.isNaN(base[i]) ? 0 : base[i] - mean
 
@@ -181,11 +218,6 @@ export function detectDogBlobs(
   // ── The scale ladder, in working-grid pixels. Detection scales σ_i =
   // σ0·k^i, i = 0..S-1; DoG i spans L(σ_i/√k) − L(σ_i·√k), and DoG -1 and S
   // flank the ends so the extremum check has a scale on each side.
-  let sigma0 = sigmaForDiameter(dMin) / resC
-  const sigmaTop = sigmaForDiameter(dMax) / resC
-  const floor0 = MIN_BLUR_PX * k * sqrtK // lowest blur level σ0/(k√k) ≥ MIN_BLUR_PX
-  if (sigma0 < floor0) sigma0 = floor0
-  const S = Math.max(1, Math.round(Math.log(Math.max(sigmaTop, sigma0) / sigma0) / Math.log(k)) + 1)
   const levelSigma = (j: number) => sigma0 * Math.pow(k, j - 1.5) // level j, j = 0..S+2
   const norm = 1 / (sqrtK - 1 / sqrtK)
 
@@ -201,11 +233,14 @@ export function detectDogBlobs(
   const edgeLimit = ((edgeR + 1) * (edgeR + 1)) / edgeR
 
   interface Raw { r: number; c: number; sigmaPx: number; R: number; roundness: number }
-  const raw: Raw[] = []
+  const sigmas: number[] = []
+  for (let j = 0; j < S + 3; j++) sigmas.push(levelSigma(j))
 
+  function search(level: (j: number) => Float32Array): DogBlob[] {
+  const raw: Raw[] = []
   // Rolling buffers: three DoGs (i-1, i, i+1) and the blur level above them.
-  let prevL = blur(base, m, m, levelSigma(0))
-  let curL = blur(base, m, m, levelSigma(1))
+  let prevL = level(0)
+  let curL = level(1)
   const dogOf = (lo: Float32Array, hi: Float32Array) => {
     const d = new Float32Array(N)
     for (let i = 0; i < N; i++) d[i] = (lo[i] - hi[i]) * norm
@@ -213,11 +248,11 @@ export function detectDogBlobs(
   }
   let dPrev = dogOf(prevL, curL) // DoG -1
   prevL = curL
-  curL = blur(base, m, m, levelSigma(2))
+  curL = level(2)
   let dCur = dogOf(prevL, curL) // DoG 0
   for (let i = 0; i < S && raw.length < maxBlobs * 4; i++) {
     prevL = curL
-    curL = blur(base, m, m, levelSigma(i + 3))
+    curL = level(i + 3)
     const dNext = dogOf(prevL, curL) // DoG i+1
     for (let r = cMin; r <= cMax; r++) {
       for (let c = cMin; c <= cMax; c++) {
@@ -297,4 +332,7 @@ export function detectDogBlobs(
     })
   }
   return out
+  }
+
+  return { base, m, sigmas, search }
 }

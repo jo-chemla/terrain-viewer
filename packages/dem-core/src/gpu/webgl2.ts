@@ -23,10 +23,28 @@
 import { PARAM_COUNT, type GpuJob, type GpuKernel } from "./jobs.ts"
 import { FRAGMENT_GLSL, VERTEX_GLSL } from "./glsl.ts"
 import { KeptLevels, levelBytes, levelStats, levelsKey } from "./kept-levels.ts"
+import { LADDER_GLSL, ladderRadius, ladderWeights, type LadderJob } from "./ladder.ts"
 
 export type Webgl2Readback = "async" | "sync"
 
 interface Program { program: WebGLProgram; params: WebGLUniformLocation | null }
+
+/** What the blur ladder (./ladder.ts) keeps in the context. */
+interface Ladder {
+  program: WebGLProgram
+  weights: WebGLUniformLocation | null
+  rad: WebGLUniformLocation | null
+  dir: WebGLUniformLocation | null
+  max: WebGLUniformLocation | null
+  base: WebGLTexture | null
+  tmp: WebGLTexture | null
+  out: WebGLTexture | null
+  fboTmp: WebGLFramebuffer | null
+  fboOut: WebGLFramebuffer | null
+  w: number
+  h: number
+  readRed: boolean
+}
 
 interface State {
   canvas: OffscreenCanvas | HTMLCanvasElement
@@ -46,6 +64,7 @@ interface State {
   /** The levels kept between jobs, one texture array an entry. */
   kept: KeptLevels<WebGLTexture>
   packBuffers: WebGLBuffer[]
+  ladder: Ladder | null
 }
 
 /** undefined: not tried yet. null: this browser cannot. */
@@ -91,6 +110,7 @@ function makeResources(s: State): void {
   // The textures of a lost context are gone with it: nothing to delete.
   s.kept.clear(false)
   s.packBuffers = []
+  s.ladder = null
   s.vao = gl.createVertexArray()
   s.fbo = gl.createFramebuffer()
   s.target = makeTexture(gl, gl.TEXTURE_2D)
@@ -110,7 +130,7 @@ function start(): State | null {
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) return null
   const s: State = {
     canvas, gl, lost: false, programs: new Map(), vao: null, fbo: null, target: null, targetSize: 0, readRed: false,
-    grid: null, aux: null, levels: null, kept: new KeptLevels<WebGLTexture>((texture) => gl.deleteTexture(texture)), packBuffers: [],
+    grid: null, aux: null, levels: null, kept: new KeptLevels<WebGLTexture>((texture) => gl.deleteTexture(texture)), packBuffers: [], ladder: null,
   }
   canvas.addEventListener("webglcontextlost", (event) => {
     // Without preventDefault the browser never restores the context.
@@ -260,6 +280,85 @@ function readSync(s: State, n: number): Float32Array {
   const floats = new Float32Array(n * n * (red ? 1 : 4))
   gl.readPixels(0, 0, n, n, red ? gl.RED : gl.RGBA, gl.FLOAT, floats)
   return unpack(n, floats, red)
+}
+
+function ladderOf(s: State): Ladder {
+  if (s.ladder) return s.ladder
+  const gl = s.gl
+  const program = gl.createProgram()!
+  gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERTEX_GLSL))
+  gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, LADDER_GLSL))
+  gl.linkProgram(program)
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`dem-core webgl2: link: ${gl.getProgramInfoLog(program)}`)
+  gl.useProgram(program)
+  gl.uniform1i(gl.getUniformLocation(program, "u_src"), 0)
+  s.ladder = {
+    program, weights: gl.getUniformLocation(program, "u_w"), rad: gl.getUniformLocation(program, "u_rad"),
+    dir: gl.getUniformLocation(program, "u_dir"), max: gl.getUniformLocation(program, "u_max"),
+    base: makeTexture(gl, gl.TEXTURE_2D), tmp: makeTexture(gl, gl.TEXTURE_2D), out: makeTexture(gl, gl.TEXTURE_2D),
+    fboTmp: gl.createFramebuffer(), fboOut: gl.createFramebuffer(), w: 0, h: 0, readRed: false,
+  }
+  return s.ladder
+}
+
+/** Runs a blur ladder (./ladder.ts): one grid a level, or null when WebGL 2
+ *  cannot (as runWebgl2). Each level is read as soon as it is drawn, with a
+ *  blocking read: this is made for a worker, whose thread may wait for the
+ *  GPU. On the page's thread it would hold the page for the whole ladder. */
+export function runWebgl2Ladder(job: LadderJob): Float32Array[] | null {
+  if (!webgl2Supported()) return null
+  const s = state!, gl = s.gl
+  if (s.lost || gl.isContextLost()) return null
+  const L = ladderOf(s), { w, h } = job
+  gl.useProgram(L.program)
+  gl.bindVertexArray(s.vao)
+  gl.viewport(0, 0, w, h)
+  gl.disable(gl.BLEND)
+  gl.disable(gl.DEPTH_TEST)
+  gl.disable(gl.SCISSOR_TEST)
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4)
+  gl.activeTexture(gl.TEXTURE0)
+  if (L.w !== w || L.h !== h) {
+    for (const [texture, fbo] of [[L.tmp, L.fboTmp], [L.out, L.fboOut]] as const) {
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, w, h, 0, gl.RED, gl.FLOAT, null)
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { L.w = 0; return null }
+    }
+    L.readRed = gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_FORMAT) === gl.RED && gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.FLOAT
+    L.w = w
+    L.h = h
+  }
+  gl.bindTexture(gl.TEXTURE_2D, L.base)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, w, h, 0, gl.RED, gl.FLOAT, job.base)
+  gl.uniform2i(L.max, w - 1, h - 1)
+  const levels: Float32Array[] = []
+  for (const sigma of job.sigmas) {
+    gl.uniform1fv(L.weights, ladderWeights(sigma))
+    gl.uniform1i(L.rad, ladderRadius(sigma))
+    // Along the rows, into the grid in between.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, L.fboTmp)
+    gl.bindTexture(gl.TEXTURE_2D, L.base)
+    gl.uniform2i(L.dir, 1, 0)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    // Along the columns of it.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, L.fboOut)
+    gl.bindTexture(gl.TEXTURE_2D, L.tmp)
+    gl.uniform2i(L.dir, 0, 1)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    const floats = new Float32Array(w * h * (L.readRed ? 1 : 4))
+    gl.readPixels(0, 0, w, h, L.readRed ? gl.RED : gl.RGBA, gl.FLOAT, floats)
+    if (L.readRed) levels.push(floats)
+    else {
+      const level = new Float32Array(w * h)
+      for (let i = 0; i < level.length; i++) level[i] = floats[i * 4]
+      levels.push(level)
+    }
+  }
+  // A context lost meanwhile reads zeros: not an answer.
+  if (s.lost || gl.isContextLost() || gl.getError() !== gl.NO_ERROR) return null
+  return levels
 }
 
 /** Whether this browser has WebGL 2 with a float target (makes the context). */

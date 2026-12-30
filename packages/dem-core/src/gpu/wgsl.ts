@@ -143,6 +143,20 @@ const LOCAL_RELIEF = main(`
   let gy = levelCoord(${I.LEVEL}, 2, row);
   O[row * n + col] = -bilinearDiff(0, gx, vec2f(0.0), gy, vec2f(0.0), grid(col, row));`)
 
+const MOUND_LRM = main(`
+  let r = row - 1;
+  let q = col - 1;
+  let sx = levelCoord(${I.LEVEL}, 1, q);
+  let sy = levelCoord(${I.LEVEL}, 2, r);
+  let lx = levelCoord(${I.LEVEL + 4}, 1, q);
+  let ly = levelCoord(${I.LEVEL + 4}, 2, r);
+  let maxX = i32(P[${I.LEVEL_W}]) - 1;
+  let maxY = i32(P[${I.LEVEL_H}]) - 1;
+  let c = level(0, clamp(i32(floor(sx)), 0, maxX), clamp(i32(floor(sy)), 0, maxY));
+  let s = bilinearDiff(0, sx, vec2f(0.0), sy, vec2f(0.0), c);
+  let l = bilinearDiff(1, lx, vec2f(0.0), ly, vec2f(0.0), c);
+  O[row * n + col] = s - l;`)
+
 const SHADOW = main(`
   let halo = i32(P[${I.HALO}]);
   let J = i32(P[${I.STEPS}]);
@@ -283,4 +297,5 @@ export const COMPUTE_WGSL: Record<GpuKernel, string> = {
   localRelief: LOCAL_RELIEF,
   shadow: SHADOW,
   window: WINDOW,
+  moundLrm: MOUND_LRM,
 }

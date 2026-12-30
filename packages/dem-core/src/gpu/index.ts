@@ -10,16 +10,20 @@
 //   const values = await gpuHorizonValues("webgl2", input)   // Float32Array, n × n, or null
 //   const pixels = values ? terrariumTile(values) : cpuPixels(input)
 import { horizonJob, localDominanceJob, localReliefJob, shadowJob, windowJob, type GpuJob, type LocalReliefGpuInput, type WindowGpuInput } from "./jobs.ts"
-import { runWebgl2, webgl2LevelCache, webgl2Supported } from "./webgl2.ts"
-import { runWebgpu, webgpuLevelCache, webgpuSoftware, webgpuSupported } from "./webgpu.ts"
+import { runWebgl2, runWebgl2Ladder, webgl2LevelCache, webgl2Supported } from "./webgl2.ts"
+import { runWebgpu, runWebgpuLadder, webgpuLevelCache, webgpuSoftware, webgpuSupported } from "./webgpu.ts"
+import type { LadderJob } from "./ladder.ts"
 import { gpuLevelCacheBytes, levelStats } from "./kept-levels.ts"
 import type { HorizonKernelInput } from "../kernels/horizon.ts"
 import type { LocalDominanceKernelInput } from "../kernels/local-dominance.ts"
 import type { ShadowKernelInput } from "../kernels/shadow.ts"
 
+export { ladderJob, ladderReference, ladderWeights, ladderRadius, LADDER_MAX_RADIUS, type LadderJob } from "./ladder.ts"
+export { moundLrmJob, type MoundLrmGpuLevel } from "./jobs.ts"
 export { horizonJob, localDominanceJob, localReliefJob, shadowJob, windowJob, windowHalo, GPU_WINDOW_MEASURES, type GpuJob, type GpuKernel, type LocalReliefGpuInput, type WindowGpuInput, type WindowMeasure } from "./jobs.ts"
 export { runReference, atanf } from "./reference.ts"
-export { runWebgl2, webgl2Supported, webgl2Context, setWebgl2Readback, type Webgl2Readback } from "./webgl2.ts"
+export { runWebgl2, runWebgl2Ladder, webgl2Supported, webgl2Context, setWebgl2Readback, type Webgl2Readback } from "./webgl2.ts"
+export { runWebgpuLadder } from "./webgpu.ts"
 export { runWebgpu, webgpuSupported, webgpuSoftware, webgpuDevice, webgpuTimeouts, resetWebgpu } from "./webgpu.ts"
 export { setGpuLevelCacheBytes } from "./kept-levels.ts"
 
@@ -47,8 +51,16 @@ export async function gpuSupport(): Promise<{ webgl2: boolean; webgpu: boolean }
 
 /** What runs a job on each path, and what tells a software WebGPU adapter.
  *  A test puts its own here. */
-export const gpuRunners: { webgl2: (job: GpuJob) => Promise<Float32Array | null>; webgpu: (job: GpuJob) => Promise<Float32Array | null>; webgpuSoftware: () => Promise<boolean> } = {
+export const gpuRunners: {
+  webgl2: (job: GpuJob) => Promise<Float32Array | null>
+  webgpu: (job: GpuJob) => Promise<Float32Array | null>
+  webgpuSoftware: () => Promise<boolean>
+  /** The blur ladder of each path (./ladder.ts). */
+  ladderWebgl2: (job: LadderJob) => Promise<Float32Array[] | null>
+  ladderWebgpu: (job: LadderJob) => Promise<Float32Array[] | null>
+} = {
   webgl2: runWebgl2, webgpu: runWebgpu, webgpuSoftware,
+  ladderWebgl2: async (job) => runWebgl2Ladder(job), ladderWebgpu: runWebgpuLadder,
 }
 
 /** "auto" puts a path that failed `failures` jobs in a row behind the other
@@ -76,23 +88,37 @@ export async function autoOrder(): Promise<GpuPath[]> {
   return order.sort((a, b) => behind(a) - behind(b))
 }
 
-/** Runs a job on a path: n × n values, or null (compute on the CPU). */
-export async function runGpuJob(path: GpuPath | "auto", job: GpuJob | null): Promise<Float32Array | null> {
-  if (!job) { gpuStats.fallback++; gpuStats.lastPath = "cpu"; return null }
+/** Runs `run` on a path, or on each path "auto" tries in turn: its answer,
+ *  or null (compute on the CPU). */
+async function runOn<T>(path: GpuPath | "auto", run: ((p: GpuPath) => Promise<T | null>) | null, used?: { path: GpuPath | "cpu" }): Promise<T | null> {
+  if (used) used.path = "cpu"
+  if (!run) { gpuStats.fallback++; gpuStats.lastPath = "cpu"; return null }
   const order: GpuPath[] = path === "auto" ? await autoOrder() : [path]
   for (const p of order) {
-    let values: Float32Array | null = null
+    let values: T | null = null
     try {
-      values = await gpuRunners[p](job)
+      values = await run(p)
     } catch (error) {
       warnOnce(p, error)
     }
-    if (values) { failed[p].row = 0; gpuStats[p]++; gpuStats.lastPath = p; return values }
+    if (values) { failed[p].row = 0; gpuStats[p]++; gpuStats.lastPath = p; if (used) used.path = p; return values }
     if (++failed[p].row >= gpuAutoRetry.failures) failed[p].until = performance.now() + gpuAutoRetry.retryMs
   }
   gpuStats.fallback++
   gpuStats.lastPath = "cpu"
   return null
+}
+
+/** Runs a job on a path: n × n values, or null (compute on the CPU). `used`
+ *  is told the path that answered. */
+export function runGpuJob(path: GpuPath | "auto", job: GpuJob | null, used?: { path: GpuPath | "cpu" }): Promise<Float32Array | null> {
+  return runOn(path, job && ((p) => gpuRunners[p](job)), used)
+}
+
+/** Runs a blur ladder on a path: one grid a level, or null (blur on the
+ *  CPU). Counted in gpuStats as one tile. */
+export function runGpuLadder(path: GpuPath | "auto", job: LadderJob | null, used?: { path: GpuPath | "cpu" }): Promise<Float32Array[] | null> {
+  return runOn(path, job && ((p) => (p === "webgl2" ? gpuRunners.ladderWebgl2(job) : gpuRunners.ladderWebgpu(job))), used)
 }
 
 const warned = new Set<string>()
