@@ -189,3 +189,27 @@ test("the CPU is asked for nothing on a GPU: compute left out, or \"cpu\"", asyn
   await reliefTile(dem, Z, X, Y, { type: "local-relief-model", radius: 16 }, signal)
   assert.deepEqual(asked, [])
 })
+
+// The mound detector follows the setting only where it was measured to pay
+// (src/mounds/mound-tiles.ts, MOUND_GPU_POLICY).
+test("mound detector: a GPU path only for the difference of Gaussians on a tile large enough", async () => {
+  const { moundGpuPath, dogWork, MOUND_GPU_POLICY } = await import("../src/mounds/mound-tiles.ts")
+  const { dogHaloPx } = await import("../src/mounds/dog-blobs.ts")
+  // 512 px tiles at zoom 12 in the Alps: 13.3 m a pixel.
+  const work = (minDiameterM: number, maxDiameterM: number) => dogWork(512 + 2 * dogHaloPx({ maxDiameterM }, 13.3), { minDiameterM, maxDiameterM }, 13.3)
+  assert.equal(work(100, 600), 210 * 210 * 14)
+  assert.equal(work(10, 60), 528 * 528 * 8)
+  assert.equal(work(30, 200), 552 * 552 * 15)
+  for (const [range, webgl2] of [[[100, 600], "cpu"], [[10, 60], "webgl2"], [[30, 200], "webgl2"]] as const) {
+    const w = work(range[0], range[1])
+    assert.equal(moundGpuPath("webgpu", "dog", w), "webgpu")
+    assert.equal(moundGpuPath("auto", "dog", w), "auto")
+    assert.equal(moundGpuPath("webgl2", "dog", w), webgl2)
+    assert.equal(moundGpuPath("cpu", "dog", w), "cpu")
+    assert.equal(moundGpuPath(undefined, "dog", w), "cpu")
+  }
+  // A tile smaller than any measured stays on the CPU.
+  assert.equal(moundGpuPath("webgpu", "dog", 100000), "cpu")
+  assert.equal(MOUND_GPU_POLICY.lrm, false)
+  for (const path of ["webgl2", "webgpu", "auto"] as const) assert.equal(moundGpuPath(path, "lrm"), "cpu")
+})

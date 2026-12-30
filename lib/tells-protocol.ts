@@ -76,11 +76,11 @@ export function buildTellsProtocolUrl(
 }
 
 /** The setting "GPU compute for relief modes" in a mound address: only for a
- *  method the detector's policy gives a GPU path to (MOUND_GPU_POLICY). For
- *  the others the address, and so the cached tiles, are those of the CPU. */
+ *  method the detector's policy gives a GPU path to (MOUND_GPU_POLICY: the
+ *  difference of Gaussians, where a tile is large enough). For the local
+ *  relief method the address, and so the cached tiles, are those of the CPU. */
 function tellsComputeQuery(method: "dog" | "lrm"): string {
-  const reached = method === "lrm" ? MOUND_GPU_POLICY.lrm : Number.isFinite(MOUND_GPU_POLICY.dogMinWork)
-  return reached ? reliefComputeQuery("&") : ""
+  return method === "dog" || MOUND_GPU_POLICY.lrm ? reliefComputeQuery("&") : ""
 }
 
 function num(q: URLSearchParams, key: string, fallback: number): number {

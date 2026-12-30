@@ -156,21 +156,29 @@ export interface MoundOptions {
 
 /** The cases a GPU path is used for, measured on 2026-12-30 (docs:
  *  dev/performance, "The mound detector on the GPU"). Everything else is
- *  computed by the CPU kernels whatever `compute` says. */
-export const MOUND_GPU_POLICY = {
-  /** method "dog": the working grid's cells times its blur levels, at least. */
-  dogMinWork: Infinity,
-  /** method "lrm". */
+ *  computed by the CPU kernels whatever `compute` says.
+ *
+ *  Method "dog": by the size of the tile's work, the cells of its working
+ *  grid times its blur levels (dogWork). On 512 px tiles at zoom 12 that is
+ *  0.6 million for 100 to 600 m, 2.2 for 10 to 60 m, 4.6 for 30 to 200 m.
+ *  WebGPU was 2 to 4 times faster than four workers at the three; WebGL 2
+ *  3.6 times at the largest, 1.4 at the middle one, and within the noise of a
+ *  pan at the smallest. Nothing smaller was measured.
+ *
+ *  Method "lrm": no. Its points are the CPU's exactly and a screen of tiles
+ *  takes 135 ms against 189, but a pan shows no gain (the wait is for the
+ *  ancestor tiles). */
+export const MOUND_GPU_POLICY: { dogMinWork: Record<Exclude<ComputePath, "cpu">, number>; lrm: boolean } = {
+  dogMinWork: { webgpu: 500000, auto: 500000, webgl2: 2000000 },
   lrm: false,
 }
 
 /** The path a mound tile is computed on: `compute` where the policy keeps it,
- *  else "cpu". `work` is the cells of the working grid times the levels of
- *  the ladder (method "dog"). */
+ *  else "cpu". `work` is dogWork (method "dog"). */
 export function moundGpuPath(compute: ComputePath | undefined, method: MoundMethod, work = 0): ComputePath {
   if (!compute || compute === "cpu") return "cpu"
   if (method === "lrm") return MOUND_GPU_POLICY.lrm ? compute : "cpu"
-  return work >= MOUND_GPU_POLICY.dogMinWork ? compute : "cpu"
+  return work >= MOUND_GPU_POLICY.dogMinWork[compute] ? compute : "cpu"
 }
 
 export const MOUND_DOG_DEFAULTS = { minDiameterM: 10, maxDiameterM: 60, thresholdM: 0.5, edgeRatio: 6 } as const
