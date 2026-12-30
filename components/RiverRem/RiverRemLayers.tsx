@@ -530,7 +530,7 @@ function RiverRemInner({ primary, visible, state, setState, terrainSource, mapLo
     const min = showElevation ? elevMin : state.remMin ?? 0
     const max = showElevation ? elevMax : state.remMax ?? 10
     return {
-      "color-relief-color": buildRemColorExpression(ramp.colors, min, max, (state.remStretch ?? "log") as RemStretch, state.remGamma ?? 0.5, !!state.remInvertColorRamp),
+      "color-relief-color": buildRemColorExpression(ramp.colors, min, max, (state.remStretch ?? "log") as RemStretch, state.remGamma ?? 0.5, !!state.remInvertColorRamp, 32, !showElevation),
       "color-relief-opacity": Math.min(1, Math.max(0, state.remOpacity ?? 1)),
     }
   }, [state.remColorRamp, state.remMin, state.remMax, showElevation, elevMin, elevMax, state.remStretch, state.remGamma, state.remInvertColorRamp, state.remOpacity])

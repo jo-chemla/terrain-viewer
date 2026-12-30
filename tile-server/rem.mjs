@@ -294,7 +294,7 @@ export function remPaint(A, s) {
   const min = absolute ? num(s.remElevMin, 0) : num(s.remMin, 0)
   const max = absolute ? num(s.remElevMax, 100) : num(s.remMax, 10)
   return {
-    "color-relief-color": A.buildRemColorExpression(ramp.colors, min, max, s.remStretch ?? "log", num(s.remGamma, 0.5), s.remInvertColorRamp === true || s.remInvertColorRamp === "true"),
+    "color-relief-color": A.buildRemColorExpression(ramp.colors, min, max, s.remStretch ?? "log", num(s.remGamma, 0.5), s.remInvertColorRamp === true || s.remInvertColorRamp === "true", 32, !absolute),
     "color-relief-opacity": Math.min(1, Math.max(0, num(s.remOpacity, 1))),
   }
 }

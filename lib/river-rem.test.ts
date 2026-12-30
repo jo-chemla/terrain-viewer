@@ -10,7 +10,7 @@ import {
   lngToMercX, latToMercY, mercXToLng, mercYToLat, MERCATOR_HALF, REM_MAX_PTS, type LngLat, type Bbox, type Waterway, type TrendGrid,
 } from "./river-rem"
 import { riverRemKernel, buildRiverRemProtocolUrl } from "./river-rem-protocol"
-import { buildRemColorExpression, remStretchPosition, remStretchInverse } from "./river-rem-style"
+import { buildRemColorExpression, remBelowStops, remStretchPosition, remStretchInverse, REM_BELOW_NEAR, REM_BELOW_DEEP } from "./river-rem-style"
 import { overpassQuery, parseOverpassWays, boxAreaDeg2, boxFitsQuery } from "./overpass-rivers"
 import { pickSampleZoom } from "./river-rem-sample"
 import { terrariumToElevation } from "./elevation-encoding"
@@ -227,6 +227,26 @@ test("the color expression spans the range, stops rising, ends on the ramp's end
   assert.equal(colors[0], "rgba(255, 255, 255, 1)"); assert.equal(colors[8], "rgba(0, 0, 0, 1)")
   const inverted = buildRemColorExpression(ramp, 0, 10, "linear", 1, true, 2) as (number | string)[]
   assert.deepEqual(inverted.slice(3), [0, "rgba(0, 0, 0, 1)", 5, "rgba(128, 128, 128, 1)", 10, "rgba(255, 255, 255, 1)"])
+})
+
+test("ground below the river has tones of its own, and the water keeps the ramp's first color", () => {
+  const ramp = ["interpolate", ["linear"], ["elevation"], 0, "#ffffff", 1, "#000000"]
+  const plain = buildRemColorExpression(ramp, 0, 9, "log", 0.5, false, 8) as (number | string)[]
+  const expr = buildRemColorExpression(ramp, 0, 9, "log", 0.5, false, 8, true) as (number | string)[]
+  // Three stops under the ramp, the ramp itself unchanged.
+  assert.deepEqual(expr.slice(9), plain.slice(3))
+  assert.deepEqual(expr.slice(3, 9), [-4.5, REM_BELOW_DEEP, -0.72, REM_BELOW_NEAR, -0.36, "rgba(255, 255, 255, 1)"])
+  const values = expr.slice(3).filter((_, i) => i % 2 === 0) as number[]
+  for (let i = 1; i < values.length; i++) assert.ok(values[i] > values[i - 1])
+  // A narrow range keeps a band of 0.2 m for the water's noise; a range that
+  // starts above the river still measures "below" from the river; one that
+  // starts under it, from its own low end.
+  assert.deepEqual(remBelowStops(0, 2, "x").map(([v]) => +v.toFixed(6)), [-1, -0.4, -0.2])
+  assert.deepEqual(remBelowStops(1, 9, "x").map(([v]) => +v.toFixed(6)), [-4.5, -0.72, -0.36])
+  assert.deepEqual(remBelowStops(-2, 10, "x").map(([v]) => +v.toFixed(6)), [-7, -2.8, -2.4])
+  // Inverted: the water's color is the ramp's other end.
+  const inverted = buildRemColorExpression(ramp, 0, 9, "linear", 1, true, 2, true) as (number | string)[]
+  assert.equal(inverted[8], "rgba(0, 0, 0, 1)")
 })
 
 test("a drawn line survives the link", () => {
