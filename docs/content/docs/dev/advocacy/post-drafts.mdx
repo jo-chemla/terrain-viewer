@@ -15,6 +15,60 @@ The drafts behind the list above, as Markdown ready to paste. Each fold is one p
 <section id="drafts">
 
 <Accordions type="single">
+<Accordion title="Not posted · EveryCityMap: the licence of its landmark models, and whether they may be rehosted">
+
+**Status: not posted** (drafted 2026-12-30).
+
+A message to Albert Zhang, the author of [EveryCityMap](https://everycitymap.com): by email (the address is on the site's [contact page](https://everycitymap.com/contact)) or as a reply to [his post](https://x.com/Az1992Albert/status/2137590241011634329). No licence for the models was found on 2026-12-30 on the site's attribution, terms, FAQ and contact pages, in his GitHub repositories or in his two posts: see [Landmarks and Roofs](/features/landmarks#everycitymaps-landmarks). Drafted 2026-12-30, not sent.
+
+````md
+Subject: Licence of EveryCityMap's 3D landmark models
+
+Hi Albert,
+
+Congratulations on the move to ImmersiveMap, and on the landmarks: about 900 models in 100 cities is a lot of work, and they look good.
+
+I work on Terrain Viewer (https://terrain-viewer.iconem.com, source: https://github.com/Iconem/terrain-viewer), an open-source (MIT) terrain and imagery viewer on MapLibre. Its 3D view draws landmark models from four open catalogs (Open Landmarks, Barrelman, OpenCities, Codriver), each shown with its author and licence: https://terrain-viewer.iconem.com/docs/features/landmarks/
+
+I would like to add yours as a fifth source, but I could not find a licence for the models on the site. Three questions:
+
+1. Under what licence are the models (the GLB files at assets.everycitymap.com/landmarks/)? For example CC BY 4.0 or CC0, as the other catalogs use.
+2. Is it fine to rehost them? Your file server answers requests from everycitymap.com only, so another site cannot read them directly. We would copy the files once, serve them from our own host and refresh them from time to time. If you would rather we read them from your server, it would need to allow other origins (CORS).
+3. Is there a public list of the models (id, Wikidata id, position, heading, height)? Today it is inside the site's script.
+
+Whatever you decide, each model would be credited to EveryCityMap with a link, in the map's attribution and on the docs page above. If the answer is no, that is fine too, and thank you for reading.
+
+Best,
+Jonathan
+````
+
+</Accordion>
+<Accordion title="Not posted · Dust & Starlight: showing their river maps beside ours">
+
+**Status: not posted** (drafted 2026-12-30).
+
+A message to Brian Busch of [Dust & Starlight](https://dustandstarlight.com/maps/rivers), by the "Ask us" link of a map page or the address in the site's footer. The [River REM gallery](/features/river-rem#gallery-rivers-of-the-american-west) shows the preview picture of each of their nineteen river maps from their own site (not copied), with their name, a link to the map's page and to its Etsy listing. Their [licensing page](https://dustandstarlight.com/licensing) asks that reproducing a picture online be licensed, so this asks whether that display is fine. Drafted 2026-12-30, not sent.
+
+````md
+Subject: Your river maps on a docs page of an open-source terrain viewer
+
+Hi Brian,
+
+Your relative elevation river models are some of the best I have seen: the profile, the band of land within 5 ft, the ground below the river in its own colour.
+
+I work on Terrain Viewer, an open-source (MIT) map viewer that computes a relative elevation model live in the browser. One page of its documentation is a gallery after your series: for each of your nineteen reaches, your preview picture beside our own render of the same place, with "Brian Busch, Dust and Starlight Co", a link to your page for that map and to its Etsy listing.
+
+https://terrain-viewer.iconem.com/docs/features/river-rem/#gallery-rivers-of-the-american-west
+
+Your pictures are shown from your own site at their preview size (the 800 px files with the "Preview" mark), not copied to ours. The page is free documentation: nothing is sold on it.
+
+Is that fine with you? If you would rather it be done another way (a smaller picture, a link only, another credit line), or not at all, tell me and I will change it the same day. And if you would allow us to keep a web-size copy on our side, so the page does not depend on your server, that would help too.
+
+Thank you for the series,
+Jonathan
+````
+
+</Accordion>
 <Accordion title="Not posted · coachmark: a step never opens when requestAnimationFrame does not fire">
 
 **Status: not posted** (drafted 2026-12-29).
