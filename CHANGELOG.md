@@ -1,3 +1,15 @@
+# Changelog — Shadow Removal Methods, Mound Detector on the GPU
+
+<!-- released: 2026-12-30T10:00 -->
+
+#### TL;DR
+
+- **Shadow removal, second round (beta)**: a "Show" choice between the corrected image, the light model and the original; four correction methods and a strength up to 200 %; the sun read from a dated image's own metadata or day; a switch that adds OSM building heights for cities. See [Shadow removal](https://terrain-viewer.iconem.com/docs/features/shadow-removal).
+- **Sharpen imagery**: an unsharp mask for the imagery basemap, off by default.
+- **Mound detector on the GPU**: the difference of Gaussians follows the GPU setting (WebGL 2 or WebGPU) inside the workers, with the CPU's points. A pan at 30–200 m takes 0.9 s instead of 3.5 s. The default stays CPU. See [Performance](https://terrain-viewer.iconem.com/docs/dev/performance).
+- **River REM gallery of nineteen reaches**, each beside the print that inspired it, and ground below the river level now drawn in its own tones. See [River REM](https://terrain-viewer.iconem.com/docs/features/river-rem).
+- **Copy link and Share on every docs page**, and the docs button of the app is a real link (long press works on phones).
+
 # Changelog — Shadow Removal, Selectable Poster Text
 
 <!-- released: 2026-12-29T21:30 -->
