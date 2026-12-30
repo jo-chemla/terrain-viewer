@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Slider } from "@/components/ui/slider"
 import type { Slider as SliderPrimitive } from "@base-ui/react/slider"
 import { Separator } from "@/components/ui/separator"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -793,8 +793,11 @@ interface TooltipIconButtonProps {
   // Plain DOM id on the underlying button — a stable hook for the guided
   // product tour (product-tour.tsx) to target this control.
   id?: string
-  // A link rather than an action: click and middle-click both open it in a
-  // new tab (a button gets no middle-click "open in new tab" of its own).
+  // A link rather than an action: rendered as a real <a href target="_blank">,
+  // so a click, a middle click, a long press on a phone ("Open in new tab",
+  // "Copy link address") and the browser's own link menu all work. Until
+  // 2026-12-30 this was a <button> calling window.open: a long press offered
+  // nothing, and in the installed app the docs opened with no address bar.
   href?: string
 }
 
@@ -809,7 +812,32 @@ export const TooltipIconButton = forwardRef<HTMLButtonElement, TooltipIconButton
   id,
   href,
 }, ref) => {
-  const open = href ? () => window.open(href, "_blank", "noopener,noreferrer") : undefined
+  if (href) {
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          delay={0}
+          render={
+            <a
+              ref={ref as unknown as React.Ref<HTMLAnchorElement>}
+              id={id}
+              href={href}
+              target="_blank"
+              rel="noopener"
+              aria-label={tooltip}
+              onClick={onClick}
+              className={cn(buttonVariants({ variant, size }), className)}
+            >
+              <Icon className="h-4 w-4" />
+            </a>
+          }
+        />
+        <TooltipContent>
+          <p>{tooltip}</p>
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
   return (
     <Tooltip>
       <TooltipTrigger
@@ -820,9 +848,7 @@ export const TooltipIconButton = forwardRef<HTMLButtonElement, TooltipIconButton
             id={id}
             variant={variant}
             size={size}
-            onClick={onClick ?? open}
-            onAuxClick={open ? (e: React.MouseEvent) => { if (e.button === 1) { e.preventDefault(); open() } } : undefined}
-            onMouseDown={open ? (e: React.MouseEvent) => { if (e.button === 1) e.preventDefault() } : undefined}
+            onClick={onClick}
             disabled={disabled}
             className={`cursor-pointer ${className}`}
           >
