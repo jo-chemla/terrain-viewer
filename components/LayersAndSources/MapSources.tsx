@@ -12,7 +12,7 @@ import type { TerrainSource } from "@/lib/terrain-types"
 import { useCogProtocolVsTitilerAtom, highResTerrainAtom, viewportCenterAtom, cesiumDetailOffsetAtom, osmBuildings3dAtom, allmapsRemoveColorAtom, geHiDpiTilesAtom, reliefComputeAtom, type CustomTerrainSource, type CustomBasemapSource, type AllmapsRemoveColor } from "@/lib/settings-atoms"
 import { buildUnpaperUrl, sampleTileFor } from "@/lib/unpaper-protocol"
 import { buildTileTransformUrl, resolveAlphaMode, wantsTileTransform } from "@/lib/tile-transform-protocol"
-import { buildDeshadowUrl, deshadowableTiles, noteMapDeshadow, publishDeshadowView, type DeshadowSettings, type DeshadowView } from "@/lib/deshadow-protocol"
+import { buildDeshadowUrl, deshadowActive, deshadowableTiles, noteMapDeshadow, publishDeshadowView, type DeshadowSettings, type DeshadowView } from "@/lib/deshadow-protocol"
 import { LIBRARY_BASEMAPS } from "@/lib/source-alpha"
 import type { RasterSourceEntry } from "@/lib/source-schema"
 
@@ -588,13 +588,14 @@ export const RasterBasemapSource = memo(({
         publishDeshadowView(viewId, deshadowView)
         return () => publishDeshadowView(viewId, null)
     }, [viewId, deshadowView])
-    const deshadowOn = !!deshadow && !!deshadowView.image && !!deshadowView.dem
+    // Sharpening needs no elevation; the removal does.
+    const deshadowOn = !!deshadowView.image && deshadowActive(deshadow) && (!!deshadowView.dem || deshadow.sharpen > 0)
     // Requests of older settings are dropped by the protocol.
     useEffect(() => { if (viewId === "A" || !viewId) noteMapDeshadow(deshadow) }, [viewId, deshadow])
     const drawnProps = useMemo(() => {
         if (!deshadowOn || !sourceProps) return sourceProps
         const { image, dem } = deshadowView
-        return { ...sourceProps, tiles: [buildDeshadowUrl(image!.template, image!.scheme, dem!, deshadow!)], scheme: "xyz" as const }
+        return { ...sourceProps, tiles: [buildDeshadowUrl(image!.template, image!.scheme, dem, deshadow!)], scheme: "xyz" as const }
     }, [deshadowOn, sourceProps, deshadowView, deshadow])
 
     const zoomRange = useMemo(() => {

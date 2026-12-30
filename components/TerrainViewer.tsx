@@ -123,7 +123,8 @@ import { RiverRemLayers } from './RiverRem/RiverRemLayers'
 import { lumaProtocol } from '@/lib/luma-protocol'
 import { isobandProtocol } from '@/lib/isoband-protocol'
 import { unpaperProtocol } from '@/lib/unpaper-protocol'
-import { deshadowProtocol } from '@/lib/deshadow-protocol'
+import { deshadowProtocol, DESHADOW_SHOWS, type DeshadowSettings } from '@/lib/deshadow-protocol'
+import { DESHADOW_METHODS } from '@/lib/deshadow'
 import { tileTransformProtocol } from '@/lib/tile-transform-protocol'
 import { epsg3395Protocol, epsg4326Protocol } from '@/lib/epsg3395-protocol'
 import { googleTimelapseProtocol } from '@/lib/google-timelapse'
@@ -1092,12 +1093,24 @@ export const QUERY_STATE_PARSERS = {
     // image tiles. The sun is where the image's own sun was (deshadowAz
     // clockwise from north, deshadowAlt above the horizon), set by hand or
     // by "Estimate from the image"; deshadowSky is sky light over sunlight
-    // (more of it lifts shadows less); deshadowStrength 0..1.
+    // (more of it lifts shadows less); deshadowStrength 0..2 (1 is the
+    // model's own correction). deshadowMethod is how the light is taken out
+    // (c: ratio with sky light, the default; ratio: plain division with a
+    // floor; log: brightness alone, hue kept; full: no guard).
+    // deshadowShow draws the corrected image, the modelled light (incidence
+    // and cast shadows) or the image as served.
     deshadow: parseAsBoolean.withDefault(false),
     deshadowStrength: parseAsFloat.withDefault(1),
     deshadowAz: parseAsFloat.withDefault(135),
     deshadowAlt: parseAsFloat.withDefault(45),
     deshadowSky: parseAsFloat.withDefault(0.3),
+    deshadowMethod: parseAsStringLiteral(DESHADOW_METHODS).withDefault("c"),
+    deshadowShow: parseAsStringLiteral(DESHADOW_SHOWS).withDefault("corrected"),
+    // Unsharp mask on the imagery basemap, with or without the shadow
+    // removal: sharpenAmount times (image - blur), the blur of sharpenRadius px.
+    sharpen: parseAsBoolean.withDefault(false),
+    sharpenAmount: parseAsFloat.withDefault(0.6),
+    sharpenRadius: parseAsFloat.withDefault(1),
     // Every overlay basemap at once (the Overlays heading's pill); each
     // overlay's own opacity (its pill) is the source's `opacity` in local
     // storage. Not overlayOpacity above, which is the compare-blend fade.
@@ -4245,9 +4258,13 @@ export function TerrainViewer() {
   const shadowLightAlt = useThrottledValue(state.illuminationAlt, LIGHT_TILE_THROTTLE_MS)
   // Shadow removal's settings as the basemap sources read them: settled for
   // a quarter second, so a slider drag makes one set of tiles, not thirty.
-  const deshadowLive = useMemo(
-    () => (state.deshadow ? { azimuthDeg: state.deshadowAz, altitudeDeg: state.deshadowAlt, sky: state.deshadowSky, strength: state.deshadowStrength } : null),
-    [state.deshadow, state.deshadowAz, state.deshadowAlt, state.deshadowSky, state.deshadowStrength],
+  const deshadowLive = useMemo<DeshadowSettings | null>(
+    () => (state.deshadow || state.sharpen ? {
+      azimuthDeg: state.deshadowAz, altitudeDeg: state.deshadowAlt, sky: state.deshadowSky, strength: state.deshadowStrength,
+      method: state.deshadow ? state.deshadowMethod : "off", show: state.deshadowShow,
+      sharpen: state.sharpen ? state.sharpenAmount : 0, sharpenRadius: state.sharpenRadius,
+    } : null),
+    [state.deshadow, state.deshadowAz, state.deshadowAlt, state.deshadowSky, state.deshadowStrength, state.deshadowMethod, state.deshadowShow, state.sharpen, state.sharpenAmount, state.sharpenRadius],
   )
   const deshadowSettings = useDebouncedValue(deshadowLive, 250)
   const shadowLiveUnsupported = useAtomValue(shadowLiveUnsupportedAtom)

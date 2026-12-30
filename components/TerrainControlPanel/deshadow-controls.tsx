@@ -1,20 +1,42 @@
-// "Remove terrain shadows" (beta), under the basemap picker: the switch, the
-// sun the image was taken under (by hand, or estimated from the image), the
-// sky light and the strength. The work is lib/deshadow-protocol.ts; the
-// method and its limits are in docs/content/docs/features/shadow-removal.mdx.
+// "Remove terrain shadows" (beta) and "Sharpen imagery", under the basemap
+// picker: the switch, what is shown (the corrected image, the modelled light,
+// the image as served), the sun the image was taken under (by hand, or
+// estimated from the image), and under a fold the method, the strength and
+// the sky light. The work is lib/deshadow-protocol.ts; the method and its
+// limits are in docs/content/docs/features/shadow-removal.mdx.
 import type React from "react"
 import { useCallback, useState, useSyncExternalStore } from "react"
 import type { MapRef } from "react-map-gl/maplibre"
-import { Loader2, SunMedium } from "lucide-react"
+import { ChevronDown, Loader2, SunMedium } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import type { AppState, SetAppState } from "@/lib/app-state"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Tip } from "@/components/ui/tooltip"
-import { SliderControl } from "./controls-components"
-import { deshadowStatusStore, deshadowViewStore, type DeshadowView } from "@/lib/deshadow-protocol"
+import { SegmentedToggle, SliderControl, type SegmentedOption } from "./controls-components"
+import { deshadowStatusStore, deshadowViewStore, type DeshadowShow, type DeshadowView } from "@/lib/deshadow-protocol"
 import { estimateSunForView } from "@/lib/deshadow-estimate"
-import { SKY_MAX, SKY_MIN } from "@/lib/deshadow"
+import { SKY_MAX, SKY_MIN, STRENGTH_MAX, type DeshadowMethod } from "@/lib/deshadow"
+
+const SHOW_OPTIONS: SegmentedOption<DeshadowShow>[] = [
+  { value: "corrected", label: "Corrected", tooltip: "The image with the terrain's light taken out." },
+  { value: "light", label: "Light model", tooltip: "The light the terrain gets from this sun: grey by incidence (flat ground is mid grey), cast shadows in dark blue. Where it matches the image's shadows, the sun is right." },
+  { value: "original", label: "Original", tooltip: "The image as served." },
+]
+const METHOD_LABELS: Record<DeshadowMethod, string> = {
+  c: "Ratio with sky light (default)",
+  ratio: "Plain ratio, with a floor",
+  log: "Brightness only (log subtract)",
+  full: "Full lift, no guard",
+}
+const METHOD_NOTES: Record<DeshadowMethod, string> = {
+  c: "Divides each colour by the light, sun plus sky. Dark pixels are guarded.",
+  ratio: "Divides by the sun's light alone, never by less than the floor (the sky light setting).",
+  log: "Takes the light's log from the brightness's log: one gain for the three colours, so the hue is kept.",
+  full: "The default without its guards: shows what the image holds in its shadows, noise and colour casts included.",
+}
 
 const REASONS: Record<NonNullable<DeshadowView["reason"]>, string> = {
   vector: "Not for a vector basemap: pick an imagery basemap.",
@@ -32,6 +54,7 @@ export const DeshadowControls: React.FC<{ state: AppState; setState: SetAppState
   const usable = !!view?.image && !!view?.dem
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
 
   const estimate = useCallback(async () => {
     const map = mapRef.current?.getMap()
@@ -77,15 +100,33 @@ export const DeshadowControls: React.FC<{ state: AppState; setState: SetAppState
       {state.deshadow && (
         <div className="space-y-2 pl-2.5 min-w-0">
           {!usable && view?.reason && <p className="text-xs text-amber-600 dark:text-amber-400 break-words">{REASONS[view.reason]}</p>}
-          <SliderControl label="Strength" value={state.deshadowStrength * 100} onChange={(v) => setState({ deshadowStrength: v / 100 })} min={0} max={100} step={5} suffix="%" sliderId="deshadow-strength" />
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <Label className="text-sm shrink-0">Show</Label>
+            <SegmentedToggle value={state.deshadowShow} onChange={(v) => setState({ deshadowShow: v })} options={SHOW_OPTIONS} className="min-w-0" />
+          </div>
           <SliderControl label="Sun azimuth" value={state.deshadowAz} onChange={(v) => setState({ deshadowAz: v })} min={0} max={359} step={1} suffix="°" sliderId="deshadow-az" />
           <SliderControl label="Sun altitude" value={state.deshadowAlt} onChange={(v) => setState({ deshadowAlt: v })} min={5} max={85} step={1} suffix="°" sliderId="deshadow-alt" />
-          <SliderControl label="Sky light" value={state.deshadowSky} onChange={(v) => setState({ deshadowSky: v })} min={SKY_MIN} max={Math.min(1.5, SKY_MAX)} step={0.01} decimals={2} sliderId="deshadow-sky" />
           <Button variant="outline" size="sm" className="w-full min-w-0 cursor-pointer" disabled={busy || !usable} onClick={estimate}>
             {busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <SunMedium className="h-4 w-4 shrink-0" />}
             <span className="truncate">Estimate from the image</span>
           </Button>
           {message && <p className="text-xs text-muted-foreground break-words">{message}</p>}
+          <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
+            <CollapsibleTrigger className="flex items-center justify-between w-full py-0.5 text-sm font-medium cursor-pointer">
+              Method and strength<ChevronDown className={`h-4 w-4 transition-transform ${advancedOpen ? "rotate-180" : ""}`} />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-2 pt-1 min-w-0">
+              <Select value={state.deshadowMethod} onValueChange={(v) => v && setState({ deshadowMethod: v as DeshadowMethod })} items={METHOD_LABELS}>
+                <SelectTrigger id="deshadow-method" className="h-8 text-xs w-full min-w-0 cursor-pointer"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(METHOD_LABELS) as DeshadowMethod[]).map((m) => <SelectItem key={m} value={m}>{METHOD_LABELS[m]}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground break-words">{METHOD_NOTES[state.deshadowMethod]}</p>
+              <SliderControl label="Strength" value={state.deshadowStrength * 100} onChange={(v) => setState({ deshadowStrength: v / 100 })} min={0} max={STRENGTH_MAX * 100} step={5} suffix="%" sliderId="deshadow-strength" />
+              <SliderControl label={state.deshadowMethod === "ratio" ? "Floor" : "Sky light"} value={state.deshadowSky} onChange={(v) => setState({ deshadowSky: v })} min={SKY_MIN} max={Math.min(1.5, SKY_MAX)} step={0.01} decimals={2} sliderId="deshadow-sky" />
+            </CollapsibleContent>
+          </Collapsible>
           {status.failed > 0 && (
             <p className="text-xs text-amber-600 dark:text-amber-400 break-words">
               {status.failed} tile{status.failed > 1 ? "s" : ""} could not be read by the page, so nothing is drawn there: the imagery server refuses cross-origin reads (no CORS header), or the network failed. Turn the removal off for this basemap.
@@ -97,6 +138,24 @@ export const DeshadowControls: React.FC<{ state: AppState; setState: SetAppState
               {status.passed > 0 ? `; ${status.passed} as served (no elevation, or zoomed out)` : ""}
             </p>
           )}
+        </div>
+      )}
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <Tip content="An unsharp mask on the imagery basemap: fine detail stands out more. It also sharpens noise and compression blocks.">
+          <Label htmlFor="sharpen-switch" className="flex-1 min-w-0 truncate text-sm cursor-pointer">Sharpen imagery</Label>
+        </Tip>
+        <Switch
+          id="sharpen-switch"
+          checked={state.sharpen}
+          onCheckedChange={(checked) => setState({ sharpen: checked })}
+          className="h-5 w-9 shrink-0 bg-muted data-checked:bg-primary rounded-full p-1 cursor-pointer border-transparent"
+        />
+      </div>
+      {state.sharpen && (
+        <div className="space-y-2 pl-2.5 min-w-0">
+          {!view?.image && view?.reason && view.reason !== "no-dem" && <p className="text-xs text-amber-600 dark:text-amber-400 break-words">{REASONS[view.reason]}</p>}
+          <SliderControl label="Amount" value={state.sharpenAmount * 100} onChange={(v) => setState({ sharpenAmount: v / 100 })} min={0} max={300} step={10} suffix="%" sliderId="sharpen-amount" />
+          <SliderControl label="Radius" value={state.sharpenRadius} onChange={(v) => setState({ sharpenRadius: v })} min={0.5} max={4} step={0.1} decimals={1} suffix=" px" sliderId="sharpen-radius" />
         </div>
       )}
     </div>

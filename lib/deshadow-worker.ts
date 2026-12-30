@@ -1,11 +1,13 @@
 /// <reference lib="webworker" />
-// The worker of the shadow removal (lib/deshadow-protocol.ts,
-// lib/deshadow-estimate.ts). Two jobs: one image tile fetched, decoded,
-// corrected and sent back as a bitmap; and the sun estimate over the view.
+// The worker of the shadow removal and of the sharpening (lib/deshadow-
+// protocol.ts, lib/deshadow-estimate.ts). Its jobs: one image tile fetched,
+// decoded, corrected (and sharpened) and sent back as a bitmap; the sunlit
+// statistics of a wider tile (the reference its neighbours share); the light
+// of an elevation tile; and the sun estimate over the view.
 // Nothing here touches the page: panning stays smooth while tiles are made.
 import {
-  correctPixels, directLight, estimateSun, fitSky, fitStats, horizonTan, linearLuminance, makeFitGrid, SKY_DEFAULT, slopeContrast,
-  type CorrectionParams, type FitGrid, type SlopeContrast, type Sun, type SunEstimate,
+  correctPixels, directLight, estimateSun, fitSky, fitStats, horizonTan, linearLuminance, litStats, makeFitGrid, paintLight, SKY_DEFAULT, slopeContrast, tileLight, unsharpMask,
+  type CorrectionParams, type FitGrid, type LitStats, type SlopeContrast, type Sun, type SunEstimate,
 } from "./deshadow"
 
 export interface DeshadowTileJob {
@@ -15,14 +17,47 @@ export interface DeshadowTileJob {
   url?: string
   bitmap?: ImageBitmap
   /** The light around the tile (bytes, 0..255) and the tile's window in it:
-   *  `x0`, `y0` its corner and `size` its side, in light pixels. */
-  light: Uint8Array
+   *  `x0`, `y0` its corner and `size` its side, in light pixels. Absent: the
+   *  image is not corrected (sharpening alone). */
+  light?: Uint8Array
   lightWidth: number
   lightHeight: number
   x0: number
   y0: number
   size: number
   params: CorrectionParams
+  /** Draw the modelled light in place of the image. */
+  paintLight?: boolean
+  /** Unsharp mask after the correction: amount (0 is none) and radius, px. */
+  sharpen?: number
+  sharpenRadius?: number
+}
+
+/** The sunlit statistics of one image tile under one light. */
+export interface DeshadowStatsJob {
+  kind: "stats"
+  id: number
+  url?: string
+  bitmap?: ImageBitmap
+  light: Uint8Array
+  lightWidth: number
+  lightHeight: number
+  x0: number
+  y0: number
+  size: number
+  altitudeDeg: number
+}
+
+/** The light of an elevation tile: its elevations with one cell around
+ *  (`stride` = n + 2) and the shadow kernel's RGBA. */
+export interface DeshadowLightJob {
+  kind: "light"
+  id: number
+  padded: Float32Array
+  n: number
+  cellM: number
+  sun: Sun
+  shadow: Uint8ClampedArray
 }
 
 export interface DeshadowEstimateJob {
@@ -39,7 +74,7 @@ export interface DeshadowEstimateJob {
   reference?: Sun
 }
 
-export type DeshadowJob = DeshadowTileJob | DeshadowEstimateJob | { kind: "abort"; id: number }
+export type DeshadowJob = DeshadowTileJob | DeshadowStatsJob | DeshadowLightJob | DeshadowEstimateJob | { kind: "abort"; id: number }
 
 /** What a sun does to the view's image: brightness of sunny and shaded slopes
  *  before and after, and what is left of the light in the corrected image. */
@@ -67,12 +102,14 @@ export interface DeshadowEstimateResult {
 export type DeshadowReply =
   | { id: number; bitmap: ImageBitmap; ms: number }
   | { id: number; estimate: DeshadowEstimateResult }
+  | { id: number; stats: LitStats }
+  | { id: number; light: Uint8Array }
   | { id: number; error: string; status?: number }
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
 const running = new Map<number, AbortController>()
 
-async function tile(job: DeshadowTileJob, signal: AbortSignal): Promise<{ bitmap: ImageBitmap; ms: number }> {
+async function pixels(job: { url?: string; bitmap?: ImageBitmap }, signal: AbortSignal): Promise<{ canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; img: ImageData; t0: number }> {
   let bitmap = job.bitmap
   if (!bitmap) {
     const res = await fetch(job.url!, { signal })
@@ -80,15 +117,29 @@ async function tile(job: DeshadowTileJob, signal: AbortSignal): Promise<{ bitmap
     bitmap = await createImageBitmap(await res.blob())
   }
   const t0 = performance.now()
-  const w = bitmap.width, h = bitmap.height
-  const canvas = new OffscreenCanvas(w, h)
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!
   ctx.drawImage(bitmap, 0, 0)
   bitmap.close()
-  const img = ctx.getImageData(0, 0, w, h)
-  correctPixels(img.data, w, h, { light: job.light, width: job.lightWidth, height: job.lightHeight, x0: job.x0, y0: job.y0, scale: job.size / w }, job.params)
+  return { canvas, ctx, img: ctx.getImageData(0, 0, canvas.width, canvas.height), t0 }
+}
+
+async function tile(job: DeshadowTileJob, signal: AbortSignal): Promise<{ bitmap: ImageBitmap; ms: number }> {
+  const { canvas, ctx, img, t0 } = await pixels(job, signal)
+  const w = img.width, h = img.height
+  if (job.light) {
+    const win = { light: job.light, width: job.lightWidth, height: job.lightHeight, x0: job.x0, y0: job.y0, scale: job.size / w }
+    if (job.paintLight) paintLight(img.data, w, h, win, job.params.altitudeDeg)
+    else correctPixels(img.data, w, h, win, job.params)
+  }
+  if (job.sharpen && !job.paintLight) unsharpMask(img.data, w, h, job.sharpen, job.sharpenRadius ?? 1)
   ctx.putImageData(img, 0, 0)
   return { bitmap: canvas.transferToImageBitmap(), ms: performance.now() - t0 }
+}
+
+async function stats(job: DeshadowStatsJob, signal: AbortSignal): Promise<LitStats> {
+  const { img } = await pixels(job, signal)
+  return litStats(img.data, img.width, img.height, { light: job.light, width: job.lightWidth, height: job.lightHeight, x0: job.x0, y0: job.y0, scale: job.size / img.width }, job.altitudeDeg)
 }
 
 function measure(rgba: Uint8ClampedArray, job: DeshadowEstimateJob, sun: Sun, sky?: number): SunMeasure {
@@ -137,10 +188,22 @@ scope.onmessage = (e: MessageEvent<DeshadowJob>) => {
     catch (error) { scope.postMessage({ id: job.id, error: error instanceof Error ? error.message : String(error) } satisfies DeshadowReply) }
     return
   }
+  if (job.kind === "light") {
+    try {
+      const light = tileLight(job.padded, job.n + 2, job.n, 1, job.cellM, job.sun, job.shadow)
+      scope.postMessage({ id: job.id, light } satisfies DeshadowReply, [light.buffer])
+    } catch (error) { scope.postMessage({ id: job.id, error: error instanceof Error ? error.message : String(error) } satisfies DeshadowReply) }
+    return
+  }
   const controller = new AbortController()
   running.set(job.id, controller)
+  const failed = (error: unknown) => scope.postMessage({ id: job.id, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error), status: (error as { status?: number })?.status } satisfies DeshadowReply)
+  if (job.kind === "stats") {
+    stats(job, controller.signal).then((st) => scope.postMessage({ id: job.id, stats: st } satisfies DeshadowReply), failed).finally(() => running.delete(job.id))
+    return
+  }
   tile(job, controller.signal).then(
     ({ bitmap, ms }) => scope.postMessage({ id: job.id, bitmap, ms } satisfies DeshadowReply, [bitmap]),
-    (error) => scope.postMessage({ id: job.id, error: error instanceof Error ? `${error.name}: ${error.message}` : String(error), status: (error as { status?: number })?.status } satisfies DeshadowReply),
+    failed,
   ).finally(() => running.delete(job.id))
 }
