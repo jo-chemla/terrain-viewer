@@ -23,7 +23,7 @@ export interface SwitchImage { label: string; src: string; alt: string }
 
 const withBase = (src: string) => (src.startsWith('/') && !src.startsWith('/docs/') ? `/docs${src}` : src);
 
-export function ImageSwitch({ images, caption, start, ratio = '1070 / 890' }: { images: SwitchImage[]; caption?: string; start?: number; ratio?: string }) {
+export function ImageSwitch({ images, caption, start, ratio = '1070 / 820' }: { images: SwitchImage[]; caption?: string; start?: number; ratio?: string }) {
   const [shown, setShown] = useState(Math.min(images.length - 1, Math.max(0, start ?? images.length - 1)));
   const step = (d: number) => setShown((i) => (i + d + images.length) % images.length);
   return (

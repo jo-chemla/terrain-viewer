@@ -1,8 +1,16 @@
 // Terrain shading and cast shadows taken out of an aerial or satellite image,
 // with the elevation the app already loads. The pure part: no DOM, no fetch.
-// The idea comes from Mapshaper's experimental `-deshadow` command (Matthew
-// Bloch, MPL-2.0); none of its code is here. See
-// docs/content/docs/features/shadow-removal.mdx.
+//
+// Credit: the idea (take terrain shadows out of imagery with an elevation
+// model, find the sun by scoring candidate suns against the image) comes from
+// Mapshaper's experimental `-deshadow` command by Matthew Bloch
+// (https://github.com/mbloch/mapshaper, MPL-2.0), described in its notes:
+// https://github.com/mbloch/mapshaper/blob/master/docs/development/deshadow-notes.md
+// None of Mapshaper's code is here: this file was written from the method,
+// not from its source (src/rasters/mapshaper-deshadow.mjs), and a line by
+// line comparison on 2026-12-30 found no line in common. The light model is
+// the C-correction of Teillet, Guindon and Goodenough (1982).
+// The docs: docs/content/docs/features/shadow-removal.mdx.
 //
 // The light model (the "C-correction" of Teillet, Guindon and Goodenough,
 // 1982), per band, in linear light:

@@ -2,18 +2,25 @@
 title: "Remove Terrain Shadows from Satellite Imagery"
 sidebarTitle: Shadow Removal
 icon: SunDim
-description: "A beta option that divides terrain shading and cast shadows out of an imagery basemap, with the elevation the view already loads and the sun the image was taken under, estimated from the image itself. The method, its measured results and its limits."
+description: "A beta option that divides terrain shading and cast shadows out of an imagery basemap, with the elevation the view already loads and the sun the image was taken under. The method and its variants, the modelled light shown beside the image, examples in mountains and in a city, measured results and limits."
 ---
 
 <OpenInApp href="/?viewMode=2d&zoom=12.5&lat=36.10&lng=-112.10&showHillshade=false&showRasterBasemap=true&showContours=false&basemapSource=esri&deshadow=true&deshadowAz=162&deshadowAlt=33&deshadowSky=0.1">Open the Grand Canyon without its shadows</OpenInApp>
 
 An aerial or satellite image carries the light of the hour it was taken. Slopes that face the sun are bright, slopes that face away are dark, and cliffs cast shadows. **Remove terrain shadows** takes that light out, so the image shows the ground more than the hour. It is a beta option: the result is good on slopes, partial in deep shadows, and uneven on mosaics.
 
+The sun is yours to set. **Estimate from the image** finds it, then the two sliders (azimuth and altitude) show the estimate and stay editable. **Show: light model** draws the light this sun gives the terrain, so you can check it against the image's own shadows.
+
 The idea comes from [Mapshaper](https://mapshaper.org/)'s experimental `-deshadow` command by Matthew Bloch (see [the credit](#credit) below). The code here is our own.
 
-![Esri World Imagery over the Grand Canyon, as served on the left and with terrain shadows removed on the right: the shaded slopes come up to the brightness of the sunlit ones, the large cast shadows turn from black to dark grey](/screenshots/shadow-removal/grand-canyon-esri.jpg)
-
-<p className="text-sm text-fd-muted-foreground italic">Grand Canyon, Esri World Imagery, as served and corrected. Sun estimated from the image: 162°, 33° high.</p>
+<ImageSwitch
+  caption="Grand Canyon, Esri World Imagery. Sun estimated from the image: 162°, 33° high (fit 0.77). In the light model, grey is the light a slope gets (flat ground is mid grey) and dark blue is cast shadow."
+  images={[
+    { label: 'Original', src: '/screenshots/shadow-removal/grand-canyon-original.jpg', alt: 'Esri World Imagery over the Grand Canyon as served: bright slopes facing south-east, dark slopes facing north-west, black shadows under the cliffs' },
+    { label: 'Light model', src: '/screenshots/shadow-removal/grand-canyon-light.jpg', alt: 'The light modelled from the elevation for a sun at 162 degrees, 33 degrees high: grey shading by slope, cast shadows in dark blue' },
+    { label: 'Corrected', src: '/screenshots/shadow-removal/grand-canyon-corrected.jpg', alt: 'The same image with terrain shadows removed: the shaded slopes come up to the brightness of the sunlit ones, the deepest shadows stay dark' },
+  ]}
+/>
 
 ## Using it
 
@@ -22,25 +29,50 @@ The switch is in the sidebar, under **Sources → Basemaps and Overlays**, below
 1. Pick an imagery basemap and move to a place with relief.
 2. Turn **Remove terrain shadows** on.
 3. Click **Estimate from the image**. It reads the image and the elevation of the view and sets the sun. It takes about a second.
-4. Adjust by hand if needed.
+4. Switch **Show** to **Light model**. The blue shadows should fall where the image's shadows are. If they do not, move the sun sliders until they do.
+5. Switch back to **Corrected**.
 
 | Setting | What it does | URL |
 |---|---|---|
 | Remove terrain shadows | On or off. Off by default | `deshadow` |
-| Strength | 0 % leaves the image as it is, 100 % is the full correction | `deshadowStrength` |
+| Show | **Corrected**, the **light model**, or the **original** image | `deshadowShow` (`corrected`, `light`, `original`) |
 | Sun azimuth | Where the sun was, in degrees clockwise from north | `deshadowAz` |
 | Sun altitude | How high the sun was, in degrees | `deshadowAlt` |
-| Sky light | Light from the sky over light from the sun. More sky light lifts shadows less | `deshadowSky` |
+| Method | How the light is taken out. See [the methods](#how-the-light-is-taken-out) | `deshadowMethod` (`c`, `ratio`, `log`, `full`) |
+| Strength | 0 % leaves the image as it is, 100 % is the model's correction, up to 200 % overdoes it | `deshadowStrength` (0 to 2) |
+| Sky light | Light from the sky over light from the sun. More sky light lifts shadows less. For the plain ratio it is the floor | `deshadowSky` |
+| Shadow detail | Zooms added to the finest zoom of the light (14). Each one halves its cell and the distance a shadow is followed. For buildings | `deshadowDetail` (0 to 4) |
+| Add OSM building heights | Stands OpenStreetMap's buildings on the elevation before the light is computed | `deshadowBuildings` |
+| Sharpen imagery | An unsharp mask on the imagery, with or without the shadow removal. See [Sharpen](#sharpen-imagery) | `sharpen`, `sharpenAmount`, `sharpenRadius` |
 
-The settings are in the URL, so a link shows the same corrected image. One sun applies to every view of a split.
+Method, strength, sky light, shadow detail and building heights are under the **Method and strength** fold.
+
+The settings are in the URL, so a link shows the same corrected image. One sun applies to every view of a split or a grid. Each view is lit by its own terrain source.
 
 The elevation is the view's terrain source. A finer terrain source gives finer shadows.
 
-## The method
+### The sun from the image's date
+
+When the basemap knows when its image was taken, the estimate uses it.
+
+| What the basemap knows | What the button does |
+|---|---|
+| The sun itself (a STAC item with `view:sun_azimuth` and `view:sun_elevation`) | Sets the sun from the metadata. No search. The message says "from the image's metadata" |
+| The time of the acquisition (a STAC item whose `datetime` has a time of day) | Computes the sun for that time at the view's centre. No search |
+| The day (Wayback's capture date of the tile, Google Earth historical, HLS, a source with a capture date) | Searches only that day's sun path, every quarter of an hour |
+| Nothing (most basemaps, monthly and yearly mosaics) | Searches the whole sky the sun can be in at that latitude |
+
+A date is not always the date of the image under the view: a basemap is a mosaic, and Wayback's date is read at the view's centre. So on a day's path the free search runs too. When a sun off that path fits clearly better (0.1 more, 12° away or more), it is kept and the message says the image does not fit its stated day. On a Wayback release over the Grand Canyon whose metadata said 1999-01-15, the day's path fitted 0.67 and the free search 0.83: the free sun was kept.
+
+Sky light is not in any metadata. Set it under **Method and strength**, or run the estimate on a basemap without a date.
+
+## How the light is taken out
+
+**It is a division, not a subtraction.** In linear light, each colour of a pixel is multiplied by a gain. The gain is the light flat ground gets over the light this pixel gets.
 
 ### The light model
 
-In linear light, a pixel is modelled as
+A pixel is modelled as
 
 `value = ground × (sun × E + sky)`
 
@@ -50,7 +82,65 @@ In linear light, a pixel is modelled as
 
 Every pixel gets the light flat ground gets. Flat ground is left unchanged. This is the C-correction of Teillet, Guindon and Goodenough (1982). Blue gets a larger `c` than red, because the sky is blue: this also takes some of the blue cast out of shadows.
 
-`E` comes from the elevation tiles: the incidence from the slope, the cast shadows from the app's [Hard Shadows](/features/visualization-modes#lighting-effects) kernel. It is computed once per elevation tile, at zoom 14 at most (about 5 m a pixel), with shadows followed one tile toward the sun (about 2.5 km).
+`E` comes from the elevation tiles: the incidence from the slope, the cast shadows from the app's [Hard Shadows](/features/visualization-modes#lighting-effects) kernel. It is computed once per elevation tile, at zoom 14 at most (about 5 m a pixel), with shadows followed one tile toward the sun (about 2.5 km). **Shadow detail** raises that zoom.
+
+### Why cast shadows stay half dark
+
+In a cast shadow `E` is zero and the gain is `(sin(altitude) + c) / c`. With the sun 33° high and `c = 0.1` that is 6.4 times. It should bring the shadow up to the sunlit ground. It often does not, for five reasons.
+
+- **Clipped blacks.** Imagery providers stretch the contrast. The deepest shadows end at level 0 to 5 out of 255. Zero times any gain is zero. Nothing is left to recover there.
+- **8 bits.** A shadow that holds levels 3 to 12 holds ten different values. Multiplied by 6 they are still ten values, far apart: flat patches, no texture.
+- **JPEG.** Compression keeps little detail in dark areas and less colour. A gain shows the 8-pixel blocks and the colour noise.
+- **One sky light for the whole view.** A shadow at the bottom of a narrow canyon gets less sky light than a shadow on an open slope. One `c` is too high for the first and too low for the second.
+- **The guards.** They hold the correction back on purpose, see below.
+
+So the answer to "can it remove all of the shadow" is no where the image holds nothing, and partly elsewhere. The **Method** choice shows what each part costs.
+
+### The guards
+
+- **Near-black pixels keep their darkness.** Under 8-bit level 6 a pixel is not lifted at all, and the full gain is reached at level 24. A gain on noise shows the noise.
+- **A lifted pixel is held back past the sunlit brightness.** Where the elevation's shadow reaches past the image's shadow, sunlit ground would be lifted as if it were in shadow and draw a white rim.
+- **A dark pixel takes the colour of the sunlit ground** once lifted. In a deep shadow one colour band is often clipped to zero, and a gain turns that into a green or purple cast.
+
+The sunlit brightness and colour are read from the image two zooms up, over 16 times the tile's area, and mixed at the tile's four corners. Neighbouring tiles share their corners, so they agree. See [tile seams](#tile-seams).
+
+### The four methods
+
+| Method | What it does | Guards |
+|---|---|---|
+| **Ratio with sky light** (default, `c`) | The C-correction above, one `c` per colour | All three |
+| **Plain ratio, with a floor** (`ratio`) | `value × sin(altitude) / max(E, floor)`. No sky term: the floor (the sky light slider) stops the division by zero. One gain for the three colours | All three |
+| **Brightness only** (`log`) | The log of the light is subtracted from the log of the brightness. That is the same division, with one gain for the three colours: the hue is kept, and so is the blue cast of shadows | Near-black and sunlit brightness |
+| **Full lift, no guard** (`full`) | The C-correction with the three guards off. It shows what the image holds in its shadows, noise and colour casts included | None |
+
+Subtracting in log space and dividing are the same operation: `log(value) − log(light) = log(value / light)`. A subtraction of the values themselves would paint every shadow one flat tone, so it is not offered.
+
+<ImageSwitch
+  caption="Inner Grand Canyon, zoom 14.6, sun 165°, 33° high, sky light 0.1. The shadows on the left hold detail and come up. The black shadows at the top right are clipped in the image: no method brings them back. The full lift overshoots where the shadow was not as deep as the model says."
+  images={[
+    { label: 'Original', src: '/screenshots/shadow-removal/inner-canyon-original.jpg', alt: 'A close view of the inner Grand Canyon as served, with dark shaded slopes on the left and black cast shadows at the top right' },
+    { label: 'Light model', src: '/screenshots/shadow-removal/inner-canyon-light.jpg', alt: 'The modelled light of the same view: cast shadows in dark blue on the left and at the top right' },
+    { label: 'Ratio with sky light', src: '/screenshots/shadow-removal/inner-canyon-corrected.jpg', alt: 'The default method: the shaded slopes on the left turn pale green-grey, the black shadows at the top right stay black' },
+    { label: 'Plain ratio', src: '/screenshots/shadow-removal/inner-canyon-ratio.jpg', alt: 'The plain ratio: close to the default, a little darker and greyer in the lifted shadows' },
+    { label: 'Brightness only', src: '/screenshots/shadow-removal/inner-canyon-log.jpg', alt: 'Brightness only: the lifted shadows keep their blue-green cast' },
+    { label: 'Full lift', src: '/screenshots/shadow-removal/inner-canyon-full.jpg', alt: 'The full lift: the shadows on the left come out pale yellow, brighter than the sunlit ground, and the black shadows at the top right stay black' },
+  ]}
+  start={2}
+/>
+
+Mean 8-bit brightness in that view, measured on the pictures above. "Cast shadow" is where the model puts a cast shadow (8 % of the view). "Sunlit" is where the model gives at least the light of flat ground.
+
+| | Cast shadow | Sunlit |
+|---|---|---|
+| Original | 66 | 130 |
+| Ratio with sky light | 100 | 117 |
+| Plain ratio | 97 | 115 |
+| Brightness only | 99 | 117 |
+| Full lift | 151 | 117 |
+
+The three guarded methods end close to each other: the guards decide more than the formula. The full lift passes the sunlit ground (151 against 117) because one part of the shadows was lifted too much and another part, clipped, not at all. The default stays the default: none of the others is clearly better.
+
+To lift more with the guards on, raise **Strength** past 100 % or lower **Sky light**.
 
 ### Finding the sun
 
@@ -64,23 +154,167 @@ The estimate refuses flat views ("too little relief") and warns when no sun stan
 
 Once the sun is known, `c` is the value for which the model's contrast equals the image's contrast. A low value (0.1) means hard light and deep shadows. A high value (over 1) means the image has little shading left to remove.
 
-### Guards
-
-- **Near-black pixels keep their darkness.** Under 8-bit level 6 a pixel is not lifted at all, and the full gain is reached at level 24. A gain on noise shows the noise.
-- **A lifted pixel is held back past the tile's sunlit brightness.** Where the elevation's shadow reaches past the image's shadow, sunlit ground would be lifted as if it were in shadow and draw a white rim.
-- **A dark pixel takes the colour of the sunlit ground of its tile** once lifted. In a deep shadow one colour band is often clipped to zero, and a gain turns that into a green or purple cast.
-
 ### Where the work is done
 
-Each image tile is fetched, decoded, corrected and turned back into a bitmap in a web worker. The cast shadows run in the app's compute workers. The estimate runs in the same worker as the tiles.
+Nothing heavy runs on the page's own thread. Each image tile is fetched, decoded, corrected and turned back into a bitmap in a web worker. The cast shadows run in the app's compute workers, and the incidence of an elevation tile in the same worker as the image tiles. The estimate runs there too.
+
+## Examples
+
+Each example shows the image as served, the modelled light, and the corrected image. Suns are the ones **Estimate from the image** found.
+
+<ImageSwitch
+  caption="Tre Cime di Lavaredo, Dolomites, Esri World Imagery. Sun 165°, 38° high (fit 0.56). The shadows north of the peaks come up from level 64 to 98, against 111 for the sunlit ground."
+  images={[
+    { label: 'Original', src: '/screenshots/shadow-removal/dolomites-original.jpg', alt: 'Esri World Imagery over the Tre Cime di Lavaredo as served: long dark shadows north of the rock walls' },
+    { label: 'Light model', src: '/screenshots/shadow-removal/dolomites-light.jpg', alt: 'The modelled light: dark blue cast shadows north of the walls, matching the image' },
+    { label: 'Corrected', src: '/screenshots/shadow-removal/dolomites-corrected.jpg', alt: 'The corrected image: the shadows north of the walls are lifted to a pale grey-green, close to the meadows around' },
+  ]}
+/>
+
+<OpenInApp href="/?viewMode=2d&zoom=12.8&lat=46.62&lng=12.30&showHillshade=false&showRasterBasemap=true&showContours=false&basemapSource=esri&deshadow=true&deshadowAz=165&deshadowAlt=38&deshadowSky=0.33">Open the Dolomites</OpenInApp>
+
+<ImageSwitch
+  caption="Chamonix valley, Esri World Imagery. Sun 165°, 40° high (fit 0.62). The forest slopes even out. The shadows on snow and ice turn pale and patchy."
+  images={[
+    { label: 'Original', src: '/screenshots/shadow-removal/chamonix-original.jpg', alt: 'Esri World Imagery over the Chamonix valley as served: dark north-facing forest, bright south-facing slopes, glaciers on the right' },
+    { label: 'Light model', src: '/screenshots/shadow-removal/chamonix-light.jpg', alt: 'The modelled light over the Chamonix valley' },
+    { label: 'Corrected', src: '/screenshots/shadow-removal/chamonix-corrected.jpg', alt: 'The corrected image: the shaded forest comes up to the brightness of the sunny slopes' },
+  ]}
+/>
+
+<ImageSwitch
+  caption="Zion Canyon, Esri World Imagery. Sun 147°, 53° high (fit 0.44). A high sun: thin shadows at the foot of the walls, lifted from level 32 to 54."
+  images={[
+    { label: 'Original', src: '/screenshots/shadow-removal/zion-original.jpg', alt: 'Esri World Imagery over Zion Canyon as served, with narrow dark shadows along the canyon walls' },
+    { label: 'Light model', src: '/screenshots/shadow-removal/zion-light.jpg', alt: 'The modelled light over Zion Canyon: narrow blue cast shadows along the walls' },
+    { label: 'Corrected', src: '/screenshots/shadow-removal/zion-corrected.jpg', alt: 'The corrected image of Zion Canyon: the narrow shadows are lighter' },
+  ]}
+/>
+
+<ImageSwitch
+  caption="Yosemite Valley, Esri World Imagery. Sun 147°, 62° high (fit 0.29, a weak fit: forest and granite). Little to remove: the picture hardly changes, as it should."
+  images={[
+    { label: 'Original', src: '/screenshots/shadow-removal/yosemite-original.jpg', alt: 'Esri World Imagery over Yosemite Valley as served' },
+    { label: 'Light model', src: '/screenshots/shadow-removal/yosemite-light.jpg', alt: 'The modelled light over Yosemite Valley: a few blue cast shadows under the north-facing walls' },
+    { label: 'Corrected', src: '/screenshots/shadow-removal/yosemite-corrected.jpg', alt: 'The corrected image of Yosemite Valley, close to the original' },
+  ]}
+/>
+
+The option also works on 3D terrain with pitch: the corrected tiles are draped like any basemap.
+
+<ImageSwitch
+  caption="Grand Canyon in 3D, pitch 60°. Removing the shadows of the image leaves the relief to the 3D view."
+  images={[
+    { label: 'Original', src: '/screenshots/shadow-removal/grand-canyon-3d-original.jpg', alt: 'A pitched 3D view of the Grand Canyon draped with Esri World Imagery as served' },
+    { label: 'Corrected', src: '/screenshots/shadow-removal/grand-canyon-3d-corrected.jpg', alt: 'The same 3D view with terrain shadows removed from the imagery' },
+  ]}
+/>
+
+Mean 8-bit brightness, measured on the pictures of this page, where the model puts cast shadow and sunlit ground:
+
+| Place | Cast shadow | After | Sunlit | After |
+|---|---|---|---|---|
+| Grand Canyon | 64 | 107 | 137 | 124 |
+| Dolomites | 64 | 98 | 119 | 111 |
+| Chamonix | 47 | 76 | 115 | 107 |
+| Zion | 32 | 54 | 108 | 106 |
+| Yosemite | 19 | 40 | 87 | 86 |
+| Lyon, surface model | 62 | 95 | 143 | 142 |
+| Lyon, OSM buildings | 74 | 104 | 136 | 135 |
+
+Cast shadows gain 20 to 43 levels and end 13 to 52 levels under the sunlit ground.
+
+## A city: shadows cast by buildings
+
+In a city the shadows are cast by buildings. A bare-earth terrain model does not hold them, so with the default terrain nothing happens. Two routes work.
+
+### A surface model as terrain source
+
+A surface model (DSM) holds roofs and tree crowns. Pick one as the terrain source and raise **Shadow detail**: the light is then computed fine enough for a street. Over France the library has **FRA - IGN Lidar HD DSM** (0.5 m). Flanders, Czechia and Hong Kong have one too.
+
+<ImageSwitch
+  caption="Lyon Part-Dieu, Esri World Imagery, lit by the IGN Lidar HD surface model, shadow detail 2. Sun estimated from the image and the surface model: 149°, 50° high (fit 0.52)."
+  images={[
+    { label: 'Original', src: '/screenshots/shadow-removal/lyon-original.jpg', alt: 'Esri World Imagery over the Part-Dieu district of Lyon as served: buildings and towers cast dark shadows to the north-west' },
+    { label: 'Light model (surface model)', src: '/screenshots/shadow-removal/lyon-dsm-light.jpg', alt: 'The light modelled from the lidar surface model: each building, tree and tower casts a dark blue shadow to the north-west' },
+    { label: 'Corrected (surface model)', src: '/screenshots/shadow-removal/lyon-dsm-corrected.jpg', alt: 'The corrected image: street and courtyard shadows are lighter, the long shadow of the tower is half gone' },
+    { label: 'Light model (OSM buildings)', src: '/screenshots/shadow-removal/lyon-osm-light.jpg', alt: 'The light modelled from OpenStreetMap buildings stood on bare earth: flat-roofed boxes casting dark blue shadows, no trees' },
+    { label: 'Corrected (OSM buildings)', src: '/screenshots/shadow-removal/lyon-osm-corrected.jpg', alt: 'The corrected image with OpenStreetMap building heights: building shadows are lighter, tree shadows are unchanged' },
+  ]}
+  start={2}
+/>
+
+<OpenInApp href="/?viewMode=2d&zoom=16.2&lat=45.7605&lng=4.8590&showHillshade=false&showRasterBasemap=true&showContours=false&basemapSource=esri&sourceA=custom-ign-lidarhd-dsm-wms-raw&deshadow=true&deshadowAz=149&deshadowAlt=50&deshadowSky=0.37&deshadowDetail=2">Open Lyon with the surface model</OpenInApp>
+
+### OpenStreetMap building heights
+
+Where there is no surface model, turn **Add OSM building heights** on. The buildings of OpenStreetMap (OpenFreeMap's tiles: a height, or floors, or a default) are stood on the terrain as flat-roofed boxes before the light is computed. Raise **Shadow detail** to 3. It needs a light at zoom 14 or finer.
+
+<OpenInApp href="/?viewMode=2d&zoom=16.2&lat=45.7605&lng=4.8590&showHillshade=false&showRasterBasemap=true&showContours=false&basemapSource=esri&deshadow=true&deshadowAz=149&deshadowAlt=50&deshadowSky=0.37&deshadowBuildings=true&deshadowDetail=3">Open Lyon with OSM buildings</OpenInApp>
+
+### What comes out, honestly
+
+- **Shadows get lighter, not removed.** In Lyon they go from level 62 to 95 with the surface model, against 143 for the sunlit ground. A street in shadow still reads as a street in shadow.
+- **Roofs lean.** An aerial image is not taken from straight above everywhere. Tall buildings lean away from the camera, so their roof and their shadow are not where the model puts them. A dark or bright rim remains along the edges, a few metres wide for a tower.
+- **Dates differ.** The lidar is from one year and the image from another. A building built or demolished in between gives a shadow lifted where there is none, or left where there is one. Trees are in leaf or not.
+- **The surface model is slow the first time.** The IGN surface model is a WMS: the light of the view above took 40 to 55 seconds the first time, and the app may show its "tiles have stopped arriving" notice meanwhile. OSM buildings took 7 seconds.
+- **OSM has no trees, and guesses heights.** A building without a height or floors gets a default. Tree shadows stay.
+- **The estimate needs relief.** With the surface model, the buildings are the relief and the estimate works (fit 0.52 here). With OSM buildings on bare earth, the estimate sees flat ground and refuses: set the sun by hand with the light model shown, or estimate with a surface model first.
+
+## Small shadows the elevation misses
+
+Trees, hedges, cliffs finer than the elevation model, and buildings without a surface model cast shadows that no light model predicts. They can only be found in the image itself.
+
+A first detector was tried and **is not in the app**. It marks a pixel as shadow when it is dark (under 0.3 to 0.4 of the view's bright level) and when, walking away from the sun, a much brighter pixel comes within 30 to 40 pixels and stays bright. The sun's direction is the one already known. It was scored on three views of Lyon against the surface model's cast shadows:
+
+| Setting | Shadows found | Right (within 4 px of a modelled shadow) | Water flagged by mistake | Rail ballast flagged by mistake |
+|---|---|---|---|---|
+| Loose (dark under 0.4, 2 times brighter) | 38 to 66 % | 82 to 92 % | 4 to 7 % | 9 % |
+| Strict (dark under 0.3, 2.5 times brighter) | 19 to 42 % | 86 to 99 % | 0.1 to 2 % | 1.6 % |
+
+Lawns and tree crowns gave no false mark that the model did not also call shadow. Water did, along the bank that lies away from the sun: dark water next to a bright quay looks like a shadow next to sunlit ground. Colour does not separate them: both are dark and bluish.
+
+It is left out because it finds half of a shadow at best. It marks the strip near the far edge and misses the inside of wide shadows, and lifting half of a shadow looks worse than leaving it. What it needs next: grow each mark into the whole dark region it touches, accept a region by the share of its edge away from the sun that is sharp, and keep a water mask (the vector basemap has one). Mapshaper does this part better today.
+
+## Sharpen imagery
+
+**Sharpen imagery** is an unsharp mask on the imagery basemap. It is independent of the shadow removal and off by default. It adds `amount × (image − blurred image)`, on the brightness alone, so edges get no colour fringe.
+
+| Setting | What it does | URL |
+|---|---|---|
+| Sharpen imagery | On or off | `sharpen` |
+| Amount | How much of the difference is added. 60 % by default, up to 300 % | `sharpenAmount` (0.6) |
+| Radius | The blur's width in image pixels. 1 by default, 0.5 to 4 | `sharpenRadius` |
+
+It runs in the same worker as the shadow removal, after it when both are on. It needs no elevation. It also sharpens noise and JPEG blocks, so keep the amount low on dark or heavily compressed imagery. The blur stops at each tile's edge: with a large radius and amount a faint line can show there.
+
+<ImageSwitch
+  caption="Lyon, Esri World Imagery, as served and sharpened (amount 120 %, radius 1 px)."
+  images={[
+    { label: 'Original', src: '/screenshots/shadow-removal/lyon-sharpen-off.jpg', alt: 'Esri World Imagery over Lyon as served' },
+    { label: 'Sharpened', src: '/screenshots/shadow-removal/lyon-sharpen.jpg', alt: 'The same image sharpened: roof edges, road markings and rails stand out more' },
+  ]}
+/>
+
+## Tile seams
+
+The guards need to know what sunlit ground looks like. That reference used to be taken tile by tile: a tile wholly in shadow had none and came out greyer than its neighbours. It is now read from the image two zooms up (a tile 16 times the area) and mixed at the tile's four corners, which neighbours share.
+
+Mean brightness step across tile edges, in 8-bit levels, against the same step measured in the middle of tiles (what the image itself does):
+
+| View | Edges, per tile | Edges, shared | Tile middles |
+|---|---|---|---|
+| Inner Grand Canyon, zoom 15 | 4.4 | 2.2 | 1.3 |
+| Chamonix, zoom 14 | 6.4 | 3.2 | 1.7 |
+| Dolomites, zoom 14 | 3.3 | 2.3 | 2.7 |
+
+The step is halved on the first two and gone on the third. What is left on the first two comes from the reference still changing along a tile's edge, and from the imagery's own mosaic lines.
 
 ## Measured results
 
-Measured on 2026-12-29 in Chrome, with Mapterhorn terrain.
-
 ### The estimated sun against the true sun
 
-Sentinel-2 scenes carry their sun angles in their metadata. Three mountain scenes, read as true-colour tiles at zoom 12:
+Measured on 2026-12-29 in Chrome, with Mapterhorn terrain. Sentinel-2 scenes carry their sun angles in their metadata. Three mountain scenes, read as true-colour tiles at zoom 12:
 
 | Place, date | True sun | Estimated, free search | Estimated on the day's sun path | Fit |
 |---|---|---|---|---|
@@ -94,7 +328,7 @@ Three flat scenes (Beauce, Kansas, Flevoland): the estimate refuses all three fo
 
 ### Sunny and shaded slopes, before and after
 
-Mean 8-bit brightness of slopes over 10°: lit more than flat ground ("sunny"), lit less than half of flat ground ("shaded"), and in cast shadow.
+Mean 8-bit brightness of slopes over 10°: lit more than flat ground ("sunny"), lit less than half of flat ground ("shaded"), and in cast shadow. Measured on 2026-12-29 with the default method and the reference of each view.
 
 | Image | Sunny | Shaded | Cast shadow | Sunny, after | Shaded, after | Cast shadow, after |
 |---|---|---|---|---|---|---|
@@ -109,45 +343,54 @@ On the Esri image of Chamonix the sunny to shaded ratio goes from 1.8 to 1.03. O
 
 On the three flat scenes the correction changes the image by 0.01 to 0.3 levels on average, and no pixel by more than 8 levels.
 
-![Esri World Imagery over the Chamonix valley, as served and corrected: the shaded north-facing forest comes up to the brightness of the south-facing slopes; in the lower right the blue shadows on the glaciers turn pale and patchy](/screenshots/shadow-removal/chamonix-esri.jpg)
-
-<p className="text-sm text-fd-muted-foreground italic">Chamonix valley, Esri World Imagery, as served and corrected. Sun estimated at 165°, 38° high. The forest slopes even out; the shadows on snow and ice do not.</p>
-
 ### Time
+
+Measured on 2026-12-30 in Chrome.
 
 | Step | Time |
 |---|---|
-| Correcting one 256 px image tile, in the worker (decode not counted) | 2 to 5 ms |
+| Correcting one 256 px image tile, in the worker (decode not counted) | 2.5 to 5 ms |
+| Drawing the light model of one tile | 1.5 to 2 ms |
 | The light of one 512 px elevation tile, elevations already loaded | 30 to 65 ms |
 | The same with its elevation tiles to fetch | about 0.8 s |
+| A mountain view redrawn after a setting changes, Mapterhorn terrain | 2.5 to 6.5 s |
+| The same from a page load | 7.5 to 10 s |
+| A street view lit by the IGN surface model (WMS), first time | 40 to 55 s |
 | Estimate from the image | 0.9 to 1.6 s |
+
+### Where it was checked
+
+Checked on 2026-12-30 in Chrome, on Windows: a side-by-side split and a swipe with a different basemap in each view, a 2 × 2 grid (Esri, an IGN WMS, an IGN WMTS, a plain tile template), 3D terrain at pitch 60°, sharpening alone, and the poster export (one A4 piece, no error, the corrected tiles in the print). The screenshot export reads the map's canvas, so it carries what is drawn. The desktop build was not run.
 
 ## Limits
 
-- **Deep cast shadows are not recovered.** In 8-bit imagery a cast shadow in hard light holds a few grey levels. Lifting them gives dark grey with little texture and borrowed colour, not the ground. The picture below is the honest case.
-- **One sun per view.** A basemap is a mosaic of images taken on different days and hours. Where two meet, one side is corrected for the wrong sun. Estimate again after moving to another image.
+- **Deep cast shadows are not recovered.** See [why](#why-cast-shadows-stay-half-dark).
+- **One sun per view, and one for all views.** A basemap is a mosaic of images taken on different days and hours. Where two meet, one side is corrected for the wrong sun. In a split of two basemaps, the one sun suits one of them. Estimate again after moving to another image.
 - **Snow and ice.** Shadows on snow are blue and bright. They come out pale, patchy and sometimes cyan.
 - **Altitude is the weaker estimate** where shadows are few. The sky light setting absorbs part of the error.
 - **The elevation's detail sets the shadow's edge.** With 30 m elevation, the edge of a shadow is off by a few image pixels, and a thin lighter or darker line can remain along it.
-- **Tile seams.** The sunlit reference is taken tile by tile. A tile wholly in shadow has none and comes out greyer than its neighbours.
-- **Trees and buildings.** A terrain model does not hold them, so their shadows stay. A surface model (DSM) as terrain source catches some.
+- **The reference is another zoom of the same basemap.** Where a basemap shows another picture two zooms up, the sunlit colour borrowed for deep shadows is that picture's.
+- **Trees and small shadows.** A terrain model does not hold them. A surface model catches some. See [small shadows](#small-shadows-the-elevation-misses).
 - **Low zooms are left as served.** Under zoom 8 the image is a composite of many days.
-- **Tiles must be readable by the page.** The correction reads pixels, which needs a server that allows cross-origin reads (CORS). Every basemap MapLibre can draw already does. If a tile cannot be read, the panel says so and nothing is drawn there. Basemaps read by their own reader (a COG, a TileJSON) and the vector basemap are not corrected, and the panel says so.
-
-![A close view of the inner Grand Canyon in Esri World Imagery, as served and corrected: the black cast shadows become dark brownish grey with faint texture, still far darker than the sunlit ground around them](/screenshots/shadow-removal/grand-canyon-deep-shadows.jpg)
-
-<p className="text-sm text-fd-muted-foreground italic">Inner Grand Canyon, zoom 14.6. Cast shadows go from level 26 to level 57, against 108 for the sunlit ground: 8 bits do not hold more.</p>
+- **Tiles must be readable by the page.** The correction reads pixels, which needs a server that allows cross-origin reads (CORS). Every basemap MapLibre can draw already does. If a tile cannot be read, the panel says so and nothing is drawn there. Basemaps read by their own reader (a COG, a TileJSON) and the vector basemap are not corrected or sharpened, and the panel says so.
 
 ## Credit
 
-The idea of removing terrain shadows with an elevation model, and of finding the sun by scoring candidate positions against the image, comes from [Mapshaper](https://github.com/mbloch/mapshaper) by Matthew Bloch (MPL-2.0), whose `-deshadow` command and development notes describe the approach. Mapshaper goes much further: per-area suns for mosaics, shadow-edge scoring, a sky share per ground class, small shadows the elevation model misses, and shadows found by their colour. None of its code is used here. For a finished image for print, use Mapshaper.
+The idea of removing terrain shadows from imagery with an elevation model, and of finding the sun by scoring candidate positions against the image, comes from [Mapshaper](https://github.com/mbloch/mapshaper) by Matthew Bloch, released under the [Mozilla Public License 2.0](https://github.com/mbloch/mapshaper/blob/master/LICENSE). Its experimental `-deshadow` command is described in [its development notes](https://github.com/mbloch/mapshaper/blob/master/docs/development/deshadow-notes.md), which is where the approach was read.
+
+Mapshaper goes much further: a sun per area for mosaics, shadow-edge scoring, a sky share per ground class, small shadows the elevation model misses, and shadows found by their colour. For a finished image for print, use Mapshaper.
+
+None of Mapshaper's code is used here. The code was written from the method, not from Mapshaper's source. A line by line comparison of the four files below with Mapshaper's `src/rasters/mapshaper-deshadow.mjs` on 2026-12-30 found no line in common.
 
 The light model is the C-correction: P. M. Teillet, B. Guindon, D. G. Goodenough, "On the slope-aspect correction of multispectral scanner data", Canadian Journal of Remote Sensing 8 (2), 1982.
 
+Building footprints and heights: OpenStreetMap contributors, through [OpenFreeMap](https://openfreemap.org/). The surface model of the Lyon example: IGN, Lidar HD (Licence Ouverte 2.0).
+
 ## Code
 
-- `lib/deshadow.ts`: the model, the sun search, the sky light fit, the correction (pure, tested by `lib/deshadow.test.ts`).
-- `lib/deshadow-protocol.ts`: the `deshadow://` tile protocol and the light of an elevation tile.
+- `lib/deshadow.ts`: the model, the sun search, the sky light fit, the four methods, the light picture, the shared reference, the unsharp mask, building heights on a grid (pure, tested by `lib/deshadow.test.ts`).
+- `lib/deshadow-protocol.ts`: the `deshadow://` tile protocol, the light of an elevation tile, the reference shared by neighbouring tiles.
 - `lib/deshadow-worker.ts`: the worker.
 - `lib/deshadow-estimate.ts`: the view's image and elevation on one grid.
+- `lib/capture-date.ts`: the sun and the time a STAC item states.
 - `components/TerrainControlPanel/deshadow-controls.tsx`: the panel.
