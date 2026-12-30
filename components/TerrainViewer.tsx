@@ -140,7 +140,7 @@ import { blobnessProtocol } from '@/lib/blobness-protocol'
 import { svfProtocol } from '@/lib/svf-protocol'
 import { opennessProtocol } from '@/lib/openness-protocol'
 import { localDominanceProtocol } from '@/lib/local-dominance-protocol'
-import { tellsProtocol } from '@/lib/tells-protocol'
+import { tellsProtocol, MOUND_GPU_POLICY } from '@/lib/tells-protocol'
 import { normalsProtocol } from '@/lib/normals-protocol'
 import { matcapProtocol } from '@/lib/matcap-protocol'
 import { phongProtocol } from '@/lib/phong-protocol'
@@ -2716,7 +2716,7 @@ export function TerrainViewer() {
   // style, but map instances and state exist, so constraints can be checked.
   // `gpu()`: the tiles each GPU path of the relief modes has answered since
   // the page loaded (what "auto" really picked) and the levels kept there.
-  if (import.meta.env.DEV) window.__tv = { mapRefs, state, setState, gpu: () => ({ stats: { ...gpuStats }, levels: gpuLevelCache() }) }
+  if (import.meta.env.DEV) window.__tv = { mapRefs, state, setState, gpu: () => ({ stats: { ...gpuStats }, levels: gpuLevelCache() }), moundGpuPolicy: MOUND_GPU_POLICY }
   const setBookmarks = useSetAtom(bookmarksAtom)
   const setTerrainLibraryOpen = useSetAtom(terrainLibraryOpenAtom)
   const setBasemapLibraryOpen = useSetAtom(basemapLibraryOpenAtom)

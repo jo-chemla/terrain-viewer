@@ -1475,6 +1475,9 @@ export interface TellsSourceProps {
 
 export const TellsSource = memo(({ enabled, terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint, tellsOptions, variant = "filtered", frozen = false, frozenSnapshot = null }: TellsSourceProps) => {
     const clientUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey, titilerEndpoint)
+    // The address reads the GPU setting where the detector follows it
+    // (lib/tells-protocol.ts): a change of the setting draws this again.
+    useAtomValue(reliefComputeAtom)
     if (!enabled || !clientUpstream) return null
     const effectiveOptions = variant === "unfiltered"
         ? { ...tellsOptions, blobnessMin: 0, planMin: 0, detHessianMin: 0 }
@@ -1495,7 +1498,7 @@ export const TellsSource = memo(({ enabled, terrainSource, customTerrainSources,
         <>
             <Source
                 id={sourceId}
-                key={`${sourceId}-${terrainSource}-${clientUpstream.template}-z${clientUpstream.maxzoom}-${effectiveOptions.tellSizeMeters}-${effectiveOptions.radiusPx}-${effectiveOptions.minReliefMeters}-${effectiveOptions.blobnessMin}-${effectiveOptions.planMin}-${effectiveOptions.detHessianMin}-${effectiveOptions.measureScale}-${effectiveOptions.vetoResolution}-${effectiveOptions.polarity}-${effectiveOptions.method}-${effectiveOptions.dogMinDiameterM}-${effectiveOptions.dogMaxDiameterM}-${effectiveOptions.dogThresholdM}-${effectiveOptions.dogEdgeRatio}`}
+                key={`${sourceId}-${terrainSource}-${clientUpstream.template}-z${clientUpstream.maxzoom}-${effectiveOptions.tellSizeMeters}-${effectiveOptions.radiusPx}-${effectiveOptions.minReliefMeters}-${effectiveOptions.blobnessMin}-${effectiveOptions.planMin}-${effectiveOptions.detHessianMin}-${effectiveOptions.measureScale}-${effectiveOptions.vetoResolution}-${effectiveOptions.polarity}-${effectiveOptions.method}-${effectiveOptions.dogMinDiameterM}-${effectiveOptions.dogMaxDiameterM}-${effectiveOptions.dogThresholdM}-${effectiveOptions.dogEdgeRatio}-${/compute=(\w+)/.exec(url)?.[1] ?? "cpu"}`}
                 type="vector"
                 tiles={[url]}
                 maxzoom={tellsSourceMaxzoom(clientUpstream.maxzoom)}

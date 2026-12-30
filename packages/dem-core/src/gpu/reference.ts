@@ -150,6 +150,15 @@ export function runReference(job: GpuJob): Float32Array {
         out[row * n + col] = -bilinearDiff(0, gx, 0, 0, gy, 0, 0, grid[row * gridW + col])
       }
     }
+  } else if (job.kind === "moundLrm") {
+    for (let row = 0; row < n; row++) {
+      const sy = levelCoord(P.LEVEL, 2, row - 1), ly = levelCoord(P.LEVEL + 4, 2, row - 1)
+      for (let col = 0; col < n; col++) {
+        const sx = levelCoord(P.LEVEL, 1, col - 1), lx = levelCoord(P.LEVEL + 4, 1, col - 1)
+        const c = levels[0][clamp(Math.floor(sy), maxY) * levelW + clamp(Math.floor(sx), maxX)]
+        out[row * n + col] = f(bilinearDiff(0, sx, 0, 0, sy, 0, 0, c) - bilinearDiff(1, lx, 0, 0, ly, 0, 0, c))
+      }
+    }
   } else if (job.kind === "window") {
     // One pixel and its neighbours, every height as its difference with the
     // centre pixel (see WINDOW in ./glsl.ts, the same lines).

@@ -15,6 +15,7 @@
 import type { GpuJob, GpuKernel } from "./jobs.ts"
 import { COMPUTE_WGSL } from "./wgsl.ts"
 import { KeptLevels, levelBytes as levelBytesOf, levelStats, levelsKey } from "./kept-levels.ts"
+import { LADDER_PARAM_FLOATS, LADDER_WEIGHTS_AT, LADDER_WGSL, ladderRadius, ladderWeights, type LadderJob } from "./ladder.ts"
 
 // The few parts of WebGPU used here (TypeScript's DOM library has no WebGPU
 // types yet, and the package takes no dependency for them).
@@ -41,7 +42,7 @@ interface GpuDevice {
   createBindGroupLayout(descriptor: { entries: { binding: number; visibility: number; buffer: { type: string } }[] }): GpuBindGroupLayout
   createPipelineLayout(descriptor: { bindGroupLayouts: GpuBindGroupLayout[] }): unknown
   createComputePipelineAsync(descriptor: { layout: unknown; compute: { module: unknown; entryPoint: string } }): Promise<GpuComputePipeline>
-  createBindGroup(descriptor: { layout: GpuBindGroupLayout; entries: { binding: number; resource: { buffer: GpuBuffer } }[] }): unknown
+  createBindGroup(descriptor: { layout: GpuBindGroupLayout; entries: { binding: number; resource: { buffer: GpuBuffer; offset?: number; size?: number } }[] }): unknown
   createCommandEncoder(): GpuCommandEncoder
   pushErrorScope(filter: "validation" | "out-of-memory"): void
   popErrorScope(): Promise<{ message: string } | null>
@@ -87,6 +88,8 @@ interface State {
   kept: KeptLevels<GpuBuffer>
   /** Mapped-read buffers free for a job, by size. */
   readBuffers: Map<number, GpuBuffer[]>
+  /** The blur ladder's own layout, pipeline and buffers (./ladder.ts). */
+  ladder?: { layout: GpuBindGroupLayout; pipeline: Promise<GpuComputePipeline>; buffers: (GpuBuffer | null)[] }
 }
 
 /** undefined: not asked yet. A promise of null: this browser cannot. */
@@ -183,6 +186,94 @@ function bufferOf(s: State, slot: number, bytes: number, usage: number): GpuBuff
   const buffer = s.device.createBuffer({ size: Math.max(16, Math.ceil(bytes / 4) * 4), usage })
   s.buffers[slot] = buffer
   return buffer
+}
+
+/** Runs a blur ladder (./ladder.ts): one grid a level, or null when WebGPU
+ *  cannot (as runWebgpu). Every pass of every level is sent in one go and the
+ *  levels come back in one mapped buffer. */
+export async function runWebgpuLadder(job: LadderJob): Promise<Float32Array[] | null> {
+  const s = await readyInTime()
+  if (!s) return null
+  const { device } = s
+  const { w, h } = job, count = w * h, levels = job.sigmas.length
+  const outBytes = levels * count * 4
+  if (outBytes > device.limits.maxStorageBufferBindingSize) return null
+  try {
+    if (!s.ladder) {
+      const layout = device.createBindGroupLayout({
+        entries: [0, 1, 2].map((binding) => ({ binding, visibility: STAGE_COMPUTE, buffer: { type: binding === 2 ? "storage" : "read-only-storage" } })),
+      })
+      s.ladder = {
+        layout, buffers: [null, null, null, null],
+        pipeline: device.createComputePipelineAsync({
+          layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+          compute: { module: device.createShaderModule({ code: LADDER_WGSL }), entryPoint: "main" },
+        }),
+      }
+    }
+    const ladder = s.ladder
+    const pipeline = await ladder.pipeline
+    // From here to submit nothing awaits (see runWebgpu).
+    device.pushErrorScope("out-of-memory")
+    device.pushErrorScope("validation")
+    const buffer = (slot: number, bytes: number, usage: number): GpuBuffer => {
+      const have = ladder.buffers[slot]
+      if (have && have.size >= bytes) return have
+      have?.destroy()
+      return (ladder.buffers[slot] = device.createBuffer({ size: Math.max(16, Math.ceil(bytes / 4) * 4), usage }))
+    }
+    // Two passes a level: along the rows into `tmp`, along the columns of it
+    // into the level's place in `out`.
+    const params = new Float32Array(levels * 2 * LADDER_PARAM_FLOATS)
+    job.sigmas.forEach((sigma, j) => {
+      const weights = ladderWeights(sigma), rad = ladderRadius(sigma)
+      for (let axis = 0; axis < 2; axis++) {
+        const at = (j * 2 + axis) * LADDER_PARAM_FLOATS
+        params.set([w, h, axis === 0 ? 1 : 0, axis, rad, axis === 0 ? 0 : j * count], at)
+        params.set(weights, at + LADDER_WEIGHTS_AT)
+      }
+    })
+    const paramBuffer = buffer(0, params.byteLength, STORAGE | COPY_DST)
+    const base = buffer(1, count * 4, STORAGE | COPY_DST)
+    const tmp = buffer(2, count * 4, STORAGE)
+    const out = buffer(3, outBytes, STORAGE | COPY_SRC)
+    device.queue.writeBuffer(paramBuffer, 0, params)
+    device.queue.writeBuffer(base, 0, job.base)
+    const free = s.readBuffers.get(outBytes) ?? []
+    s.readBuffers.set(outBytes, free)
+    const read = free.pop() ?? device.createBuffer({ size: outBytes, usage: MAP_READ | COPY_DST })
+    const encoder = device.createCommandEncoder()
+    const pass = encoder.beginComputePass()
+    pass.setPipeline(pipeline)
+    const stride = LADDER_PARAM_FLOATS * 4
+    for (let i = 0; i < levels * 2; i++) {
+      pass.setBindGroup(0, device.createBindGroup({
+        layout: ladder.layout,
+        entries: [
+          { binding: 0, resource: { buffer: paramBuffer, offset: i * stride, size: stride } },
+          { binding: 1, resource: { buffer: i % 2 ? tmp : base } },
+          { binding: 2, resource: { buffer: i % 2 ? out : tmp } },
+        ],
+      }))
+      pass.dispatchWorkgroups(Math.ceil(w / WORKGROUP), Math.ceil(h / WORKGROUP))
+    }
+    pass.end()
+    encoder.copyBufferToBuffer(out, 0, read, 0, outBytes)
+    device.queue.submit([encoder.finish()])
+    const refused = Promise.all([device.popErrorScope(), device.popErrorScope()])
+    const mapped = read.mapAsync(MAP_MODE_READ)
+    refused.catch(() => {})
+    mapped.catch(() => {})
+    const done = await within(Promise.all([refused, mapped]), webgpuTimeouts.readMs)
+    if (done === LATE) { read.destroy(); return null }
+    if (done[0][0] || done[0][1]) { read.unmap(); free.push(read); return null }
+    const values = new Float32Array(read.getMappedRange().slice(0))
+    read.unmap()
+    free.push(read)
+    return job.sigmas.map((_, j) => values.subarray(j * count, (j + 1) * count))
+  } catch {
+    return null
+  }
 }
 
 /** Runs a job: n × n values, or null when WebGPU cannot (unsupported, the

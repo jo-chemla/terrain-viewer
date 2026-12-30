@@ -39,6 +39,9 @@ export interface MoundLrmKernelInput {
   detHessianMin: number
   measureScale: boolean
   vetoResolution: "fine" | "coarse"
+  /** Where the first grid is computed (./mound-gpu.ts, in a worker of the
+   *  pool). Absent or "cpu": here. */
+  compute?: "cpu" | "webgl2" | "webgpu" | "auto"
 }
 
 /** Numbers a candidate in the answer of computeMoundLrm: row, column (tile
@@ -129,8 +132,9 @@ function measureHalfMaxRadiusPx(
 }
 
 /** The candidates of one tile, MOUND_LRM_FIELDS numbers each, strongest
- *  relief first. */
-export function computeMoundLrm(input: MoundLrmKernelInput): Float64Array {
+ *  relief first. `given` is the first grid (the small smoothed ground minus
+ *  the large one, (n + 2)² values) when a GPU path has computed it. */
+export function computeMoundLrm(input: MoundLrmKernelInput, given?: Float32Array | null): Float64Array {
   const { n, groundResM, small: ancestorSmall, large: ancestorLarge, native: nativeGrid } = input
   const lowpassAt = (a: MoundScaleGrid, row: number, col: number) => sampleScale(a, n, row, col)
   const lowpassValid = (a: MoundScaleGrid, row: number, col: number) => validScale(a, n, row, col)
@@ -141,18 +145,19 @@ export function computeMoundLrm(input: MoundLrmKernelInput): Float64Array {
   // serves both polarities: its local maxima are mounds, its local minima pits.
   const haloA = 1
   const strideA = n + 2 * haloA
-  const aGrid = new Float32Array(strideA * strideA)
+  const aGrid = given && given.length === strideA * strideA ? given : new Float32Array(strideA * strideA)
+  const fill = aGrid !== given
   // Nodata (a VRT gap, the outside of a LiDAR block) decodes as elevation 0,
   // so a DoG that blends a hole reads the coverage edge as a 30 m cliff and
   // lines every edge with a mound inside and a huge pit outside. A cell is
   // only trusted when every pixel both lowpass samples blend is real.
   const holes = !!(ancestorSmall.paddedValid || ancestorLarge.paddedValid || nativeGrid?.paddedValid)
   const validA = holes ? new Uint8Array(strideA * strideA) : null
-  for (let pr = 0; pr < strideA; pr++) {
+  for (let pr = 0; (fill || validA) && pr < strideA; pr++) {
     const row = pr - haloA
     for (let pc = 0; pc < strideA; pc++) {
       const col = pc - haloA
-      aGrid[pr * strideA + pc] = lowpassAt(ancestorSmall, row, col) - lowpassAt(ancestorLarge, row, col)
+      if (fill) aGrid[pr * strideA + pc] = lowpassAt(ancestorSmall, row, col) - lowpassAt(ancestorLarge, row, col)
       if (validA) validA[pr * strideA + pc] = lowpassValid(ancestorSmall, row, col) && lowpassValid(ancestorLarge, row, col) ? 1 : 0
     }
   }

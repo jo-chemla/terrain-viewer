@@ -16,7 +16,7 @@ import { buildHorizonRays, horizonDirections, FAR_SUB_ANGLES, type HorizonKernel
 import type { LocalDominanceKernelInput } from "../kernels/local-dominance.ts"
 import type { ShadowKernelInput } from "../kernels/shadow.ts"
 
-export type GpuKernel = "horizon" | "localDominance" | "localRelief" | "shadow" | "window"
+export type GpuKernel = "horizon" | "localDominance" | "localRelief" | "shadow" | "window" | "moundLrm"
 
 /** The measures of the "window" kernel: one pixel and its neighbours, 3 × 3
  *  (slope to shape-index) or, for the structure tensor's three, 5 × 5. The
@@ -263,6 +263,30 @@ export function windowJob(input: WindowGpuInput): GpuJob | null {
   params[P.MEASURE] = index
   params[P.INV_RES] = 1 / pixelSizeM
   return { kind: "window", n, params, grid: padded, gridW: stride, gridH: padded.length / stride, aux: EMPTY, auxW: 1, auxH: 1, levels: [], levelW: 1, levelH: 1 }
+}
+
+/** One of the two smoothed grounds of the mound detector's local relief
+ *  method (MoundScaleGrid of ../mounds/mound-lrm.ts). */
+export interface MoundLrmGpuLevel { padded: Float32Array; stride: number; scale: number; xOffsetTiles: number; yOffsetTiles: number }
+
+/** The first grid of the mound detector's local relief method: the small
+ *  smoothed ground minus the large one, on the tile and one pixel around it
+ *  ((n + 2)² values, the `aGrid` of computeMoundLrm). Null when the two
+ *  levels are not of one size. */
+export function moundLrmJob(input: { n: number; small: MoundLrmGpuLevel; large: MoundLrmGpuLevel }): GpuJob | null {
+  const { n, small, large } = input
+  const levelW = small.stride
+  if (large.stride !== levelW || large.padded.length !== small.padded.length || small.padded.length % levelW !== 0) return null
+  const levelH = small.padded.length / levelW
+  const params = baseParams(n + 2, 1, 1, levelW, levelH)
+  params[P.HALO] = 1
+  params[P.LEVELS] = 2
+  ;[small, large].forEach((level, i) => {
+    params[P.LEVEL + 4 * i] = level.scale
+    params[P.LEVEL + 4 * i + 1] = level.xOffsetTiles * n
+    params[P.LEVEL + 4 * i + 2] = level.yOffsetTiles * n
+  })
+  return { kind: "moundLrm", n: n + 2, params, grid: EMPTY, gridW: 1, gridH: 1, aux: EMPTY, auxW: 1, auxH: 1, levels: [small.padded, large.padded], levelW, levelH }
 }
 
 /** Cast shadows, as a march of each pixel toward the sun: 1 in shadow, 0

@@ -59,10 +59,10 @@ import vtpbf from "vt-pbf"
 import {
   fetchPaddedElevationGrid, tileRowToLatRad, groundResolutionM, RAD_TO_DEG, radiusToLevels,
   runRasterKernel, kernelNumbers, moundDogBlobs, yieldToMainThread, MOUND_LRM_FIELDS,
-  type MoundScaleGrid, type RasterKernelInputs,
+  type ComputePath, type MoundScaleGrid, type RasterKernelInputs,
 } from "@iconem/dem-core"
 import type { DemAddress } from "../address.ts"
-import { dogHaloPx, sigmaForDiameter } from "./dog-blobs.ts"
+import { dogHaloPx, dogLadder, sigmaForDiameter } from "./dog-blobs.ts"
 
 
 /** Which extrema the detector reports: local maxima of the DoG relief
@@ -147,6 +147,38 @@ export interface MoundOptions {
    *  itself is built from, so the veto values stay well-behaved at the same
    *  positions A already found. Defaults to "coarse". */
   vetoResolution: "fine" | "coarse"
+  /** Where the detector's first step is computed: the blurs of method "dog",
+   *  the first grid of method "lrm". "cpu" (the default): all of it by the CPU
+   *  kernels. A GPU path is used only where moundGpuPath says it pays; the
+   *  extrema, the vetoes and the tags are the CPU's code on every path. */
+  compute?: ComputePath
+}
+
+/** The cases a GPU path is used for, measured on 2026-12-30 (docs:
+ *  dev/performance, "The mound detector on the GPU"). Everything else is
+ *  computed by the CPU kernels whatever `compute` says.
+ *
+ *  Method "dog": by the size of the tile's work, the cells of its working
+ *  grid times its blur levels (dogWork). On 512 px tiles at zoom 12 that is
+ *  0.6 million for 100 to 600 m, 2.2 for 10 to 60 m, 4.6 for 30 to 200 m.
+ *  WebGPU was 2 to 4 times faster than four workers at the three; WebGL 2
+ *  3.6 times at the largest, 1.4 at the middle one, and within the noise of a
+ *  pan at the smallest. Nothing smaller was measured.
+ *
+ *  Method "lrm": no. Its points are the CPU's exactly and a screen of tiles
+ *  takes 135 ms against 189, but a pan shows no gain (the wait is for the
+ *  ancestor tiles). */
+export const MOUND_GPU_POLICY: { dogMinWork: Record<Exclude<ComputePath, "cpu">, number>; lrm: boolean } = {
+  dogMinWork: { webgpu: 500000, auto: 500000, webgl2: 2000000 },
+  lrm: false,
+}
+
+/** The path a mound tile is computed on: `compute` where the policy keeps it,
+ *  else "cpu". `work` is dogWork (method "dog"). */
+export function moundGpuPath(compute: ComputePath | undefined, method: MoundMethod, work = 0): ComputePath {
+  if (!compute || compute === "cpu") return "cpu"
+  if (method === "lrm") return MOUND_GPU_POLICY.lrm ? compute : "cpu"
+  return work >= MOUND_GPU_POLICY.dogMinWork[compute] ? compute : "cpu"
 }
 
 export const MOUND_DOG_DEFAULTS = { minDiameterM: 10, maxDiameterM: 60, thresholdM: 0.5, edgeRatio: 6 } as const
@@ -166,6 +198,7 @@ export const MOUND_DEFAULTS: MoundOptions = {
   detHessianMin: 0,
   measureScale: false,
   vetoResolution: "coarse",
+  compute: "cpu",
 }
 
 async function fetchAncestorScale(
@@ -189,6 +222,8 @@ async function fetchAncestorScale(
  *  are in hand, and a dropped tile would never reach a result cache. */
 async function runMoundKernel<K extends "moundLrm" | "moundDog">(dem: DemAddress, kind: K, input: RasterKernelInputs[K]): Promise<Uint8ClampedArray<ArrayBuffer>> {
   if (dem.core.pool.inWorker()) return dem.core.pool.compute(kind, input)
+  // No worker: the CPU kernel, here. A GPU path is the workers' only (its
+  // reads would hold this thread).
   await yieldToMainThread()
   return runRasterKernel({ kind, input } as Parameters<typeof runRasterKernel>[0])
 }
@@ -214,6 +249,7 @@ async function dogTile(
   const grid = await fetchPaddedElevationGrid(dem.core, dem.tiles, dem.encoding, z, x, y, n, signal, halo)
   const blobs = moundDogBlobs(await runMoundKernel(dem, "moundDog", {
     padded: grid.padded, stride: grid.stride, halo, n, groundResM, options: dogOpts, valid: grid.paddedValid,
+    compute: moundGpuPath(opts.compute, "dog", dogWork(grid.stride, dogOpts, groundResM)),
   }))
   const extent = 4096
   const features = blobs.map((b) => ({
@@ -230,6 +266,13 @@ async function dogTile(
   const layers = { [layer]: { features } } as unknown as Parameters<typeof vtpbf.fromGeojsonVt>[0]
   return new Uint8Array(vtpbf.fromGeojsonVt(layers, { version: 2, extent }))
 }
+/** What a tile of method "dog" costs: the cells of its working grid times
+ *  its blur levels (dogSetup's own numbers, without making the grid). */
+export function dogWork(stride: number, opts: { minDiameterM: number; maxDiameterM: number }, groundResM: number): number {
+  const ladder = dogLadder(stride, opts, groundResM)
+  return ladder.m * ladder.m * ladder.levels
+}
+
 /** σ range (meters) the DoG method searches for a diameter range, for the panel. */
 export const dogSigmaRangeM = (minDiameterM: number, maxDiameterM: number) =>
   [sigmaForDiameter(minDiameterM), sigmaForDiameter(maxDiameterM)] as const
@@ -278,6 +321,7 @@ export async function moundTile(
     polarity: opts.polarity, tellSizeMeters: opts.tellSizeMeters, minReliefMeters: opts.minReliefMeters,
     blobnessMin: opts.blobnessMin, planMin: opts.planMin, detHessianMin: opts.detHessianMin,
     measureScale: opts.measureScale, vetoResolution: opts.vetoResolution,
+    compute: moundGpuPath(opts.compute, "lrm"),
   }))
 
   const geojsonFeatures: { type: 1; geometry: [[number, number]]; tags: Record<string, number> }[] = []

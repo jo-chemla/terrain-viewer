@@ -137,6 +137,21 @@ void main() {
 }
 `
 
+// The mound detector's first grid: the small smoothed ground minus the large
+// one, both read as differences with a pixel of the small one.
+const MOUND_LRM = `${COMMON}
+void main() {
+  int row = int(gl_FragCoord.y) - 1, col = int(gl_FragCoord.x) - 1;
+  float sx = levelCoord(${P.LEVEL}, 1, col), sy = levelCoord(${P.LEVEL}, 2, row);
+  float lx = levelCoord(${P.LEVEL + 4}, 1, col), ly = levelCoord(${P.LEVEL + 4}, 2, row);
+  int maxX = int(u_p[${P.LEVEL_W}]) - 1, maxY = int(u_p[${P.LEVEL_H}]) - 1;
+  float c = texelFetch(u_levels, ivec3(clamp(int(floor(sx)), 0, maxX), clamp(int(floor(sy)), 0, maxY), 0), 0).r;
+  float s = bilinearDiff(0, sx, vec2(0.0), sy, vec2(0.0), c);
+  float l = bilinearDiff(1, lx, vec2(0.0), ly, vec2(0.0), c);
+  o_value = vec4(s - l, 0.0, 0.0, 1.0);
+}
+`
+
 const SHADOW = `${COMMON}
 void main() {
   int row = int(gl_FragCoord.y), col = int(gl_FragCoord.x);
@@ -267,4 +282,5 @@ export const FRAGMENT_GLSL: Record<GpuKernel, string> = {
   localRelief: LOCAL_RELIEF,
   shadow: SHADOW,
   window: WINDOW,
+  moundLrm: MOUND_LRM,
 }

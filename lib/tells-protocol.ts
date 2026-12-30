@@ -11,10 +11,11 @@ import type { TileImage } from "./tile-image"
 // See components/LayersAndSources/MapLayers.tsx.
 
 import { appDemCore, buildProtocolUrl, type UpstreamEncoding } from "./normal-derived-protocol"
-import { moundTile, MOUND_DEFAULTS as TELLS_DEFAULTS, type MoundOptions as TellsOptions } from "@iconem/maplibre-dem-modes/mounds"
+import { moundTile, MOUND_DEFAULTS as TELLS_DEFAULTS, MOUND_GPU_POLICY, type MoundOptions as TellsOptions } from "@iconem/maplibre-dem-modes/mounds"
+import { reliefComputeOf, reliefComputeQuery } from "./relief-compute"
 
 export {
-  dogSigmaRangeM, MOUND_DOG_DEFAULTS as TELLS_DOG_DEFAULTS,
+  MOUND_GPU_POLICY, dogSigmaRangeM, MOUND_DOG_DEFAULTS as TELLS_DOG_DEFAULTS,
   type MoundOptions as TellsOptions, type MoundPolarity as TellsPolarity, type MoundMethod as TellsMethod,
 } from "@iconem/maplibre-dem-modes/mounds"
 
@@ -58,7 +59,7 @@ export function buildTellsProtocolUrl(
       dEdge: String(o.dogEdgeRatio),
       polarity: o.polarity,
     })
-    return `${base}?${dog.toString()}`
+    return `${base}?${dog.toString()}${tellsComputeQuery("dog")}`
   }
   const params = new URLSearchParams({
     tellSize: String(o.tellSizeMeters),
@@ -71,7 +72,15 @@ export function buildTellsProtocolUrl(
     polarity: o.polarity,
     vetoRes: o.vetoResolution,
   })
-  return `${base}?${params.toString()}`
+  return `${base}?${params.toString()}${tellsComputeQuery("lrm")}`
+}
+
+/** The setting "GPU compute for relief modes" in a mound address: only for a
+ *  method the detector's policy gives a GPU path to (MOUND_GPU_POLICY: the
+ *  difference of Gaussians, where a tile is large enough). For the local
+ *  relief method the address, and so the cached tiles, are those of the CPU. */
+function tellsComputeQuery(method: "dog" | "lrm"): string {
+  return method === "dog" || MOUND_GPU_POLICY.lrm ? reliefComputeQuery("&") : ""
 }
 
 function num(q: URLSearchParams, key: string, fallback: number): number {
@@ -110,6 +119,7 @@ export async function tellsProtocol(
     dogMaxDiameterM: num(q, "dMax", TELLS_DEFAULTS.dogMaxDiameterM),
     dogThresholdM: num(q, "dThr", TELLS_DEFAULTS.dogThresholdM),
     dogEdgeRatio: num(q, "dEdge", TELLS_DEFAULTS.dogEdgeRatio),
+    compute: reliefComputeOf(q.get("compute") ?? undefined),
   }
   const data = await moundTile({ core: appDemCore, tiles: upstreamTemplate, encoding, tileSize: n }, z, x, y, opts, signal, "tells")
   return { data }
