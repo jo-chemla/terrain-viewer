@@ -272,3 +272,18 @@ test("unsharp mask: a flat image is unchanged, an edge gains contrast", () => {
   assert.ok(edge[7 * 4] < 80 && edge[8 * 4] > 160, `${edge[7 * 4]} ${edge[8 * 4]}`)
   assert.equal(edge[0], 80); assert.equal(edge[3], 255)
 })
+
+import { addBuildingHeights } from "./deshadow"
+
+test("buildings stood on the elevations: a footprint with a courtyard, on sloping ground", () => {
+  const w = 12, h = 12, ground = new Float32Array(w * h).map((_, i) => (i % w) * 2)
+  const grid = ground.slice()
+  const outer = [[2, 2], [9, 2], [9, 9], [2, 9], [2, 2]], hole = [[4, 4], [7, 4], [7, 7], [4, 7], [4, 4]]
+  const raised = addBuildingHeights(grid, ground, w, h, [{ rings: [outer, hole], height: 20 }, { rings: [outer], height: 0 }])
+  assert.equal(raised, 7 * 7 - 3 * 3)
+  assert.equal(grid[3 * w + 3], ground[3 * w + 3] + 20, "a roof")
+  assert.equal(grid[5 * w + 5], ground[5 * w + 5], "the courtyard")
+  assert.equal(grid[0], ground[0]); assert.equal(grid[9 * w + 9], ground[9 * w + 9], "outside")
+  // A footprint past the grid's edge is cut, not an error.
+  assert.equal(addBuildingHeights(grid, ground, w, h, [{ rings: [[[-5, -5], [1, -5], [1, 1], [-5, 1], [-5, -5]]], height: 5 }]), 1)
+})

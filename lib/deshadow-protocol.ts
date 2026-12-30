@@ -4,7 +4,7 @@
 // and the image is divided by it (lib/deshadow.ts has the model, the docs
 // page features/shadow-removal the method and its limits).
 //
-//   deshadow://<azimuth>/<altitude>/<sky>/<strength>/<method>,<show>,<sharpen>,<radius>/<encoding>/<dem tile size>/<dem minzoom>/<light maxzoom>/<xyz|tms>/<encoded DEM template>/<encoded image template>/{z}/{x}/{y}
+//   deshadow://<azimuth>/<altitude>/<sky>/<strength>/<method>,<show>,<sharpen>,<radius>,<buildings 0|1>/<encoding>/<dem tile size>/<dem minzoom>/<light maxzoom>/<xyz|tms>/<encoded DEM template>/<encoded image template>/{z}/{x}/{y}
 //
 // The light of a DEM tile is computed once (the app's shadow kernel in its
 // worker pool, plus the incidence in the worker here) and kept: every image
@@ -19,10 +19,11 @@ import { appDemCore, formatUrlNumber, type UpstreamEncoding } from "./normal-der
 import { customScheme, fetchTileBitmap } from "./protocol-registry"
 import { computeShadowTile } from "./shadow-kernel"
 import { shadowInput } from "@iconem/maplibre-dem-modes/lighting"
-import { cornerRefs, lightTileFor, type CorrectionParams, type DeshadowMethod, type LitStats, type Sun } from "./deshadow"
+import { requestOsmBuildingPolygons, BUILDING_TILE_ZOOM } from "./building-tiles"
+import { addBuildingHeights, cornerRefs, lightTileFor, type CorrectionParams, type DeshadowMethod, type LitStats, type Sun } from "./deshadow"
 import type { DeshadowEstimateJob, DeshadowEstimateResult, DeshadowJob, DeshadowReply } from "./deshadow-worker"
 
-const DESHADOW_URL_RE = /^deshadow:\/\/(-?[\d.]+)\/(-?[\d.]+)\/([\d.]+)\/([\d.]+)\/([a-z]+),([a-z]+),([\d.]+),([\d.]+)\/(terrarium|mapbox)\/(\d+)\/(\d+)\/(\d+)\/(xyz|tms)\/([^/]+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
+const DESHADOW_URL_RE = /^deshadow:\/\/(-?[\d.]+)\/(-?[\d.]+)\/([\d.]+)\/([\d.]+)\/([a-z]+),([a-z]+),([\d.]+),([\d.]+),([01])\/(terrarium|mapbox)\/(\d+)\/(\d+)\/(\d+)\/(xyz|tms)\/([^/]+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
 
 /** Under this zoom an image tile is passed through: a tile spans whole
  *  ranges, and what is drawn there is a composite of many days. */
@@ -50,22 +51,30 @@ export interface DeshadowSettings extends Sun {
   /** Unsharp mask: amount (0 is none) and radius in pixels. */
   sharpen: number
   sharpenRadius: number
+  /** Zooms added to the light's finest zoom (lightMaxzoom). */
+  detail?: number
+  /** OpenStreetMap's buildings stood on the elevations before the light is
+   *  computed (a terrain model holds none), from zoom 14 of the light. */
+  buildings?: boolean
 }
 /** Whether these settings change the image at all. */
 export const deshadowActive = (s: DeshadowSettings | null | undefined): s is DeshadowSettings => !!s && (s.method !== "off" || s.sharpen > 0)
 const NO_DEM: DeshadowDem = { template: "none", encoding: "terrarium", tileSize: 256 }
 
-export function lightMaxzoom(dem: Pick<DeshadowDem, "tileSize" | "maxzoom">): number {
-  return Math.min(dem.maxzoom ?? 22, LIGHT_MAXZOOM_512 + (dem.tileSize >= 512 ? 0 : 1))
+/** `detail` zooms finer than the default: each one halves the light's cell
+ *  and the distance shadows are followed (for buildings in a surface model). */
+export const DESHADOW_DETAIL_MAX = 4
+export function lightMaxzoom(dem: Pick<DeshadowDem, "tileSize" | "maxzoom">, detail = 0): number {
+  return Math.min(dem.maxzoom ?? 22, LIGHT_MAXZOOM_512 + (dem.tileSize >= 512 ? 0 : 1) + Math.min(DESHADOW_DETAIL_MAX, Math.max(0, Math.round(detail))))
 }
 
-const settingsKey = (s: DeshadowSettings) => `${formatUrlNumber(s.azimuthDeg)}/${formatUrlNumber(s.altitudeDeg)}/${formatUrlNumber(s.sky)}/${formatUrlNumber(s.strength)}/${s.method},${s.show},${formatUrlNumber(s.sharpen)},${formatUrlNumber(s.sharpenRadius)}`
+const settingsKey = (s: DeshadowSettings) => `${formatUrlNumber(s.azimuthDeg)}/${formatUrlNumber(s.altitudeDeg)}/${formatUrlNumber(s.sky)}/${formatUrlNumber(s.strength)}/${s.method},${s.show},${formatUrlNumber(s.sharpen)},${formatUrlNumber(s.sharpenRadius)},${s.buildings ? 1 : 0}`
 
 /** `dem` null: no elevation to light the image with, the removal is left out. */
 export function buildDeshadowUrl(imageTemplate: string, scheme: "xyz" | "tms" | undefined, demOrNull: DeshadowDem | null, settings: DeshadowSettings): string {
   const dem = demOrNull ?? NO_DEM
   const s: DeshadowSettings = demOrNull ? settings : { ...settings, method: "off" }
-  return `deshadow://${settingsKey(s)}/${dem.encoding}/${dem.tileSize}/${dem.minzoom ?? 0}/${lightMaxzoom(dem)}/${scheme === "tms" ? "tms" : "xyz"}/${encodeURIComponent(dem.template)}/${encodeURIComponent(imageTemplate)}/{z}/{x}/{y}`
+  return `deshadow://${settingsKey(s)}/${dem.encoding}/${dem.tileSize}/${dem.minzoom ?? 0}/${lightMaxzoom(dem, s.detail)}/${scheme === "tms" ? "tms" : "xyz"}/${encodeURIComponent(dem.template)}/${encodeURIComponent(imageTemplate)}/{z}/{x}/{y}`
 }
 
 /** Whether a source's tiles can go through deshadow://: one tile template
@@ -181,14 +190,41 @@ export async function estimateInWorker(job: Omit<DeshadowEstimateJob, "id" | "ki
   throw new Error("error" in reply ? reply.error : "no estimate")
 }
 
+// ─── buildings on the elevations ────────────────────────────────────────────
+
+/** Under this zoom of the light a cell is wider than a house. */
+const BUILDINGS_MIN_LIGHT_ZOOM = 14
+const buildingsOwner = {}
+
+/** A copy of a padded grid (the tile z/x/y of n cells with `halo` cells
+ *  around) with OpenStreetMap's buildings stood on it. */
+async function withBuildings(padded: Float32Array, stride: number, n: number, halo: number, z: number, x: number, y: number): Promise<Float32Array> {
+  const k = 2 ** (BUILDING_TILE_ZOOM - z), cells = 2 ** z * n
+  // The grid's extent in building tiles.
+  const bx0 = Math.floor((x - halo / n) * k), bx1 = Math.floor((x + 1 + halo / n) * k - 1e-9)
+  const by0 = Math.floor((y - halo / n) * k), by1 = Math.floor((y + 1 + halo / n) * k - 1e-9)
+  if ((bx1 - bx0 + 1) * (by1 - by0 + 1) > 36) return padded
+  const world = 2 ** BUILDING_TILE_ZOOM
+  const jobs: Promise<Awaited<ReturnType<typeof requestOsmBuildingPolygons>>>[] = []
+  for (let ty = Math.max(0, by0); ty <= Math.min(world - 1, by1); ty++) for (let tx = bx0; tx <= bx1; tx++) jobs.push(requestOsmBuildingPolygons(((tx % world) + world) % world, ty, buildingsOwner))
+  const lists = await Promise.all(jobs)
+  const out = padded.slice()
+  const ox = x * n - halo, oy = y * n - halo
+  for (const list of lists) {
+    if (!list) continue
+    addBuildingHeights(out, padded, stride, stride, list.map((b) => ({ height: b.height, rings: b.rings.map((ring) => ring.map(([mx, my]) => [mx * cells - ox, my * cells - oy])) })))
+  }
+  return out
+}
+
 // ─── the light of a DEM tile ────────────────────────────────────────────────
 
 const lights = new Map<string, Promise<Uint8Array | null>>()
 
 /** E (bytes) of one DEM tile for one sun, n x n; null where the DEM has no
  *  tile. Kept: the image tiles over it share it. */
-export function demTileLight(dem: DeshadowDem, z: number, x: number, y: number, sun: Sun): Promise<Uint8Array | null> {
-  const key = `${dem.template}|${dem.encoding}|${dem.tileSize}|${z}/${x}/${y}|${formatUrlNumber(sun.azimuthDeg)}/${formatUrlNumber(sun.altitudeDeg)}`
+export function demTileLight(dem: DeshadowDem, z: number, x: number, y: number, sun: Sun, buildings = false): Promise<Uint8Array | null> {
+  const key = `${dem.template}|${dem.encoding}|${dem.tileSize}|${z}/${x}/${y}|${formatUrlNumber(sun.azimuthDeg)}/${formatUrlNumber(sun.altitudeDeg)}|${buildings ? "b" : ""}`
   const hit = lights.get(key)
   if (hit) { lights.delete(key); lights.set(key, hit); return hit }
   const n = dem.tileSize
@@ -196,7 +232,8 @@ export function demTileLight(dem: DeshadowDem, z: number, x: number, y: number, 
     // Its own signal: the tiles sharing this light come and go.
     const signal = new AbortController().signal
     const options = { azimuthDeg: sun.azimuthDeg, altitudeDeg: sun.altitudeDeg, radiusPx: n }
-    const input = await shadowInput({ core: appDemCore, tiles: dem.template, encoding: dem.encoding, tileSize: n }, z, x, y, options, signal)
+    let input = await shadowInput({ core: appDemCore, tiles: dem.template, encoding: dem.encoding, tileSize: n }, z, x, y, options, signal)
+    if (buildings && z >= BUILDINGS_MIN_LIGHT_ZOOM) input = { ...input, padded: await withBuildings(input.padded, input.stride, n, input.radiusPx, z, x, y) }
     let shadow: Uint8ClampedArray
     if (appDemCore.pool.inWorker()) shadow = await appDemCore.pool.compute("shadow", input)
     else { shadow = new Uint8ClampedArray(n * n * 4); computeShadowTile(input, shadow) }
@@ -226,7 +263,7 @@ function lightWindow(light: Uint8Array, n: number, x0: number, y0: number, size:
 
 // ─── the sunlit reference, shared by neighbouring tiles ─────────────────────
 
-interface TileAddress { imageTemplate: string; tms: boolean; dem: DeshadowDem; demMin: number; lightMax: number; sun: Sun }
+interface TileAddress { imageTemplate: string; tms: boolean; dem: DeshadowDem; demMin: number; lightMax: number; sun: Sun; buildings: boolean }
 
 const tileStatsKept = new Map<string, Promise<LitStats | null>>()
 
@@ -235,13 +272,13 @@ const tileStatsKept = new Map<string, Promise<LitStats | null>>()
  *  it and beside it reads them. */
 function tileStats(a: TileAddress, z: number, x: number, y: number): Promise<LitStats | null> {
   const n = a.dem.tileSize
-  const key = `${a.imageTemplate}|${a.tms}|${a.dem.template}|${n}|${formatUrlNumber(a.sun.azimuthDeg)}/${formatUrlNumber(a.sun.altitudeDeg)}|${z}/${x}/${y}`
+  const key = `${a.imageTemplate}|${a.tms}|${a.dem.template}|${n}|${formatUrlNumber(a.sun.azimuthDeg)}/${formatUrlNumber(a.sun.altitudeDeg)}|${a.buildings ? "b" : ""}|${z}/${x}/${y}`
   const hit = tileStatsKept.get(key)
   if (hit) { tileStatsKept.delete(key); tileStatsKept.set(key, hit); return hit }
   const job = (async (): Promise<LitStats | null> => {
     const lt = lightTileFor(z, x, y, n, a.demMin, a.lightMax)
     if (!lt) return null
-    const light = await demTileLight(a.dem, lt.z, lt.x, lt.y, a.sun)
+    const light = await demTileLight(a.dem, lt.z, lt.x, lt.y, a.sun, a.buildings)
     if (!light) return null
     const win = lightWindow(light, n, lt.x0, lt.y0, lt.size)
     const url = expandTileTemplate(a.imageTemplate, z, x, y, a.tms)
@@ -282,9 +319,10 @@ const aborted = () => new DOMException("Aborted", "AbortError")
 export async function deshadowProtocol(params: { url: string }, abortController: AbortController): Promise<{ data: ImageBitmap }> {
   const m = params.url.match(DESHADOW_URL_RE)
   if (!m) throw new Error(`Invalid deshadow protocol URL: ${params.url.slice(0, 160)}`)
-  const [, az, alt, sky, strength, method, show, sharpenStr, radiusStr, encoding, nStr, demMin, lightMax, scheme, demEnc, imageEnc, zStr, xStr, yStr] = m
+  const [, az, alt, sky, strength, method, show, sharpenStr, radiusStr, buildingsStr, encoding, nStr, demMin, lightMax, scheme, demEnc, imageEnc, zStr, xStr, yStr] = m
   const signal = abortController.signal
-  const key = `${az}/${alt}/${sky}/${strength}/${method},${show},${sharpenStr},${radiusStr}`
+  const key = `${az}/${alt}/${sky}/${strength}/${method},${show},${sharpenStr},${radiusStr},${buildingsStr}`
+  const buildings = buildingsStr === "1"
   const stale = () => signal.aborted || (!!currentKey && key !== currentKey)
   const z = +zStr, x = +xStr, y = +yStr, n = +nStr
   const sun: Sun = { azimuthDeg: +az, altitudeDeg: +alt }
@@ -330,10 +368,10 @@ export async function deshadowProtocol(params: { url: string }, abortController:
   if (method === "off" || show === "original") return asServed()
   const lt = z >= DESHADOW_MIN_ZOOM ? lightTileFor(z, x, y, n, +demMin, +lightMax) : null
   if (!lt) return asServed()
-  const address: TileAddress = { imageTemplate, tms: scheme === "tms", dem, demMin: +demMin, lightMax: +lightMax, sun }
+  const address: TileAddress = { imageTemplate, tms: scheme === "tms", dem, demMin: +demMin, lightMax: +lightMax, sun, buildings }
   const paint = show === "light"
   const [light, ref] = await Promise.all([
-    demTileLight(dem, lt.z, lt.x, lt.y, sun),
+    demTileLight(dem, lt.z, lt.x, lt.y, sun, buildings),
     // The `full` method has no guard, so no reference; nor has the light view.
     paint || method === "full" ? null : sharedReference(address, z, x, y),
   ])

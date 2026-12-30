@@ -16,7 +16,7 @@ import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Tip } from "@/components/ui/tooltip"
 import { SegmentedToggle, SliderControl, type SegmentedOption } from "./controls-components"
-import { deshadowStatusStore, deshadowViewStore, type DeshadowShow, type DeshadowView } from "@/lib/deshadow-protocol"
+import { DESHADOW_DETAIL_MAX, deshadowStatusStore, deshadowViewStore, type DeshadowShow, type DeshadowView } from "@/lib/deshadow-protocol"
 import { estimateSunForView } from "@/lib/deshadow-estimate"
 import { SKY_MAX, SKY_MIN, STRENGTH_MAX, type DeshadowMethod } from "@/lib/deshadow"
 
@@ -125,6 +125,20 @@ export const DeshadowControls: React.FC<{ state: AppState; setState: SetAppState
               <p className="text-xs text-muted-foreground break-words">{METHOD_NOTES[state.deshadowMethod]}</p>
               <SliderControl label="Strength" value={state.deshadowStrength * 100} onChange={(v) => setState({ deshadowStrength: v / 100 })} min={0} max={STRENGTH_MAX * 100} step={5} suffix="%" sliderId="deshadow-strength" />
               <SliderControl label={state.deshadowMethod === "ratio" ? "Floor" : "Sky light"} value={state.deshadowSky} onChange={(v) => setState({ deshadowSky: v })} min={SKY_MIN} max={Math.min(1.5, SKY_MAX)} step={0.01} decimals={2} sliderId="deshadow-sky" />
+              <Tip content="Zooms added to the finest zoom the light is computed at. Each one halves its cell and the distance a shadow is followed: raise it for buildings in a surface model, leave it at 0 for mountains.">
+                <div><SliderControl label="Shadow detail" value={state.deshadowDetail} onChange={(v) => setState({ deshadowDetail: v })} min={0} max={DESHADOW_DETAIL_MAX} step={1} sliderId="deshadow-detail" /></div>
+              </Tip>
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <Tip content="Stands OpenStreetMap's buildings (their height, or their floors) on the elevations before the light is computed, so their cast shadows are removed too. For a bare-earth terrain source; a surface model (DSM) already holds them. Raise the shadow detail with it.">
+                  <Label htmlFor="deshadow-buildings" className="flex-1 min-w-0 truncate text-sm cursor-pointer">Add OSM building heights</Label>
+                </Tip>
+                <Switch
+                  id="deshadow-buildings"
+                  checked={state.deshadowBuildings}
+                  onCheckedChange={(checked) => setState({ deshadowBuildings: checked })}
+                  className="h-5 w-9 shrink-0 bg-muted data-checked:bg-primary rounded-full p-1 cursor-pointer border-transparent"
+                />
+              </div>
             </CollapsibleContent>
           </Collapsible>
           {status.failed > 0 && (

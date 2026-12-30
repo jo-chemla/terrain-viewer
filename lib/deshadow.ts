@@ -183,6 +183,40 @@ export function tileLight(padded: Float32Array, stride: number, n: number, halo:
   return out
 }
 
+/** Buildings stood on a grid of elevations, in place: every cell whose centre
+ *  is inside a footprint is raised to the ground there plus the building's
+ *  height (the highest, where footprints overlap). `ground` is the grid as
+ *  it was. Rings are in grid coordinates (cell centres at half integers),
+ *  outer ring and holes together, filled by the even-odd rule. Roofs are
+ *  flat: a terrain model with boxes on it, enough for the shadows they cast. */
+export function addBuildingHeights(grid: Float32Array, ground: Float32Array, w: number, h: number, buildings: Iterable<{ rings: ArrayLike<ArrayLike<number>>[]; height: number }>): number {
+  let raised = 0
+  const xs: number[] = []
+  for (const b of buildings) {
+    if (!(b.height > 0)) continue
+    let y0 = Infinity, y1 = -Infinity
+    for (const ring of b.rings) for (let i = 0; i < ring.length; i++) { const y = ring[i][1]; if (y < y0) y0 = y; if (y > y1) y1 = y }
+    const ra = Math.max(0, Math.ceil(y0 - 0.5)), rb = Math.min(h - 1, Math.floor(y1 - 0.5))
+    for (let row = ra; row <= rb; row++) {
+      const yc = row + 0.5
+      xs.length = 0
+      for (const ring of b.rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const ya = ring[j][1], yb = ring[i][1]
+        if ((ya <= yc) !== (yb <= yc)) xs.push(ring[j][0] + ((yc - ya) / (yb - ya)) * (ring[i][0] - ring[j][0]))
+      }
+      xs.sort((a, c) => a - c)
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const ca = Math.max(0, Math.ceil(xs[k] - 0.5)), cb = Math.min(w - 1, Math.floor(xs[k + 1] - 0.5))
+        for (let col = ca; col <= cb; col++) {
+          const i = row * w + col, top = ground[i] + b.height
+          if (top > grid[i]) { grid[i] = top; raised++ }
+        }
+      }
+    }
+  }
+  return raised
+}
+
 // ─── the correction ─────────────────────────────────────────────────────────
 
 /** How the light is taken out of a pixel (docs: features/shadow-removal).

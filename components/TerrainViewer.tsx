@@ -1106,6 +1106,12 @@ export const QUERY_STATE_PARSERS = {
     deshadowSky: parseAsFloat.withDefault(0.3),
     deshadowMethod: parseAsStringLiteral(DESHADOW_METHODS).withDefault("c"),
     deshadowShow: parseAsStringLiteral(DESHADOW_SHOWS).withDefault("corrected"),
+    // Zooms added to the finest zoom the light is computed at (14): finer
+    // and shorter shadows, for buildings in a surface model.
+    deshadowDetail: parseAsInteger.withDefault(0),
+    // OpenStreetMap's buildings stood on the elevations before the light is
+    // computed: their cast shadows, where the terrain is a bare-earth model.
+    deshadowBuildings: parseAsBoolean.withDefault(false),
     // Unsharp mask on the imagery basemap, with or without the shadow
     // removal: sharpenAmount times (image - blur), the blur of sharpenRadius px.
     sharpen: parseAsBoolean.withDefault(false),
@@ -4262,9 +4268,9 @@ export function TerrainViewer() {
     () => (state.deshadow || state.sharpen ? {
       azimuthDeg: state.deshadowAz, altitudeDeg: state.deshadowAlt, sky: state.deshadowSky, strength: state.deshadowStrength,
       method: state.deshadow ? state.deshadowMethod : "off", show: state.deshadowShow,
-      sharpen: state.sharpen ? state.sharpenAmount : 0, sharpenRadius: state.sharpenRadius,
+      sharpen: state.sharpen ? state.sharpenAmount : 0, sharpenRadius: state.sharpenRadius, detail: state.deshadowDetail, buildings: state.deshadowBuildings,
     } : null),
-    [state.deshadow, state.deshadowAz, state.deshadowAlt, state.deshadowSky, state.deshadowStrength, state.deshadowMethod, state.deshadowShow, state.sharpen, state.sharpenAmount, state.sharpenRadius],
+    [state.deshadowBuildings, state.deshadowDetail, state.deshadow, state.deshadowAz, state.deshadowAlt, state.deshadowSky, state.deshadowStrength, state.deshadowMethod, state.deshadowShow, state.sharpen, state.sharpenAmount, state.sharpenRadius],
   )
   const deshadowSettings = useDebouncedValue(deshadowLive, 250)
   const shadowLiveUnsupported = useAtomValue(shadowLiveUnsupportedAtom)
