@@ -223,6 +223,12 @@ export interface RasterSourceEntry extends SourceEntryBase {
    *  or set by hand in its dialog. A dated source of the user's gets its
    *  own tick on the historical timeline. */
   captureDate?: string
+  /** When the source's metadata says more than the day (a STAC item): the
+   *  acquisition time (epoch ms, when its datetime has a time of day) and
+   *  the sun then (view:sun_azimuth, view:sun_elevation). The shadow removal
+   *  takes its sun from them (lib/capture-date.ts, captureSunFromStac). */
+  captureTimeMs?: number
+  captureSun?: { azimuthDeg: number; altitudeDeg: number }
   /** The file was asked for its capture date (or the user set or cleared the
    *  field): not read again in the background (lib/use-cog-capture-dates.ts). */
   captureDateRead?: boolean

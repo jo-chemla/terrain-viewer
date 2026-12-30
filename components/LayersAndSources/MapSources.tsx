@@ -569,7 +569,8 @@ export const RasterBasemapSource = memo(({
     // elevations. What the view offers (or why not) is published for the
     // sidebar whether the removal is on or not: its button reads it.
     const demUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey ?? "", titilerEndpoint)
-    const datedId = findDatedImagery(basemapSource)?.historicalEntry ? basemapSource : null
+    const datedEntry = findDatedImagery(basemapSource)
+    const captureDated = !!datedEntry?.historicalEntry && (datedEntry.id === "hls" || (datedEntry.granularity === "capture" && datedEntry.realDates))
     const deshadowView = useMemo<DeshadowView>(() => {
         const dem = demUpstream ? { template: demUpstream.template, encoding: demUpstream.encoding, tileSize: demUpstream.tileSize, minzoom: demUpstream.minzoom, maxzoom: demUpstream.maxzoom } : null
         if (basemapSource === "osm") return { image: null, dem, reason: "vector" }
@@ -579,10 +580,16 @@ export const RasterBasemapSource = memo(({
         return {
             image: { template: props.tiles[0], scheme: props.scheme, tileSize: props.tileSize ?? rasterTileSize(customBasemap), maxzoom: props.maxzoom ?? customBasemap?.maxzoom },
             dem, ...(dem ? {} : { reason: "no-dem" as const }),
-            // HLS is one day's passes: its date is the day the image was taken.
-            ...(datedId === "hls" && date ? { captureDayMs: date } : {}),
+            // The day the image was taken, where the date is one: HLS is one
+            // day's passes, Wayback and Google Earth historical are dated by
+            // capture; a monthly or yearly mosaic (Planet, EOX) has no day.
+            ...(captureDated && date ? { captureDayMs: date } : {}),
+            // A source that carries its own date, time or sun (a STAC item).
+            ...(customBasemap?.captureDate && Number.isFinite(Date.parse(customBasemap.captureDate)) ? { captureDayMs: Date.parse(customBasemap.captureDate) } : {}),
+            ...(customBasemap?.captureTimeMs ? { captureTimeMs: customBasemap.captureTimeMs } : {}),
+            ...(customBasemap?.captureSun ? { captureSun: customBasemap.captureSun } : {}),
         }
-    }, [demUpstream, basemapSource, sourceProps, customBasemap, datedId, date])
+    }, [demUpstream, basemapSource, sourceProps, customBasemap, captureDated, date])
     useEffect(() => {
         if (!viewId) return
         publishDeshadowView(viewId, deshadowView)

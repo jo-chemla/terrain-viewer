@@ -571,6 +571,19 @@ export function sunAt(latDeg: number, declinationDeg: number, solarHour: number)
   return { azimuthDeg: (Math.atan2(east, north) / DEG + 360) % 360, altitudeDeg: alt / DEG }
 }
 
+/** The sun at a place at a time (epoch ms, UTC): the day's declination, and
+ *  the local solar hour from the longitude and the equation of time. Good to
+ *  about a degree, which is finer than the estimate from an image. */
+export function sunAtTime(latDeg: number, lngDeg: number, timeMs: number): Sun {
+  const d = new Date(timeMs)
+  const day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000
+  const b = (2 * Math.PI * (day - 81)) / 364
+  const equationMin = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b)
+  const utcHours = d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600
+  const solarHour = (((utcHours + lngDeg / 15 + equationMin / 60) % 24) + 24) % 24
+  return sunAt(latDeg, solarDeclination(day), solarHour)
+}
+
 /** The suns of one day, every quarter of an hour, at least `minAltitudeDeg` high. */
 export function sunPath(latDeg: number, dayOfYear: number, minAltitudeDeg = 8, stepHours = 0.25): Sun[] {
   const dec = solarDeclination(dayOfYear), out: Sun[] = []

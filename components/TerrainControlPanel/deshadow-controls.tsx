@@ -18,7 +18,7 @@ import { Tip } from "@/components/ui/tooltip"
 import { SegmentedToggle, SliderControl, type SegmentedOption } from "./controls-components"
 import { DESHADOW_DETAIL_MAX, deshadowStatusStore, deshadowViewStore, type DeshadowShow, type DeshadowView } from "@/lib/deshadow-protocol"
 import { estimateSunForView } from "@/lib/deshadow-estimate"
-import { SKY_MAX, SKY_MIN, STRENGTH_MAX, type DeshadowMethod } from "@/lib/deshadow"
+import { SKY_MAX, SKY_MIN, STRENGTH_MAX, sunAtTime, type DeshadowMethod } from "@/lib/deshadow"
 
 const SHOW_OPTIONS: SegmentedOption<DeshadowShow>[] = [
   { value: "corrected", label: "Corrected", tooltip: "The image with the terrain's light taken out." },
@@ -59,6 +59,17 @@ export const DeshadowControls: React.FC<{ state: AppState; setState: SetAppState
   const estimate = useCallback(async () => {
     const map = mapRef.current?.getMap()
     if (!map || !view?.image || !view.dem) return
+    // The image's own metadata first: its sun, or its time (then the sun is
+    // computed for the view's centre). No search, and no image read.
+    if (view.captureSun || view.captureTimeMs) {
+      const c = map.getCenter()
+      const sun = view.captureSun ?? sunAtTime(c.lat, c.lng, view.captureTimeMs!)
+      if (sun.altitudeDeg >= 5) {
+        setState({ deshadow: true, deshadowAz: Math.round(sun.azimuthDeg) % 360, deshadowAlt: Math.round(sun.altitudeDeg) })
+        setMessage(`Sun at ${Math.round(sun.azimuthDeg) % 360}°, ${Math.round(sun.altitudeDeg)}° high, ${view.captureSun ? "from the image's metadata" : `from the image's acquisition time (${new Date(view.captureTimeMs!).toISOString().slice(0, 16).replace("T", " ")} UTC)`}. Sky light is not in the metadata: adjust it under Method and strength.`)
+        return
+      }
+    }
     setBusy(true); setMessage(null)
     try {
       const b = map.getBounds()
@@ -108,7 +119,7 @@ export const DeshadowControls: React.FC<{ state: AppState; setState: SetAppState
           <SliderControl label="Sun altitude" value={state.deshadowAlt} onChange={(v) => setState({ deshadowAlt: v })} min={5} max={85} step={1} suffix="°" sliderId="deshadow-alt" />
           <Button variant="outline" size="sm" className="w-full min-w-0 cursor-pointer" disabled={busy || !usable} onClick={estimate}>
             {busy ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <SunMedium className="h-4 w-4 shrink-0" />}
-            <span className="truncate">Estimate from the image</span>
+            <span className="truncate">{view?.captureSun || view?.captureTimeMs ? "Sun from the image's metadata" : view?.captureDayMs ? "Estimate on the image's day" : "Estimate from the image"}</span>
           </Button>
           {message && <p className="text-xs text-muted-foreground break-words">{message}</p>}
           <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>

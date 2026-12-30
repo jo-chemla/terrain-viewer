@@ -287,3 +287,28 @@ test("buildings stood on the elevations: a footprint with a courtyard, on slopin
   // A footprint past the grid's edge is cut, not an error.
   assert.equal(addBuildingHeights(grid, ground, w, h, [{ rings: [[[-5, -5], [1, -5], [1, 1], [-5, 1], [-5, -5]]], height: 5 }]), 1)
 })
+
+import { sunAtTime } from "./deshadow"
+import { captureSunFromStac } from "./capture-date"
+
+test("the sun at a time and place", () => {
+  // Greenwich at its solar noon on the March equinox: due south, 90 - latitude high.
+  const noon = sunAtTime(51.48, 0, Date.parse("2024-03-20T12:07:30Z"))
+  assert.ok(Math.abs(noon.azimuthDeg - 180) < 2 && Math.abs(noon.altitudeDeg - 38.5) < 1, `${noon.azimuthDeg.toFixed(1)}, ${noon.altitudeDeg.toFixed(1)}`)
+  // The same instant 90 degrees west is six hours earlier in the sun's day: sunrise, due east.
+  const dawn = sunAtTime(0, -90, Date.parse("2024-03-20T12:07:30Z"))
+  assert.ok(Math.abs(dawn.azimuthDeg - 90) < 2 && Math.abs(dawn.altitudeDeg) < 2, `${dawn.azimuthDeg.toFixed(1)}, ${dawn.altitudeDeg.toFixed(1)}`)
+  // On the tropic at the June solstice the noon sun is overhead.
+  assert.ok(sunAtTime(23.44, 0, Date.parse("2024-06-21T12:02:00Z")).altitudeDeg > 88.5)
+  // A mid-morning pass in winter is low in the south-east.
+  const pass = sunAtTime(36.1, -112.1, Date.parse("2024-01-02T18:20:00Z"))
+  assert.ok(pass.azimuthDeg > 150 && pass.azimuthDeg < 170 && pass.altitudeDeg > 25 && pass.altitudeDeg < 32)
+})
+
+test("a STAC item's sun and time", () => {
+  const item = { properties: { datetime: "2024-01-02T18:17:21Z", "view:sun_azimuth": 162.5, "view:sun_elevation": 29.5 } }
+  assert.deepEqual(captureSunFromStac(item), { captureTimeMs: Date.parse("2024-01-02T18:17:21Z"), captureSun: { azimuthDeg: 162.5, altitudeDeg: 29.5 } })
+  assert.deepEqual(captureSunFromStac({ properties: { datetime: "2024-01-02T00:00:00Z" } }), {})
+  assert.deepEqual(captureSunFromStac({ properties: { datetime: "2024-01-02" } }), {})
+  assert.deepEqual(captureSunFromStac({ properties: { "view:sun_elevation": -3, "view:sun_azimuth": 10 } }), {})
+})

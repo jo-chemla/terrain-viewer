@@ -403,6 +403,10 @@ export interface DeshadowView {
   /** The day the image was taken, when the basemap's date is a real capture
    *  day (epoch ms): the estimate then stays on that day's sun path. */
   captureDayMs?: number
+  /** The time it was taken (epoch ms) and the sun then, when the source's
+   *  metadata gives them (a STAC item): no search is needed. */
+  captureTimeMs?: number
+  captureSun?: Sun
 }
 let views: Record<string, DeshadowView> = {}
 const viewListeners = new Set<() => void>()
