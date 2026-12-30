@@ -19,11 +19,21 @@
 //    own factor, and the difference of two levels, times 5.8, kept an error
 //    of a centimetre: 10 % of the points had another tag and 0.3 % existed on
 //    one side only. On differences with the centre the weights' sum does not
-//    matter and the numbers added are small. What is left is the last bit of
-//    a float32 sum against a 64-bit sum rounded once: a level is the CPU's
-//    within one step of a float32, about one point in 800 has a tag that
-//    differs by one unit of its last digit, and none is missing
-//    (test/gpu-mounds.test.ts).
+//    matter and the numbers added are small;
+//  - each step kept as written. A shader compiler may fuse the multiply and
+//    the add (every WebGL 2 tried) or turn (x1 - c) + (x0 - c) into
+//    (x1 + x0) - 2c (Firefox 162, WebGPU), which meets the height again: one
+//    cell in eight then had another last bit and the points differed from
+//    the CPU's twenty times more often. Each step goes through an XOR with a
+//    zero the compiler cannot see (an unset uniform, a spare parameter).
+//    With it Chrome 159 and Firefox 162 give ladderReference bit for bit on
+//    both paths, and a path is used only after a check of that (ladderError
+//    in ./index.ts).
+// What is left is the last bit of a float32 sum against the CPU's 64-bit
+// sum rounded once: a level is the CPU's within one step of a float32,
+// about one point in 500 to 800 has a tag that differs by one unit of its
+// last digit, and one point in 5,000 to 10,000 is on one side only, most of
+// them in a tile that reached its cap of 2000 (test/gpu-mounds.test.ts).
 export const LADDER_MAX_RADIUS = 63
 
 export interface LadderJob {
@@ -96,15 +106,19 @@ uniform float u_w[${LADDER_MAX_RADIUS + 1}];
 uniform int u_rad;
 uniform ivec2 u_dir;
 uniform ivec2 u_max;
+// Never set, so zero, and the compiler cannot see it: each step is kept as
+// written (no fused multiply-add, no reordering of the two differences).
+uniform uint u_zero;
+float kept(float v) { return uintBitsToFloat(floatBitsToUint(v) ^ u_zero); }
 out vec4 o_value;
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   float c = texelFetch(u_src, p, 0).r;
   float a = 0.0;
   for (int t = u_rad; t >= 1; t--) {
-    float hi = texelFetch(u_src, clamp(p + u_dir * t, ivec2(0), u_max), 0).r - c;
-    float lo = texelFetch(u_src, clamp(p - u_dir * t, ivec2(0), u_max), 0).r - c;
-    a = a + u_w[t] * (hi + lo);
+    float hi = kept(texelFetch(u_src, clamp(p + u_dir * t, ivec2(0), u_max), 0).r - c);
+    float lo = kept(texelFetch(u_src, clamp(p - u_dir * t, ivec2(0), u_max), 0).r - c);
+    a = a + kept(u_w[t] * (hi + lo));
   }
   o_value = vec4(a + c, 0.0, 0.0, 1.0);
 }
@@ -134,15 +148,18 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   let dy = i32(P[3]);
   let rad = i32(P[4]);
   let c = S[row * w + col];
+  // A zero the compiler cannot see: each step below is kept as written.
+  let zero = u32(P[6]);
   var a: f32 = 0.0;
   for (var t = rad; t >= 1; t--) {
     let x1 = clamp(col + dx * t, 0, w - 1);
     let y1 = clamp(row + dy * t, 0, h - 1);
     let x0 = clamp(col - dx * t, 0, w - 1);
     let y0 = clamp(row - dy * t, 0, h - 1);
-    let hi = S[y1 * w + x1] - c;
-    let lo = S[y0 * w + x0] - c;
-    a = a + P[${LADDER_WEIGHTS_AT} + t] * (hi + lo);
+    let hi = bitcast<f32>(bitcast<u32>(S[y1 * w + x1] - c) ^ zero);
+    let lo = bitcast<f32>(bitcast<u32>(S[y0 * w + x0] - c) ^ zero);
+    let p = bitcast<f32>(bitcast<u32>(P[${LADDER_WEIGHTS_AT} + t] * (hi + lo)) ^ zero);
+    a = a + p;
   }
   O[i32(P[5]) + row * w + col] = a + c;
 }

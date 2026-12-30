@@ -12,7 +12,7 @@
 import { horizonJob, localDominanceJob, localReliefJob, shadowJob, windowJob, type GpuJob, type LocalReliefGpuInput, type WindowGpuInput } from "./jobs.ts"
 import { runWebgl2, runWebgl2Ladder, webgl2LevelCache, webgl2Supported } from "./webgl2.ts"
 import { runWebgpu, runWebgpuLadder, webgpuLevelCache, webgpuSoftware, webgpuSupported } from "./webgpu.ts"
-import type { LadderJob } from "./ladder.ts"
+import { ladderJob, ladderReference, type LadderJob } from "./ladder.ts"
 import { gpuLevelCacheBytes, levelStats } from "./kept-levels.ts"
 import type { HorizonKernelInput } from "../kernels/horizon.ts"
 import type { LocalDominanceKernelInput } from "../kernels/local-dominance.ts"
@@ -115,10 +115,54 @@ export function runGpuJob(path: GpuPath | "auto", job: GpuJob | null, used?: { p
   return runOn(path, job && ((p) => gpuRunners[p](job)), used)
 }
 
+const ladderRunner = (p: GpuPath) => (p === "webgl2" ? gpuRunners.ladderWebgl2 : gpuRunners.ladderWebgpu)
+
+/** A path's blur on a small rough grid 1500 m up, against the shaders'
+ *  arithmetic in the order written (ladderReference): how many cells differ,
+ *  or null when the path does not run. Zero is what Chrome 159 and Firefox
+ *  162 give on both paths (2026-12-30). The shaders are written so that the
+ *  sum never meets the height itself and so that the compiler keeps each
+ *  step (./ladder.ts). Without that Firefox's WebGPU computed
+ *  (x1 + x0) - 2c for (x1 - c) + (x0 - c): one cell in eight got another
+ *  last bit, and the points found differed from the CPU's twenty times more
+ *  often. A compiler that still does it fails here. */
+export async function ladderError(path: GpuPath): Promise<number | null> {
+  const size = 48, base = new Float32Array(size * size)
+  let seed = 7
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    const v = 1500 * Math.sin(c / 5 + 1) * Math.cos(r / 7) + 300 * (c / size) + 40 * (seed / 4294967296)
+    base[r * size + c] = Math.round(v * 256) / 256
+  }
+  const job = ladderJob(base, size, size, [0.9, 3.1, 6.7])!
+  const levels = await ladderRunner(path)(job)
+  if (!levels) return null
+  const want = ladderReference(job)
+  let differ = 0
+  want.forEach((level, j) => { for (let i = 0; i < level.length; i++) if (levels[j][i] !== level[i]) differ++ })
+  return differ
+}
+
+/** Whether a path's blur is the reference's, bit for bit: asked once a
+ *  path (a path that did not run is asked again). */
+const ladderExact: Partial<Record<GpuPath, Promise<boolean>>> = {}
+function ladderIsExact(path: GpuPath): Promise<boolean> {
+  return (ladderExact[path] ??= ladderError(path).then((differ) => {
+    if (differ === null) { delete ladderExact[path]; return false }
+    if (differ > 0) console.warn(`[dem-core] ${path}: its blur differs from the reference in ${differ} cells of a test grid: not used for the mound detector`)
+    return differ === 0
+  }, () => { delete ladderExact[path]; return false }))
+}
+/** Forgets what the paths' blurs were found to be (for a test). */
+export function resetLadderCheck(): void {
+  for (const p of ["webgl2", "webgpu"] as const) delete ladderExact[p]
+}
+
 /** Runs a blur ladder on a path: one grid a level, or null (blur on the
- *  CPU). Counted in gpuStats as one tile. */
+ *  CPU). A path is used only once its blur has been found to be the CPU's
+ *  (ladderError). Counted in gpuStats as one tile. */
 export function runGpuLadder(path: GpuPath | "auto", job: LadderJob | null, used?: { path: GpuPath | "cpu" }): Promise<Float32Array[] | null> {
-  return runOn(path, job && ((p) => (p === "webgl2" ? gpuRunners.ladderWebgl2(job) : gpuRunners.ladderWebgpu(job))), used)
+  return runOn(path, job && (async (p) => ((await ladderIsExact(p)) ? ladderRunner(p)(job) : null)), used)
 }
 
 const warned = new Set<string>()

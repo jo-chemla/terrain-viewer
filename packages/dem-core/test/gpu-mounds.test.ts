@@ -12,7 +12,10 @@
 //    the same float32 on every pixel of Terrarium heights);
 //  - the points: the same on both sides, none missing; at most 1 in 200 has a
 //    tag that differs, and then by one unit of its last digit written
-//    (measured: 5 of 4289).
+//    (measured: 5 of 4289);
+//  - a path whose compiler reorders the sum (Firefox 162, WebGPU, before the
+//    shader kept each step) is found by the check run before a path is used,
+//    and the CPU blurs.
 import { test, afterEach } from "node:test"
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
@@ -20,7 +23,7 @@ import { gunzipSync } from "node:zlib"
 import { detectDogBlobs, dogGaussianBlur, dogHaloPx, dogSetup, type DogBlob, type DogBlobOptions } from "../src/mounds/dog-blobs.ts"
 import { computeMoundLrm, MOUND_LRM_FIELDS, type MoundLrmKernelInput, type MoundScaleGrid } from "../src/mounds/mound-lrm.ts"
 import { moundDogOn, moundLrmOn } from "../src/mounds/mound-gpu.ts"
-import { gpuRunners, gpuStats, ladderJob, ladderReference, moundLrmJob, resetGpuAuto, runReference } from "../src/gpu/index.ts"
+import { gpuRunners, gpuStats, ladderError, ladderJob, ladderReference, ladderWeights, ladderRadius, moundLrmJob, resetGpuAuto, resetLadderCheck, runReference, type LadderJob } from "../src/gpu/index.ts"
 
 const SIZE = 256
 /** A recorded crop: heights in metres, SIZE × SIZE, and its pixel on the ground. */
@@ -38,7 +41,7 @@ const PLACES = [
 ].map((p) => ({ ...p, heights: recorded(p.name) }))
 
 const real = { ...gpuRunners }
-afterEach(() => { Object.assign(gpuRunners, real); resetGpuAuto() })
+afterEach(() => { Object.assign(gpuRunners, real); resetGpuAuto(); resetLadderCheck() })
 /** The paths as the shaders' arithmetic in plain functions. */
 function standIn(): void {
   gpuRunners.webgl2 = async (job) => runReference(job)
@@ -224,4 +227,44 @@ test("the search reads the levels it is given, in order, once each", () => {
   const blobs = setup.search((j) => { asked.push(j); return dogGaussianBlur(setup.base, setup.m, setup.m, setup.sigmas[j]) })
   assert.deepEqual(asked, setup.sigmas.map((_, j) => j))
   assert.deepEqual(blobs, detectDogBlobs(place.heights, SIZE, halo, n, place.resM, options))
+})
+
+/** The blur as Firefox 162 compiled the first WGSL: (x1 + x0) - 2c for
+ *  (x1 - c) + (x0 - c), and the multiply-add fused. */
+function reordered(job: LadderJob): Float32Array[] {
+  const f = Math.fround, { w, h } = job
+  return job.sigmas.map((sigma) => {
+    const weights = ladderWeights(sigma), rad = ladderRadius(sigma)
+    const pass = (src: Float32Array, dx: number, dy: number) => {
+      const out = new Float32Array(w * h)
+      for (let r = 0; r < h; r++) for (let c0 = 0; c0 < w; c0++) {
+        const c = src[r * w + c0]
+        let a = 0
+        for (let t = rad; t >= 1; t--) {
+          const x1 = src[Math.min(h - 1, r + dy * t) * w + Math.min(w - 1, c0 + dx * t)]
+          const x0 = src[Math.max(0, r - dy * t) * w + Math.max(0, c0 - dx * t)]
+          a = f(a + weights[t] * f(f(x1 + x0) - 2 * c))
+        }
+        out[r * w + c0] = f(a + c)
+      }
+      return out
+    }
+    return pass(pass(job.base, 1, 0), 0, 1)
+  })
+}
+
+test("a path that reorders the sum fails the check, and the CPU blurs", async () => {
+  standIn()
+  assert.equal(await ladderError("webgl2"), 0)
+  gpuRunners.ladderWebgpu = async (job) => reordered(job)
+  const differ = await ladderError("webgpu")
+  assert.ok(differ !== null && differ > 100, `${differ} cells differ`)
+  resetLadderCheck()
+  const place = PLACES[0], options: DogBlobOptions = { minDiameterM: 30, maxDiameterM: 200, thresholdM: 0.2, edgeRatio: 6, polarity: "both" }
+  const halo = dogHaloPx(options, place.resM), n = SIZE - 2 * halo
+  const before = { ...gpuStats }
+  const got = await moundDogOn("webgpu", { padded: place.heights, stride: SIZE, halo, n, groundResM: place.resM, options })
+  assert.equal(got.path, "cpu")
+  assert.deepEqual(got.blobs, detectDogBlobs(place.heights, SIZE, halo, n, place.resM, options))
+  assert.equal(gpuStats.webgpu, before.webgpu)
 })
