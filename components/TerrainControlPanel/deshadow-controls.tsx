@@ -18,7 +18,7 @@ import { Tip } from "@/components/ui/tooltip"
 import { SegmentedToggle, SliderControl, type SegmentedOption } from "./controls-components"
 import { DESHADOW_DETAIL_MAX, deshadowStatusStore, deshadowViewStore, type DeshadowShow, type DeshadowView } from "@/lib/deshadow-protocol"
 import { estimateSunForView } from "@/lib/deshadow-estimate"
-import { SKY_MAX, SKY_MIN, STRENGTH_MAX, sunAtTime, type DeshadowMethod } from "@/lib/deshadow"
+import { SKY_MAX, SKY_MIN, STRENGTH_MAX, sunAtTime, sunSeparationDeg, type DeshadowMethod } from "@/lib/deshadow"
 
 const SHOW_OPTIONS: SegmentedOption<DeshadowShow>[] = [
   { value: "corrected", label: "Corrected", tooltip: "The image with the terrain's light taken out." },
@@ -73,18 +73,25 @@ export const DeshadowControls: React.FC<{ state: AppState; setState: SetAppState
     setBusy(true); setMessage(null)
     try {
       const b = map.getBounds()
-      const out = await estimateSunForView({
-        bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], zoom: map.getZoom(),
-        image: view.image, dem: view.dem,
-        ...(view.captureDayMs ? { dayOfYear: dayOfYear(view.captureDayMs) } : {}),
-      })
-      const e = out.estimate
+      const request = { bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as [number, number, number, number], zoom: map.getZoom(), image: view.image, dem: view.dem }
+      let e = (await estimateSunForView({ ...request, ...(view.captureDayMs ? { dayOfYear: dayOfYear(view.captureDayMs) } : {}) })).estimate
       if (e.reason === "flat") { setMessage("Too little relief in this view to find the sun. Move to slopes, or set it by hand."); return }
+      // A basemap's date is not always the day of the image under the view (a
+      // mosaic, a date read at another place): when a sun off that day's path
+      // fits the image clearly better, it is the one kept.
+      let offDay: { dayR: number } | null = null
+      if (view.captureDayMs) {
+        const free = (await estimateSunForView(request)).estimate
+        if (free.reason !== "flat" && free.r - e.r > 0.1 && sunSeparationDeg(free, e) > 12) { offDay = { dayR: e.r }; e = free }
+      }
       setState({ deshadow: true, deshadowAz: Math.round(e.azimuthDeg), deshadowAlt: Math.round(e.altitudeDeg), deshadowSky: e.sky })
-      const where = `Sun at ${Math.round(e.azimuthDeg)}°, ${Math.round(e.altitudeDeg)}° high${view.captureDayMs ? ", on the sun's path of the image's day" : ""}`
-      setMessage(e.confident
-        ? `${where} (fit ${e.r.toFixed(2)}).`
-        : `${where}, but no sun stands out (fit ${e.r.toFixed(2)}, next ${Math.max(0, e.runnerUpR).toFixed(2)}): a mosaic of several days, snow or forest. Check the result.`)
+      const where = `Sun at ${Math.round(e.azimuthDeg)}°, ${Math.round(e.altitudeDeg)}° high${view.captureDayMs && !offDay ? ", on the sun's path of the image's day" : ""}`
+      const day = view.captureDayMs ? new Date(view.captureDayMs).toISOString().slice(0, 10) : ""
+      setMessage(offDay
+        ? `${where} (fit ${e.r.toFixed(2)}). The image does not fit its stated day, ${day} (fit ${offDay.dayR.toFixed(2)} on that day's path): the date may be another image's.`
+        : e.confident
+          ? `${where} (fit ${e.r.toFixed(2)}).`
+          : `${where}, but no sun stands out (fit ${e.r.toFixed(2)}, next ${Math.max(0, e.runnerUpR).toFixed(2)}): a mosaic of several days, snow or forest. Check the result.`)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error))
     } finally {

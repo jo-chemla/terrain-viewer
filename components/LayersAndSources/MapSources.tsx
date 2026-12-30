@@ -67,7 +67,7 @@ import { buildTellsProtocolUrl, tellsSourceMaxzoom, type TellsOptions } from "@/
 import { buildMatcapProtocolUrl } from "@/lib/matcap-protocol"
 import { buildPhongProtocolUrl } from "@/lib/phong-protocol"
 import { buildShadowProtocolUrl, noteMapShadowLight } from "@/lib/shadow-protocol"
-import { useResolvedWaybackRelease } from "@/lib/wayback"
+import { useResolvedWaybackRelease, useWaybackCaptureDate } from "@/lib/wayback"
 import { STATIC_BASEMAP_ATTRIBUTIONS } from "@/lib/basemap-attribution"
 import { sourceCredit } from "@/lib/source-credit"
 import { terrainCredit as terrainCreditOf, terrainCreditById } from "@/lib/terrain-credit"
@@ -570,7 +570,12 @@ export const RasterBasemapSource = memo(({
     // sidebar whether the removal is on or not: its button reads it.
     const demUpstream = useClientDemUpstream(terrainSource, customTerrainSources, mapboxKey, maptilerKey ?? "", titilerEndpoint)
     const datedEntry = findDatedImagery(basemapSource)
-    const captureDated = !!datedEntry?.historicalEntry && (datedEntry.id === "hls" || (datedEntry.granularity === "capture" && datedEntry.realDates))
+    // Wayback's date is the one asked for: the release drawn is the nearest,
+    // and its tile here was taken on a day of its own (looked up at the view's centre).
+    const { label: waybackCaptureLabel } = useWaybackCaptureDate(latitude, longitude, zoom, waybackInUse ? resolvedWaybackItem?.releaseNum ?? 0 : 0)
+    const captureDay = datedEntry?.id === "wayback"
+        ? (waybackCaptureLabel ? Date.parse(waybackCaptureLabel) : 0)
+        : datedEntry?.historicalEntry && (datedEntry.id === "hls" || (datedEntry.granularity === "capture" && datedEntry.realDates)) ? date ?? 0 : 0
     const deshadowView = useMemo<DeshadowView>(() => {
         const dem = demUpstream ? { template: demUpstream.template, encoding: demUpstream.encoding, tileSize: demUpstream.tileSize, minzoom: demUpstream.minzoom, maxzoom: demUpstream.maxzoom } : null
         if (basemapSource === "osm") return { image: null, dem, reason: "vector" }
@@ -581,15 +586,16 @@ export const RasterBasemapSource = memo(({
             image: { template: props.tiles[0], scheme: props.scheme, tileSize: props.tileSize ?? rasterTileSize(customBasemap), maxzoom: props.maxzoom ?? customBasemap?.maxzoom },
             dem, ...(dem ? {} : { reason: "no-dem" as const }),
             // The day the image was taken, where the date is one: HLS is one
-            // day's passes, Wayback and Google Earth historical are dated by
-            // capture; a monthly or yearly mosaic (Planet, EOX) has no day.
-            ...(captureDated && date ? { captureDayMs: date } : {}),
+            // day's passes, Google Earth historical is dated by capture,
+            // Wayback by the tile's own capture date; a monthly or yearly
+            // mosaic (Planet, EOX) has no day.
+            ...(captureDay ? { captureDayMs: captureDay } : {}),
             // A source that carries its own date, time or sun (a STAC item).
             ...(customBasemap?.captureDate && Number.isFinite(Date.parse(customBasemap.captureDate)) ? { captureDayMs: Date.parse(customBasemap.captureDate) } : {}),
             ...(customBasemap?.captureTimeMs ? { captureTimeMs: customBasemap.captureTimeMs } : {}),
             ...(customBasemap?.captureSun ? { captureSun: customBasemap.captureSun } : {}),
         }
-    }, [demUpstream, basemapSource, sourceProps, customBasemap, captureDated, date])
+    }, [demUpstream, basemapSource, sourceProps, customBasemap, captureDay])
     useEffect(() => {
         if (!viewId) return
         publishDeshadowView(viewId, deshadowView)
