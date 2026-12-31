@@ -1012,8 +1012,33 @@ Same computer (NVIDIA RTX A1000 laptop card, Windows 11), Chrome 159 with a wind
 
 - **GPU memory is the gain**: the GPU process holds 43 % less in 2D (one view), 24 % less in 3D, 49 % and 21 % less with four views. It is the hillshade no longer keeping a DEM texture per tile (6.22).
 - **Frames do not change**: the display's 60 Hz on both. The times to idle depend on the network as much as on MapLibre and are one run each; only the 2D jumps moved by more than that (about twice as fast).
-- **Switching layouts and modes 20 times** (grid of four, slope, three columns, colour relief, 2D, local relief, 3D, split off) in 3D: the heap grows by 149 MB on 6.13.0 (84 to 233) and by 106 MB on 6.23.1 (84 to 190). It still grows, about 5 MB a cycle, so part of it is ours. On 6.13.0 the page kept 6 more empty textures per cycle (94 to 214); on 6.23.1 the count stays at 57. GPU memory is flat on both.
+- **Switching layouts and modes 20 times** (grid of four, slope, three columns, colour relief, 2D, local relief, 3D, split off) in 3D, on the dev server: the heap grows by 149 MB on 6.13.0 (84 to 233) and by 106 MB on 6.23.1 (84 to 190), about 5 MB a cycle. That growth is not MapLibre's and not the app's: it is the dev toolbar's log, see [the heap while switching](#heap-while-switching). On 6.13.0 the page kept 6 more empty textures per cycle (94 to 214); on 6.23.1 the count stays at 57. GPU memory is flat on both.
 - The strip of stale pixels in 3D is unchanged: [above](#3d-256-px-tiles-firefox-29-december).
+
+## The heap while switching layouts and modes (1 January) [#heap-while-switching]
+
+The 5 MB a cycle of the comparison above was looked for on 6.23.1: same computer, Chrome with a window, 1600 × 900, 3D at 60° of pitch, Mapterhorn. A cycle of layouts is grid of four, three columns, two columns, split off. A cycle of modes is slope, colour relief, 2D, local relief, 3D, off. The heap is the page's JavaScript after a forced collection, one run each.
+
+| Build | Switches | Cycles | Heap, start to end | Per cycle, whole run | Per cycle, second half |
+|---|---|---|---|---|---|
+| Dev server, as it was | Layouts | 25 | 63 to 249 MB | 7.4 MB | 7.1 MB |
+| | Modes | 25 | 63 to 170 MB | 4.3 MB | 4.1 MB |
+| | Modes | 60 | 62 to 181 MB | 2.0 MB | 1.2 MB |
+| Dev server, react-scan not loaded | Layouts | 20 | 58 to 66 MB | 0.4 MB | 0.05 MB |
+| | Modes | 20 | 58 to 64 MB | 0.3 MB | 0.08 MB |
+| Dev server, fixed (react-scan loaded, its log stopped) | Layouts | 20 | 61 to 68 MB | 0.4 MB | 0.16 MB |
+| | Modes | 20 | 61 to 64 MB | 0.2 MB | 0.0 MB |
+| Production build | Layouts | 40 | 41 to 51 MB | 0.2 MB | 0.04 MB |
+| | Modes | 40 | 41 to 46 MB | 0.1 MB | 0.0 MB |
+| | Both | 60 | 41 to 53 MB | 0.2 MB | 0.09 MB |
+
+- **The cause is react-scan's notifications log**, a dev-only tool (`src/main.tsx`). Its toolbar records every slow frame (over 150 ms) and every interaction, with `enabled: false` too, and keeps for each the props, state and context of every component that rendered. A switch of layout or mode is a slow frame. In a heap snapshot the growth is plain objects, arrays and sets, 27,000 of each kind per path, held by `events` → `groupedFiberRenders` → `changes` → `props` / `state` in react-scan's store, and through those props React's elements with their `_debugStack` errors (21,600 more `Error` objects between cycle 5 and cycle 25).
+- **It is a cache with a far cap, not a leak without end.** The log keeps 200 events. Modes alone grow by 2.8 MB a cycle up to cycle 30 and by about 1 MB a cycle after, still rising at cycle 60 (181 MB); the first check stopped at 20.
+- **The production build never had it**: react-scan is not in the bundle. Its heap settles: 48.4 MB after 10 cycles of both, 53.0 MB after 60. What still rises there is Chrome's compiled code (4.3 of 6.7 MB between the two snapshots), the network log of the tool that measures (1.9 MB) and the performance timeline's entries (capped at 200). No object of the app or of MapLibre grows in number.
+- **The fix**: the log is stopped as soon as react-scan starts it (its cleanup on `window` is run on the spot). The toolbar, the frame counter and the render outlines stay. `localStorage.reactScanNotifications = "1"` in the console keeps the log.
+- **Ruled out, with what was read on the page at each cycle**: listeners on the map (125, flat), its sources (8) and layers (39), style images (0), the finished-tile cache (`lib/tile-result-cache.ts`: capped at 96 MB by bytes, the copies it keeps are the ones counted; 44.5 MB and flat after two cycles, nothing in flight), the decoded-tile cache (400 tiles), the GPU level cache (capped by bytes, empty on this path), array buffers (flat after the first two cycles: 111 to 218 MB by run), WebGL contexts (a split that closes frees its three; none kept, no canvas kept), the undo history (100 steps), the TanStack devtools (loaded in the runs that do not grow).
+
+`node scripts/heap-per-cycle.mjs <address> --kind=layout|mode|both --cycles=20` prints the table's rows (`--snap=5,25` writes heap snapshots, `--fail-above=1` fails the run when the second half grows by more than 1 MB a cycle, `--no-react-scan` and `--local=reactScanNotifications=1` give the two ends of the comparison). `node scripts/heap-snapshot-diff.mjs a b --paths=Object,Array` compares two snapshots by class and prints who holds the new objects. A production build has no `window.__tv`: build one with `VITE_TV_HANDLE=1` in the environment to drive it (`VITE_TV_HANDLE=1 pnpm exec vite build --outDir .cache/heap/dist`, then `pnpm exec vite preview --outDir .cache/heap/dist --port <n>`).
 
 ## How to measure
 

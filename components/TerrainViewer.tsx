@@ -2718,7 +2718,7 @@ export function TerrainViewer() {
   // style, but map instances and state exist, so constraints can be checked.
   // `gpu()`: the tiles each GPU path of the relief modes has answered since
   // the page loaded (what "auto" really picked) and the levels kept there.
-  if (import.meta.env.DEV) window.__tv = { mapRefs, state, setState, gpu: () => ({ stats: { ...gpuStats }, levels: gpuLevelCache() }), moundGpuPolicy: MOUND_GPU_POLICY }
+  if (import.meta.env.DEV || import.meta.env.VITE_TV_HANDLE) window.__tv = { mapRefs, state, setState, gpu: () => ({ stats: { ...gpuStats }, levels: gpuLevelCache() }), moundGpuPolicy: MOUND_GPU_POLICY }
   const setBookmarks = useSetAtom(bookmarksAtom)
   const setTerrainLibraryOpen = useSetAtom(terrainLibraryOpenAtom)
   const setBasemapLibraryOpen = useSetAtom(basemapLibraryOpenAtom)

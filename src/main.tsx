@@ -9,6 +9,24 @@ if (import.meta.env.DEV) {
   // returns and skips creating the toolbar entirely if enabled is false and
   // showToolbar isn't ALSO explicitly true in this same options object.
   // Click the toolbar's play button to turn scanning back on.
+  //
+  // The toolbar's notifications log is stopped as soon as react-scan starts
+  // it. It runs whatever `enabled` says and keeps, for each of the last 200
+  // slow frames or interactions, the props and state of every component that
+  // rendered: 4 to 7 MB of heap per cycle of layout and mode switches, which
+  // read as a leak of the app (2026-12-31, docs/content/docs/dev/performance.mdx).
+  // react-scan 0.5.7 has no option for it; its one handle is the cleanup it
+  // stores on window each time it (re)starts the log, so that cleanup is run
+  // on the spot. localStorage.reactScanNotifications = "1" keeps the log.
+  let keepNotifications = false
+  try { keepNotifications = localStorage.getItem("reactScanNotifications") === "1" } catch { /* storage refused */ }
+  if (!keepNotifications) {
+    Object.defineProperty(window, "reactScanCleanupListeners", {
+      configurable: true,
+      get: () => undefined,
+      set: (stop: unknown) => { try { if (typeof stop === "function") stop() } catch { /* the log stays: only memory */ } },
+    })
+  }
   import("react-scan").then(({ scan }) => scan({ enabled: false, showToolbar: true }))
 }
 

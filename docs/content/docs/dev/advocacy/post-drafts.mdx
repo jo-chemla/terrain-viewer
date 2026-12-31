@@ -75,6 +75,52 @@ Jonathan
 ````
 
 </Accordion>
+<Accordion title="Not posted · react-scan: the notifications log keeps props and state of every render, with scanning off">
+
+**Status: not posted** (drafted 2027-01-01).
+
+For a new issue on [aidenybai/react-scan](https://github.com/aidenybai/react-scan/issues). Checked on 2027-01-01: 0.5.7 is the latest on npm (2026-05). Not checked: whether an open issue already covers it, search before posting. The measurements are in [Performance](/docs/dev/performance#heap-while-switching); our way around it is in `src/main.tsx`.
+
+````md
+Title: The notifications log retains props and state of every rendered component, 100 MB and more, with `enabled: false`
+
+**react-scan**: 0.5.7 · **React**: 19.3 (dev build) · **Browser**: Chrome 159, Windows 11
+
+### What happens
+
+With `scan({ enabled: false, showToolbar: true })`, `initToolbar` still calls `startTimingTracking()`. Every frame longer than 150 ms and every interaction becomes an event in `toolbarEventStore` (capacity 200), and each event keeps `fiberRenders`: for every component that rendered, its `changes` with the live `props`, `state` and `context` values.
+
+In an app with large props (a map viewer whose root holds a few hundred state keys) one event weighs 0.5 to 2 MB. The heap after a forced collection grows by 4 to 7 MB for each handful of slow interactions and reads as a leak of the app: 63 MB to 249 MB in 25 rounds of four layout changes. It slows once the 200 events are there and was still rising at 181 MB after 60 rounds.
+
+Heap snapshot, objects new between round 5 and round 25, by retaining path:
+
+- 27,000 `Object` and 27,000 `Array` each under `events[i].groupedFiberRenders[i].changes.props`, `.state`, `.elements`;
+- 21,600 `Error` (React's `_debugStack` of the elements inside those props).
+
+With react-scan not loaded the same run grows by 0.05 to 0.08 MB a round.
+
+### Expected
+
+Either of:
+
+- no timing tracking while `enabled` is false and the notifications panel has never been opened;
+- an option to turn notifications off (`showNotifications: false`);
+- events that keep a summary (names, counts, times, which keys changed) and not the values.
+
+### Workaround
+
+`initToolbar` stores its cleanup on `window.reactScanCleanupListeners`. A setter defined on that property before `scan()` runs the cleanup at once, which stops the tracking and leaves the toolbar:
+
+```ts
+Object.defineProperty(window, "reactScanCleanupListeners", {
+  configurable: true,
+  get: () => undefined,
+  set: (stop) => { if (typeof stop === "function") stop() },
+})
+```
+````
+
+</Accordion>
 <Accordion title="Not posted · coachmark: a step never opens when requestAnimationFrame does not fire">
 
 **Status: not posted** (drafted 2026-12-29).
