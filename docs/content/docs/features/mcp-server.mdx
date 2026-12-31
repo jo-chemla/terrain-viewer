@@ -88,6 +88,8 @@ Three tools answer with outlines instead of a picture or a number. Each returns 
 
 It takes `geojson` (a FeatureCollection, a Feature or a bare geometry), `points` (`lat`, `lng`, `label`), or both; `title` names the layer and `color` (`#rrggbb`) colours it, one colour a call. A feature's `label` property is written beside it (`name` or `title` when there is none, or the property named by `labelProperty`). The camera frames the marks unless `lat` and `lng` are given. Wrong input is refused with what to change: a latitude outside -90 to 90 says that positions are `[longitude, latitude]`. Open rings are closed, rings wound the wrong way are turned, a third coordinate is dropped.
 
+![The view in the conversation after mark_on_map: three labelled red points, a line and a polygon](/screenshots/mcp/mcp-mark-on-map.jpg)
+
 **`find_areas`** thresholds terrain modes over a box and returns the areas that pass.
 
 > **You:** Where could a helicopter land near the Hörnli hut? Flat ground above 2,500 m.
@@ -98,6 +100,8 @@ It takes `geojson` (a FeatureCollection, a Feature or a bare geometry), `points`
 
 A criterion is a mode with `min`, `max` or both, and `params` for the mode's settings; all criteria must hold. The modes are those with a value per pixel: `elevation`, `slope`, `aspect`, `tri`, `tpi`, `roughness`, `curvature`, `lrm`, `ndsm`, `svf`, `openness`, `localDominance` and the others `box_statistics` takes. Each polygon carries `rank`, `areaM2`, `areaHa`, `pixels`, `mean_<mode>` for each criterion, `centroid` and `label`. The values come from the same kernels as the app's modes ([the packages](/dev/use-the-packages)); the tool only thresholds, groups pixels that touch by a side, and traces their outline, holes included.
 
+![The view after find_areas: eight labelled green polygons on the terrain](/screenshots/mcp/mcp-find-areas.jpg)
+
 **`terrain_features`** returns what two of the app's vector overlays hold.
 
 > **You:** List the mound candidates around 52.2 N, 5.85 E in the Veluwe on the Dutch LiDAR.
@@ -107,6 +111,8 @@ A criterion is a mode with `min`, `max` or both, and `params` for the mode's set
 > **Result:** "13 mound candidates from custom-nl-ahn-dtm, read at zoom 16 (16 tiles). 1. 52.200969, 5.844153: relief 2.15 m, diameter 6 m …", and the thirteen points on the view.
 
 A mound candidate has `a` (its local relief, metres), `scaleM` (its diameter, metres), `blobness`, `plan`, `detHessian` (how round it is) and `pit`. `kind: "contours"` returns the contour lines with `ele` in metres, every `intervalM`. `params` takes the overlay's settings by their URL names (`tellsMethod`, `tellMinRelief`, `tellsPolarity`…). The [mound detector](/features/visualization-modes#tells-mound-candidate-detection--beta) is a screening aid: a candidate is a place to look at, not a find.
+
+![The view after terrain_features: thirteen mound candidates as orange points on the Dutch lidar terrain](/screenshots/mcp/mcp-terrain-features-mounds.jpg)
 
 #### Limits
 
