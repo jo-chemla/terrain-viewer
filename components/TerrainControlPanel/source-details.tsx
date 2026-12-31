@@ -2,7 +2,8 @@ import type { AppState } from "@/lib/app-state"
 import type React from "react"
 import { ExternalLink } from "lucide-react"
 import { Label } from "@/components/ui/label"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger, TruncTip } from "@/components/ui/tooltip"
 import { type Bounds } from "@/lib/controls-utils"
 import type { TerrainSourceEntry } from "@/lib/source-schema"
@@ -16,11 +17,11 @@ export function defaultsRowName(entry: TerrainSourceEntry): string {
 
 /** A Worldwide Default's row: its name, the info dialog, its documentation. */
 export const SourceDetails: React.FC<{
-  entry: TerrainSourceEntry; linkCallback: (link: string) => () => void; getMapBounds: () => Bounds; state?: AppState
+  entry: TerrainSourceEntry; linkHref: (link: string) => string; getMapBounds: () => Bounds; state?: AppState
   /** Split layouts: the label click activates the source on every view
    *  (the grid toggle beside it picks single views). */
   onSelect?: (key: string) => void
-}> = ({ entry, linkCallback, getMapBounds, state, onSelect }) => (
+}> = ({ entry, linkHref, getMapBounds, state, onSelect }) => (
   <>
     {/* Split layouts: the click hint; otherwise the full name when the
      *  label is cut off (TruncTip, per the overflow rule). */}
@@ -38,9 +39,10 @@ export const SourceDetails: React.FC<{
       <Tooltip>
         <TooltipTrigger
           render={
-            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 cursor-pointer" onClick={linkCallback(entry.infoUrl)}>
+            // A real link: a middle click, a long press on a phone and the browser's own link menu work.
+            <a href={linkHref(entry.infoUrl)} target="_blank" rel="noopener noreferrer" aria-label={`Open the documentation of ${entry.name}`} className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "h-8 w-8 shrink-0 cursor-pointer")}>
               <ExternalLink className="h-4 w-4" />
-            </Button>
+            </a>
           }
         />
         <TooltipContent><p>Open documentation</p></TooltipContent>

@@ -309,6 +309,19 @@
   background-color: var(--accent);
 }
 
+/* The "Open in a new tab" control is a link, not a button (a long press or a
+   middle click then works): it takes the look the rules for buttons give. */
+.maplibregl-ctrl-group a.maplibregl-ctrl-open-in-new-tab {
+  color: var(--foreground);
+}
+.maplibregl-ctrl-group a.maplibregl-ctrl-open-in-new-tab:hover {
+  background-color: var(--accent);
+}
+.maplibregl-ctrl-group a.maplibregl-ctrl-open-in-new-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 2px 2px #0096ff;
+}
+
 /* The attribution box (MapControls/AttributionControlCollapsed.tsx, always
    compact): a 29px "i" button like the zoom group's when folded, a card with
    the theme's radius and a capped width when the user opens it. The vendor

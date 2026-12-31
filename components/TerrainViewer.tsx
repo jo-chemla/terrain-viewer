@@ -20,6 +20,7 @@ import Map, {
 import { TerrainControlPanel, isSidebarOpenAtom } from "./TerrainControlPanel/TerrainControlPanel"
 import { ToastHost, pushToast } from "@/components/ui/toast"
 import { PosterExport } from "@/components/PosterExport"
+import { slidePadding } from "@/lib/poster"
 import { stateField } from "@/lib/app-state"
 import { ensureTitilerReachable, needsTitiler, TITILER_CACHE_KEY } from "@/lib/titiler-health"
 
@@ -39,7 +40,7 @@ import {
   mapboxKeyAtom, maptilerKeyAtom, hereKeyAtom, planetKeyAtom, customTerrainSourcesAtom, titilerEndpointAtom, customBasemapSourcesAtom, customVectorSourcesAtom, highResTerrainAtom,
   viewportCenterAtom, activeProjectConfigAtom, activeViewAtom, useCogProtocolVsTitilerAtom, cacheVizTilesAtom, cesiumIonKeyAtom, cesiumDetailOffsetAtom, tellsBetaEnabledAtom, georefBetaEnabledAtom,
   appModeAtom, type AppMode, isHistoricalHostname, isRemHostname, isProdHostname,
-  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch, cameraUnderTerrainAtom, narrowLensTilesAtom, coverageVisibleAtom, isSettingsStreamingOpenAtom, isSettingsBetaOpenAtom } from "@/lib/settings-atoms"
+  type CustomTerrainSource, type CustomBasemapSource, terrainLibraryOpenAtom, basemapLibraryOpenAtom, vectorLibraryOpenAtom, modeColorRampsAtom, addTerrainSourceOpenAtom, dataLayersModalOpenAtom, timelineWindowRequestAtom, shadowLiveUnsupportedAtom, historicalTimelineSyncAtom, mapBoundsAtom, MAP_BOUNDS_DEFAULTS, verticalFovAtom, clampVerticalFov, maxPitchAtom, clampMaxPitch, cameraUnderTerrainAtom, narrowLensTilesAtom, coverageVisibleAtom, isSettingsStreamingOpenAtom, isSettingsBetaOpenAtom, posterSlideAtom } from "@/lib/settings-atoms"
 import { setCameraUnderTerrain } from "@/lib/camera-under-terrain"
 import { setNarrowLensTiles } from "@/lib/narrow-lens-tiles"
 import { hydrateAllPersistedCogs, localFileId, localFileVersionAtom } from "@/lib/local-file-store"
@@ -3711,7 +3712,8 @@ export function TerrainViewer() {
     ? `top ${PADDING_EASE_MS}ms ease-out, left ${PADDING_EASE_MS}ms ease-out, width ${PADDING_EASE_MS}ms ease-out, height ${PADDING_EASE_MS}ms ease-out, right ${PADDING_EASE_MS}ms ease-out, bottom ${PADDING_EASE_MS}ms ease-out`
     : undefined
 
-  const mapPaddingFor = useCallback(
+  // The padding the panels ask for, before the poster's slide (below).
+  const basePaddingFor = useCallback(
     (side: ViewId) => ({
       top: 0,
       bottom: bottomRowViews.includes(side) ? Math.max(timelineBottomPaddingPx, bottomSheetCoverPx) : 0,
@@ -3732,6 +3734,23 @@ export function TerrainViewer() {
     // Keyed on the row strings: the arrays are new each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isOverlaySplit, bottomRowViewsKey, rightmostPerRowKey, sidebarPaddingPx, timelineBottomPaddingPx, bottomSheetCoverPx],
+  )
+  // While the poster panel is open, view A's padding is grown so that the
+  // camera's centre lies at the middle of the poster's frame, which sits in
+  // the room beside the panel (lib/poster.ts: the slide under the frame). A
+  // padding change moves the centre of perspective, so the picture slides as
+  // one piece and the camera's centre, zoom and height stay what they are:
+  // the other views of a split have nothing to follow, and the URL keeps the
+  // same centre. Overlay panes share one padding (see above), so they all
+  // take it. Eased by the effect below, as any other padding change.
+  const posterSlide = useAtomValue(posterSlideAtom)
+  const posterSlideX = posterSlide?.x ?? null, posterSlideY = posterSlide?.y ?? null
+  const mapPaddingFor = useCallback(
+    (side: ViewId) => {
+      const base = basePaddingFor(side)
+      return posterSlideX != null && posterSlideY != null && (side === "A" || isOverlaySplit) ? slidePadding(base, { x: posterSlideX, y: posterSlideY }) : base
+    },
+    [basePaddingFor, posterSlideX, posterSlideY, isOverlaySplit],
   )
 
   // Eased, to match the side/bottom panels' own open/close transition instead
@@ -6010,7 +6029,7 @@ export function TerrainViewer() {
       <PosterExport
         mapRef={mapRefs.A} place={state.place} terrainSourceId={isHistoricalMode ? null : state.sourceA}
         tilted={state.viewMode !== "2d" || (state.pitch ?? 0) > 0.5 || Math.abs(state.bearing ?? 0) > 0.01}
-        imagery={posterImagery} split={isSplit} rem={state.appMode === "rem"}
+        imagery={posterImagery} split={isSplit} rem={state.appMode === "rem"} padding={basePaddingFor("A")}
       />
       <ToastHost />
     </div>

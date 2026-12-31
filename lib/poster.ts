@@ -151,6 +151,56 @@ export function frameCenter(frame: PosterFrame): { lng: number; lat: number } {
 }
 
 /** The frame's width on the ground at its centre's latitude, in metres. */
+// ------------------------------------------------- the slide under the frame
+//
+// The frame is fitted in the room beside the poster panel, so its middle is
+// not the view's (188 px to its right on a 1440 px window). While the panel
+// is open the map's padding is changed so that the camera's centre lies at
+// the frame's middle: the place the user had centred slides under the frame.
+// A padding change moves the centre of perspective with it: the whole picture
+// moves as one, and the camera's centre, zoom and height stay as they are
+// (so the shared link holds the same centre, panel open or not).
+
+/** A map's padding, in CSS pixels. */
+export interface Insets { top: number; bottom: number; left: number; right: number }
+
+/** Where a map of `size` with `padding` draws its camera's centre. */
+export function paddedCentre(size: Size, padding: Insets): { x: number; y: number } {
+  return { x: (padding.left + size.width - padding.right) / 2, y: (padding.top + size.height - padding.bottom) / 2 }
+}
+
+/** How far the picture has to slide for the camera's centre to lie at
+ *  `frameCentre`: from where `base` (the padding without the poster) puts it. */
+export function posterSlide(size: Size, base: Insets, frameCentre: { x: number; y: number }): { x: number; y: number } {
+  const from = paddedCentre(size, base)
+  return { x: frameCentre.x - from.x, y: frameCentre.y - from.y }
+}
+
+/** `base` with the slide added: the centre moves by half of what a side
+ *  grows, and only the side the picture moves away from grows, so no side is
+ *  ever less than its base. */
+export function slidePadding(base: Insets, slide: { x: number; y: number } | null): Insets {
+  if (!slide) return base
+  return {
+    left: base.left + Math.max(0, 2 * slide.x), right: base.right + Math.max(0, -2 * slide.x),
+    top: base.top + Math.max(0, 2 * slide.y), bottom: base.bottom + Math.max(0, -2 * slide.y),
+  }
+}
+
+/** A camera, as far as "did the user move the map" goes. */
+export interface CameraPose { lng: number; lat: number; zoom: number; bearing: number; pitch: number }
+
+/** Whether two cameras differ by more than a screen pixel, a hundredth of a
+ *  zoom level or a twentieth of a degree: the map was moved between them. */
+export function cameraMoved(a: CameraPose, b: CameraPose): boolean {
+  if (Math.abs(a.zoom - b.zoom) > 0.01 || Math.abs(a.pitch - b.pitch) > 0.05) return true
+  if (Math.abs(((a.bearing - b.bearing + 540) % 360) - 180) > 0.05) return true
+  const pxPerDegree = (512 * 2 ** a.zoom) / 360
+  const dLng = Math.abs(((a.lng - b.lng + 540) % 360) - 180)
+  const dLat = Math.abs(a.lat - b.lat) / Math.max(0.01, Math.cos((a.lat * Math.PI) / 180))
+  return Math.hypot(dLng, dLat) * pxPerDegree > 1
+}
+
 export function frameGroundWidthM(frame: PosterFrame): number {
   return frame.width * EARTH_CIRCUMFERENCE_M * Math.cos((latFromMercatorY(frame.cy) * Math.PI) / 180)
 }

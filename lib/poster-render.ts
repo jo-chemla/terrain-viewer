@@ -1070,9 +1070,15 @@ export interface PosterResult extends PictureResult {
 }
 
 /** The ground point at the middle of a rectangle of the screen; the view's
- *  centre when the map cannot say (the middle is in the sky). */
+ *  centre when the map cannot say (the middle is in the sky), and when the
+ *  camera's centre is drawn at that middle (it is, while the poster panel is
+ *  open: the map is slid under the frame): the ray MapLibre casts through a
+ *  screen point can pass a sharp summit and land kilometres behind it (seen
+ *  at the Matterhorn, pitch 68: 4.9 km), the camera's centre cannot. */
 export function seenCentre(live: maplibregl.Map, rect: Rect): { lng: number; lat: number } {
   const view = live.getCenter()
+  const at = transformOf(live)?.centerPoint
+  if (at && Math.hypot(at.x - (rect.x + rect.width / 2), at.y - (rect.y + rect.height / 2)) < 0.75) return { lng: view.lng, lat: view.lat }
   try {
     const at = live.unproject([rect.x + rect.width / 2, rect.y + rect.height / 2])
     if (Number.isFinite(at.lng) && Number.isFinite(at.lat)) return { lng: at.lng, lat: at.lat }

@@ -5,8 +5,10 @@
 //   PosterFrame), so the map pans and zooms under it; its border and centre
 //   grip move it, its corners resize it.
 // - as seen (tilt, rotation, 3D terrain): the frame is a rectangle of the
-//   screen, centred on the view's centre of perspective; the map is moved
-//   under it.
+//   screen, in the room beside the panel; the map is moved under it.
+// While the panel is open the map is slid so that the camera's centre lies at
+// the frame's middle (lib/poster.ts: the slide under the frame), through the
+// map's padding: the place the user had centred is the picture's middle.
 // Export draws the picture at print resolution (lib/poster-render.ts) and
 // saves a PNG or a PDF.
 //
@@ -14,9 +16,9 @@
 // modal, with a backdrop over the map, and the frame has to stay in reach.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { atom, useAtom, useAtomValue } from "jotai"
+import { atom, useAtom, useAtomValue, useSetAtom } from "jotai"
 import type { MapRef } from "react-map-gl/maplibre"
-import type { Map as MaplibreMap } from "maplibre-gl"
+import { Point as MaplibrePoint, type Map as MaplibreMap } from "maplibre-gl"
 import { Frame, Loader2, Move, Printer, TriangleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,7 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SegmentedToggle } from "@/components/TerrainControlPanel/controls-components"
 import { pushToast } from "@/components/ui/toast"
 import { zipSync, strToU8 } from "fflate"
-import { posterOpenAtom, posterPreviewAtom, customTerrainSourcesAtom, type PosterPreview } from "@/lib/settings-atoms"
+import { posterOpenAtom, posterPreviewAtom, posterSlideAtom, customTerrainSourcesAtom, type PosterPreview } from "@/lib/settings-atoms"
 import { terrainCreditById } from "@/lib/terrain-credit"
 import { saveFile } from "@/lib/save-file"
 import { sanitizeExportName, defaultExportName } from "@/lib/export-names"
@@ -35,10 +37,11 @@ import { track } from "@/lib/analytics"
 import {
   EARTH_CIRCUMFERENCE_M, MANY_TILES, PAPER_SIZES, POSTER_MADE_WITH, POSTER_STYLES, clampFrame, formatCoordinates, formatScale, frameCenter, frameCorners, posterSidecars, frameFromCorners, frameGroundWidthM, latFromMercatorY,
   lngFromMercatorX, mapScale, mercatorX, mercatorY, paperMm, paperPixels, posterLayout, posterPieces, posterShareUrl, reshapeFrame, tileNeedText,
+  cameraMoved, paddedCentre, posterSlide, type CameraPose, type Insets,
   type PaperId, type PosterDpi, type PosterFormat, type PosterFrame, type PosterLayout, type PosterOrientation, type PosterStyle, type PosterView, type Rect,
 } from "@/lib/poster"
 import {
-  DEFAULT_POSTER_OPTIONS, maxPieceCanvasPx, pictureAspect, picturePrintWidthMm, posterCredits, posterFile, posterNoticesFor, posterTileNeeds, renderPoster, seenCentre, seenHasNoScale, PosterSheetLostError,
+  DEFAULT_POSTER_OPTIONS, maxPieceCanvasPx, pictureAspect, picturePrintWidthMm, posterCredits, posterFile, posterNoticesFor, posterTileNeeds, renderPoster, seenCentre, seenHasNoScale, transformOf, PosterSheetLostError,
   type PosterOptions, type PosterTarget,
 } from "@/lib/poster-render"
 import { riverRemTrendExtent } from "@/lib/river-rem-protocol"
@@ -52,11 +55,12 @@ const MIN_ROOM_BESIDE_PANEL_PX = 150
 
 type Point = { x: number; y: number }
 
-/** The part of the map's container left free by the panel and the map's own
- *  padding (the sidebar), in CSS pixels. */
-function freeArea(map: MaplibreMap): { left: number; right: number; top: number; bottom: number } {
+/** The part of the map's container left free by the panel and the padding
+ *  the app's other panels ask for (the sidebar, the timeline), in CSS pixels.
+ *  `padding` is that padding, not the map's own: while the panel is open the
+ *  map's holds the slide under the frame too, which is worked out from this. */
+function freeArea(map: MaplibreMap, padding: Insets): { left: number; right: number; top: number; bottom: number } {
   const box = map.getContainer().getBoundingClientRect()
-  const padding = map.getPadding()
   const right = box.width - (padding.right ?? 0)
   // The panel is fixed to the page's left: what of it lies over this map (all
   // of it on a single view, less on view A of a split or a grid, whose map is
@@ -81,8 +85,8 @@ const sheetAround = (layout: PosterLayout): Around => {
 /** A rectangle of the picture's shape in the room beside the panel: as large
  *  as `share` of that room and in its middle, or, with `around`, such that
  *  the whole sheet around the picture fits there. */
-function fitRect(map: MaplibreMap, aspect: number, share: number, around: Around | null): Rect {
-  const free = freeArea(map)
+function fitRect(map: MaplibreMap, padding: Insets, aspect: number, share: number, around: Around | null): Rect {
+  const free = freeArea(map, padding)
   const a = around ?? { left: 0, right: 0, top: 0, bottom: 0 }
   const across = 1 + a.left + a.right, down = 1 / aspect + a.top + a.bottom
   const width = Math.max(60, Math.min((free.right - free.left) / across, (free.bottom - free.top) / down) * share)
@@ -93,14 +97,30 @@ function fitRect(map: MaplibreMap, aspect: number, share: number, around: Around
  *  as large as fits beside the panel, in the middle of that room. It need
  *  not be centred on the view's centre of perspective: the print draws the
  *  rectangle as the part of the screen's perspective it is. */
-const seenFrameRect = (map: MaplibreMap, aspect: number, around: Around): Rect => fitRect(map, aspect, 0.96, around)
+const seenFrameRect = (map: MaplibreMap, padding: Insets, aspect: number, around: Around): Rect => fitRect(map, padding, aspect, 0.96, around)
+
+/** The share of the room a top-down frame takes when it is fitted to the view. */
+const fitShare = (around: Around | null) => (around ? 0.9 : 0.74)
+
+/** Where the map draws its camera's centre now, in its container. */
+const centrePoint = (map: MaplibreMap): Point => {
+  const at = transformOf(map)?.centerPoint ?? map.project(map.getCenter())
+  return { x: at.x, y: at.y }
+}
+
+/** The camera, as far as "did the user move the map" goes. */
+const poseOf = (map: MaplibreMap): CameraPose => ({ lng: map.getCenter().lng, lat: map.getCenter().lat, zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() })
 
 /** A frame that fills `share` of what the map shows beside the panel (of
  *  the room the whole sheet takes, with `around`). On a turned map the
  *  frame, north up on the ground, is turned on the screen: it is made to fit
- *  as it lies there. */
-function fitFrameToView(map: MaplibreMap, aspect: number, around: Around | null, share = around ? 0.9 : 0.74): PosterFrame {
-  const free = freeArea(map)
+ *  as it lies there. `home` is where the camera's centre will lie once the
+ *  map has slid under the frame (see `posterSlide`): the frame is measured on
+ *  the ground that will be there then, not on what is there during the slide.
+ *  With `onCentre`, the frame's middle is the camera's centre itself (the
+ *  panel opening: the place the user had centred is the picture's middle). */
+function fitFrameToView(map: MaplibreMap, padding: Insets, aspect: number, around: Around | null, home: Point, share = fitShare(around), onCentre = false): PosterFrame {
+  const free = freeArea(map, padding)
   const a = around ?? { left: 0, right: 0, top: 0, bottom: 0 }
   const across = 1 + a.left + a.right, down = 1 / aspect + a.top + a.bottom
   const turn = (map.getBearing() * Math.PI) / 180, cos = Math.cos(turn), sin = Math.sin(turn)
@@ -110,8 +130,11 @@ function fitFrameToView(map: MaplibreMap, aspect: number, around: Around | null,
   // The picture's centre from the sheet's, on the sheet, then turned as the map is.
   const ox = ((a.left - a.right) / 2) * width, oy = ((a.top - a.bottom) / 2) * width
   const cx = (free.left + free.right) / 2 + ox * cos + oy * sin, cy = (free.top + free.bottom) / 2 - ox * sin + oy * cos
-  const merc = (x: number, y: number): Point => { const ll = map.unproject([x, y]); return { x: mercatorX(ll.lng), y: mercatorY(ll.lat) } }
-  const p = merc(cx - width / 2, cy), q = merc(cx + width / 2, cy), c = merc(cx, cy)
+  // The slide still to come: the picture moves as one piece by that much.
+  const now = centrePoint(map), still = { x: home.x - now.x, y: home.y - now.y }
+  const merc = (x: number, y: number): Point => { const ll = map.unproject([x - still.x, y - still.y]); return { x: mercatorX(ll.lng), y: mercatorY(ll.lat) } }
+  const p = merc(cx - width / 2, cy), q = merc(cx + width / 2, cy)
+  const c = onCentre ? { x: mercatorX(map.getCenter().lng), y: mercatorY(map.getCenter().lat) } : merc(cx, cy)
   return clampFrame({ cx: c.x, cy: c.y, width: Math.hypot(q.x - p.x, q.y - p.y) }, aspect)
 }
 
@@ -311,7 +334,7 @@ function SeenFrameOverlay({ map, rect, label, look }: { map: MaplibreMap; rect: 
   )
 }
 
-export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, split, rem }: {
+export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, split, rem, padding }: {
   mapRef: React.RefObject<MapRef | null>
   /** The terrain source the modes are computed from, credited on the sheet; null when the view has none. */
   terrainSourceId: string | null
@@ -325,6 +348,8 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
   split: boolean
   /** The River REM mode: the frame is checked against the area the REM was computed for. */
   rem: boolean
+  /** View A's padding for the app's panels (sidebar, timeline), without the slide under the frame. */
+  padding: Insets
 }) {
   const [open, setOpen] = useAtom(posterOpenAtom)
   useEffect(() => () => setOpen(false), [setOpen])
@@ -344,12 +369,32 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
   const aspectRef = useRef(aspect)
   const tiltedRef = useRef(tilted)
   tiltedRef.current = tilted
+  // The padding by its numbers: the object is new at each render of the viewer.
+  const base = useMemo<Insets>(() => ({ top: padding.top, bottom: padding.bottom, left: padding.left, right: padding.right }), [padding.top, padding.bottom, padding.left, padding.right])
+  const baseRef = useRef(base)
+  baseRef.current = base
+  // Where the frame's middle is on the screen when the frame is at home (as
+  // seen: the rectangle's; top-down: where "Fit to view" puts it on a map
+  // that is not turned). The map's padding is grown so that the camera's
+  // centre lies there: opening the panel slides the place the user had
+  // centred under the frame, closing it slides it back. Not from the map's
+  // bearing or its camera, so no gesture on the map ever changes it.
+  const homeOf = (m: MaplibreMap, view: PosterView, shape = aspect): Point => {
+    const r = view === "seen" ? seenFrameRect(m, base, shape, sheetAround(layout)) : fitRect(m, base, shape, fitShare(around), around)
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  }
+  /** The camera when the panel opened: closing slides back unless it has moved since. */
+  const openedPose = useRef<CameraPose | null>(null)
+  const splitRef = useRef(split)
+  splitRef.current = split
   // Opened: the frame is placed in the view, the place searched for is
   // offered as the subtitle, and a tilted, turned or 3D view is drawn as seen.
   useEffect(() => {
     if (!open || !map) { setFrame(null); return }
-    setFrame(fitFrameToView(map, aspectRef.current, aroundRef.current))
-    setOptions((o) => ({ ...o, view: tiltedRef.current ? "seen" : "topdown", subtitle: o.subtitle || place }))
+    const view: PosterView = tiltedRef.current ? "seen" : "topdown"
+    openedPose.current = poseOf(map)
+    setFrame(fitFrameToView(map, baseRef.current, aspectRef.current, aroundRef.current, homeOf(map, "topdown", aspectRef.current), undefined, true))
+    setOptions((o) => ({ ...o, view, subtitle: o.subtitle || place }))
     // `place` and the tilt are read once, at opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, map, setOptions])
@@ -359,7 +404,9 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
     const from = aspectRef.current
     aspectRef.current = aspect
     // Kept on screen: a portrait frame turned landscape would run under the panels.
-    setFrame((f) => (f ? { ...reshapeFrame(f, from, aspect), width: Math.min(reshapeFrame(f, from, aspect).width, map ? fitFrameToView(map, aspect, aroundRef.current, 0.94).width : Infinity) } : f))
+    setFrame((f) => (f ? { ...reshapeFrame(f, from, aspect), width: Math.min(reshapeFrame(f, from, aspect).width, map ? fitFrameToView(map, baseRef.current, aspect, aroundRef.current, homeOf(map, "topdown"), 0.94).width : Infinity) } : f))
+    // `homeOf` is this render's: it reads the shape and the padding as they are now.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aspect, map])
   // The summary (tiles, zoom, the scale of a view as seen) and the notices follow the map.
   const [, setTick] = useState(0)
@@ -390,7 +437,45 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
   // preview: it used to be larger without the sheet, and the printed view
   // changed with the Preview choice.
   const seenAround = useMemo(() => sheetAround(layout), [layout])
-  const seenRect = map && seen ? seenFrameRect(map, aspect, seenAround) : null
+  const seenRect = map && seen ? seenFrameRect(map, base, aspect, seenAround) : null
+  // The slide under the frame, told to the viewer, which eases view A's
+  // padding to it (and the padding of every pane of an overlay split).
+  const container = map?.getContainer()
+  // Not before the frame is placed: the view (as seen or top-down) is chosen
+  // in the same step, and a slide worked out for the view of the last time
+  // would be eased to, then corrected.
+  const home = map && frame ? homeOf(map, options.view) : null
+  const slide = home && container ? posterSlide({ width: container.clientWidth, height: container.clientHeight }, base, home) : null
+  const slideX = slide ? Math.round(slide.x * 4) / 4 : null, slideY = slide ? Math.round(slide.y * 4) / 4 : null
+  const setSlide = useSetAtom(posterSlideAtom)
+  useEffect(() => {
+    if (slideX != null && slideY != null) { setSlide({ x: slideX, y: slideY }); return }
+    // Closed. The camera has not moved since the panel opened: the viewer
+    // eases the padding back and the picture slides back to where it was.
+    // It has (a pan, a zoom, a search): the picture is left where it is, by
+    // moving the camera's centre to what is at the view's middle in the same
+    // command that takes the padding back. Along the camera's own plane, as a
+    // drag does, with its height kept: the viewer's idle settle then puts the
+    // centre back on the ground without moving anything. Not in a split or a
+    // grid: the other views would all move to follow view A's new centre, so
+    // there view A slides back.
+    const live = mapRef.current?.getMap()
+    const from = openedPose.current
+    openedPose.current = null
+    if (live && from && !splitRef.current && cameraMoved(from, poseOf(live))) {
+      const box = live.getContainer()
+      const to = paddedCentre({ width: box.clientWidth, height: box.clientHeight }, baseRef.current)
+      const tr = transformOf(live) as unknown as { screenPointToLocation?: (p: { x: number; y: number }) => { lng: number; lat: number } | undefined } | undefined
+      const now = centrePoint(live)
+      const at = Math.hypot(to.x - now.x, to.y - now.y) > 0.25 ? tr?.screenPointToLocation?.(new MaplibrePoint(to.x, to.y)) : undefined
+      if (at && Number.isFinite(at.lng) && Number.isFinite(at.lat)) {
+        live.jumpTo({ center: [at.lng, at.lat], padding: baseRef.current, ...(live.getTerrain() ? { elevation: live.getCameraTargetElevation() } : {}) })
+      }
+    }
+    setSlide(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slideX, slideY, setSlide])
+  useEffect(() => () => setSlide(null), [setSlide])
   // A view as seen has one scale only while it is neither tilted nor turned.
   const noScale = !!map && seen && seenHasNoScale(map)
   const target: PosterTarget | null = !map ? null
@@ -613,7 +698,7 @@ export function PosterExport({ mapRef, place, tilted, terrainSourceId, imagery, 
               </div>
             )}
             <div className="flex gap-2 min-w-0">
-              <Button variant="outline" size="sm" className="flex-1 min-w-0 cursor-pointer" disabled={busy || seen} onClick={() => setFrame(fitFrameToView(map, aspect, around))}>
+              <Button variant="outline" size="sm" className="flex-1 min-w-0 cursor-pointer" disabled={busy || seen} onClick={() => setFrame(fitFrameToView(map, base, aspect, around, homeOf(map, "topdown")))}>
                 <Frame className="h-4 w-4 shrink-0" /><span className="truncate">Fit to view</span>
               </Button>
               {busy ? (

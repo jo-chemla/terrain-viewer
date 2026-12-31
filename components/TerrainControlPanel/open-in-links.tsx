@@ -466,7 +466,21 @@ export const OpenInLinksButton: React.FC<{
     openDestination(id)
   }, [setSelectedId, openDestination])
 
-  const handleOpen = useCallback(() => openDestination(selectedId), [openDestination, selectedId])
+  // The main button is a real link (a middle click, a long press on a phone
+  // and the browser's own link menu work). Its address is the view's at the
+  // last render; the view's bounds may have moved since, so it is written
+  // again when the pointer comes down on it, before the browser reads it.
+  const selectedHref = useCallback((): string | null => {
+    const dest = allDestinations.find((d) => d.id === selectedId)
+    const ctx = buildContext()
+    if (!dest || (dest.isAvailable && !dest.isAvailable(ctx))) return null
+    return dest.buildUrl(ctx) ?? null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buildContext, customDestinations, selectedId])
+  const refreshHref = useCallback((e: { currentTarget: HTMLAnchorElement }) => {
+    const url = selectedHref()
+    if (url) e.currentTarget.href = url
+  }, [selectedHref])
 
   const removeCustomDestination = useCallback((id: string) => {
     setCustomDestinations((list) => list.filter((d) => d.id !== id))
@@ -487,17 +501,27 @@ export const OpenInLinksButton: React.FC<{
       <Tooltip>
         <TooltipTrigger
           render={
-            <button
-              type="button"
-              onClick={handleOpen}
-              // aria-disabled rather than disabled: a disabled button gets no
-              // pointer events, so the tooltip saying why would never show.
+            <a
+              // No href while the destination does not cover the view: not a
+              // link then, and still hovered for the tooltip that says why.
+              href={selectedUnavailable ? undefined : selectedHref() ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              role={selectedUnavailable ? "link" : undefined}
               aria-disabled={selectedUnavailable}
+              onPointerDown={refreshHref}
+              onContextMenu={refreshHref}
+              onClick={(e) => {
+                const url = selectedHref()
+                if (!url) { e.preventDefault(); return }
+                e.currentTarget.href = url
+                track("actions-open-in", { target: selectedId, custom: !!selectedDest?.isCustom })
+              }}
               className="cursor-pointer aria-disabled:cursor-not-allowed aria-disabled:opacity-50 flex flex-1 items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-medium whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <SquareArrowOutUpRight className="h-3 w-3 shrink-0" />
               <span>Open in {buttonLabel}</span>
-            </button>
+            </a>
           }
         />
         <TooltipContent><p>{selectedUnavailable ? selectedDest?.unavailableHint : `Open in ${buttonLabel}`}</p></TooltipContent>

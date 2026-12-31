@@ -845,6 +845,11 @@ export const georefBetaEnabledAtom = booleanField(betaEnabledAtom, "georef")
 /** The poster export left beta on 2026-12-26 (always on; a stored `poster`
  *  key from before is ignored). The poster panel and its frame on the map are open. Not stored. */
 export const posterOpenAtom = atom(false)
+/** How far view A's picture is slid while the poster panel is open, in CSS
+ *  pixels, so that the camera's centre lies at the frame's middle (the frame
+ *  sits beside the panel); null when the panel is closed. Set by
+ *  PosterExport, added to view A's padding by TerrainViewer. Not stored. */
+export const posterSlideAtom = atom<{ x: number; y: number } | null>(null)
 /** How the poster's frame is shown on the map while it is placed: its
  *  outline alone, the map outside it darkened (as a crop tool does), or the
  *  whole sheet around it (paper margins, caption, credit line). Local only. */
