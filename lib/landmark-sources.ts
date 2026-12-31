@@ -1,4 +1,4 @@
-// The Landmarks' 3D models, from four open catalogs merged in one. The maplibre-landmarks
+// The Landmarks' 3D models, from five open catalogs merged in one. The maplibre-landmarks
 // library reads one catalog in the Open Landmarks format: a catalogue, then one small file of
 // models per zoom 12 tile. Two LandmarksLayers would both wrap the paint of the same walls, so
 // there is one layer, given a `fetch` (landmarksFetch) that answers an address of its own with
@@ -17,6 +17,12 @@
 //     slice at a time). Neither is in the repository; without them the catalog is empty. The
 //     full desktop app carries both and reads them from a port of its own; the light one reads
 //     them from the website.
+//   - EveryLandmark (github.com/AlbertAZ1992/every-landmark): each model MIT. "Unplaced
+//     studies": no position and no heading. scripts/build-landmarks-everylandmark.mjs places
+//     the ones its rights ledger clears for download (Wikidata's point, OpenStreetMap's outline,
+//     the heading that fits it) and writes them to lib/landmark-index.json. The files are read
+//     from jsDelivr at a pinned commit, checked against the SHA-256 of their manifest, and turned
+//     to their heading here (lib/glb-turn.ts), since the library has none.
 //
 // An outline (replacementFootprint) is what tells the library which buildings to hide: those
 // whose center, or 40 % of whose area, is inside. Without one it hides the whole rectangle
@@ -27,11 +33,12 @@
 //
 //   node scripts/test-lib.mjs lib/landmark-sources.test.ts   (offline)
 
+import { turnGlb } from "./glb-turn"
 import { isDesktop, ONLINE_SITE } from "./online-asset-fallback"
 
-export type LandmarkSourceId = "open" | "codriver" | "barrelman" | "opencities"
+export type LandmarkSourceId = "open" | "codriver" | "barrelman" | "opencities" | "everylandmark"
 
-export interface LandmarkSource { id: LandmarkSourceId; name: string; url: string; licence: string; licenceUrl: string; about: string; /** What a person finds at `url`. */ page: string }
+export interface LandmarkSource { id: LandmarkSourceId; name: string; url: string; licence: string; licenceUrl: string; about: string; /** What a person finds at `url`. */ page: string; /** Who the credit line names, when not the catalog itself. */ credit?: string }
 
 /** The catalogs, the preferred one first: it wins a building that two have. Open Landmarks is
  *  the only one with reviewed models. Barrelman before Codriver: side by side on six places (2026-12-16) its models looked
@@ -42,14 +49,22 @@ export interface LandmarkSource { id: LandmarkSourceId; name: string; url: strin
  *  St Paul's and the Elizabeth Tower, behind Barrelman on the Colosseum and Tokyo Tower, ahead of
  *  Codriver on the Colosseum and St Paul's and level on the Gherkin. Not above Barrelman: a detailed
  *  model is 136 KB at the median against 30, and it is a copy of one day where the two above are
- *  read live. 95 of its 167 models are drawn when all four are on. */
+ *  read live. 95 of its 167 models are drawn when all four are on.
+ *  EveryLandmark last (four places side by side, 2026-12-31: the Eiffel Tower, Tower Bridge, Hagia
+ *  Sophia, the Statue of Liberty): its models are studies in flat colors, simpler than Barrelman's
+ *  and Codriver's on the Eiffel Tower and Tower Bridge and level with Barrelman's on Hagia Sophia and the
+ *  statue, and it is the one catalog whose positions and headings are ours (fitted to OpenStreetMap's
+ *  outline by scripts/build-landmarks-everylandmark.mjs), not its authors'. So it only fills what the
+ *  others lack: 11 of its 42 models are drawn when all five are on (pagodas of China and Japan, the
+ *  Holstentor, St Basil's, Cape Hatteras, the Castillo de San Marcos). */
 export const LANDMARK_SOURCES: readonly LandmarkSource[] = [
   { id: "open", name: "Open Landmarks", url: "https://open-landmarks.benmaps.fr/", licence: "CC BY 4.0", licenceUrl: "https://open-landmarks.benmaps.fr/licenses/", about: "88 models, mostly Paris, then San Francisco and London", page: "Gallery of the models" },
   { id: "barrelman", name: "Barrelman Landmarks", url: "https://landmarks.barrelman.dev/", licence: "CC0", licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/", about: "over 3,700 models, two thirds of them in North America", page: "Map and viewer of the models" },
   { id: "opencities", name: "OpenCities", url: "https://opencities.dev/", licence: "ODbL 1.0", licenceUrl: "https://github.com/william-wei-zhu/opencities/blob/main/DATA-LICENSE.md", about: "167 hand-made models in 19 places: Warsaw, London, Tokyo, Prague, Düsseldorf, Baghdad", page: "The cities, to walk through" },
   { id: "codriver", name: "Codriver", url: "https://3d-assets.codriver.io/", licence: "CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/", about: "675 landmarks and bridges in 217 cities", page: "Gallery of the models" },
+  { id: "everylandmark", name: "EveryLandmark", credit: "EveryLandmark contributors", url: "https://everylandmark.7mlstudio.com/", licence: "MIT", licenceUrl: "https://github.com/AlbertAZ1992/every-landmark/blob/v1.2.0/LICENSE.md", about: "42 study models of monuments worldwide, placed here on OpenStreetMap's outlines", page: "Gallery of the models, with its rights ledger" },
 ]
-export const LANDMARK_SOURCE_IDS = ["open", "barrelman", "opencities", "codriver"] as const satisfies readonly LandmarkSourceId[]
+export const LANDMARK_SOURCE_IDS = ["open", "barrelman", "opencities", "codriver", "everylandmark"] as const satisfies readonly LandmarkSourceId[]
 
 type LngLat = [number, number]
 type Bounds = [number, number, number, number]
@@ -193,14 +208,25 @@ export function decodeOutline(encoded: readonly string[]): Polygons {
 interface CodriverModel { id: string; name: string; folder: string; anchor: LngLat; bounds: Bounds; height: number; bytes: [number, number]; outline: string[] }
 /** A row of the index: a CodriverModel's values in that order, its folder as a place in `folders`. */
 type CodriverRow = [id: string, name: string, folder: number, anchor: LngLat, bounds: Bounds, height: number, bytes: [number, number], outline: string[]]
+/** An EveryLandmark model as scripts/build-landmarks-everylandmark.mjs placed it. `heading`: degrees
+ *  clockwise from north. `bytes` and `sha256`: the far file, then the near one. `placedBy`: the
+ *  Wikidata id and the OpenStreetMap outline the place comes from, and what settled the heading
+ *  when the outline alone did not. */
+export interface EveryLandmarkModel { id: string; name: string; anchor: LngLat; heading: number; bounds: Bounds; height: number; bytes: [number, number]; sha256: [string, string]; author: string; confidence: "high" | "medium"; placedBy: string; outline: string[] }
+type EveryLandmarkRow = [id: string, name: string, anchor: LngLat, heading: number, bounds: Bounds, height: number, bytes: [number, number], sha256: [string, string], author: number, confidence: "high" | "medium", placedBy: string, outline: string[]]
+interface EveryLandmarkPart { tag: string; commit: string; built: string; reviewBy: string; count: number; authors: string[]; fields: string[]; models: EveryLandmarkRow[] }
 interface LandmarkIndex {
   built: string
   barrelman: { release: string; count: number; outlines: Record<string, string[]> }
   codriver: { count: number; fields: string[]; folders: string[]; models: CodriverRow[] }
+  everylandmark?: EveryLandmarkPart
 }
 /** Codriver's list out of the index, a row made a model again. Exported for its test. */
 export const codriverModels = ({ folders, models }: { folders: string[]; models: unknown[] }): CodriverModel[] =>
   (models as CodriverRow[]).map(([id, name, folder, anchor, bounds, height, bytes, outline]) => ({ id, name, folder: folders[folder], anchor, bounds, height, bytes, outline }))
+/** EveryLandmark's list out of the index, a row made a model again. Exported for its test. */
+export const everyLandmarkModels = ({ authors, models }: { authors: string[]; models: unknown[] }): EveryLandmarkModel[] =>
+  (models as EveryLandmarkRow[]).map(([id, name, anchor, heading, bounds, height, bytes, sha256, author, confidence, placedBy, outline]) => ({ id, name, anchor, heading, bounds, height, bytes, sha256, author: authors[author] ?? "", confidence, placedBy, outline }))
 let indexPromise: Promise<LandmarkIndex> | null = null
 /** Fetched once, when a source that needs it is first on (about 330 KB compressed). */
 const loadIndex = () => (indexPromise ??= import("./landmark-index.json").then((m) => m.default as unknown as LandmarkIndex, (err) => { indexPromise = null; throw err }))
@@ -472,11 +498,66 @@ async function codriverCatalog(): Promise<Catalog> {
   return { release: built, maxHeightM, occupied: new Set(cells.keys()), cell: async (key) => cells.get(key) ?? [] }
 }
 
+// --- EveryLandmark: placed here, read from a pinned commit, turned to its heading -----------
+
+/** Where a package's files are read: jsDelivr's copy of the repository at one commit, which never
+ *  changes and allows a read from another site (the release assets on github.com do not). */
+const everyLandmarkFile = (commit: string, id: string, lod: string) => `https://cdn.jsdelivr.net/gh/AlbertAZ1992/every-landmark@${commit}/models/${id}/${lod}.glb`
+/** Who a model is credited to beyond the catalog's own line. */
+const EVERYLANDMARK_CREDIT = "EveryLandmark contributors"
+/** What landmarksFetch needs to answer for a model: where it is, its heading, what it must hash to. */
+const everyLandmarkFiles = new Map<string, { url: string; heading: number; sha256: string }>()
+
+/** EveryLandmark as a catalog. Exported for its test: the page opens it through catalogOf. */
+export async function everyLandmarkCatalog(part?: EveryLandmarkPart): Promise<Catalog> {
+  const list = part ?? (await loadIndex()).everylandmark
+  const cells = new Map<string, LandmarkAsset[]>()
+  let maxHeightM = 0
+  for (const m of list ? everyLandmarkModels(list) : []) {
+    maxHeightM = Math.max(maxHeightM, m.height)
+    const lod = (name: "far" | "near", i: 0 | 1): LodRef => {
+      const url = `${EVERYLANDMARK_MODEL}${list!.commit.slice(0, 12)}/${m.id}/${name}.glb`
+      everyLandmarkFiles.set(url, { url: everyLandmarkFile(list!.commit, m.id, name), heading: m.heading, sha256: m.sha256[i] })
+      return { url, bytes: m.bytes[i] }
+    }
+    const key = cellOf(m.anchor)
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key)!.push({
+      id: `everylandmark:${m.id}`, source: "everylandmark", revision: list!.commit.slice(0, 12), name: m.name, anchor: m.anchor, bounds: m.bounds, minZoom: 15, detailZoom: 17,
+      lods: { low: lod("far", 0), detail: lod("near", 1) },
+      // OpenStreetMap's building where one was matched, and the model seen from above (many stand on a terrace).
+      replacementFootprint: { type: "MultiPolygon", coordinates: m.outline.length ? withMarginBack(decodeOutline(m.outline)) : nothingAt(m.anchor) },
+      attribution: m.author === EVERYLANDMARK_CREDIT ? "" : `${m.author} (EveryLandmark)`,
+    })
+  }
+  return { release: list ? `everylandmark-${list.tag}` : "", maxHeightM, occupied: new Set(cells.keys()), cell: async (key) => cells.get(key) ?? [] }
+}
+
+const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("")
+
+/** One model: its file as published, checked against the hash of its manifest, then turned to its
+ *  heading. A file that is not the one that was placed is refused (502), never drawn. The check
+ *  needs `crypto.subtle`, which a page has over https and on localhost. */
+async function everyLandmarkModel(url: string, init?: RequestInit): Promise<Response> {
+  const file = everyLandmarkFiles.get(url)
+  if (!file) return new Response("", { status: 404 })
+  const res = await fetch(file.url, { signal: init?.signal, cache: "force-cache" })
+  if (!res.ok) return new Response("", { status: res.status })
+  const bytes = await res.arrayBuffer()
+  const subtle = globalThis.crypto?.subtle
+  if (subtle && hex(await subtle.digest("SHA-256", bytes)) !== file.sha256) {
+    console.warn(`[landmarks] everylandmark: ${file.url} is not the file that was placed`)
+    return new Response("", { status: 502 })
+  }
+  return new Response(turnGlb(bytes, file.heading), { headers: { "content-type": "model/gltf-binary" } })
+}
+
 const CATALOGS: Record<LandmarkSourceId, () => Promise<Catalog>> = {
   open: () => remoteCatalog("open", "https://open-landmarks.benmaps.fr", "preview"),
   codriver: codriverCatalog,
   barrelman: () => remoteCatalog("barrelman", "https://landmarks.barrelman.dev", "latest"),
   opencities: openCitiesCatalog,
+  everylandmark: () => everyLandmarkCatalog(),
 }
 // Read once for every view and every choice of sources; a failure is asked again next time.
 const opened = new Map<LandmarkSourceId, Promise<Catalog>>()
@@ -511,6 +592,8 @@ const WARM_M = 2000
 const MERGED = "https://landmarks.terrain-viewer.invalid"
 /** Where the library is told OpenCities' models are: openCitiesModel answers. */
 const OPENCITIES_MODEL = `${MERGED}/opencities/`
+/** Where the library is told EveryLandmark's models are: everyLandmarkModel answers. */
+const EVERYLANDMARK_MODEL = `${MERGED}/everylandmark/`
 /** The `catalogueUrl` to give the library with landmarksFetch: no server has it. */
 export const MERGED_CATALOGUE_URL = `${MERGED}/catalogue.json`
 /** The library looks for models past the view's edge by the height of the tallest, more as the map
@@ -579,6 +662,7 @@ export function landmarksFetch(sources: readonly LandmarkSourceId[], onError: (e
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
     if (!url.startsWith(MERGED)) return fetch(input, keepCopy(url, init))
     if (url.startsWith(OPENCITIES_MODEL)) return openCitiesModel(url, init)
+    if (url.startsWith(EVERYLANDMARK_MODEL)) return everyLandmarkModel(url, init)
     if (url === MERGED_CATALOGUE_URL) {
       const list = await (catalogs ??= all())
       if (!list.length) { catalogs = null; throw new Error("no landmark catalog answered") }
@@ -609,7 +693,7 @@ export const landmarkSourceOf = (modelId: string) => LANDMARK_SOURCES.find((s) =
  *  beyond its catalog's own credit, and OpenStreetMap, where every position comes from. */
 export function landmarksCredit(models: readonly { id: string; attribution?: string }[]): string {
   if (!models.length) return ""
-  const parts = LANDMARK_SOURCES.filter((s) => models.some((m) => m.id.startsWith(`${s.id}:`))).map((s) => `${link(s.url, s.name)} (${link(s.licenceUrl, s.licence)})`)
+  const parts = LANDMARK_SOURCES.filter((s) => models.some((m) => m.id.startsWith(`${s.id}:`))).map((s) => `${link(s.url, s.credit ?? s.name)} (${link(s.licenceUrl, s.licence)})`)
   const extra = new Set(models.flatMap((m) => (m.attribution ?? "").split("; ")).map((t) => t.replace(/\. Contains © OpenStreetMap contributors.*$/, "").trim()).filter((t) => t && !/^(undefined$|Open Landmarks$|factual)/.test(t) && !/^contains © OpenStreetMap/i.test(t)))
   return [...parts, ...[...extra].map(escapeHtml), `${link("https://www.openstreetmap.org/copyright", "© OpenStreetMap contributors")} (ODbL)`].join(", ")
 }

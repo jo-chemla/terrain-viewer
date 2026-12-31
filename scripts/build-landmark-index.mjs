@@ -12,6 +12,8 @@
 //     under it stay.
 //
 // The models themselves are never copied: the app reads them from the two servers.
+// EveryLandmark's part of the index (placements) is built by scripts/build-landmarks-everylandmark.mjs
+// and kept as it is by this script.
 //
 //   node scripts/build-landmark-index.mjs            (about 80 MB of models, kept in .cache/landmark-index)
 //   node scripts/build-landmark-index.mjs --refresh  (asks both servers again)
@@ -24,22 +26,15 @@ import { fileURLToPath } from "node:url"
 import { Vector3 } from "three"
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js"
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js"
+import { readIndex, writeIndex } from "./landmark-index-file.mjs"
 import { encodePolygons, MIN_HOLE_M2, ringArea, silhouette, simplify, toLngLat, toMetres, TOLERANCE_M } from "./landmark-outline.mjs"
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-const OUT = join(ROOT, "lib/landmark-index.json")
 const CACHE = join(ROOT, ".cache/landmark-index")
 const REFRESH = process.argv.includes("--refresh")
 const BARRELMAN = "https://landmarks.barrelman.dev"
 const BARRELMAN_OUTLINES = "https://raw.githubusercontent.com/alexwohlbruck/landmarks/HEAD/web/replacement-footprints.json"
 const CODRIVER = "https://3d-assets.codriver.io"
-/** Over this, the build says so and still writes: both catalogs grow (Barrelman by about 300 models a
- *  week in December 2026), and an index left stale costs more than a larger one, since a model
- *  without an outline hides the middle of its rectangle. */
-const WARN_KB = 600
-/** What stops the build: more bytes per model than the encoding should give (127 on 2026-12-29),
- *  i.e. a simplification or an encoding that went wrong, not a catalog that grew. */
-const MAX_BYTES_PER_MODEL = 140
 const CODRIVER_FIELDS = ["id", "name", "folder", "anchor", "bounds", "height", "bytes", "outline"] // the same order in lib/landmark-sources.ts
 
 async function fetched(url, file, revive) {
@@ -159,19 +154,6 @@ const index = {
   barrelman: await barrelman(),
   codriver: await codriver(),
 }
-// One model a line: a rebuild is readable in a diff.
-const { outlines, ...b } = index.barrelman, { models, ...c } = index.codriver
-const text = `{"note":${JSON.stringify(index.note)},"built":"${index.built}",
-"barrelman":{${JSON.stringify(b).slice(1, -1)},"outlines":{
-${Object.entries(outlines).map(([k, v]) => `${JSON.stringify(k)}:${JSON.stringify(v)}`).join(",\n")}}},
-"codriver":{${JSON.stringify(c).slice(1, -1)},"models":[
-${models.map((m) => JSON.stringify(m)).join(",\n")}]}}
-`
-JSON.parse(text)
-const kb = Math.round(Buffer.byteLength(text) / 1000)
-console.log(`lib/landmark-index.json: ${kb} KB`)
-const perModel = Math.round(Buffer.byteLength(text) / (index.barrelman.count + index.codriver.count))
-console.log(`${perModel} bytes per model (limit ${MAX_BYTES_PER_MODEL})`)
-if (perModel > MAX_BYTES_PER_MODEL) throw new Error(`${perModel} bytes per model, over ${MAX_BYTES_PER_MODEL}: look at what grew (holes, simplification, a new field) before raising it`)
-if (kb > WARN_KB) console.warn(`WARNING: over ${WARN_KB} KB. Written all the same; see WARN_KB.`)
-writeFileSync(OUT, text)
+// EveryLandmark's part is built by scripts/build-landmarks-everylandmark.mjs: written back as it is.
+const everylandmark = readIndex()?.everylandmark
+writeIndex(everylandmark ? { ...index, everylandmark } : index)

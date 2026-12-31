@@ -1,6 +1,6 @@
 ---
 name: landmark-model-sources
-description: Landmark models merged from Open Landmarks, Barrelman, OpenCities and Codriver (lib/landmark-sources.ts, 2026-12-16, OpenCities 2026-12-26) - how the merge, the outlines and the credit work, how to rebuild the index and the OpenCities pack, and the catalogs not used yet (ImmersiveMap, LoD3 cities)
+description: Landmark models merged from Open Landmarks, Barrelman, OpenCities, Codriver and EveryLandmark (lib/landmark-sources.ts, 2026-12-16, OpenCities 2026-12-26, EveryLandmark 2026-12-31) - how the merge, the outlines and the credit work, how to rebuild the index and the OpenCities pack, how EveryLandmark's unplaced models are placed and turned, and the catalogs not used yet (ImmersiveMap, LoD3 cities)
 type: project
 ---
 
@@ -119,3 +119,34 @@ model without reading its licence. Related: [[watch-roof-shapes-mlt-meshes]], [[
 - **What is fetched** (2026-12-17): the library takes the 48 nearest inside the view's lng/lat rectangle padded by up to 5 km,
   so half to two thirds stood off screen. `lib/landmark-view.ts` picks by the camera's pyramid (15 % margin), and keeps far
   models light. It wraps the private `residency.setWanted`; if a release renames it, the library's own choice is back.
+
+## EveryLandmark (added 2026-12-31, fifth and last in rank)
+
+github.com/AlbertAZ1992/every-landmark (Albert Zhang, the author of EveryCityMap), release v1.2.0, commit 64558a0b: 49 packages
+`models/<id>/{far,near}.glb` + manifest (bytes, sha256) + rights + LICENSE (MIT each). "Unplaced studies": no position, no heading.
+42 placed, 11 drawn when all five are on. Public write-up: landmarks.mdx, "EveryCityMap's landmarks" (placement table, left-out list).
+
+- **Rights gate:** `rights/decisions.json` per id (`use`, `redistribution`, `expires`). The builder refuses anything but
+  `use: "download"` + redistribution + unexpired + MIT. `cn-tower` (after the release) is `preview`: never use. First review date
+  2027-12-30 (`reviewBy` in the index). The 900 models of the everycitymap.com site are NOT these and still have no licence: asked in
+  their issue 57 on 2026-12-31 (also for positions and a package list). Do not use them until a written yes.
+- **Hosting:** read from jsDelivr at the pinned commit (`cdn.jsdelivr.net/gh/AlbertAZ1992/every-landmark@<commit>/models/<id>/<lod>.glb`):
+  CORS `*`, `model/gltf-binary`, immutable. Release assets on github.com have no CORS header (unusable in a browser); raw.githubusercontent
+  has CORS but a 5 minute cache. Nothing is rehosted, nothing to upload. The app re-checks the SHA-256 of each file (`crypto.subtle`) and
+  answers 502 on a mismatch. Desktop: not bundled, read online like Barrelman and Codriver.
+- **The library has no heading:** maplibre-landmarks 0.6.1 places a model at an anchor only. `lib/glb-turn.ts` rotates POSITION and NORMAL
+  in the GLB bytes at fetch time (their files: one node, no transform, float32, no texture; it throws on anything else). Heading =
+  degrees clockwise from north; the model's +Z (its stated front, "south") ends up facing `heading + 180`.
+- **Placement** (`node scripts/build-landmarks-everylandmark.mjs [--verbose] [--only id] [--refresh]`, maths in scripts/landmark-placement.mjs,
+  cache in .cache/landmarks-everylandmark/): Wikidata P625 by ONE SPARQL query (wbsearchentities gets HTTP 429 after a few calls), ONE
+  Overpass query with `out geom;` (`out tags geom;` drops relation members), then the model's plan laid over the OSM outline at every
+  degree and refined to 0.25 deg; fit = IoU. High >= 0.6, medium >= 0.4, else left out. Skip OSM candidates over 12x the model's area
+  (city-wide site relations made the build run for ten minutes).
+- **The fit cannot tell a front from a back.** Its `PLACED` table holds what was decided by looking: `front` (compass direction the
+  model's +Z must face, with the feature that says so), `accept` (by eye, stays medium), `element` / `wikidata` (forced), `leaveOut`
+  (with the reason shown in the docs). Four fronts came out wrong from the fit alone (Angkor Wat, Castillo de San Marcos, Lincoln
+  Memorial, White Tower) and the Brandenburg quadriga faced west: after a new release, rebuild and LOOK at every
+  new model over imagery before committing the index. `--review` also writes the would-be-left-out models: never commit that index.
+- **Index:** `everylandmark` part of lib/landmark-index.json (rows per `fields`; 577 KB, 130 bytes a model with it).
+  scripts/build-landmark-index.mjs keeps that part when it rebuilds the rest (shared writer: scripts/landmark-index-file.mjs).
+- **Credit:** `LandmarkSource.credit` ("EveryLandmark contributors", MIT, links) + the package's author when it names one (hpppxl on 5).
