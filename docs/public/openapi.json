@@ -974,7 +974,7 @@
             "name": "landmarksRoofs",
             "in": "query",
             "required": false,
-            "description": "State. Model catalogs merged in one, a building in two drawn once: Open Landmarks, Barrelman, OpenCities, Codriver (all by default)",
+            "description": "State. Model catalogs merged in one, a building in two drawn once: Open Landmarks, Barrelman, OpenCities, Codriver, EveryLandmark (all by default)",
             "schema": {
               "type": "boolean",
               "default": true

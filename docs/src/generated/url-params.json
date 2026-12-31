@@ -596,7 +596,7 @@
       "enum": null,
       "default": true,
       "defaultSource": "true",
-      "note": "Model catalogs merged in one, a building in two drawn once: Open Landmarks, Barrelman, OpenCities, Codriver (all by default)"
+      "note": "Model catalogs merged in one, a building in two drawn once: Open Landmarks, Barrelman, OpenCities, Codriver, EveryLandmark (all by default)"
     },
     {
       "key": "landmarksRoofStyle",

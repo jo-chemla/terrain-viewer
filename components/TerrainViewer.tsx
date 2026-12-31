@@ -460,7 +460,7 @@ export const QUERY_STATE_PARSERS = {
     // and trees from Protomaps tiles. Bring Your Own Data, Landmarks.
     showLandmarks: parseAsBoolean.withDefault(false),
     landmarksModels: parseAsBoolean.withDefault(true), // 3D models of landmarks, from the catalogs of landmarksSources
-    landmarksSources: parseAsArrayOf(parseAsStringLiteral(LANDMARK_SOURCE_IDS)).withDefault([...LANDMARK_SOURCE_IDS]), // Model catalogs merged in one, a building in two drawn once: Open Landmarks, Barrelman, OpenCities, Codriver (all by default)
+    landmarksSources: parseAsArrayOf(parseAsStringLiteral(LANDMARK_SOURCE_IDS)).withDefault([...LANDMARK_SOURCE_IDS]), // Model catalogs merged in one, a building in two drawn once: Open Landmarks, Barrelman, OpenCities, Codriver, EveryLandmark (all by default)
     landmarksRoofs: parseAsBoolean.withDefault(true), // Buildings: Overture buildings extruded (the name predates flat roofs)
     landmarksRoofStyle: parseAsStringLiteral(["real", "inferred", "flat"] as const).withDefault("real"), // Roofs of the buildings: real shapes and colors where Overture has them, the same plus a guessed shape on untagged buildings (inferred), or flat
     landmarksFacades: parseAsBoolean.withDefault(true), // Overture facade colors on the walls

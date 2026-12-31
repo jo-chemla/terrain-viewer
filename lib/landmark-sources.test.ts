@@ -4,7 +4,8 @@ import { test } from "node:test"
 import { gzipSync } from "node:zlib"
 import assert from "node:assert/strict"
 import index from "./landmark-index.json"
-import { cellOf, codriverModels, decodeOutline, LANDMARK_SOURCE_IDS, landmarksCredit, landmarksFetch, landmarkSourceOf, MERGED_CATALOGUE_URL, mergeLandmarks, neighborsNear, openCitiesCatalog, samePlace, shareInside, type LandmarkAsset, type LandmarkSourceId } from "./landmark-sources"
+import { createHash } from "node:crypto"
+import { cellOf, codriverModels, decodeOutline, everyLandmarkCatalog, everyLandmarkModels, LANDMARK_SOURCE_IDS, LANDMARK_SOURCES, landmarksCredit, landmarksFetch, landmarkSourceOf, MERGED_CATALOGUE_URL, mergeLandmarks, neighborsNear, openCitiesCatalog, samePlace, shareInside, type LandmarkAsset, type LandmarkSourceId } from "./landmark-sources"
 
 // Near the equator a hundred-thousandth of a degree is 1.11 m both ways.
 const M = 1 / 111319.49
@@ -169,7 +170,14 @@ test("the credit names the catalogs of the models drawn, and no other", () => {
   assert.equal(eiffel.match(/OpenStreetMap contributors/g)?.length, 1)
   assert.doesNotMatch(eiffel, /undefined/)
   assert.equal(landmarkSourceOf("barrelman:eiffel-tower")?.name, "Barrelman Landmarks")
-  assert.deepEqual([...LANDMARK_SOURCE_IDS], ["open", "barrelman", "opencities", "codriver"])
+  assert.deepEqual([...LANDMARK_SOURCE_IDS], ["open", "barrelman", "opencities", "codriver", "everylandmark"])
+  assert.deepEqual(LANDMARK_SOURCES.map((s) => s.id), [...LANDMARK_SOURCE_IDS]) // one order, the list's and the rank's
+  // EveryLandmark: its contributors and MIT with a link, a named author once, OpenStreetMap (the outline) once.
+  const taj = landmarksCredit([{ id: "everylandmark:taj-mahal", attribution: "" }, { id: "everylandmark:eiffel-tower", attribution: "hpppxl (EveryLandmark)" }, { id: "everylandmark:flatiron", attribution: "hpppxl (EveryLandmark)" }])
+  assert.match(taj, /everylandmark\.7mlstudio\.com.*EveryLandmark contributors.*LICENSE\.md.*MIT/)
+  assert.equal(taj.match(/hpppxl/g)?.length, 1)
+  assert.equal(taj.match(/OpenStreetMap contributors/g)?.length, 1)
+  assert.doesNotMatch(taj, /Barrelman|Codriver|Open Landmarks/)
   // OpenCities: its own line, what each model states, OpenStreetMap once.
   const gherkin = landmarksCredit([{ id: "opencities:london/gherkin", attribution: "Boris Bikes, Altan Tutar and contributors (MIT), model by altanapps" }, { id: "opencities:london/shard", attribution: "Boris Bikes, Altan Tutar and contributors (MIT), model by altanapps" }])
   assert.match(gherkin, /opencities\.dev.*OpenCities.*ODbL 1\.0/)
@@ -356,4 +364,93 @@ test("an outline of the very buildings replaced: small holes filled, the library
   shrink(hole, -1.5).forEach((p, i) => assert.ok(Math.hypot(p[0] - outline[0][2][i][0], p[1] - outline[0][2][i][1]) / d < 0.01))
   // What hides nothing stays a point.
   assert.deepEqual(withMarginBack([[[[2, 3], [2, 3], [2, 3], [2, 3]]]]), [[[[2, 3], [2, 3], [2, 3], [2, 3]]]])
+})
+
+// --- EveryLandmark: rows of the index, files of a pinned commit, turned to their heading ------
+
+/** A GLB of one triangle (positions, then as many normals), as EveryLandmark's are laid out. */
+function oneTriangle(positions: number[]): Uint8Array {
+  const json = {
+    asset: { version: "2.0" }, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0 }], meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1 } }] }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: "VEC3", min: [0, 0, 0], max: [10, 0, 2] }, { bufferView: 1, componentType: 5126, count: 3, type: "VEC3" }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 36 }], buffers: [{ byteLength: 72 }],
+  }
+  const text = new TextEncoder().encode(JSON.stringify(json)), padded = Math.ceil(text.length / 4) * 4
+  const out = new Uint8Array(28 + padded + 72), view = new DataView(out.buffer)
+  view.setUint32(0, 0x46546c67, true); view.setUint32(4, 2, true); view.setUint32(8, out.length, true)
+  view.setUint32(12, padded, true); view.setUint32(16, 0x4e4f534a, true)
+  out.fill(0x20, 20, 20 + padded); out.set(text, 20)
+  view.setUint32(20 + padded, 72, true); view.setUint32(24 + padded, 0x004e4942, true)
+  ;[...positions, 0, 1, 0, 0, 1, 0, 0, 1, 0].forEach((v, i) => view.setFloat32(28 + padded + i * 4, v, true))
+  return out
+}
+const firstCorner = (glb: ArrayBuffer) => { const view = new DataView(glb), at = 28 + view.getUint32(12, true); return [0, 4, 8].map((o) => view.getFloat32(at + o, true)) }
+
+test("EveryLandmark: the index holds placed models only, each with its files' hashes and where its place comes from", () => {
+  const part = index.everylandmark
+  const models = everyLandmarkModels(part)
+  assert.equal(models.length, part.count)
+  assert.match(part.commit, /^[0-9a-f]{40}$/)
+  assert.match(part.reviewBy, /^\d{4}-\d\d-\d\d$/)
+  assert.equal(new Set(models.map((m) => m.id)).size, models.length)
+  for (const m of models) {
+    const [w, s, e, n] = m.bounds
+    assert.ok(m.anchor[0] > w && m.anchor[0] < e && m.anchor[1] > s && m.anchor[1] < n, `${m.id}: anchor in its bounds`)
+    assert.ok(m.heading >= 0 && m.heading < 360 && m.height > 3 && m.height < 400, m.id)
+    assert.ok(m.bytes[0] > 0 && m.bytes[0] <= m.bytes[1], `${m.id}: the far file is the lighter`)
+    for (const hash of m.sha256) assert.match(hash, /^[0-9a-f]{64}$/)
+    assert.ok(m.author, `${m.id}: an author`)
+    assert.ok(m.confidence === "high" || m.confidence === "medium", `${m.id}: ${m.confidence}`) // an unsure one is left out, not drawn
+    assert.match(m.placedBy, /(way|relation)\/\d+/, `${m.id}: placed on an outline of OpenStreetMap`)
+    const pad = 1.5e-3 // the building mapped may be wider than the model: Tokyo Station's is, by 100 m
+    assert.ok(m.outline.length > 0, m.id)
+    for (const [outer] of decodeOutline(m.outline)) for (const [px, py] of outer) assert.ok(px > w - pad && px < e + pad && py > s - pad && py < n + pad, `${m.id}: ${px}, ${py}`)
+  }
+  // Not cleared for download in their ledger, or not placed with confidence: never in the index.
+  for (const id of ["cn-tower", "stonehenge", "petra-treasury", "corner-tower"]) assert.ok(!models.some((m) => m.id === id), id)
+  // A known feature settled these: the statue looks south-east, the Lincoln Memorial's steps are east.
+  const heading = (id: string) => models.find((m) => m.id === id)!.heading
+  assert.ok(Math.abs(heading("statue-of-liberty") - 332) < 10 && Math.abs(heading("lincoln-memorial") - 270) < 5)
+})
+
+const everyPart = (far: Uint8Array, hash = createHash("sha256").update(far).digest("hex")) => ({
+  tag: "v9", commit: "abcdef0123456789abcdef0123456789abcdef01", built: "2026-12-31", reviewBy: "2027-12-30", count: 1, authors: ["hpppxl", "EveryLandmark contributors"], fields: [],
+  models: [["lighthouse", "A Lighthouse", [2.3, 48.85], 90, [2.2995, 48.8497, 2.3005, 48.8503], 40, [far.length, far.length], [hash, hash], 0, "high", "Q1 way/1", []]],
+}) as unknown as NonNullable<Parameters<typeof everyLandmarkCatalog>[0]>
+
+test("EveryLandmark: a catalog of its own, far and near files, the author credited", async () => {
+  const catalog = await everyLandmarkCatalog(everyPart(oneTriangle([10, 0, 0, 0, 0, 2, 0, 0, 0])))
+  assert.equal(catalog.release, "everylandmark-v9"); assert.equal(catalog.maxHeightM, 40)
+  const key = cellOf([2.3, 48.85])
+  assert.deepEqual([...catalog.occupied], [key])
+  const [asset] = await catalog.cell(key)
+  assert.equal(asset.id, "everylandmark:lighthouse"); assert.equal(asset.source, "everylandmark"); assert.equal(asset.revision, "abcdef012345")
+  assert.match(asset.lods.low.url, /\/everylandmark\/abcdef012345\/lighthouse\/far\.glb$/)
+  assert.match(asset.lods.detail!.url, /\/lighthouse\/near\.glb$/)
+  assert.equal(asset.detailZoom, 17)
+  assert.equal(asset.attribution, "hpppxl (EveryLandmark)")
+  assert.deepEqual(await catalog.cell("0/0"), [])
+  assert.deepEqual([...(await everyLandmarkCatalog({ ...everyPart(new Uint8Array(4)), models: [] })).occupied], [])
+})
+
+test("EveryLandmark: a model is read at the pinned commit, checked against its manifest's hash, and turned to its heading", async () => {
+  const file = oneTriangle([10, 0, 0, 0, 0, 2, 0, 0, 0]) // a corner 10 m east of the middle
+  const asked: string[] = []
+  const serve = (url: URL, init?: RequestInit) => { asked.push(`${url.href} ${init?.cache}`); return url.pathname.endsWith("far.glb") ? new Response(file as BodyInit) : new Response("", { status: 404 }) }
+  const get = landmarksFetch(["everylandmark"])
+  await withServer(serve, async () => {
+    const [asset] = await (await everyLandmarkCatalog(everyPart(file))).cell(cellOf([2.3, 48.85]))
+    const res = await get(asset.lods.low.url)
+    assert.equal(res.status, 200); assert.equal(res.headers.get("content-type"), "model/gltf-binary")
+    // Heading 90: what pointed east points south (+Z).
+    const [x, y, z] = firstCorner(await res.arrayBuffer())
+    assert.ok(Math.abs(x) < 1e-4 && y === 0 && Math.abs(z - 10) < 1e-4, `${x}, ${y}, ${z}`)
+    assert.deepEqual(asked, ["https://cdn.jsdelivr.net/gh/AlbertAZ1992/every-landmark@abcdef0123456789abcdef0123456789abcdef01/models/lighthouse/far.glb force-cache"])
+    assert.equal((await get(asset.lods.detail!.url)).status, 404) // their server's answer, passed on
+    assert.equal((await get("https://landmarks.terrain-viewer.invalid/everylandmark/abcdef012345/unknown/far.glb")).status, 404)
+    // Another file at that address than the one that was placed: refused, never drawn.
+    const [changed] = await (await everyLandmarkCatalog(everyPart(file, "0".repeat(64)))).cell(cellOf([2.3, 48.85]))
+    const warn = console.warn; console.warn = () => {}
+    try { assert.equal((await get(changed.lods.low.url)).status, 502) } finally { console.warn = warn }
+  })
 })
