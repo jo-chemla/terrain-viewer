@@ -1,3 +1,13 @@
+# Changelog — EveryLandmark Models, Contour and Drawing Libraries
+
+<!-- released: 2027-01-01T12:00 -->
+
+#### TL;DR
+
+- **EveryLandmark as a fifth landmark catalog**: 42 MIT models (Taj Mahal, Saint Basil's, Himeji Castle and others), placed on their OpenStreetMap outline and turned to it. See [Landmarks](https://terrain-viewer.iconem.com/docs/features/landmarks).
+- **Contours over small VRT sources**: they now draw where a tile has a hole in the data.
+- **maplibre-contour 0.2.0 and Terra Draw 1.42.1.**
+
 # Changelog — MapLibre 6.23, Map Marks from an Assistant, Winget
 
 <!-- released: 2026-12-31T20:00 -->
