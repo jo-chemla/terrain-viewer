@@ -5,7 +5,7 @@ description: What MapLibre drapes over its terrain and what it does not, why Mat
 
 ## MapLibre 6.13: custom layers can drape
 
-MapLibre 6.13 ([#8588](https://github.com/maplibre/maplibre-gl-js/pull/8588), experimental) adds the hook this page used to say was missing. The app runs 6.13 since 2026-10-07; building shadows and the live Phong and Matcap layers use the hook.
+MapLibre 6.13 ([#8588](https://github.com/maplibre/maplibre-gl-js/pull/8588), experimental) adds the hook this page used to say was missing. The app runs 6.13 since 2026-10-07 and 6.23.1 since 2026-12-31; building shadows and the live Phong and Matcap layers use the hook. On 6.19 and later the hook's `args.getProjectionData` gives the tile's projection data (the transform that did it is gone).
 
 - `renderToTerrainTile(gl, { tileID, width, height })`, called instead of `render` while terrain is on: the layer draws into one terrain tile's framebuffer, clip space `(-1,-1)` to `(1,1)` being the tile's south-west and north-east corners, and MapLibre drapes it with the fill, line and raster layers around it in the style.
 - `terrainTileRevision`: a number the layer changes (then `triggerRepaint`) when what it draws changes, so MapLibre redraws the terrain tiles.

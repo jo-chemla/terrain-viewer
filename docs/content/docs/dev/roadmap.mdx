@@ -9,10 +9,13 @@ The order is the order of work. It was set on 16 December 2026.
 
 1. **Street-level 360° pictures on the map**: Mapillary and Panoramax, from their vector tile layers.
 2. **First-person, fly and helicopter controls**, for walking and flying over the terrain.
-3. **MapLibre upgrade**, from 6.13 to 6.23 or later. [Blend modes per layer](/dev/layer-blend-modes) wait until MapLibre can clip a layer in screen coordinates. What the upgrade brings, to use or to check:
+3. **Use what MapLibre 6.23 brings.** The app runs 6.23.1 since 2026-12-31 ([what changed](/dev/tech-stack#maplibre-6)). [Blend modes per layer](/dev/layer-blend-modes) wait until MapLibre can clip a layer in screen coordinates. Not used yet:
    - **Sharp raster tiles at any screen scaling** ([`zoomSnapOffset`, 6.23](https://github.com/maplibre/maplibre-gl-js/pull/9323)). At a device pixel ratio of 1.25, 1.5 or 1.75, no whole zoom level shows one tile pixel on one screen pixel. The offset moves the snap grid, for instance to 14.19, so that old maps and orthophotos are exact. A shared link still shows the same place; the zoom each screen snaps to differs by less than one level.
    - **Fog on the globe with terrain** ([6.23](https://github.com/maplibre/maplibre-gl-js/pull/9305)). Today fog only appears from zoom 12, once the globe has become flat.
-   - Also in 6.23: no hillshade seams after DEM tiles reload, terrain below sea level stays visible when zooming in, cached child tiles as a fallback when zooming out, GPU memory released when layers are removed, and a `distance-from-camera` filter.
+   - **Shaded buildings**: `fill-extrusion-ambient-occlusion-wall-*` and `-ground-*` and `light.ambient-*` (6.23) on the OSM and overlay buildings, as one switch. The roof properties (`fill-extrusion-roof-shape`, `-direction`, `-height`, `-color`) are in the 6.23.1 style spec; whether they draw is to try before mapping OSM's `roof:*` to them.
+   - **Labels by distance** (`distance-from-camera`, with `pitch` and `bearing` in filters): hide summit and place names far from the camera on a tilted view, where a zoom range cannot.
+   - Not published in 6.23.1: `heightMode` on GeoJSON sources (for drawings and overlay lines at their own heights) and `Map.setLocale`.
+   - Got with the upgrade, nothing to do: no hillshade seams after DEM tiles reload, terrain below sea level stays visible when zooming in, cached child tiles as a fallback when zooming out, less GPU memory for hillshade and terrain, GPU memory released when layers are removed.
 4. **Summit names on a line**: the name stands at one height in the sky, with a thin vertical line down to its peak, as on an annotated panorama. MapLibre can raise a label already. The line needs [line elevation](https://github.com/maplibre/maplibre-style-spec/issues/1993) or a layer of our own.
 5. **COGs in any projection**, then polar and Moon terrain.
 6. **Local COGs in Firefox and Safari**: they survive a reload already (**Settings → Browser Local Storage Persistence → Local COG Files**, on by default). What is left is reading them through a service worker where `blob:` addresses do not take range requests.

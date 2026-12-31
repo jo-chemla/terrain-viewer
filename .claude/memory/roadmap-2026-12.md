@@ -10,7 +10,7 @@ type: project
    Panoramax's own viewer (https://api.panoramax.xyz/en/index?focus=map) works in a private window; the user's main
    Chrome profile breaks it, probably an extension.
 2. First-person, fly and helicopter controls.
-3. MapLibre 6.13 to 6.22+. Blend modes per layer postponed (2026-12-16): only if MapLibre clips a layer in viewport coordinates.
+3. MapLibre 6.13 to 6.22+: done 2026-12-31, 6.23.1 ([[maplibre-623-upgrade]]). Left: use zoomSnapOffset, building ambient occlusion, distance-from-camera. Blend modes per layer postponed (2026-12-16): only if MapLibre clips a layer in viewport coordinates.
 4. Done 2026-12-16: the 7146 narrow-lens fix as a camera setting. Off by default on every device (the user's "no", 2026-12-17). The comment upstream: "later".
 5. Summit names only, each on a line up from its peak (waits for style-spec 1993, or a custom layer).
 6. COGs in any projection, then polar and Moon terrain.

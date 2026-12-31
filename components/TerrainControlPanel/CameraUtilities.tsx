@@ -50,6 +50,7 @@ import { isVideoPlaced, pausePlacedVideo, placedVideoPlayback, placeVideoOnMaps,
 import type { Map as MaplibreMap } from "maplibre-gl"
 import { orbitRequestAtom, verticalFovAtom, clampVerticalFov } from "@/lib/settings-atoms"
 import { Tip } from "@/components/ui/tooltip"
+import { groundElevationAt } from "@/lib/maplibre-internals"
 
 // import { animEngine, spinEngine, fovEngine } from "@/lib/animation-engine"
 
@@ -395,10 +396,8 @@ function applyProgress(
   // then the height held at play start.
   const held = playbackElevation.value
   const groundAt = (lng: number, lat: number): number | null => {
-    const m = map as unknown as { terrain?: { getElevationForLngLat?: (c: { lng: number; lat: number }, tr: unknown) => number }; _camera?: { transform?: unknown }; transform?: unknown }
-    const tr = m._camera?.transform ?? m.transform
-    const e = m.terrain?.getElevationForLngLat?.({ lng, lat }, tr)
-    return Number.isFinite(e as number) ? (e as number) : null
+    const e = map ? groundElevationAt(map, { lng, lat }) : NaN
+    return Number.isFinite(e) ? e : null
   }
   const e1 = Number.isFinite(p1.pose.elevation) ? p1.pose.elevation : (groundAt(p1.pose.lng, p1.pose.lat) ?? held)
   const e2 = Number.isFinite(p2.pose.elevation) ? p2.pose.elevation : (groundAt(p2.pose.lng, p2.pose.lat) ?? held)

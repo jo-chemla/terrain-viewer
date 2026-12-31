@@ -4,6 +4,8 @@ description: Poster export internals - why it was slow, the offscreen map's MapL
 type: project
 ---
 
+> **2026-12-31, MapLibre 6.23.1:** the internals named below (`map._camera.transform`, `recalculateZoomAndCenter`, `elevationFreeze`, `_keepCameraAboveTerrain`) are those of 6.13 and are gone since 6.19. What replaced each is in [[maplibre-623-upgrade]]. The reasoning and the dead ends below still hold.
+
 Poster export (`lib/poster.ts`, `lib/poster-render.ts`, `components/PosterExport.tsx`) left beta on 2026-12-26.
 
 **Why it was slow (fixed).** The offscreen canvas was always 2000 x 2000 px whatever the piece: an A4 at 150 dpi loaded 36 DEM tiles where 20 are needed, an A3 landscape drew a second full canvas for a 264 px strip, a 30 cm square at 300 dpi took 4 pieces. Those tiles are one zoom deeper than the live map's, so none are cached. Drawing is about 0.3 s; the time is tile download. Now the canvas is the piece plus a 100 px margin, up to 4096 px (or the GPU's limit), in a multiple of `96 / gcd(dpi, 96)` CSS px.

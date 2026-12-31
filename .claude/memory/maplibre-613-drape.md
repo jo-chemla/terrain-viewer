@@ -4,6 +4,8 @@ description: MapLibre 6.13 lets custom layers draw into terrain tiles (renderToT
 type: project
 ---
 
+> **2026-12-31:** the app runs 6.23.1 ([[maplibre-623-upgrade]]). The hooks below are unchanged; the tile's projection data now comes from `args.getProjectionData`.
+
 # MapLibre 6.13 custom-layer draping (noted 2026-10-07)
 
 The app runs maplibre-gl 6.13.0 since 2026-10-07. PR #8588 (experimental)

@@ -95,7 +95,7 @@ import { GRID_LAYOUTS, visibleViews, GRID_LAYOUT_IDS, VIEW_IDS, viewFieldName, s
 import { cn } from "@/lib/utils"
 
 import * as maplibregl from 'maplibre-gl'
-import { getTransform, ensureLegacyTransform, styleLoaded, terrainTileCache } from '@/lib/maplibre-internals'
+import { getTransform, ensureLegacyTransform, styleLoaded, terrainTileCache, groundElevationAt, isElevationHeld, recenterOnTerrain } from '@/lib/maplibre-internals'
 import { ARRIVAL_QUANTILES, viewElevationRange } from '@/lib/hypso-view-range'
 import { registerProtocol } from '@/lib/protocol-registry'
 import { GLYPH_SCHEME, glyphProtocol } from '@/lib/style-overlay'
@@ -2906,8 +2906,7 @@ export function TerrainViewer() {
     // walks the center along the view ray - the view lands at a different
     // zoom and center than the link asked for (seen on MapLibre 6). So this
     // settle only owns the elevation once the clamp has been handed off.
-    const camera = (reference as unknown as { _camera?: { elevationFreeze?: boolean } })._camera
-    if (reference.getCenterClampedToGround?.() || camera?.elevationFreeze) return
+    if (reference.getCenterClampedToGround?.() || isElevationHeld(reference)) return
     // At 90 degrees of pitch or more (Settings → Camera → Max pitch) the
     // ray through the centre never comes down to the ground in front of the
     // camera: there is nothing to re-anchor onto, and MapLibre skips its own
@@ -2917,20 +2916,21 @@ export function TerrainViewer() {
     // Sample the ground the way MapLibre writes tr.elevation (6: the rendered
     // surface via getElevationForLngLat; 5: the tile at tileZoom), or the two
     // disagree by tens of metres on steep ground and the epsilon never holds.
-    const terrain = reference.terrain as unknown as { getElevationForLngLat?: (c: unknown, t: unknown) => number; getElevationForLngLatZoom: (c: unknown, z: number) => number }
-    const groundElevation = terrain.getElevationForLngLat ? terrain.getElevationForLngLat(tr.center, tr) : terrain.getElevationForLngLatZoom(tr.center, tr.tileZoom)
+    const groundElevation = groundElevationAt(reference, tr.center)
     if (!Number.isFinite(groundElevation)) return
     if (Math.abs(groundElevation - tr.elevation) < ELEVATION_SETTLE_EPSILON_M) return
 
-    tr.recalculateZoomAndCenter(reference.terrain)
-    reference.triggerRepaint()
-
-    if (!isSplit) return
     // Same re-entrancy guard the sync handler uses — these jumps would
     // otherwise bounce back through handleViewMove and re-sync in the opposite
-    // direction, undoing the reference view's correction.
+    // direction, undoing the reference view's correction. From MapLibre 6.19
+    // the re-anchoring itself fires move events (lib/maplibre-internals.ts,
+    // recenterOnTerrain), so it runs under the guard too.
+    const wasSyncing = isSyncing.current
     isSyncing.current = true
     try {
+      recenterOnTerrain(reference)
+      reference.triggerRepaint()
+      if (!isSplit) return
       for (const side of activeViewIds) {
         if (side === referenceSide) continue
         const map = mapRefs[side].current?.getMap()
@@ -2948,7 +2948,7 @@ export function TerrainViewer() {
         })
       }
     } finally {
-      isSyncing.current = false
+      isSyncing.current = wasSyncing
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeViewsKey, isSplit])
@@ -4509,8 +4509,7 @@ export function TerrainViewer() {
               // different view than the link asked for. Leave the clamp on
               // for another idle instead; it costs one frame.
               const tr = getTransform(mapInstance)
-              const terrain = mapInstance.terrain as unknown as { getElevationForLngLat?: (c: unknown, t: unknown) => number; getElevationForLngLatZoom: (c: unknown, z: number) => number }
-              const ground = terrain.getElevationForLngLat ? terrain.getElevationForLngLat(tr.center, tr) : terrain.getElevationForLngLatZoom(tr.center, tr.tileZoom)
+              const ground = groundElevationAt(mapInstance, tr.center)
               if (Number.isFinite(ground) && Math.abs(ground - tr.elevation) >= ELEVATION_SETTLE_EPSILON_M) { reconcileOnIdleRef.current(); return }
               mapInstance.setCenterClampedToGround(false)
             }

@@ -11,36 +11,55 @@ import { GRAZING_ANGLE, MAPLIBRE_DEFAULT_FOV, sharperTileZoom, setNarrowLensTile
 // files would be type-checked with the app's stricter settings.
 const fromRoot = createRequire(join(process.cwd(), "package.json"))
 const { buildSync } = createRequire(fromRoot.resolve("tsx/package.json"))("esbuild") as { buildSync: (o: object) => { outputFiles: { text: string }[] } }
-const src = join(process.cwd(), "node_modules/maplibre-gl/src/geo").replaceAll("\\", "/")
+// MapLibre 6.19+: no Transform classes; a camera is a view state projected in a context.
+const src = join(process.cwd(), "node_modules/maplibre-gl/src").replaceAll("\\", "/")
 const bundled = buildSync({
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export { MercatorTransform } from "${src}/projection/mercator_transform.ts"
-export { GlobeTransform } from "${src}/projection/globe_transform.ts"
-export { coveringTiles, createCalculateTileZoomFunction } from "${src}/projection/covering_tiles.ts"
-export { LngLat } from "${src}/lng_lat.ts"`,
+    contents: `export { createCameraViewState } from "${src}/store/camera_view_state.ts"
+export { setZoom, setCenter, setPitch, setFov, setMaxPitch } from "${src}/camera/camera_updates.ts"
+export { createCameraContext } from "${src}/camera/camera_context.ts"
+export { projectCamera } from "${src}/camera/project_camera.ts"
+export { coveringTiles, createCalculateTileZoomFunction } from "${src}/geo/projection/covering_tiles.ts"
+export { LngLat } from "${src}/geo/lng_lat.ts"`,
   },
   bundle: true, write: false, format: "cjs", platform: "node", logLevel: "error",
 }).outputFiles[0].text
 const loaded = { exports: {} as any }
 new Function("module", "require", bundled)(loaded, fromRoot)
-const { MercatorTransform, GlobeTransform, coveringTiles, createCalculateTileZoomFunction, LngLat } = loaded.exports
+const { createCameraViewState, setZoom, setCenter, setPitch, setFov, setMaxPitch, createCameraContext, projectCamera, coveringTiles, createCalculateTileZoomFunction, LngLat } = loaded.exports
 
-const view = (Transform: any, fov: number, pitch: number, zoom = 14) => {
-  const tr = new Transform()
-  tr.resize(1600, 900)
-  tr.setMaxPitch(85)
-  tr.setZoom(zoom)
-  tr.setCenter(new LngLat(7.6586, 45.9763))
-  tr.setPitch(pitch)
-  tr.setFov(fov)
-  return tr
+const MERCATOR = createCameraContext({ projection: "mercator" }), GLOBE = createCameraContext({ projection: "globe", projectionTransition: 1 })
+/** A camera over the Matterhorn, projected: what coveringTiles is given. */
+const view = (context: any, fov: number, pitch: number, zoom = 14) => {
+  let v = { ...createCameraViewState(), width: 1600, height: 900 }
+  v = setMaxPitch(v, 85)
+  v = setZoom(v, context, zoom)
+  v = setCenter(v, context, new LngLat(7.6586, 45.9763))
+  v = setPitch(v, pitch)
+  v = setFov(v, fov)
+  return projectCamera(v, context)
 }
-const mapOf = (tr: any) => ({ _camera: { transform: tr, migrateProjection(next: any) { this.transform = next } }, updates: 0, _update() { this.updates++ } }) as any
-const choose = (tr: any, options: any = { tileSize: 512, maxzoom: 17 }) => coveringTiles(tr, options).map((t: any) => t.key)
+const choose = (camera: any, context: any, options: any = { tileSize: 512, maxzoom: 17 }) => coveringTiles(camera, context.worldCoordinateHelper, options).map((t: any) => t.key)
+/** A 6.19+ map as the setting sees it: a camera without a Transform, sources in tile managers, a terrain tile manager. */
+const mapOf = (fov: number, pitch: number, sources: any[] = [{}, {}]) => {
+  const listeners: Record<string, (() => void)[]> = {}
+  const map: any = {
+    _camera: {}, updates: 0, fov, pitch,
+    _update() { this.updates++ },
+    getVerticalFieldOfView() { return this.fov }, getPitch() { return this.pitch },
+    on(type: string, fn: () => void) { (listeners[type] ??= []).push(fn) },
+    fire(type: string) { for (const fn of listeners[type] ?? []) fn() },
+    style: { tileManagers: Object.fromEntries(sources.map((s, i) => ["s" + i, { getSource: () => s }])) },
+    terrain: null,
+    coveringTiles: () => [],
+  }
+  return { map, sources }
+}
 
 test("the default field of view is MapLibre's, to the last digit", () => {
-  assert.equal(new MercatorTransform().fov, MAPLIBRE_DEFAULT_FOV)
+  assert.equal((createCameraViewState().fovInRadians * 180) / Math.PI, MAPLIBRE_DEFAULT_FOV)
+  assert.equal(view(MERCATOR, MAPLIBRE_DEFAULT_FOV, 0).fov, MAPLIBRE_DEFAULT_FOV)
 })
 
 const own = createCalculateTileZoomFunction(9.314, 3)
@@ -94,43 +113,88 @@ test("the expected number of tiles stays within three times that of the lens loo
   }
 })
 
-test("switched on: the same tiles up to 60°, finer ones past 70° or under the default lens, and back off", () => {
+test("the function given to MapLibre: the same tiles up to 60° when it is not, finer ones past 70° or under the default lens", () => {
   const same = [[36.869898, 0], [36.869898, 45], [36.869898, 60], [60, 60]], finer = [[36.869898, 85], [10, 70], [2, 80], [10, 85]]
-  const levels = (T: any, zoom: number) => finer.map(([fov, pitch]) => coveringTiles(view(T, fov, pitch, zoom), { tileSize: 512, maxzoom: 17 }).reduce((sum: number, t: any) => sum + t.canonical.z, 0))
-  const tiles = (T: any, zoom: number) => [...same, ...finer].map(([fov, pitch]) => choose(view(T, fov, pitch, zoom)))
-  for (const [T, zoom] of [[MercatorTransform, 14], [GlobeTransform, 10]] as const) {
-    const before = tiles(T, zoom), levelsBefore = levels(T, zoom)
-    const map = mapOf(view(T, 10, 70, zoom))
-    setNarrowLensTiles([map], true)
-    const on = tiles(T, zoom)
-    assert.equal(map.updates, 1)
-    assert.deepEqual(on.slice(0, same.length), before.slice(0, same.length))
-    levels(T, zoom).forEach((sum: number, i: number) => assert.ok(sum > levelsBefore[i], `${finer[i]}: ${levelsBefore[i]} ${sum}`))
-    setNarrowLensTiles([map], false)
-    assert.deepEqual(tiles(T, zoom), before)
+  const sum = (camera: any, context: any, options: any) => coveringTiles(camera, context.worldCoordinateHelper, options).reduce((n: number, t: any) => n + t.canonical.z, 0)
+  for (const [context, zoom] of [[MERCATOR, 14], [GLOBE, 10]] as const) {
+    for (const [fov, pitch] of finer) {
+      const camera = view(context, fov, pitch, zoom)
+      const own = sum(camera, context, { tileSize: 512, maxzoom: 17 }), sharper = sum(camera, context, { tileSize: 512, maxzoom: 17, calculateTileZoom: sharperTileZoom })
+      assert.ok(sharper > own, `${fov} ${pitch}: ${own} ${sharper}`)
+    }
+    // Up to 60° at the default lens or a wider one the setting puts nothing on the sources (below): MapLibre's own tiles.
+    for (const [fov, pitch] of same) assert.ok(choose(view(context, fov, pitch, zoom), context).length > 0)
   }
 })
 
-test("a map that turns into a globe, a caller's reused options, a source's own function", () => {
-  const map = mapOf(view(MercatorTransform, 5, 75))
-  setNarrowLensTiles([map], true)
-  const globe = view(GlobeTransform, 5, 75, 10)
-  map._camera.migrateProjection(globe)
-  assert.equal(map._camera.transform, globe)
-  const options: any = { tileSize: 512, maxzoom: 17 }
-  choose(globe, options)
-  assert.equal(options.calculateTileZoom, sharperTileZoom)
-  setNarrowLensTiles([map], false)
-  choose(globe, options)
-  assert.equal(options.calculateTileZoom, undefined)
-  setNarrowLensTiles([map], true)
+test("switched on: on every source while the lens is narrow or the pitch over 60°, taken back otherwise and when off", () => {
+  for (const [fov, pitch, applies] of [[36.869898, 0, false], [36.869898, 60, false], [60, 60, false], [36.869898, 61, true], [36.869898, 85, true], [10, 0, true], [2, 80, true]] as const) {
+    const { map, sources } = mapOf(fov, pitch)
+    setNarrowLensTiles([map], true)
+    assert.ok(map.updates >= 1)
+    for (const s of sources) assert.equal(s.calculateTileZoom, applies ? sharperTileZoom : undefined, `${fov} ${pitch}`)
+    setNarrowLensTiles([map], false)
+    for (const s of sources) assert.equal(s.calculateTileZoom, undefined)
+  }
+})
+
+test("a camera that tilts past 60° and back, a source added later, a source's own function", () => {
   const sourceOwn = createCalculateTileZoomFunction(4, 3)
-  const kept = { ...options, calculateTileZoom: sourceOwn }
-  choose(globe, kept)
-  assert.equal(kept.calculateTileZoom, sourceOwn)
+  const { map, sources } = mapOf(36.869898, 30, [{}, { calculateTileZoom: sourceOwn }])
+  setNarrowLensTiles([map], true)
+  assert.equal(sources[0].calculateTileZoom, undefined)
+  map.pitch = 75; map.fire("move")
+  assert.equal(sources[0].calculateTileZoom, sharperTileZoom)
+  assert.equal(sources[1].calculateTileZoom, sourceOwn)
+  const later: any = {}
+  map.style.tileManagers.later = { getSource: () => later }
+  map.fire("sourcedata")
+  assert.equal(later.calculateTileZoom, sharperTileZoom)
+  const before = map.updates
+  map.fire("move")
+  assert.equal(map.updates, before, "nothing to choose again when nothing changed")
+  map.pitch = 40; map.fire("move")
+  assert.equal(sources[0].calculateTileZoom, undefined)
+  assert.equal(later.calculateTileZoom, undefined)
+  assert.equal(sources[1].calculateTileZoom, sourceOwn)
   setNarrowLensTiles([map], false)
 })
 
+test("the terrain's own tiles: MapLibre's loop up to 60°, the function past it, tiles kept and released by key", () => {
+  class Tile { released = 0; constructor(public tileID: any, public size: number) {} releaseRTT() { this.released++ } }
+  const { map } = mapOf(36.869898, 80)
+  const ownCalls: any[] = []
+  const kept = new Tile({ key: "a" }, 512), dropped = new Tile({ key: "old" }, 512)
+  const manager: any = {
+    tileSize: 512, minzoom: 0, maxzoom: 14, _tiles: { a: kept, old: dropped }, _renderableTilesKeys: ["a", "old"],
+    tileManager: { updates: 0, update() { this.updates++ }, map: { painter: {} } },
+    update(...args: any[]) { ownCalls.push(args); return false },
+  }
+  map.terrain = { tileManager: manager }
+  let asked: any = null
+  map.coveringTiles = (options: any) => { asked = options; return [{ key: "a" }, { key: "b" }] }
+  setNarrowLensTiles([map], true)
+  assert.equal(manager.update({ fov: 36.869898, pitch: 80 }, "world", map.terrain), true)
+  assert.equal(ownCalls.length, 0)
+  assert.equal(manager.tileManager.updates, 1)
+  assert.equal(asked.calculateTileZoom, sharperTileZoom)
+  assert.deepEqual([asked.tileSize, asked.minzoom, asked.maxzoom, asked.reparseOverscaled, asked.terrain], [512, 0, 14, false, map.terrain])
+  assert.deepEqual(manager._renderableTilesKeys, ["a", "b"])
+  assert.equal(manager._tiles.a, kept)
+  assert.ok(manager._tiles.b instanceof Tile)
+  assert.equal(manager._tiles.b.tileID.terrainRttPosMatrix32f.length, 16)
+  assert.equal(manager._tiles.old, undefined)
+  assert.equal(dropped.released, 1)
+  // The same tiles again: nothing changed.
+  assert.equal(manager.update({ fov: 36.869898, pitch: 80 }, "world", map.terrain), false)
+  // Back under 60° at the default lens, and switched off: MapLibre's own loop.
+  manager.update({ fov: 36.869898, pitch: 45 }, "world", map.terrain)
+  assert.equal(ownCalls.length, 1)
+  setNarrowLensTiles([map], false)
+  manager.update({ fov: 36.869898, pitch: 80 }, "world", map.terrain)
+  assert.equal(ownCalls.length, 2)
+})
+
 test("a MapLibre without these internals is left alone", () => {
-  assert.doesNotThrow(() => { setNarrowLensTiles([{} as any, { _camera: { transform: {} } } as any], true); setNarrowLensTiles([{} as any], false) })
+  assert.doesNotThrow(() => { setNarrowLensTiles([{} as any, { _camera: { transform: {} } } as any, { _camera: {} } as any], true); setNarrowLensTiles([{} as any, { _camera: {} } as any], false) })
 })

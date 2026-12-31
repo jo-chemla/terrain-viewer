@@ -166,7 +166,7 @@ Measured in the app on 2026-12-16, before the high-pitch change, so the narrow-l
 - **Four views** at 2° and 70°: every view gets the finer tiles, 141 MB off and 473 MB on.
 - **Globe** at 3° and 70°, zoom 10: one z6 terrain tile off, three at z8 on, the same when the map is switched to the globe with the setting already on.
 
-It is off by default because of that memory, on phones above all, and because it relies on MapLibre internals (checked on 6.13.0). If a later release renames them the switch does nothing. `lib/narrow-lens-tiles.test.ts` compares it with the installed MapLibre sources: run it after an upgrade.
+It is off by default because of that memory, on phones above all, and because it relies on MapLibre internals (checked on 6.13.0 and 6.23.1). If a later release renames them the switch does nothing. On 6.19 and later there is no covering-tiles provider to wrap: the switch puts its zoom rule on each source's `calculateTileZoom` and on the terrain tile manager's `update`. Measured again on 6.23.1 at the default lens and 82° of pitch over the Matterhorn: 11 terrain tiles off, 14 on with a higher zoom sum (109 to 137), and the same tiles off and on at 40°. Upstream still picks the coarse tiles. `lib/narrow-lens-tiles.test.ts` compares it with the installed MapLibre sources: run it after an upgrade.
 
 ### Which route [#which-route]
 

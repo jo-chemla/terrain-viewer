@@ -4,6 +4,8 @@ description: Remounting terrainSource leaves the terrain on the removed source (
 type: project
 ---
 
+> **2026-12-31, MapLibre 6.23.1:** the internals named below (`map._camera.transform`, `recalculateZoomAndCenter`, `elevationFreeze`, `_keepCameraAboveTerrain`) are those of 6.13 and are gone since 6.19. What replaced each is in [[maplibre-623-upgrade]]. The reasoning and the dead ends below still hold.
+
 Found 2026-12-15, details and numbers in `docs/content/docs/dev/maplibre-terrain-findings.mdx`.
 
 - The probed maxzoom changes the `<Source id="terrainSource">` key (MapSources.tsx), so the source is removed and
