@@ -5,6 +5,8 @@ metadata:
   type: project
 ---
 
+> **2026-12-31, MapLibre 6.23.1:** the internals named below (`map._camera.transform`, `recalculateZoomAndCenter`, `elevationFreeze`, `_keepCameraAboveTerrain`) are those of 6.13 and are gone since 6.19. What replaced each is in [[maplibre-623-upgrade]]. The reasoning and the dead ends below still hold.
+
 **Merged**: PR #11 into main and deployed to prod; see [[handoff-2026-09-25]] for current state.
 Historical below: branch `maplibre-v6`, pushed to both remotes 2026-09-24, six commits ahead
 of main at the time. See [[camera-sync-architecture]] for the 6 camera

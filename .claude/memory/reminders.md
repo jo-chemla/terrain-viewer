@@ -19,8 +19,8 @@ type: feedback
 - **Upstream blend modes: merged 2026-11-26.** maplibre-style-spec 2017
   (released in 26.11.0) and maplibre-gl-js 9143 (merged as 7a6c543, with
   the spec bump) add ten W3C modes to fill-, line- and raster-layer-blend.
-  They reach the app with the gl-js release after 6.19 and an upgrade from
-  6.13 (ask Jonathan before upgrading). Known defect to send upstream when
+  The app is on 6.23.1 since 2026-12-31 (maplibre-623-upgrade.md), so
+  they are there. Known defect to send upstream when
   he says so: `color` mode over a fully transparent backdrop with a grey
   source gives black (a 0/0 in clipColor of layer_composite.fragment.glsl;
   guard the two divisions). The impasto CORS request: draft it, he posts.
@@ -36,7 +36,7 @@ type: feedback
   Sentinel-2 shift.
 - **MapLibre 6.18 layer blend modes** (maplibre-gl-js #48, closed by #8073
   and #8986, 2026-11): native per-layer blending (multiply, screen, ...).
-  We are on 6.13; candidate uses: hillshade multiplied over the basemap
+  We are on 6.23.1 since 2026-12-31; candidate uses: hillshade multiplied over the basemap
   instead of opacity, viz modes combined in one map, the split blend
   without the CSS mix-blend-mode across canvases. Plan written: docs/content/docs/dev/layer-blend-modes.mdx. Not started; raised by
   Jonathan as exciting, ask before upgrading. The #48 answer came 2026-11-15

@@ -4,6 +4,8 @@ description: What MapLibre 6.13 does when the map's WebGL context is lost and re
 type: project
 ---
 
+> **2026-12-31:** written for 6.13. Not rechecked on 6.23.1 ([[maplibre-623-upgrade]]); 6.23 also fixed a map removed after a context loss staying in memory (#9175).
+
 **What MapLibre 6.13 does.** On `webglcontextlost` the map destroys its painter, keeps a serialized copy of the style, warns once per custom layer ("cannot be restored") and drops the style **without calling `onRemove`** on custom layers. On restore it calls `setStyle(saved, { diff: false })`, then `_setupPainter()`, then fires `webglcontextrestored`. Custom layers are not in the serialized style, so they are gone; their wrappers still think they are added. `map.terrain` (the Terrain object, with the render-to-texture of the dead painter) is kept: a 3D view came back as one flat colour even with no custom layer.
 
 **The fix (2026-12-27), `lib/webgl-context-loss.ts`.** `onContextLoss(map, { lost, restored })`: `lost` runs in the capture phase on the canvas, so before MapLibre's handler, while the style is still there: `map.removeLayer(id)` then calls the layer's `onRemove` (GL calls on a lost context are no-ops). `restored` runs on `webglcontextrestored`: each React wrapper bumps a `contextEpoch` state that is in its mount effect's dependencies, so a fresh layer is built from the current props. Wired in MatcapLiveGlLayer, PhongLiveGlLayer, ShadowLiveGlLayer, BuildingShadowLayer, AllmapsOverlayLayer, LandmarksLayers. `rebuildTerrainOnContextRestore(map)` (one call in TerrainViewer.tsx): `setTerrain(null)` then `setTerrain(options)` once per restore, retried on `sourcedata` until the source exists.

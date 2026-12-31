@@ -7,7 +7,7 @@ description: "MapLibre GL JS 6.18 blends a raster, fill or line layer with the m
 
 MapLibre GL JS 6.18 (November 2026) closed [issue 48](https://github.com/maplibre/maplibre-gl-js/issues/48), open since the fork: a layer can now be blended with what is already drawn beneath it, not only faded. Two pull requests by CommanderStorm did it, [8073](https://github.com/maplibre/maplibre-gl-js/pull/8073) for fills and lines and [8986](https://github.com/maplibre/maplibre-gl-js/pull/8986) for rasters, on top of style spec changes [1798](https://github.com/maplibre/maplibre-style-spec/pull/1798) and [1964](https://github.com/maplibre/maplibre-style-spec/pull/1964). Try it on [makewithmaplibre.com/blend-modes](https://makewithmaplibre.com/blend-modes/#lights) or the [interactive layer blending example](https://maplibre.org/maplibre-gl-js/docs/examples/interactive-layer-blending/).
 
-This page is a plan. Nothing here is built yet: the viewer is on maplibre-gl 6.13.
+This page is a plan. Nothing here is built yet. The viewer is on maplibre-gl 6.23.1 since 2026-12-31, so the properties are there.
 
 ## What landed
 
@@ -60,7 +60,7 @@ So the split stays as it is. Where both sides share a terrain and the comparison
 
 ## Before building
 
-1. Bump maplibre-gl from 6.13 to 6.18 or later, and recheck the camera sync and terrain code that depends on internals ([Camera sync](/dev/camera-sync)).
+1. ~~Bump maplibre-gl from 6.13 to 6.18 or later~~ Done on 2026-12-31 (6.23.1), camera sync and terrain code rechecked ([Tech stack](/dev/tech-stack#maplibre-6)).
 2. Test with 3D terrain on: an automated review of 8073 reported wrong colors when a blended layer comes after layers that are not draped on the terrain.
 3. Measure the cost: each blended layer is one more framebuffer and composite pass, and a stack of six blended modes on a phone may show it.
 4. The value is a constant, so a mode cannot be animated. A Blend select next to each opacity slider, saved in the URL, is the natural control.

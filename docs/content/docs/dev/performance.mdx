@@ -859,6 +859,18 @@ Three pans a GPU path, 6 on the CPU.
 - **In 2D and on 256 px tiles the pictures are the CPU's within 1 level**, orientation aside (the pixels where its angle is undefined, as in Chrome: see [more modes](#more-modes-29-december)).
 - **In 3D the capture itself is not steady in Chrome.** Two pages on the CPU differ by up to 71 levels on 610 pixels: thin lines along ridge outlines, where the terrain mesh was not drawn the same. The GPU pages differ from the CPU page by the same lines and by nothing else, orientation aside. A first capture, taken as soon as the map was at rest, differed by 249 levels on 20,000 pixels between two CPU pages: the terrain was still settling. Wait for two equal captures.
 - **Firefox, 3D: a strip of pixels along tile edges, on every path** (explained on 30 December). It is MapLibre's cache of terrain textures (6.13.0), not WebGL 2 and not the compute. The same page was captured as drawn, then again after its terrain textures were dropped (`tile.releaseRTT`), same tiles, same camera. The two differ on the CPU too: TRI by 70 levels on about 600 pixels, combined curvature by 64 on 608. On WebGL 2: plan curvature 90 levels on 173 pixels, profile 23 on about 170, slope 18 on 16. After the drop WebGL 2 is the CPU's within 1 level on all five modes. 94 to 100 % of the stale pixels are within 2 texels of an edge between two terrain tiles. The cause: when a neighbour tile loads, MapLibre fills the one-pixel border of a raster-dem tile (`backfillDEM`). A terrain tile's texture is kept while its fingerprint holds (source tiles, their revision, zoom, visible layers), and a border filled from a neighbour that lies under another terrain tile does not change it. The texture drawn with the old border stays. It depends on the order in which tiles arrive, which is why the CPU and WebGPU pages of 29 December happened not to show it. Not fixed here and not reported upstream. A workaround would be to drop the terrain textures when a mode's source has finished loading in 3D.
+- **The strip is still there on MapLibre 6.23.1, and it is not Firefox's** (measured again on 31 December, before and after the upgrade from 6.13.0). Same reproduction at eight places in 3D, 1600 × 900: capture the map at rest, drop the terrain textures (`releaseAllRTT`), capture again, count the pixels that differ by more than 10 levels. The seam fixes of 6.22 and 6.23 ([9238](https://github.com/maplibre/maplibre-gl-js/pull/9238), [9333](https://github.com/maplibre/maplibre-gl-js/pull/9333)) are for other cases (the antimeridian, DEM tiles reloaded) and do not remove it. Chrome shows it too, more than Firefox in this run, and MapLibre's own hillshade layer has it, with no protocol of ours in the picture. It is the same place each time, so it follows the order in which that place's tiles arrive.
+
+  | Stale pixels (places of 8, largest difference in levels) | 6.13.0 | 6.23.1 |
+  |---|---|---|
+  | Chrome 159, TRI | 9 (2 places, 25) | 2 (1 place, 12) |
+  | Chrome 159, combined curvature | 129 (1 place, 49) | 128 (1 place, 49) |
+  | Chrome 159, MapLibre hillshade | 544 (1 place, 116) | 544 (1 place, 116) |
+  | Firefox 162, TRI | 7 (1 place) | 0 |
+  | Firefox 162, combined curvature | 0 | 0 |
+  | Firefox 162, MapLibre hillshade | 88 (1 place, 70) | 88 (1 place, 70) |
+
+  One run per cell. Still not reported upstream.
 - **One 404 in Chrome's console, on every path.** It is `https://tiles.mapterhorn.com/18/…webp`: the app asks whether the elevation source has a deeper tile at the centre of the view (`probeMaxZoomAt` in `lib/tile-max-zoom.ts`). The source declares zoom 18 and stops at 17 there, so the answer is a miss, and Chrome logs every failed fetch. It is ours, wanted, and harmless: one miss is the least a probe can cost.
 
 **Not tested, still**: Safari, a phone, another graphics card (integrated, AMD, Apple), Linux, the modes in the packages' demo pages, a lost device or context for the window kernel (tested for the paths themselves on 26 December).
@@ -882,7 +894,7 @@ What is not known:
 | A phone, Android and iOS | Less memory (each GPU path keeps up to 32 MB of levels), float targets that may be missing, heat. The CPU kernels in four workers may be the better choice there |
 | Linux | Chrome has WebGPU off by default there; Auto would use WebGL 2, on Mesa or a vendor driver |
 | Long sessions | Hours of panning with a GPU path on: memory, a context lost when the computer sleeps. The loss was forced by hand, not met |
-| 3D, any path | The strip of stale pixels along tile edges noted above is MapLibre's texture cache and shows on the CPU too: it does not speak for or against Auto |
+| 3D, any path | The strip of stale pixels along tile edges noted above is MapLibre's texture cache and shows on the CPU too, in Chrome as in Firefox, on 6.23.1 as on 6.13.0: it does not speak for or against Auto |
 
 What would make the switch safe:
 
@@ -982,6 +994,26 @@ The "before" build was opened first each time, so the servers' own caches favour
 | Tile service, a slope tile again | 22 to 64 ms | 22 to 64 ms |
 
 The tile service's tiles have the same number of bytes before and after. One caveat: the tile service of the "before" commit did not start as it was (a MapLibre stub lacked a class, fixed in `657ee263`); it was measured with that one file taken from the fix.
+
+## MapLibre 6.13.0 to 6.23.1 (31 December) [#maplibre-623]
+
+Same computer (NVIDIA RTX A1000 laptop card, Windows 11), Chrome 159 with a window, 1600 × 900, hillshade over Mapterhorn, one run each, second pass of a page (tiles in the browser's cache). A fixed path: six pans, then six jumps to places not drawn yet. 3D is at 60° of pitch. GPU memory is what Windows counts for Chrome's GPU process (dedicated + shared) once the path is done; textures are the bytes the page asked WebGL for, an estimate. The heap is the page's JavaScript after a forced collection, workers not counted.
+
+| View | | Frame while panning, median / p95 | Idle after the six pans, sum | Idle after a jump, median | JS heap | Textures | GPU process |
+|---|---|---|---|---|---|---|---|
+| 2D, one view | 6.13.0 | 17.7 / 18.4 ms | 1.9 s | 970 ms | 79 MB | 180, 177 MB | 338 + 127 MB |
+| | 6.23.1 | 17.8 / 18.3 ms | 1.0 s | 450 ms | 75 MB | 94, 46 MB | 181 + 83 MB |
+| 3D, one view | 6.13.0 | 17.7 / 18.3 ms | 3.2 s | 1,335 ms | 81 MB | 269, 493 MB | 703 + 332 MB |
+| | 6.23.1 | 17.8 / 18.2 ms | 2.1 s | 1,354 ms | 81 MB | 160, 330 MB | 507 + 277 MB |
+| 2D, grid of four | 6.13.0 | 17.6 / 18.2 ms | 5.8 s | 1,430 ms | 85 MB | 412, 266 MB | 451 + 173 MB |
+| | 6.23.1 | 17.7 / 18.2 ms | 7.8 s | 910 ms | 83 MB | 204, 69 MB | 209 + 110 MB |
+| 3D, grid of four | 6.13.0 | 17.7 / 18.2 ms | 7.7 s | 2,989 ms | 88 MB | 632, 866 MB | 1,136 + 568 MB |
+| | 6.23.1 | 17.8 / 18.2 ms | 5.3 s | 2,695 ms | 87 MB | 396, 629 MB | 863 + 490 MB |
+
+- **GPU memory is the gain**: the GPU process holds 43 % less in 2D (one view), 24 % less in 3D, 49 % and 21 % less with four views. It is the hillshade no longer keeping a DEM texture per tile (6.22).
+- **Frames do not change**: the display's 60 Hz on both. The times to idle depend on the network as much as on MapLibre and are one run each; only the 2D jumps moved by more than that (about twice as fast).
+- **Switching layouts and modes 20 times** (grid of four, slope, three columns, colour relief, 2D, local relief, 3D, split off) in 3D: the heap grows by 149 MB on 6.13.0 (84 to 233) and by 106 MB on 6.23.1 (84 to 190). It still grows, about 5 MB a cycle, so part of it is ours. On 6.13.0 the page kept 6 more empty textures per cycle (94 to 214); on 6.23.1 the count stays at 57. GPU memory is flat on both.
+- The strip of stale pixels in 3D is unchanged: [above](#3d-256-px-tiles-firefox-29-december).
 
 ## How to measure
 

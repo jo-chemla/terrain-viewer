@@ -27,7 +27,8 @@ export interface TransformLike {
   readonly padding: Required<Padding>
   isPaddingEqual(padding: Padding): boolean
   setPadding(padding: Padding): void
-  setConstrainOverride(constrain: unknown): void
+  /** `ranges`: the fence the constrain is for, when the caller sets it before the map's own bounds. */
+  setConstrainOverride(constrain: unknown, ranges?: ConstrainRanges | null): void
   isLocationOccluded(location: LngLatLike): boolean
   // The members below exist on a real Transform only (MapLibre up to 6.18).
   recalculateZoomAndCenter?: (terrain: unknown) => void
@@ -35,7 +36,13 @@ export interface TransformLike {
   getProjectionData?: (params: any) => any
   getCoveringTilesDetailsProvider?: () => unknown
 }
+export interface ConstrainRanges { lngRange: [number, number]; latRange: [number, number] }
+interface StoreView {
+  minZoom: number; maxZoom: number; renderWorldCopies: boolean; tileSize: number; width: number; height: number
+  lngRange: [number, number] | null; latRange: [number, number] | null
+}
 interface CameraInternals {
+  _state?: { view?: StoreView }
   transform?: TransformLike
   elevationFreeze?: boolean
   projectedCamera?: { tileZoom?: number }
@@ -57,6 +64,45 @@ const samePadding = (a: Padding, b: Padding) =>
   (a.top ?? 0) === (b.top ?? 0) && (a.bottom ?? 0) === (b.bottom ?? 0) && (a.left ?? 0) === (b.left ?? 0) && (a.right ?? 0) === (b.right ?? 0)
 
 const adapters = new WeakMap<MapLibreMap, TransformLike>()
+// A constrain written for the old Transform (maplibre-xy's Underzoom) is a
+// method of it: it reads this.minZoom, maxZoom, lngRange, latRange,
+// renderWorldCopies, tileSize and size. MapLibre 6.19+ calls the override as a
+// plain function, so it is bound here to an object that answers those from the
+// camera's state. During the one change that resizes the map the state still
+// holds the old size; the resize listener sets a fresh wrapper, which makes
+// MapLibre constrain again with the new one.
+const storeConstrains = new WeakMap<MapLibreMap, { constrain: unknown; ranges: ConstrainRanges | null; onResize: () => void }>()
+function boundConstrain(map: MapLibreMap, constrain: (...a: unknown[]) => unknown, ranges: ConstrainRanges | null) {
+  const view = () => cameraOf(map)?._state?.view
+  const self = {
+    get minZoom() { return view()?.minZoom ?? map.getMinZoom() },
+    get maxZoom() { return view()?.maxZoom ?? map.getMaxZoom() },
+    get renderWorldCopies() { return view()?.renderWorldCopies ?? map.getRenderWorldCopies() },
+    get tileSize() { return view()?.tileSize ?? 512 },
+    get lngRange() { return ranges ? ranges.lngRange : view()?.lngRange ?? null },
+    get latRange() { return ranges ? ranges.latRange : view()?.latRange ?? null },
+    get size() {
+      const v = view()
+      if (v?.width && v?.height) return { x: v.width, y: v.height }
+      const el = map.getContainer()
+      return { x: el.clientWidth || 1, y: el.clientHeight || 1 }
+    },
+  }
+  return (lngLat: unknown, zoom: unknown) => constrain.call(self, lngLat, zoom)
+}
+function setStoreConstrain(map: MapLibreMap, constrain: unknown, ranges: ConstrainRanges | null): void {
+  const set = (fn: unknown) => (map as unknown as { setTransformConstrain?: (fn: unknown) => void }).setTransformConstrain?.(fn)
+  const had = storeConstrains.get(map)
+  if (had && had.constrain === constrain && had.ranges?.lngRange[0] === ranges?.lngRange[0] && had.ranges?.lngRange[1] === ranges?.lngRange[1]
+    && had.ranges?.latRange[0] === ranges?.latRange[0] && had.ranges?.latRange[1] === ranges?.latRange[1]) return
+  if (had) { map.off("resize", had.onResize); storeConstrains.delete(map) }
+  if (typeof constrain !== "function") { set(null); return }
+  const apply = () => set(boundConstrain(map, constrain as (...a: unknown[]) => unknown, ranges))
+  storeConstrains.set(map, { constrain, ranges, onResize: apply })
+  map.on("resize", apply)
+  apply()
+}
+
 /** A transform-shaped view of a 6.19+ map: reads through the public getters,
  *  so it is always the camera as drawn; the two writes do not stop a gesture. */
 function storeTransform(map: MapLibreMap): TransformLike {
@@ -82,7 +128,7 @@ function storeTransform(map: MapLibreMap): TransformLike {
       if (typeof camera?.applyStateChange === "function") camera.applyStateChange((view) => (samePadding(view.padding, next) ? view : { ...view, unmodified: false, padding: next }))
       else map.setPadding(next)
     },
-    setConstrainOverride(constrain) { (map as unknown as { setTransformConstrain?: (fn: unknown) => void }).setTransformConstrain?.(constrain ?? null) },
+    setConstrainOverride(constrain, ranges) { setStoreConstrain(map, constrain, ranges ?? null) },
     // Hidden behind the globe: the place does not come back from its own
     // screen point. On a flat map nothing is hidden.
     isLocationOccluded(location) {

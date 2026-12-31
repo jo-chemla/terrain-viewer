@@ -5,6 +5,8 @@ metadata:
   type: project
 ---
 
+> **2026-12-31, MapLibre 6.23.1:** the internals named below (`map._camera.transform`, `recalculateZoomAndCenter`, `elevationFreeze`, `_keepCameraAboveTerrain`) are those of 6.13 and are gone since 6.19. What replaced each is in [[maplibre-623-upgrade]]. The reasoning and the dead ends below still hold.
+
 All fixes are in `components/TerrainViewer.tsx`. Root-caused against
 `node_modules/maplibre-gl/dist/maplibre-gl-dev.js` source (line numbers cited
 below are from maplibre-gl 5.24). User confirmed working ("WORKING GREAT").

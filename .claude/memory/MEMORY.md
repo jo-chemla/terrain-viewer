@@ -130,3 +130,4 @@
 - [WebGL context loss](webgl-context-loss.md) — MapLibre 6.13 drops custom layers without onRemove and keeps a dead Terrain; onContextLoss and rebuildTerrainOnContextRestore; how to test by killing only the test browser's graphics process
 - [basemapSource in a link](basemap-source-link.md) — view A reads basemapSourceA (per-view basemaps on by default); a link naming basemapSource alone is carried to view A on load since 2026-12-29, and what that costs
 - [Imagery shadow removal](imagery-deshadow.md) — deshadow:// (beta) and sharpen: methods, light view, shared reference, DSM and OSM buildings, the sun from dates; the traps, what was measured, the image-only detector left out, what to do next
+- [MapLibre 6.23.1 upgrade](maplibre-623-upgrade.md) — Transform classes gone since 6.19: what each internal hook became, react-map-gl 8.2, the Underzoom constrain's `this`, patches kept (Allmaps, COG) and why, what to rerun after the next upgrade
