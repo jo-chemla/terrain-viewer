@@ -1,3 +1,16 @@
+# Changelog — MapLibre 6.23, Map Marks from an Assistant, Winget
+
+<!-- released: 2026-12-31T20:00 -->
+
+#### TL;DR
+
+- **MapLibre GL JS 6.23.1**: hillshade and terrain take a quarter to a half less GPU memory (one 2D view from 465 MB to 264 MB), and textures no longer pile up when layouts and modes change. See [Performance](https://terrain-viewer.iconem.com/docs/dev/performance).
+- **MCP server, three new tools**: `mark_on_map` draws labelled points, lines and polygons in the map of the conversation, `find_areas` returns the areas where terrain criteria hold, `terrain_features` returns mound candidates and contours, all as GeoJSON. See [MCP server](https://terrain-viewer.iconem.com/docs/features/mcp-server).
+- **Windows desktop app on winget**: `winget install Iconem.TerrainViewer`.
+- **Poster frame centred on your view**: opening the poster panel slides the map so the place at the middle of the view sits at the middle of the frame.
+- **Shadow removal, better sun**: the estimate now also fits cast shadows, reports a view made of two images with two suns, and the light model shows all ground without direct sun.
+- **River maps after Brian Busch**: the nineteen reaches have a page of their own in the galleries. See [River maps after Brian Busch](https://terrain-viewer.iconem.com/docs/features/rems-after-brian-busch).
+
 # Changelog — Shadow Removal Methods, Mound Detector on the GPU
 
 <!-- released: 2026-12-30T10:00 -->
