@@ -299,12 +299,18 @@ function routeNewWindowsThroughHost(): void {
     if ((!target || target === "_blank") && openViaHost(url)) return null
     return originalOpen(url, target, features)
   }) as typeof window.open
-  document.addEventListener("click", (e) => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey) return
+  // A plain click, and since 2026-12-31 a Ctrl or Cmd click and a middle
+  // click too: controls that used to call window.open (routed above whatever
+  // the modifier) are real links now, and those two would otherwise open
+  // WebView2's bare popup.
+  const route = (e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== (e.type === "auxclick" ? 1 : 0)) return
     const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null
     if (!a || a.target !== "_blank") return
     if (openViaHost(a.href)) e.preventDefault()
-  }, true)
+  }
+  document.addEventListener("click", route, true)
+  document.addEventListener("auxclick", route, true)
 }
 
 /** Whether the page runs inside the desktop app: it loads the bundle over its

@@ -13,6 +13,7 @@ import {
   buildPosterExif, jpegWithMetadata, posterPdfInfo, pdfInfo, posterPngText, posterDescription, POSTER_MADE_WITH,
   posterCustomLayerPlan, posterNotices, boxMeetsFrame, frameBox, lngLatBox, unprintedKindOf, layerDrawnAt, isTellsSource, printModeAddress, rasterTileZoom, PRINT_MAX_RAY_PX,
   winAnsiBytes, helveticaWidth, pdfTextLayer, pdfTextLayerText, posterShareUrl, posterGeoref, worldFileNumbers, worldFile, pdfGeoViewport, posterSidecars, pngAuxXml, WEB_MERCATOR_WKT,
+  paddedCentre, posterSlide, slidePadding, cameraMoved,
   type PosterFrame, type PosterMetadata,
 } from "./poster.ts"
 
@@ -843,4 +844,54 @@ test("the link of a top-down poster opens its frame, not the screen the export w
   // A frame dragged onto another copy of the world: a longitude between 180 W and 180 E.
   assert.equal(new URL(posterShareUrl("https://x.test/?lat=1", { ...frame, cx: frame.cx + 1 }, 1440)).searchParams.get("lng"), "2.33760")
   assert.equal(posterShareUrl("not an address", frame, 1440), "not an address")
+})
+
+test("the slide under the frame: the padding that puts the camera's centre at the frame's middle", () => {
+  // A 1440 x 900 window, the sidebar open on the right (372 px), the poster panel on the left (376 px).
+  const size = { width: 1440, height: 900 }
+  const base = { top: 0, bottom: 0, left: 0, right: 372 }
+  assert.deepEqual(paddedCentre(size, base), { x: 534, y: 450 })
+  // The frame in the middle of the room beside the panel, a little above the middle (the caption is below).
+  const frameCentre = { x: (376 + 1440 - 372) / 2, y: 431.5 }
+  const slide = posterSlide(size, base, frameCentre)
+  assert.deepEqual(slide, { x: 188, y: -18.5 })
+  const padding = slidePadding(base, slide)
+  assert.deepEqual(padding, { top: 0, bottom: 37, left: 376, right: 372 })
+  assert.deepEqual(paddedCentre(size, padding), frameCentre)
+  // No slide, no change; the same object, so nothing is eased.
+  assert.equal(slidePadding(base, null), base)
+  assert.deepEqual(slidePadding(base, { x: 0, y: 0 }), base)
+  // Whatever the frame's place, the centre lands on it and no side goes under its base.
+  for (const centre of [{ x: 100, y: 100 }, { x: 1300, y: 800 }, { x: 534, y: 450 }, { x: 720.25, y: 12.75 }]) {
+    for (const b of [base, { top: 10, bottom: 180, left: 40, right: 0 }]) {
+      const p = slidePadding(b, posterSlide(size, b, centre))
+      const got = paddedCentre(size, p)
+      assert.ok(Math.abs(got.x - centre.x) < 1e-9 && Math.abs(got.y - centre.y) < 1e-9)
+      assert.ok(p.left >= b.left && p.right >= b.right && p.top >= b.top && p.bottom >= b.bottom)
+    }
+  }
+  // The sidebar closing moves the frame and the base centre alike: the slide stays, one ease.
+  const closed = { ...base, right: 0 }
+  assert.deepEqual(posterSlide(size, closed, { x: (376 + 1440) / 2, y: 431.5 }), slide)
+  // A phone: the frame goes under the panel, in the view's middle; nothing slides.
+  assert.deepEqual(posterSlide({ width: 390, height: 800 }, { top: 0, bottom: 0, left: 0, right: 0 }, { x: 195, y: 400 }), { x: 0, y: 0 })
+})
+
+test("the map was moved while the poster panel was open, or not", () => {
+  const at = { lng: 2.3499, lat: 48.853, zoom: 16, bearing: 0, pitch: 0 }
+  assert.equal(cameraMoved(at, { ...at }), false)
+  // Half a pixel at zoom 16 (a pixel is 360 / (512 * 2^16) degrees of longitude).
+  const px = 360 / (512 * 2 ** 16)
+  assert.equal(cameraMoved(at, { ...at, lng: at.lng + 0.5 * px }), false)
+  assert.equal(cameraMoved(at, { ...at, lng: at.lng + 2 * px }), true)
+  // A pixel north is fewer degrees than a pixel east, by the latitude's cosine.
+  assert.equal(cameraMoved(at, { ...at, lat: at.lat + 2 * px * Math.cos((at.lat * Math.PI) / 180) }), true)
+  assert.equal(cameraMoved(at, { ...at, lat: at.lat + 0.5 * px * Math.cos((at.lat * Math.PI) / 180) }), false)
+  assert.equal(cameraMoved(at, { ...at, zoom: 16.02 }), true)
+  assert.equal(cameraMoved(at, { ...at, zoom: 16.001 }), false)
+  assert.equal(cameraMoved(at, { ...at, pitch: 0.2 }), true)
+  assert.equal(cameraMoved(at, { ...at, bearing: 0.2 }), true)
+  // A bearing of 180 and -180 is one bearing; the date line is one meridian.
+  assert.equal(cameraMoved({ ...at, bearing: 180 }, { ...at, bearing: -180 }), false)
+  assert.equal(cameraMoved({ ...at, lng: 180 }, { ...at, lng: -180 }), false)
 })
