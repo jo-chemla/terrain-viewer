@@ -258,7 +258,7 @@ Two or three paragraphs and a GIF; happy to fit whatever shape the post takes, o
 </Accordion>
 <Accordion title="Dropped · Terra Draw: a bulk add without the per-call store copy">
 
-**Status: dropped 2026-12-16**, not to be posted (drafted 2026-12-13; read 2026-12-13: no bulk-add or `addFeatures` performance issue on JamesLMilner/terra-draw; [issue 593](https://github.com/JamesLMilner/terra-draw/issues/593), lag while drawing as the store grows to thousands of polygons, is the closest and is linked). Our workaround, `addFeaturesQuietly` in `lib/terra-draw-bulk.ts`, replaces the private `_store.copyAll` for the length of one call and stays until a public API exists.
+**Status: dropped 2026-12-16**, not to be posted (drafted 2026-12-13; read 2026-12-13: no bulk-add or `addFeatures` performance issue on JamesLMilner/terra-draw; [issue 593](https://github.com/JamesLMilner/terra-draw/issues/593), lag while drawing as the store grows to thousands of polygons, is the closest and is linked). Our workaround, `addFeaturesQuietly` in `lib/terra-draw-bulk.ts`, replaces the private `_store.copyAll` for the length of one call and stays until a public API exists. Checked on 1.42.1 (2027-01-01): no bulk add upstream, `_store.copyAll` and the per-change split are unchanged, same timings as 1.37 (1.41.1's faster snapshots do not show at 5,000 or 20,000 features).
 
 Feature request for [JamesLMilner/terra-draw](https://github.com/JamesLMilner/terra-draw/issues), as a new issue.
 

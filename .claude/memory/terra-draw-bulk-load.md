@@ -1,6 +1,6 @@
 ---
 name: terra-draw-bulk-load
-description: Terra Draw 1.37 addFeatures is quadratic (copyAll + ids.includes per change); large drawing loads go through the import worker and loadIntoDraw's quiet chunks; measured numbers; GeoJSON-source idea not done
+description: Terra Draw addFeatures is quadratic (1.37, still 1.42.1) (copyAll + ids.includes per change); large drawing loads go through the import worker and loadIntoDraw's quiet chunks; measured numbers; GeoJSON-source idea not done
 type: project
 ---
 
@@ -30,6 +30,8 @@ What the app does (`lib/terra-draw-bulk.ts`, `loadIntoDraw` in
   (`syncDrawAtomNow`). Each is one store copy, ~100 ms at 50k points.
 - If `_store.copyAll` is gone in a later Terra Draw, it is a plain
   addFeatures (still chunked): re-run the bench after a Terra Draw upgrade.
+- Checked on 1.42.1 (2027-01-01): no bulk add upstream, `_store.copyAll` still there, same timings (20,000 points: one call 0.75 to 1.1 s, plain chunks 3.4 to 4.3 s, quiet chunks 0.10 to 0.14 s, on both versions). In the app, through the file input: 5,000 points in the store after 0.26 s, 20,000 after 0.6 s (drawn at 1.0 s).
+- A polygon with a hole is still refused by 1.42.1 ("Feature has holes"): `singleRing` in `lib/drawing-normalize.ts` stays.
 - Terra Draw ids must be uuids (default idStrategy refuses `id-1`).
 - No Terra Draw undoRedo is configured; the app's undo is URL state only.
 

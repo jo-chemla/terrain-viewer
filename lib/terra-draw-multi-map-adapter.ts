@@ -24,7 +24,7 @@ import { styleLoaded } from "./maplibre-internals"
  * one): attach() and detach() can be called at any time.
  *
  * It relies on two protected members of TerraDrawBaseAdapter (terra-draw
- * 1.37): `getAdapterListeners()` and each listener's public `callback`. The
+ * 1.37, unchanged in 1.42.1): `getAdapterListeners()` and each listener's public `callback`. The
  * base class would register those listeners on one element; here they are
  * added to every canvas instead.
  */

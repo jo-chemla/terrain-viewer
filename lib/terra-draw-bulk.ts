@@ -1,6 +1,6 @@
 // Adding many features to Terra Draw without holding the main thread.
 //
-// Terra Draw (1.37) answers every change of its store, an addFeatures
+// Terra Draw (1.37, and still 1.42.1) answers every change of its store, an addFeatures
 // included, by copying the whole store (JSON.parse(JSON.stringify), its
 // `copyAll`) and splitting the copy into the changed and the unchanged
 // features with `ids.includes(feature.id)` for each one: for the adapter's

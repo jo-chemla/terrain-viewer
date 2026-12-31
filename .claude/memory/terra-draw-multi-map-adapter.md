@@ -28,7 +28,7 @@ moved to its own file).
   through the module-level `drawAdapter` in TerraDrawSystem.tsx. Opacity is a
   factor on each feature's own opacity (the old code overwrote it with a
   constant, which lost a layer's alpha and showed hidden layers' fills).
-- Pinned to terra-draw 1.37 internals: check `getAdapterListeners`,
+- terra-draw 1.42.1 since 2027-01-01 (internals unchanged from 1.37; 1.42.0 added an overridable `isMapPointerUpTarget`, same test as before, not overridden). Retested in headed Chrome with a real mouse: the five shapes, select, move, vertex drag, Delete, 3D with terrain (a point lands under the click), 2x1 split (drawn on A and B, shown on both), file import and export, a `data:` drawingUrl, MCP mark_on_map. Still pinned to internals: check `getAdapterListeners`,
   `_listeners` and `_currentModeCallbacks` when upgrading terra-draw.
 
 ## Perf traps, measured with 32,751 points on four views
