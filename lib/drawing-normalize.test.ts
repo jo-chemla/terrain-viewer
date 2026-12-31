@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { TerraDraw, TerraDrawPointMode, TerraDrawLineStringMode, TerraDrawPolygonMode, TerraDrawSelectMode } from "terra-draw"
-import { chunked, featuresBbox, normalizeDrawingFeatures } from "./drawing-normalize"
+import { chunked, featuresBbox, normalizeDrawingFeatures, singleRing } from "./drawing-normalize"
 import { prepareDrawingFeatures, prepareStoredLayer, DRAW_CHUNK_SIZE } from "./drawing-import-client"
 import { addFeaturesInChunks, addFeaturesQuietly } from "./terra-draw-bulk"
 import { v4 as uuidv4 } from "uuid"
@@ -98,4 +98,19 @@ test("chunks into Terra Draw: every feature, in order, with its id; the store's 
   await assert.rejects(addFeaturesInChunks(draw2, chunked(features, 1000) as never, { isCurrent: () => ++calls < 2, yieldFn: async () => {} }), /reset while loading/)
   assert.equal(draw2.getSnapshot().length, 1000)
   draw.stop(); draw2.stop()
+})
+
+test("a polygon with holes becomes one ring of the same area (Terra Draw refuses holes)", () => {
+  const area = (ring: number[][]) => ring.slice(1).reduce((a, p, i) => a + (ring[i][0] * p[1] - p[0] * ring[i][1]) / 2, 0)
+  const outer = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]
+  const holeA = [[2, 2], [2, 4], [4, 4], [4, 2], [2, 2]], holeB = [[6, 6], [6, 8], [8, 8], [8, 6], [6, 6]]
+  assert.deepEqual(singleRing([outer]), [outer])
+  const [ring, ...rest] = singleRing([outer, holeA, holeB])
+  assert.equal(rest.length, 0)
+  assert.deepEqual(ring[0], ring[ring.length - 1])
+  assert.equal(area(ring), 100 - 4 - 4)
+  // Every corner of every ring is still there, the cut walked both ways.
+  assert.equal(ring.length, 4 + 2 * (4 + 2) + 1)
+  const { features } = normalizeDrawingFeatures({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [outer, holeA] } }, "L", () => "id")
+  assert.equal((features[0].geometry.coordinates as number[][][]).length, 1)
 })

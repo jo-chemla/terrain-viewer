@@ -1,7 +1,7 @@
 {
   "name": "terrain-viewer-mcp",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "MCP server for Terrain Viewer: tools that compose a view, and an MCP App that shows it in the chat. Renders with the tile service's engine (../tile-server), installed separately.",
   "scripts": {
@@ -10,7 +10,8 @@
     "start": "node server.mjs",
     "stdio": "node server.mjs --stdio",
     "pretest": "node ../tile-server/build.mjs",
-    "test": "node test.mjs",
+    "test": "node test-offline.mjs && node test-http.mjs && node test.mjs",
+    "test:offline": "node test-offline.mjs && node test-http.mjs",
     "host": "node host-test.mjs"
   },
   "dependencies": {

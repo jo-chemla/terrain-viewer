@@ -1,6 +1,6 @@
 ---
 name: mcp-apps-plan
-description: Terrain Viewer MCP server in mcp/ (five tools, an MCP Apps view with a picture fallback); what Claude allows for framed sites, what was tested in Claude Desktop on 2026-11-19, what is left (public host, claude.ai, ChatGPT)
+description: Terrain Viewer MCP server in mcp/ (fifteen tools, an MCP Apps view running the app, marks and areas as GeoJSON since 2026-12-31, ready for a public host but not deployed); what Claude allows for framed sites, what was tested, what is left (deploy on Fly.io or an Iconem server, directory listing, claude.ai, ChatGPT)
 type: project
 ---
 
@@ -176,3 +176,67 @@ a local build): contours draw, MapLibre's four workers and the four compute
 workers start, no worker error. The `wasm-eval` report still shows without
 `HOST_WASM` (LERC, the COG reader); it breaks nothing in a view of tile
 datasets.
+
+## Marks, areas, features, and a server ready for a public host (2026-12-31)
+
+Branch `feat/mcp-mark-find`. Fifteen tools: plus `mark_on_map`,
+`find_areas`, `terrain_features` (mounds, contours: the item listed as not
+done). Version 0.4.0. Docs: features/mcp-server ("Marks, areas and features",
+"Hosting").
+
+- **How marks reach the app.** `drawingUrl` takes an http(s) address, one
+  layer each. The app's host (GitHub Pages) answers a link of 8,000
+  characters and refuses 12,000 with a 414 (measured): links stay under
+  7,900. `mcp/marks.mjs`: the GeoJSON deflated in the address of the
+  server's own `/marks/<name>.geojson?d=` (stateless, about 20 KB of
+  GeoJSON), a file kept thirty days beyond (`?id=`), and for stdio a
+  placeholder address (`marks.terrain-viewer.invalid`) that only the server
+  and the view answer, with a `data:…;enc=deflate;base64,` address in the
+  link for the browser.
+- **The view never fetches the marks**: `view.html` wraps `fetch` and
+  answers the marks' address from the tool result (`marksUrl`, `geojson`).
+  The screenshot does the same through `answers` of `withSettledPage`
+  (Playwright `page.route`); a view with marks always goes to the browser
+  engine, never the direct one, and waits 1.5 s more (the drawing is added
+  after the maps are idle).
+- **App changes the marks need** (in the build after 2026-12-31; the live
+  app before it draws the marks in its palette, without labels):
+  `lib/drawing-labels.ts` + `DrawingLabelsLayer` (a `label` property as
+  text), a new layer coloured by the `color` its features share,
+  `data:` GeoJSON addresses in `lib/remote-vector.ts`, and `singleRing` in
+  `lib/drawing-normalize.ts`.
+- **Terra Draw refuses a polygon with a hole** ("Feature has holes") and the
+  import dropped such features without a word: the three largest areas of
+  the first test were missing. `singleRing` joins each hole to the outline
+  by a cut. Also: `text-variable-anchor` takes no data expression (the label
+  layer added nothing until it was split in two layers).
+- **find_areas**: values from `valuesOf` (the engine, so the packages'
+  kernels), thresholded, grouped by 4 neighbours, outlines traced on pixel
+  corners with a right turn at a pinch (rings never cross), Douglas-Peucker
+  at one pixel. Limits: 1,024 px a side, 64 source tiles a criterion (an
+  estimate made before any fetch, not a count), 4 criteria, 200 polygons,
+  60 s. Test fixture: `mcp/fixtures/flat-patch.mjs` (a 20° plane with a
+  flat square of 500 m, tiles recorded, served through `setTileFetcher`
+  from a made-up https address: a source must be https). Known answer
+  219,490 m² of 250,000: the edge pixels see the step.
+- **Remote use**: `createMcpHandler` is stateless by default and takes
+  `maxRequestBodySize`. Added in `server.mjs`: CORS, `/healthz`, a per-client
+  token bucket, 411 without a length, timeouts, a ceiling on calls at once,
+  refusal of private addresses when `TV_ALLOWED_HOSTS` is set (DNS checked
+  at call time only), logs of tool, duration and outcome. Every tool is
+  wrapped by overriding `server.registerTool` in `makeServer`
+  (`registerAppTool` calls it). `mcp/test-http.mjs` checks all of it.
+- **Docker**: two targets, `mcp-slim` (no browser, 647 MB, ran in 512 MB
+  using 355 MB) and `mcp` (FROM slim, plus Chromium). The workflow
+  publishes `:slim` too. Docker Desktop was stopped; the agent started it,
+  built the slim image only (disk), removed image and cache, stopped it.
+  The full image and the tile service's were not rebuilt; the compose file
+  was validated with `docker compose config`.
+- **Hosting**: recommendation Fly.io with the slim image (`mcp/fly.toml`),
+  or the Iconem Portainer stack. Jonathan does the account, the deploy and
+  the directory submission.
+
+Left: deploy; try the three tools in Claude itself; the MCP inspector
+against the public address; push the three pictures of `.cache/mcp-shots/`
+with `pnpm docs:media:push` and show them on the docs page; iso-line and
+plane slicer as GeoJSON; contour lines joined across tiles.

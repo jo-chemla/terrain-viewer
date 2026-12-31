@@ -9,6 +9,9 @@
 //     points, lines and polygons); a GeometryCollection into its members;
 //     a feature without a geometry, or of an unknown type, is skipped;
 //   - coordinates cut to 2D and rounded to 6 decimals (about 0.1 m);
+//   - a polygon with holes made one ring (singleRing): Terra Draw refuses a
+//     polygon with a hole ("Feature has holes"), and such a feature used to
+//     vanish from the import without a word;
 //   - a fresh id each (an id from the file could collide with one drawn);
 //   - the file's own `layerId` property dropped, the target layer's set,
 //     and the Terra Draw `mode` set from the geometry. A file's layerId is a
@@ -32,6 +35,30 @@ export type Bbox = [number, number, number, number]
 const MODE: Record<string, string> = { Point: "point", LineString: "linestring", Polygon: "polygon" }
 const FACTOR = 1e6
 const round = (v: number) => Math.round(v * FACTOR) / FACTOR
+
+/**
+ * A polygon's rings as one ring that fills the same area: each hole is
+ * joined to the ring by a cut between their two nearest corners, walked
+ * there and back (a "keyhole"). The cut has no width, so the fill is the
+ * polygon's; its outline shows the cut as a line. Rings are closed (first
+ * position repeated last); a polygon without holes comes back as it is.
+ */
+export function singleRing(rings: number[][][]): number[][][] {
+  if (rings.length <= 1) return rings
+  let ring = rings[0].slice(0, -1)
+  for (const closed of rings.slice(1)) {
+    const hole = closed.slice(0, -1)
+    if (hole.length < 3) continue
+    let best = Infinity, at = 0, from = 0
+    for (let i = 0; i < ring.length; i++) for (let j = 0; j < hole.length; j++) {
+      const d = (ring[i][0] - hole[j][0]) ** 2 + (ring[i][1] - hole[j][1]) ** 2
+      if (d < best) { best = d; at = i; from = j }
+    }
+    // ... ring[at], the hole from its nearest corner round to it again, ring[at] again ...
+    ring = [...ring.slice(0, at + 1), ...hole.slice(from), ...hole.slice(0, from + 1), ...ring.slice(at)]
+  }
+  return [[...ring, ring[0]]]
+}
 
 /** Normalizes `input` for the layer `layerId`; `newId` gives each kept
  *  feature its id. Throws when `input` is not a Feature or FeatureCollection. */
@@ -61,10 +88,10 @@ export function normalizeDrawingFeatures(input: Feature | FeatureCollection | nu
     switch (g.type) {
       case "Point": emit(props, "Point", pos(g.coordinates)); break
       case "LineString": emit(props, "LineString", line(g.coordinates)); break
-      case "Polygon": emit(props, "Polygon", rings(g.coordinates)); break
+      case "Polygon": emit(props, "Polygon", singleRing(rings(g.coordinates))); break
       case "MultiPoint": for (const c of g.coordinates) emit(props, "Point", pos(c)); break
       case "MultiLineString": for (const c of g.coordinates) emit(props, "LineString", line(c)); break
-      case "MultiPolygon": for (const c of g.coordinates) emit(props, "Polygon", rings(c)); break
+      case "MultiPolygon": for (const c of g.coordinates) emit(props, "Polygon", singleRing(rings(c))); break
       case "GeometryCollection": for (const m of g.geometries) visit(m, props); break
       default: break // an unknown type: skipped
     }

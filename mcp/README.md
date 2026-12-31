@@ -17,6 +17,9 @@ and the modes, and shows the view in the conversation.
 | `export_geotiff` | The elevation of a box as a Float32 GeoTIFF (EPSG:3857); with `mode` (and `params`, the mode's settings by their URL names), that mode's raw values: slope in degrees, `lrm` in metres, `svf`, `ndsm`… (the tile service's `/bbox/.../{W}x{H}.tif?modes=`) |
 | `values_at_points` | The elevation of up to 300 points and, with `mode`, that mode's value at each |
 | `box_statistics` | The numbers of one mode over a box (mean, percentiles, histogram, share above or below thresholds), from the tile service's `/bbox/.../stats.json` |
+| `mark_on_map` | GeoJSON or labelled points drawn on the view, with a link that opens the same marks in the app and the GeoJSON made valid (`geo.mjs`, `marks.mjs`) |
+| `find_areas` | The polygons of a box where modes pass thresholds, with area and mean values, drawn on the view (`area-tools.mjs`) |
+| `terrain_features` | The mound detector's candidates or the contour lines of a box as GeoJSON, drawn on the view |
 | `screenshot` | A picture of a view, for the model to look at: computed in Node by the tile service's direct engine when the view is flat (2D, north up, one map), rendered in a headless Chrome otherwise |
 
 ## Modes
@@ -44,17 +47,22 @@ code, so both that install and the root install must exist.
 pnpm install             # at the repository root, once
 cd tile-server && pnpm install && cd ..
 cd mcp && pnpm install
-pnpm test                # builds, then runs every tool over stdio (network; NO_SCREENSHOT=1 skips the picture)
+pnpm test                # builds, then the offline checks, the HTTP checks, and every tool over stdio (network; NO_SCREENSHOT=1 skips the pictures)
+pnpm test:offline        # the first two only: no network (geometry, marks, find_areas on recorded tiles, the HTTP guards)
 pnpm start               # Streamable HTTP on http://localhost:3300/mcp
 node server.mjs --stdio  # stdio, for a desktop client (run `pnpm build` first)
-pnpm host                # a stand-in host on http://localhost:3301/ (HOST_FRAMES=allow|deny, HOST_VIEW=exact, HOST_ARGS=<JSON view>, TV_BASE_URL=<a local build served with CORS>)
+pnpm host                # a stand-in host on http://localhost:3301/ (HOST_FRAMES=allow|deny, HOST_VIEW=exact, HOST_TOOL=<a tool that shows the view>, HOST_ARGS=<its JSON arguments>, TV_BASE_URL=<a local build served with CORS>)
 ```
 
 Environment: `TV_BASE_URL` (default `https://terrain-viewer.iconem.com/`),
 `PORT` (3300), `CHROME_PATH` (a Chromium; the installed Chrome when unset),
 `TV_SOFTWARE_GL=1` (no GPU), `TV_ALLOWED_HOSTS` (public host names accepted
 in the Host header), `TV_PUBLIC_URL` (the public address, for the download
-links of `export_geotiff`).
+links of `export_geotiff` and the addresses of marks). For a public
+address: `TV_RATE_PER_MIN` (60), `TV_TRUST_PROXY=1` (behind a reverse
+proxy), `TV_CORS_ORIGIN`, `TV_TOOL_TIMEOUT_S` (120), `TV_MAX_CONCURRENT`
+(8), `MARKS_DIR`. What each guard does and how to host the server:
+[the docs page](../docs/content/docs/features/mcp-server.mdx), "Hosting".
 
 ## Use it in a client
 
@@ -112,10 +120,16 @@ they cannot: Mapbox, MapTiler and Cesium ion (a key), STAC and MosaicJSON.
 |---|---|
 | `tools.mjs` | Geocoder, library, catalogs, headless screenshot (the renderer and the direct engine of `../tile-server/`, or the tile service itself with `TV_RENDER_URL`). |
 | `data-tools.mjs` | Elevation and profile (tiles read by `../tile-server/dem.mjs`), GeoTIFF writer, imagery dates, STAC search. |
-| `server.mjs` | The MCP wiring, the instructions given to the model, the `ui://` resource, `/files/` for exported GeoTIFFs over HTTP. |
+| `geo.mjs` | Plain geometry: marks made valid GeoJSON (closed rings, right-hand rule, six decimals, limits), a mask of pixels made into polygons (groups, outlines with holes, simplification), the camera that frames a box. |
+| `marks.mjs` | Marks as an address for the app's `drawingUrl`: the GeoJSON deflated in the address itself (`/marks/<name>.geojson?d=`), a file kept thirty days when too large, a `data:` address for a server without a public address. |
+| `area-tools.mjs` | `find_areas` (the engine's values thresholded and grouped) and `terrain_features` (the engine's vector tiles as GeoJSON), with their limits. |
+| `server.mjs` | The MCP wiring, the instructions given to the model, the `ui://` resource, the guards of a public server (rate limit, CORS, Host, sizes, time, private addresses, logs), `/healthz`, `/marks/`, `/files/` for exported GeoTIFFs over HTTP. |
 | `view.html` | The page the host renders. The MCP Apps client library is inlined at start (about 500 KB). |
+| `test-offline.mjs`, `fixtures/` | Checks without network: geometry, marks, and `find_areas` on a recorded synthetic terrain (a 20° plane with one flat square of 500 m: `fixtures/flat-patch.mjs` makes and serves its tiles) with a known answer. |
+| `test-http.mjs` | The server on a local port as strangers reach it: stateless, CORS, health, Host guard, 413 and 411, rate limit, marks by address, private addresses refused, logs without arguments. |
 | `test.mjs`, `host-test.mjs` | End-to-end test over stdio; a hand-written host for a visual check. |
-| `Dockerfile`, `Dockerfile.dockerignore` | The MCP image (Chromium included, software GL, the tile service's engine copied in), and what is sent to the build. Published to `ghcr.io/iconem/terrain-viewer-mcp` by `.github/workflows/docker-publish.yml`. |
+| `fly.toml` | Fly.io configuration for the slim image. Nothing deploys it: the steps are in the docs page. |
+| `Dockerfile`, `Dockerfile.dockerignore` | Two targets: `mcp` (default: Chromium included, software GL, 1.6 GB) and `mcp-slim` (no browser, 650 MB, for a small host), and what is sent to the build. Published to `ghcr.io/iconem/terrain-viewer-mcp` by `.github/workflows/docker-publish.yml`. |
 | `docker-compose.yml` | The MCP server and the tile service (`../tile-server/Dockerfile`) as one stack for Portainer; the MCP server asks the tile service for its pictures. |
 
 The link builder (`url.mjs`), the renderer (`render.mjs`), the elevation
@@ -148,10 +162,30 @@ reader (`dem.mjs`), the direct engine and the app's code bundled for Node
   the view. Not tried: the same with the local stdio server, ChatGPT, the
   container on a server.
 
-## Not done: what the tile service would allow
+- 2026-12-31: `mark_on_map`, `find_areas`, `terrain_features`. Offline and
+  HTTP tests pass; the stdio test against the live services passes, with a
+  picture of a view with marks. The view with marks, areas (holes included)
+  and mound candidates seen in Chrome through `host-test.mjs` on a local
+  build of the app (labels, the layer's colour). The slim image built
+  (647 MB) and run with 512 MB: fifteen tools over Streamable HTTP, 355 MB
+  used after a dozen calls. Not built that day: the full image and the tile
+  service's (the compose file was only validated). Not tried: Claude itself
+  with the three tools, a server on a public address, the MCP inspector.
 
-The tile service grew after these tools were written. A mode's values as a file (`export_geotiff` with `mode`) and a mode's value at points (`values_at_points`) were added on 2026-12-25. One thing it answers that no tool exposes yet:
+## Marks and the app
 
-- **Vector overlays as data.** Contours, the iso-line and the mound detector's candidates exist as vector tiles (`/terrain-tiles/{z}/{x}/{y}.pbf`). A tool returning the mound candidates of a box as GeoJSON would let a model count and list them.
+The app loads a drawing by address and, until the build that follows
+2026-12-31, drew every imported layer in its own palette, wrote no label,
+refused anything but `http(s)` and dropped polygons with holes (Terra Draw
+refuses them). That build adds: a `label` property written on the map
+(`lib/drawing-labels.ts`, `DrawingLabelsLayer`), a new layer coloured by the
+`color` its features share, `data:application/geo+json[;enc=deflate];base64,`
+addresses (`lib/remote-vector.ts`), and a polygon with holes kept as one
+ring with a cut to each hole (`singleRing` in `lib/drawing-normalize.ts`).
 
-A statistics tool (minimum, maximum, mean, histogram of a mode over a box) is being added separately.
+## Not done
+
+- The iso-line and the plane slicer as GeoJSON; the river REM as values.
+- Contour lines joined across tile edges.
+- A measured count of the tiles a request fetched (the limit is on the tiles under the box, computed before any is fetched).
+- Nothing is deployed, and no directory listing is submitted.

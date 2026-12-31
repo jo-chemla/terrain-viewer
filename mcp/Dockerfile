@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1.7
 # Terrain Viewer MCP server, for a public HTTPS host (claude.ai and ChatGPT
-# reach a connector by URL). Built and run on 2026-11-20 with Docker Desktop
-# (linux/amd64, 1.6 GB): the ten tools answer and a slope view in 3D renders
-# in 9 s without a GPU. Not yet run on a server.
+# reach a connector by URL). Two targets: `mcp` (default, with a Chromium,
+# 1.6 GB; built and run on 2026-11-20 with Docker Desktop, linux/amd64: a
+# slope view in 3D renders in 9 s without a GPU) and `mcp-slim` (no
+# browser, for a small host). Not yet run on a server.
 #
 # Build from the repository root (the bundle step reads lib/); what is sent
 # to the build is listed in mcp/Dockerfile.dockerignore:
@@ -37,9 +38,17 @@ COPY docs/src/generated/url-params.json docs/src/generated/url-params.json
 COPY tile-server ./tile-server
 RUN cd tile-server && pnpm install --frozen-lockfile && node build.mjs
 
-# 2. Node, a Chromium for the renderer, the engine and the server.
-FROM node:22-slim AS mcp
-RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-liberation fontconfig ca-certificates && rm -rf /var/lib/apt/lists/*
+# 2. The server without a browser: every tool that computes (elevation,
+# statistics, GeoTIFF, find_areas, terrain_features, marks) and the pictures
+# of flat views, which the direct engine draws in Node. 650 MB; run on
+# 2026-12-31 limited to 512 MB (355 MB used after a dozen calls; give it
+# 1 GB): the image for a small public host.
+#   docker build -f mcp/Dockerfile --target mcp-slim -t terrain-viewer-mcp:slim .
+# What it cannot do: the screenshot tool on a 3D, tilted or split view or a
+# view with marks (it says so); the view in the conversation is the app
+# itself and does not need it.
+FROM node:22-slim AS mcp-slim
+RUN apt-get update && apt-get install -y --no-install-recommends fontconfig ca-certificates && rm -rf /var/lib/apt/lists/*
 # Noto Sans, the font of the app's map labels (MapLibre's "Noto Sans
 # Bold" glyphs): the direct engine's contour labels are drawn with it.
 # Pinned to a commit of notofonts.github.io, checked by hash.
@@ -50,19 +59,28 @@ RUN chmod 644 /usr/share/fonts/truetype/noto/*.ttf && fc-cache -f
 RUN corepack enable
 WORKDIR /app/tile-server
 COPY tile-server/package.json tile-server/pnpm-lock.yaml tile-server/pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile --prod
+RUN pnpm install --frozen-lockfile --prod && pnpm store prune
 COPY tile-server/*.mjs ./
 COPY --from=bundle /repo/tile-server/generated ./generated
 WORKDIR /app/mcp
 COPY mcp/package.json mcp/pnpm-lock.yaml mcp/pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile --prod
-COPY mcp/server.mjs mcp/tools.mjs mcp/data-tools.mjs mcp/view.html ./
-ENV CHROME_PATH=/usr/bin/chromium TV_SOFTWARE_GL=1
+RUN pnpm install --frozen-lockfile --prod && pnpm store prune
+COPY mcp/server.mjs mcp/tools.mjs mcp/data-tools.mjs mcp/geo.mjs mcp/marks.mjs mcp/area-tools.mjs mcp/view.html ./
 
-# The rendered pictures, kept a week: on a volume they survive a restart.
-RUN mkdir -p /data/pictures && chown node:node /data/pictures
-ENV PORT=3300 PICTURE_CACHE_DIR=/data/pictures
-VOLUME /data/pictures
+# The rendered pictures, kept a week, and the marks too large for a link,
+# kept thirty days: on a volume they survive a restart.
+RUN mkdir -p /data/pictures /data/marks && chown node:node /data/pictures /data/marks
+ENV PORT=3300 PICTURE_CACHE_DIR=/data/pictures MARKS_DIR=/data/marks TV_NO_BROWSER=1 NODE_ENV=production
+VOLUME ["/data/pictures", "/data/marks"]
 EXPOSE 3300
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3300)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 USER node
 CMD ["node", "server.mjs"]
+
+# 3. The same with a Chromium for the renderer (about 1.6 GB, 1 GB of memory
+# or more): every picture. The default target.
+FROM mcp-slim AS mcp
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-liberation && rm -rf /var/lib/apt/lists/*
+ENV CHROME_PATH=/usr/bin/chromium TV_SOFTWARE_GL=1 TV_NO_BROWSER=
+USER node

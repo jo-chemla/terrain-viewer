@@ -194,6 +194,7 @@ import { GraticuleLayer } from "./LayersAndSources/GraticuleLayer"
 import { CoverageOverlayLayer } from "./LayersAndSources/CoverageOverlayLayer"
 import { VectorOverlayLayers } from "./LayersAndSources/VectorOverlayLayers"
 import { IteratorHighlightLayer } from "./LayersAndSources/IteratorHighlightLayer"
+import { DrawingLabelsLayer } from "./LayersAndSources/DrawingLabelsLayer"
 import { IteratorChevrons } from "./MapControls/IteratorChevrons"
 
 import { createParser } from 'nuqs'
@@ -5114,6 +5115,8 @@ export function TerrainViewer() {
           {/* Terra Draw puts its own td-* layers on every view
               (lib/terra-draw-multi-map-adapter.ts); this is only the ring. */}
           <IteratorHighlightLayer />
+          {/* The text of the features that carry a label, every view */}
+          <DrawingLabelsLayer theme={theme === "dark" ? "dark" : "light"} />
 
           {/* Graticules, every view */}
           {state.showGraticules && !isHistoricalMode && vm("showContoursAndGraticules") && (
