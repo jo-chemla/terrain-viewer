@@ -683,7 +683,8 @@ export class MatcapLiveLayer implements CustomLayerInterface {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 
       for (const { tileID, entry } of drawable) {
-        const p = getTransform(map).getProjectionData({ overscaledTileID: tileID, applyGlobeMatrix: true })
+        const p = getTransform(map).getProjectionData?.({ overscaledTileID: tileID, applyGlobeMatrix: true })
+          ?? args.getProjectionData({ tileID: { canonical: tileID.canonical, wrap: tileID.wrap }, applyGlobeMatrix: true })
         gl.uniformMatrix4fv(bundle.uProjectionMatrix, false, p.mainMatrix)
         gl.uniform4f(bundle.uProjectionTileMercatorCoords, p.tileMercatorCoords[0], p.tileMercatorCoords[1], p.tileMercatorCoords[2], p.tileMercatorCoords[3])
         gl.uniform4f(bundle.uProjectionClippingPlane, p.clippingPlane[0], p.clippingPlane[1], p.clippingPlane[2], p.clippingPlane[3])

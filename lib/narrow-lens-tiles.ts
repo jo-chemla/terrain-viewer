@@ -39,8 +39,21 @@
 //
 // Internals, checked on maplibre-gl 6.13.0: the names survive in the bundle.
 // When one is missing (a later release renamed it) the switch does nothing.
+//
+// MapLibre 6.19 and later (checked on 6.23.1). The Transform classes are gone
+// and the providers are objects private to the bundle: no map leads to them.
+// The same function is given to the two callers that choose tiles instead:
+// - a source's tile manager passes its source's `calculateTileZoom` (what
+//   map.setSourceTileLodParams sets): it is put on every source, the DEM too,
+//   while the lens is narrow or the pitch over 60°, and taken back otherwise;
+// - the 3D terrain's own tile manager passes none, so its `update` is
+//   replaced on the instance by the same loop asking map.coveringTiles() with
+//   the function (TerrainTileManager#update, src/render/terrain_tile_manager.ts).
+//   Up to 60° at the default lens the replacement calls MapLibre's own.
+// Both get it together, as before: a DEM sharpened alone leaves the terrain
+// tiles without their DEM tile. The background and the sky keep MapLibre's.
 import type { Map as MapLibreMap } from "maplibre-gl"
-import { getTransform } from "./maplibre-internals"
+import { getTransform, hasStoreCamera, tileCachesOf } from "./maplibre-internals"
 
 /** MapLibre's initial field of view, exactly (0.6435011087932844 rad). */
 export const MAPLIBRE_DEFAULT_FOV = 36.86989764584402
@@ -126,6 +139,8 @@ interface CameraLike { migrateProjection?: (transform: TransformLike, ...rest: u
 
 let enabled = false
 const wrapped = new WeakSet<object>()
+/** Whether a camera is one the setting changes the tiles of. */
+const appliesTo = (camera: { fov: number; pitch: number }) => enabled && (camera.fov < MAPLIBRE_DEFAULT_FOV || camera.pitch > MAPLIBRE_ONLY_PITCH)
 
 function wrapProviders(tr: TransformLike | undefined): void {
   if (!tr) return
@@ -137,14 +152,96 @@ function wrapProviders(tr: TransformLike | undefined): void {
       // Set before every choice and taken back when it no longer applies, for
       // a caller that reuses its options. A source's own function
       // (setSourceTileLodParams) is kept.
-      const applies = enabled && (transform.fov < MAPLIBRE_DEFAULT_FOV || transform.pitch > MAPLIBRE_ONLY_PITCH)
-      if (applies) options.calculateTileZoom ??= sharperTileZoom
+      if (appliesTo(transform)) options.calculateTileZoom ??= sharperTileZoom
       else if (options.calculateTileZoom === sharperTileZoom) delete options.calculateTileZoom
       return own.call(this, transform, options)
     }
   }
   wrapProviders(tr._mercatorTransform)
   wrapProviders(tr._verticalPerspectiveTransform)
+}
+
+// ---- MapLibre 6.19+
+interface TileLike { releaseRTT?: (painter: unknown) => void }
+interface TileIdLike { key: string; terrainRttPosMatrix32f?: Float32Array }
+interface TerrainTileManagerLike {
+  update?: (projectedCamera: { fov: number; pitch: number }, worldCoordinateHelper: unknown, terrain: unknown) => boolean
+  tileManager?: { update?: (...args: unknown[]) => void; map?: { painter?: unknown } }
+  _tiles?: Record<string, TileLike>
+  _renderableTilesKeys?: string[]
+  _lastTilesetChange?: number
+  tileSize?: number; minzoom?: number; maxzoom?: number
+}
+type StoreMap = MapLibreMap & { _update?: () => void }
+const EXTENT = 8192
+/** MapLibre's ortho(0, EXTENT, EXTENT, 0, 0, 1): a terrain tile's own matrix. */
+const terrainTileMatrix = () => {
+  const m = new Float32Array(16)
+  m[0] = 2 / EXTENT; m[5] = -2 / EXTENT; m[10] = -2; m[12] = -1; m[13] = 1; m[14] = -1; m[15] = 1
+  return m
+}
+
+/** Puts the function on the map's sources, or takes it back. A source's own
+ *  function (setSourceTileLodParams) is kept. Returns whether one changed. */
+function setOnSources(map: MapLibreMap, on: boolean): boolean {
+  let changed = false
+  for (const manager of Object.values(tileCachesOf(map))) {
+    const source = manager?.getSource?.() as { calculateTileZoom?: TileZoomFunction } | undefined
+    if (!source) continue
+    if (on && source.calculateTileZoom == null) { source.calculateTileZoom = sharperTileZoom; changed = true }
+    else if (!on && source.calculateTileZoom === sharperTileZoom) { delete source.calculateTileZoom; changed = true }
+  }
+  return changed
+}
+
+/** The terrain's tile manager chooses with the function while it applies. */
+function wrapTerrainTiles(map: MapLibreMap): void {
+  const manager = (map.terrain as unknown as { tileManager?: TerrainTileManagerLike } | null | undefined)?.tileManager
+  const own = manager?.update
+  if (!manager || typeof own !== "function" || wrapped.has(manager)) return
+  if (!manager._tiles || !Array.isArray(manager._renderableTilesKeys) || typeof manager.tileManager?.update !== "function" || typeof map.coveringTiles !== "function") return
+  wrapped.add(manager)
+  manager.update = function (this: TerrainTileManagerLike, projectedCamera, worldCoordinateHelper, terrain) {
+    // A tile's class is taken from a tile MapLibre made: none yet, its own loop this once.
+    const Tile = Object.values(this._tiles ?? {})[0]?.constructor as (new (id: TileIdLike, size: number) => TileLike) | undefined
+    if (!appliesTo(projectedCamera) || !Tile || !this._tiles) return own.call(this, projectedCamera, worldCoordinateHelper, terrain)
+    this.tileManager!.update!(projectedCamera, worldCoordinateHelper, terrain)
+    this._renderableTilesKeys = []
+    const keys: Record<string, true> = {}
+    let changed = false
+    const ids = map.coveringTiles({ tileSize: this.tileSize!, minzoom: this.minzoom, maxzoom: this.maxzoom, reparseOverscaled: false, terrain, calculateTileZoom: sharperTileZoom } as unknown as Parameters<MapLibreMap["coveringTiles"]>[0]) as unknown as TileIdLike[]
+    for (const tileID of ids) {
+      keys[tileID.key] = true
+      this._renderableTilesKeys.push(tileID.key)
+      if (!this._tiles[tileID.key]) {
+        tileID.terrainRttPosMatrix32f = terrainTileMatrix()
+        this._tiles[tileID.key] = new Tile(tileID, this.tileSize!)
+        this._lastTilesetChange = performance.now()
+        changed = true
+      }
+    }
+    for (const key in this._tiles) if (!keys[key]) {
+      this._tiles[key].releaseRTT?.(this.tileManager!.map?.painter)
+      delete this._tiles[key]
+      changed = true
+    }
+    return changed
+  }
+}
+
+const followed = new WeakSet<MapLibreMap>()
+/** Applies the setting to one 6.19+ map as its camera stands. Returns whether its sources changed. */
+function applyToStoreMap(map: MapLibreMap): boolean {
+  const applies = appliesTo({ fov: map.getVerticalFieldOfView(), pitch: map.getPitch() })
+  if (applies) wrapTerrainTiles(map)
+  return setOnSources(map, applies)
+}
+/** Keeps a 6.19+ map up to date: the pitch and the lens change with the camera, sources and terrain come and go. */
+function followStoreMap(map: StoreMap): void {
+  if (followed.has(map) || typeof map.on !== "function") return
+  followed.add(map)
+  const again = () => { if ((enabled || followed.has(map)) && applyToStoreMap(map)) map._update?.() }
+  map.on("move", again); map.on("sourcedata", again); map.on("terrain", again)
 }
 
 /**
@@ -156,6 +253,12 @@ export function setNarrowLensTiles(maps: MapLibreMap[], on: boolean): void {
   const changed = enabled !== on
   enabled = on
   for (const map of maps) {
+    if (hasStoreCamera(map)) {
+      if (on) followStoreMap(map as StoreMap)
+      const sources = typeof map.getPitch === "function" && applyToStoreMap(map)
+      if (changed || on || sources) (map as StoreMap)._update?.()
+      continue
+    }
     if (on) {
       wrapProviders(getTransform(map) as TransformLike | undefined)
       const camera = (map as unknown as { _camera?: CameraLike })._camera

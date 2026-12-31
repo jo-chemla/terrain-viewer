@@ -38,13 +38,71 @@
 //
 // Internals, checked on maplibre-gl 6.13.0: the names survive in the bundle.
 // When one is missing (a later release renamed it) the switch does nothing.
+//
+// MapLibre 6.19 and later (checked on 6.23.1): the camera is state in a store
+// and the raise is a function private to the bundle (raiseCameraByPitchAndZoom,
+// src/camera/camera_terrain_utils.ts), so there is no method to replace. It
+// is called from four Camera methods (_renderedFromProposal, _adjustMovement,
+// _applyAdjustment, releaseElevation), always with the camera's terrain, and
+// it asks that terrain two things: the height under the camera
+// (getElevationForLngLat) and the drawn heights under the near plane
+// (getCoverageIndex). So those four methods are wrapped on the map's own
+// Camera, and while one of them runs the map's Terrain answers "nothing up
+// here" (-Infinity, no index): the raise finds the camera clear and returns
+// it as asked. Only while the center is NOT clamped to the ground, the app's
+// state once the terrain has settled (TerrainViewer hands the clamp off): with
+// the clamp on, the same methods put the center back on the terrain and need
+// the real heights. Until that hand-off MapLibre's own check runs.
 import type { Map as MapLibreMap } from "maplibre-gl"
 
 const GL_BACK = 0x0405
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Method = (...args: any[]) => any
 interface CameraLike {
   _keepCameraAboveTerrain?: (tr: unknown) => unknown
   _raiseCameraByPitchAndZoom?: (tr: unknown) => unknown
+  // 6.19+
+  _renderedFromProposal?: Method
+  _adjustMovement?: Method
+  _applyAdjustment?: Method
+  releaseElevation?: Method
+  getCenterClampedToGround?: () => boolean
+  terrain?: MaskableTerrain | null
+}
+interface MaskableTerrain {
+  getElevationForLngLat?: Method
+  getCoverageIndex?: Method
+}
+/** The Camera methods of 6.19+ that raise a camera found inside the terrain. */
+const RAISING = ["_renderedFromProposal", "_adjustMovement", "_applyAdjustment", "releaseElevation"] as const
+const isStoreCamera = (cam: CameraLike | undefined): boolean =>
+  !!cam && typeof cam._keepCameraAboveTerrain !== "function" && RAISING.every((name) => typeof cam[name] === "function") && typeof cam.getCenterClampedToGround === "function"
+
+// How many raising methods of an allowed camera are running: while one is, the
+// terrains masked below hide their heights. Rendering is synchronous, so a
+// counter is enough, and other maps' terrains are not masked.
+let masking = 0
+const masked = new WeakSet<object>()
+function maskTerrain(terrain: MaskableTerrain): void {
+  if (masked.has(terrain) || typeof terrain.getElevationForLngLat !== "function" || typeof terrain.getCoverageIndex !== "function") return
+  masked.add(terrain)
+  const elevation = terrain.getElevationForLngLat, index = terrain.getCoverageIndex
+  terrain.getElevationForLngLat = function (this: unknown, ...args: unknown[]) { return masking > 0 ? -Infinity : elevation.apply(this, args) }
+  terrain.getCoverageIndex = function (this: unknown, ...args: unknown[]) { return masking > 0 ? null : index.apply(this, args) }
+}
+function allowStoreCamera(cam: CameraLike): void {
+  for (const name of RAISING) {
+    const own = cam[name]!
+    cam[name] = function (this: CameraLike, ...args: unknown[]) {
+      const terrain = this.terrain
+      if (!terrain || this.getCenterClampedToGround!()) return own.apply(this, args)
+      maskTerrain(terrain)
+      if (!masked.has(terrain)) return own.apply(this, args)
+      masking++
+      try { return own.apply(this, args) } finally { masking-- }
+    }
+  }
 }
 type SkirtLength = "none" | "auto"
 interface MeshLike { destroy?: () => void }
@@ -87,13 +145,13 @@ function setSkirtLength(map: MapLibreMap, length: SkirtLength): void {
 /** Whether this MapLibre has the methods the switch replaces. */
 export function canAllowCameraUnderTerrain(map: MapLibreMap): boolean {
   const cam = cameraOf(map)
-  return !!cam && typeof cam._keepCameraAboveTerrain === "function" && typeof cam._raiseCameraByPitchAndZoom === "function"
+  return !!cam && ((typeof cam._keepCameraAboveTerrain === "function" && typeof cam._raiseCameraByPitchAndZoom === "function") || isStoreCamera(cam))
 }
 
 /** Whether the switch is on for this map. */
 export function isCameraUnderTerrainAllowed(map: MapLibreMap): boolean {
   const cam = cameraOf(map)
-  return !!cam && Object.prototype.hasOwnProperty.call(cam, "_keepCameraAboveTerrain")
+  return !!cam && (Object.prototype.hasOwnProperty.call(cam, "_keepCameraAboveTerrain") || Object.prototype.hasOwnProperty.call(cam, "_renderedFromProposal"))
 }
 
 /**
@@ -108,9 +166,13 @@ export function setCameraUnderTerrain(map: MapLibreMap, allow: boolean): boolean
   if (allow === isCameraUnderTerrainAllowed(map)) return false
   const cam = cameraOf(map)!
   const ctx = contextOf(map)
+  const store = isStoreCamera(cam) || Object.prototype.hasOwnProperty.call(cam, "_renderedFromProposal")
   if (allow) {
-    cam._keepCameraAboveTerrain = passThrough
-    cam._raiseCameraByPitchAndZoom = passThrough
+    if (store) allowStoreCamera(cam)
+    else {
+      cam._keepCameraAboveTerrain = passThrough
+      cam._raiseCameraByPitchAndZoom = passThrough
+    }
     const own = (map as unknown as MapInternals)._terrainSkirtLength
     if (own === "none" || own === "auto") ownSkirtLength.set(map, own)
     setSkirtLength(map, "none")
@@ -121,8 +183,11 @@ export function setCameraUnderTerrain(map: MapLibreMap, allow: boolean): boolean
       }
     }
   } else {
-    delete cam._keepCameraAboveTerrain
-    delete cam._raiseCameraByPitchAndZoom
+    if (store) for (const name of RAISING) delete cam[name]
+    else {
+      delete cam._keepCameraAboveTerrain
+      delete cam._raiseCameraByPitchAndZoom
+    }
     setSkirtLength(map, ownSkirtLength.get(map) ?? "auto")
     if (ctx && Object.prototype.hasOwnProperty.call(ctx, "setCullFace")) delete ctx.setCullFace
   }

@@ -1,26 +1,155 @@
 import type { Map as MapLibreMap } from "maplibre-gl"
 
-/** The map's transform, which MapLibre 6 moved off `Map` (Map now composes a
- *  Camera instead of extending it, and `map.transform` is gone). The camera
- *  sync in TerrainViewer.tsx still needs the transform's own setters - they
- *  do not call `stop()`, so they are safe while a pointer is held - as do
- *  the live GL layers (getProjectionData) and the bounds fence
- *  (setConstrainOverride). One accessor, so the next rename is one edit. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function getTransform(map: MapLibreMap): any {
-  const m = map as unknown as { transform?: unknown; _camera?: { transform?: unknown } }
-  return m.transform ?? m._camera?.transform
+// The camera across MapLibre versions.
+//   5:           map.transform, a Transform object with setters.
+//   6.0 - 6.18:  map._camera.transform, the same object (Map composes a Camera).
+//   6.19+:       no Transform at all. The camera is plain state in the map's
+//                store; Camera reads and writes it through actions that are
+//                private to the bundle. What the app needs is public there
+//                (getCenter, getPadding, getCameraTargetElevation,
+//                setTransformConstrain, easeTo with freezeElevation) except
+//                three reads on map._camera: projectedCamera.tileZoom,
+//                isHoldingElevation() and applyStateChange().
+// Every read and write of the camera's internals goes through this file, so
+// the next rename is one edit.
+type Padding = { top?: number; bottom?: number; left?: number; right?: number }
+type LngLatLike = { lng: number; lat: number }
+/** What the app reads and calls on a transform, whichever version provides it. */
+export interface TransformLike {
+  readonly center: LngLatLike
+  readonly zoom: number
+  readonly bearing: number
+  readonly pitch: number
+  readonly roll: number
+  readonly fov: number
+  readonly elevation: number
+  readonly tileZoom: number
+  readonly padding: Required<Padding>
+  isPaddingEqual(padding: Padding): boolean
+  setPadding(padding: Padding): void
+  setConstrainOverride(constrain: unknown): void
+  isLocationOccluded(location: LngLatLike): boolean
+  // The members below exist on a real Transform only (MapLibre up to 6.18).
+  recalculateZoomAndCenter?: (terrain: unknown) => void
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  getProjectionData?: (params: any) => any
+  getCoveringTilesDetailsProvider?: () => unknown
+}
+interface CameraInternals {
+  transform?: TransformLike
+  elevationFreeze?: boolean
+  projectedCamera?: { tileZoom?: number }
+  isHoldingElevation?: () => boolean
+  applyStateChange?: (change: (view: { padding: Required<Padding>; unmodified?: boolean }, context: unknown) => unknown) => void
+}
+type MapInternals = { transform?: TransformLike; _camera?: CameraInternals }
+const cameraOf = (map: MapLibreMap): CameraInternals | undefined => (map as unknown as MapInternals)._camera
+const legacyTransform = (map: MapLibreMap): TransformLike | undefined => {
+  const d = Object.getOwnPropertyDescriptor(map, "transform")
+  // The getter ensureLegacyTransform puts on a 6.19+ map is the adapter, not a Transform.
+  return (d?.get ? undefined : (map as unknown as MapInternals).transform) ?? cameraOf(map)?.transform
+}
+
+/** Whether this map's camera is the state store of MapLibre 6.19+ (no Transform object). */
+export const hasStoreCamera = (map: MapLibreMap): boolean => !legacyTransform(map) && !!cameraOf(map)
+
+const samePadding = (a: Padding, b: Padding) =>
+  (a.top ?? 0) === (b.top ?? 0) && (a.bottom ?? 0) === (b.bottom ?? 0) && (a.left ?? 0) === (b.left ?? 0) && (a.right ?? 0) === (b.right ?? 0)
+
+const adapters = new WeakMap<MapLibreMap, TransformLike>()
+/** A transform-shaped view of a 6.19+ map: reads through the public getters,
+ *  so it is always the camera as drawn; the two writes do not stop a gesture. */
+function storeTransform(map: MapLibreMap): TransformLike {
+  let tr = adapters.get(map)
+  if (tr) return tr
+  tr = {
+    get center() { return map.getCenter() },
+    get zoom() { return map.getZoom() },
+    get bearing() { return map.getBearing() },
+    get pitch() { return map.getPitch() },
+    get roll() { return map.getRoll?.() ?? 0 },
+    get fov() { return map.getVerticalFieldOfView() },
+    get elevation() { return map.getCameraTargetElevation() },
+    get tileZoom() { return cameraOf(map)?.projectedCamera?.tileZoom ?? Math.floor(map.getZoom()) },
+    get padding() { const p = map.getPadding() as Padding; return { top: p.top ?? 0, bottom: p.bottom ?? 0, left: p.left ?? 0, right: p.right ?? 0 } },
+    isPaddingEqual(padding) { return samePadding(map.getPadding() as Padding, padding) },
+    // Camera.applyStateChange is how MapLibre applies its own non-movement
+    // changes (bounds, limits, field of view): no scheduler interrupt, so no
+    // gesture is eaten, unlike map.setPadding, which is a jumpTo.
+    setPadding(padding) {
+      const next = { top: padding.top ?? 0, bottom: padding.bottom ?? 0, left: padding.left ?? 0, right: padding.right ?? 0 }
+      const camera = cameraOf(map)
+      if (typeof camera?.applyStateChange === "function") camera.applyStateChange((view) => (samePadding(view.padding, next) ? view : { ...view, unmodified: false, padding: next }))
+      else map.setPadding(next)
+    },
+    setConstrainOverride(constrain) { (map as unknown as { setTransformConstrain?: (fn: unknown) => void }).setTransformConstrain?.(constrain ?? null) },
+    // Hidden behind the globe: the place does not come back from its own
+    // screen point. On a flat map nothing is hidden.
+    isLocationOccluded(location) {
+      if (map.getProjection?.()?.type !== "globe") return false
+      try {
+        const back = map.unproject(map.project([location.lng, location.lat]))
+        const dLng = Math.abs(((back.lng - location.lng + 540) % 360) - 180)
+        return dLng > 0.5 || Math.abs(back.lat - location.lat) > 0.5
+      } catch { return true }
+    },
+  }
+  adapters.set(map, tr)
+  return tr
+}
+
+/** The map's transform: the Transform object up to MapLibre 6.18, a
+ *  transform-shaped adapter over the camera's state from 6.19. The camera
+ *  sync in TerrainViewer.tsx needs writes that do not call `stop()` - they
+ *  are safe while a pointer is held - and the live GL layers, the bounds
+ *  fence and the plugins need the reads. */
+export function getTransform(map: MapLibreMap): TransformLike {
+  return legacyTransform(map) ?? storeTransform(map)
 }
 
 /** Puts a read-only `map.transform` back on a MapLibre 6 map for plugins
  *  written against 5 (geogrid-maplibre-gl reads
  *  `map.transform.isLocationOccluded` on every move and threw on the switch
- *  to globe). A getter, so it always follows the camera's live transform;
- *  a no-op on 5, where the property already exists. */
+ *  to globe). A getter, so it always follows the camera; a no-op on 5, where
+ *  the property already exists. */
 export function ensureLegacyTransform(map: MapLibreMap): void {
-  const m = map as unknown as { transform?: unknown; _camera?: { transform?: unknown } }
-  if ("transform" in m || !m._camera) return
-  Object.defineProperty(m, "transform", { configurable: true, get() { return this._camera?.transform } })
+  if ("transform" in map || !cameraOf(map)) return
+  Object.defineProperty(map, "transform", { configurable: true, get() { return getTransform(map) } })
+}
+
+/** The terrain's height under a place, sampled the way MapLibre writes the
+ *  camera's elevation (the rendered surface; 5: the tile at the tile zoom),
+ *  or the two disagree by tens of metres on steep ground. NaN without terrain. */
+export function groundElevationAt(map: MapLibreMap, at: LngLatLike): number {
+  const terrain = map.terrain as unknown as { getElevationForLngLat?: (c: unknown, t: unknown) => number; getElevationForLngLatZoom?: (c: unknown, z: number) => number } | null | undefined
+  if (!terrain) return NaN
+  const tr = getTransform(map)
+  // 6.19+: (lngLat, tileZoom). 6.0 - 6.18: (lngLat, transform). 5: by zoom only.
+  if (terrain.getElevationForLngLat) return terrain.getElevationForLngLat(at, hasStoreCamera(map) ? tr.tileZoom : tr)
+  return terrain.getElevationForLngLatZoom?.(at, tr.tileZoom) ?? NaN
+}
+
+/** Whether a gesture or an animation holds the camera's elevation just now. */
+export function isElevationHeld(map: MapLibreMap): boolean {
+  const camera = cameraOf(map)
+  return typeof camera?.isHoldingElevation === "function" ? camera.isHoldingElevation() : !!camera?.elevationFreeze
+}
+
+/** Puts the camera's target back on the ground with the CAMERA where it is:
+ *  center and zoom are solved again along the view ray, nothing moves on
+ *  screen. Up to 6.18 that is Transform#recalculateZoomAndCenter. From 6.19
+ *  MapLibre does it itself at the end of a hold, only while the center is
+ *  clamped to the ground: an ease of no duration with `freezeElevation`
+ *  (public) is such a hold, so the clamp is switched on around it and put
+ *  back. It fires move events: the caller guards its own sync against them.
+ *  Never call it while a pointer is held (an ease interrupts a gesture). */
+export function recenterOnTerrain(map: MapLibreMap): void {
+  if (!map.terrain) return
+  const tr = legacyTransform(map)
+  if (tr) { tr.recalculateZoomAndCenter?.(map.terrain); return }
+  const clamped = map.getCenterClampedToGround()
+  map.setCenterClampedToGround(true)
+  try { map.easeTo({ duration: 0, freezeElevation: true, essential: true }) } finally { map.setCenterClampedToGround(clamped) }
 }
 
 // The MapLibre internals read elsewhere (style, tile caches), typed here so an

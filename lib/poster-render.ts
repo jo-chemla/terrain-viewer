@@ -483,11 +483,36 @@ export function posterTileNeeds(live: maplibregl.Map, target: PosterTarget, pict
 
 // ------------------------------------------------------------- the picture
 
-/** The camera's transform: on the map's camera in maplibre-gl 6, on the map itself before. */
+/** The camera's Transform object: on the map's camera in maplibre-gl 6.0 to
+ *  6.18, on the map itself before; undefined from 6.19, which has none. */
 export const transformOf = (map: maplibregl.Map) => {
   const m = map as unknown as { _camera?: { transform?: Transform }; transform?: Transform }
-  return m._camera?.transform ?? m.transform
+  return m._camera?.transform ?? (Object.getOwnPropertyDescriptor(m, "transform")?.get ? undefined : m.transform)
 }
+
+// MapLibre 6.19+: the centre of perspective is where the padding puts it, and
+// EdgeInsets#getCenter clamps that to the canvas. A piece of a larger
+// perspective needs it outside, so the clamp is lifted, for a padding that
+// asks for it only: the live maps' paddings stay inside their canvas, where
+// clamped and not are the same point. Wrapped once, on the exported class.
+type Insets = { top: number; bottom: number; left: number; right: number }
+let edgeInsetsUnclamped = false
+function unclampEdgeInsets(): boolean {
+  if (edgeInsetsUnclamped) return true
+  const proto = (maplibregl as unknown as { EdgeInsets?: { prototype: Insets & { getCenter?: (width: number, height: number) => maplibregl.Point } } }).EdgeInsets?.prototype
+  const own = proto?.getCenter
+  if (!proto || typeof own !== "function") return false
+  proto.getCenter = function (this: Insets, width: number, height: number) {
+    const x = (this.left + width - this.right) / 2, y = (this.top + height - this.bottom) / 2
+    return x < 0 || x > width || y < 0 || y > height ? new maplibregl.Point(x, y) : own.call(this, width, height)
+  }
+  return (edgeInsetsUnclamped = true)
+}
+/** The padding whose centre lies `offset` pixels from the canvas' centre. */
+const paddingForOffset = (offset: { x: number; y: number }): Insets =>
+  ({ left: Math.max(0, 2 * offset.x), right: Math.max(0, -2 * offset.x), top: Math.max(0, 2 * offset.y), bottom: Math.max(0, -2 * offset.y) })
+type StoreCamera = { applyStateChange?: (change: (view: { padding: Insets }) => unknown) => void }
+const storeCameraOf = (map: maplibregl.Map) => (transformOf(map) ? undefined : (map as unknown as { _camera?: StoreCamera })._camera)
 
 type Transform = {
   centerPoint: { x: number; y: number }
@@ -520,7 +545,16 @@ function setCentreOfPerspective(map: maplibregl.Map, offset: { x: number; y: num
     return true
   }
   const transform = transformOf(map)
-  if (!transform) return false
+  if (!transform) {
+    // 6.19+: the shift is a padding, written as MapLibre writes its own
+    // non-movement changes (no ease, no constrain to another centre).
+    const camera = storeCameraOf(map)
+    if (typeof camera?.applyStateChange !== "function" || !unclampEdgeInsets()) return false
+    const padding = paddingForOffset(offset)
+    camera.applyStateChange((view) => ({ ...view, unmodified: false, padding }))
+    map.fire("move")
+    return hasCentreOfPerspective(map, offset)
+  }
   const shift = transform._helper?.__posterShift ?? { x: 0, y: 0 }
   shift.x = offset.x; shift.y = offset.y
   if (!patch(transform, shift) || typeof transform._calcMatrices !== "function") return false
@@ -534,7 +568,9 @@ function setCentreOfPerspective(map: maplibregl.Map, offset: { x: number; y: num
 /** Whether the map's transform still carries the shift: MapLibre swaps the
  *  transform for a new one when a style sets its projection. */
 function hasCentreOfPerspective(map: maplibregl.Map, offset: { x: number; y: number }): boolean {
-  const got = transformOf(map)?.centerOffset
+  const transform = transformOf(map)
+  const padding = map.getPadding() as Partial<Insets>
+  const got = transform ? transform.centerOffset : { x: ((padding.left ?? 0) - (padding.right ?? 0)) / 2, y: ((padding.top ?? 0) - (padding.bottom ?? 0)) / 2 }
   return !!got && Math.abs(got.x - offset.x) < 1e-6 && Math.abs(got.y - offset.y) < 1e-6
 }
 
