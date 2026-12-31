@@ -131,3 +131,4 @@
 - [basemapSource in a link](basemap-source-link.md) — view A reads basemapSourceA (per-view basemaps on by default); a link naming basemapSource alone is carried to view A on load since 2026-12-29, and what that costs
 - [Imagery shadow removal](imagery-deshadow.md) — deshadow:// (beta) and sharpen: methods, light view, shared reference, DSM and OSM buildings, the sun from dates; the traps, what was measured, the image-only detector left out, what to do next
 - [MapLibre 6.23.1 upgrade](maplibre-623-upgrade.md) — Transform classes gone since 6.19: what each internal hook became, react-map-gl 8.2, the Underzoom constrain's `this`, patches kept (Allmaps, COG) and why, what to rerun after the next upgrade
+- [Heap growth was react-scan](heap-growth-react-scan.md) — the 5 MB a cycle on switches is the dev toolbar's log, not the app; fix in src/main.tsx, measure a production build before calling a leak, scripts/heap-per-cycle.mjs

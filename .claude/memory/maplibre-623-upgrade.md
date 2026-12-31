@@ -30,3 +30,5 @@ Vite imports the minified `dist/maplibre-gl.mjs`: a private name must be checked
 **After the next upgrade, rerun:** `pnpm test`, `pnpm exec tsc --noEmit`, then in headed Chrome a bounded COG source (the fence), split camera sync (drag, wheel, right-drag), the two Settings → Camera switches, a 3D poster, the globe with the graticule. Not rechecked on 6.23.1: the WebGL context loss path ([[webgl-context-loss]]) and whether issue 9374 (terrain keeps a removed source) still needs our second `setTerrain`.
 
 **The strip of stale pixels along terrain tile edges** ([[maplibre-terrain-findings]], `docs/content/docs/dev/performance.mdx`) shows in Chrome as in Firefox and depends on the order tiles arrive; see the performance page for the 6.23.1 numbers.
+
+**The heap growth of the leak check** (84 to 190 MB over 20 cycles of switches) was not MapLibre's: [[heap-growth-react-scan]].
