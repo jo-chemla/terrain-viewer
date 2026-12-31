@@ -6,8 +6,8 @@
 // of an elevation tile; and the sun estimate over the view.
 // Nothing here touches the page: panning stays smooth while tiles are made.
 import {
-  correctPixels, directLight, estimateSun, fitSky, fitStats, horizonTan, linearLuminance, litStats, makeFitGrid, paintLight, SKY_DEFAULT, slopeContrast, tileLight, unsharpMask,
-  type CorrectionParams, type FitGrid, type LitStats, type SlopeContrast, type Sun, type SunEstimate,
+  correctPixels, directLight, estimateSun, fitSky, fitStats, horizonTan, linearLuminance, litStats, makeFitGrid, paintLight, SKY_DEFAULT, slopeContrast, tileEdges, tileLight, unsharpMask,
+  type CorrectionParams, type FitGrid, type LitStats, type SlopeContrast, type Sun, type SunEstimate, type TileEdges,
 } from "./deshadow"
 
 export interface DeshadowTileJob {
@@ -28,9 +28,14 @@ export interface DeshadowTileJob {
   params: CorrectionParams
   /** Draw the modelled light in place of the image. */
   paintLight?: boolean
-  /** Unsharp mask after the correction: amount (0 is none) and radius, px. */
+  /** Unsharp mask, on the image as served and before the correction: amount
+   *  (0 is none) and radius, px. */
   sharpen?: number
   sharpenRadius?: number
+  /** The addresses of the eight tiles around this one (NW, N, NE, W, E, SW,
+   *  S, SE; null where there is none): the sharpening's blur reads their
+   *  sides, so it is the same on both sides of a tile edge. */
+  around?: (string | null)[]
 }
 
 /** The sunlit statistics of one image tile under one light. */
@@ -124,17 +129,54 @@ async function pixels(job: { url?: string; bitmap?: ImageBitmap }, signal: Abort
   return { canvas, ctx, img: ctx.getImageData(0, 0, canvas.width, canvas.height), t0 }
 }
 
+// The sides of the tiles decoded lately, by address: a tile's blur reads
+// its neighbours' sides, and each tile is a neighbour of eight.
+const EDGES_KEPT = 600
+const edgesKept = new Map<string, Promise<TileEdges | null>>()
+function keepEdges(url: string, edges: Promise<TileEdges | null>): void {
+  edgesKept.delete(url)
+  edgesKept.set(url, edges)
+  while (edgesKept.size > EDGES_KEPT) edgesKept.delete(edgesKept.keys().next().value!)
+}
+/** The sides of the tile at an address: kept, or the tile fetched and
+ *  decoded for them (the browser's cache holds it: the map asks for it too).
+ *  null when there is no such tile. */
+function edgesOf(url: string): Promise<TileEdges | null> {
+  const hit = edgesKept.get(url)
+  if (hit) return hit
+  // Its own signal: the tiles that share this neighbour come and go.
+  const job = pixels({ url }, new AbortController().signal).then(({ img }) => tileEdges(img.data, img.width, img.height), () => null)
+  keepEdges(url, job)
+  // A failure is not kept: the tile may answer the next time.
+  void job.then((edges) => { if (!edges && edgesKept.get(url) === job) edgesKept.delete(url) })
+  return job
+}
+
 async function tile(job: DeshadowTileJob, signal: AbortSignal): Promise<{ bitmap: ImageBitmap; ms: number }> {
+  const sharpen = !!job.sharpen && !job.paintLight
+  // The neighbours are asked for while this tile loads.
+  const around = sharpen && job.around ? Promise.all(job.around.map((url) => (url ? edgesOf(url) : null))) : null
   const { canvas, ctx, img, t0 } = await pixels(job, signal)
   const w = img.width, h = img.height
+  let waited = 0
+  if (sharpen) {
+    // Sharpened as served, then corrected: the neighbours' pixels are the
+    // served ones, so the blur across an edge is the same seen from both
+    // tiles. (Sharpening after the correction would need the neighbours
+    // corrected too.)
+    if (job.url) keepEdges(job.url, Promise.resolve(tileEdges(img.data, w, h)))
+    const tw = performance.now()
+    const sides = around ? await around : null
+    waited = performance.now() - tw
+    unsharpMask(img.data, w, h, job.sharpen!, job.sharpenRadius ?? 1, sides)
+  }
   if (job.light) {
     const win = { light: job.light, width: job.lightWidth, height: job.lightHeight, x0: job.x0, y0: job.y0, scale: job.size / w }
     if (job.paintLight) paintLight(img.data, w, h, win, job.params.altitudeDeg)
     else correctPixels(img.data, w, h, win, job.params)
   }
-  if (job.sharpen && !job.paintLight) unsharpMask(img.data, w, h, job.sharpen, job.sharpenRadius ?? 1)
   ctx.putImageData(img, 0, 0)
-  return { bitmap: canvas.transferToImageBitmap(), ms: performance.now() - t0 }
+  return { bitmap: canvas.transferToImageBitmap(), ms: performance.now() - t0 - waited }
 }
 
 async function stats(job: DeshadowStatsJob, signal: AbortSignal): Promise<LitStats> {

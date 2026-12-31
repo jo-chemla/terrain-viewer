@@ -18,11 +18,11 @@ import { Tip } from "@/components/ui/tooltip"
 import { SegmentedToggle, SliderControl, type SegmentedOption } from "./controls-components"
 import { DESHADOW_DETAIL_MAX, deshadowStatusStore, deshadowViewStore, type DeshadowShow, type DeshadowView } from "@/lib/deshadow-protocol"
 import { estimateSunForView } from "@/lib/deshadow-estimate"
-import { SKY_MAX, SKY_MIN, STRENGTH_MAX, sunAtTime, sunSeparationDeg, type DeshadowMethod } from "@/lib/deshadow"
+import { patchPlace, SKY_MAX, SKY_MIN, STRENGTH_MAX, sunAtTime, sunSeparationDeg, type DeshadowMethod } from "@/lib/deshadow"
 
 const SHOW_OPTIONS: SegmentedOption<DeshadowShow>[] = [
   { value: "corrected", label: "Corrected", tooltip: "The image with the terrain's light taken out." },
-  { value: "light", label: "Light model", tooltip: "The light the terrain gets from this sun: grey by incidence (flat ground is mid grey), cast shadows in dark blue. Where it matches the image's shadows, the sun is right." },
+  { value: "light", label: "Light model", tooltip: "The light the terrain gets from this sun: grey by incidence (flat ground is mid grey), dark blue where the sun does not reach (a cast shadow, or a slope turned away). Where the blue matches the image's shadows, the sun is right." },
   { value: "original", label: "Original", tooltip: "The image as served." },
 ]
 const METHOD_LABELS: Record<DeshadowMethod, string> = {
@@ -87,11 +87,17 @@ export const DeshadowControls: React.FC<{ state: AppState; setState: SetAppState
       setState({ deshadow: true, deshadowAz: Math.round(e.azimuthDeg), deshadowAlt: Math.round(e.altitudeDeg), deshadowSky: e.sky })
       const where = `Sun at ${Math.round(e.azimuthDeg)}°, ${Math.round(e.altitudeDeg)}° high${view.captureDayMs && !offDay ? ", on the sun's path of the image's day" : ""}`
       const day = view.captureDayMs ? new Date(view.captureDayMs).toISOString().slice(0, 10) : ""
-      setMessage(offDay
-        ? `${where} (fit ${e.r.toFixed(2)}). The image does not fit its stated day, ${day} (fit ${offDay.dayR.toFixed(2)} on that day's path): the date may be another image's.`
+      // How well the altitude is held, and the other images of a mosaic.
+      const held = e.altitudeSpan && e.altitudeSpan[1] > e.altitudeSpan[0] ? `, altitude between ${Math.round(e.altitudeSpan[0])}° and ${Math.round(e.altitudeSpan[1])}°` : ""
+      const others = (e.patches ?? []).slice(1)
+      const mosaic = others.length
+        ? ` This view holds ${others.length + 1} images taken under different suns: the ${others.map((p) => `${patchPlace(p.box)} part (about ${Math.round(p.share * 100)} % of the slopes) has its sun at ${Math.round(p.azimuthDeg)}°, ${Math.round(p.altitudeDeg)}° high`).join(", the ")}. One sun is applied to the whole view, so that part is corrected for the wrong sun: move the view onto one image, or set that sun by hand to correct that part.`
+        : ""
+      setMessage((offDay
+        ? `${where} (fit ${e.r.toFixed(2)}${held}). The image does not fit its stated day, ${day} (fit ${offDay.dayR.toFixed(2)} on that day's path): the date may be another image's.`
         : e.confident
-          ? `${where} (fit ${e.r.toFixed(2)}).`
-          : `${where}, but no sun stands out (fit ${e.r.toFixed(2)}, next ${Math.max(0, e.runnerUpR).toFixed(2)}): a mosaic of several days, snow or forest. Check the result.`)
+          ? `${where} (fit ${e.r.toFixed(2)}${held}).`
+          : `${where}, but no sun stands out (fit ${e.r.toFixed(2)}, next ${Math.max(0, e.runnerUpR).toFixed(2)}): a mosaic of several days, snow or forest. Check the result.`) + mosaic)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error))
     } finally {
