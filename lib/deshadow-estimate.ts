@@ -10,7 +10,7 @@ import { fetchDecodedTile } from "@iconem/dem-core"
 import { fetchTileBitmap } from "./protocol-registry"
 import { estimateInWorker, expandTileTemplate, type DeshadowDem } from "./deshadow-protocol"
 import type { DeshadowEstimateResult } from "./deshadow-worker"
-import type { Sun } from "./deshadow"
+import { imageZoomFor, type Sun } from "./deshadow"
 
 const GRID_MAX = 512
 const MAX_IMAGE_TILES = 48
@@ -44,13 +44,17 @@ export interface EstimateOutcome extends DeshadowEstimateResult {
 const mercX = (lng: number) => (lng + 180) / 360
 const mercY = (lat: number) => { const s = Math.sin((lat * Math.PI) / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI) }
 
-export async function estimateSunForView(req: EstimateRequest): Promise<EstimateOutcome> {
+/** The view's image and elevations on one grid: what the estimate reads. */
+export interface ViewGrid { rgba: Uint8ClampedArray; z: Float32Array; w: number; h: number; cellM: number; latDeg: number; imageZoom: number; demZoom: number; imageTiles: number }
+
+export async function viewGrid(req: EstimateRequest): Promise<ViewGrid> {
   const signal = req.signal ?? new AbortController().signal
   const [west, south, east, north] = req.bounds
   let x0 = mercX(west), x1 = mercX(east), y0 = mercY(Math.min(85, north)), y1 = mercY(Math.max(-85, south))
-  // The zoom the map draws this image at; a view too wide for it (a pitched
-  // view reaches the horizon) is cut to its middle.
-  const zi = Math.max(0, Math.min(req.image.maxzoom ?? 22, Math.round(req.zoom) + (req.image.tileSize >= 512 ? 0 : 1)))
+  // The zoom the map draws this image at (MapLibre takes the floor of the
+  // view's zoom, one more for 256 px tiles); a view too wide for it (a
+  // pitched view reaches the horizon) is cut to its middle.
+  const zi = imageZoomFor(req.zoom, req.image.tileSize, req.image.maxzoom)
   const maxSpan = Math.sqrt(MAX_IMAGE_TILES) / 2 ** zi
   const cut = (a: number, b: number): [number, number] => (b - a > maxSpan ? [(a + b) / 2 - maxSpan / 2, (a + b) / 2 + maxSpan / 2] : [a, b])
   ;[x0, x1] = cut(x0, x1); [y0, y1] = cut(y0, y1)
@@ -119,6 +123,11 @@ export async function estimateSunForView(req: EstimateRequest): Promise<Estimate
     }
   }
 
+  return { rgba, z, w, h, cellM, latDeg, imageZoom: zi, demZoom: zd, imageTiles }
+}
+
+export async function estimateSunForView(req: EstimateRequest): Promise<EstimateOutcome> {
+  const { rgba, z, w, h, cellM, latDeg, imageZoom, demZoom, imageTiles } = await viewGrid(req)
   const result = await estimateInWorker({ rgba, z, w, h, cellM, latDeg, dayOfYear: req.dayOfYear, reference: req.reference })
-  return { ...result, width: w, height: h, cellM, imageZoom: zi, demZoom: zd, imageTiles }
+  return { ...result, width: w, height: h, cellM, imageZoom, demZoom, imageTiles }
 }

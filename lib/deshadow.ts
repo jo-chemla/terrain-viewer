@@ -429,8 +429,10 @@ export function correctPixels(rgba: Uint8ClampedArray | Uint8Array, w: number, h
 
 /** The modelled light as a picture, in place of the image: grey by the light
  *  a pixel gets over what flat ground gets (flat ground is level 150, a slope
- *  facing the sun lighter, a slope facing away black), cast shadows dark blue.
- *  Transparent pixels stay transparent. */
+ *  facing the sun lighter), and dark blue wherever the sun does not reach: a
+ *  cast shadow, or a slope turned away from the sun. One colour for both,
+ *  because in the image both are shadow: the blue is what to hold against
+ *  the image's dark ground. Transparent pixels stay transparent. */
 export function paintLight(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, win: LightWindow, altitudeDeg: number): void {
   const eOf = pixelLight(w, h, win)
   const k = 150 / Math.sin(altitudeDeg * DEG)
@@ -438,45 +440,103 @@ export function paintLight(rgba: Uint8ClampedArray | Uint8Array, w: number, h: n
     if (rgba[p + 3] === 0) continue
     const e = eOf[q]
     const v = Math.min(255, e * k)
-    // Under one level of light: the core of a cast shadow.
-    const t = Math.max(0, 1 - e * 255)
+    // Up to one level of light is no sun at all (tileLight keeps level 1 for
+    // a slope turned away, 0 for a cast shadow); blue fades out by level 2.
+    const t = Math.min(1, Math.max(0, 2 - e * 255))
     rgba[p] = v + (24 - v) * t; rgba[p + 1] = v + (40 - v) * t; rgba[p + 2] = v + (110 - v) * t
   }
 }
 
+/** How far a tile's blur reads into its neighbours, in pixels: the kernel's
+ *  half width at the largest radius (4 px x 2.5). */
+export const SHARPEN_HALO = 10
+
+/** The brightness of a tile's four sides, SHARPEN_HALO pixels deep: what a
+ *  neighbouring tile's blur needs from it. `top` and `bottom` are HALO rows
+ *  of w, `left` and `right` h rows of HALO, all in the tile's own order. */
+export interface TileEdges { w: number; h: number; top: Float32Array; bottom: Float32Array; left: Float32Array; right: Float32Array }
+
+const lumaOf = (rgba: Uint8ClampedArray | Uint8Array, p: number) => 0.2126 * rgba[p] + 0.7152 * rgba[p + 1] + 0.0722 * rgba[p + 2]
+
+export function tileEdges(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number): TileEdges {
+  const H = SHARPEN_HALO
+  const top = new Float32Array(H * w), bottom = new Float32Array(H * w), left = new Float32Array(h * H), right = new Float32Array(h * H)
+  if (w < H || h < H) return { w, h, top, bottom, left, right }
+  for (let j = 0; j < H; j++) for (let x = 0; x < w; x++) { top[j * w + x] = lumaOf(rgba, (j * w + x) * 4); bottom[j * w + x] = lumaOf(rgba, ((h - H + j) * w + x) * 4) }
+  for (let y = 0; y < h; y++) for (let i = 0; i < H; i++) { left[y * H + i] = lumaOf(rgba, (y * w + i) * 4); right[y * H + i] = lumaOf(rgba, (y * w + w - H + i) * 4) }
+  return { w, h, top, bottom, left, right }
+}
+
 /** Unsharp mask, in place: the brightness minus its Gaussian blur (`radius`
  *  is the blur's sigma, in pixels), times `amount`, added to the three bands.
- *  On the brightness alone, so edges get no colour fringe. The blur stops at
- *  the image's edge. */
-export function unsharpMask(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, amount: number, radius: number): void {
+ *  On the brightness alone, so edges get no colour fringe.
+ *
+ *  `around` is the sides of the eight neighbouring tiles (NW, N, NE, W, E,
+ *  SW, S, SE; null where there is none): the blur then reads across the
+ *  tile's edge, and two neighbouring tiles compute the same blur on both
+ *  sides of the edge they share, so no line shows there. Without it (or for
+ *  a missing neighbour, or one of another size) the blur repeats the tile's
+ *  last pixel, and the sharpening differs on the two sides of an edge. */
+export function unsharpMask(rgba: Uint8ClampedArray | Uint8Array, w: number, h: number, amount: number, radius: number, around?: readonly (TileEdges | null | undefined)[] | null): void {
   if (!(amount > 0) || !(radius > 0)) return
-  const half = Math.max(1, Math.ceil(radius * 2.5))
+  const half = Math.min(SHARPEN_HALO, Math.max(1, Math.ceil(radius * 2.5)))
   const kernel = new Float32Array(half + 1)
   let sum = 0
   for (let i = 0; i <= half; i++) { kernel[i] = Math.exp(-(i * i) / (2 * radius * radius)); sum += i ? 2 * kernel[i] : kernel[i] }
   for (let i = 0; i <= half; i++) kernel[i] /= sum
-  const n = w * h
-  const lum = new Float32Array(n), tmp = new Float32Array(n), blur = new Float32Array(n)
-  for (let q = 0, p = 0; q < n; q++, p += 4) lum[q] = 0.2126 * rgba[p] + 0.7152 * rgba[p + 1] + 0.0722 * rgba[p + 2]
-  for (let y = 0; y < h; y++) {
-    const row = y * w
+  // The brightness with `half` pixels around it.
+  const H = half, pw = w + 2 * H, ph = h + 2 * H, HALO = SHARPEN_HALO
+  const lum = new Float32Array(pw * ph)
+  for (let y = 0; y < h; y++) for (let x = 0, q = (y + H) * pw + H, p = y * w * 4; x < w; x++, q++, p += 4) lum[q] = lumaOf(rgba, p)
+  const side = (k: number) => { const e = around?.[k]; return e && e.w === w && e.h === h && w >= HALO && h >= HALO ? e : null }
+  const n = side(1), s = side(6), we = side(3), ea = side(4)
+  for (let j = 0; j < H; j++) for (let x = 0; x < w; x++) {
+    // Row j above the tile is the row H - j from the bottom of the tile above.
+    lum[j * pw + H + x] = n ? n.bottom[(HALO - H + j) * w + x] : lum[H * pw + H + x]
+    lum[(H + h + j) * pw + H + x] = s ? s.top[j * w + x] : lum[(H + h - 1) * pw + H + x]
+  }
+  for (let y = 0; y < h; y++) for (let i = 0; i < H; i++) {
+    lum[(y + H) * pw + i] = we ? we.right[y * HALO + HALO - H + i] : lum[(y + H) * pw + H]
+    lum[(y + H) * pw + H + w + i] = ea ? ea.left[y * HALO + i] : lum[(y + H) * pw + H + w - 1]
+  }
+  // Corners: the diagonal neighbour, else the nearest pixel that is filled
+  // (of the neighbour beside, of the one above or below, of the tile).
+  const corners: [number, boolean, boolean][] = [[0, false, false], [2, false, true], [5, true, false], [7, true, true]]
+  for (const [k, south, east] of corners) {
+    const e = side(k)
+    for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) {
+      const row = south ? H + h + j : j, col = east ? H + w + i : i
+      let v: number
+      if (e) {
+        const strip = south ? e.top : e.bottom, sr = south ? j : HALO - H + j, sc = east ? i : w - H + i
+        v = strip[sr * w + sc]
+      } else if (east ? ea : we) v = lum[(south ? H + h - 1 : H) * pw + col] // down or up the neighbour beside
+      else v = lum[row * pw + (east ? H + w - 1 : H)]
+      lum[row * pw + col] = v
+    }
+  }
+  const tmp = new Float32Array(w * ph), blur = new Float32Array(w * h)
+  for (let y = 0; y < ph; y++) {
+    const row = y * pw + H
     for (let x = 0; x < w; x++) {
       let acc = lum[row + x] * kernel[0]
-      for (let i = 1; i <= half; i++) acc += (lum[row + Math.max(0, x - i)] + lum[row + Math.min(w - 1, x + i)]) * kernel[i]
-      tmp[row + x] = acc
+      for (let i = 1; i <= half; i++) acc += (lum[row + x - i] + lum[row + x + i]) * kernel[i]
+      tmp[y * w + x] = acc
     }
   }
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      let acc = tmp[y * w + x] * kernel[0]
-      for (let i = 1; i <= half; i++) acc += (tmp[Math.max(0, y - i) * w + x] + tmp[Math.min(h - 1, y + i) * w + x]) * kernel[i]
+      const c = (y + H) * w + x
+      let acc = tmp[c] * kernel[0]
+      for (let i = 1; i <= half; i++) acc += (tmp[c - i * w] + tmp[c + i * w]) * kernel[i]
       blur[y * w + x] = acc
     }
   }
-  for (let q = 0, p = 0; q < n; q++, p += 4) {
+  for (let y = 0, q = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, q++, p += 4) {
     if (rgba[p + 3] === 0) continue
-    const d = amount * (lum[q] - blur[q])
-    rgba[p] = Math.min(255, Math.max(0, rgba[p] + d + 0.5)); rgba[p + 1] = Math.min(255, Math.max(0, rgba[p + 1] + d + 0.5)); rgba[p + 2] = Math.min(255, Math.max(0, rgba[p + 2] + d + 0.5))
+    const d = amount * (lum[(y + H) * pw + H + x] - blur[q])
+    // Rounded here: a clamped array rounds halves to even, a plain one cuts.
+    rgba[p] = Math.min(255, Math.max(0, Math.round(rgba[p] + d))); rgba[p + 1] = Math.min(255, Math.max(0, Math.round(rgba[p + 1] + d))); rgba[p + 2] = Math.min(255, Math.max(0, Math.round(rgba[p + 2] + d)))
   }
 }
 
@@ -528,8 +588,9 @@ export function steepShare(grid: FitGrid): number {
   return grid.steep.length ? n / grid.steep.length : 0
 }
 
-/** Compares the image with a light E (one value per cell) for a sky share c. */
-export function fitStats(grid: FitGrid, light: Float32Array, c: number): FitStats {
+/** Compares the image with a light E (one value per cell) for a sky share c,
+ *  over the blocks of `part` when given (one flag per block). */
+export function fitStats(grid: FitGrid, light: Float32Array, c: number, part?: Uint8Array | null): FitStats {
   const { w, h, logLum, block, steep, bw } = grid
   let sLL = 0, sMM = 0, sLM = 0, cells = 0
   const nb = steep.length
@@ -538,7 +599,7 @@ export function fitStats(grid: FitGrid, light: Float32Array, c: number): FitStat
     const brow = ((y / block) | 0) * bw
     for (let x = 0; x < w; x++) {
       const b = brow + ((x / block) | 0)
-      if (!steep[b]) continue
+      if (!steep[b] || (part && !part[b])) continue
       const i = y * w + x, l = logLum[i]
       if (l !== l) continue
       const m = Math.log(light[i] + c)
@@ -605,6 +666,16 @@ export function sunSeparationDeg(a: Sun, b: Sun): number {
   return Math.acos(Math.min(1, Math.max(-1, u[0] * v[0] + u[1] * v[1] + u[2] * v[2]))) / DEG
 }
 
+/** One image of a mosaic inside the view, with the sun found for it. */
+export interface SunPatch extends Sun {
+  /** Correlation of the image with this sun's light, over the patch. */
+  r: number
+  /** The patch's share of the view's steep ground, 0..1. */
+  share: number
+  /** Its bounding box in the grid, as fractions: west, north, east, south. */
+  box: [number, number, number, number]
+}
+
 export interface SunEstimate extends Sun {
   /** Sky light over sunlight for this sun (fitSky). */
   sky: number
@@ -612,12 +683,21 @@ export interface SunEstimate extends Sun {
    *  quarter turn or more away: a clear winner has a clear margin. */
   r: number
   runnerUpR: number
+  /** How well the image's dark ground falls where this sun's cast shadows
+   *  fall, among the ground that faces the sun: correlation, -1..1. */
+  shadowFit: number
+  /** How well the altitude is held: the altitudes, below and above the one
+   *  found, at which the score has lost 0.03. A narrow span is a sure altitude. */
+  altitudeSpan: [number, number]
   /** False when the image says too little: flat ground, or no sun stands out. */
   confident: boolean
   /** Why not, for the interface. */
   reason?: "flat" | "weak"
   cells: number
   candidates: number
+  /** When the view holds images taken under different suns (a mosaic): each
+   *  part with its sun, the largest first. The estimate is the first one's. */
+  patches?: SunPatch[]
 }
 
 export interface EstimateOptions {
@@ -631,73 +711,272 @@ export interface EstimateOptions {
   maxCells?: number
 }
 
-/** Finds the sun that explains the image's brightness best: every candidate
- *  gets the correlation of the image with its light (shading and cast
- *  shadows), inside blocks. A coarse pass over the sky the sun can be in at
- *  this latitude, then two finer ones around the best. Azimuth is found from
- *  which slopes are bright; altitude mostly from the cast shadows, so it is
- *  the weaker of the two where shadows are few. */
+/** The shadow term looks at ground lit at least this share of flat ground, and
+ *  weighs this much beside the shading term. */
+const SHADOW_FACING = 0.5
+const SHADOW_WEIGHT = 0.5
+/** A view's parts are scored in regions of this many blocks a side. */
+const REGION_BLOCKS = 6
+/** A region joins a patch when the patch's sun scores within this of the
+ *  region's own best sun. */
+const PATCH_TOLERANCE = 0.06
+/** A second patch counts from this share of the view's telling regions, when
+ *  its sun is this far from the first one's and scores this much better there. */
+const PATCH_MIN_SHARE = 0.1
+/** A region is given to a second patch only when that patch's sun scores at
+ *  least this there: forest and gentle ground follow no sun, and are not
+ *  another image. */
+const PATCH_MIN_SCORE = 0.4
+const PATCH_MIN_SEPARATION = 15
+const PATCH_MIN_GAIN = 0.08
+
+/** Finds the sun that explains the image's brightness best. Every candidate
+ *  sun gets a score of two terms, both taken inside blocks:
+ *  - shading (r): the correlation of the image with the light this sun gives
+ *    (incidence, zero in cast shadow). It says which slopes are bright, so it
+ *    holds the azimuth; the incidence alone hardly moves with the altitude
+ *    (measured: 0.01 of correlation for 20 degrees);
+ *  - shadow: among the ground that faces the sun, the correlation of the
+ *    image with lit / cast shadow. A shadow's length is the terrain's height
+ *    over tan(altitude), so this term holds the altitude (measured: 0.12 to
+ *    0.2 lost for 8 degrees, against 0.05 to 0.08 for the first term).
+ *    Ground turned away is left out of it: it is dark under any sun on that
+ *    side, and counting it as shadow pulls the altitude down.
+ *  The score is r + SHADOW_WEIGHT x shadow. A coarse pass over the sky the
+ *  sun can be in at this latitude, then three finer ones around the best. A
+ *  basemap is a mosaic: the coarse pass is also scored region by region, and
+ *  touching regions that another sun explains clearly better make a second
+ *  patch, searched on its own (SunEstimate.patches). */
 export function estimateSun(grid: FitGrid, opts: EstimateOptions): SunEstimate {
-  const { w, h } = grid
+  const { w, h, logLum, block, steep, bw, bh } = grid
   const { z, cellM, latDeg } = opts
+  const nb = steep.length
+  // The block of every cell that counts, and the image's own sums per block.
+  const cellBlock = new Int32Array(w * h).fill(-1)
+  const bn = new Float64Array(nb), bl = new Float64Array(nb), bll = new Float64Array(nb)
+  for (let y = 0; y < h; y++) {
+    const brow = ((y / block) | 0) * bw
+    for (let x = 0; x < w; x++) {
+      const b = brow + ((x / block) | 0), i = y * w + x, l = logLum[i]
+      if (!steep[b] || l !== l) continue
+      cellBlock[i] = b; bn[b]++; bl[b] += l; bll[b] += l * l
+    }
+  }
+  /** Per block, for one sun: sums of the model m = log(E + c), of m squared
+   *  and of image x m; and, over the cells that face the sun (see SHADOW_FACING),
+   *  their count, the image's sums, the count of those the terrain leaves lit
+   *  and the image's sum over them. */
+  interface Candidate { sun: Sun; sm: Float64Array; mm: Float64Array; lm: Float64Array; fn: Float64Array; fl: Float64Array; fll: Float64Array; k: Float64Array; kl: Float64Array }
   const horizons = new Map<number, Float32Array>()
   const light = new Float32Array(w * h)
-  const scores = new Map<string, { sun: Sun; r: number }>()
-  const score = (sun: Sun): number => {
-    const key = `${sun.azimuthDeg.toFixed(2)}/${sun.altitudeDeg.toFixed(2)}`
-    const known = scores.get(key)
-    if (known) return known.r
-    const azKey = Math.round(sun.azimuthDeg * 100)
+  const candidates = new Map<string, Candidate>()
+  const horizonOf = (azimuthDeg: number): Float32Array => {
+    const azKey = Math.round(azimuthDeg * 100)
     let hz = horizons.get(azKey)
-    if (!hz) { hz = horizonTan(z, w, h, cellM, sun.azimuthDeg, opts.maxCells); horizons.set(azKey, hz) }
-    directLight(grid.slopes, sun, hz, light)
-    const st = fitStats(grid, light, SEARCH_SKY)
-    scores.set(key, { sun, r: st.r })
-    return st.r
+    if (!hz) { hz = horizonTan(z, w, h, cellM, azimuthDeg, opts.maxCells); horizons.set(azKey, hz) }
+    return hz
   }
-  const empty = (reason: "flat" | "weak"): SunEstimate => ({ azimuthDeg: 135, altitudeDeg: 45, sky: SKY_DEFAULT, r: 0, runnerUpR: 0, confident: false, reason, cells: 0, candidates: scores.size })
+  const lightOf = (sun: Sun): Float32Array => directLight(grid.slopes, sun, horizonOf(sun.azimuthDeg), light)
+  const logSky = Math.log(SEARCH_SKY)
+  const { p: slopeP, q: slopeQ, inv: slopeInv } = grid.slopes
+  const candidate = (sun: Sun): Candidate => {
+    const key = `${sun.azimuthDeg.toFixed(2)}/${sun.altitudeDeg.toFixed(2)}`
+    const known = candidates.get(key)
+    if (known) return known
+    const hz = horizonOf(sun.azimuthDeg), tanAlt = Math.tan(sun.altitudeDeg * DEG)
+    const [sx, sy, sz] = sunVector(sun)
+    const facing = SHADOW_FACING * sz
+    const c: Candidate = { sun, sm: new Float64Array(nb), mm: new Float64Array(nb), lm: new Float64Array(nb), fn: new Float64Array(nb), fl: new Float64Array(nb), fll: new Float64Array(nb), k: new Float64Array(nb), kl: new Float64Array(nb) }
+    for (let i = 0; i < cellBlock.length; i++) {
+      const b = cellBlock[i]
+      if (b < 0) continue
+      const l = logLum[i]
+      const e = (slopeP[i] * sx + slopeQ[i] * sy + sz) * slopeInv[i], cast = hz[i] > tanAlt
+      const m = e > 0 && !cast ? Math.log(e + SEARCH_SKY) : logSky
+      c.sm[b] += m; c.mm[b] += m * m; c.lm[b] += l * m
+      if (e >= facing) { c.fn[b]++; c.fl[b] += l; c.fll[b] += l * l; if (!cast) { c.k[b]++; c.kl[b] += l } }
+    }
+    candidates.set(key, c)
+    return c
+  }
+  /** The score of a candidate over the blocks of `part` (all, when absent). */
+  const scoreOf = (c: Candidate, part?: Uint8Array | null): { s: number; r: number; shadow: number; cells: number } => {
+    let sLL = 0, sMM = 0, sLM = 0, fLL = 0, sKK = 0, sLK = 0, cells = 0
+    for (let b = 0; b < nb; b++) {
+      const n = bn[b]
+      if (n < 8 || (part && !part[b])) continue
+      sLL += bll[b] - (bl[b] * bl[b]) / n
+      sMM += c.mm[b] - (c.sm[b] * c.sm[b]) / n
+      sLM += c.lm[b] - (bl[b] * c.sm[b]) / n
+      cells += n
+      const f = c.fn[b]
+      if (f < 8) continue
+      fLL += c.fll[b] - (c.fl[b] * c.fl[b]) / f
+      sKK += c.k[b] - (c.k[b] * c.k[b]) / f
+      sLK += c.kl[b] - (c.fl[b] * c.k[b]) / f
+    }
+    const r = sLL > 0 && sMM > 0 ? sLM / Math.sqrt(sLL * sMM) : 0
+    const shadow = fLL > 0 && sKK > 0 ? sLK / Math.sqrt(fLL * sKK) : 0
+    return { s: r + SHADOW_WEIGHT * shadow, r, shadow, cells }
+  }
+  const empty = (reason: "flat" | "weak"): SunEstimate => ({ azimuthDeg: 135, altitudeDeg: 45, sky: SKY_DEFAULT, r: 0, runnerUpR: 0, shadowFit: 0, altitudeSpan: [8, 85], confident: false, reason, cells: 0, candidates: candidates.size })
   if (steepShare(grid) < 0.05) return empty("flat")
 
-  let best: Sun | null = null, bestR = -Infinity
-  const consider = (sun: Sun) => { const r = score(sun); if (r > bestR) { bestR = r; best = sun } }
+  const coarse: Candidate[] = []
   if (opts.dayOfYear != null) {
-    for (const sun of sunPath(latDeg, opts.dayOfYear)) consider(sun)
+    for (const sun of sunPath(latDeg, opts.dayOfYear)) coarse.push(candidate(sun))
   } else {
     for (let az = 0; az < 360; az += 15) for (let alt = 15; alt <= 75; alt += 10) {
       const sun = { azimuthDeg: az, altitudeDeg: alt }
-      if (sunIsPossible(latDeg, sun, 4)) consider(sun)
-    }
-    for (const [step, span] of [[5, 10], [2, 4]] as const) {
-      if (!best) break
-      const c: Sun = best
-      for (let da = -span; da <= span; da += step) for (let dl = -span; dl <= span; dl += step) {
-        const sun = { azimuthDeg: (c.azimuthDeg + da + 360) % 360, altitudeDeg: Math.min(85, Math.max(8, c.altitudeDeg + dl)) }
-        if (sunIsPossible(latDeg, sun, 4)) consider(sun)
-      }
+      if (sunIsPossible(latDeg, sun, 4)) coarse.push(candidate(sun))
     }
   }
+  /** The best sun over a part: the best coarse candidate, then finer steps. */
+  const search = (part?: Uint8Array | null): Candidate | null => {
+    let best: Candidate | null = null, bestS = -Infinity
+    const consider = (c: Candidate) => { const s = scoreOf(c, part).s; if (s > bestS) { bestS = s; best = c } }
+    for (const c of coarse) consider(c)
+    if (opts.dayOfYear != null) return best
+    for (const [step, span] of [[5, 10], [2, 4], [1, 1]] as const) {
+      if (!best) break
+      const centre: Sun = (best as Candidate).sun
+      for (let da = -span; da <= span; da += step) for (let dl = -span; dl <= span; dl += step) {
+        const sun = { azimuthDeg: (centre.azimuthDeg + da + 360) % 360, altitudeDeg: Math.min(85, Math.max(8, centre.altitudeDeg + dl)) }
+        if (sunIsPossible(latDeg, sun, 4)) consider(candidate(sun))
+      }
+    }
+    return best
+  }
+
+  // The view's parts: regions that the first sun does not explain and that
+  // agree on another one are another image of the mosaic.
+  let part: Uint8Array | null = null
+  let patches: SunPatch[] | undefined
+  if (opts.dayOfYear == null && coarse.length) {
+    const cols = Math.max(1, Math.round(bw / REGION_BLOCKS)), rows = Math.max(1, Math.round(bh / REGION_BLOCKS))
+    const regionOf = (b: number) => Math.min(rows - 1, ((((b / bw) | 0) * rows) / bh) | 0) * cols + Math.min(cols - 1, (((b % bw) * cols) / bw) | 0)
+    const regions = Array.from({ length: cols * rows }, () => new Uint8Array(nb))
+    const steepIn = new Float64Array(cols * rows), blocksIn = new Float64Array(cols * rows)
+    for (let b = 0; b < nb; b++) { const g = regionOf(b); regions[g][b] = 1; blocksIn[g]++; if (steep[b] && bn[b] >= 8) steepIn[g]++ }
+    // A region tells something when a third of it is steep and a sun stands out.
+    const scores = regions.map((blocks, g) => (steepIn[g] >= blocksIn[g] / 3 ? coarse.map((c) => scoreOf(c, blocks).s) : null))
+    const telling: number[] = []
+    for (let g = 0; g < scores.length; g++) if (scores[g] && Math.max(...scores[g]!) >= 0.25) telling.push(g)
+    const weight = (g: number) => steepIn[g]
+    let total = 0
+    for (const g of telling) total += weight(g)
+    /** The candidate that scores best over some regions. */
+    const bestOver = (members: number[]): number => {
+      let at = 0, top = -Infinity
+      for (let ci = 0; ci < coarse.length; ci++) { let sum = 0; for (const g of members) sum += weight(g) * scores[g]![ci]; if (sum > top) { top = sum; at = ci } }
+      return at
+    }
+    // One sun for all, then another where it gains: the sun that adds most
+    // over the regions it explains better, kept when those regions are a
+    // real share of the view and it is another sun, not the same one nearby.
+    const suns: number[] = telling.length ? [bestOver(telling)] : []
+    const sunOf = new Int32Array(scores.length).fill(-1)
+    for (const g of telling) sunOf[g] = 0
+    while (suns.length && suns.length < 3) {
+      const cur = (g: number) => scores[g]![suns[sunOf[g]]]
+      let add = -1, gain = 0
+      for (let ci = 0; ci < coarse.length; ci++) {
+        let sum = 0
+        for (const g of telling) sum += weight(g) * Math.max(0, scores[g]![ci] - cur(g) - PATCH_TOLERANCE)
+        if (sum > gain) { gain = sum; add = ci }
+      }
+      if (add < 0) break
+      const trial = [...suns, add], assign = Int32Array.from(sunOf), k = trial.length - 1
+      for (let pass = 0; pass < 3; pass++) {
+        // A region moves to the new sun when that sun explains it well, and
+        // clearly better than the one it has.
+        for (const g of telling) {
+          const sc = scores[g]!, own = sunOf[g]
+          assign[g] = sc[trial[k]] >= PATCH_MIN_SCORE && sc[trial[k]] > sc[trial[own]] + PATCH_TOLERANCE ? k : own
+        }
+        const moved = telling.filter((g) => assign[g] === k)
+        if (moved.length) trial[k] = bestOver(moved)
+      }
+      // An image of a mosaic is one piece of ground: the largest set of
+      // touching regions is kept, the others go back to the sun they had.
+      let members: number[] = []
+      const seen = new Uint8Array(scores.length)
+      for (const start of telling) {
+        if (assign[start] !== k || seen[start]) continue
+        const piece: number[] = [], queue = [start]
+        seen[start] = 1
+        while (queue.length) {
+          const g = queue.pop()!, gx = g % cols, gy = (g / cols) | 0
+          piece.push(g)
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+            const x = gx + dx, y = gy + dy, o = y * cols + x
+            if (x < 0 || y < 0 || x >= cols || y >= rows || seen[o] || assign[o] !== k) continue
+            seen[o] = 1; queue.push(o)
+          }
+        }
+        if (piece.length > members.length) members = piece
+      }
+      for (const g of telling) if (assign[g] === k && !members.includes(g)) assign[g] = sunOf[g]
+      let share = 0, better = 0
+      for (const g of members) { share += weight(g); let other = -Infinity; for (let j = 0; j < k; j++) other = Math.max(other, scores[g]![trial[j]]); better += weight(g) * (scores[g]![trial[k]] - other) }
+      const apart = trial.slice(0, k).every((ci) => sunSeparationDeg(coarse[ci].sun, coarse[trial[k]].sun) >= PATCH_MIN_SEPARATION)
+      if (!(members.length >= 2 && share >= PATCH_MIN_SHARE * total && apart && better / share >= PATCH_MIN_GAIN)) break
+      suns.length = 0; suns.push(...trial); sunOf.set(assign)
+    }
+    const found: { blocks: Uint8Array; members: number[]; share: number; c: Candidate }[] = []
+    for (let j = 0; j < suns.length && suns.length > 1; j++) {
+      const members = telling.filter((g) => sunOf[g] === j)
+      if (!members.length) continue
+      const blocks = new Uint8Array(nb)
+      let share = 0
+      for (const g of members) { share += weight(g) / total; for (let b = 0; b < nb; b++) if (regions[g][b]) blocks[b] = 1 }
+      found.push({ blocks, members, share, c: coarse[suns[j]] })
+    }
+    if (found.length > 1) {
+      // Each patch searched over its own ground; the largest first.
+      found.sort((a, b) => b.share - a.share)
+      patches = found.map((f) => {
+        const c = search(f.blocks) ?? f.c
+        let x0 = cols, y0 = rows, x1 = 0, y1 = 0
+        for (const g of f.members) { const gx = g % cols, gy = (g / cols) | 0; x0 = Math.min(x0, gx); x1 = Math.max(x1, gx + 1); y0 = Math.min(y0, gy); y1 = Math.max(y1, gy + 1) }
+        return { ...c.sun, r: scoreOf(c, f.blocks).r, share: f.share, box: [x0 / cols, y0 / rows, x1 / cols, y1 / rows] as [number, number, number, number] }
+      })
+      part = found[0].blocks
+    }
+  }
+
+  const best = search(part)
   if (!best) return empty("weak")
-  const found: Sun = best
+  const found: Sun = best.sun
+  const top = scoreOf(best, part)
   let runnerUpR = -1
-  for (const s of scores.values()) if (sunSeparationDeg(s.sun, found) >= 60 && s.r > runnerUpR) runnerUpR = s.r
-  const hz = horizons.get(Math.round(found.azimuthDeg * 100))!
-  directLight(grid.slopes, found, hz, light)
-  const stats = fitStats(grid, light, SEARCH_SKY)
-  const sky = fitSky(grid, light)
-  const confident = bestR >= 0.15 && bestR - Math.max(0, runnerUpR) >= 0.05
-  return { ...found, sky, r: bestR, runnerUpR, confident, ...(confident ? {} : { reason: "weak" as const }), cells: stats.cells, candidates: scores.size }
+  for (const c of candidates.values()) if (sunSeparationDeg(c.sun, found) >= 60) { const r = scoreOf(c, part).r; if (r > runnerUpR) runnerUpR = r }
+  // How well the altitude is held: where the score has lost 0.03, either way.
+  const span: [number, number] = [found.altitudeDeg, found.altitudeDeg]
+  if (opts.dayOfYear == null) {
+    for (const dir of [-1, 1]) for (let alt = found.altitudeDeg + dir * 2; alt >= 8 && alt <= 85; alt += dir * 2) {
+      span[dir < 0 ? 0 : 1] = alt
+      if (top.s - scoreOf(candidate({ azimuthDeg: found.azimuthDeg, altitudeDeg: alt }), part).s >= 0.03) break
+    }
+  }
+  const sky = fitSky(grid, lightOf(found), part)
+  const confident = top.r >= 0.15 && top.r - Math.max(0, runnerUpR) >= 0.05
+  return {
+    ...found, sky, r: top.r, runnerUpR, shadowFit: top.shadow, altitudeSpan: span, confident, ...(confident ? {} : { reason: "weak" as const }),
+    cells: top.cells, candidates: candidates.size, ...(patches ? { patches } : {}),
+  }
 }
 
 /** The sky share c for which the model's contrast is the image's: the slope
  *  of log(image) on log(E + c) is 1. More c flattens the model, so the slope
  *  grows with c; a bisection on log c. Clamped to SKY_MIN..SKY_MAX. */
-export function fitSky(grid: FitGrid, light: Float32Array): number {
+export function fitSky(grid: FitGrid, light: Float32Array, part?: Uint8Array | null): number {
   let lo = Math.log(SKY_MIN), hi = Math.log(SKY_MAX)
-  if (fitStats(grid, light, SKY_MIN).slope >= 1) return SKY_MIN
-  if (fitStats(grid, light, SKY_MAX).slope <= 1) return SKY_MAX
+  if (fitStats(grid, light, SKY_MIN, part).slope >= 1) return SKY_MIN
+  if (fitStats(grid, light, SKY_MAX, part).slope <= 1) return SKY_MAX
   for (let k = 0; k < 14; k++) {
     const mid = (lo + hi) / 2
-    if (fitStats(grid, light, Math.exp(mid)).slope < 1) lo = mid; else hi = mid
+    if (fitStats(grid, light, Math.exp(mid), part).slope < 1) lo = mid; else hi = mid
   }
   return Math.round(Math.exp((lo + hi) / 2) * 100) / 100
 }
@@ -734,6 +1013,21 @@ export function slopeContrast(rgba: Uint8ClampedArray | Uint8Array, grid: FitGri
 }
 
 // ─── tile addresses ─────────────────────────────────────────────────────────
+
+/** The tile zoom MapLibre draws a raster source at for a view's zoom:
+ *  floor(zoom + log2(512 / tile size)), capped by the source. Rounding
+ *  instead read one zoom deeper for half of the views, and a basemap's next
+ *  zoom is often another picture, taken under another sun. */
+export function imageZoomFor(viewZoom: number, tileSize: number, maxzoom = 22): number {
+  return Math.max(0, Math.min(maxzoom, Math.floor(viewZoom + Math.log2(512 / tileSize) + 1e-9)))
+}
+
+/** Where a patch lies in the view, in words, from its box (SunPatch.box). */
+export function patchPlace(box: readonly [number, number, number, number]): string {
+  const cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2
+  const ns = cy < 0.4 ? "north" : cy > 0.6 ? "south" : "", ew = cx < 0.4 ? "west" : cx > 0.6 ? "east" : ""
+  return ns && ew ? `${ns}-${ew}` : ns || ew || "middle"
+}
 
 /** The DEM tile that lights an image tile: the same tile down to `maxLightZoom`,
  *  its ancestor past it, with the image tile's window in it (in pixels of an

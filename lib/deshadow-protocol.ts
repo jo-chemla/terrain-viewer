@@ -14,7 +14,9 @@
 // image two zooms up (tileStats, cornerRefs), so neighbouring tiles agree.
 //
 // The same pipeline sharpens (unsharp mask), with or without the removal:
-// method `off` reads no elevation.
+// method `off` reads no elevation. The image is sharpened as served, before
+// the correction, with the sides of its eight neighbours, so no line shows
+// at a tile edge.
 import { appDemCore, formatUrlNumber, type UpstreamEncoding } from "./normal-derived-protocol"
 import { customScheme, fetchTileBitmap } from "./protocol-registry"
 import { computeShadowTile } from "./shadow-kernel"
@@ -315,6 +317,10 @@ async function sharedReference(a: TileAddress, z: number, x: number, y: number):
 /** Dev only, for measuring the seams: `window.__deshadowOwnRef = true` before
  *  the first tile puts every tile back on its own sunlit reference. */
 const ownReferenceOnly = () => import.meta.env.DEV && (globalThis as { __deshadowOwnRef?: boolean }).__deshadowOwnRef === true
+/** Dev only, for measuring the sharpening's line at tile edges:
+ *  `window.__sharpenOwnTile = true` before the first tile stops the blur at
+ *  each tile's edge, as it did before the neighbours' sides were read. */
+const sharpenOwnTileOnly = () => import.meta.env.DEV && (globalThis as { __sharpenOwnTile?: boolean }).__sharpenOwnTile === true
 
 // ─── the protocol ───────────────────────────────────────────────────────────
 
@@ -353,6 +359,20 @@ export async function deshadowProtocol(params: { url: string }, abortController:
     return { bitmap }
   }
 
+  // The tiles around this one, for the sharpening's blur across the edges:
+  // only for tiles the worker fetches itself (a scheme of ours has no cache
+  // to read a neighbour from twice: its blur stops at the tile's edge).
+  const around = (): (string | null)[] | undefined => {
+    if (!(sharpen > 0) || own || sharpenOwnTileOnly()) return undefined
+    const world = 2 ** z, list: (string | null)[] = []
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue
+      const ny = y + dy
+      list.push(ny < 0 || ny >= world ? null : expandTileTemplate(imageTemplate, z, (((x + dx) % world) + world) % world, ny, scheme === "tms"))
+    }
+    return list
+  }
+
   // The image as served: not lit, and sharpened when that is asked.
   const asServed = async (): Promise<{ data: ImageBitmap }> => {
     if (!(sharpen > 0)) {
@@ -362,7 +382,7 @@ export async function deshadowProtocol(params: { url: string }, abortController:
       return { data: bitmap }
     }
     const src = await source()
-    const reply = await run({ kind: "tile", ...src, lightWidth: 0, lightHeight: 0, x0: 0, y0: 0, size: 0, params: { altitudeDeg: 45, sky: 0, strength: 0 }, sharpen, sharpenRadius }, "bitmap" in src ? [src.bitmap] : [], signal)
+    const reply = await run({ kind: "tile", ...src, lightWidth: 0, lightHeight: 0, x0: 0, y0: 0, size: 0, params: { altitudeDeg: 45, sky: 0, strength: 0 }, sharpen, sharpenRadius, around: around() }, "bitmap" in src ? [src.bitmap] : [], signal)
     if (!("bitmap" in reply)) return failure(reply)
     if (stale()) { reply.bitmap.close(); throw aborted() }
     if (method !== "off" && show !== "original") note({ passed: status.passed + 1 })
@@ -385,7 +405,7 @@ export async function deshadowProtocol(params: { url: string }, abortController:
   const win = lightWindow(light, n, lt.x0, lt.y0, lt.size)
   const correction: CorrectionParams = { altitudeDeg: sun.altitudeDeg, sky: +sky, strength: +strength, method: method as DeshadowMethod, ref }
   const src = await source()
-  const reply = await run({ kind: "tile", ...src, ...win, size: lt.size, params: correction, paintLight: paint, sharpen, sharpenRadius }, "bitmap" in src ? [src.bitmap, win.light.buffer] : [win.light.buffer], signal)
+  const reply = await run({ kind: "tile", ...src, ...win, size: lt.size, params: correction, paintLight: paint, sharpen, sharpenRadius, around: paint ? undefined : around() }, "bitmap" in src ? [src.bitmap, win.light.buffer] : [win.light.buffer], signal)
   if (!("bitmap" in reply)) return failure(reply)
   if (stale()) { reply.bitmap.close(); throw aborted() }
   msTotal += reply.ms

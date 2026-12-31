@@ -312,3 +312,188 @@ test("a STAC item's sun and time", () => {
   assert.deepEqual(captureSunFromStac({ properties: { datetime: "2024-01-02" } }), {})
   assert.deepEqual(captureSunFromStac({ properties: { "view:sun_elevation": -3, "view:sun_azimuth": 10 } }), {})
 })
+
+// ─── the sun estimate against scenes lit by a renderer of the test's own ────
+//
+// The scenes above are rendered with the model's own horizon. These are not:
+// cast shadows come from a march written here (half a cell at a time,
+// bilinear), the ground is patchy and noisy, so a convention error in the
+// model (azimuth, the row axis, the side a shadow falls on) cannot cancel out.
+import { computeShadowTile } from "@iconem/dem-core"
+import { imageZoomFor, paintLight as paint, patchPlace, tileEdges, unsharpMask as unsharp } from "./deshadow"
+
+function terrain(w: number, h: number, seed: number): Float32Array {
+  const z = new Float32Array(w * h), r = rng(seed)
+  const bumps = Array.from({ length: Math.round((14 * w * h) / (160 * 160)) }, () => ({ x: r() * w, y: r() * h, s: 8 + r() * 18, a: 250 + r() * 900 }))
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = 0
+    for (const b of bumps) v += b.a * Math.exp(-((x - b.x) ** 2 + (y - b.y) ** 2) / (2 * b.s * b.s))
+    z[y * w + x] = v
+  }
+  return z
+}
+
+/** The scene lit by `sun`, by the test's own rules: east is +x, north is -y
+ *  (row 0 is the north edge), the sun stands at `azimuthDeg` clockwise from
+ *  north, and a cell is in shadow when the ground on the way to the sun rises
+ *  above the ray. Returns the image and the shadow mask. */
+function lit(z: Float32Array, w: number, h: number, sun: Sun, c: number, seed = 3): { rgba: Uint8ClampedArray; shadow: Uint8Array } {
+  const az = (sun.azimuthDeg * Math.PI) / 180, alt = (sun.altitudeDeg * Math.PI) / 180
+  const east = Math.sin(az), north = Math.cos(az), up = Math.tan(alt)
+  const at = (x: number, y: number) => {
+    const xa = Math.floor(x), ya = Math.floor(y), fx = x - xa, fy = y - ya
+    const a = z[ya * w + xa], b = z[ya * w + Math.min(w - 1, xa + 1)], cc = z[Math.min(h - 1, ya + 1) * w + xa], d = z[Math.min(h - 1, ya + 1) * w + Math.min(w - 1, xa + 1)]
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (cc * (1 - fx) + d * fx) * fy
+  }
+  const r = rng(seed), patches = Array.from({ length: 400 }, () => 0.12 + r() * 0.25)
+  const rgba = new Uint8ClampedArray(w * h * 4), shadow = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x
+    for (let d = 0.5; ; d += 0.5) {
+      const px = x + east * d, py = y - north * d
+      if (px < 0 || py < 0 || px > w - 1 || py > h - 1) break
+      if (at(px, py) > z[i] + d * CELL * up) { shadow[i] = 1; break }
+    }
+    // The slope from the neighbours: a rise toward the east and toward the north.
+    const dzE = (z[y * w + Math.min(w - 1, x + 1)] - z[y * w + Math.max(0, x - 1)]) / ((Math.min(w - 1, x + 1) - Math.max(0, x - 1)) * CELL)
+    const dzN = (z[Math.max(0, y - 1) * w + x] - z[Math.min(h - 1, y + 1) * w + x]) / ((Math.min(h - 1, y + 1) - Math.max(0, y - 1)) * CELL)
+    const cosInc = (-dzE * east * Math.cos(alt) - dzN * north * Math.cos(alt) + Math.sin(alt)) / Math.sqrt(1 + dzE * dzE + dzN * dzN)
+    if (cosInc <= 0) shadow[i] = 1
+    const e = shadow[i] ? 0 : cosInc
+    const albedo = patches[(((y / 20) | 0) * 20 + ((x / 20) | 0)) % 400] * (0.9 + 0.2 * r())
+    for (let b = 0; b < 3; b++) rgba[i * 4 + b] = toSrgb(albedo * (e + c * SKY_BAND_FACTORS[b]))
+    rgba[i * 4 + 3] = 255
+  }
+  return { rgba, shadow }
+}
+
+const AZ_TOLERANCE = 5, ALT_TOLERANCE = 3
+
+test("the sun is found in the four quadrants, 15, 30 and 50 degrees high, within 5 degrees of azimuth and 3 of altitude", () => {
+  // On the equator the sun can stand north or south of east and west.
+  for (const altitudeDeg of [15, 30, 50]) for (const azimuthDeg of [70, 110, 250, 290]) {
+    const sun = { azimuthDeg, altitudeDeg }
+    const { rgba } = lit(Z, W, H, sun, 0.25)
+    const est = estimateSun(makeFitGrid(linearLuminance(rgba), Z, W, H, CELL), { latDeg: 0, cellM: CELL, z: Z })
+    const label = `sun ${azimuthDeg}/${altitudeDeg}: found ${est.azimuthDeg}/${est.altitudeDeg}, fit ${est.r.toFixed(2)}`
+    assert.ok(est.confident, label)
+    assert.ok(Math.abs(est.azimuthDeg - azimuthDeg) <= AZ_TOLERANCE, label)
+    assert.ok(Math.abs(est.altitudeDeg - altitudeDeg) <= ALT_TOLERANCE, label)
+    assert.ok(est.altitudeSpan[0] <= altitudeDeg + 1 && est.altitudeSpan[1] >= altitudeDeg - 1, `${label}, altitude span ${est.altitudeSpan}`)
+    assert.ok(est.altitudeSpan[1] - est.altitudeSpan[0] <= 12, `${label}: the altitude is held, span ${est.altitudeSpan}`)
+    assert.equal(est.patches, undefined, `${label}: one image, one sun`)
+  }
+})
+
+test("the mirrored sun and the sun a half turn away are not mistaken for the true one", () => {
+  const sun = { azimuthDeg: 110, altitudeDeg: 30 }
+  const grid = makeFitGrid(linearLuminance(lit(Z, W, H, sun, 0.25).rgba), Z, W, H, CELL)
+  const fit = (s: Sun) => fitStats(grid, directLight(grid.slopes, s, horizonTan(Z, W, H, CELL, s.azimuthDeg)), 0.3).r
+  const truth = fit(sun)
+  for (const wrong of [250, 290, 70]) assert.ok(truth - fit({ azimuthDeg: wrong, altitudeDeg: 30 }) > 0.3, `azimuth ${wrong} fits ${fit({ azimuthDeg: wrong, altitudeDeg: 30 }).toFixed(2)} against ${truth.toFixed(2)}`)
+})
+
+test("the model's shadow is the renderer's shadow: on the side away from the sun", () => {
+  for (const sun of [{ azimuthDeg: 70, altitudeDeg: 25 }, { azimuthDeg: 110, altitudeDeg: 25 }, { azimuthDeg: 250, altitudeDeg: 25 }, { azimuthDeg: 290, altitudeDeg: 25 }, { azimuthDeg: 180, altitudeDeg: 35 }, { azimuthDeg: 0, altitudeDeg: 35 }]) {
+    const { shadow } = lit(Z, W, H, sun, 0.25)
+    const light = directLight(gridSlopes(Z, W, H, CELL), sun, horizonTan(Z, W, H, CELL, sun.azimuthDeg))
+    let both = 0, either = 0
+    for (let i = 0; i < light.length; i++) { const m = light[i] === 0 ? 1 : 0; both += m & shadow[i]; either += m | shadow[i] }
+    assert.ok(both / either > 0.85, `sun ${sun.azimuthDeg}: overlap ${(both / either).toFixed(2)}`)
+    // And against the sun a half turn away: mostly not the same ground.
+    const back = directLight(gridSlopes(Z, W, H, CELL), { ...sun, azimuthDeg: (sun.azimuthDeg + 180) % 360 }, horizonTan(Z, W, H, CELL, (sun.azimuthDeg + 180) % 360))
+    let bothBack = 0, eitherBack = 0
+    for (let i = 0; i < back.length; i++) { const m = back[i] === 0 ? 1 : 0; bothBack += m & shadow[i]; eitherBack += m | shadow[i] }
+    assert.ok(bothBack / eitherBack < 0.25, `sun ${sun.azimuthDeg}, model a half turn away: overlap ${(bothBack / eitherBack).toFixed(2)}`)
+  }
+})
+
+test("the light the map draws: a tower's blue shadow lies away from the sun, as long as its height over tan(altitude)", () => {
+  // The app's path: the shadow kernel (the step toward the sun as
+  // lighting.ts builds it), tileLight, then the light picture.
+  const n = 64, halo = 64, stride = n + 2 * halo, cell = 10, height = 100
+  const padded = new Float32Array(stride * stride)
+  const cx = halo + 32, cy = halo + 32
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) padded[(cy + dy) * stride + cx + dx] = height
+  for (const [azimuthDeg, wantX, wantY] of [[0, 0, -1], [90, -1, 0], [180, 0, 1], [270, 1, 0], [135, -1, 1]] as const) {
+    const sun = { azimuthDeg, altitudeDeg: 30 }, az = (azimuthDeg * Math.PI) / 180
+    const shadow = new Uint8ClampedArray(n * n * 4)
+    computeShadowTile({ padded, stride, n, radiusPx: halo, dRow: -Math.cos(az), dCol: Math.sin(az), groundResM: cell, altitudeRad: Math.PI / 6 }, shadow)
+    const side = n + 2, one = new Float32Array(side * side)
+    for (let row = 0; row < side; row++) one.set(padded.subarray((halo - 1 + row) * stride + halo - 1, (halo - 1 + row) * stride + halo - 1 + side), row * side)
+    const light = tileLight(one, side, n, 1, cell, sun, shadow)
+    const rgba = new Uint8ClampedArray(n * n * 4).fill(255)
+    paint(rgba, n, n, { light, width: n, height: n, x0: 0, y0: 0, scale: 1 }, sun.altitudeDeg)
+    // Blue pixels, away from the tower itself: their mean offset from it (x east, y north).
+    let sx = 0, sy = 0, count = 0, far = 0
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const p = (y * n + x) * 4, dx = x - 32, dy = 32 - y
+      if (!(rgba[p + 2] > rgba[p] + 50) || Math.hypot(dx, dy) < 6) continue
+      sx += dx; sy += dy; count++; far = Math.max(far, Math.hypot(dx, dy))
+    }
+    assert.ok(count > 20, `sun ${azimuthDeg}: ${count} blue pixels`)
+    assert.equal(Math.sign(Math.round(sx / count / 2)), wantX, `sun ${azimuthDeg}: the shadow's east offset is ${(sx / count).toFixed(1)}`)
+    assert.equal(Math.sign(Math.round(sy / count / 2)), wantY, `sun ${azimuthDeg}: the shadow's north offset is ${(sy / count).toFixed(1)}`)
+    // 100 m over tan(30) is 173 m: 17 cells.
+    assert.ok(Math.abs(far - 17.3) < 3, `sun ${azimuthDeg}: the shadow is ${far.toFixed(1)} cells long`)
+  }
+})
+
+test("the light view paints a slope turned away blue, like a cast shadow", () => {
+  const img = new Uint8ClampedArray(8).fill(255)
+  paint(img, 2, 1, { light: new Uint8Array([1, 60]), width: 2, height: 1, x0: 0, y0: 0, scale: 1 }, 30)
+  assert.ok(img[2] > img[0] + 50, "level 1 (turned away) is blue")
+  assert.ok(Math.abs(img[4] - img[6]) < 2, "a lit slope is grey")
+})
+
+test("a view that holds two images: both suns are found, the larger part's is the estimate", () => {
+  const w = 384, h = 192, z = terrain(w, h, 11)
+  const a = { azimuthDeg: 110, altitudeDeg: 30 }, b = { azimuthDeg: 250, altitudeDeg: 50 }
+  const ia = lit(z, w, h, a, 0.25).rgba, ib = lit(z, w, h, b, 0.25).rgba
+  // The west third is the other image.
+  for (let y = 0; y < h; y++) for (let x = 0; x < 128; x++) { const p = (y * w + x) * 4; ia.set(ib.subarray(p, p + 4), p) }
+  const est = estimateSun(makeFitGrid(linearLuminance(ia), z, w, h, CELL), { latDeg: 0, cellM: CELL, z })
+  assert.ok(est.patches && est.patches.length === 2, `patches: ${JSON.stringify(est.patches)}`)
+  const [main, other] = est.patches!
+  assert.ok(sunSeparationDeg(main, a) < 6 && sunSeparationDeg(est, a) < 6, `main ${main.azimuthDeg}/${main.altitudeDeg}`)
+  assert.ok(sunSeparationDeg(other, b) < 10, `other ${other.azimuthDeg}/${other.altitudeDeg}`)
+  assert.ok(main.share > other.share)
+  assert.equal(patchPlace(other.box), "west")
+  assert.ok(other.box[2] <= 0.5, `the other image lies in the west: ${other.box}`)
+})
+
+test("sharpening across a tile edge: with the neighbour's side the two tiles are the whole image, without it they are not", () => {
+  // A noisy image 128 wide cut in two tiles of 64.
+  const w = 128, h = 64, r = rng(5)
+  const whole = new Uint8ClampedArray(w * h * 4)
+  for (let i = 0; i < w * h; i++) { const v = 60 + Math.round(r() * 120); whole.set([v, v, v, 255], i * 4) }
+  const cut = (x0: number) => { const t = new Uint8ClampedArray(64 * h * 4); for (let y = 0; y < h; y++) t.set(whole.subarray((y * w + x0) * 4, (y * w + x0 + 64) * 4), y * 64 * 4); return t }
+  const step = (amount: number, radius: number, shared: boolean) => {
+    const ref = whole.slice(); unsharp(ref, w, h, amount, radius)
+    const west = cut(0), east = cut(64)
+    const westEdges = tileEdges(west, 64, h), eastEdges = tileEdges(east, 64, h)
+    unsharp(west, 64, h, amount, radius, shared ? [null, null, null, null, eastEdges, null, null, null] : null)
+    unsharp(east, 64, h, amount, radius, shared ? [null, null, null, westEdges, null, null, null, null] : null)
+    // Mean difference from the whole image, on the two columns at the edge.
+    let sum = 0, worst = 0
+    for (let y = 0; y < h; y++) for (const [tile, tx, x] of [[west, 63, 63], [east, 0, 64]] as const) { const d = Math.abs(tile[(y * 64 + tx) * 4] - ref[(y * w + x) * 4]); sum += d; worst = Math.max(worst, d) }
+    return { mean: sum / (2 * h), worst }
+  }
+  for (const [amount, radius] of [[0.6, 1], [1.2, 1], [3, 4]] as const) {
+    const alone = step(amount, radius, false), shared = step(amount, radius, true)
+    assert.equal(shared.worst, 0, `amount ${amount}, radius ${radius}: with the neighbour's side`)
+    assert.ok(alone.mean > 2, `amount ${amount}, radius ${radius}: without it the edge differs by ${alone.mean.toFixed(1)} levels`)
+  }
+  // A flat image of an odd level is left as it is.
+  const flat = new Uint8ClampedArray(16 * 16 * 4).fill(101)
+  unsharp(flat, 16, 16, 2, 1.5)
+  assert.ok(flat.every((v) => v === 101))
+})
+
+test("the image zoom is the one the map draws: the floor of the view's zoom, one more for 256 px tiles", () => {
+  assert.equal(imageZoomFor(12.5, 256), 13)
+  assert.equal(imageZoomFor(12.99, 256), 13)
+  assert.equal(imageZoomFor(13, 256), 14)
+  assert.equal(imageZoomFor(14.6, 512), 14)
+  assert.equal(imageZoomFor(18.2, 256, 17), 17)
+})
