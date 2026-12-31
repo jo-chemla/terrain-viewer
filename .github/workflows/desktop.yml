@@ -228,7 +228,8 @@ jobs:
         # A second run on one day leaves the first alone rather than change a
         # published hash; while a version's winget PR is still open, its assets
         # can be replaced by hand with the PR's hash updated in the same breath.
-        # Then, for a new version in winget-pkgs:
+        # winget-release.yml runs after this workflow and submits the new
+        # version to winget-pkgs. By hand:
         #   komac update Iconem.TerrainViewer --version <version> --urls <Installer url> --submit
         env:
           GH_TOKEN: ${{ github.token }}

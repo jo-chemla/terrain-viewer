@@ -13,7 +13,7 @@ The repository keeps code and text. Anything heavy or regenerated goes to a GitH
 |---|---|---|---|---|
 | [`desktop-latest`](https://github.com/Iconem/terrain-viewer/releases/tag/desktop-latest) | The desktop app, full build with the docs inside: installers, portable zips and the update feed for Windows, macOS and Linux | 2.4 GB, 13 files | The desktop workflow, replaced on every run | Users, the app's updater, the footer link |
 | [`desktop-latest-light`](https://github.com/Iconem/terrain-viewer/releases/tag/desktop-latest-light) | The light build, docs opening on the website | 330 MB, 12 files | Same workflow | Users, the light build's updater |
-| `desktop-v<version>` | The Windows installers of one version, never replaced | 690 MB, 3 files | Same workflow, once per version | winget, the [Desktop App](/features/advanced/desktop) download link |
+| `desktop-v<version>` | The Windows installers of one version, never replaced | 690 MB, 3 files | Same workflow, once per version | [winget](#winget) (`winget-release.yml` submits each new one), the [Desktop App](/features/advanced/desktop) download link |
 | [`dataset-indexes`](https://github.com/Iconem/terrain-viewer/releases/tag/dataset-indexes) | Built VRT indexes too large to commit (Scotland LiDAR), the coverage footprints (GeoJSON) and the vector overlays' own files (UNESCO's World Heritage List and its components until 2026-12-14, kept as the fallback: the entries now read the open-geodata catalog's files) | 31 MB, 13 files | `pnpm datasets:push <file>` | `pnpm app` and `pnpm build`, into `public/vrt/`, `public/coverage/` and `public/vector/`; see [Dataset indexes](/dev/dataset-indexes) |
 | [`hosted-terrain`](https://github.com/Iconem/terrain-viewer/releases/tag/hosted-terrain) | Elevation data that no server streams, one PMTiles archive per source: NASA G-LiHT over Kiuic, INPE's EBA lidar at two places with Amazon earthworks, and INFOMAR's 2 to 8 m survey grids on 600 m squares around Irish shipwrecks (with the squares as GeoTIFFs and their list; on a release of their own, `infomar-wrecks`, until 2026-12-18; that release was deleted on 2026-12-19). `hosted-terrain.geojson` is the outline of their data, INFOMAR's squares included | 252 MB, 7 files | Rolling: the [Hosted terrain workflow](/dev/hosted-terrain), started by hand for one source or all. A new version of an archive that is already live is pushed beside it, with its hash in its name (`--by-hash`) | `pnpm app` and `pnpm build`, into `public/hosted-terrain/`, at the version `datasets.lock.json` names |
 | [`docs-media`](https://github.com/Iconem/terrain-viewer/releases/tag/docs-media) | The docs screenshots, one tar archive per version | 181 MB an archive, 151 pictures | `pnpm docs:media:push` | `pnpm docs:media`, run before the app and docs dev servers, the docs build and the slide builds |
@@ -55,7 +55,37 @@ Assets are added or replaced, never deleted: an asset removed on Iconem stays on
 
 ## How the releases page is ordered
 
-GitHub lists releases by the date of their tag, newest first, and offers no folders, no pinning and no way to hide one short of deleting it or turning it into a draft. A title can be changed freely; the order cannot. What does help: every title starts with its kind (**Desktop:**, **Data:**, **Media:**, **QGIS:**), set by the workflows and scripts that create the releases, so the list reads by family; only the current `desktop-v<version>` is kept, older ones are deleted once no winget manifest points at them; the **Latest** badge is set explicitly and belongs to `desktop-latest` (the desktop workflow sets it on every run, so create any other release with `--latest=false`), and everything that is not software is marked **pre-release**, which greys it in the list and keeps it out of the repository's sidebar.
+GitHub lists releases by the date of their tag, newest first, and offers no folders, no pinning and no way to hide one short of deleting it or turning it into a draft. A title can be changed freely; the order cannot. What does help: every title starts with its kind (**Desktop:**, **Data:**, **Media:**, **QGIS:**), set by the workflows and scripts that create the releases, so the list reads by family; only the `desktop-v<version>` releases a winget manifest points at are kept (two once [the winget workflow](#winget) runs), older ones are deleted once their version is out of winget; the **Latest** badge is set explicitly and belongs to `desktop-latest` (the desktop workflow sets it on every run, so create any other release with `--latest=false`), and everything that is not software is marked **pre-release**, which greys it in the list and keeps it out of the repository's sidebar.
+
+## Winget
+
+The Windows desktop app is in winget's community repository as `Iconem.TerrainViewer` (moniker `terrain-viewer`): the first submission, [microsoft/winget-pkgs#469738](https://github.com/microsoft/winget-pkgs/pull/469738), was merged on 2026-12-31 with version **2026.11.14**. That is what `winget install Iconem.TerrainViewer` installs on that date, while the newest desktop build is 2026.12.29: no later version has been submitted yet.
+
+**What a winget version needs.** A real, increasing version and an installer address whose bytes never change: winget stores the installer's SHA-256 in the manifest and refuses a file that no longer matches. The rolling `desktop-latest` cannot serve (its assets are replaced on every build). The permanent `desktop-v<version>` release can, and exists already: the desktop workflow creates it once per version (`2026.12.29` from the date stamp of the build, leading zeros dropped) and never rewrites it. So nothing had to change in `desktop.yml`; the manifest points at `releases/download/desktop-v<version>/TerrainViewer-with-offline-docs-v<stamp>-Installer-win-x64.exe`, the Inno Setup installer of the full build.
+
+**The workflow.** `.github/workflows/winget-release.yml` submits a new version with [winget-releaser](https://github.com/vedantmgoyal9/winget-releaser) (pinned to a commit; it runs [komac](https://github.com/russellbanks/Komac), which wrote the first manifest), which reads the installer, hashes it, writes the manifests from the previous version's and opens a pull request on microsoft/winget-pkgs from a fork. It starts:
+
+- after each run of **Desktop bundles** (`workflow_run`). Not on `release: published` alone: the desktop workflow creates its releases with the workflow's own token, and GitHub starts no workflow for a release made that way. The newest `desktop-v<version>` release is taken;
+- when a `desktop-v<version>` release is published by hand;
+- by hand (**Run workflow**), with a version (`2026.12.29`) or none for the newest.
+
+A version already in winget-pkgs, or with an open pull request there, is skipped, so a run that has nothing to do ends green. Without the token the job also ends green, with a notice. It only runs on Iconem/terrain-viewer, not on the mirror. It keeps two versions in winget (`max-versions-to-keep: 2`): for older ones it opens a removal pull request, and once that is merged their `desktop-v<version>` release can be deleted. Each submission is reviewed by winget's moderators, so winget follows the desktop release with a delay: the first submission waited eight weeks (opened 2026-11-03, merged 2026-12-31); an update of a package already accepted is usually much quicker, which we have not measured yet. The installer is not code-signed and will not be; winget accepts it, and its validation ran it.
+
+**To do once**, on GitHub, by the person whose account opens the pull requests:
+
+1. **Fork** [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) under that account, if it has no fork yet. Pull request 469738 came from a fork under a personal account, not under `Iconem`: reuse that account and its fork, and do step 4.
+2. **Create a classic personal access token** on that account (Settings → Developer settings → Personal access tokens → Tokens (classic)) with the `public_repo` scope. Fine-grained tokens do not work with the tool. Adding the `workflow` scope lets it bring the fork up to date when upstream changed a workflow file; without it, press **Sync fork** on the fork when a run fails on `failed to sync upstream changes`. Give it an expiry and note the date: the workflow starts skipping, with a failed step, when it lapses.
+3. **Add it as a repository secret** named `WINGET_TOKEN` on Iconem/terrain-viewer (Settings → Secrets and variables → Actions → New repository secret). Never paste it anywhere else.
+4. If the fork is not under `Iconem`, **add a repository variable** `WINGET_FORK_USER` (same page, Variables tab) with the account's name.
+5. **Catch up**: Actions → *Winget release* → Run workflow, with version `2026.12.29`.
+
+By hand, the same thing from a computer with komac installed and the token in `GITHUB_TOKEN`:
+
+```bash
+komac update Iconem.TerrainViewer --version 2026.12.29 \
+  --urls https://github.com/Iconem/terrain-viewer/releases/download/desktop-v2026.12.29/TerrainViewer-with-offline-docs-v2026.12.29-Installer-win-x64.exe \
+  --submit
+```
 
 ## Docs screenshots
 

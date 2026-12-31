@@ -1,0 +1,135 @@
+# Submits a new version of Iconem.TerrainViewer to microsoft/winget-pkgs when
+# a desktop release is published. What winget needs is a real, increasing
+# version and an installer URL whose bytes never change: the permanent
+# desktop-v<version> release that desktop.yml creates once per version (the
+# rolling desktop-latest is replaced on every build, and a manifest pointing
+# at it would fail winget's hash check on the next one).
+#
+# Triggers:
+# - workflow_run, after "Desktop bundles": desktop.yml creates its releases
+#   with the workflow's own GITHUB_TOKEN, and GitHub starts no workflow for a
+#   `release` event made with that token, so `release: published` alone would
+#   never fire. The newest desktop-v<version> release is taken.
+# - release published: a desktop-v<version> release created by hand
+#   (`gh release create` from a computer, with a user's token).
+# - workflow_dispatch with a version, for a manual run or a catch-up.
+#
+# A version already in winget-pkgs, or with an open pull request there, is
+# skipped, so a second run does nothing. Without the WINGET_TOKEN secret the
+# job ends green with a notice. Setup, once: docs/content/docs/dev/releases.mdx
+# ("Winget").
+name: Winget release (Iconem.TerrainViewer)
+
+on:
+  workflow_run:
+    workflows: ["Desktop bundles (Electrobun, experimental)"]
+    types: [completed]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to submit, as in the desktop-v<version> tag (for instance 2026.12.29). Empty: the newest desktop-v release"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winget-release
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    # The installers are on Iconem/terrain-viewer; the mirror on
+    # jo-chemla/terrain-viewer carries the same workflow files and must not
+    # submit a second time. A cancelled desktop run published nothing.
+    if: >-
+      github.repository == 'Iconem/terrain-viewer' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled') &&
+      (github.event_name != 'release' || startsWith(github.event.release.tag_name, 'desktop-v'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Is the token there
+        # A secret cannot be read in a job's `if`, hence a step. The value is
+        # only compared with the empty string, never printed.
+        id: token
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if [ -z "$WINGET_TOKEN" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Winget release skipped::the WINGET_TOKEN secret is not set, nothing was submitted (see docs/content/docs/dev/releases.mdx, Winget)"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Which version
+        # The tag, the version and whether there is something to submit.
+        id: pick
+        if: steps.token.outputs.present == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          skip() { echo "::notice title=Winget release skipped::$1"; echo "submit=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          if [ -n "$INPUT_VERSION" ]; then
+            tag="desktop-v${INPUT_VERSION#desktop-v}"
+          elif [ -n "$RELEASE_TAG" ]; then
+            tag="$RELEASE_TAG"
+          else
+            # The newest permanent desktop release, by creation date.
+            tag=$(gh api "repos/$REPO/releases?per_page=100" \
+              -q '[.[] | select(.draft | not) | select(.tag_name | startswith("desktop-v"))] | sort_by(.created_at) | last | .tag_name // ""')
+          fi
+          [ -n "$tag" ] || skip "no desktop-v<version> release found"
+          version="${tag#desktop-v}"
+          echo "$version" | grep -Eq '^[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2}$' || { echo "::error title=Winget release::'$version' is not a version like 2026.12.29"; exit 1; }
+          # The installer winget runs: the Inno Setup one of the full build.
+          assets=$(gh api "repos/$REPO/releases/tags/$tag" -q '.assets[].name' 2>/dev/null) || skip "no release with the tag $tag"
+          echo "$assets" | grep -Eq -- '-Installer-win-x64\.exe$' || skip "the release $tag has no ...-Installer-win-x64.exe"
+          # Already in winget-pkgs, or waiting there in an open pull request.
+          if gh api "repos/microsoft/winget-pkgs/contents/manifests/i/Iconem/TerrainViewer/$version" >/dev/null 2>&1; then
+            skip "Iconem.TerrainViewer $version is already in winget-pkgs"
+          fi
+          open=$(gh api -X GET search/issues -f q="repo:microsoft/winget-pkgs is:pr is:open in:title Iconem.TerrainViewer $version" -q '.total_count' 2>/dev/null || echo 0)
+          [ "$open" = "0" ] || skip "a pull request for Iconem.TerrainViewer $version is already open in winget-pkgs"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "submit=true" >> "$GITHUB_OUTPUT"
+          echo "Submitting Iconem.TerrainViewer $version from the release $tag"
+
+      - name: Submit to winget-pkgs
+        # komac under the hood: it reads the installer at its permanent URL,
+        # hashes it, writes the manifests from the previous version's and
+        # opens the pull request from the fork. max-versions-to-keep: 2 also
+        # asks for the removal of versions older than the previous one, after
+        # which their desktop-v releases can be deleted (690 MB each).
+        if: steps.token.outputs.present == 'true' && steps.pick.outputs.submit == 'true'
+        id: winget
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2, 2026-10-07
+        with:
+          identifier: Iconem.TerrainViewer
+          version: ${{ steps.pick.outputs.version }}
+          release-repository: ${{ github.repository }}
+          release-tag: ${{ steps.pick.outputs.tag }}
+          installers-regex: '-Installer-win-x64\.exe$'
+          release-notes-url: https://github.com/${{ github.repository }}/releases/tag/${{ steps.pick.outputs.tag }}
+          max-versions-to-keep: 2
+          # The account that owns the fork of winget-pkgs and the token: the
+          # WINGET_FORK_USER repository variable, or this repository's owner.
+          fork-user: ${{ vars.WINGET_FORK_USER || github.repository_owner }}
+          token: ${{ secrets.WINGET_TOKEN }}
+
+      - name: Summary
+        if: steps.token.outputs.present == 'true' && steps.pick.outputs.submit == 'true'
+        env:
+          PR_URL: ${{ steps.winget.outputs.pr-url }}
+          VERSION: ${{ steps.pick.outputs.version }}
+        run: |
+          echo "Iconem.TerrainViewer $VERSION submitted to winget-pkgs: $PR_URL" >> "$GITHUB_STEP_SUMMARY"

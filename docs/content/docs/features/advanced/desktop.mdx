@@ -5,23 +5,36 @@ icon: Monitor
 ---
 
 <LinkButtons links={[
+  { href: "#on-windows-winget-first", label: "Windows: winget install Iconem.TerrainViewer", icon: "download" },
   { href: "https://github.com/Iconem/terrain-viewer/releases/tag/desktop-latest-light", label: "Download the desktop app", icon: "download" },
   { href: "https://github.com/Iconem/terrain-viewer/releases/tag/desktop-latest", label: "Full build (docs included)", icon: "release" },
 ]} />
 
 <Callout title="Download" type="info">
 
-The download button gets the light build (about 40 MB, its Documentation button opens this website) from [desktop-latest-light](https://github.com/Iconem/terrain-viewer/releases/tag/desktop-latest-light). The full build, with the documentation packaged for offline reading and [OpenCities' landmark models](/features/landmarks#where-the-models-come-from) inside (29 MB; the light build reads them from this website), is on the [desktop-latest release](https://github.com/Iconem/terrain-viewer/releases/tag/desktop-latest): for Windows the Installer (about 250 MB), the Setup and the Portable zip, and the macOS and Linux bundles. Both releases are replaced by every build.
+On Windows, [`winget install Iconem.TerrainViewer`](#on-windows-winget-first) comes first. The download button gets the light build (about 40 MB, its Documentation button opens this website) from [desktop-latest-light](https://github.com/Iconem/terrain-viewer/releases/tag/desktop-latest-light). The full build, with the documentation packaged for offline reading and [OpenCities' landmark models](/features/landmarks#where-the-models-come-from) inside (29 MB; the light build reads them from this website), is on the [desktop-latest release](https://github.com/Iconem/terrain-viewer/releases/tag/desktop-latest): for Windows the Installer (about 250 MB), the Setup and the Portable zip, and the macOS and Linux bundles. Both releases are replaced by every build.
 
 </Callout>
 
-### With winget (Windows)
+### On Windows: winget first
 
 ```powershell
-winget install terrain-viewer
+winget install Iconem.TerrainViewer
 ```
 
-`terrain-viewer` is the package's moniker; its full identifier is `Iconem.TerrainViewer` (`winget install --id Iconem.TerrainViewer`). It runs the Installer of the full build (documentation inside) from the permanent `desktop-v<version>` release, per user and without admin rights; the app then keeps itself up to date like any other install. This works once the package is accepted into winget's community repository: the submission, [microsoft/winget-pkgs#469738](https://github.com/microsoft/winget-pkgs/pull/469738) (version 2026.11.14), passed the automated validation and was waiting for a moderator's review on 2026-11-25. Until it is merged, winget answers that no package matches: use the release above.
+To update it later:
+
+```powershell
+winget upgrade Iconem.TerrainViewer
+```
+
+The package is in winget's community repository since 2026-12-31 ([microsoft/winget-pkgs#469738](https://github.com/microsoft/winget-pkgs/pull/469738), merged that day). `terrain-viewer` is its moniker, so `winget install terrain-viewer` does the same. It runs the Installer of the full build (documentation inside) from a permanent `desktop-v<version>` release, per user and without admin rights, and adds a Start Menu entry.
+
+- **Which version.** On 2026-12-31 winget serves **2026.11.14**, the version of that first submission, while the newest desktop build is 2026.12.29. A workflow, [`winget-release.yml`](/dev/releases#winget), submits each new desktop version to winget-pkgs; it needs a token added to the repository once, and has not run yet. Once it has, winget follows the desktop release, a few days behind: each version is a pull request that winget's moderators review. `winget show Iconem.TerrainViewer` tells which version it has.
+- **Updates.** A copy installed by winget does not update itself (see [Updates](#updates)): `winget upgrade Iconem.TerrainViewer` does it.
+- **Not code-signed.** The installer is unsigned and will stay so. winget checks its SHA-256 against the manifest before running it; an installer downloaded by hand gets Windows' SmartScreen warning (**More info**, then **Run anyway**; see [Signing and notarizing later](#signing-and-notarizing-later)).
+
+Second choice on Windows, and the newest build at once: the direct download above.
 
 The desktop app is the same Vite build as the website, shown in the operating system's own webview (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux) by [Electrobun](https://framework.blackboard.sh/electrobun/). No Chromium is bundled, so a build without the documentation is about 40 MB. The point is working offline on local data: a COG picked from disk opens through the app's own file picker and every mode runs in the webview; online sources (Mapterhorn, basemaps, WMS services) still need the network. It is an experiment: unsigned, built by the `Desktop bundles` GitHub workflow, on demand only since 2026-10-03 (the weekly schedule and the macOS and Linux jobs are paused to save Actions minutes, so bundles are built locally for now; every platform's last bundle stays on the release), and attached to the rolling [`desktop-latest`](https://github.com/Iconem/terrain-viewer/releases/tag/desktop-latest) release, which is replaced on every run. Each platform comes in two files, `TerrainViewer-with-offline-docs-v<date>-Setup-<platform>` (the documentation bundled for offline reading, about 220 MB) and `TerrainViewer-light-online-docs-v<date>-Setup-<platform>` (about 40 MB, its Documentation button opens this website); Windows and Linux also get a `...-Portable-<platform>.zip` that runs without installing. The date is the build day. Sources live in `desktop/` of the repository.
 
@@ -34,7 +47,7 @@ The website installs as an app on a phone or a tablet, no store and no download:
 
 On Windows the Setup file is one self-contained `.exe` (the payload is appended to Electrobun's installer stub, the layout its Linux installer uses; Hutch itself only writes a zip with a hidden `.installer` folder beside the exe). It installs under `%LOCALAPPDATA%\com.iconem.terrain-viewer` (`-light` for the light build, so both can be installed) and adds a Start menu entry; the light build's shortcuts are named "Terrain Viewer Light" so the two installs do not overwrite each other's. Links the app opens in a new tab (the documentation, GitHub, data providers) go to the system browser: the page sends them to the main process over the host channel, because on Windows Electrobun's WebView2 wrapper has no new-window handler and a plain `window.open` would pop WebView2's own bare window. On Linux the Setup is a self-extracting tar.gz.
 
-On Windows, `winget install terrain-viewer` ([once the package is merged](#with-winget-windows)) or the Installer on the release adds a Start Menu entry, per user and with no admin rights. Each build also stays on a permanent `desktop-v<version>` release. A Planet key does not ship with the app: paste your own in Settings for the monthly mosaics.
+On Windows, [`winget install Iconem.TerrainViewer`](#on-windows-winget-first) or, second, the Installer on the release adds a Start Menu entry, per user and with no admin rights. Each build also stays on a permanent `desktop-v<version>` release. A Planet key does not ship with the app: paste your own in Settings for the monthly mosaics.
 
 The Portable zip needs no installation: unzip it anywhere and start `Terrain Viewer.cmd` (Windows) or `./terrain-viewer` (Linux); the program itself is `bin/launcher`, which has to stay next to `Resources/`. Nothing is written outside the folder except the webview's own profile.
 
@@ -78,7 +91,7 @@ Two rolling releases, one per build: `desktop-latest` holds the full build (inst
 
 The window title is the app's name per build: "Terrain Viewer", or "Terrain Viewer Light" for the light build, as its installer and shortcuts are named (read from the bundle's `version.json`, `displayName`).
 
-A copy installed by winget or unzipped from a Portable zip does not update itself: Electrobun's updater only works on an app in `%LOCALAPPDATA%\<identifier>\<channel>`, where the Setup installs it. Such a copy skips the check at launch; `winget upgrade Iconem.TerrainViewer` updates it once the new version is in winget-pkgs.
+A copy installed by winget or unzipped from a Portable zip does not update itself: Electrobun's updater only works on an app in `%LOCALAPPDATA%\<identifier>\<channel>`, where the Setup installs it. Such a copy skips the check at launch; `winget upgrade Iconem.TerrainViewer` updates it once the new version is in winget-pkgs (2026.11.14 on 2026-12-31; see [which version](#on-windows-winget-first)).
 
 ## Opening the macOS build
 
