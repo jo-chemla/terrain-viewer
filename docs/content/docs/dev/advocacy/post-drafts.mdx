@@ -15,33 +15,32 @@ The drafts behind the list above, as Markdown ready to paste. Each fold is one p
 <section id="drafts">
 
 <Accordions type="single">
-<Accordion title="Not posted · EveryCityMap: the licence of its landmark models, and whether they may be rehosted">
+<Accordion title="Posted · EveryLandmark: the licence of the EveryCityMap models, placement, a list of packages">
 
-**Status: not posted** (drafted 2026-12-30).
+**Status: posted** on 2026-12-31 as [every-landmark issue 57](https://github.com/AlbertAZ1992/every-landmark/issues/57).
 
-A message to Albert Zhang, the author of [EveryCityMap](https://everycitymap.com): by email (the address is on the site's [contact page](https://everycitymap.com/contact)) or as a reply to [his post](https://x.com/Az1992Albert/status/2137590241011634329). No licence for the models was found on 2026-12-30 on the site's attribution, terms, FAQ and contact pages, in his GitHub repositories or in his two posts: see [Landmarks and Roofs](/features/landmarks#everycitymaps-landmarks). Drafted 2026-12-30, not sent.
+The first draft (2026-12-30) was an email asking under what licence the EveryCityMap models are and whether they may be rehosted. On 2026-12-31 the author published [EveryLandmark](https://github.com/AlbertAZ1992/every-landmark): 50 models in 37 cities, each package MIT with its own `LICENSE`, a `wikidata:` key and no position (`"site": null`), with a public rights ledger. The message was rewritten for that and posted there as an issue. What stays open: the licence of the about 900 models on everycitymap.com, positions and headings, and a list of packages.
 
 ````md
-Subject: Licence of EveryCityMap's 3D landmark models
+Title: Reuse in an open-source MapLibre viewer: licence of the EveryCityMap models, placement, a list of packages
 
 Hi Albert,
 
-Congratulations on the move to ImmersiveMap, and on the landmarks: about 900 models in 100 cities is a lot of work, and they look good.
+Congratulations on EveryLandmark, and on the landmarks of EveryCityMap before it: the models look good, and the per-model rights ledger is the clearest I have seen in a catalog of this kind.
 
 I work on Terrain Viewer (https://terrain-viewer.iconem.com, source: https://github.com/Iconem/terrain-viewer), an open-source (MIT) terrain and imagery viewer on MapLibre. Its 3D view draws landmark models from four open catalogs (Open Landmarks, Barrelman, OpenCities, Codriver), each shown with its author and licence: https://terrain-viewer.iconem.com/docs/features/landmarks/
 
-I would like to add yours as a fifth source, but I could not find a licence for the models on the site. Three questions:
+I would like to add yours as a fifth source. Having read the README, `LICENSE.md` and a few packages (each `entry.json` says MIT, with its own `LICENSE`), I understand the models cleared for download may be copied and served from our own host, with the `LICENSE` and `REUSE.txt` kept and the credit shown. Please tell me if I read that wrong. Three questions remain:
 
-1. Under what licence are the models (the GLB files at assets.everycitymap.com/landmarks/)? For example CC BY 4.0 or CC0, as the other catalogs use.
-2. Is it fine to rehost them? Your file server answers requests from everycitymap.com only, so another site cannot read them directly. We would copy the files once, serve them from our own host and refresh them from time to time. If you would rather we read them from your server, it would need to allow other origins (CORS).
-3. Is there a public list of the models (id, Wikidata id, position, heading, height)? Today it is inside the site's script.
+1. **The models on everycitymap.com.** The site shows about 900 landmarks in 100 cities, read from `assets.everycitymap.com/landmarks/`, and I could not find a licence for those. Are they under the same terms as the packages here, and will they come to this repository? Until then we would only use the packages published here.
+2. **Placement.** The README says the first collection is unplaced, and `manifest.json` has `"site": null`. We can place a model from its `wikidata:` key, but the heading is a guess. Do you plan to fill `site` (longitude, latitude, heading), and would you take pull requests that add it, with the source of each position?
+3. **A list to read.** Is there one file listing every package (id, revision, Wikidata key, rights status, the two GLB paths), or should an importer walk `models/*/entry.json`? `docs/development.md#read-the-catalog` seems to be the place; I ask in case a stable address is planned.
 
-Whatever you decide, each model would be credited to EveryCityMap with a link, in the map's attribution and on the docs page above. If the answer is no, that is fine too, and thank you for reading.
+Whatever you decide, each model would be credited to EveryLandmark with a link, in the map's attribution and on the docs page above. If the answer to any of this is no, that is fine too, and thank you for reading.
 
 Best,
 Jonathan
 ````
-
 </Accordion>
 <Accordion title="Not posted · Dust & Starlight: a courtesy note about the page of his river maps">
 
