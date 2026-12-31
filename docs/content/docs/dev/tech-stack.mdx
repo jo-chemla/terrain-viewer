@@ -8,12 +8,12 @@ description: The libraries and services this app is built on
 - [nuqs](https://nuqs.dev/docs/basic-usage) — shareable URL query-string state (viewport, viz toggles, sources)
 - [jotai](https://jotai.org/docs/utilities/storage) — local persistence (`atomWithStorage`) for API keys and UI collapse state
 - [shadcn/ui](https://ui.shadcn.com/docs/components) on [Base UI](https://base-ui.com/react/overview/quick-start) — component primitives (dialogs, dropdowns, tooltips, tabs) and styling, plus [Tailwind CSS v4](https://tailwindcss.com/docs/styling-with-utility-classes)
-- [onthegomap/maplibre-contour](https://github.com/onthegomap/maplibre-contour) — contour lines
+- [onthegomap/maplibre-contour](https://github.com/onthegomap/maplibre-contour) 0.2.0 (since 2027-01-01, from 0.1.1; the tile service too) — contour lines, run inside MapLibre's workers. Its new `sparse` option is not used: the app's own fallback to a coarser DEM tile (`lib/contour-worker-entry.js`) also fills a missing neighbor, and was moved to the function 0.2.0 reads tiles through (`fetchDemAtZoom`)
 - [geomatico/maplibre-cog-protocol](https://github.com/geomatico/maplibre-cog-protocol/) — direct in-browser Cloud-Optimized GeoTIFF streaming
 - [geotiff.js](https://geotiffjs.github.io/) — parses GeoTIFF responses client-side (WMS float32 DEM bridge, COG metadata)
 - [Turf.js](https://turfjs.org/) — geospatial calculations (bounds, truncation, geometry helpers)
 - [chroma.js](https://gka.github.io/chroma.js/) — color-ramp interpolation behind every hypsometric/derivative-mode color ramp
-- [Terra Draw](https://terradraw.io/) — the Drawing tool's sketch/measure primitives, via its own MapLibre GL adapter
+- [Terra Draw](https://terradraw.io/) 1.42.1 (since 2027-01-01, from 1.37) — the Drawing tool's shapes, selection and editing, through the app's own adapter over every view (`lib/terra-draw-multi-map-adapter.ts`; the stock MapLibre adapter is not installed). 1.42.1 still refuses a polygon with a hole and still has no bulk add, so the single-ring cut and `addFeaturesQuietly` stay
 - [@esri/wayback-core](https://github.com/Esri/wayback-core) — the SDK behind [ESRI Wayback](/dev/esri-wayback)'s release catalog and per-tile capture dates
 - [Coachmark](https://www.npmjs.com/package/coachmark) — the guided product tour (spotlight, step popovers, branching paths)
 - [Sugar High](https://github.com/huozhi/sugar-high) — lightweight syntax highlighting (Settings dialog code snippets, GDAL export commands)
