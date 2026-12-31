@@ -6,6 +6,8 @@ import assert from "node:assert/strict"
 import { Client } from "@modelcontextprotocol/client"
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio"
 import { buildViewUrl } from "../tile-server/url.mjs"
+import { assertValidGeoJson } from "./test-offline.mjs"
+import { marksText } from "./marks.mjs"
 
 // The link builder alone.
 assert.equal(
@@ -57,7 +59,49 @@ console.log(`view page: ${(item.text.length / 1024).toFixed(0)} KB`)
 // The lookups (network): a place, the datasets there, dated imagery, a picture.
 const call = async (name, args) => { const r = await client.callTool({ name, arguments: args }, { timeout: 90000 }); assert.ok(!r.isError, `${name}: ${JSON.stringify(r.content).slice(0, 300)}`); return r }
 const names = tools.map((t) => t.name).sort().join(",")
-assert.equal(names, "box_statistics,catalog_items,compare_sources,datasets_covering,elevation,export_geotiff,geocode,imagery_dates,open_view,screenshot,search_stac,values_at_points")
+assert.equal(names, "box_statistics,catalog_items,compare_sources,datasets_covering,elevation,export_geotiff,find_areas,geocode,imagery_dates,mark_on_map,open_view,screenshot,search_stac,terrain_features,values_at_points")
+// Every tool says whether it only reads; the one that writes a file is the only one that does not.
+assert.deepEqual(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name), ["export_geotiff"])
+
+// ── The tools that return GeoJSON: schemas ─────────────────────────────────
+{
+  const byName = Object.fromEntries(tools.map((t) => [t.name, t]))
+  for (const name of ["mark_on_map", "find_areas", "terrain_features"]) {
+    const t = byName[name]
+    assert.equal(t._meta?.ui?.resourceUri, "ui://terrain-viewer/view.html", `${name} shows the view`)
+    assert.ok(t.description.length < 900, `${name}: a description of ${t.description.length} characters`)
+    assert.equal(t.inputSchema.type, "object")
+  }
+  const areas = byName.find_areas.inputSchema
+  assert.deepEqual(areas.required.sort(), ["criteria", "east", "north", "south", "west"])
+  assert.equal(areas.properties.criteria.maxItems, 4); assert.equal(areas.properties.criteria.minItems, 1)
+  assert.ok(areas.properties.criteria.items.properties.mode.enum.includes("slope") && !areas.properties.criteria.items.properties.mode.enum.includes("hillshade"))
+  assert.equal(areas.properties.maxPolygons.maximum, 200)
+  assert.deepEqual(byName.terrain_features.inputSchema.properties.kind.enum, ["mounds", "contours"])
+  assert.equal(byName.mark_on_map.inputSchema.properties.points.maxItems, 500)
+  assert.equal(byName.mark_on_map.inputSchema.required, undefined, "geojson or points: checked by the tool, with a message")
+  // What the schema refuses never reaches the tool.
+  const refused = async (name, args, pattern) => {
+    const r = await client.callTool({ name, arguments: args }).catch((e) => ({ isError: true, content: [{ type: "text", text: String(e.message) }] }))
+    assert.ok(r.isError, `${name} took ${JSON.stringify(args)}`)
+    if (pattern) assert.match(r.content[0].text, pattern)
+  }
+  const box4 = { west: 7.62, south: 45.96, east: 7.70, north: 46.0 }
+  await refused("find_areas", box4)
+  await refused("find_areas", { ...box4, criteria: [] })
+  await refused("find_areas", { ...box4, criteria: [{ mode: "hillshade", max: 1 }] })
+  await refused("find_areas", { ...box4, criteria: [{ mode: "slope", max: 5 }], maxPolygons: 5000 })
+  await refused("find_areas", { ...box4, criteria: [{ mode: "slope" }] }, /needs min, max or both/)
+  await refused("find_areas", { west: 7, south: 45, east: 8, north: 46, criteria: [{ mode: "slope", max: 5 }], resolutionM: 5 }, /too large for this resolution.*1024 at most\. Ask for resolutionM of 110 or more, or a box of at most 5\.12 km a side/)
+  await refused("terrain_features", { ...box4, kind: "rivers" })
+  await refused("terrain_features", { west: 5, south: 45, east: 8, north: 47, kind: "contours", zoom: 14 }, /too large for zoom 14/)
+  await refused("mark_on_map", {}, /Nothing to mark/)
+  await refused("mark_on_map", { points: [{ lat: 1, lng: 1 }], color: "red" })
+  await refused("mark_on_map", { points: [{ lat: 100, lng: 1 }] })
+  await refused("mark_on_map", { geojson: { type: "Point", coordinates: [45.9, 120] } }, /\[longitude, latitude\]/)
+  await refused("mark_on_map", { points: [{ lat: 1, lng: 1 }], lat: 1 }, /lat and lng together/)
+  console.log("mark_on_map, find_areas, terrain_features: schemas, and refusals that say what to change")
+}
 
 const geo = (await call("geocode", { query: "Matterhorn" })).structuredContent.places[0]
 assert.ok(Math.abs(geo.lat - 45.976) < 0.05 && Math.abs(geo.lng - 7.658) < 0.05, JSON.stringify(geo))
@@ -131,6 +175,46 @@ const noMode = await client.callTool({ name: "box_statistics", arguments: { ...b
 assert.ok(noMode.isError, "a mode without values is refused")
 console.log(`box_statistics: slope mean ${slopeStats.mean} deg, median ${slopeStats.percentiles["50"]}, ${Math.round(slopeStats.above[0].share * 100)}% above 30 deg; elevation ${eleStats.min} to ${eleStats.max} m at ${eleStats.pixelSizeM} m`)
 
+// ── Marks, areas and features (stdio: no public address) ──────────────────
+const marked = (await call("mark_on_map", { points: [{ lat: 45.9763, lng: 7.6586, label: "Matterhorn" }, { lat: 46.0207, lng: 7.7491, label: "Zermatt" }], geojson: { type: "Polygon", coordinates: [[[7.66, 45.98], [7.66, 46.0], [7.70, 46.0], [7.70, 45.98]]] }, title: "Test marks", color: "#e11d48" }))
+{
+  const m = marked.structuredContent
+  assert.equal(assertValidGeoJson(m.geojson, "mark_on_map"), 7)
+  assert.deepEqual(m.counts, { points: 2, lines: 0, polygons: 1 }); assert.deepEqual(m.bbox, [7.6586, 45.9763, 7.7491, 46.0207])
+  assert.ok(m.geojson.features.every((f) => f.properties.color === "#e11d48"))
+  // The view's address names the marks by a placeholder only the server and the view answer; the link carries them itself.
+  assert.match(m.marksUrl, /^https:\/\/marks\.terrain-viewer\.invalid\/marks\/Test-marks\.geojson\?d=/)
+  assert.deepEqual(JSON.parse(marksText(m.marksUrl)), m.geojson)
+  assert.ok(m.embedUrl.includes(encodeURIComponent(m.marksUrl)) && m.embedUrl.includes("sidebarCollapsed=true"))
+  assert.match(m.url, /drawingUrl=data%3Aapplication%2Fgeo%2Bjson%3Bname%3DTest-marks%3Benc%3Ddeflate%3Bbase64%252C/)
+  assert.ok(m.url.length < 7900 && m.frameUrl.includes("sidebarCollapsed=true") && marked.content[0].text.includes(m.url))
+  // The camera frames the marks.
+  assert.ok(Math.abs(m.view.lat - 45.9985) < 0.01 && Math.abs(m.view.lng - 7.70385) < 0.01 && m.view.zoom > 11 && m.view.zoom < 14, JSON.stringify(m.view))
+  console.log(`mark_on_map: ${m.label}; link of ${m.url.length} characters`)
+}
+
+const flat = (await call("find_areas", { ...box, criteria: [{ mode: "slope", max: 15 }, { mode: "elevation", min: 2500 }], resolutionM: 20, maxPolygons: 5, title: "Gentle ground above 2500 m" }))
+{
+  const s = flat.structuredContent
+  assertValidGeoJson(s.geojson, "find_areas")
+  assert.equal(s.geojson.features.length, 5); assert.ok(s.summary.areasFound > 5 && s.summary.truncated, JSON.stringify(s.summary))
+  const [first] = s.geojson.features
+  assert.ok(first.properties.mean_slope < 15 && first.properties.mean_elevation > 2500 && first.properties.areaM2 > 500000, JSON.stringify(first.properties))
+  assert.ok(s.geojson.features.every((f, i, all) => !i || f.properties.areaM2 <= all[i - 1].properties.areaM2), "largest first")
+  assert.ok(Math.abs(s.summary.resolutionM - 20) < 0.5 && s.summary.passingShare > 0.05 && s.summary.passingShare < 0.5)
+  assert.match(flat.content[0].text, /^5 areas \(the largest of \d+\) where slope at most 15 ° and elevation at least 2500 m: [\d.]+ % of the box/)
+  assert.ok(s.embedUrl.includes("drawingUrl=") && s.view.place === "Gentle ground above 2500 m")
+  console.log(flat.content[0].text.split("\n").slice(0, 2).join(" | "))
+}
+
+const contours = (await call("terrain_features", { west: 7.64, south: 45.97, east: 7.67, north: 45.985, kind: "contours", intervalM: 200 })).structuredContent
+assertValidGeoJson(contours.geojson, "terrain_features contours")
+assert.ok(contours.geojson.features.length > 10 && contours.geojson.features.every((f) => f.properties.ele % 200 === 0 && f.properties.ele > 2500 && f.properties.ele < 4600), JSON.stringify(contours.summary))
+const mounds = (await call("terrain_features", { west: 5.84, south: 52.195, east: 5.86, north: 52.205, kind: "mounds", source: "custom-nl-ahn-dtm" })).structuredContent
+assertValidGeoJson(mounds.geojson, "terrain_features mounds")
+assert.ok(mounds.geojson.features.length > 0 && mounds.geojson.features.every((f) => f.geometry.type === "Point" && f.properties.a > 0 && f.geometry.coordinates[0] > 5.84 && f.geometry.coordinates[0] < 5.86), JSON.stringify(mounds.summary))
+console.log(`terrain_features: ${contours.summary.returned} contour lines at zoom ${contours.summary.tileZoom}; ${mounds.summary.returned} mound candidates on AHN at zoom ${mounds.summary.tileZoom}`)
+
 const stac = (await call("search_stac", { endpoint: "https://earth-search.aws.element84.com/v1", collection: "sentinel-2-l2a", lat: 36.2, lng: 36.16, from: "2023-02-01", to: "2023-02-20", limit: 2 })).structuredContent
 assert.ok(stac.count > 0 && stac.items[0].imageryUrl, JSON.stringify(stac).slice(0, 200))
 console.log(`search_stac: ${stac.count} Sentinel-2 items, newest ${stac.items[0].date}`)
@@ -155,6 +239,12 @@ if (!process.env.NO_SCREENSHOT) {
   const { writeFileSync } = await import("node:fs")
   writeFileSync(new URL("../tile-server/generated/test-shot.jpg", import.meta.url), Buffer.from(img.data, "base64"))
   console.log(`screenshot: ${(img.data.length * 0.75 / 1024).toFixed(0)} KB -> tile-server/generated/test-shot.jpg`)
+  // A view with marks: drawn by the app in the browser, the marks answered from their address.
+  const withMarks = await call("screenshot", { ...marked.structuredContent.view, width: 900, height: 600 })
+  const marksImg = withMarks.content.find((c) => c.type === "image")
+  assert.ok(marksImg && marksImg.data.length > 20000, "a picture with marks came back")
+  writeFileSync(new URL("../tile-server/generated/test-marks.jpg", import.meta.url), Buffer.from(marksImg.data, "base64"))
+  console.log("screenshot with marks -> tile-server/generated/test-marks.jpg")
 }
 
 await client.close()

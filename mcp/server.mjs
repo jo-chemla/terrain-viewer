@@ -16,6 +16,10 @@
 //   export_geotiff     the elevation, or one mode's values, of an area as a GeoTIFF file
 //   values_at_points   the elevation, and one mode's value, at up to 300 points
 //   screenshot         a picture of a view, for the model to look at
+// Tools that return outlines as GeoJSON and draw them on the view:
+//   mark_on_map        points, lines and polygons with labels
+//   find_areas         where terrain modes pass thresholds, as polygons
+//   terrain_features   the mound detector's candidates, the contour lines
 //
 // Environment: TV_BASE_URL (default https://terrain-viewer.iconem.com/),
 // PORT (default 3300), CHROME_PATH (a Chromium for the tools that need a
@@ -23,7 +27,15 @@
 // TV_RENDER_URL (the tile service: the pictures are asked from it),
 // TV_ALLOWED_HOSTS (comma-separated host names accepted in the Host header
 // when served on a public address), TV_PUBLIC_URL (the server's public
-// address, for download links).
+// address, for download links and the addresses of marks).
+// Served to the public: TV_RATE_PER_MIN (requests a minute per client, 60),
+// TV_TRUST_PROXY=1 (the client's address is the one the reverse proxy
+// reports), TV_CORS_ORIGIN (default: any origin once TV_ALLOWED_HOSTS is
+// set, localhost pages only before), TV_TOOL_TIMEOUT_S (120),
+// TV_MAX_CONCURRENT (tool calls at once, 8), MARKS_DIR (marks too large for
+// an address). No secret is read: the server holds no key and sends none.
+import dns from "node:dns/promises"
+import net from "node:net"
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs"
 import http from "node:http"
 import { tmpdir } from "node:os"
@@ -35,6 +47,9 @@ import { McpServer, createMcpHandler } from "@modelcontextprotocol/server"
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server"
 import { buildViewUrl, MODE_NAMES, IMAGERY_SOURCES, DEFAULT_BASE_URL } from "../tile-server/url.mjs"
 import { geocode, datasetsCovering, catalogItems, screenshot, library } from "./tools.mjs"
+import { normalizeMarks, bboxOf as marksBox, fitBox, countTypes, MARK_LIMITS } from "./geo.mjs"
+import { marksUrl, marksText, marksDataUrl, asListItem, PLACEHOLDER_ORIGIN, LINK_CHARS } from "./marks.mjs"
+import { findAreas, terrainFeatures, AREA_MODES, AREA_LIMITS, FEATURE_LIMITS } from "./area-tools.mjs"
 import { elevation, exportGeotiff, valuesAtPoints, imageryDates, searchStac, boxStatistics, STAT_MODES, demOrigins, EXPORT_DIR_NAME } from "./data-tools.mjs"
 
 const BASE_URL = process.env.TV_BASE_URL || DEFAULT_BASE_URL
@@ -43,6 +58,12 @@ const STDIO = process.argv.includes("--stdio")
 const PORT = Number(process.env.PORT || 3300)
 const PUBLIC_URL = (process.env.TV_PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, "")
 const VIEW_URI = "ui://terrain-viewer/view.html"
+const VERSION = "0.4.0"
+// Served under public names: the guards for strangers apply.
+const PUBLIC = !STDIO && !!(process.env.TV_ALLOWED_HOSTS || "").trim()
+// Where marks are addressed: this server when it has an address, a
+// placeholder only this server and the view read otherwise (marks.mjs).
+const MARKS_ORIGIN = STDIO ? PLACEHOLDER_ORIGIN : PUBLIC_URL
 
 const INSTRUCTIONS = `Terrain Viewer shows the relief of any place on Earth in the browser: hillshade, slope, local relief model, sky-view factor, contours, 3D, and dated satellite imagery.
 
@@ -51,6 +72,8 @@ How to answer a request to see a place:
 2. Optionally datasets_covering, when detail matters (a site, archaeology, a building-scale question) or the user asks which data exists: it lists finer national datasets than the default.
 3. open_view with the modes that answer the question (compare_sources for two datasets or two dates side by side). It shows the view in the conversation and returns the link.
 4. screenshot only when you need to look at the result yourself to describe or check it.
+
+Places rather than pictures: find_areas returns the polygons of a box where terrain modes pass thresholds (slope under 5 degrees and local relief over 1 m; elevation between 200 and 400 m), each with its area and mean values, and shows them. terrain_features returns the mound detector's candidates or the contour lines of a box as GeoJSON. mark_on_map draws your own points, lines and polygons with labels (sites you found, a route, an answer from another tool). All three show the view with the marks and return the GeoJSON and a link.
 
 Numbers rather than pictures: elevation gives the height of points or a profile along a line, on one or several datasets (a surface model against a ground model gives heights of buildings and trees). export_geotiff writes the elevation of an area to a file, or one mode's values (slope in degrees, local relief in metres, sky view factor...) with its mode argument. values_at_points reads the elevation and one mode's value at a list of points.
 
@@ -164,6 +187,81 @@ async function appAssets() {
   return value
 }
 
+/** A view with marks drawn on it: the result of the tools that return
+ *  GeoJSON. The marks reach the app by address (its drawingUrl); the view
+ *  in the conversation gets them from this result. */
+async function marksResult(collection, { title = "Marks", view = {}, lead, extra = {} }) {
+  const box = marksBox(collection)
+  const camera = view.lat !== undefined && view.lng !== undefined ? {} : fitBox(box)
+  const base = { ...camera, ...view, place: title }
+  const { url: address, stored } = marksUrl(collection, title, MARKS_ORIGIN)
+  const withMarks = (a) => ({ ...base, params: { ...view.params, drawingUrl: asListItem(a) } })
+  const shown = withMarks(address)
+  const embedUrl = buildViewUrl(shown, { baseUrl: BASE_URL, embed: true })
+  let url = buildViewUrl(shown, { baseUrl: BASE_URL }), frameUrl, linkNote
+  if (STDIO) {
+    // No address a browser can reach: the link carries the GeoJSON itself.
+    const bare = buildViewUrl(base, { baseUrl: BASE_URL })
+    const data = marksDataUrl(collection, title, LINK_CHARS - bare.length - 40)
+    if (data) { url = buildViewUrl(withMarks(data), { baseUrl: BASE_URL }); frameUrl = buildViewUrl(withMarks(data), { baseUrl: BASE_URL, embed: true }) }
+    else { url = bare; linkNote = "The marks are too large to travel in a link from a local server (about 20 KB of GeoJSON): the link opens the place without them. The view here shows them and geojson holds them; a server on a public address links marks of any size." }
+  } else if (stored) linkNote = "Marks of this size are kept thirty days by the server: the link shows them until then."
+  const counts = countTypes(collection)
+  const label = `${title} · ${Object.entries(counts).filter(([, n]) => n).map(([k, n]) => `${n} ${n === 1 ? k.slice(0, -1) : k}`).join(", ")}`
+  const text = [lead ?? `Marked ${label} on the map.`, `Link: ${url}`, linkNote].filter(Boolean).join("\n")
+  return {
+    content: [{ type: "text", text }],
+    structuredContent: { url, embedUrl, ...(frameUrl ? { frameUrl } : {}), label, origin: BASE_ORIGIN, view: shown, app: await appAssets(), marksUrl: address, bbox: box, counts, ...(linkNote ? { linkNote } : {}), ...extra, geojson: collection },
+  }
+}
+
+// ── Guards for a server strangers reach ────────────────────────────────────
+
+/** Addresses a public server must not fetch for a caller: this machine and private networks. */
+const privateAddress = (ip) => {
+  if (net.isIPv4(ip)) { const [a, b] = ip.split(".").map(Number); return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || a >= 224 }
+  const v = ip.toLowerCase()
+  return v === "::1" || v === "::" || /^f[cd]/.test(v) || /^fe[89ab]/.test(v) || (v.startsWith("::ffff:") && privateAddress(v.slice(7)))
+}
+async function refusePrivateAddresses(args) {
+  const hosts = new Set()
+  const walk = (v, key) => {
+    if (typeof v === "string") { if (key !== "label") for (const m of v.matchAll(/https?:\/\/([^\s"'{}\/?#]+)/gi)) hosts.add(m[1].replace(/^[^@]*@/, "").replace(/:\d+$/, "").replace(/^\[|\]$/g, "")) }
+    else if (Array.isArray(v)) v.forEach((x) => walk(x, key))
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) if (k !== "geojson") walk(x, k)
+  }
+  walk(args)
+  for (const host of hosts) {
+    if (/(^|\.)(localhost|internal|local|lan|home|corp)$/i.test(host)) throw new Error(`The address "${host}" is not public: this server only reads public addresses.`)
+    const found = net.isIP(host) ? [{ address: host }] : await dns.lookup(host, { all: true }).catch(() => [])
+    if (found.some((a) => privateAddress(a.address))) throw new Error(`The address "${host}" is not public: this server only reads public addresses.`)
+  }
+}
+
+const TOOL_TIMEOUT_MS = Math.max(5, Number(process.env.TV_TOOL_TIMEOUT_S || 120)) * 1000
+const MAX_CONCURRENT = Math.max(1, Number(process.env.TV_MAX_CONCURRENT || 8))
+let running = 0
+/** A tool handler with the guards: a ceiling on calls at once and on time,
+ *  no private address read for a stranger, and one log line a call: the
+ *  tool, how long, whether it failed. Never the arguments or the caller
+ *  (a place asked about may be someone's home). */
+const guarded = (name, fn) => async (args, extra) => {
+  if (running >= MAX_CONCURRENT) return fail("The server is busy with other requests: try again in a few seconds.")
+  running++
+  const t0 = Date.now()
+  let timer, outcome = "ok"
+  try {
+    if (PUBLIC) await refusePrivateAddresses(args)
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${name} took more than ${TOOL_TIMEOUT_MS / 1000} s and was given up. Ask for less: a smaller box, a coarser resolution, fewer points.`)), TOOL_TIMEOUT_MS) })
+    const result = await Promise.race([fn(args, extra), late])
+    if (result?.isError) outcome = "error"
+    return result
+  } catch (e) { outcome = "error"; return fail(e) } finally {
+    clearTimeout(timer); running--
+    if (!STDIO) console.error(`${new Date().toISOString()} tool=${name} ms=${Date.now() - t0} ${outcome}`)
+  }
+}
+
 async function viewResult(view, what) {
   const url = buildViewUrl(view, { baseUrl: BASE_URL })
   const embedUrl = buildViewUrl(view, { baseUrl: BASE_URL, embed: true })
@@ -176,8 +274,18 @@ async function viewResult(view, what) {
 
 const modeParams = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("The mode's own settings, by the app's URL parameter names: ndsmSubtrahend (a terrain source id), ndsmInvert, lrmRadius, lrmMethod ('gaussian' for radii in metres) with lrmScalesM ('8,18,35') and lrmScaleWeights, svfRadius, opennessMode, opennessRadius, curvatureMode")
 
+const boxShape = { west: z.number().min(-180).max(180), south: z.number().min(-85).max(85), east: z.number().min(-180).max(180), north: z.number().min(-85).max(85) }
+const colorShape = z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe("Colour of the marks, #rrggbb. Blue by default")
+const marksViewShape = {
+  modes: z.array(z.enum(MODE_NAMES)).optional().describe("Modes of the view under the marks; hillshade alone when omitted"),
+  terrainSource: z.string().optional().describe(`Terrain source of the view: ${terrainDesc}`),
+}
+
 function makeServer() {
-  const server = new McpServer({ name: "terrain-viewer", version: "0.3.0" }, { instructions: INSTRUCTIONS })
+  const server = new McpServer({ name: "terrain-viewer", version: VERSION }, { instructions: INSTRUCTIONS })
+  // Every tool, registerAppTool's included, goes through the guards.
+  const register = server.registerTool.bind(server)
+  server.registerTool = (name, config, handler) => register(name, config, guarded(name, handler))
 
   registerAppTool(server, "open_view", {
     title: "Open a terrain view",
@@ -208,12 +316,94 @@ function makeServer() {
     } catch (e) { return fail(e) }
   })
 
+  registerAppTool(server, "mark_on_map", {
+    title: "Mark points, lines and polygons on the map",
+    description: `Draw GeoJSON or labelled points on the terrain view: sites, a route, zones, another tool's answer. Returns the link that opens the same marks in the app, and the GeoJSON as valid RFC 7946 (rings closed and wound right, six decimals). At most ${MARK_LIMITS.features} features, ${MARK_LIMITS.vertices} positions, ${MARK_LIMITS.bytes / 1024} KB. One colour a call.`,
+    inputSchema: z.object({
+      geojson: z.record(z.string(), z.unknown()).optional().describe("A FeatureCollection, a Feature or a geometry. Positions are [longitude, latitude] in degrees. A feature's `label` property (else `name` or `title`) is written beside it"),
+      points: z.array(z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180), label: z.string().max(80).optional() })).max(500).optional().describe("Labelled points, instead of or besides geojson"),
+      title: z.string().max(60).optional().describe("Name of the layer, e.g. 'Candidate sites'"),
+      color: colorShape,
+      labelProperty: z.string().max(60).optional().describe("The property to write beside each feature, when it is not label, name or title"),
+      lat: z.number().min(-90).max(90).optional().describe("Centre of the view. The marks are framed when lat and lng are omitted"),
+      lng: z.number().min(-180).max(180).optional(),
+      zoom: z.number().min(0).max(22).optional(),
+      ...marksViewShape,
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    _meta: { ui: { resourceUri: VIEW_URI } },
+  }, async ({ geojson, points, title, color, labelProperty, ...view }) => {
+    if ((view.lat === undefined) !== (view.lng === undefined)) return fail("Give lat and lng together, or neither (the marks are then framed).")
+    const { collection } = normalizeMarks({ geojson, points, color, labelProperty })
+    return marksResult(collection, { title: title ?? "Marks", view })
+  })
+
+  registerAppTool(server, "find_areas", {
+    title: "Find the areas where terrain modes pass thresholds",
+    description: `Polygons of a box where every criterion holds, e.g. slope at most 5 degrees and local relief at least 1 m: flat ground, steep faces, terraces, an elevation band. Each polygon has its area and the mean of each mode; they are drawn on the view and returned as GeoJSON, largest first. Limits: the grid is at most ${AREA_LIMITS.side} pixels a side, so a box is at most ${AREA_LIMITS.side} x resolutionM metres a side (10 km at 10 m, 100 km at 100 m); ${AREA_LIMITS.criteria} criteria; ${AREA_LIMITS.polygons} polygons. A box too large is refused with the resolution that fits.`,
+    inputSchema: z.object({
+      ...boxShape,
+      criteria: z.array(z.object({
+        mode: z.enum(AREA_MODES).describe("The measure: elevation (m), slope (degrees), aspect, tri, tpi, roughness, curvature, lrm (m), ndsm (m), svf (0 to 1), openness, localDominance..."),
+        min: z.number().optional().describe("Lowest value that passes"),
+        max: z.number().optional().describe("Highest value that passes"),
+        params: modeParams,
+      })).min(1).max(AREA_LIMITS.criteria).describe("All must hold. Each needs min, max or both"),
+      source: z.string().optional().describe("Terrain source; 'mapterhorn' by default"),
+      resolutionM: z.number().positive().optional().describe("Metres a pixel of the grid. Default: 512 pixels across the box, never finer than the source"),
+      minAreaM2: z.number().min(0).optional().describe("Smallest area kept, square metres. Default: four pixels"),
+      maxPolygons: z.number().int().min(1).max(AREA_LIMITS.polygons).optional().describe("The largest areas returned; 50 by default"),
+      simplify: z.number().min(0).max(5).optional().describe("Outline tolerance in pixels; 1 by default, 0 keeps every pixel corner"),
+      title: z.string().max(60).optional().describe("Name of the layer; 'Areas found' by default"),
+      color: colorShape,
+      ...marksViewShape,
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    _meta: { ui: { resourceUri: VIEW_URI } },
+  }, async ({ west, south, east, north, criteria, source, resolutionM, minAreaM2, maxPolygons, simplify, title, color, ...view }) => {
+    const { features, summary } = await findAreas({ bbox: [west, south, east, north], criteria, source, resolutionM, minAreaM2, maxPolygons, simplifyPx: simplify })
+    const unit = (u) => (u === "1" ? "" : u === "degree" ? " °" : ` ${u}`)
+    const rule = summary.criteria.map((c) => `${c.mode} ${c.min !== undefined && c.max !== undefined ? `${c.min} to ${c.max}` : c.min !== undefined ? `at least ${c.min}` : `at most ${c.max}`}${unit(c.unit)}`).join(" and ")
+    const head = `${summary.areasReturned} area${summary.areasReturned === 1 ? "" : "s"}${summary.areasFound > summary.areasReturned ? ` (the largest of ${summary.areasFound})` : ""} where ${rule}: ${Math.round((summary.passingShare ?? 0) * 1000) / 10} % of the box, on a ${summary.resolutionM} m grid of ${summary.source}.`
+    if (!features.length) return { content: [{ type: "text", text: `No area of at least ${summary.minAreaM2} m² where ${rule} (${Math.round((summary.passingShare ?? 0) * 1000) / 10} % of the pixels pass). Loosen a threshold, lower minAreaM2 or ask for a finer resolutionM.` }], structuredContent: { summary, geojson: { type: "FeatureCollection", features: [] } } }
+    const rows = features.slice(0, 10).map((f) => `${f.properties.label}, ${Object.entries(f.properties).filter(([k]) => k.startsWith("mean_")).map(([k, v]) => `${k.slice(5)} ${v}`).join(", ")}, centre ${f.properties.centroid.split(",").reverse().join(", ")}`)
+    const collection = { type: "FeatureCollection", features: color ? features.map((f) => ({ ...f, properties: { ...f.properties, color } })) : features }
+    return marksResult(collection, { title: title ?? "Areas found", view: { ...(source ? { terrainSource: source } : {}), ...view }, lead: [head, ...rows, features.length > 10 ? `… ${features.length - 10} more in geojson.` : "", summary.truncated ?? ""].filter(Boolean).join("\n"), extra: { summary } })
+  })
+
+  registerAppTool(server, "terrain_features", {
+    title: "Mound candidates or contour lines as GeoJSON",
+    description: `What the app's vector overlays hold over a box, as GeoJSON, drawn on the view. kind 'mounds': the mound detector's candidates (barrows, tells, mounds; pits with params.tellsPolarity), points with a (local relief, m), scaleM (diameter, m), blobness, plan and detHessian (roundness), pit. kind 'contours': the contour lines with ele (m). Limits: ${FEATURE_LIMITS.tiles} tiles (a larger box is read at a coarser zoom, said in the result), ${FEATURE_LIMITS.features} features, ${FEATURE_LIMITS.vertices} positions. Mounds need a fine dataset (LiDAR, 1 m or so): see datasets_covering.`,
+    inputSchema: z.object({
+      ...boxShape,
+      kind: z.enum(["mounds", "contours"]),
+      source: z.string().optional().describe("Terrain source; 'mapterhorn' by default"),
+      intervalM: z.number().positive().optional().describe("contours: metres between lines. Default: the app's, by zoom"),
+      zoom: z.number().int().min(0).max(20).optional().describe("Tile zoom to read at. Default: the deepest that fits the tile limit"),
+      maxFeatures: z.number().int().min(1).max(FEATURE_LIMITS.features).optional().describe("300 by default"),
+      params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe("The overlay's settings by the app's URL names: tellsMethod (lrm, dog), tellSize, tellMinRelief, tellsPolarity, tellDogMinDiameter, tellDogMaxDiameter, contourMinor, contourMajor"),
+      title: z.string().max(60).optional(),
+      color: colorShape,
+      ...marksViewShape,
+    }),
+    annotations: { readOnlyHint: true, openWorldHint: true },
+    _meta: { ui: { resourceUri: VIEW_URI } },
+  }, async ({ west, south, east, north, kind, source, intervalM, zoom, maxFeatures, params, title, color, ...view }) => {
+    const { features, summary } = await terrainFeatures({ bbox: [west, south, east, north], kind, source, params, intervalM, zoom, maxFeatures })
+    const what = kind === "mounds" ? "mound candidate" : "contour line"
+    const head = `${summary.returned} ${what}${summary.returned === 1 ? "" : "s"}${summary.found > summary.returned ? ` of ${summary.found}` : ""} from ${summary.source}, read at zoom ${summary.tileZoom} (${summary.tiles} tiles).`
+    if (!features.length) return { content: [{ type: "text", text: `No ${what} in this box (${summary.source}, zoom ${summary.tileZoom}).${kind === "mounds" ? " The detector needs a fine dataset: ask datasets_covering for a LiDAR one, or loosen params.tellMinRelief." : ""}` }], structuredContent: { summary, geojson: { type: "FeatureCollection", features: [] } } }
+    const rows = kind === "mounds" ? features.slice(0, 10).map((f, i) => `${i + 1}. ${f.geometry.coordinates[1]}, ${f.geometry.coordinates[0]}: relief ${f.properties.a} m, diameter ${f.properties.scaleM ?? "?"} m${f.properties.pit ? ", pit" : ""}`) : [`Elevations ${Math.min(...features.map((f) => f.properties.ele))} to ${Math.max(...features.map((f) => f.properties.ele))} m, every ${summary.intervalM} m.`]
+    const collection = { type: "FeatureCollection", features: color ? features.map((f) => ({ ...f, properties: { ...f.properties, color } })) : features }
+    return marksResult(collection, { title: title ?? (kind === "mounds" ? "Mound candidates" : "Contours"), view: { ...(source ? { terrainSource: source } : {}), ...view }, lead: [head, ...rows, summary.truncated ?? "", summary.coarser ?? "", summary.note ?? ""].filter(Boolean).join("\n"), extra: { summary } })
+  })
+
   registerAppResource(server, "Terrain Viewer", VIEW_URI, { description: "Terrain Viewer, in the conversation" }, async () => {
     // What the page may reach: the tile hosts, and the app
     // itself: framed where the host frames websites, or its code loaded into
     // the page (scripts, styles and data from the app's address).
     const tileOrigins = [...demOrigins(), "https://server.arcgisonline.com"]
-    const declared = [...new Set([BASE_ORIGIN, ...tileOrigins, ...APP_EXTRA_ORIGINS, ...((await appAssets())?.origins ?? []), ...(library().origins ?? [])])]
+    const declared = [...new Set([BASE_ORIGIN, ...(STDIO ? [] : [new URL(PUBLIC_URL).origin]), ...tileOrigins, ...APP_EXTRA_ORIGINS, ...((await appAssets())?.origins ?? []), ...(library().origins ?? [])])]
     return {
       contents: [{
         uri: VIEW_URI,
@@ -365,22 +555,95 @@ if (STDIO) {
   await makeServer().connect(new StdioServerTransport())
 } else {
   const { toNodeHandler, hostHeaderValidation } = await import("@modelcontextprotocol/node")
-  const handle = toNodeHandler(createMcpHandler(() => makeServer()))
+  // Stateless: a server is made for each request and nothing is kept between
+  // two (createMcpHandler's default), so any number of instances can answer.
+  const handle = toNodeHandler(createMcpHandler(() => makeServer(), { maxRequestBodySize: 1024 * 1024 }))
   // DNS-rebinding guard: localhost always, plus the public names it is served under.
   const allowed = ["localhost", "127.0.0.1", "[::1]", ...(process.env.TV_ALLOWED_HOSTS || "").split(",").map((s) => s.trim()).filter(Boolean)]
   const validHost = hostHeaderValidation(allowed)
-  http.createServer((req, res) => {
+
+  // Which pages may call /mcp from a browser. A public server holds no
+  // secret and answers anyone: any origin. A local one answers local pages
+  // only (the MCP inspector), so a website cannot use a visitor's server.
+  const corsSetting = (process.env.TV_CORS_ORIGIN || "").split(",").map((s) => s.trim()).filter(Boolean)
+  const corsOrigin = (origin) => {
+    if (!origin) return null
+    if (corsSetting.length) return corsSetting.includes("*") ? "*" : corsSetting.includes(origin) ? origin : null
+    if (PUBLIC) return "*"
+    return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin) ? origin : null
+  }
+  const cors = (req, res) => {
+    const o = corsOrigin(req.headers.origin)
+    if (!o) return
+    res.setHeader("access-control-allow-origin", o)
+    if (o !== "*") res.setHeader("vary", "origin")
+    res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS")
+    res.setHeader("access-control-allow-headers", "content-type, accept, authorization, mcp-session-id, mcp-protocol-version, last-event-id")
+    res.setHeader("access-control-expose-headers", "mcp-session-id")
+    res.setHeader("access-control-max-age", "86400")
+  }
+  const open = { "access-control-allow-origin": "*" }
+
+  // Requests a minute per client: a bucket that refills steadily, kept in
+  // memory by address and forgotten after ten idle minutes. The address is
+  // never logged. Behind a reverse proxy (TV_TRUST_PROXY=1) it is the one
+  // the proxy reports, else every client would share the proxy's.
+  const RATE = Math.max(1, Number(process.env.TV_RATE_PER_MIN || 60))
+  const TRUST_PROXY = !!process.env.TV_TRUST_PROXY
+  const buckets = new Map()
+  const clientOf = (req) => (TRUST_PROXY && (req.headers["fly-client-ip"] || req.headers["cf-connecting-ip"] || String(req.headers["x-forwarded-for"] || "").split(",").pop().trim())) || req.socket.remoteAddress || "?"
+  const allow = (req) => {
+    const key = clientOf(req), now = Date.now()
+    const b = buckets.get(key) ?? { tokens: RATE, at: now }
+    b.tokens = Math.min(RATE, b.tokens + ((now - b.at) / 60000) * RATE); b.at = now
+    buckets.set(key, b)
+    if (b.tokens < 1) return Math.ceil(((1 - b.tokens) / RATE) * 60)
+    b.tokens -= 1
+    return 0
+  }
+  setInterval(() => { const old = Date.now() - 10 * 60 * 1000; for (const [k, b] of buckets) if (b.at < old) buckets.delete(k) }, 60 * 1000).unref()
+
+  const started = Date.now()
+  const srv = http.createServer((req, res) => {
     const path = (req.url || "").split("?")[0]
-    if (path === "/mcp") { if (!validHost(req, res)) return; return void handle(req, res) }
+    if (path === "/mcp") {
+      if (!validHost(req, res)) return
+      cors(req, res)
+      if (req.method === "OPTIONS") return void res.writeHead(204).end()
+      const wait = allow(req)
+      if (wait) { res.writeHead(429, { "content-type": "application/json", "retry-after": String(wait) }); return void res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: `Too many requests: ${RATE} a minute at most. Try again in ${wait} s.` }, id: null })) }
+      // A body of unknown length is refused before it is read; the handler
+      // refuses a declared length above its limit (1 MB).
+      if (req.method === "POST" && req.headers["content-length"] === undefined) return void res.writeHead(411, { "content-type": "text/plain" }).end("Content-Length required\n")
+      return void handle(req, res)
+    }
+    if (req.method === "OPTIONS") return void res.writeHead(204, { ...open, "access-control-allow-methods": "GET, OPTIONS" }).end()
+    if (req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405, { allow: "GET, HEAD, OPTIONS" }).end()
     // The GeoTIFFs export_geotiff wrote: a plain name of that folder, nothing else.
     const file = path.match(/^\/files\/(dem-[A-Za-z0-9-]+\.tif)$/)?.[1]
     if (file) {
       const p = join(tmpdir(), EXPORT_DIR_NAME, file)
       if (!existsSync(p)) return void res.writeHead(404).end()
-      res.writeHead(200, { "content-type": "image/tiff", "content-length": statSync(p).size, "content-disposition": `attachment; filename="${file}"` })
+      res.writeHead(200, { ...open, "content-type": "image/tiff", "content-length": statSync(p).size, "content-disposition": `attachment; filename="${file}"` })
       return void createReadStream(p).pipe(res)
     }
-    if (path === "/" || path === "/healthz") { res.writeHead(200, { "content-type": "text/plain" }); return void res.end("Terrain Viewer MCP server. Endpoint: /mcp\n") }
+    // Marks, for the app's drawingUrl: the GeoJSON packed in the address
+    // itself, or a file kept thirty days (marks.mjs). Any page may read them.
+    if (path.startsWith("/marks/")) {
+      const text = marksText(new URL(req.url, "http://x").href)
+      if (text === null) return void res.writeHead(404, { ...open, "content-type": "text/plain" }).end("No such marks (a wrong address, or kept past thirty days)\n")
+      res.writeHead(200, { ...open, "content-type": "application/geo+json", "content-length": Buffer.byteLength(text), "cache-control": "public, max-age=86400" })
+      return void res.end(req.method === "HEAD" ? undefined : text)
+    }
+    if (path === "/healthz") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); return void res.end(JSON.stringify({ status: "ok", name: "terrain-viewer-mcp", version: VERSION, uptimeS: Math.round((Date.now() - started) / 1000), toolsRunning: running })) }
+    if (path === "/") { res.writeHead(200, { "content-type": "text/plain" }); return void res.end("Terrain Viewer MCP server. Endpoint: /mcp (Streamable HTTP). Health: /healthz\n") }
     res.writeHead(404).end()
-  }).listen(PORT, () => console.error(`terrain-viewer MCP on http://localhost:${PORT}/mcp (app: ${BASE_URL})`))
+  })
+  // A slow or silent client does not hold a connection: 15 s for the
+  // headers, 30 s for the whole request. A tool has TV_TOOL_TIMEOUT_S.
+  srv.headersTimeout = 15000
+  srv.requestTimeout = 30000
+  srv.keepAliveTimeout = 65000
+  srv.listen(PORT, () => console.error(`terrain-viewer MCP ${VERSION} on http://localhost:${PORT}/mcp (app: ${BASE_URL}${PUBLIC ? ", public" : ""})`))
+  for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => { srv.close(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref() })
 }

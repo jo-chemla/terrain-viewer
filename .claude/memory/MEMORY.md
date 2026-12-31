@@ -32,7 +32,7 @@
 - [Reminders](reminders.md) — things to bring up at the start of a session (upstream requests to post, Google Search Console service account)
 - [MapLibre 6.13 draping](maplibre-613-drape.md) — renderToTerrainTile etc.: planned route for Allmaps on 3D terrain, live Phong/Matcap, building shadows
 - [Fast Refresh and self-calling hooks](react-refresh-recursive-hook.md) — a hook calling itself overflows @react-refresh computeFullKey; split into leaf + wrapper; scripts to find the culprit
-- [MCP Apps plan](mcp-apps-plan.md) — MCP server in mcp/ (five tools, in-chat view with picture fallback); Claude blocks framed sites for local servers; tested in Claude Desktop; public host still to do
+- [MCP Apps plan](mcp-apps-plan.md) — MCP server in mcp/ (fifteen tools, in-chat view with picture fallback; marks, areas and features as GeoJSON; guards for a public host, slim image); Claude blocks framed sites for local servers; Terra Draw refuses holes; links under 8,000 characters; deploy still to do
 - [Changelog style](changelog-style.md) — ONE entry per day (fold same-day work), TL;DR of 3 to 5 plain bullets always, a released marker under every heading (tested), developer prose under Details
 - [deck.gl-raster custom projections](deckgl-raster-custom-projections.md) — PR 694: COGs in polar stereographic and other planar projections on deck.gl v10, a route for polar DEM views; issue 322 on browser EPSG resolution (devseed epsg, clj-proj)
 - [BYOD capture dates and own ticks](byod-capture-dates.md) — captureDate from catalogs, COG headers (background watcher) and STAC sidecars, one tick per picture, "own" timeline ticks, raw-address view labels, single-view pill colours

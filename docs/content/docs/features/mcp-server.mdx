@@ -32,6 +32,9 @@ The [skill](/features/ai-assistants) teaches an assistant to write a link. The s
 - "Compare the surface model and the ground model over Amsterdam."
 - "How high is the Matterhorn above Zermatt, and how steep is the line between them?"
 - "Give me a GeoTIFF of the elevation around Mont Blanc."
+- "Where is the ground flatter than 5 degrees above 2,500 m around the Matterhorn? Outline it."
+- "List the mound candidates in this part of the Veluwe and mark the ten largest."
+- "Put these five sites on the map with their names."
 
 ## Tools
 
@@ -48,6 +51,9 @@ The [skill](/features/ai-assistants) teaches an assistant to write a link. The s
 | `export_geotiff` | The elevation of an area as a GeoTIFF file (32-bit float, EPSG:3857). With `mode`, that mode's raw values instead: slope in degrees, local relief in metres, sky view factor from 0 to 1, height above ground (`ndsm`), and the other modes with a value per pixel. `params` holds the mode's settings by their URL names (`lrmMethod`, `lrmScalesM`, `svfRadius`, `ndsmSubtrahend`…). No data is NaN in a mode's file, -9999 in an elevation file |
 | `values_at_points` | The elevation of up to 300 points at the dataset's full detail and, with `mode`, that mode's value at each point ("how steep is it here", "how high is the canopy at these plots"). The mode is read at the pixel that holds the point |
 | `box_statistics` | The numbers of one mode over a box: mean, percentiles, histogram, the share above or below thresholds (for example the share of a sheet under canopy, or its median slope) |
+| `mark_on_map` | Points, lines and polygons with labels, drawn on the view: GeoJSON or a list of labelled points. Returns the link that opens the same marks in the app, and the GeoJSON made valid |
+| `find_areas` | The polygons of a box where one or several modes pass thresholds (slope at most 5 degrees and local relief at least 1 m), each with its area and mean values, drawn on the view and returned as GeoJSON |
+| `terrain_features` | The mound detector's candidates, or the contour lines, of a box as GeoJSON, drawn on the view |
 | `screenshot` | A picture of a view, so the assistant can look at the terrain itself. A flat view (2D, north up, one map) is computed in Node in a fraction of a second; a 3D, tilted or split view is rendered in a headless browser |
 
 `elevation` and `export_geotiff` read every source type the app reads, with the app's own readers run in Node: tile pyramids (Mapterhorn, AWS, Terrarium and Terrain-RGB), a COG or VRT by its address, WMS and WCS services that answer Float32, LERC, quantized mesh, and a difference of two sources. They refuse, with the reason, the few they cannot read: Mapbox, MapTiler and Cesium ion (a key), STAC and MosaicJSON. The assistant opens those with `open_view`.
@@ -68,14 +74,77 @@ A mode's settings go in `params` under their [URL API](/dev/url-api) names: `svf
 
 The modes are computed by the same code as in the app, which since December 2026 lives in [four packages](/dev/use-the-packages). Not reachable from a tool, because the app's URL has no parameter for them: sixteen directions for the sky-view factor and openness, and the GPU paths.
 
+### Marks, areas and features
+
+Three tools answer with outlines instead of a picture or a number. Each returns the GeoJSON itself (`geojson` in the structured result: RFC 7946, longitude then latitude, six decimals, rings closed and wound by the right-hand rule), a text summary, and a link, and each shows the view with the outlines drawn on it. Added on 31 December 2026.
+
+**`mark_on_map`** draws what the assistant already has.
+
+> **You:** Put the Matterhorn, the Dent Blanche and the Weisshorn on the map with their names, in red.
+>
+> **Assistant** calls `geocode` three times, then `mark_on_map` with `points: [{ lat: 45.9763, lng: 7.6586, label: "Matterhorn" }, …]`, `title: "Summits"`, `color: "#e11d48"`.
+>
+> **Result:** "Marked Summits · 3 points on the map. Link: https://terrain-viewer.iconem.com/?…&drawingUrl=…", and the view with three labelled red points.
+
+It takes `geojson` (a FeatureCollection, a Feature or a bare geometry), `points` (`lat`, `lng`, `label`), or both; `title` names the layer and `color` (`#rrggbb`) colours it, one colour a call. A feature's `label` property is written beside it (`name` or `title` when there is none, or the property named by `labelProperty`). The camera frames the marks unless `lat` and `lng` are given. Wrong input is refused with what to change: a latitude outside -90 to 90 says that positions are `[longitude, latitude]`. Open rings are closed, rings wound the wrong way are turned, a third coordinate is dropped.
+
+**`find_areas`** thresholds terrain modes over a box and returns the areas that pass.
+
+> **You:** Where could a helicopter land near the Hörnli hut? Flat ground above 2,500 m.
+>
+> **Assistant** calls `find_areas` with the box `west: 7.62, south: 45.96, east: 7.70, north: 46.0`, `criteria: [{ mode: "slope", max: 15 }, { mode: "elevation", min: 2500 }]`, `resolutionM: 20`, `maxPolygons: 5`.
+>
+> **Result:** "5 areas (the largest of 75) where slope at most 15 ° and elevation at least 2500 m: 19 % of the box, on a 20.03 m grid of mapterhorn. 1 · 2.43 km², slope 8.947, elevation 2861, centre 45.970883, 7.690524 …", and the five polygons on the view, each labelled with its rank and area.
+
+A criterion is a mode with `min`, `max` or both, and `params` for the mode's settings; all criteria must hold. The modes are those with a value per pixel: `elevation`, `slope`, `aspect`, `tri`, `tpi`, `roughness`, `curvature`, `lrm`, `ndsm`, `svf`, `openness`, `localDominance` and the others `box_statistics` takes. Each polygon carries `rank`, `areaM2`, `areaHa`, `pixels`, `mean_<mode>` for each criterion, `centroid` and `label`. The values come from the same kernels as the app's modes ([the packages](/dev/use-the-packages)); the tool only thresholds, groups pixels that touch by a side, and traces their outline, holes included.
+
+**`terrain_features`** returns what two of the app's vector overlays hold.
+
+> **You:** List the mound candidates around 52.2 N, 5.85 E in the Veluwe on the Dutch LiDAR.
+>
+> **Assistant** calls `datasets_covering`, then `terrain_features` with `kind: "mounds"`, `source: "custom-nl-ahn-dtm"` and the box `west: 5.84, south: 52.195, east: 5.86, north: 52.205`.
+>
+> **Result:** "13 mound candidates from custom-nl-ahn-dtm, read at zoom 16 (16 tiles). 1. 52.200969, 5.844153: relief 2.15 m, diameter 6 m …", and the thirteen points on the view.
+
+A mound candidate has `a` (its local relief, metres), `scaleM` (its diameter, metres), `blobness`, `plan`, `detHessian` (how round it is) and `pit`. `kind: "contours"` returns the contour lines with `ele` in metres, every `intervalM`. `params` takes the overlay's settings by their URL names (`tellsMethod`, `tellMinRelief`, `tellsPolarity`…). The [mound detector](/features/visualization-modes#tells-mound-candidate-detection--beta) is a screening aid: a candidate is a place to look at, not a find.
+
+#### Limits
+
+| Tool | Limit | What happens past it |
+|---|---|---|
+| `mark_on_map` | 2,000 features, 50,000 positions, 400 KB of GeoJSON, 500 points in `points` | Refused, with the figure |
+| `find_areas` | A grid of 1,024 pixels a side: a box is at most 1,024 × `resolutionM` a side (10 km at 10 m, 100 km at 100 m) | Refused before any tile is fetched, with the resolution that fits and the box that fits |
+| `find_areas` | 64 source tiles for each criterion, 4 criteria, 60 seconds | Refused, or stopped |
+| `find_areas` | 200 polygons (50 by default), areas of four pixels or more (`minAreaM2`) | The largest are returned and the result says how many were found |
+| `find_areas` | Outlines simplified to one pixel (`simplify`, 0 for every pixel corner) | |
+| `terrain_features` | 16 tiles | A larger box is read at a coarser zoom, said in the result; with `zoom` given it is refused |
+| `terrain_features` | 1,000 features (300 by default), 40,000 positions, lines simplified to half a screen pixel | The first are returned and the result says how many were found |
+
+The default resolution of `find_areas` is 512 pixels across the box, never finer than the dataset. A contour line is cut where it crosses a tile edge, so one contour may come as several lines.
+
+#### How the marks reach the app
+
+The app loads a drawing by its address (`drawingUrl`, see [Embedding](/features/embedding)). The address an app's host accepts is short: `terrain-viewer.iconem.com` answers a link of 8,000 characters and refuses one of 12,000 (measured on 2026-12-31), so a link is kept under 7,900.
+
+| Server | The marks in the link | Size |
+|---|---|---|
+| On a public address | The GeoJSON, deflated, in the address of the server's own `/marks/<name>.geojson?d=…`, which unpacks its query: nothing is stored, the link lasts as long as the server | About 20 KB of GeoJSON |
+| On a public address, larger marks | A file on the server named by a hash (`?id=…`), kept thirty days | Up to the 400 KB of the tool |
+| On your computer (stdio) | A `data:` address holding the GeoJSON, deflated (`data:application/geo+json;enc=deflate;base64,…`) | About 20 KB; beyond, the link opens the place without the marks and says so |
+
+The app's drawing tool holds no polygon with a hole, so on the map a hole is kept by a cut from the outline to it; the GeoJSON returned keeps the holes as rings.
+
+The view in the conversation does not depend on any of this: it gets the GeoJSON with the tool result and answers the app's request for the address itself. The `data:` address, the labels and the layer colour are read by the app from the build that follows 31 December 2026; an older build draws the marks of a public server in its own colours, without labels.
+
 ### What the tools do not do yet
 
 The [tile service](/dev/tile-service) answers more than the tools expose. Not done:
 
-- The mound detector's candidates, or contour lines, as GeoJSON.
 - The river relative elevation model (`rem`) as values: it needs a river picked first.
+- The iso-line and the plane slicer as GeoJSON.
+- Contour lines joined across tile edges.
 
-Done on 25 December 2026: a mode's values as a GeoTIFF (`export_geotiff` with `mode`), a mode's value at points (`values_at_points`), and statistics of a mode over a box (`box_statistics`).
+Done on 31 December 2026: marks, areas and the mound candidates and contours as GeoJSON (above). Done on 25 December 2026: a mode's values as a GeoTIFF (`export_geotiff` with `mode`), a mode's value at points (`values_at_points`), and statistics of a mode over a box (`box_statistics`).
 
 ## By hand
 
@@ -138,25 +207,66 @@ No setting in Claude adds a site to an allowed list. Tested on 2026-11-20 with a
 The only way to the framed site for everyone is a Verified listing in Claude's directory. Not done; what it takes, from Anthropic's pages ([submission](https://claude.com/docs/connectors/building/submission), [review criteria](https://claude.com/docs/connectors/building/review-criteria)), read on 2026-11-20:
 
 - **Where**: `claude.ai/directory/manage`, then Submit new, then MCP connector. Any paid Claude plan can submit.
-- **A permanent `https://` address** for the server. A temporary tunnel does not qualify. The server runs a headless Chrome for the pictures, so it needs a container host (the `mcp/Dockerfile`), not a static site or a serverless function.
+- **A permanent `https://` address** for the server. A temporary tunnel does not qualify. See [Hosting](#hosting) below.
 - **Every tool** with a title and a read-only or destructive hint, a name of 64 characters or fewer, and reading kept apart from writing. The tools already carry titles and hints.
 - **Documentation** and a privacy policy address. No sign-in is accepted for public data, which is the case here.
 - **Not accepted**: financial transactions, and AI generation of images, video or audio. The `screenshot` tool renders a map and generates nothing, but a reviewer may ask.
 - **Review**: a submission is scanned and listed as Community by default, which still refuses the frame. Only some get the human review that leads to Verified, with no stated delay. Escalations: `mcp-review@anthropic.com`. The site to frame has to be named in the listing.
 
-### A permanent address
+## Hosting
 
-A directory listing, and a connector that does not change address every two hours, both need the server on a permanent `https://` address. The server answers tool calls with computed results and runs a headless Chrome to render the pictures, which decides where it can live:
+A directory listing, and a connector that does not change address every two hours, both need the server on a permanent `https://` address. Nothing is deployed yet: this section is what was prepared on 31 December 2026 and what is left to do.
 
-| Host | Fits |
+### What the server does for a public address
+
+| | |
 |---|---|
-| Static site (GitHub Pages) | No: it cannot answer tool calls |
-| Serverless functions (Cloudflare Workers, Vercel) | The tools yes; the pictures only with a separate paid browser service and a rewrite of the rendering |
-| Container host (Google Cloud Run, Fly.io, Render, Railway) | Yes: runs `mcp/Dockerfile` as it is, Chrome included. It can sleep when unused, at the price of a slower first answer |
-| A server you already run with Docker | Yes: the same container, behind your HTTPS reverse proxy |
-| MCP hosting services (Cloudflare, Smithery and others) | Built for light servers without a browser |
+| Transport | Streamable HTTP at `/mcp`, stateless: a server is made for each request and nothing is kept between two, so several instances can answer and one can stop when idle |
+| CORS | Any origin once `TV_ALLOWED_HOSTS` is set (a public server holds no secret); on a laptop, pages of `localhost` only. `TV_CORS_ORIGIN` overrides |
+| Health | `GET /healthz` answers `{ "status": "ok", … }`; the image has a `HEALTHCHECK` on it |
+| Host guard | Only the names in `TV_ALLOWED_HOSTS` (and `localhost`) are accepted in the `Host` header |
+| Rate limit | `TV_RATE_PER_MIN` requests a minute for each client (60), then `429` with `Retry-After`. Behind a reverse proxy set `TV_TRUST_PROXY=1`, or every client shares the proxy's address |
+| Size and time | A request body of 1 MB at most (`413`), its length declared (`411`); 15 s for the headers, 30 s for the request; a tool call is stopped after `TV_TOOL_TIMEOUT_S` (120) and `TV_MAX_CONCURRENT` (8) run at once |
+| Private addresses | A public server refuses an address that names this machine or a private network (a terrain source, a STAC endpoint): it reads public addresses only. The check is on the name's addresses when the call arrives; keep the container off any private network all the same |
+| Secrets | None. The server reads no key and sends none; the image is built with no `.env`, and the app's code is bundled with an empty environment |
+| Logs | One line a tool call: the tool, the time it took, whether it failed. No argument (a place asked about may be someone's home) and no address of the caller |
 
-The plan is the container on an Iconem server, at an address such as `mcp.terrain-viewer.iconem.com`. The image was built and run on a laptop on 2026-11-20 (1.6 GB; the ten tools answer, and a slope view in 3D renders in 9 s without a graphics card); it has not run on a server yet. [`mcp/docker-compose.yml`](https://github.com/Iconem/terrain-viewer/blob/main/mcp/docker-compose.yml) is the stack for Portainer (Stacks, Add stack, Repository, compose path `mcp/docker-compose.yml`): set `MCP_HOST` to the public host name, and have the server's HTTPS reverse proxy forward that name to port 3300. The rendered pictures are kept on a volume, so they survive a restart. The stack takes the image from `ghcr.io/iconem/terrain-viewer-mcp`, which a workflow ([`docker-publish.yml`](https://github.com/Iconem/terrain-viewer/blob/main/.github/workflows/docker-publish.yml)) rebuilds on each change of the server.
+`node test-http.mjs` in `mcp/` checks each line of this table on a local port. Tried on 2026-12-31 with the server run by Node, and in the slim container limited to 512 MB: the fifteen tools answered over Streamable HTTP and it used 355 MB after a dozen calls. Not tried: a real public address, and the MCP inspector.
+
+### Two images
+
+`mcp/Dockerfile` has two targets. `mcp` (the default, `ghcr.io/iconem/terrain-viewer-mcp:latest`) holds a Chromium and renders every picture; it is 1.6 GB and wants 1 GB of memory or more. `mcp-slim` (`:slim`, 650 MB) has no browser: every tool that computes, and the pictures of flat views, which are drawn in Node. The `screenshot` tool then refuses a 3D, tilted or split view and a view with marks, and says why; the view in the conversation is the app itself and does not need it. The slim image is the one for a small host.
+
+### Where it can live
+
+Prices read on 31 December 2026 from each host's pricing page; they change, check before choosing. All four run the image as it is, with HTTPS and a domain of your own.
+
+| Host | A month | Cold start | Limits | Account to create |
+|---|---|---|---|---|
+| **Fly.io**, slim image, 1 shared CPU, 1 GB, stopped when idle | About 2 to 7 USD: billed by the second while running (about 6 to 7 USD when it never stops), a few cents for the stopped machine | 2 to 5 s for the first request after an idle period (the machine starts, then Node loads the app's code); not measured | No free plan. Files are lost when the machine is replaced unless a volume is added (the large marks, kept thirty days) | fly.io, with a payment card |
+| **Render**, web service from the image | Free, or 7 USD (Starter: 512 MB, half a CPU) | Free: stops after 15 minutes idle and takes 30 to 60 s to come back, too slow for a tool call. Starter: none | 512 MB is tight for a box of 1,024 pixels with several criteria; no browser image in that memory. The free plan loses its files at each stop | render.com (GitHub sign-in works); a card for Starter |
+| **Cloudflare Containers**, behind a Worker | The Workers Paid plan, 5 USD, plus use (memory and CPU while a container runs) | A few seconds (Cloudflare's figure, not measured) | Needs a Worker in front (a short script and a `wrangler` configuration, not written here); a container's disk is lost when it sleeps; the smallest instances have 256 MB and 1 GB | Cloudflare, with the paid Workers plan |
+| **A small VPS** (Hetzner CX23: 2 CPU, 4 GB) with Docker and a reverse proxy, or **an Iconem server with Portainer** | About 4 EUR; nothing more on a server Iconem already runs | None | You keep it up to date (system, Docker, certificates). Room for the full image and the tile service | Hetzner, with a card; none for an Iconem server |
+
+Cloudflare Workers alone (no container) do not fit: the engine uses `sharp` and Node's file system.
+
+### Recommendation
+
+**Fly.io with the slim image** for the first public address: no server to maintain, HTTPS and a custom domain included, the machine stops when no one asks, and `mcp/fly.toml` is written. If Iconem would rather keep everything on its own machines, the Portainer stack (`mcp/docker-compose.yml`, full image and tile service) is the same result for no extra cost, with updates to do by hand.
+
+Steps on Fly.io, all yours (nothing below was run):
+
+1. Merge this work to `main`. The workflow [`docker-publish.yml`](https://github.com/Iconem/terrain-viewer/blob/main/.github/workflows/docker-publish.yml) then publishes `ghcr.io/iconem/terrain-viewer-mcp:slim`. On GitHub, check the package is public (Packages, the image, Package settings, Change visibility).
+2. Create an account on [fly.io](https://fly.io) and install `flyctl` (`winget install Fly-io.flyctl`), then `fly auth login`.
+3. Pick an app name, for example `terrain-viewer-mcp`. In `mcp/fly.toml` set `app`, `TV_ALLOWED_HOSTS` and `TV_PUBLIC_URL` to it (`<name>.fly.dev`).
+4. From the repository root: `fly launch --no-deploy --copy-config --config mcp/fly.toml --name <name>`, then `fly deploy --config mcp/fly.toml`.
+5. Check: `curl https://<name>.fly.dev/healthz`, then `npx @modelcontextprotocol/inspector` with the address `https://<name>.fly.dev/mcp` (Streamable HTTP), list the tools and call `find_areas`.
+6. For a domain of Iconem's: `fly certs add mcp.terrain-viewer.iconem.com --config mcp/fly.toml`, add the DNS record it prints, put that name in `TV_ALLOWED_HOSTS` and `TV_PUBLIC_URL`, and deploy again.
+7. In Claude: Settings, Connectors, Add custom connector, the `/mcp` address. Ask for a place; ask for flat areas.
+8. To keep the large marks across deploys: `fly volumes create marks --size 1 --config mcp/fly.toml` and a `[mounts]` section (`source = "marks"`, `destination = "/data/marks"`). Optional: small marks travel in the link.
+9. Then the directory: the submission steps are in [Getting a Verified listing](#getting-a-verified-listing).
+
+On an Iconem server instead: Portainer, Stacks, Add stack, Repository, compose path `mcp/docker-compose.yml`; set `MCP_HOST` to the public host name and have the HTTPS reverse proxy forward that name to port 3300. The stack sets `TV_TRUST_PROXY`, keeps the pictures and the large marks on volumes, and takes its pictures from the tile service.
 
 ### The tile service
 

@@ -10,6 +10,7 @@ import { buildViewUrl, viewToQuery } from "../tile-server/url.mjs"
 import { browser, withSettledPage, closeBrowser as closeRenderer } from "../tile-server/render.mjs"
 import { library } from "../tile-server/dem.mjs"
 import { plan, drawViewport, flatView } from "../tile-server/direct.mjs"
+import { marksText } from "./marks.mjs"
 
 export { browser, library }
 
@@ -154,11 +155,13 @@ const RENDER_URL = (process.env.TV_RENDER_URL || "").replace(/\/$/, "")
 async function render(view, { baseUrl, width, height, waitMs }) {
   // A flat view of the modes the direct engine draws: computed here, in a
   // fraction of a second, with no browser (direct.mjs).
-  if (flatView(view)) {
+  // Marks (the app's drawingUrl) are drawn by the app alone: the browser.
+  const marks = String(view.params?.drawingUrl ?? "").split(",").filter(Boolean).map((u) => u.replace(/%2C/g, ","))
+  if (flatView(view) && !marks.length) {
     const how = await plan(view, new URLSearchParams(Object.entries(view.params ?? {}).map(([k, v]) => [k, String(v)]))).catch(() => null)
     if (how?.engine === "direct") return { url: buildViewUrl(view, { baseUrl }), jpeg: await drawViewport(how, { lat: view.lat, lng: view.lng, zoom: view.zoom ?? 12, width, height, format: "jpg", baseUrl }), engine: "direct" }
   }
-  if (RENDER_URL) {
+  if (RENDER_URL && !marks.length) {
     const q = viewToQuery(view)
     q.set("width", String(width)); q.set("height", String(height))
     const res = await fetch(`${RENDER_URL}/render.jpg?${q}`, { signal: AbortSignal.timeout(90000) })
@@ -166,7 +169,11 @@ async function render(view, { baseUrl, width, height, waitMs }) {
     return { url: buildViewUrl(view, { baseUrl }), jpeg: Buffer.from(await res.arrayBuffer()) }
   }
   const url = buildViewUrl(view, { baseUrl, embed: true })
-  const jpeg = await withSettledPage(url, { width, height, waitMs }, (page) => page.screenshot({ type: "jpeg", quality: 80 }))
+  // The page asks for the marks by their address: answered from the
+  // address itself (marks.mjs), so a placeholder address works too. The
+  // drawing is added after the maps are idle: a moment more.
+  const answers = marks.map((u) => ({ url: u, body: marksText(u), contentType: "application/geo+json" })).filter((a) => a.body)
+  const jpeg = await withSettledPage(url, { width, height, waitMs: waitMs + (marks.length ? 1500 : 0), answers }, (page) => page.screenshot({ type: "jpeg", quality: 80 }))
   return { url: buildViewUrl(view, { baseUrl }), jpeg }
 }
 

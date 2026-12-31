@@ -113,8 +113,31 @@ export async function parseVector(data: ArrayBuffer, format: VectorFormat): Prom
   throw new Error("a Shapefile can only be loaded from a URL (its .dbf and .prj are fetched alongside)")
 }
 
+/** A GeoJSON data: address (RFC 2397, base64), as a link carries marks
+ *  without a server: `data:application/geo+json;name=Sites;base64,...`.
+ *  With `;enc=deflate` the bytes are raw deflate (four times more fits in a
+ *  link). Null when `url` is not one. */
+export function geoJsonDataUrl(url: string): { name: string | null; deflate: boolean; base64: string } | null {
+  const m = /^data:application\/(?:geo\+)?json((?:;[^;,]*)*);base64,([\s\S]*)$/i.exec(url)
+  if (!m) return null
+  const params = m[1].split(";").filter(Boolean).map((p) => p.split("="))
+  const name = params.find(([k]) => k.toLowerCase() === "name")?.[1]
+  let decoded: string | null = null
+  try { decoded = name ? decodeURIComponent(name).replace(/[-_]+/g, " ").trim() : null } catch { decoded = name ?? null }
+  // A "+" of the base64 read as a space by a query-string parser is put back.
+  return { name: decoded || null, deflate: params.some(([k, v]) => k.toLowerCase() === "enc" && v?.toLowerCase() === "deflate"), base64: m[2].replace(/ /g, "+") }
+}
+
+async function readGeoJsonDataUrl(d: { deflate: boolean; base64: string }): Promise<ArrayBuffer> {
+  let bytes: Uint8Array<ArrayBuffer>
+  try { bytes = Uint8Array.from(atob(d.base64), (c) => c.charCodeAt(0)) } catch { throw new Error("is a data: address whose base64 cannot be read") }
+  if (!d.deflate) return bytes.buffer
+  try { return await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer() } catch { throw new Error("is a data: address whose compressed content cannot be read") }
+}
+
 /** Layer name for a URL: its file name, without extension or query. */
 export function nameFromUrl(url: string): string {
+  if (/^data:/i.test(url)) return geoJsonDataUrl(url)?.name ?? "Marks"
   try {
     const last = decodeURIComponent(new URL(url).pathname.split("/").filter(Boolean).pop() ?? "")
     return last.replace(/\.[^./]+$/, "") || new URL(url).hostname
@@ -130,7 +153,9 @@ export async function fetchVector(url: string): Promise<{ geojson: FeatureCollec
  *  them in a worker, lib/drawing-import-client.ts); a Shapefile comes
  *  parsed, its loader fetching the files beside it. */
 export async function fetchVectorData(url: string): Promise<{ data: ArrayBuffer; format: VectorFormat } | { geojson: FeatureCollection; format: VectorFormat }> {
-  if (!/^https?:\/\//i.test(url)) throw new Error("expected an http(s) URL")
+  const inline = geoJsonDataUrl(url)
+  if (inline) return { data: await readGeoJsonDataUrl(inline), format: "geojson" }
+  if (!/^https?:\/\//i.test(url)) throw new Error("expected an http(s) URL, or a GeoJSON data: address")
   if (vectorFormatFromName(url) === "shp") {
     const [{ load }, { ShapefileLoader }] = await Promise.all([import("@loaders.gl/core"), import("@loaders.gl/shapefile")])
     const out = await load(url, ShapefileLoader, { shapefile: { shape: "geojson-table" }, gis: { reproject: true, _targetCrs: "WGS84" } } as any)

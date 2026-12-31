@@ -24,8 +24,13 @@ services:
       # The pictures come from the tile service below. Remove the line to
       # have this container render them itself.
       TV_RENDER_URL: http://terrain-viewer-tiles:3400
+      # Behind the reverse proxy: the rate limit (requests a minute per
+      # client) counts the address the proxy reports, not the proxy's.
+      TV_TRUST_PROXY: "1"
+      TV_RATE_PER_MIN: ${MCP_RATE_PER_MIN:-60}
     volumes:
       - pictures:/data/pictures
+      - marks:/data/marks
     # Chromium needs more shared memory than Docker's 64 MB default.
     shm_size: 1gb
 
@@ -47,4 +52,5 @@ services:
     shm_size: 1gb
 volumes:
   pictures:
+  marks:
   tiles:

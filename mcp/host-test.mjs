@@ -15,13 +15,16 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio"
 
 // HOST_VIEW=exact: a view the in-chat map draws by itself; otherwise one that needs the app's modes.
 // HOST_ARGS='{"lat":…,"modes":["hillshade","contours"]}': any view (the contours test of 2026-12-26).
+// HOST_TOOL=mark_on_map | find_areas | terrain_features with HOST_ARGS: a view with marks.
 const args = process.env.HOST_ARGS ? JSON.parse(process.env.HOST_ARGS) : process.env.HOST_VIEW === "exact"
   ? { lat: 45.9763, lng: 7.6586, zoom: 12.5, viewMode: "3d", modes: ["hillshade", "basemap"], place: "Matterhorn" }
   : { lat: 45.9763, lng: 7.6586, zoom: 12.5, viewMode: "3d", modes: ["hillshade", "slope"], place: "Matterhorn" }
 
 const client = new Client({ name: "tv-host-test", version: "0.0.0" })
 await client.connect(new StdioClientTransport({ command: process.execPath, args: ["server.mjs", "--stdio"], env: process.env }))
-const result = await client.callTool({ name: "open_view", arguments: args })
+const tool = process.env.HOST_TOOL || "open_view"
+const result = await client.callTool({ name: tool, arguments: args }, { timeout: 120000 })
+if (result.isError) { console.error(result.content?.[0]?.text); process.exit(1) }
 const page = (await client.readResource({ uri: "ui://terrain-viewer/view.html" })).contents[0]
 // HOST_ORIGIN=1: the view keeps an origin (a real host gives it one, on another address).
 // HOST_FRAMES=allow | deny | (unset: the host says nothing), to see the three cases.
@@ -36,7 +39,7 @@ const csp = `default-src 'none'; script-src 'unsafe-inline' ${process.env.HOST_W
 
 const host = `<!doctype html><meta charset="utf-8"><title>MCP Apps host test</title>
 <body style="font:14px system-ui;max-width:860px;margin:24px auto">
-<p><b>open_view</b> ${JSON.stringify(args).replace(/</g, "&lt;")}</p>
+<p><b>${tool}</b> ${JSON.stringify(args).slice(0, 400).replace(/</g, "&lt;")}</p>
 <pre id="log" style="font-size:11px;white-space:pre-wrap;opacity:.7"></pre>
 <iframe id="view" sandbox="allow-scripts${process.env.HOST_ORIGIN ? " allow-same-origin" : ""}" src="/view" style="width:100%;height:580px;border:0"></iframe>
 <script>

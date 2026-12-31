@@ -77,7 +77,9 @@ function showLive(data) {
     frame.setAttribute("referrerpolicy", "no-referrer")
     wrap.appendChild(frame)
   }
-  if (frame.src !== data.embedUrl) frame.src = data.embedUrl
+  // frameUrl: the marks inside the link itself, when their address is one only this page can answer.
+  const src = data.frameUrl || data.embedUrl
+  if (frame.src !== src) frame.src = src
   msg.hidden = true
 }
 
@@ -118,6 +120,19 @@ async function showPicture(data) {
 // the app's address (no frame, so no permission to frame a site is needed).
 // Every step says what the host let through, in the "?" line. When the
 // script is refused or no map appears, the picture takes over.
+// Marks (mark_on_map, find_areas, terrain_features): the app loads a drawing
+// by its address. The GeoJSON came with the tool result, so the request for
+// that address is answered here: no host has to allow it, and a server
+// without a public address can still show its marks.
+const marks = new Map() // address -> GeoJSON text
+const nativeFetch = window.fetch.bind(window)
+window.fetch = (input, init) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input && input.url
+  const text = url && marks.get(url)
+  return text ? Promise.resolve(new Response(text, { status: 200, headers: { "content-type": "application/geo+json" } })) : nativeFetch(input, init)
+}
+const keepMarks = (data) => { if (data && data.marksUrl && data.geojson) marks.set(data.marksUrl, JSON.stringify(data.geojson)) }
+
 let appStarted = false
 function showApp(data) {
   clear("app")
@@ -208,6 +223,8 @@ function liveUrl(data) {
   try {
     const full = new URL(data.url), embed = new URL(data.embedUrl), here = new URLSearchParams(location.search)
     for (const k of [...embed.searchParams.keys()]) if (!full.searchParams.has(k)) here.delete(k)
+    // The marks' address in this page may be one only this page answers: the link keeps its own.
+    if (data.marksUrl) { here.delete("drawingUrl"); for (const v of full.searchParams.getAll("drawingUrl")) here.append("drawingUrl", v) }
     full.search = here.toString()
     return full.toString()
   } catch { return data.url }
@@ -225,6 +242,7 @@ function show(data) {
   if (!data || !data.embedUrl) return
   if (current !== data) forced = null
   current = data
+  keepMarks(data)
   title.textContent = data.label || ""
   openBtn.hidden = false
   const { allowed, options, now } = mode(data)

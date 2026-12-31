@@ -15,6 +15,7 @@ import {
 import { TerraDrawMultiMapAdapter, drawPerf } from '@/lib/terra-draw-multi-map-adapter'
 import { Download, Upload, Trash2, MousePointer, MapPin, Maximize2, Minus, Pentagon, Square, Circle, Plus, Edit, Layers as LayersIcon, Repeat2, ChevronLeft, ChevronRight, ChevronDown, Target, Link, Loader2, RefreshCw, ArrowDownWideNarrow, ArrowUpNarrowWide, FolderInput } from 'lucide-react'
 import { fetchVectorData, nameFromUrl, vectorFormatFromName, VECTOR_FILE_ACCEPT } from '@/lib/remote-vector'
+import { sharedFeatureColor } from '@/lib/drawing-labels'
 import { prepareDrawingFeatures, prepareStoredLayer, DRAW_CHUNK_SIZE, type DrawingInput, type PreparedDrawing } from '@/lib/drawing-import-client'
 import { addFeaturesInChunks, LOAD_PROGRESS_MIN, nextPaint, showsLoadProgress } from '@/lib/terra-draw-bulk'
 import { chunked } from '@/lib/drawing-normalize'
@@ -633,8 +634,12 @@ function useDrawingImport(draw: TerraDraw | null, mapRef: RefObject<MapRef | nul
 
         // The layer list may have changed while the data was read.
         const existing = opts.sourceUrl ? layersRef.current.find((l) => l.sourceUrl === opts.sourceUrl) : undefined
-        const layer: DrawLayer = existing ?? fresh
         const chunks = prepared.chunks as unknown as GeoJSONFeature[][]
+        // A new layer takes the colour its features share (a `color`
+        // property, #rrggbb: the marks of the MCP server), else the next of
+        // the palette. A layer already known keeps the colours it has.
+        const fileColor = existing ? null : sharedFeatureColor(chunks.flat())
+        const layer: DrawLayer = existing ?? (fileColor ? { ...fresh, fillColor: `${fileColor}ff`, strokeColor: darkenHex(`${fileColor}ff`, 0.2) } : fresh)
         if (chunks[0]?.[0]?.properties?.layerId !== layer.id) {
             for (const c of chunks) for (const f of c) f.properties.layerId = layer.id
         }

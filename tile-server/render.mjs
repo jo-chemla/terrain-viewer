@@ -55,7 +55,7 @@ async function context() {
  *  have drawn everything, hides the interface, then hands the page to `use`.
  *  `bare` hides everything but the map itself (for a tile: no scale, no
  *  credits, no pills). `keys`: { mapboxKey, maptilerKey, cesiumIonKey }. */
-export async function withSettledPage(url, { width, height, waitMs = 0, bare = false, keys = {} }, use) {
+export async function withSettledPage(url, { width, height, waitMs = 0, bare = false, keys = {}, answers = [] }, use) {
   const ctx = await context()
   const page = await ctx.newPage()
   // A clean storage: no first-visit walkthrough over the map, the mound
@@ -69,6 +69,10 @@ export async function withSettledPage(url, { width, height, waitMs = 0, bare = f
       for (const [k, v] of Object.entries(keys)) if (v) localStorage.setItem(k, JSON.stringify(v))
     } catch { }
   }, keys)
+  // `answers`: [{ url, body, contentType }], requests of the page answered
+  // here instead of by the network (the MCP server's marks, which the app
+  // loads by address).
+  for (const a of answers) await page.route((u) => u.href === a.url, (route) => route.fulfill({ status: 200, contentType: a.contentType ?? "application/json", headers: { "access-control-allow-origin": "*" }, body: a.body }))
   await page.setViewportSize({ width, height })
   // Done when tile and data requests have stopped for a moment. Playwright's
   // "networkidle" never comes here (long-lived requests keep it busy), so

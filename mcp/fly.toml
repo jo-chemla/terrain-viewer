@@ -1,0 +1,46 @@
+# Terrain Viewer MCP server on Fly.io: the slim image (no browser), one small
+# machine that stops when idle and starts on the next request. Nothing here
+# is deployed by the repository: the steps are in
+# docs/content/docs/features/mcp-server.mdx ("Hosting").
+#
+#   fly launch --no-deploy --copy-config --config mcp/fly.toml --name <app>
+#   fly deploy --config mcp/fly.toml
+#
+# Change `app` and the two addresses below to the name you chose; with a
+# domain of your own (fly certs add mcp.example.com), put that name in both.
+app = "terrain-viewer-mcp"
+primary_region = "cdg"
+
+[build]
+  image = "ghcr.io/iconem/terrain-viewer-mcp:slim"
+
+[env]
+  PORT = "3300"
+  TV_ALLOWED_HOSTS = "terrain-viewer-mcp.fly.dev"
+  TV_PUBLIC_URL = "https://terrain-viewer-mcp.fly.dev"
+  # Fly's proxy reports the caller's address: the rate limit counts it.
+  TV_TRUST_PROXY = "1"
+  TV_RATE_PER_MIN = "60"
+  TV_MAX_CONCURRENT = "4"
+  TV_DEM_CACHE_MB = "96"
+
+[http_service]
+  internal_port = 3300
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 20
+    hard_limit = 40
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"
