@@ -303,10 +303,28 @@ def rem_stretch_inverse(u, stretch, rng, gamma):
     return c
 
 
+# lib/river-rem-style.ts REM_BELOW_NEAR, REM_BELOW_DEEP: ground lower than the
+# river, a sand that darkens with depth.
+REM_BELOW_NEAR = (201, 180, 138, 1)
+REM_BELOW_DEEP = (107, 86, 58, 1)
+
+
+def rem_below_stops(lo, rng, first):
+    """lib/river-rem-style.ts remBelowStops: the stops under the ramp, lowest
+    first. The ramp's first colour holds down to one band under the river
+    (4 % of the range, at least 0.2 m), the sand at two bands, the dark sand
+    at half the range below."""
+    anchor = min(lo, 0.0)
+    band = max(0.2, 0.04 * rng)
+    deep = max(rng / 2, 4 * band)
+    return [(anchor - deep, REM_BELOW_DEEP), (anchor - 2 * band, REM_BELOW_NEAR), (anchor - band, first)]
+
+
 def rem_paint(s, show="rem", steps=32):
     """lib/river-rem-style.ts buildRemColorExpression: the ramp read at
     steps + 1 even positions (chroma's RGB interpolation between its stops),
-    each colour placed at the height the stretch maps to it."""
+    each colour placed at the height the stretch maps to it. The REM display
+    (not the Elevation one) gets rem_below_stops under the ramp."""
     base = ramps().get(s["remColorRamp"]) or ramps().get("rem-mako")
     if not base:
         return None
@@ -332,15 +350,18 @@ def rem_paint(s, show="rem", steps=32):
         span = dom[i + 1] - dom[i]
         t = 0.0 if span <= 0 else min(1.0, max(0.0, (u - dom[i]) / span))
         return tuple(a + (b - a) * t for a, b in zip(cols[i], cols[i + 1]))
-    out, previous = [], -math.inf
+
+    def color(u):
+        r, g, b, a = at(1 - u if _bool(s["remInvertColorRamp"]) else u)
+        return (round(r), round(g), round(b), round(a, 3))
+    out, previous = ([] if elevation else rem_below_stops(lo, rng, color(0))), -math.inf
     for i in range(steps + 1):
         u = i / steps
         value = lo + rng * rem_stretch_inverse(u, stretch, rng, gamma)
         if not value > previous:
             value = previous + rng * 1e-6
         previous = value
-        r, g, b, a = at(1 - u if _bool(s["remInvertColorRamp"]) else u)
-        out.append((value, (round(r), round(g), round(b), round(a, 3))))
+        out.append((value, color(u)))
     return out
 
 
