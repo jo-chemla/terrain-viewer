@@ -19,10 +19,12 @@
 //     them from the website.
 //   - EveryLandmark (github.com/AlbertAZ1992/every-landmark): each model MIT. "Unplaced
 //     studies": no position and no heading. scripts/build-landmarks-everylandmark.mjs places
-//     the ones its rights ledger clears for download (Wikidata's point, OpenStreetMap's outline,
-//     the heading that fits it) and writes them to lib/landmark-index.json. The files are read
-//     from jsDelivr at a pinned commit, checked against the SHA-256 of their manifest, and turned
-//     to their heading here (lib/glb-turn.ts), since the library has none.
+//     the ones its catalog file clears for download (Wikidata's point, OpenStreetMap's outline,
+//     the heading that fits it) and writes them to lib/landmark-index.json, each with the date
+//     its rights review lapses: past that date the model is not drawn. The files are read
+//     from jsDelivr at a pinned commit (from GitHub's raw host when jsDelivr refuses), checked
+//     against the SHA-256 the catalog states, and turned to their heading here
+//     (lib/glb-turn.ts), since the library has none.
 //
 // An outline (replacementFootprint) is what tells the library which buildings to hide: those
 // whose center, or 40 % of whose area, is inside. Without one it hides the whole rectangle
@@ -55,14 +57,16 @@ export interface LandmarkSource { id: LandmarkSourceId; name: string; url: strin
  *  and Codriver's on the Eiffel Tower and Tower Bridge and level with Barrelman's on Hagia Sophia and the
  *  statue, and it is the one catalog whose positions and headings are ours (fitted to OpenStreetMap's
  *  outline by scripts/build-landmarks-everylandmark.mjs), not its authors'. So it only fills what the
- *  others lack: 11 of its 42 models are drawn when all five are on (pagodas of China and Japan, the
- *  Holstentor, St Basil's, Cape Hatteras, the Castillo de San Marcos). */
+ *  others lack: 25 of its 70 models are drawn when all five are on (release v1.3.0, 2027-01-01:
+ *  pagodas of China and Japan, the Forbidden City's gates and halls, the Potala, the Bayon,
+ *  Samarkand, Bukhara, Humayun's Tomb, the Holstentor, Ulm Minster, St Basil's, Cape Hatteras,
+ *  the Castillo de San Marcos). */
 export const LANDMARK_SOURCES: readonly LandmarkSource[] = [
   { id: "open", name: "Open Landmarks", url: "https://open-landmarks.benmaps.fr/", licence: "CC BY 4.0", licenceUrl: "https://open-landmarks.benmaps.fr/licenses/", about: "88 models, mostly Paris, then San Francisco and London", page: "Gallery of the models" },
   { id: "barrelman", name: "Barrelman Landmarks", url: "https://landmarks.barrelman.dev/", licence: "CC0", licenceUrl: "https://creativecommons.org/publicdomain/zero/1.0/", about: "over 3,700 models, two thirds of them in North America", page: "Map and viewer of the models" },
   { id: "opencities", name: "OpenCities", url: "https://opencities.dev/", licence: "ODbL 1.0", licenceUrl: "https://github.com/william-wei-zhu/opencities/blob/main/DATA-LICENSE.md", about: "167 hand-made models in 19 places: Warsaw, London, Tokyo, Prague, Düsseldorf, Baghdad", page: "The cities, to walk through" },
   { id: "codriver", name: "Codriver", url: "https://3d-assets.codriver.io/", licence: "CC BY 4.0", licenceUrl: "https://creativecommons.org/licenses/by/4.0/", about: "675 landmarks and bridges in 217 cities", page: "Gallery of the models" },
-  { id: "everylandmark", name: "EveryLandmark", credit: "EveryLandmark contributors", url: "https://everylandmark.7mlstudio.com/", licence: "MIT", licenceUrl: "https://github.com/AlbertAZ1992/every-landmark/blob/v1.2.0/LICENSE.md", about: "42 study models of monuments worldwide, placed here on OpenStreetMap's outlines", page: "Gallery of the models, with its rights ledger" },
+  { id: "everylandmark", name: "EveryLandmark", credit: "EveryLandmark contributors", url: "https://everylandmark.7mlstudio.com/", licence: "MIT", licenceUrl: "https://github.com/AlbertAZ1992/every-landmark/blob/v1.3.0/LICENSE.md", about: "70 study models of monuments worldwide, placed here on OpenStreetMap's outlines", page: "Gallery of the models, with its rights ledger" },
 ]
 export const LANDMARK_SOURCE_IDS = ["open", "barrelman", "opencities", "codriver", "everylandmark"] as const satisfies readonly LandmarkSourceId[]
 
@@ -211,10 +215,11 @@ type CodriverRow = [id: string, name: string, folder: number, anchor: LngLat, bo
 /** An EveryLandmark model as scripts/build-landmarks-everylandmark.mjs placed it. `heading`: degrees
  *  clockwise from north. `bytes` and `sha256`: the far file, then the near one. `placedBy`: the
  *  Wikidata id and the OpenStreetMap outline the place comes from, and what settled the heading
- *  when the outline alone did not. */
-export interface EveryLandmarkModel { id: string; name: string; anchor: LngLat; heading: number; bounds: Bounds; height: number; bytes: [number, number]; sha256: [string, string]; author: string; confidence: "high" | "medium"; placedBy: string; outline: string[] }
-type EveryLandmarkRow = [id: string, name: string, anchor: LngLat, heading: number, bounds: Bounds, height: number, bytes: [number, number], sha256: [string, string], author: number, confidence: "high" | "medium", placedBy: string, outline: string[]]
-interface EveryLandmarkPart { tag: string; commit: string; built: string; reviewBy: string; count: number; authors: string[]; fields: string[]; models: EveryLandmarkRow[] }
+ *  when the outline alone did not. `revision` and `expires`: the catalog's own, the day (UTC,
+ *  yyyy-mm-dd) its rights review lapses; a row without a date is never drawn. */
+export interface EveryLandmarkModel { id: string; name: string; anchor: LngLat; heading: number; bounds: Bounds; height: number; bytes: [number, number]; sha256: [string, string]; author: string; confidence: "high" | "medium"; placedBy: string; outline: string[]; revision: number; expires: string }
+type EveryLandmarkRow = [id: string, name: string, anchor: LngLat, heading: number, bounds: Bounds, height: number, bytes: [number, number], sha256: [string, string], author: number, confidence: "high" | "medium", placedBy: string, outline: string[], revision?: number, expires?: string]
+interface EveryLandmarkPart { tag: string; commit: string; catalog?: string; built: string; reviewBy: string; count: number; authors: string[]; fields: string[]; models: EveryLandmarkRow[] }
 interface LandmarkIndex {
   built: string
   barrelman: { release: string; count: number; outlines: Record<string, string[]> }
@@ -226,7 +231,13 @@ export const codriverModels = ({ folders, models }: { folders: string[]; models:
   (models as CodriverRow[]).map(([id, name, folder, anchor, bounds, height, bytes, outline]) => ({ id, name, folder: folders[folder], anchor, bounds, height, bytes, outline }))
 /** EveryLandmark's list out of the index, a row made a model again. Exported for its test. */
 export const everyLandmarkModels = ({ authors, models }: { authors: string[]; models: unknown[] }): EveryLandmarkModel[] =>
-  (models as EveryLandmarkRow[]).map(([id, name, anchor, heading, bounds, height, bytes, sha256, author, confidence, placedBy, outline]) => ({ id, name, anchor, heading, bounds, height, bytes, sha256, author: authors[author] ?? "", confidence, placedBy, outline }))
+  (models as EveryLandmarkRow[]).map(([id, name, anchor, heading, bounds, height, bytes, sha256, author, confidence, placedBy, outline, revision, expires]) => ({ id, name, anchor, heading, bounds, height, bytes, sha256, author: authors[author] ?? "", confidence, placedBy, outline, revision: revision ?? 0, expires: expires ?? "" }))
+/** Whether a model may still be drawn on `today` (yyyy-mm-dd, UTC): the catalog's own test,
+ *  `rights.expires > today`. Decided here, when the page runs, and not only when the index is
+ *  built: the site stays deployed for months, and a model must stop being drawn on the day its
+ *  review lapses even if nobody rebuilds. It comes back with a rebuild once the catalog has a
+ *  later date (the build warns 60 days ahead). */
+export const everyLandmarkCleared = (m: Pick<EveryLandmarkModel, "expires">, today: string) => m.expires > today
 let indexPromise: Promise<LandmarkIndex> | null = null
 /** Fetched once, when a source that needs it is first on (about 330 KB compressed). */
 const loadIndex = () => (indexPromise ??= import("./landmark-index.json").then((m) => m.default as unknown as LandmarkIndex, (err) => { indexPromise = null; throw err }))
@@ -501,23 +512,31 @@ async function codriverCatalog(): Promise<Catalog> {
 // --- EveryLandmark: placed here, read from a pinned commit, turned to its heading -----------
 
 /** Where a package's files are read: jsDelivr's copy of the repository at one commit, which never
- *  changes and allows a read from another site (the release assets on github.com do not). */
-const everyLandmarkFile = (commit: string, id: string, lod: string) => `https://cdn.jsdelivr.net/gh/AlbertAZ1992/every-landmark@${commit}/models/${id}/${lod}.glb`
+ *  changes and allows a read from another site (the release assets on github.com do not), then
+ *  GitHub's own raw host at the same commit. The second is there because jsDelivr answers 403
+ *  ("Package size exceeded the configured limit of 50 MB") to some first reads of release v1.3.0
+ *  and 200 to the same file later (2027-01-01); the hash check makes either copy the same file. */
+const everyLandmarkFile = (commit: string, id: string, lod: string) => [
+  `https://cdn.jsdelivr.net/gh/AlbertAZ1992/every-landmark@${commit}/models/${id}/${lod}.glb`,
+  `https://raw.githubusercontent.com/AlbertAZ1992/every-landmark/${commit}/models/${id}/${lod}.glb`,
+]
 /** Who a model is credited to beyond the catalog's own line. */
 const EVERYLANDMARK_CREDIT = "EveryLandmark contributors"
 /** What landmarksFetch needs to answer for a model: where it is, its heading, what it must hash to. */
-const everyLandmarkFiles = new Map<string, { url: string; heading: number; sha256: string }>()
+const everyLandmarkFiles = new Map<string, { urls: string[]; heading: number; sha256: string }>()
 
-/** EveryLandmark as a catalog. Exported for its test: the page opens it through catalogOf. */
-export async function everyLandmarkCatalog(part?: EveryLandmarkPart): Promise<Catalog> {
+/** EveryLandmark as a catalog, without the models whose rights review has lapsed on `today`.
+ *  Exported for its test: the page opens it through catalogOf. */
+export async function everyLandmarkCatalog(part?: EveryLandmarkPart, today = new Date().toISOString().slice(0, 10)): Promise<Catalog> {
   const list = part ?? (await loadIndex()).everylandmark
   const cells = new Map<string, LandmarkAsset[]>()
   let maxHeightM = 0
   for (const m of list ? everyLandmarkModels(list) : []) {
+    if (!everyLandmarkCleared(m, today)) continue
     maxHeightM = Math.max(maxHeightM, m.height)
     const lod = (name: "far" | "near", i: 0 | 1): LodRef => {
       const url = `${EVERYLANDMARK_MODEL}${list!.commit.slice(0, 12)}/${m.id}/${name}.glb`
-      everyLandmarkFiles.set(url, { url: everyLandmarkFile(list!.commit, m.id, name), heading: m.heading, sha256: m.sha256[i] })
+      everyLandmarkFiles.set(url, { urls: everyLandmarkFile(list!.commit, m.id, name), heading: m.heading, sha256: m.sha256[i] })
       return { url, bytes: m.bytes[i] }
     }
     const key = cellOf(m.anchor)
@@ -535,21 +554,27 @@ export async function everyLandmarkCatalog(part?: EveryLandmarkPart): Promise<Ca
 
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("")
 
-/** One model: its file as published, checked against the hash of its manifest, then turned to its
- *  heading. A file that is not the one that was placed is refused (502), never drawn. The check
- *  needs `crypto.subtle`, which a page has over https and on localhost. */
+/** One model: its file as published, checked against the hash the catalog states, then turned to
+ *  its heading. A file that is not the one that was placed is refused (502), never drawn. The
+ *  check needs `crypto.subtle`, which a page has over https and on localhost. The second address
+ *  is asked only when the first does not answer with a file. */
 async function everyLandmarkModel(url: string, init?: RequestInit): Promise<Response> {
   const file = everyLandmarkFiles.get(url)
   if (!file) return new Response("", { status: 404 })
-  const res = await fetch(file.url, { signal: init?.signal, cache: "force-cache" })
-  if (!res.ok) return new Response("", { status: res.status })
-  const bytes = await res.arrayBuffer()
-  const subtle = globalThis.crypto?.subtle
-  if (subtle && hex(await subtle.digest("SHA-256", bytes)) !== file.sha256) {
-    console.warn(`[landmarks] everylandmark: ${file.url} is not the file that was placed`)
-    return new Response("", { status: 502 })
+  let status = 502
+  for (const from of file.urls) {
+    let res: Response
+    try { res = await fetch(from, { signal: init?.signal, cache: "force-cache" }) } catch (err) { if (init?.signal?.aborted) throw err; continue }
+    if (!res.ok) { status = res.status; continue }
+    const bytes = await res.arrayBuffer()
+    const subtle = globalThis.crypto?.subtle
+    if (subtle && hex(await subtle.digest("SHA-256", bytes)) !== file.sha256) {
+      console.warn(`[landmarks] everylandmark: ${from} is not the file that was placed`)
+      return new Response("", { status: 502 })
+    }
+    return new Response(turnGlb(bytes, file.heading), { headers: { "content-type": "model/gltf-binary" } })
   }
-  return new Response(turnGlb(bytes, file.heading), { headers: { "content-type": "model/gltf-binary" } })
+  return new Response("", { status })
 }
 
 const CATALOGS: Record<LandmarkSourceId, () => Promise<Catalog>> = {
