@@ -120,17 +120,41 @@ model without reading its licence. Related: [[watch-roof-shapes-mlt-meshes]], [[
   so half to two thirds stood off screen. `lib/landmark-view.ts` picks by the camera's pyramid (15 % margin), and keeps far
   models light. It wraps the private `residency.setWanted`; if a release renames it, the library's own choice is back.
 
-## EveryLandmark (added 2026-12-31, fifth and last in rank)
+## EveryLandmark (added 2026-12-31, fifth and last in rank; release v1.3.0 on 2027-01-01)
 
-github.com/AlbertAZ1992/every-landmark (Albert Zhang, the author of EveryCityMap), release v1.2.0, commit 64558a0b: 49 packages
+github.com/AlbertAZ1992/every-landmark (Albert Zhang, the author of EveryCityMap), release v1.3.0, commit e2fad8af: packages
 `models/<id>/{far,near}.glb` + manifest (bytes, sha256) + rights + LICENSE (MIT each). "Unplaced studies": no position, no heading.
-42 placed, 11 drawn when all five are on. Public write-up: landmarks.mdx, "EveryCityMap's landmarks" (placement table, left-out list).
+Catalog 86, 79 cleared, 70 placed (55 high, 15 medium), 9 left out, 25 drawn when all five are on. Public write-up: landmarks.mdx,
+"EveryCityMap's landmarks" (placement table, left-out list, what the author answered).
 
-- **Rights gate:** `rights/decisions.json` per id (`use`, `redistribution`, `expires`). The builder refuses anything but
-  `use: "download"` + redistribution + unexpired + MIT. `cn-tower` (after the release) is `preview`: never use. First review date
-  2027-12-30 (`reviewBy` in the index). The 900 models of the everycitymap.com site are NOT these and still have no licence: asked in
-  their issue 57 on 2026-12-31 (also for positions and a package list). Do not use them until a written yes.
-- **Hosting:** read from jsDelivr at the pinned commit (`cdn.jsdelivr.net/gh/AlbertAZ1992/every-landmark@<commit>/models/<id>/<lod>.glb`):
+- **The list is the catalog file** `https://everylandmark.7mlstudio.com/catalog.json` (their docs/development.md, "Read the catalog"),
+  read LIVE at each build, never from the cache. Filter = the maintainer's, word for word (`scripts/landmark-catalog.mjs`, tested by
+  lib/landmark-catalog.test.ts): `rights.access === "download" && rights.expires > today && download`. "preview" entries have no
+  `download`: never use (7 on 2027-01-01, the CN Tower among them).
+- **Pin:** `PIN` (tag + commit) in the build script. Every kept entry's ZIP must be of that tag, or the build throws: a later release is
+  taken by moving PIN, rebuilding, and LOOKING at the new models. Files are checked against the catalog's hashes and the manifest's.
+- **Expiry is decided at run time** (`everyLandmarkCleared`, `expires > today` UTC, in `everyLandmarkCatalog`): each row carries
+  `revision` and `expires`; a model stops being drawn the day its review lapses with no rebuild (the site stays deployed for months),
+  and comes back only with a rebuild from a catalog with a later date. Earliest: 2027-12-30. The build warns 60 days ahead.
+- **What the author answered** (issue 57, 2027-01-01): the 900 models of everycitymap.com are private, all rights reserved, coming into
+  EveryLandmark gradually with no schedule: do not use them. No positions or headings from OSM (ODbL) in his MIT packages: our fits stay
+  here. Self-hosting is allowed if each package's LICENSE, REUSE.txt and credit are kept.
+- **jsDelivr is not reliable for this release:** the repository is over its 50 MB limit, and first reads of a file answer 403 ("Package
+  size exceeded the configured limit of 50 MB"), then 200 later (all 158 files read in the end on 2027-01-01). The build reads two files
+  at a time and both the build and the app fall back to `raw.githubusercontent.com/<repo>/<commit>/…` (CORS `*`; the hash check makes
+  either copy the same file). If jsDelivr starts refusing for good, self-host (allowed, see above).
+- **Ensembles mapped in pieces:** `element` in PLACED may be a list (the Gate of Supreme Harmony and its side gates, the terrace of the
+  three halls): fitted to the pieces together, written "way/<first>+<n more>" in `placedBy`.
+- **A bridge: check the towers, not the deck.** The Golden Gate was 45 m off along its deck with a fit of 0.59; it is now anchored on the
+  middle of the two towers OSM maps. Brooklyn Bridge was not checked that way.
+- **A model smaller than its outline fits equally anywhere inside it** and a poor fit can be 17 degrees off (Old Point Loma): on a fit
+  under 0.6, compare the heading with the outline's own edges.
+- **Looking at them:** real Chrome through playwright-core of slides/node_modules (`channel: "chrome"`, `headless: false`), URL with
+  `landmarksSources=everylandmark&showRasterBasemap=true&basemapSource=esri&showHillshade=false`, top view and a 60 degree view, about a
+  minute a model on the dev server. In a top view a tall model leans away from the screen's middle (the sidebar shifts the map's
+  center): not a placement error. Count of drawn models: in the page, `import("/lib/landmark-sources.ts")` then `landmarksFetch` of all
+  five and the merged cells of each model.
+- **Hosting:** read from jsDelivr at the pinned commit, then GitHub raw (see above) (`cdn.jsdelivr.net/gh/AlbertAZ1992/every-landmark@<commit>/models/<id>/<lod>.glb`):
   CORS `*`, `model/gltf-binary`, immutable. Release assets on github.com have no CORS header (unusable in a browser); raw.githubusercontent
   has CORS but a 5 minute cache. Nothing is rehosted, nothing to upload. The app re-checks the SHA-256 of each file (`crypto.subtle`) and
   answers 502 on a mismatch. Desktop: not bundled, read online like Barrelman and Codriver.
@@ -147,6 +171,6 @@ github.com/AlbertAZ1992/every-landmark (Albert Zhang, the author of EveryCityMap
   (with the reason shown in the docs). Four fronts came out wrong from the fit alone (Angkor Wat, Castillo de San Marcos, Lincoln
   Memorial, White Tower) and the Brandenburg quadriga faced west: after a new release, rebuild and LOOK at every
   new model over imagery before committing the index. `--review` also writes the would-be-left-out models: never commit that index.
-- **Index:** `everylandmark` part of lib/landmark-index.json (rows per `fields`; 577 KB, 130 bytes a model with it).
+- **Index:** `everylandmark` part of lib/landmark-index.json (rows per `fields`; 592 KB, 133 bytes a model with it).
   scripts/build-landmark-index.mjs keeps that part when it rebuilds the rest (shared writer: scripts/landmark-index-file.mjs).
-- **Credit:** `LandmarkSource.credit` ("EveryLandmark contributors", MIT, links) + the package's author when it names one (hpppxl on 5).
+- **Credit:** `LandmarkSource.credit` ("EveryLandmark contributors", MIT, links) + the package's author when it names one (hpppxl on 33 of 70).

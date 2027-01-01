@@ -5,7 +5,7 @@ import { gzipSync } from "node:zlib"
 import assert from "node:assert/strict"
 import index from "./landmark-index.json"
 import { createHash } from "node:crypto"
-import { cellOf, codriverModels, decodeOutline, everyLandmarkCatalog, everyLandmarkModels, LANDMARK_SOURCE_IDS, LANDMARK_SOURCES, landmarksCredit, landmarksFetch, landmarkSourceOf, MERGED_CATALOGUE_URL, mergeLandmarks, neighborsNear, openCitiesCatalog, samePlace, shareInside, type LandmarkAsset, type LandmarkSourceId } from "./landmark-sources"
+import { cellOf, codriverModels, decodeOutline, everyLandmarkCatalog, everyLandmarkCleared, everyLandmarkModels, LANDMARK_SOURCE_IDS, LANDMARK_SOURCES, landmarksCredit, landmarksFetch, landmarkSourceOf, MERGED_CATALOGUE_URL, mergeLandmarks, neighborsNear, openCitiesCatalog, samePlace, shareInside, type LandmarkAsset, type LandmarkSourceId } from "./landmark-sources"
 
 // Near the equator a hundred-thousandth of a degree is 1.11 m both ways.
 const M = 1 / 111319.49
@@ -392,7 +392,16 @@ test("EveryLandmark: the index holds placed models only, each with its files' ha
   assert.equal(models.length, part.count)
   assert.match(part.commit, /^[0-9a-f]{40}$/)
   assert.match(part.reviewBy, /^\d{4}-\d\d-\d\d$/)
+  assert.match(part.tag, /^v\d+\.\d+\.\d+$/)
+  assert.equal((part as { catalog?: string }).catalog, "https://everylandmark.7mlstudio.com/catalog.json")
   assert.equal(new Set(models.map((m) => m.id)).size, models.length)
+  // Each with the catalog's revision and the day its rights review lapses: later than the build, none before the part's own first date.
+  for (const m of models) {
+    assert.ok(Number.isInteger(m.revision) && m.revision >= 1, `${m.id}: revision ${m.revision}`)
+    assert.match(m.expires, /^\d{4}-\d\d-\d\d$/, m.id)
+    assert.ok(m.expires > part.built && m.expires >= part.reviewBy, `${m.id}: ${m.expires}`)
+  }
+  assert.ok(models.some((m) => m.expires === part.reviewBy))
   for (const m of models) {
     const [w, s, e, n] = m.bounds
     assert.ok(m.anchor[0] > w && m.anchor[0] < e && m.anchor[1] > s && m.anchor[1] < n, `${m.id}: anchor in its bounds`)
@@ -407,15 +416,15 @@ test("EveryLandmark: the index holds placed models only, each with its files' ha
     for (const [outer] of decodeOutline(m.outline)) for (const [px, py] of outer) assert.ok(px > w - pad && px < e + pad && py > s - pad && py < n + pad, `${m.id}: ${px}, ${py}`)
   }
   // Not cleared for download in their ledger, or not placed with confidence: never in the index.
-  for (const id of ["cn-tower", "stonehenge", "petra-treasury", "corner-tower"]) assert.ok(!models.some((m) => m.id === id), id)
+  for (const id of ["cn-tower", "parthenon", "gateway-arch", "stonehenge", "petra-treasury", "corner-tower", "heidelberg-castle", "sheikh-lotfollah-mosque"]) assert.ok(!models.some((m) => m.id === id), id)
   // A known feature settled these: the statue looks south-east, the Lincoln Memorial's steps are east.
   const heading = (id: string) => models.find((m) => m.id === id)!.heading
   assert.ok(Math.abs(heading("statue-of-liberty") - 332) < 10 && Math.abs(heading("lincoln-memorial") - 270) < 5)
 })
 
-const everyPart = (far: Uint8Array, hash = createHash("sha256").update(far).digest("hex")) => ({
+const everyPart = (far: Uint8Array, hash = createHash("sha256").update(far).digest("hex"), expires: string | null = "2099-01-01") => ({
   tag: "v9", commit: "abcdef0123456789abcdef0123456789abcdef01", built: "2026-12-31", reviewBy: "2027-12-30", count: 1, authors: ["hpppxl", "EveryLandmark contributors"], fields: [],
-  models: [["lighthouse", "A Lighthouse", [2.3, 48.85], 90, [2.2995, 48.8497, 2.3005, 48.8503], 40, [far.length, far.length], [hash, hash], 0, "high", "Q1 way/1", []]],
+  models: [["lighthouse", "A Lighthouse", [2.3, 48.85], 90, [2.2995, 48.8497, 2.3005, 48.8503], 40, [far.length, far.length], [hash, hash], 0, "high", "Q1 way/1", [], ...(expires === null ? [] : [1, expires])]],
 }) as unknown as NonNullable<Parameters<typeof everyLandmarkCatalog>[0]>
 
 test("EveryLandmark: a catalog of its own, far and near files, the author credited", async () => {
@@ -431,6 +440,41 @@ test("EveryLandmark: a catalog of its own, far and near files, the author credit
   assert.equal(asset.attribution, "hpppxl (EveryLandmark)")
   assert.deepEqual(await catalog.cell("0/0"), [])
   assert.deepEqual([...(await everyLandmarkCatalog({ ...everyPart(new Uint8Array(4)), models: [] })).occupied], [])
+})
+
+test("EveryLandmark: a model whose rights review has lapsed is not drawn, nor one without a date", async () => {
+  const file = oneTriangle([10, 0, 0, 0, 0, 2, 0, 0, 0]), hash = createHash("sha256").update(file).digest("hex"), key = cellOf([2.3, 48.85])
+  const drawn = async (expires: string | null, today: string) => (await (await everyLandmarkCatalog(everyPart(file, hash, expires), today)).cell(key)).length
+  assert.equal(await drawn("2027-12-30", "2027-01-01"), 1)
+  assert.equal(await drawn("2027-12-30", "2027-12-29"), 1)
+  assert.equal(await drawn("2027-12-30", "2027-12-30"), 0, "the catalog's own test: expires > today")
+  assert.equal(await drawn("2027-12-30", "2028-03-01"), 0)
+  assert.equal(await drawn(null, "2027-01-01"), 0, "a row of an index built before the date was recorded")
+  // Nothing of it is left in the catalog: no occupied cell, no height.
+  const lapsed = await everyLandmarkCatalog(everyPart(file, hash, "2027-12-30"), "2028-01-01")
+  assert.deepEqual([...lapsed.occupied], []); assert.equal(lapsed.maxHeightM, 0)
+  assert.equal(everyLandmarkCleared({ expires: "2027-12-31" }, "2027-12-30"), true)
+  // Today's date when none is given: the committed index is drawn today.
+  assert.ok((await everyLandmarkCatalog(index.everylandmark as unknown as NonNullable<Parameters<typeof everyLandmarkCatalog>[0]>)).occupied.size > 0)
+})
+
+test("EveryLandmark: when jsDelivr refuses a file, GitHub's copy of the same commit is asked, and held to the same hash", async () => {
+  const file = oneTriangle([10, 0, 0, 0, 0, 2, 0, 0, 0])
+  const asked: string[] = []
+  let raw: Uint8Array = file
+  const serve = (url: URL) => { asked.push(url.host); return url.host === "cdn.jsdelivr.net" ? new Response("Package size exceeded the configured limit of 50 MB.", { status: 403 }) : new Response(raw as BodyInit) }
+  const get = landmarksFetch(["everylandmark"])
+  await withServer(serve, async () => {
+    const [asset] = await (await everyLandmarkCatalog(everyPart(file))).cell(cellOf([2.3, 48.85]))
+    const res = await get(asset.lods.low.url)
+    assert.equal(res.status, 200)
+    assert.deepEqual(asked, ["cdn.jsdelivr.net", "raw.githubusercontent.com"])
+    const [x, , z] = firstCorner(await res.arrayBuffer())
+    assert.ok(Math.abs(x) < 1e-4 && Math.abs(z - 10) < 1e-4)
+    raw = oneTriangle([11, 0, 0, 0, 0, 2, 0, 0, 0]) // not the file that was placed
+    const warn = console.warn; console.warn = () => {}
+    try { assert.equal((await get(asset.lods.low.url)).status, 502) } finally { console.warn = warn }
+  })
 })
 
 test("EveryLandmark: a model is read at the pinned commit, checked against its manifest's hash, and turned to its heading", async () => {

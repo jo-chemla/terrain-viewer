@@ -59,10 +59,10 @@ Overture's is used without a Protomaps key: a worker rewrites each zoom 13 tile 
 | [Barrelman Landmarks](https://landmarks.barrelman.dev/) | 3,724 | 3,707 | 249 places, two thirds of the models in North America | CC0 |
 | [OpenCities](https://opencities.dev/) | 167 | 95 | 19 places: Warsaw 34, London 30, Tokyo 17, Prague 14, Düsseldorf 14, Baghdad 13 | ODbL 1.0, each model MIT, CC BY 4.0 or ODbL |
 | [Codriver](https://3d-assets.codriver.io/) | 675 | 411 | 217 cities, 99 bridges among them | CC BY 4.0 |
-| [EveryLandmark](https://everylandmark.7mlstudio.com/) | 42 placed, of 49 | 11 | Monuments worldwide: 13 in the United States, 6 in China, 5 in Japan | MIT, each model |
-| **Together** | **4,696** | **4,308** | | |
+| [EveryLandmark](https://everylandmark.7mlstudio.com/) | 70 placed, of 79 | 25 | Monuments worldwide: 14 in the United States, 9 in China, 7 in the United Kingdom, 6 in Germany | MIT, each model |
+| **Together** | **4,724** | **4,322** | | |
 
-Counted on 2026-12-29 (Barrelman had 3,114 models on 2026-12-16), OpenCities on 2026-12-26. The first two are read live and grow; Codriver's list is the app's own copy of that day, and OpenCities' models are a converted copy of 2026-12-26. EveryLandmark's are its release v1.2.0 of 2026-12-31, placed that day. In the sidebar, the arrow at the end of each catalog's row opens its page: a gallery of the models, and for Barrelman a map of them.
+Counted on 2026-12-29 (Barrelman had 3,114 models on 2026-12-16), OpenCities on 2026-12-26. The first two are read live and grow; Codriver's list is the app's own copy of that day, and OpenCities' models are a converted copy of 2026-12-26. EveryLandmark's are its release v1.3.0 of 2027-01-01, placed that day. In the sidebar, the arrow at the end of each catalog's row opens its page: a gallery of the models, and for Barrelman a map of them.
 
 **Barrelman Landmarks** is the work of Alex Wohlbruck, with OnlyHudson and a few others, since October 2026. Alex Wohlbruck also makes the mapping app Parchment, which draws these models. Each one is a short program, nearly always written with Claude, from OpenStreetMap footprints, published heights, photos and, in the United States, lidar. Out of 3,115 models on 2026-12-17:
 
@@ -93,7 +93,7 @@ Counted on 2026-12-29 (Barrelman had 3,114 models on 2026-12-16), OpenCities on 
 - It starts from Montréal and the rest of Québec, then the best-known buildings of large cities: 576 buildings and 99 bridges.
 - Each model has a far version (94 KB at the median, 79 MB in all) and a near one (250 KB, 230 MB in all).
 
-**EveryLandmark** ([gallery](https://everylandmark.7mlstudio.com/), [code](https://github.com/AlbertAZ1992/every-landmark)) is Albert Zhang's open set of landmark models, published on 2026-12-31: each one a package with a far and a near GLB, a manifest with their hashes, and its own MIT licence. They are studies in flat colors, in metres, with no position and no heading: the app places them itself. 42 of the 49 are drawn; [how they were cleared, placed and checked](#everycitymaps-landmarks) is below.
+**EveryLandmark** ([gallery](https://everylandmark.7mlstudio.com/), [code](https://github.com/AlbertAZ1992/every-landmark)) is Albert Zhang's open set of landmark models, published on 2026-12-31: each one a package with a far and a near GLB, a manifest with their hashes, and its own MIT licence. They are studies in flat colors, in metres, with no position and no heading: the app places them itself. Its catalog lists 86 models, 79 of them cleared for download, and 70 of those are placed; [how they were cleared, placed and checked](#everycitymaps-landmarks) is below.
 
 ![Saint Basil's Cathedral in Moscow as a 3D model with its striped and patterned onion domes, beside the red wall and the Spasskaya Tower of the Kremlin](/screenshots/landmarks/everylandmark-moscow-st-basils.jpg)
 
@@ -103,13 +103,17 @@ Counted on 2026-12-29 (Barrelman had 3,114 models on 2026-12-16), OpenCities on 
 
 <p className="text-sm text-fd-muted-foreground italic">The Castillo de San Marcos, which only EveryLandmark has: placed on OpenStreetMap's outline, its entrance turned to the ravelin in the south · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=17.3&lat=29.8977&lng=-81.3114&pitch=55&bearing=0&showRasterBasemap=true&basemapSource=esri&showHillshade=false&showLandmarks=true&landmarksTrees=false" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
 
+![The Registan in Samarkand in 3D over an aerial picture: two madrasas as sand-colored models with turquoise domes and tiled portals on two sides of the paved square, the third madrasa a plain white block](/screenshots/landmarks/everylandmark-samarkand-registan.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">The Registan in Samarkand, from release v1.3.0: the Tilya-Kori Madrasa (left) and the Sher-Dor Madrasa (right), each turned to face the square. The third madrasa is not in the catalog and stays a plain block · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=17.3&lat=39.6551&lng=66.9757&pitch=58&bearing=20&showRasterBasemap=true&basemapSource=esri&showHillshade=false&showLandmarks=true&landmarksTrees=false&landmarksSources=everylandmark" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
+
 **One building, one model.** Two models stand for the same place when their outlines overlap by 30 % of the smaller one. A bridge or a statue has no building under it: there, the position, the size and the name decide. The app then keeps one:
 
 - **Open Landmarks first.** It is the only one with reviewed models (24 approved, the rest drafts), and the one the app has drawn from the start.
 - **Then Barrelman Landmarks.** Compared side by side on six places (the Colosseum, Tower Bridge, the Capitol in Washington, the Shard, Walt Disney Concert Hall, Cologne Cathedral), its models looked better or as good, but for the Shard. They are also lighter, and their outlines come from the mapped buildings themselves.
 - **Then OpenCities.** Compared on five places (the Gherkin, the Elizabeth Tower, St Paul's, the Colosseum, Tokyo Tower): up close its hand-made models are the finest on St Paul's and the Elizabeth Tower, with gilded clock faces; Barrelman's Colosseum and Tokyo Tower are better; it is ahead of Codriver on the Colosseum and St Paul's. It stays under Barrelman because its detailed models are heavier (136 KB at the median against 30) and because the app holds a copy of one day, while the two catalogs above are read live. 95 of its 167 models are drawn: nearly all of Warsaw, Düsseldorf, Baghdad and Rio, 5 of London's 30.
 - **Then Codriver**, for everything the others do not have: 420 models.
-- **Then EveryLandmark.** Compared on four places (the Eiffel Tower, Tower Bridge, Hagia Sophia, the Statue of Liberty, 2026-12-31): its models are simpler than Barrelman's and Codriver's on the tower and the bridge, and level with Barrelman's on Hagia Sophia and the statue. It is also the one catalog whose positions and headings are ours and not its authors'. So it fills what the others lack: 11 of its 42 models are drawn (five pagodas and gates of China and Japan, the Hall of Prayer in Beijing, the Holstentor, Saint Basil's, the Cape Hatteras lighthouse, the Castillo de San Marcos).
+- **Then EveryLandmark.** Compared on four places (the Eiffel Tower, Tower Bridge, Hagia Sophia, the Statue of Liberty, 2026-12-31): its models are simpler than Barrelman's and Codriver's on the tower and the bridge, and level with Barrelman's on Hagia Sophia and the statue. It is also the one catalog whose positions and headings are ours and not its authors'. So it fills what the others lack: 25 of its 70 models are drawn (pagodas and gates of China and Japan, the Meridian Gate and the halls of the Forbidden City, the Potala Palace, the Bayon, the mosques and tombs of Samarkand, Bukhara and Isfahan, Humayun's Tomb, the Brihadisvara Temple, the Holstentor, Ulm Minster, Hohenzollern Castle, Saint Basil's, the Cape Hatteras lighthouse, the Castillo de San Marcos).
 - **The whole place wins over a small part of it.** Codriver's Tower of London replaces Barrelman's White Tower alone.
 
 The choice is made from the catalogs' lists, before any model is downloaded. Once a model is drawn, another catalog's never takes its place.
@@ -122,7 +126,7 @@ To see another catalog's version of a building, uncheck the ones above it. The m
 
 **Which buildings are hidden.** The Overture buildings whose center, or 40 % of whose area, is inside the model's outline. Open Landmarks gives its outlines. Barrelman's come from its repository, traced on the OpenStreetMap buildings each model replaces; a hole under 5,000 m² in one is filled, and the outline is made 1.5 m larger, since what is mapped apart inside or along a building stood through its model (the legs of Tokyo Tower, each face a red roof 40 m high). OpenCities names the OpenStreetMap buildings each model replaces: their outlines are asked from OpenStreetMap once, when the models are converted, and made 1.5 m larger in the same way (139 models; 16 more are drawn from the model, as a wing or a bridge; 12 statues and signs hide nothing). Codriver gives none: they are drawn from the models, seen from above, without what stays under 2.5 m. EveryLandmark's are the OpenStreetMap building each model was fitted to, with the model seen from above (many stand on a terrace). Under a bridge, only what its piers and towers stand on is hidden.
 
-**What is downloaded.** Nothing until Landmarks is on. Then, once, a 340 KB index (the outlines, Codriver's list and EveryLandmark's) and the two live lists. Then, from zoom 15, only the models in front of the camera, with a margin of 15 % of the screen: the 48 nearest at most, 1.5 MB over Midtown Manhattan. Nothing behind or beside the camera is fetched until you turn to it. A tower hidden by another one does count as in view. The frame rate there was the same with no model and with 48. OpenCities' models come from this site instead: a 58 KB list, then each model as a slice of one 29 MB file, never the whole file. The full desktop app carries that file and reads the slices from its own copy, so OpenCities' models also draw without a connection (the four other catalogs still come from their servers); the light desktop app does not carry it and reads the list and the slices from the website. The other models come straight from the catalogs' own servers, one file each, and your browser keeps them: Open Landmarks' and Barrelman's are never asked for twice while they stay in its cache. EveryLandmark's come from jsDelivr's copy of its repository at one commit, an address that never changes (12 MB for the 42 far files, 39 MB for the near ones, 0.27 and 0.74 MB at the median): each file is checked against the hash its manifest states, a file that differs is not drawn, and the model is turned to its heading in the browser, as the library places a model without one.
+**What is downloaded.** Nothing until Landmarks is on. Then, once, a 350 KB index (the outlines, Codriver's list and EveryLandmark's) and the two live lists. Then, from zoom 15, only the models in front of the camera, with a margin of 15 % of the screen: the 48 nearest at most, 1.5 MB over Midtown Manhattan. Nothing behind or beside the camera is fetched until you turn to it. A tower hidden by another one does count as in view. The frame rate there was the same with no model and with 48. OpenCities' models come from this site instead: a 58 KB list, then each model as a slice of one 29 MB file, never the whole file. The full desktop app carries that file and reads the slices from its own copy, so OpenCities' models also draw without a connection (the four other catalogs still come from their servers); the light desktop app does not carry it and reads the list and the slices from the website. The other models come straight from the catalogs' own servers, one file each, and your browser keeps them: Open Landmarks' and Barrelman's are never asked for twice while they stay in its cache. EveryLandmark's come from jsDelivr's copy of its repository at one commit, an address that never changes (20 MB for the 70 far files, 76 MB for the near ones, 0.29 and 1.25 MB at the median), and from GitHub's own copy of the same commit when jsDelivr refuses a file: each file is checked against the hash its catalog states, a file that differs is not drawn, and the model is turned to its heading in the browser, as the library places a model without one.
 
 **From far to near.** From zoom 17, a model that has a finer version is swapped for it in a single frame, if it stands near: the far ones in the same view keep their light version. The two are never drawn together. The details do change at that moment: the rose window of Notre-Dame appears.
 
@@ -133,7 +137,8 @@ To see another catalog's version of a building, uncheck the ones above it. The m
 - A Codriver model that covers only a part of a large mapped building leaves it standing around the model: 80 of its 675 models have a piece of at least 25 m² showing. The largest are at the ballparks of Baltimore and Anaheim.
 - With OpenCities alone checked, the outer faces of Tokyo Tower's legs still stand beside its model, dark red: OpenStreetMap maps each face as a building of its own, and OpenCities' model names only some of them as replaced. With all five catalogs, Barrelman's model is drawn there and hides them all.
 - A Barrelman model published after the index was built has no outline yet: the middle of its rectangle is used until the next build (`node scripts/build-landmark-index.mjs`). The index ships inside the app (577 KB on 2026-12-31) and grows with the catalogues, about 300 Barrelman models a week, so the build has no fixed size limit: it warns above 600 KB and stops only above 140 bytes per model (130 now), which catches a format mistake rather than growth.
-- EveryLandmark's models are studies, placed by a fit: a few are larger than the building mapped (the Old Point Loma lighthouse covers about twice its house), and eight headings are of medium confidence (see [the table](#everycitymaps-landmarks)). A new release of theirs is not read until `node scripts/build-landmarks-everylandmark.mjs` is run on its tag and the fronts are looked at again.
+- EveryLandmark's models are studies, placed by a fit: a few are larger than the building mapped (the Old Point Loma lighthouse is as high as the real one, 14 m, but half as wide again, so it covers about twice its house), and 15 places are of medium confidence (see [the table](#everycitymaps-landmarks)). A new release of theirs is not read until `node scripts/build-landmarks-everylandmark.mjs` is run on its tag and the fronts are looked at again.
+- Each EveryLandmark model carries the date its rights review lapses (2027-12-30 for the earliest). From that day the app no longer draws it, until the index is rebuilt from a catalog that gives a later date.
 - In a dense center, only the 48 models in view nearest to its middle are drawn. Signs and statues count among them.
 - If a catalog's server is down, the others are still drawn. A slow one is waited for, up to 4 seconds after the first catalog has answered. After that the others take its place, and they keep it until Landmarks is turned off and on, or the page is reloaded.
 
@@ -205,7 +210,7 @@ The next candidate is **[ImmersiveMap](https://immersivemap.dev/models/)**: 1,92
 | [Barrelman Landmarks](https://landmarks.barrelman.dev/) ([code](https://github.com/alexwohlbruck/landmarks)) | 3,724 in 249 places (2026-12-29): 2,537 in North America, 767 in Europe (London 61, Moscow 54, Hamburg 47, Istanbul 47, Cologne 45, Amsterdam 44, Copenhagen 39, Bremen 38), then Tokyo 49, Seoul 38, São Paulo 37, Dubai 30 | glTF in the Open Landmarks format, 2,300 triangles and 110 KB at the median (30 KB compressed); 700 have a finer level | CC0, position data ODbL | `*` | Done: a second address, and the outlines from its repository | **In the app** |
 | [Codriver 3D assets](https://github.com/codriver-io/codriver-3d-assets) (Codriver, Québec) | 675 in 217 cities: Paris 42, Montréal 28, San Francisco 25, Amsterdam 25, London 23, Toronto 20 | glTF, near and far versions, 311 MB in all | Models CC BY 4.0, code MIT | `*` | Done: an index, and outlines drawn from the models | **In the app** |
 | [OpenCities](https://github.com/william-wei-zhu/opencities) (William Wei Zhu and contributors; read 2026-12-26) | 167 in 19 places: Warsaw 34, London 30, Tokyo 17, Prague 14, Düsseldorf 14, Baghdad 13 | Its own format: a light shape in JSON (18 MB in all) and detailed binary files (32 MB) | Places ODbL 1.0; models MIT (86), ODbL (57), CC BY 4.0 (24) | `*` | Done: converted to glTF and served by this site, outlines from the OpenStreetMap buildings replaced | **In the app** |
-| [EveryLandmark](https://github.com/AlbertAZ1992/every-landmark) (Albert Zhang and contributors; read 2026-12-31) | 49 at release v1.2.0, monuments worldwide; 42 placed | glTF, a far and a near file (12 and 39 MB for the 42 placed); no position, no heading | MIT, each model, with a rights ledger | `*` on jsDelivr and the raw files, none on the release assets | Done: placed on Wikidata's point and OpenStreetMap's outline, turned in the browser | **In the app** |
+| [EveryLandmark](https://github.com/AlbertAZ1992/every-landmark) (Albert Zhang and contributors; read 2027-01-01) | 86 in the catalog at release v1.3.0, 79 to download, monuments worldwide; 70 placed | glTF, a far and a near file (20 and 76 MB for the 70 placed); no position, no heading | MIT, each model, with a rights ledger | `*` on jsDelivr and the raw files, none on the release assets | Done: placed on Wikidata's point and OpenStreetMap's outline, turned in the browser | **In the app** |
 | [ImmersiveMap](https://immersivemap.dev/models/) (Artem Bobkin and contributors) | 1,926: around Moscow 1,754, elsewhere 172 | glTF, up to three levels of detail, 382 KB a file at the median | CC0 for 1,781, CC BY-SA for 135, CC BY 4.0 for 10 | `*` | Medium: translate the list, add footprints | **Next candidate** |
 | [Offlined Landmarks 3D](https://github.com/Aruvaro-Chulvi/OfflinedLandmarks3D) (Álvaro C. Chulvi) | 173, of which 39 in Madrid, then the Colosseum and others | glTF, up to 150,000 triangles, 372 MB | CC BY 4.0 (or CC0) | `*` on the site and the raw files | Medium: each model must be turned to its heading, and some are cut to fit the ground | Good, later |
 | [3D Model Repository](https://3dmr.eu/) (OpenStreetMap, hosted by FOSSGIS) | 138, in about 70 places: Paris 14, Perth 9, Fürth 8. 132 OSM objects carry the `3dmr` tag | glTF, one level of detail, uneven: its Eiffel Tower is 10.7 MB | CC0 for 116, CC BY 4.0 for 22 | `*` | Medium: scale and direction are not checked, and the API does not give them | Too few today |
@@ -266,96 +271,143 @@ Pablo Heredia Pastor's [compilation](https://x.com/pabloheredia24/status/2137247
 | [Virtua.City](https://virtua.city) | Nine cities to fly through (Casablanca, Kyoto, London, Montréal, New York, Paris, San Francisco, Singapore, Tokyo), with a [3D Library](https://virtua.city/library) of landmarks, vehicles, people and wildlife: several dozen named towers of San Francisco among them | A viewer; no download offered | None stated for the models (the page credits its data sources only) | **No**: no licence and no files, so no positions either |
 | [Singapore in 3D](https://sg3d.chazrt.com) by Roy Tan | The centre of Singapore to cycle, fly or tour, by day, night and rain, from OpenStreetMap and Copernicus heights | A site; no download | None stated for the models | **No**: no licence, no files |
 | [Noosa Heads in 3D](https://noosa.tongesy.com) | Hastings Street and Main Beach to walk, "an unofficial recreation, made for fun" | A site; no download | None stated; part of its ground heights is CC BY-NC | **No**: no licence, no files, and part of its heights is non-commercial |
-| [EveryCityMap](https://everycitymap.com) by Albert Zhang (not in the compilation; see [below](#everycitymaps-landmarks)) | A city map and poster maker whose 3D view shows "908 original 3d landmarks" in 100 cities | GLB, a near and a far file for each landmark, with a position and a heading | None stated for the site's 900 models; the 49 of [EveryLandmark](https://github.com/AlbertAZ1992/every-landmark) are MIT | **Partly, in the app**: the EveryLandmark set (42 placed). The 900 others have no licence, and their files answer only to its own site |
+| [EveryCityMap](https://everycitymap.com) by Albert Zhang (not in the compilation; see [below](#everycitymaps-landmarks)) | A city map and poster maker whose 3D view shows "908 original 3d landmarks" in 100 cities | GLB, a near and a far file for each landmark, with a position and a heading | The site's 900 models are private, all rights reserved (the author, 2027-01-01); the 79 of [EveryLandmark](https://github.com/AlbertAZ1992/every-landmark) are MIT | **Partly, in the app**: the EveryLandmark set (70 placed). The 900 others are not to be used, and their files answer only to its own site |
 
 Also named in the post: [StreetShots](https://www.streetshots.io), a German service where municipal teams photograph streets and a model reads the traffic signs (its pictures are CC BY-SA 4.0), given as a place to find street-level imagery beside Mapillary and Panoramax; and a [guide to building 3D worlds in three.js with agents](https://x.com/div8k/status/2135876050848530511). The approaches it quotes without a link (single buildings rebuilt from Mapillary pictures on existing roof models, agents researching each building's height and floors, a reusable language to describe buildings, tall buildings and landmarks first) have no public catalog yet.
 
-So, as landmark sources: one is in (OpenCities) and one is a real candidate (WorldKit's hero buildings and trees). True Scale Earth is a whole city in its own format, not a set of landmarks. Three publish no files or licence. EveryCityMap's author has published 49 models as EveryLandmark under MIT, which are in; the site's 900 others still have no licence. A question from the post fits a landmark layer well: how much of a city has to be accurate for someone who lives there to recognise it?
+So, as landmark sources: one is in (OpenCities) and one is a real candidate (WorldKit's hero buildings and trees). True Scale Earth is a whole city in its own format, not a set of landmarks. Three publish no files or licence. EveryCityMap's author has published 79 models as EveryLandmark under MIT, which are in; the site's 900 others are private. A question from the post fits a landmark layer well: how much of a city has to be accurate for someone who lives there to recognise it?
 
 ### EveryCityMap's landmarks
 
 Two sets by the same author, Albert Zhang. **EveryLandmark** is open and in the app since 2026-12-31. The 900 landmarks of the **EveryCityMap** site are not.
 
-**EveryLandmark** ([repository](https://github.com/AlbertAZ1992/every-landmark), [gallery](https://everylandmark.7mlstudio.com/)) was published on 2026-12-31. Read at its release v1.2.0 (commit `64558a0b`): the README, `LICENSE.md`, `MAINTAINERS.md`, the skill's `rights.md` and `package.md`, `docs/development.md` and `rights/decisions.json`.
+**EveryLandmark** ([repository](https://github.com/AlbertAZ1992/every-landmark), [gallery](https://everylandmark.7mlstudio.com/)) was published on 2026-12-31. Read at its release v1.3.0 of 2027-01-01 (commit `e2fad8af`): the README, `LICENSE.md`, `MAINTAINERS.md`, `docs/development.md` and the [catalog file](https://everylandmark.7mlstudio.com/catalog.json) of its site.
 
-- **What a model is.** A folder `models/<id>/` with `far.glb` and `near.glb`, a manifest (size and SHA-256 of each file, height, units, axes), a rights record and a `LICENSE`. Plain glTF in metres, +X east, +Y up, +Z south, flat colors, no texture. A far file is 0.27 MB at the median, a near one 0.74 MB. Each is "an unplaced study": no coordinates, no heading, and some are simplified on purpose.
-- **Rights.** The code is MIT and each model carries its own MIT licence. Their ledger (`rights/decisions.json`) states for each model whether it may be downloaded and redistributed, and until when the decision holds. All 49 models of v1.2.0 are cleared for download and redistribution; the first decision to review is dated 2027-12-30. A 50th model added after the release, the CN Tower, is marked "preview": shown on their site only. It is not used. The build refuses any model whose ledger entry is not "download" with redistribution, has expired, or is not MIT.
-- **Where the files are read.** From jsDelivr's copy of the repository at that commit (`cdn.jsdelivr.net/gh/AlbertAZ1992/every-landmark@<commit>/models/<id>/far.glb`): open to other sites, the right file type, and an address that never changes. The release's own files on github.com are not readable from another site, and the raw files are kept only five minutes by a browser. Nothing is copied to our servers, so there is no `LICENSE` to carry beside a copy; the credit and the licence link are on the map. All 98 files were downloaded once and match the size and hash of their manifests, and the app checks the hash again on every file it draws.
-- **The credit.** "EveryLandmark contributors (MIT)", with links to the gallery and to `LICENSE.md`, then the author a package names (hpppxl for 5 of the 42).
+- **What a model is.** A folder `models/<id>/` with `far.glb` and `near.glb`, a manifest (size and SHA-256 of each file, height, units, axes), a rights record and a `LICENSE`. Plain glTF in metres, +X east, +Y up, +Z south, flat colors, no texture. A far file is 0.29 MB at the median, a near one 1.25 MB. Each is "an unplaced study": no coordinates, no heading, and some are simplified on purpose.
+- **The list.** One file, `catalog.json`, lists every model with its revision, its licence, its rights (whether it may be downloaded, until when, the credit), the hashes of its two files and, when it may be downloaded, a ZIP of the release. The build reads it with the filter its maintainer gives: rights "download", a review date later than today, and a ZIP. On 2027-01-01 that is 79 of 86 models. The 7 others are "preview": shown on their site only, with no ZIP, and never used (Bran Castle, Château Frontenac, the CN Tower, the Frauenkirche in Dresden, the Gateway Arch, the Parthenon, Sydney Harbour Bridge).
+- **A release is taken on purpose.** The build is pinned to a tag and its commit. The catalog is read live, and if it has moved to a later release the build stops and says so: a new release is read only after the pin is moved and the new models are looked at.
+- **When a right lapses.** Each model's review date is written to the app's index, and the app compares it with today's date when it runs: a model is no longer drawn from the day its review lapses (the earliest is 2027-12-30), with no rebuild needed. This is decided when the page runs and not only at build time, because the site stays online for months between two builds. The build also warns about any model whose date is less than 60 days away.
+- **Where the files are read.** From jsDelivr's copy of the repository at that commit (`cdn.jsdelivr.net/gh/AlbertAZ1992/every-landmark@<commit>/models/<id>/far.glb`): open to other sites, the right file type, and an address that never changes. The release's own files on github.com are not readable from another site. On 2027-01-01 jsDelivr refused some first reads of this release ("Package size exceeded the configured limit of 50 MB") and gave the same files a moment later, so the app asks GitHub's raw copy of the same commit when jsDelivr refuses. Nothing is copied to our servers, so there is no `LICENSE` to carry beside a copy; the credit and the licence link are on the map. All 158 files were downloaded once and match the size and hash of the catalog and of their manifests, and the app checks the hash again on every file it draws.
+- **The credit.** "EveryLandmark contributors (MIT)", with links to the gallery and to `LICENSE.md`, then the author a package names (hpppxl for 33 of the 70).
 
-**How they are placed** (`scripts/build-landmarks-everylandmark.mjs`, maths in `scripts/landmark-placement.mjs`, tested):
+**How they are placed** (`scripts/build-landmarks-everylandmark.mjs`, maths in `scripts/landmark-placement.mjs`, the catalog's filter in `scripts/landmark-catalog.mjs`, all tested):
 
-1. **The point**: Wikidata's coordinates (P625) of the monument, all in one query. The Hall of Prayer for Good Harvests has no item of its own and is found by its OpenStreetMap building.
-2. **The outline**: the OpenStreetMap building or structure at that point (one Overpass query for all), by its Wikidata tag, its name, or its shape.
-3. **The fit**: the model seen from above, cut above its terrace, is laid over the outline at every degree, then every quarter of a degree, and slid until the two overlap best. The overlap (shared area over total area, "fit" below) is 0.6 or more for a sure place. The model's middle goes where the fit puts it: 13 m from Wikidata's point on average, 98 m for Tokyo Station, whose point is the whole station.
-4. **The front.** An outline cannot tell a building from itself turned by a half or a quarter turn when its plan is symmetric. A square tower or pagoda looks the same either way, so nothing is lost. Elsewhere a known feature decides, checked on aerial imagery: the two towers of Notre-Dame and Cologne at the west end, the steps of the Lincoln Memorial to the east, the Statue of Liberty looking south-east, the quadriga of the Brandenburg Gate driving east.
+1. **The point**: Wikidata's coordinates (P625) of the monument, all in one query. 38 packages name their Wikidata item; for the others it was found by name and its label checked. The Hall of Prayer for Good Harvests has no item of its own and is found by its OpenStreetMap building.
+2. **The outline**: the OpenStreetMap building or structure at that point (one Overpass query for all), by its Wikidata tag, its name, or its shape. Three models are ensembles mapped in pieces, fitted to the pieces together: the Gate of Supreme Harmony with its two side gates, the three-hall terrace of the Hall of Supreme Harmony, and Mont-Saint-Michel, fitted to the island.
+3. **The fit**: the model seen from above, cut above its terrace, is laid over the outline at every degree, then every quarter of a degree, and slid until the two overlap best. The overlap (shared area over total area, "fit" below) is 0.6 or more for a sure place. The model's middle goes where the fit puts it: 17 m from Wikidata's point on average, 98 m for Tokyo Station, whose point is the whole station.
+4. **The front.** An outline cannot tell a building from itself turned by a half or a quarter turn when its plan is symmetric. A square tower or pagoda looks the same either way, so nothing is lost. Elsewhere a known feature decides, checked on aerial imagery: the two towers of Notre-Dame and Cologne at the west end, the steps of the Lincoln Memorial to the east, the bow of the White House to the south, the minaret of the Kalan Mosque at its south-east corner, the three bridges of Gyeonghoeru to the east.
 5. **The height** in each file is checked against its manifest, and the base is at zero: the model stands on the terrain.
 
-A place is **high** confidence when the fit is 0.6 or more and the outline or a known feature settles the heading (34 models), **medium** when the fit is between 0.4 and 0.6 or the front was only judged by eye (8). Below that the model is left out. Every placed model was then looked at in Chrome over Esri imagery, from above and from two sides, with the terrain on. Four fronts were wrong at first and were corrected from what was seen: Angkor Wat, the Castillo de San Marcos, the Lincoln Memorial and the White Tower.
+A place is **high** confidence when the fit is 0.6 or more and the outline or a known feature settles the heading (55 models), **medium** when the fit is between 0.4 and 0.6 or the place was judged by eye (15). Below that the model is left out. Every placed model was then looked at in Chrome over Esri imagery, from above and from a side, with the terrain on. Four fronts were wrong at first and were corrected from what was seen: Angkor Wat, the Castillo de San Marcos, the Lincoln Memorial and the White Tower. Two more of the first 42 were corrected on 2027-01-01: the Old Point Loma lighthouse was 17 degrees off its house and looked west (its door is on the east), and the Golden Gate Bridge was 45 m too far south.
 
 | Model | Heading | Fit | Heading settled by | Moved from Wikidata's point | Confidence |
 |---|---:|---:|---|---:|---|
+| Ali Qapu | 258.5° | 0.45 | by eye: the columned terrace looks east, over the square, its sides along the arcades | 19 m | medium |
 | Angkor Wat | 86.0° | 0.65 | a known feature: the entrance and its causeway to the west | 21 m | high |
 | Arc de Triomphe | 111.3° | 0.83 | the outline | 0 m | high |
+| Bayon | 269.0° | 0.48 | a known feature: the two libraries on either side of the east entrance | 20 m | medium |
 | Belém Tower | 4.0° | 0.79 | a known feature: the bastion toward the river, the tower on the land side | 26 m | high |
+| Bibi-Khanym Mosque | 263.0° | 0.74 | the outline | 30 m | high |
 | Blue Mosque | 359.8° | 0.88 | the outline | 15 m | high |
 | Brandenburg Gate | 259.0° | 0.60 | a known feature: the quadriga drives east, into the city | 1 m | medium |
+| Brihadisvara Temple | 249.5° | 0.57 | a known feature: the gateways to the east, the tower at the west end | 97 m | medium |
 | Brooklyn Bridge | 46.0° | 0.64 | the outline | 4 m | high |
+| Buckingham Palace | 237.0° | 0.83 | the outline | 37 m | high |
 | Cape Hatteras Lighthouse | 244.5° | 0.96 | the outline | 2 m | high |
 | Castillo de San Marcos | 357.5° | 0.62 | a known feature: the entrance and its bridge to the south, toward the ravelin | 13 m | high |
 | Cologne Cathedral | 86.8° | 0.75 | a known feature: the two towers at the west end | 13 m | high |
 | Eiffel Tower | 44.5° | 0.92 | the outline | 4 m | high |
 | Elizabeth Tower | 14.5° | 0.74 | the outline | 3 m | high |
 | Flatiron Building | 197.5° | 0.87 | the outline | 10 m | high |
+| Frauenkirche | 88.5° | 0.97 | the outline | 3 m | high |
+| Gate of Supreme Harmony | 358.3° | 0.68 | by eye: the same from both sides | 13 m | medium |
 | Geunjeongjeon Hall | 2.3° | 0.88 | the outline | 25 m | high |
 | Giant Wild Goose Pagoda | 2.5° | 0.91 | the outline | 9 m | high |
-| Golden Gate Bridge | 84.5° | 0.59 | by eye: the same from both ends | 42 m | medium |
+| Golden Gate Bridge | 84.7° | 0.59 | by eye: the middle of the two towers as OpenStreetMap maps them (way/1330832681, way/1329971884), the deck along the line between them | 6 m | medium |
+| Gur-e-Amir | 163.8° | 0.90 | the outline | 40 m | high |
+| Gwanghwamun | 2.8° | 0.74 | the outline | 22 m | high |
+| Gyeonghoeru | 357.0° | 0.62 | a known feature: the three bridges to the east | 10 m | high |
 | Hagia Sophia | 123.0° | 0.68 | a known feature: the entrance to the west-north-west, the apse opposite | 21 m | high |
 | Hall of Prayer for Good Harvests | 296.3° | 0.83 | the outline | 1 m | high |
+| Hall of Supreme Harmony | 358.8° | 0.79 | a known feature: the largest of the three halls at the south end of the terrace | 41 m | high |
 | Himeji Castle Main Keep | 3.3° | 0.93 | the outline | 39 m | high |
+| Hohenzollern Castle | 20.0° | 0.61 | a known feature: the wings at the north-west of the plateau, the ramp and its bastions at the south-east | 17 m | medium |
 | Holstentor | 89.3° | 0.78 | the outline | 8 m | high |
+| Humayun’s Tomb | 357.0° | 0.95 | the outline | 5 m | high |
 | Independence Hall | 9.3° | 0.69 | a known feature: the bell tower on the south side | 4 m | high |
 | Itsukushima Great Torii | 130.8° | 0.53 | the outline | 7 m | medium |
+| Kalan Mosque and Minaret | 262.5° | 0.88 | a known feature: the entrance to the east, the minaret at its south-east corner | 9 m | high |
 | Lincoln Memorial | 270.0° | 0.84 | a known feature: the steps to the east, toward the Reflecting Pool | 2 m | high |
 | Liuhe Pagoda | 0.5° | 0.97 | the outline | 5 m | high |
 | Longhua Pagoda | 357.0° | 0.41 | the outline | 5 m | medium |
+| Meridian Gate | 358.3° | 0.82 | the outline | 48 m | high |
+| Mont-Saint-Michel | 0.8° | 0.90 | a known feature: the village and the gate to the south, the wood on the north slope | 10 m | high |
 | Notre-Dame de Paris | 114.5° | 0.73 | a known feature: the two towers at the west end | 13 m | high |
-| Old Point Loma Lighthouse | 79.0° | 0.51 | by eye: the long side along the house in the imagery | 38 m | medium |
+| Old Point Loma Lighthouse | 276.0° | 0.51 | by eye: the sides along the house as mapped, 6 degrees east of north; the door to the east, toward the yard, the lean-to at the back on the west | 38 m | medium |
 | Old State House | 86.3° | 0.88 | the outline | 2 m | high |
 | Old Town Bridge Tower | 118.3° | 0.60 | by eye: the passage along the bridge | 14 m | medium |
+| Palace of Westminster | 277.0° | 0.60 | the outline | 51 m | medium |
+| Potala Palace | 349.8° | 0.76 | the outline | 59 m | high |
 | Queen Victoria Building | 267.0° | 0.82 | the outline | 29 m | high |
 | Rundetaarn | 44.3° | 0.85 | the outline | 1 m | high |
+| Sacré-Cœur | 355.8° | 0.89 | the outline | 17 m | high |
+| Shah Mosque | 176.3° | 0.58 | the outline | 16 m | medium |
+| Sher-Dor Madrasa | 78.5° | 0.87 | the outline | 21 m | high |
 | Saint Basil’s Cathedral | 145.5° | 0.87 | the outline | 3 m | high |
 | St Paul’s Cathedral | 85.5° | 0.83 | the outline | 8 m | high |
+| St. Stephen’s Cathedral | 125.0° | 0.93 | the outline | 3 m | high |
 | Statue of Liberty | 331.3° | 0.85 | a known feature: the statue looks south-east, down the harbor | 13 m | high |
 | Taj Mahal | 359.5° | 0.98 | a known feature: the main gate and the gardens to the south | 15 m | high |
+| Tilya-Kori Madrasa | 348.5° | 0.84 | the outline | 44 m | high |
+| Tōdai-ji Nandaimon | 359.5° | 1.00 | the outline | 7 m | high |
 | Tō-ji Five-Story Pagoda | 357.0° | 0.74 | the outline | 2 m | high |
 | Tokyo Station Marunouchi Building | 286.8° | 0.57 | the outline | 98 m | medium |
 | Tower Bridge | 113.5° | 0.68 | by eye: the same from both ends | 4 m | medium |
+| Ulm Minster | 88.5° | 0.83 | a known feature: the tower at the west end | 10 m | high |
 | United States Capitol | 91.0° | 0.66 | the outline | 16 m | high |
+| Victoria Memorial | 44.8° | 0.66 | the outline | 4 m | high |
 | Washington Monument | 88.8° | 0.98 | the outline | 0 m | high |
+| Wat Arun | 71.3° | 0.78 | the outline | 2 m | high |
+| White House | 358.5° | 0.78 | a known feature: the bow of the south portico | 14 m | high |
 | White Tower | 356.8° | 0.74 | a known feature: the stair to the south, the chapel's apse to the east | 8 m | high |
 | Woolworth Building | 31.3° | 0.85 | the outline | 11 m | high |
 | Bell Tower of Xi’an | 357.0° | 0.85 | the outline | 3 m | high |
+
+![The Forbidden City in Beijing in 3D over an aerial picture, seen from the south: the Meridian Gate with its two wings in front, then the Gate of Supreme Harmony across the first court, then three halls on a pale terrace, all with orange roofs and red walls](/screenshots/landmarks/everylandmark-beijing-forbidden-city.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">The axis of the Forbidden City from release v1.3.0: the Meridian Gate, the Gate of Supreme Harmony with its side gates, and the three halls on their terrace, each fitted to the pieces OpenStreetMap maps · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=16.2&lat=39.9142&lng=116.3907&pitch=58&bearing=0&showRasterBasemap=true&basemapSource=esri&showHillshade=false&showLandmarks=true&landmarksTrees=false&landmarksSources=everylandmark" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
 
 ![The Taj Mahal as a white 3D model with its dome and four minarets on its terrace, over an aerial picture of the gardens, the long pool and the Yamuna behind](/screenshots/landmarks/everylandmark-agra-taj-mahal.jpg)
 
 <p className="text-sm text-fd-muted-foreground italic">The Taj Mahal from EveryLandmark (by hpppxl, MIT), with that catalog alone checked: with all five, Barrelman's is drawn · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=17&lat=27.1749&lng=78.0421&pitch=60&bearing=0&showRasterBasemap=true&basemapSource=esri&showHillshade=false&showLandmarks=true&landmarksTrees=false&landmarksSources=everylandmark" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
 
-**Left out**, eight models:
+![Mont-Saint-Michel as a 3D model standing in the bay at low tide: the abbey and its spire at the top, the village on the slope, the ramparts and their towers around the foot](/screenshots/landmarks/everylandmark-mont-saint-michel.jpg)
+
+<p className="text-sm text-fd-muted-foreground italic">Mont-Saint-Michel, the one model that is a whole island: fitted to the island's outline, the village and the gate to the south. With all five catalogs on it is not drawn: another catalog has a model there · <a href="https://terrain-viewer.iconem.com/?appMode=terrain&viewMode=3d&zoom=16.6&lat=48.6358&lng=-1.5113&pitch=62&bearing=25&showRasterBasemap=true&basemapSource=esri&showHillshade=false&showLandmarks=true&landmarksTrees=false&landmarksSources=everylandmark" target="_blank" rel="noopener noreferrer">open in app ↗</a></p>
+
+**Left out**, nine models cleared for download. The seven of release v1.2.0 have the same files in v1.3.0 (same hashes), so nothing changed for them:
 
 | Model | Why |
 |---|---|
-| CN Tower | Not in the release; "preview" in their ledger (3D preview on their site only) |
 | Forbidden City Corner Tower | The Forbidden City has four such towers and the package names none |
+| Heidelberg Castle (new) | OpenStreetMap maps the castle as its grounds, 36,600 m², where the model is the ring of its buildings and walls (fit 0.20) |
 | Peace Tower (Ottawa) | The model is 21 m wide where OpenStreetMap maps the tower 12 m wide (fit 0.35) |
 | The Treasury at Petra | A front carved in a cliff: the model is a free-standing block of invented rock, 76 m by 54 m |
 | Rijksmuseum | A compressed study, 137 m by 44 m, where the museum is a block of 9,700 m² (fit 0.49) |
+| Sheikh Lotfollah Mosque (new) | The mosque is mapped with its corridor, 1,234 m², where the model is a dome behind a portal: the best fit (0.56) is 38 degrees off the axis of the square |
 | Songyue Pagoda | The model is 16 m wide where the pagoda is mapped 9 m wide (fit 0.36) |
 | Stonehenge | Stones, not a building: each is mapped apart and the package says its stones are approximate, so no heading can be fitted |
 | Sultan Abdul Samad Building | The model is the front range alone, a bar of 136 m by 21 m, where the building is a U of 7,150 m² (fit 0.32) |
 
-**Not checked.** The headings marked medium. The Golden Gate Bridge was seen along its deck only, not whole in one view: the model's towers are 1,326 m apart where the real ones are 1,280 m, so each stands about 20 m off its pier. Hagia Sophia's entrance side follows what the package states of its own front. The desktop apps read these files from jsDelivr like the website and draw none of them without a connection.
+**What was seen on the places that were in doubt** (Chrome, 2027-01-01, EveryLandmark alone):
+
+- **Golden Gate Bridge**, seen whole. The model was 45 m too far south along the deck. It is now set on the middle of the two towers as OpenStreetMap maps them. The model's towers are 1,260 m apart where the real ones are 1,284 m, so each stands 12 m short of its pier (57 m and 33 m before).
+- **Old Point Loma lighthouse.** Its height is right (14 m), its plan is not: 16.4 m by 11.4 m where the house is 12 m by 6.8 m with a lean-to. No single scale fixes both, so the size is left as published. Its heading was wrong and is corrected: along the house as mapped, the door to the east.
+- **Hagia Sophia**: the entrance to the west-north-west, the apse opposite, the four minarets at the corners, the sultans' tombs on its south-west side. Right.
+- **White Tower**: the stair on the south face and the apse on the east face, as in reality. The model puts its apse toward the north end of that face where the real one is at the south end: that is the model's own plan, and no turn gives both.
+- **The other medium headings**: the Brandenburg Gate is in line with the houses on either side; the Itsukushima torii stands on the real one, visible under it; the Longhua Pagoda is centered on its base, which is mapped wider than the model; the Old Town Bridge Tower has its passage along the bridge; Tokyo Station lies along the Marunouchi side with its front to the west; Tower Bridge has its towers on the piers.
+
+**Not checked.** The Brooklyn Bridge was not measured against its towers as the Golden Gate was. Mont-Saint-Michel's model carries its own rock and stands on the terrain's, so it may sit a few metres high: this was seen in one view and not measured. The desktop apps read these files online like the website and draw none of them without a connection.
 
 **The 900 landmarks of the EveryCityMap site** are another matter. [EveryCityMap](https://everycitymap.com) left Mapbox for the [ImmersiveMap](#immersivemap) web engine and announced "908 original 3d landmarks" ([post](https://x.com/Az1992Albert/status/2137590241011634329), 28 December 2026). Read on 2026-12-29 and 2026-12-30 from the site's own pages and scripts:
 
@@ -363,7 +415,7 @@ A place is **high** confidence when the fit is 0.6 or more and the outline or a 
 - **How they are positioned.** Each entry gives a Wikidata id, a longitude and latitude, a heading, a height, the buildings to hide and a camera view: all that the EveryLandmark packages lack.
 - **Licence.** None is stated: the [attribution](https://everycitymap.com/attribution) page credits the map data and not the models, and the [terms](https://everycitymap.com/terms) give rights on exported artwork only. A model with no licence is its author's alone.
 
-So they are still not usable. We asked on 2026-12-31, in [issue 57](https://github.com/AlbertAZ1992/every-landmark/issues/57) of the EveryLandmark repository: whether those 900 models will be published the same way, whether the packages could carry their position and heading, and whether a list of the packages could be published. An answer on positions would replace our fit, and its medium headings, with the author's own.
+**What the author answered** (2027-01-01, [issue 57](https://github.com/AlbertAZ1992/every-landmark/issues/57) of the EveryLandmark repository). The 900 models of the EveryCityMap site are private, all rights reserved: they will come into EveryLandmark gradually, with no schedule, and until then they are not to be used. EveryLandmark's models stay unplaced studies: he does not want positions or headings derived from OpenStreetMap (ODbL) in his MIT packages, so the fits above stay on our side. The list we asked for exists, it is the catalog file read above, and copying the models to another server is allowed under each package's MIT licence as long as its `LICENSE`, its `REUSE.txt` and the credit are kept.
 
 ### AI generators of 3D models
 
