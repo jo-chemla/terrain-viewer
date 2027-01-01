@@ -189,5 +189,7 @@ const lateRate = (last - rows[mid].heapMB) / (cycles - mid)
 console.log(`\nheap ${first} -> ${last} MB, ${((last - first) / cycles).toFixed(2)} MB a cycle; second half ${lateRate.toFixed(2)} MB a cycle`)
 if (out) writeFileSync(out, JSON.stringify({ kind, cycles, base, rows }, null, 1))
 await browser.close()
-const failAbove = Number(opt("fail-above", "NaN"))
+const failAboveRaw = opt("fail-above", "")
+const failAbove = failAboveRaw === "" ? NaN : Number(failAboveRaw)
+if (failAboveRaw !== "" && !Number.isFinite(failAbove)) { console.error(`FAIL: --fail-above=${failAboveRaw} is not a number`); process.exit(2) }
 if (lateRate > failAbove) { console.error(`FAIL: ${lateRate.toFixed(2)} MB a cycle in the second half, above ${failAbove}`); process.exit(1) }
