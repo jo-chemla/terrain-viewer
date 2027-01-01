@@ -741,11 +741,19 @@ function assertStacItem(item) {
     // The Elevation display: the terrain's own heights, no river needed.
     const abs = await valuesOf(await how("remShow=elevation"), "rem", rect)
     assert.ok(Math.abs(at(abs, 128, 128) - ground(lngAt(TX + 0.5, Z), latAt(TY + 0.5, Z))) < 0.1)
-    // Drawn with rem-magma over 0 to 10 m: the river the ramp's first colour.
-    const png = await draw(await how("remColorRamp=rem-magma&background=none"), rect)
-    const { data } = await sharp(png).raw().toBuffer({ resolveWithObject: true })
-    const px = [...data.subarray((128 * 256 + 128) * 4, (128 * 256 + 128) * 4 + 4)]
+    // Drawn with rem-magma over 0 to 10 m: the river the ramp's first colour
+    // (every river, so that this tile's own river is the reference).
+    const pixel = async (q) => {
+      const { data } = await sharp(await draw(await how(q), rect)).raw().toBuffer({ resolveWithObject: true })
+      return [...data.subarray((128 * 256 + 128) * 4, (128 * 256 + 128) * 4 + 4)]
+    }
+    const px = await pixel("remRiver=all&remColorRamp=rem-magma&background=none")
     assert.ok(Math.abs(px[0] - 252) < 6 && Math.abs(px[1] - 253) < 6 && Math.abs(px[2] - 191) < 12 && px[3] === 255, `the river #fcfdbf (${px})`)
+    // Against the main river, 5 m higher, the same place is ground below the
+    // river: the dark sand (lib/river-rem-style.ts REM_BELOW_DEEP), no longer
+    // the ramp's first colour.
+    const low = await pixel("remColorRamp=rem-magma&background=none")
+    assert.ok(Math.abs(low[0] - 107) < 6 && Math.abs(low[1] - 86) < 6 && Math.abs(low[2] - 58) < 6 && low[3] === 255, `below the river, sand #6b563a (${low})`)
     // The QGIS panel's settings: the service's choices, not the map's display ones.
     const { params } = JSON.parse(readFileSync(new URL("./generated/url-params.json", import.meta.url), "utf8"))
     const rem = modesCatalog(params, { rem: { unit: "m", description: "" } }).flatMap((g) => [...(g.items ?? []), ...(g.groups ?? []).flatMap((s) => s.items ?? [])]).find((m) => m.id === "rem")

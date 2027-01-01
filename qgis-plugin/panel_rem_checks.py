@@ -68,6 +68,13 @@ _dq = _rem.dequantize(_np.pad(_q, 48, mode="edge"), 0.5)[48:-48, 48:-48]
 check(_np.abs(_dq - _q).max() <= 0.25 + 1e-9 and len(_np.unique(_np.round(_dq, 3))) > 200,
       "River REM: the staircase smoothed within half a step")
 _paint = _ramps.mode_paint("rem", {"remColorRamp": "rem-magma"})
+# lib/river-rem.test.ts: the same three stops under the ramp.
+_below, _paint = _paint[:3], _paint[3:]
+check([round(v, 6) for v, _ in _below] == [-5.0, -0.8, -0.4] and _below[0][1] == (107, 86, 58, 1)
+      and _below[1][1] == (201, 180, 138, 1) and _below[2][1] == _paint[0][1]
+      and [round(v, 6) for v, _ in _ramps.rem_below_stops(-2, 10, None)] == [-7.0, -2.8, -2.4]
+      and [round(v, 6) for v, _ in _ramps.rem_below_stops(0, 2, None)] == [-1.0, -0.4, -0.2],
+      "River REM: ground below the river in sand tones, the water keeping the ramp's first colour")
 check(_paint is not None and len(_paint) == 33 and abs(_paint[0][0]) < 1e-9 and abs(_paint[-1][0] - 10) < 1e-6
       and _paint[0][1][:3] == (252, 253, 191) and _paint[16][0] < 2.5,
       f"River REM: the ramp over 0..10 m on the log stretch, most of it in the first metres (half way at {_paint[16][0]:.2f} m)")
