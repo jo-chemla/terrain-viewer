@@ -57,6 +57,7 @@ import { ensureLandmarksProtocol, landmarksTileTemplate } from "@/lib/landmarks-
 import { ROOF_SHAPE_FIELD } from "@/lib/landmarks-tiles"
 import { landmarksCredit, landmarksFetch, MERGED_CATALOGUE_URL, warmLandmarks, type LandmarkSourceId } from "@/lib/landmark-sources"
 import { cameraPose, modelsInSight, modelView, type WantedModel } from "@/lib/landmark-view"
+import { hiddenWallIds, wallsFilter, type FadedWall } from "@/lib/landmark-hidden-walls"
 import { setStatedCredit } from "@/lib/stated-credit"
 import { makeLandmarksPrintable } from "@/lib/landmarks-poster"
 import { isContextLost, onContextLoss } from "@/lib/webgl-context-loss"
@@ -127,6 +128,44 @@ function hideWallsAtOnce(map: MlMap) {
       try { replacement.apply!() } catch { /* the style was torn down */ }
     })
   }
+}
+
+/** How long after the library has hidden or given back buildings the wall layers are laid out again. */
+const REMOVE_WALLS_MS = 150
+
+/** Takes the walls the library has hidden out of their layers (lib/landmark-hidden-walls.ts). The library
+ *  only brings a hidden building's height to zero, and MapLibre still draws it: a pale slab at the terrain's
+ *  height under the building's center, which stands out of the ground under a model on a mound or a hilltop
+ *  (the Bayon, Hohenzollern Castle). `own` is each wall layer's filter with nothing hidden. A filter lays
+ *  the source's tiles out again, in the workers: once per change of what is hidden, not per building. Private
+ *  fields, checked: without them the buildings are flattened only, as before. */
+function removeHiddenWalls(map: MlMap, own: Record<string, unknown[] | null>) {
+  type Replacement = { apply?: () => void; applied?: Map<string, FadedWall> }
+  const layer = map.getLayer(MODELS) as unknown as { implementation?: { landmarks?: { replacement?: Replacement } } } | undefined
+  const replacement = layer?.implementation?.landmarks?.replacement
+  if (typeof replacement?.apply !== "function" || !(replacement.applied instanceof Map) || Object.hasOwn(replacement, "apply")) return
+  const apply = replacement.apply.bind(replacement)
+  const faded = replacement.applied
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const sync = () => {
+    timer = undefined
+    // The models' layer was removed, with its walls or without: nothing of it is hidden any more.
+    if (!map.style || (map.getLayer(MODELS) as unknown) !== layer) return
+    try {
+      for (const [id, filter] of Object.entries(own)) {
+        const walls = map.getLayer(id)
+        if (!walls) continue
+        const wanted = wallsFilter(filter, hiddenWallIds(faded.values(), walls.source, walls.sourceLayer))
+        if (JSON.stringify(map.getFilter(id) ?? null) !== JSON.stringify(wanted)) map.setFilter(id, wanted as never)
+      }
+    } catch { /* the style was torn down */ }
+  }
+  replacement.apply = () => {
+    apply()
+    timer ??= setTimeout(sync, REMOVE_WALLS_MS)
+  }
+  // Walls that outlived an earlier models' layer (a lost WebGL context) still leave its buildings out.
+  timer = setTimeout(sync, REMOVE_WALLS_MS)
 }
 
 /** Loads only the models in sight, the far ones in their light version (lib/landmark-view.ts). Private
@@ -216,6 +255,15 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
       if (!map.getLayer(id)) map.addLayer(make(), before())
     }
 
+    // A default height of 0: buildings stating neither a height nor floors are left out.
+    const known = defaultHeight > 0 ? null : ["any", ["has", "height"], [">", ["to-number", ["get", "num_floors"], 0], 0]]
+    // Each wall layer's filter before a model hides any of its buildings (removeHiddenWalls adds those).
+    // Outlines drawn by their parts are skipped, or their box hides the parts' roofs.
+    const wallFilters: Record<string, unknown[] | null> = {
+      [WALLS]: known ? ["all", ["!=", ["get", "has_parts"], true], known] : ["!=", ["get", "has_parts"], true],
+      [WALL_PARTS]: known,
+    }
+
     // Everything missing is (re)added: on first run, once the Overture address is known,
     // and after a style change dropped the layers.
     const ensure = () => {
@@ -237,12 +285,8 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
             // shared default height instead of its 10 m.
             paint: { "fill-extrusion-color": WALL_COLOR, "fill-extrusion-height": lib.buildingHeight(undefined, Math.max(0, defaultHeight)) as never, "fill-extrusion-base": lib.buildingBase() as never },
           }
-          // A default height of 0: buildings stating neither a height nor floors are left out.
-          const known = defaultHeight > 0 ? null : ["any", ["has", "height"], [">", ["to-number", ["get", "num_floors"], 0], 0]]
-          const withKnown = (f: unknown[]) => (known ? ["all", f, known] : f)
-          // Outlines drawn by their parts are skipped, or their box hides the parts' roofs.
-          if (!map.getLayer(WALLS)) map.addLayer({ ...walls, id: WALLS, "source-layer": "building", filter: withKnown(["!=", ["get", "has_parts"], true]) as never }, before())
-          if (!map.getLayer(WALL_PARTS)) map.addLayer({ ...walls, id: WALL_PARTS, "source-layer": "building_part", ...(known ? { filter: known as never } : {}) }, before())
+          if (!map.getLayer(WALLS)) map.addLayer({ ...walls, id: WALLS, "source-layer": "building", filter: wallFilters[WALLS] as never }, before())
+          if (!map.getLayer(WALL_PARTS)) map.addLayer({ ...walls, id: WALL_PARTS, "source-layer": "building_part", ...(wallFilters[WALL_PARTS] ? { filter: wallFilters[WALL_PARTS] as never } : {}) }, before())
           addCustom(ROOFS, () => new lib.RoofsLayer({
             id: ROOFS, source: ROOF_SOURCE, extrusionLayer: [WALLS, WALL_PARTS], wallColors: facades, gableColor: WALL_COLOR,
             // Flat: no building has this field, so no roof is built (the facades still are).
@@ -288,6 +332,7 @@ export const LandmarksLayers = memo(({ enabled, models, sources, roofs, roofStyl
             return layer
           })
           hideWallsAtOnce(map)
+          if (roofs) removeHiddenWalls(map, wallFilters)
           loadOnlyInSight(map)
         }
         const trees = treeSource === "protomaps" ? TREE_SOURCE : treeSource === "overture" && baseUrl() ? OVERTURE_TREE_SOURCE : null
