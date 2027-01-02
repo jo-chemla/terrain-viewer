@@ -130,6 +130,24 @@ An id goes in the path because it is short and cannot be lost from a copied temp
 
 `/basemap-tiles` is not only the historical imagery: it draws the basemap as the app does, so it serves the dated sources (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`, each with `imageryDate`), the app's built-in basemaps with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`), any XYZ or COG address (`imageryUrl`), and the app's basemap parameters (`basemapSource`, `overlayBasemapIds`). `bing` is in both lists: dated with an `imageryDate`, Bing Aerial without. It keeps its name for that reason. `/basemaps` lists the ids. Since 2026-12-02 a dated source asked alone (`/basemap-tiles/wayback/{z}/{x}/{y}.jpg?imageryDate=…`, no other basemap parameter) is [retiled](#dated-imagery-and-the-apps-own-schemes) by the service without the browser (`x-tv-engine: direct`), as Google Earth historical already was; the browser engine stays for the composed basemap. A Library raster id (one of `/raster-sources`) also works there, `/basemap-tiles/{id}/…`, and answers the [retiled](#raster-sources-retiled-an-in-house-titiler) tile.
 
+### Shadow removal and sharpening on `/basemap-tiles`
+
+Since 2027-01-02 `/basemap-tiles` takes the app's [shadow removal](/features/shadow-removal) and sharpening parameters, and applies them without a browser (`x-tv-engine: direct`): the app's own code (`lib/deshadow*.ts`, bundled) on the imagery's tiles and on the elevations of `terrainSource`.
+
+```text
+/basemap-tiles/esri/{z}/{x}/{y}.jpg?deshadow=true&deshadowAz=160&deshadowAlt=35&deshadowSky=0.15&terrainSource=mapterhorn
+/basemap-tiles/esri/{z}/{x}/{y}.jpg?sharpen=true&sharpenAmount=1.5
+/basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=https://host/{z}/{x}/{y}.jpg&deshadow=true&deshadowShow=light
+/deshadow-estimate?bbox=6.84,45.83,6.92,45.87&zoom=12.6&basemapSource=esri&terrainSource=mapterhorn
+```
+
+- **Parameters**, as in the app's URL: `deshadow`, `deshadowShow` (`corrected`, `light`, `original`), `deshadowAz`, `deshadowAlt`, `deshadowMethod` (`c`, `ratio`, `log`, `full`), `deshadowStrength` (0 to 2), `deshadowSky`, `deshadowDetail` (0 to 4), `deshadowBuildings`, `sharpen`, `sharpenAmount`, `sharpenRadius`. A number outside its range is clamped; an unknown `deshadowShow` or `deshadowMethod` answers 400. `/processes/basemap` lists them.
+- **The imagery**: a built-in basemap by id in the path (a keyed one with its key in the query), a Library raster id, an address as `imageryUrl` (a `{z}/{x}/{y}` template is read as XYZ), a dated source with `imageryDate`, or the app's `basemapSource=historical` with `historicalActiveSourceA` and `dateA`. Google Earth historical is refused (400). **The elevations**: `terrainSource`, as for `/terrain-tiles`; the sharpening alone reads none.
+- **`/deshadow-estimate`** is the app's **Estimate from the image** for a box: `bbox` (west, south, east, north in degrees) and `zoom` (the map's zoom, 512 px tiles), optional `dayOfYear`. It answers JSON: `found`, `deshadowAz`, `deshadowAlt`, `deshadowSky`, `confident`, `fit`, `altitudeSpan`, the app's sentence as `message`.
+- **Time**: the light of one elevation tile follows shadows into its neighbours, about 3 s in high mountains; a first tile of a place needs its own light and those around it. The pool's workers share the lights they compute (96 MB kept), and the corrected tiles are in the disk cache, so the tiles after the first few take 0.3 to 4 s and a tile asked again is immediate. A request that waits more than 30 s for a worker is tried again for up to 55 s before it answers 503.
+
+The QGIS plugin's Basemap row uses both ([Remove terrain shadows and Sharpen imagery](/dev/qgis-plugin#remove-terrain-shadows-and-sharpen-imagery)).
+
 ### Raster sources retiled: an in-house titiler
 
 Since 2026-12-02 the service cuts any raster source the app reads as a basemap or an overlay into Web Mercator XYZ tiles itself, in Node, with no browser, as it already did for the elevation: `/raster-tiles/{source}/{z}/{x}/{y}.png|jpg|webp`, the source by its Library id (`/raster-sources` lists the 147 entries, `direct: false` and `why` for the few it cannot read), or `/raster-tiles/custom/…?url=<address>&type=<transport>` for any other address. `x-tv-engine: direct`; kept a week on disk. The code is `tile-server/raster.mjs`.
