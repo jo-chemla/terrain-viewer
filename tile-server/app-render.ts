@@ -52,3 +52,11 @@ export { mergeWaterways, chooseRiverLines, clipLineToBbox, decodeLines, createTr
 export { fetchWaterways, boxFitsQuery, OverpassError } from "../lib/overpass-rivers"
 export { buildRemColorExpression } from "../lib/river-rem-style"
 export { colorRampsFlat } from "../lib/color-ramps"
+// Shadow removal and sharpening of the imagery (deshadow.mjs): the app's
+// deshadow:// protocol, its jobs run in the calling thread (no Worker in
+// Node: setDeshadowJobRunner), and "Estimate from the image".
+export { buildDeshadowUrl, deshadowProtocol, setDeshadowJobRunner, setDeshadowLightStore, DESHADOW_SHOWS, DESHADOW_MIN_ZOOM, DESHADOW_DETAIL_MAX } from "../lib/deshadow-protocol"
+export { runDeshadowJob } from "../lib/deshadow-jobs"
+export { estimateSunForView } from "../lib/deshadow-estimate"
+export { DESHADOW_METHODS, STRENGTH_MAX, SKY_MIN, SKY_MAX, patchPlace, sunSeparationDeg } from "../lib/deshadow"
+export { registerProtocol } from "../lib/protocol-registry"

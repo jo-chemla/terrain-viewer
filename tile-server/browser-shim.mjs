@@ -1,6 +1,7 @@
 // The few browser functions the app's tile protocols call, for Node:
 // createImageBitmap, ImageData, ImageBitmap and a 2D OffscreenCanvas that
-// copies pixels (no scaling, no drawing), decoding and encoding by sharp;
+// copies pixels (a scaled drawImage by area mean; no other drawing), decoding
+// and encoding by sharp;
 // and an XML DOMParser for the VRT reader.
 // Installed on globalThis before generated/app-render.mjs is imported.
 import sharp from "sharp"
@@ -27,14 +28,35 @@ async function createImageBitmap(src) {
 
 class NodeContext2D {
   constructor(canvas) { this.canvas = canvas }
-  drawImage(img, dx = 0, dy = 0) {
+  drawImage(img, dx = 0, dy = 0, dw, dh) {
     const c = this.canvas, W = c.width
+    if (dw !== undefined && (dw !== img.width || dh !== img.height || !Number.isInteger(dx) || !Number.isInteger(dy))) return this._drawScaled(img, dx, dy, dw, dh)
     for (let j = 0; j < img.height; j++) {
       const y = j + dy
       if (y < 0 || y >= c.height) continue
       const x0 = Math.max(0, dx), x1 = Math.min(W, dx + img.width)
       if (x1 <= x0) continue
       c._data.set(img.data.subarray((j * img.width + (x0 - dx)) * 4, (j * img.width + (x1 - dx)) * 4), (y * W + x0) * 4)
+    }
+  }
+  /** drawImage with a size: each canvas pixel takes the mean of the image's
+   *  pixels under it (a smooth downscale, as a browser's "high" quality),
+   *  the nearest one when it covers less than a pixel. Opaque copy, no blend:
+   *  what "Estimate from the image" draws its tiles with (lib/deshadow-estimate.ts). */
+  _drawScaled(img, dx, dy, dw, dh) {
+    const c = this.canvas, W = c.width, H = c.height, sw = img.width, sh = img.height, src = img.data, out = c._data
+    if (!(dw > 0) || !(dh > 0)) return
+    const i0 = Math.max(0, Math.floor(dx)), i1 = Math.min(W, Math.ceil(dx + dw)), j0 = Math.max(0, Math.floor(dy)), j1 = Math.min(H, Math.ceil(dy + dh))
+    const kx = sw / dw, ky = sh / dh
+    for (let j = j0; j < j1; j++) {
+      const ya = Math.max(0, Math.min(sh - 1, Math.floor((Math.max(j, dy) - dy) * ky))), yb = Math.max(ya + 1, Math.min(sh, Math.ceil((Math.min(j + 1, dy + dh) - dy) * ky)))
+      for (let i = i0; i < i1; i++) {
+        const xa = Math.max(0, Math.min(sw - 1, Math.floor((Math.max(i, dx) - dx) * kx))), xb = Math.max(xa + 1, Math.min(sw, Math.ceil((Math.min(i + 1, dx + dw) - dx) * kx)))
+        let r = 0, g = 0, b = 0, a = 0
+        for (let y = ya; y < yb; y++) for (let x = xa, p = (y * sw + xa) * 4; x < xb; x++, p += 4) { r += src[p]; g += src[p + 1]; b += src[p + 2]; a += src[p + 3] }
+        const n = (xb - xa) * (yb - ya), o = (j * W + i) * 4
+        out[o] = r / n; out[o + 1] = g / n; out[o + 2] = b / n; out[o + 3] = a / n
+      }
     }
   }
   getImageData(x, y, w, h) {
@@ -48,6 +70,11 @@ class NodeContext2D {
 class NodeOffscreenCanvas {
   constructor(width, height) { this.width = width; this.height = height; this._data = new Uint8ClampedArray(width * height * 4) }
   getContext(kind) { return kind === "2d" ? (this._ctx ??= new NodeContext2D(this)) : null }
+  transferToImageBitmap() {
+    const bitmap = new NodeImageBitmap(this.width, this.height, this._data)
+    this._data = new Uint8ClampedArray(this.width * this.height * 4)
+    return bitmap
+  }
   async convertToBlob() {
     const png = await sharp(Buffer.from(this._data.buffer), { raw: { width: this.width, height: this.height, channels: 4 } }).png().toBuffer()
     return new Blob([png], { type: "image/png" })

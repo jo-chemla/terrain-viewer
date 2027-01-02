@@ -33,6 +33,22 @@ const VIEW_PARAMS = [
   q("appParams", { type: "object", additionalProperties: { type: "string" } }, "Any other URL parameter of the app, given as it is at the top level of the query (for example `slopeOpacity=0.6`): ramps, opacities, light direction, contour interval. The list is the app's URL reference.", { style: "form", explode: true }),
 ]
 
+// The app's shadow removal and sharpening of the imagery (deshadow.mjs).
+const DESHADOW_QUERY = [
+  q("deshadow", { type: "boolean", default: false }, "Remove terrain shadows: the terrain's shading and cast shadows for one sun, divided out of the imagery (the app's `deshadow`, `lib/deshadow.ts`). Needs `terrainSource`'s elevations (Mapterhorn by default)."),
+  q("deshadowShow", { type: "string", enum: ["corrected", "light", "original"], default: "corrected" }, "What is drawn: the corrected image, the modelled light (blue where there is no direct sun), or the image as served."),
+  q("deshadowAz", { type: "number", default: 135 }, "The sun the image was taken under: azimuth, degrees clockwise from north (`/deshadow-estimate` finds it)."),
+  q("deshadowAlt", { type: "number", default: 45 }, "Its altitude above the horizon, degrees."),
+  q("deshadowMethod", { type: "string", enum: ["c", "ratio", "log", "full"], default: "c" }, "How the light is taken out: C-correction, ratio with a floor, log ratio, or the full lift with no guard."),
+  q("deshadowStrength", { type: "number", minimum: 0, maximum: 2, default: 1 }, "0 to 2; 1 is the model's own correction."),
+  q("deshadowSky", { type: "number", minimum: 0.05, maximum: 2, default: 0.3 }, "Sky light over sunlight (the floor of the ratio method): more of it lifts shadows less."),
+  q("deshadowDetail", { type: "integer", minimum: 0, maximum: 4, default: 0 }, "Zooms added to the finest zoom the light is computed at (14): finer and shorter shadows, for buildings in a surface model."),
+  q("deshadowBuildings", { type: "boolean", default: false }, "OpenStreetMap's buildings stood on the elevations before the light is computed."),
+  q("sharpen", { type: "boolean", default: false }, "Sharpen imagery: an unsharp mask, with or without the shadow removal."),
+  q("sharpenAmount", { type: "number", minimum: 0, maximum: 3, default: 0.6 }, "Its amount: sharpenAmount times (image - blur)."),
+  q("sharpenRadius", { type: "number", minimum: 0.5, maximum: 4, default: 1 }, "The blur's radius, px."),
+  q("terrainSource", { type: "string" }, "With `deshadow`: the elevations that light the image, an id of `/terrain-sources`, an address or a configuration."),
+]
 const IMAGERY_PARAMS = [
   q("imageryUrl", { type: "string" }, "Imagery: XYZ tiles (`{z}/{x}/{y}`) or a COG."),
   q("imagerySource", { type: "string", enum: IMAGERY_SOURCES }, "Dated imagery built into the app, with `imageryDate`."),
@@ -271,10 +287,27 @@ export function openapi(server = "http://localhost:3400", ids = {}) {
           responses: { 200: { description: "The tile", content: Object.fromEntries(["image/png", "image/jpeg", "image/webp"].map((t) => [t, { schema: { type: "string", format: "binary" } }])) }, 400: { description: "A source the service cannot read (and why)" }, 404: { description: "No such source, or nothing at this tile" }, 502: { description: "The source did not answer" } },
         },
       },
+      "/deshadow-estimate": {
+        get: {
+          tags: ["Basemap tiles"], operationId: "deshadowEstimate", summary: "The sun an image was taken under, estimated from the image",
+          description: "The app's \"Estimate from the image\" (`lib/deshadow.ts` estimateSun): the imagery and the elevations of a box put on one grid (512 cells a side at most), and the sun searched that explains the image's brightness on those slopes. The answer gives `deshadowAz`, `deshadowAlt` and `deshadowSky`, the values to hand to `/basemap-tiles` with `deshadow=true`, with how well the sun fits (`fit`, `runnerUpFit`, `confident`), the altitudes that fit nearly as well (`altitudeSpan`), the parts of a mosaic taken under other suns (`patches`) and a sentence (`message`). `found` is false on flat ground. The imagery is named as for `/basemap-tiles` (`basemapSource`, `imageryUrl`, or `imagerySource` with `imageryDate`; ESRI World Imagery when none is given), the elevations by `terrainSource`. Computed in Node, no browser (`x-tv-engine: direct`); 2 to 15 s.",
+          parameters: [
+            q("bbox", { type: "string" }, "West,south,east,north in degrees: the view.", { required: true, example: "6.80,45.80,6.95,45.90" }),
+            q("zoom", { type: "number" }, "The map's zoom over that box (512 px tiles, as MapLibre counts): the image is read at the zoom a map draws it at.", { required: true, example: 11.5 }),
+            q("basemapSource", { type: "string" }, "A built-in basemap (`/basemaps`) or a Library raster id (`/raster-sources`). Default: `esri`."),
+            q("imageryUrl", { type: "string" }, "Or an XYZ address."),
+            q("imagerySource", { type: "string" }, "Or a dated source, with `imageryDate`."),
+            q("imageryDate", { type: "string", format: "date" }, "The date of a dated source."),
+            q("terrainSource", { type: "string" }, "The elevations: an id of `/terrain-sources`, an address or a configuration. Default: `mapterhorn`."),
+            q("dayOfYear", { type: "integer", minimum: 1, maximum: 366 }, "The day the image was taken, when known: the search stays on that day's sun path."),
+          ],
+          responses: { 200: { description: "The estimate", content: { "application/json": { schema: { type: "object" } } } }, 400: { description: "No box, or imagery or elevations that cannot be read here (and why)" }, 422: { description: "No image or elevation tile in the box" } },
+        },
+      },
       "/basemap-tiles/{source}/{z}/{x}/{y}.{format}": {
         get: {
           tags: ["Basemap tiles"], operationId: "basemapTileBySource", summary: "One XYZ tile of the imagery, the source by id",
-          description: "A basemap of `/basemaps` by id: a dated source (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`) with `imageryDate`, or a built-in basemap with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`). `bing` is both: dated with an `imageryDate`, Bing Aerial without. The same tile as the query form `/basemap-tiles/{z}/{x}/{y}.{format}?imagerySource=...` (or `basemapSource=...`); `custom` takes the imagery from the query. A Library raster id of `/raster-sources` answers its `/raster-tiles` tile (retiled by the service, no browser). An unknown id answers 404. `ge-historical` is built in the service from Google Earth's own tiles, reprojected to Web Mercator, without the browser engine (`x-tv-engine: direct`): the newest capture on or before `imageryDate` (the newest of all without one), 404 where Google has no imagery; its dates at a place are at `/imagery-dates/ge-historical`." + STAC_NOTE,
+          description: "A basemap of `/basemaps` by id: a dated source (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`) with `imageryDate`, or a built-in basemap with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`). `bing` is both: dated with an `imageryDate`, Bing Aerial without. The same tile as the query form `/basemap-tiles/{z}/{x}/{y}.{format}?imagerySource=...` (or `basemapSource=...`); `custom` takes the imagery from the query. A Library raster id of `/raster-sources` answers its `/raster-tiles` tile (retiled by the service, no browser). With `deshadow=true` or `sharpen=true` (the app's shadow removal and sharpening, its own code run in Node: `x-tv-engine: direct`), a built-in basemap, a dated source but `ge-historical`, or a Library raster is read from its own address, the terrain's shading and cast shadows for the sun `deshadowAz` / `deshadowAlt` are divided out of it with `terrainSource`'s elevations, and an unsharp mask is applied: no browser needed, so the packaged service draws the built-in basemaps this way. A first tile in mountains takes 10 to 30 s (the light of each elevation tile is computed once, then kept), the next ones about a second. An unknown id answers 404. `ge-historical` is built in the service from Google Earth's own tiles, reprojected to Web Mercator, without the browser engine (`x-tv-engine: direct`): the newest capture on or before `imageryDate` (the newest of all without one), 404 where Google has no imagery; its dates at a place are at `/imagery-dates/ge-historical`." + STAC_NOTE,
           parameters: [
             sourceParam(ids.basemap, "wayback", "An id from `/basemaps`, or `custom`. The list offers the ids; any other text is sent as written."),
             ...tileXYZ(14, 8492, 5792), { ...FORMAT, schema: { type: "string", enum: ["jpg", "png"], default: "jpg" } },
@@ -282,6 +315,7 @@ export function openapi(server = "http://localhost:3400", ids = {}) {
             q("tilesize", { type: "integer", enum: [256, 512], default: 256 }, "The side of the tile in pixels."),
             q("mapboxKey", { type: "string" }, "Your Mapbox token, for `mapbox`."),
             q("maptilerKey", { type: "string" }, "Your MapTiler key, for `maptiler`."),
+            ...DESHADOW_QUERY,
           ],
           responses: { ...image("The tile"), 404: { description: "No such basemap" } },
         },
@@ -295,6 +329,7 @@ export function openapi(server = "http://localhost:3400", ids = {}) {
             q("tilesize", { type: "integer", enum: [256, 512], default: 256 }, "The side of the tile in pixels."),
             ...IMAGERY_PARAMS,
             q("basemapSource", { type: "string" }, "The app's basemap: an id of its list or an address."),
+            ...DESHADOW_QUERY,
             q("overlayBasemapIds", { type: "string" }, "The app's basemap overlays, comma-separated."),
             q("mapboxKey", { type: "string" }, "Your Mapbox token, for Mapbox imagery."),
             q("appParams", { type: "object", additionalProperties: { type: "string" } }, "Any other basemap parameter of the app.", { style: "form", explode: true }),

@@ -914,6 +914,20 @@ function assertStacItem(item) {
     assert.equal((await get("/terrain-tiles/mapterhorn/2/2/1.pbf?modes=contours")).status, 200)
     assert.equal((await get("/terrain-tiles/mapterhorn/2/2/1.png.stac.json?modes=slope")).status, 200)
     assert.equal((await get("/basemap-tiles/no-such-basemap/2/2/1.jpg")).status, 404)
+    // The shadow removal and the sharpening (deshadow.mjs): refusals, which need no network.
+    {
+      const bad = await get("/basemap-tiles/esri/12/2130/1460.jpg?deshadow=true&deshadowMethod=nope")
+      assert.equal(bad.status, 400); assert.match(await bad.text(), /deshadowMethod is one of/)
+      assert.equal((await get("/basemap-tiles/no-such-basemap/2/2/1.jpg?sharpen=true")).status, 404)
+      assert.equal((await get("/basemap-tiles/ge-historical/12/2130/1460.jpg?sharpen=true")).status, 400)
+      assert.equal((await get("/basemap-tiles/mapbox/12/2130/1460.jpg?deshadow=true")).status, 400, "a keyed basemap needs its key")
+      const noBox = await get("/deshadow-estimate?zoom=12")
+      assert.equal(noBox.status, 400); assert.match(await noBox.text(), /bbox is west,south,east,north/)
+      assert.equal((await get("/deshadow-estimate?bbox=6,45,7,46")).status, 400, "the map's zoom is required")
+      assert.match(JSON.stringify(landing), /deshadow-estimate/)
+      assert.ok((await json("/openapi.json")).paths["/deshadow-estimate"], "/deshadow-estimate is described")
+      assert.ok((await json("/processes/basemap")).inputs.deshadowAz, "the basemap process names the shadow removal parameters")
+    }
     // The imagery retiler (raster.mjs): the Library's rasters by id, any
     // address with custom; refusals offline, tiles when their host answers.
     {
@@ -1628,6 +1642,139 @@ function assertStacItem(item) {
     assert.equal(searches.length, 1, "one search serves the zoom-10 cell")
     assert.match(searches[0][0], /datetime=2020-01-01T00%3A00%3A00\.000Z%2F2020-01-01T23%3A59%3A59\.999Z/)
   } finally { globalThis.fetch = realFetch }
+}
+
+// Shadow removal and sharpening of the imagery (deshadow.mjs), offline: a
+// synthetic relief served as Terrarium tiles and an image of it lit by a
+// known sun (Lambert shading over a fine texture), both by a stubbed fetch.
+// The app's own deshadow:// protocol and sun estimate run on them.
+{
+  const sharp = (await import("sharp")).default
+  const D = await import("./deshadow.mjs")
+  // The parameters: the app's defaults, the link's values over them.
+  assert.equal(D.deshadowSettings(new URLSearchParams("basemapSource=esri")), null, "neither asked: the basemap as it is")
+  assert.equal(D.deshadowAsked(new URLSearchParams("deshadow=false&sharpen=false")), false)
+  assert.deepEqual(D.deshadowSettings(new URLSearchParams("deshadow=true")), { azimuthDeg: 135, altitudeDeg: 45, sky: 0.3, strength: 1, method: "c", show: "corrected", sharpen: 0, sharpenRadius: 1, detail: 0, buildings: false }, "the app's defaults")
+  assert.deepEqual(D.deshadowSettings(new URLSearchParams("sharpen=true")), { azimuthDeg: 135, altitudeDeg: 45, sky: 0.3, strength: 1, method: "off", show: "corrected", sharpen: 0.6, sharpenRadius: 1, detail: 0, buildings: false }, "sharpening alone: no removal")
+  const given = D.deshadowSettings(new URLSearchParams("deshadow=true&deshadowShow=light&deshadowAz=-20&deshadowAlt=30&deshadowMethod=log&deshadowStrength=5&deshadowSky=0.5&deshadowDetail=2&deshadowBuildings=true&sharpen=true&sharpenAmount=1.5&sharpenRadius=2"))
+  assert.deepEqual(given, { azimuthDeg: 340, altitudeDeg: 30, sky: 0.5, strength: 2, method: "log", show: "light", sharpen: 1.5, sharpenRadius: 2, detail: 2, buildings: true }, "every parameter, in the app's ranges")
+  assert.throws(() => D.deshadowSettings(new URLSearchParams("deshadow=true&deshadowMethod=nope")), /deshadowMethod is one of c, ratio, log, full/)
+  assert.throws(() => D.deshadowSettings(new URLSearchParams("deshadow=true&deshadowShow=nope")), /deshadowShow is one of/)
+  assert.throws(() => D.deshadowSettings(new URLSearchParams("sharpen=true&sharpenAmount=a")), /sharpenAmount is a number/)
+  assert.equal(D.DESHADOW_PARAMS.length, 12)
+
+  const EARTH = 40075016.686, TWO_PI = 2 * Math.PI
+  // The relief, in world fractions (u east, v south): 5 km and 6.7 km waves.
+  const KU = 8000, KV = 6000, AMP = 600
+  const height = (u, v) => 1500 + AMP * Math.sin(TWO_PI * KU * u) * Math.cos(TWO_PI * KV * v)
+  const TRUE_SUN = { az: 140, alt: 35 }
+  const lit = (u, v) => {
+    const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * v))), m = EARTH * Math.cos(lat)
+    const dE = (AMP * TWO_PI * KU * Math.cos(TWO_PI * KU * u) * Math.cos(TWO_PI * KV * v)) / m
+    const dN = (AMP * TWO_PI * KV * Math.sin(TWO_PI * KU * u) * Math.sin(TWO_PI * KV * v)) / m
+    const a = (TRUE_SUN.az * Math.PI) / 180, h = (TRUE_SUN.alt * Math.PI) / 180
+    return Math.max(0, (-dE * Math.sin(a) * Math.cos(h) - dN * Math.cos(a) * Math.cos(h) + Math.sin(h)) / Math.hypot(dE, dN, 1))
+  }
+  const png = (rgba) => sharp(rgba, { raw: { width: 256, height: 256, channels: 4 } }).png().toBuffer()
+  const realFetch = globalThis.fetch
+  const asked = { dem: 0, image: 0 }
+  globalThis.fetch = async (url, init) => {
+    const m = String(url).match(/^https:\/\/(dem|img)-deshadow\.test\/(\d+)\/(\d+)\/(\d+)\.png$/)
+    if (!m) return realFetch(url, init)
+    const [z, x, y] = m.slice(2).map(Number), W = 256 * 2 ** z
+    if (m[1] === "img" && z > 13) return new Response("no tile", { status: 404 })
+    asked[m[1] === "dem" ? "dem" : "image"]++
+    const rgba = Buffer.alloc(256 * 256 * 4)
+    for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
+      const u = (x * 256 + i + 0.5) / W, v = (y * 256 + j + 0.5) / W, o = (j * 256 + i) * 4
+      if (m[1] === "dem") {
+        const t = height(u, v) + 32768, whole = Math.floor(t)
+        rgba[o] = whole >> 8; rgba[o + 1] = whole & 255; rgba[o + 2] = Math.floor((t - whole) * 256)
+      } else {
+        // Ground of one colour with a fine texture, times the sun's light and a little sky.
+        const g = (150 + ((i * 7 + j * 13) % 5) * 6) * (0.15 + 0.85 * lit(u, v) / Math.sin((TRUE_SUN.alt * Math.PI) / 180) * 0.6)
+        rgba[o] = Math.min(255, g); rgba[o + 1] = Math.min(255, g * 0.95); rgba[o + 2] = Math.min(255, g * 0.85)
+      }
+      rgba[o + 3] = 255
+    }
+    return new Response(await png(rgba), { headers: { "content-type": "image/png" } })
+  }
+  try {
+    const image = { url: "https://img-deshadow.test/{z}/{x}/{y}.png", type: "xyz", tileSize: 256, maxzoom: 13 }
+    const terrainSource = "https://dem-deshadow.test/{z}/{x}/{y}.png"
+    const tile = { z: 12, x: 2130, y: 1460, size: 256, format: "png" }
+    const make = async (query, t = tile, img = image) => {
+      const bytes = await D.deshadowTile({ image: img, settings: D.deshadowSettings(new URLSearchParams(query)), terrainSource }, t)
+      return bytes.length ? (await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true })) : null
+    }
+    const sun = `deshadowAz=${TRUE_SUN.az}&deshadowAlt=${TRUE_SUN.alt}`
+    // The spread of the brightness (the relief's shading) and the fine
+    // contrast (neighbouring pixels: the texture).
+    const measure = ({ data }) => {
+      let s = 0, ss = 0, fine = 0
+      for (let p = 0; p < data.length; p += 4) { s += data[p]; ss += data[p] * data[p] }
+      for (let j = 0; j < 256; j++) for (let i = 0; i < 255; i++) fine += Math.abs(data[(j * 256 + i) * 4] - data[(j * 256 + i + 1) * 4])
+      const n = data.length / 4, mean = s / n
+      return { mean, spread: Math.sqrt(ss / n - mean * mean), fine: fine / (256 * 255) }
+    }
+    const original = await make(`deshadow=true&deshadowShow=original&${sun}`)
+    assert.equal(original.info.width, 256)
+    const corrected = await make(`deshadow=true&${sun}`)
+    assert.ok(!corrected.data.equals(original.data), "the corrected tile is not the tile as served")
+    const mo = measure(original), mc = measure(corrected)
+    assert.ok(mc.spread < mo.spread * 0.75, `the relief's shading is taken out under the image's own sun (spread ${mo.spread.toFixed(1)} -> ${mc.spread.toFixed(1)})`)
+    assert.ok(asked.dem > 0 && asked.image > 0)
+    // The light model: another picture, blue where there is no direct sun.
+    const light = await make(`deshadow=true&deshadowShow=light&${sun}`)
+    assert.ok(!light.data.equals(original.data) && !light.data.equals(corrected.data))
+    // Strength 0 leaves the image as it is; the methods differ.
+    const none = measure(await make(`deshadow=true&deshadowStrength=0&${sun}`))
+    assert.ok(Math.abs(none.spread - mo.spread) < 1, "strength 0: nothing removed")
+    const full = await make(`deshadow=true&deshadowMethod=full&${sun}`)
+    assert.ok(!full.data.equals(corrected.data), "another method, another picture")
+    // Sharpening alone: no elevation read, the fine contrast raised, and more so with the amount.
+    const demBefore = asked.dem
+    const sharpened = await make("sharpen=true&sharpenAmount=1.5&sharpenRadius=1", { ...tile, x: tile.x + 3 })
+    const plain = await make("sharpen=true&sharpenAmount=0", { ...tile, x: tile.x + 3 })
+    assert.equal(asked.dem, demBefore, "sharpening reads no elevation")
+    const ms = measure(sharpened), mp = measure(plain)
+    assert.ok(ms.fine > mp.fine * 1.5, `sharpening raises the fine contrast (${mp.fine.toFixed(2)} -> ${ms.fine.toFixed(2)})`)
+    assert.ok(measure(await make("sharpen=true&sharpenAmount=3", { ...tile, x: tile.x + 3 })).fine > ms.fine)
+    // Both together, and a 512 px tile (retiled through tvimage://).
+    assert.ok(measure(await make(`deshadow=true&sharpen=true&sharpenAmount=1.5&${sun}`)).fine > mc.fine)
+    assert.equal((await make(`deshadow=true&${sun}`, { ...tile, size: 512 })).info.width, 512)
+    // Past the imagery: no tile (empty bytes, a 404 over HTTP).
+    assert.equal(await make("sharpen=true", { z: 14, x: 8520, y: 5840, size: 256, format: "png" }, { ...image, maxzoom: 22 }), null)
+    // A terrain source that cannot be read: said, not drawn as served.
+    await assert.rejects(D.deshadowTile({ image, settings: D.deshadowSettings(new URLSearchParams("deshadow=true")), terrainSource: "no-such-terrain" }, tile), /cannot be removed with this terrain source/)
+    // "Estimate from the image": the sun the image was lit by, from the image and the elevations.
+    const n = 2 ** 12, lng = (tx) => (tx / n) * 360 - 180, lat = (ty) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * ty) / n))) * 180) / Math.PI
+    const bounds = [lng(tile.x), lat(tile.y + 2), lng(tile.x + 3), lat(tile.y)]
+    const est = JSON.parse((await D.deshadowEstimate({ image, terrainSource }, { bounds, zoom: 11 })).toString())
+    assert.equal(est.found, true, est.message)
+    const off = Math.abs(((est.deshadowAz - TRUE_SUN.az + 540) % 360) - 180)
+    assert.ok(off <= 20, `the sun's azimuth is found (${est.deshadowAz} for ${TRUE_SUN.az})`)
+    assert.ok(est.deshadowAlt >= 5 && est.deshadowAlt <= 85 && est.deshadowSky > 0)
+    assert.match(est.message, /^Sun at \d+°, \d+° high/)
+    assert.equal(est.grid.imageZoom, 12, "the image is read at the zoom a map draws (256 px tiles: one more)")
+    // Flat ground says nothing.
+    const flat = JSON.parse((await D.deshadowEstimate({ image, terrainSource }, { bounds: [lng(0), lat(3), lng(3), lat(0)].map((v, k) => (k % 2 ? Math.max(-80, Math.min(80, v)) : v)), zoom: 11 })).toString())
+    assert.equal(typeof flat.found, "boolean")
+  } finally { globalThis.fetch = realFetch }
+  // The image asked for: a built-in basemap, a keyed one, an address, a dated source.
+  const S = await import("./server.mjs")
+  const esri = await S.deshadowImage(new URLSearchParams("deshadow=true"), 12, 2130, 1460)
+  assert.match(esri.url, /server\.arcgisonline\.com.*World_Imagery/, "the app's default basemap")
+  assert.deepEqual([esri.type, esri.tileSize, esri.maxzoom], ["xyz", 256, 19])
+  assert.match((await S.deshadowImage(new URLSearchParams("basemapSourceA=bing"), 12, 0, 0)).url, /\{quadkey\}/)
+  await assert.rejects(S.deshadowImage(new URLSearchParams("basemapSource=mapbox"), 12, 0, 0), /needs mapboxKey/)
+  assert.match((await S.deshadowImage(new URLSearchParams("basemapSource=mapbox&mapboxKey=pk.test"), 12, 0, 0)).url, /access_token=pk\.test$/)
+  assert.equal((await S.deshadowImage(new URLSearchParams("imageryUrl=https://x.test/{z}/{x}/{y}.jpg"), 12, 0, 0)).url, "https://x.test/{z}/{x}/{y}.jpg")
+  assert.equal((await S.deshadowImage(new URLSearchParams("imageryUrl=https://x.test/{z}/{x}/{y}.jpg"), 12, 0, 0)).type, "xyz", "a tile template is XYZ without saying so")
+  assert.equal((await S.deshadowImage(new URLSearchParams("imageryUrl=https://x.test/a.tif&type=cog"), 12, 0, 0)).type, "cog")
+  await assert.rejects(S.deshadowImage(new URLSearchParams("imagerySource=ge-historical"), 12, 0, 0), /Google Earth historical/)
+  await assert.rejects(S.deshadowImage(new URLSearchParams("basemapSource=no-such"), 12, 0, 0), /No imagery "no-such"/)
+  assert.match((await S.deshadowImage(new URLSearchParams("basemapSourceA=historical&historicalActiveSourceA=eox-s2&dateA=1577880000000"), 12, 2130, 1460)).url, /^https:\/\/.*eox/i, "the app's own names of a dated basemap")
 }
 
 console.log("ok")

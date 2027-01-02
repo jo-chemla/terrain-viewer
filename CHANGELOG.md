@@ -1,3 +1,16 @@
+# Changelog — Shadow Removal in the QGIS Plugin
+
+<!-- released: 2027-01-02T17:00 -->
+
+#### TL;DR
+
+- **QGIS plugin 0.12.41, shadow removal and sharpening on the basemap**: the Basemap row of the panel gets the app's two imagery options, with "Estimate from the image" to find the sun, when a tile server is connected. See [QGIS plugin](https://terrain-viewer.iconem.com/docs/dev/qgis-plugin#remove-terrain-shadows-and-sharpen-imagery).
+
+#### Details
+
+- Tile service of 2027-01-02: `/basemap-tiles` takes the app's `deshadow*` and `sharpen*` parameters and `/deshadow-estimate` finds the sun of a box, with the app's own code and no browser. See [Tile service](https://terrain-viewer.iconem.com/docs/dev/tile-service#shadow-removal-and-sharpening-on-basemap-tiles).
+- The Python backend does not apply the two options: they are greyed there.
+
 # Changelog — EveryLandmark Models, Contour and Drawing Libraries
 
 <!-- released: 2027-01-01T12:00 -->

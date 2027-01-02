@@ -51,6 +51,8 @@ The settings are in the URL, so a link shows the same corrected image. One sun a
 
 The elevation is the view's terrain source. A finer terrain source gives finer shadows.
 
+The option also exists in the [QGIS plugin](/dev/qgis-plugin#remove-terrain-shadows-and-sharpen-imagery) (Terrain Viewer 0.12.41): the same settings, **Estimate from the image** and **Sharpen imagery** on the panel's Basemap row, applied by its tile server with this page's code (`/basemap-tiles?deshadow=true...`, and `/deshadow-estimate` for the sun). The Python backend does not apply it.
+
 ### The sun from the image's date
 
 When the basemap knows when its image was taken, the estimate uses it.

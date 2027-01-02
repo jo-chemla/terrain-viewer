@@ -15,8 +15,8 @@ both (see Files).
 
 ## Terrain Viewer
 
-0.12.5 ([the docs](../docs/content/docs/dev/qgis-plugin.mdx)): a dock panel with the app's two modes
-at its top. 0.12.10: a Raster library section adds the app's basemaps, overlays and relief pictures as native QGIS layers (`raster_library.py`: XYZ, WMS, ArcGIS, GDAL for COGs and other WMTS matrix sets, raster PMTiles through the plugin's own server, Allmaps' tiles for IIIF maps; G-LiHT and the World Mercator and geographic grids through a connected tile service's `/raster-tiles`). 0.12.9: the toolbar buttons open the panel on their page (Terrain or Historical), raised from behind another panel; a backend switch replaces each mode's layers, the boxes kept ticked; the canvas redraws when a mode's layer is removed; the Basemap row's settings open by default; Raw adds every library raw service as a native layer (WCS through GDAL's WCS driver, an ArcGIS image service through QGIS's arcgismapserver provider). 0.12.8: the source select filters as you type, the nDSM's subtrahend is a select of the sources and the nDSM is computed by the Python backend, the Vector library lists its entries with a visibility box each, and a backend switch keeps the modes ticked. 0.12.5: Google Earth historical ticked under the Python backend shows a warning banner under the sources, with one button to switch to the packaged tile server (installed first if needed); its row is greyed and says it needs the tile server. 0.12.4: the Historical mode drops an unticked source's dates at once, stops a listing the map has left (its requests cut, so Esri Wayback's dates no longer wait behind an earlier place's), and its time axis zooms with the mouse wheel, a chevron and a count at each end for the dates beyond. 0.12.3: the Historical mode lists several sources at once (Esri Wayback and Google Earth historical together, say), each ticked in a list with a swatch of its color on the app's timeline, their dates one series on the axis, the list and the Temporal Controller, a date drawing its own source's layer. 0.12.2: UNESCO's components are drawn in their categories (the
+0.12.41 ([the docs](../docs/content/docs/dev/qgis-plugin.mdx)): a dock panel with the app's two modes
+at its top. 0.12.41: the Basemap row gets the app's two imagery options, **Remove terrain shadows** (show, sun azimuth and altitude, **Estimate from the image**, method, strength, sky light, shadow detail) and **Sharpen imagery** (amount, radius), applied by a tile server through its `/basemap-tiles` (the app's own code, bundled) and greyed under the Python backend; a link's `deshadow*` and `sharpen*` parameters are read, Freeze and a setup keep them. 0.12.37 to 0.12.40: the local relief model in metres (Gaussian, several scales) and contours on it; River REM draws ground below the river in sand tones. 0.12.34 to 0.12.36: the shape index in the usual convention (-1 bowl, 1 dome), its five bands centred on the five shapes. 0.12.32: the docked panel scrolls when it is short or narrow. 0.12.15 to 0.12.33: the Library grown (snow and weather overlays, heritage registers, UNESCO World Heritage, land cover at several dates, Google GEM-15 by version, IGN BD TOPO and PLATEAU buildings, Maya and Amazon lidar), with each source's credit and licence. 0.12.14: a link naming an unknown source says so. 0.12.11 to 0.12.13: River REM (metres above the river), a section of its own under Hillshade, by a tile server or the Python backend. 0.12.10: a Raster library section adds the app's basemaps, overlays and relief pictures as native QGIS layers (`raster_library.py`: XYZ, WMS, ArcGIS, GDAL for COGs and other WMTS matrix sets, raster PMTiles through the plugin's own server, Allmaps' tiles for IIIF maps; G-LiHT and the World Mercator and geographic grids through a connected tile service's `/raster-tiles`). 0.12.9: the toolbar buttons open the panel on their page (Terrain or Historical), raised from behind another panel; a backend switch replaces each mode's layers, the boxes kept ticked; the canvas redraws when a mode's layer is removed; the Basemap row's settings open by default; Raw adds every library raw service as a native layer (WCS through GDAL's WCS driver, an ArcGIS image service through QGIS's arcgismapserver provider). 0.12.8: the source select filters as you type, the nDSM's subtrahend is a select of the sources and the nDSM is computed by the Python backend, the Vector library lists its entries with a visibility box each, and a backend switch keeps the modes ticked. 0.12.5: Google Earth historical ticked under the Python backend shows a warning banner under the sources, with one button to switch to the packaged tile server (installed first if needed); its row is greyed and says it needs the tile server. 0.12.4: the Historical mode drops an unticked source's dates at once, stops a listing the map has left (its requests cut, so Esri Wayback's dates no longer wait behind an earlier place's), and its time axis zooms with the mouse wheel, a chevron and a count at each end for the dates beyond. 0.12.3: the Historical mode lists several sources at once (Esri Wayback and Google Earth historical together, say), each ticked in a list with a swatch of its color on the app's timeline, their dates one series on the axis, the list and the Temporal Controller, a date drawing its own source's layer. 0.12.2: UNESCO's components are drawn in their categories (the
 app's compact GeoJSON, expanded), OpenFreeMap's Dark and Fiord styles draw
 their lines (QGIS's style converter broke their geometry filters), PMTiles archives go through the plugin's
 own server where GDAL has no PMTiles driver, the GeoTIFFs of a setup are
@@ -79,12 +79,14 @@ repository or installs a plugin. Two cautions:
   custom properties and the profile's data folder still use the
   `terrain_viewer` prefix (the other plugin stores none of these).
 
-**From a zip.** The zips of each version are on a release: [`qgis-plugins-2026-11-30c`](https://github.com/Iconem/terrain-viewer/releases/tag/qgis-plugins-2026-11-30c)
-(Terrain Viewer 0.12.5, `iconem_terrain_viewer-0.12.5.zip`, Send2MapApp 0.5.1, the tile service bundles it pins, and `plugins.xml`). Terrain Viewer is one plain zip,
+**From a zip.** The zips of each version are on a release: the current one is [`qgis-plugins-2027-01-02`](https://github.com/Iconem/terrain-viewer/releases/tag/qgis-plugins-2027-01-02)
+(Terrain Viewer 0.12.41, `iconem_terrain_viewer-0.12.41.zip`, Send2MapApp, `plugins.xml`, `SHA256SUMS` and a copy of `service_pins.json`); the tile service bundles it pins are on their own release,
+[`tile-service-2027-01-02`](https://github.com/Iconem/terrain-viewer/releases/tag/tile-service-2027-01-02) (since 0.12.6 the bundles are no longer on the plugins' release; every release and what it holds:
+[releases](../docs/content/docs/dev/releases.mdx)). Terrain Viewer is one plain zip,
 pure Python. It needs a tile service: the Terrain Viewer desktop app's (with
 Settings > Desktop: local tile service on, `http://localhost:3400`), a local
 or hosted one, or one installed from the panel: **Install** downloads this
-platform's tile service bundle (Node and the service, about 48 MB) from the
+platform's tile service bundle (Node and the service, 53 to 64 MB) from the
 release that `iconem_terrain_viewer/service_pins.json` pins, checks its sha256 and
 unpacks it into the plugin's data folder; with **Packaged tile server** picked,
 Connect installs it the first time and starts it on 127.0.0.1, picking another
@@ -181,6 +183,19 @@ modes computed in QGIS with numpy.
   Bing Aerial, ESRI World Imagery by default, Google Satellite; Mapbox,
   MapTiler and HERE once their key is set). Every backend; Open link drives
   the same row.
+  Under the source (0.12.41), the app's two imagery options: **Remove terrain
+  shadows** (Show: corrected, light model or original; Sun azimuth and Sun
+  altitude; **Estimate from the image**, which asks the tile service's
+  `/deshadow-estimate` for the sun of the map's extent and sets the two angles
+  and the sky light; Method; Strength; Sky light; Shadow detail) and **Sharpen
+  imagery** (Amount, Radius), with the app's defaults (`assets/app_defaults.json`)
+  and URL parameters (`deshadow*`, `sharpen*`). A tile server applies them:
+  the basemap layer then reads `{service}/basemap-tiles/...` with the options
+  and the panel's terrain source (its elevations give the light). **Tile
+  servers only**: under the Python backend, or a tile service older than
+  2027-01-02, the two are greyed with the reason and the basemap is drawn as
+  served. Open link reads them, Freeze with parameters and a setup keep them, a
+  saved project's corrected basemap comes back into the row.
 - **Light** (open): a pad and two sliders for the light of hillshade,
   Phong, terrain and building shadows (`illuminationDir`, `illuminationAlt`).
 - **Source**, in groups (QGIS elevation layers, Worldwide defaults, Terrain

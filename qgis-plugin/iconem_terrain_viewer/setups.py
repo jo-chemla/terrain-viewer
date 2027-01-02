@@ -140,6 +140,9 @@ def panel_query(dock):
             q["basemapSourceA"] = str(base.current())
         if abs(base.opacity.opacity() - 1) > 1e-3:
             q["rasterBasemapOpacity"] = _num(base.opacity.opacity(), 3)
+        # The shadow removal and the sharpening, as the app writes them
+        # (said whatever the backend: the link opens the same in the app).
+        q.update(links.imagery_query(base.imagery_values()))
     for k, v in (dock.extra or {}).items():
         if k not in q and k not in KEY_PARAMS and not re.search(r"key|token", k, re.I):
             q[k] = v
@@ -173,7 +176,8 @@ def snapshot(dock, when=None):
         "source": dock.current_source(),
         "light": {"mode": "sun" if dock.sun_mode() else "free", "azimuth": az, "elevation": el,
                   "sunDayOfYear": int(dock.sun_day.value()), "sunHourUtc": float(dock.sun_hour.value())},
-        "basemap": ({"source": base.current(), "opacity": round(base.opacity.opacity(), 4)}
+        "basemap": ({"source": base.current(), "opacity": round(base.opacity.opacity(), 4),
+                     "imagery": base.imagery_values(), "imageryApplied": bool(base.imagery_active())}
                     if base is not None and base.row.on("colour") else None),
         "modes": modes,
         "extra": {k: v for k, v in (dock.extra or {}).items() if k not in KEY_PARAMS and not re.search(r"key|token", k, re.I)},
@@ -206,7 +210,13 @@ def layer_params(setup, key, layer=None):
     if mid == "basemap" and panel.get("basemap"):
         out.update({"mode": "basemap", "name": "Basemap", "form": "color", "basemap": panel["basemap"]["source"],
                     "opacity": panel["basemap"]["opacity"]})
-        out.pop("source", None)
+        fix = links.imagery_query(panel["basemap"].get("imagery")) if panel["basemap"].get("imageryApplied") else {}
+        if fix:
+            out["settings"] = fix
+            if fix.get("deshadow"):
+                out["source"] = panel.get("source")
+        if not out.get("settings", {}).get("deshadow"):
+            out.pop("source", None)
     elif mode is not None:
         out.update({"mode": mid, "name": mode.get("name", mid), "form": _form_of(key), "opacity": mode.get("opacity"),
                     "settings": mode.get("settings", {})})
@@ -510,6 +520,14 @@ def load(dock, data):
         for row in dock.rows.values():
             row.update()
             row.apply_style()
+    # The basemap's shadow removal and sharpening: the link set them; a
+    # setup whose link was edited by hand keeps the panel's own, and a
+    # source picked above re-points a corrected basemap.
+    base = panel.get("basemap") or {}
+    if dock.basemap_row is not None and base:
+        if isinstance(base.get("imagery"), dict):
+            dock.basemap_row.set_imagery(base["imagery"])
+        dock.update_basemap()
     on = sum(1 for r in dock.rows.values() if r.row.checked_forms())
     text = f"Setup of {str(data.get('saved') or '')[:16].replace('T', ' ')} loaded: {on} modes on"
     was = panel.get("connected") or panel.get("backend")
