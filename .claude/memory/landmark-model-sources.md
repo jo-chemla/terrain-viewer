@@ -174,3 +174,30 @@ Catalog 86, 79 cleared, 70 placed (55 high, 15 medium), 9 left out, 25 drawn whe
 - **Index:** `everylandmark` part of lib/landmark-index.json (rows per `fields`; 592 KB, 133 bytes a model with it).
   scripts/build-landmark-index.mjs keeps that part when it rebuilds the rest (shared writer: scripts/landmark-index-file.mjs).
 - **Credit:** `LandmarkSource.credit` ("EveryLandmark contributors", MIT, links) + the package's author when it names one (hpppxl on 33 of 70).
+
+## Pale slabs under a model: hidden walls are also filtered out (2027-01-02)
+
+Reported under the Bayon, Longhua Pagoda and Hohenzollern Castle (EveryLandmark alone, Esri, 3D). Not a matching fault: every
+building there was claimed (`landmarks:fade` 1). Code: lib/landmark-hidden-walls.ts (tested), `removeHiddenWalls` in LandmarksLayers.tsx.
+
+- **Cause:** the library hides a building by scaling `fill-extrusion-height` and `-base` to 0 with a feature state. MapLibre still
+  draws an extrusion of no height: with terrain its top is at the terrain's height under the building's center (one height per
+  building), walls 10 m down. On a mound, a hilltop, or where the DEM holds the monument's own bump, that flat top stands above
+  the ground at the building's edges: 7.6 m at the Bayon (one OSM relation of 7,200 m2), 8.2 m at Hohenzollern, 37 m at the Potala and
+  Mont-Saint-Michel. On flat ground it lies in the ground, which is why Paris and Manhattan never showed it.
+- **Fix:** the buildings whose applied fade is 1 are left out of `landmarks-walls` and `landmarks-wall-parts` by a filter on
+  `["to-string", ["id"]]` (Overture's ids are 64-bit, over what `match` takes as numbers), 150 ms after the library's `apply`
+  (private `replacement.apply` and `.applied`, checked: without them, flattening only, as before). The feature state stays: it acts
+  at once, the filter after the tiles are laid out again. The poster gets it through `live.getStyle()`.
+- **Dead ends:** a transparent `fill-extrusion-color` still writes depth, so the model behind the invisible slab would be cut;
+  height and base are clamped at 0 in the shader, a building cannot be sunk under its center's height; a filter cannot read feature state.
+- **Counts** (real Chrome, each catalog alone, 70 EveryLandmark + 5 of each other catalog): before, 87 of 89 models drew flattened
+  buildings (3,037), 46 with one standing 1 m or more out of the ground (412 buildings); after, 0 of 90, no unhidden building left out,
+  filters stable. Midtown, 48 models, 1,853 hidden: 8 filter changes while loading, the same long tasks with and without (1.8 s).
+- **How to measure again:** in the page, a wall feature with `landmarks:fade` 1 that still passes `map.getFilter(layer)`; its rise is
+  `queryTerrainElevation` at its center minus the lowest of its corners.
+- **Not this defect:** the white blocks west of Hohenzollern are buildings outside the outline (one is Microsoft's, 36 m2, 20 m
+  high, no OSM building there): neighbors, left standing.
+- **Overture's tile host answered 410 on 2027-01-02** (`tiles.overturemaps.org/<release>/*.pmtiles`, both releases, while the
+  STAC catalog still named them): no building was drawn at all. The same files were on
+  `overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/<release>/`, which the check read through a Playwright route. Not fixed in the app.
