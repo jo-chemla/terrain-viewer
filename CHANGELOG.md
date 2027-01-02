@@ -6,8 +6,11 @@
 
 - **QGIS plugin 0.12.41, shadow removal and sharpening on the basemap**: the Basemap row of the panel gets the app's two imagery options, with "Estimate from the image" to find the sun, when a tile server is connected. See [QGIS plugin](https://terrain-viewer.iconem.com/docs/dev/qgis-plugin#remove-terrain-shadows-and-sharpen-imagery).
 
+- **Landmarks without slabs**: the generic building under a landmark model no longer shows through on uneven ground.
+
 #### Details
 
+- Overture buildings are read from Overture's own bucket when its tile host refuses an archive (it answered 410 Gone on 2027-01-02).
 - Tile service of 2027-01-02: `/basemap-tiles` takes the app's `deshadow*` and `sharpen*` parameters and `/deshadow-estimate` finds the sun of a box, with the app's own code and no browser. See [Tile service](https://terrain-viewer.iconem.com/docs/dev/tile-service#shadow-removal-and-sharpening-on-basemap-tiles).
 - The Python backend does not apply the two options: they are greyed there.
 

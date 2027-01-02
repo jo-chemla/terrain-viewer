@@ -554,3 +554,14 @@ test("vector overlays: default order, saved order, drag moves, map stacking", ()
   assert.deepEqual(vectorStackMoves(order, two), ["vector-overlay-unesco-world-heritage-components-fill", "vector-overlay-unesco-world-heritage-components-line", "vector-overlay-unesco-world-heritage-circle"])
   assert.equal(vectorStackMoves(order, [...two].reverse()), null)
 })
+
+test("Overture's archive is read from the bucket when the host answers Gone", async () => {
+  const { overtureMirrorIfGone, OVERTURE_TILE_MIRROR, resetVectorResolvers: reset } = await import("./vector-sources.ts")
+  const host = "https://tiles.overturemaps.org/2026-12-16.0/buildings.pmtiles"
+  const by = (gone: boolean, mirrorOk: boolean) => (async (x: string) => ({ ok: String(x).startsWith("https://tiles.") ? !gone : mirrorOk })) as unknown as typeof fetch
+  reset(); assert.equal(await overtureMirrorIfGone(host, by(false, true)), host)
+  reset(); assert.equal(await overtureMirrorIfGone(host, by(true, true)), OVERTURE_TILE_MIRROR + "2026-12-16.0/buildings.pmtiles")
+  reset(); assert.equal(await overtureMirrorIfGone(host, by(true, false)), host)
+  reset(); assert.equal(await overtureMirrorIfGone(host, (async () => { throw new Error("offline") }) as unknown as typeof fetch), host)
+  reset(); assert.equal(await overtureMirrorIfGone("https://example.org/a.pmtiles", by(true, true)), "https://example.org/a.pmtiles")
+})

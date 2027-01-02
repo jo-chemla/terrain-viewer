@@ -243,7 +243,7 @@ export function appFileUrl(url: string, base = "/"): string {
 }
 
 /** For tests: forget the release asked earlier. */
-export function resetVectorResolvers() { overtureRelease = null }
+export function resetVectorResolvers() { overtureRelease = null; overtureProbes.clear() }
 
 /** Whether the address is known without a request. */
 export function needsResolving(entry: VectorSourceEntry): boolean {
@@ -255,7 +255,31 @@ export function needsResolving(entry: VectorSourceEntry): boolean {
 export async function resolveVectorUrl(entry: VectorSourceEntry, fetcher: typeof fetch = fetch): Promise<string | null> {
   if (!needsResolving(entry)) return entry.url
   const release = (entry.resolver === "overture" ? await latestOvertureRelease(fetcher) : null) ?? entry.fallbackRelease ?? null
-  return release ? entry.url.split("{release}").join(release) : null
+  if (!release) return null
+  const url = entry.url.split("{release}").join(release)
+  return entry.resolver === "overture" && fetcher === fetch ? overtureMirrorIfGone(url) : url
+}
+
+/** Overture's tile host and the bucket that holds the same archives. On
+ *  2027-01-02 the host answered 410 Gone for every release while the catalog
+ *  still named them; the bucket answered, with CORS and ranges. */
+export const OVERTURE_TILE_HOST = "https://tiles.overturemaps.org/"
+export const OVERTURE_TILE_MIRROR = "https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/"
+const overtureProbes = new Map<string, Promise<string>>()
+
+/** The address to read: the host's, or the bucket's when the host refuses
+ *  the archive (a status, not a network error) and the bucket has it. One
+ *  one-byte request per archive and session. */
+export function overtureMirrorIfGone(url: string, fetcher: typeof fetch = fetch): Promise<string> {
+  if (!url.startsWith(OVERTURE_TILE_HOST)) return Promise.resolve(url)
+  let p = overtureProbes.get(url)
+  if (!p) {
+    const one = (u: string) => fetcher(u, { headers: { Range: "bytes=0-0" } }).then((r) => r.ok)
+    const mirror = OVERTURE_TILE_MIRROR + url.slice(OVERTURE_TILE_HOST.length)
+    p = one(url).then((ok) => (ok ? url : one(mirror).then((m) => (m ? mirror : url)))).catch(() => url)
+    overtureProbes.set(url, p)
+  }
+  return p
 }
 
 // ── MapLibre source and layers ──────────────────────────────────────────────
