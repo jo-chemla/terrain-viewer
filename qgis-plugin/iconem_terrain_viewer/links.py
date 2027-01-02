@@ -183,6 +183,93 @@ def is_xyz(url):
 BASEMAP_PARAMS = ("basemap", "imagery", "historicalActiveSource", "date", "overlay")
 
 
+# The basemap's two imagery options (the app's Imagery section: "Remove
+# terrain shadows" and "Sharpen imagery"), as the app's URL parameters.
+# Each switch with the settings that only count while it is on. A tile
+# service applies them (its /basemap-tiles); the Python backend does not.
+# deshadowBuildings (beta in the app) is not a control here.
+IMAGERY_SWITCHES = {
+    "deshadow": ("deshadowShow", "deshadowAz", "deshadowAlt", "deshadowMethod", "deshadowStrength", "deshadowSky",
+                 "deshadowDetail"),
+    "sharpen": ("sharpenAmount", "sharpenRadius"),
+}
+IMAGERY_PARAMS = tuple(k for sw, ks in IMAGERY_SWITCHES.items() for k in (sw,) + ks)
+IMAGERY_CHOICES = {"deshadowShow": ("corrected", "light", "original"), "deshadowMethod": ("c", "ratio", "log", "full")}
+# (low, high) of each number, as the app's sliders and the service clamp them.
+IMAGERY_RANGES = {"deshadowAz": (0, 359), "deshadowAlt": (5, 85), "deshadowStrength": (0, 2), "deshadowSky": (0.05, 1.5),
+                  "deshadowDetail": (0, 4), "sharpenAmount": (0, 3), "sharpenRadius": (0.5, 4)}
+# What a corrected basemap's address carries besides the imagery settings.
+IMAGERY_EXTRA = ("terrainSource", "terrainSourceA", "mapboxKey", "maptilerKey", "cesiumIonKey", "hereKey", "imageryUrl",
+                 "basemapSource")
+
+
+def imagery_settings(state=None):
+    """The imagery options of a link's state (or of anything that names
+    some of them), over the app's defaults: every IMAGERY_PARAMS, typed,
+    a number inside its range, a choice that is not one left at its
+    default."""
+    defaults = app_defaults()
+    out = {}
+    for k in IMAGERY_PARAMS:
+        d = defaults.get(k, False if k in IMAGERY_SWITCHES else 0)
+        v = (state or {}).get(k, d)
+        if isinstance(v, str):
+            v = typed(v, d)
+        if k in IMAGERY_SWITCHES:
+            v = bool(truthy(v))
+        elif k in IMAGERY_CHOICES:
+            v = v if v in IMAGERY_CHOICES[k] else d
+        else:
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                v = float(d)
+            lo, hi = IMAGERY_RANGES[k]
+            v = min(max(v, lo), hi)
+            if isinstance(d, int) and not isinstance(d, bool) and k in ("deshadowAz", "deshadowAlt", "deshadowDetail"):
+                v = int(round(v))
+        out[k] = v
+    return out
+
+
+def _fmt(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, float):
+        return f"{round(v, 4):g}"
+    return str(v)
+
+
+def imagery_query(settings):
+    """The imagery options as URL parameters, the app's way: each switch
+    that is on, with its settings that differ from the defaults. Empty when
+    both are off (the settings of a switch that is off are not said)."""
+    if not settings:
+        return {}
+    defaults = imagery_settings()
+    out = {}
+    for sw, ks in IMAGERY_SWITCHES.items():
+        if not settings.get(sw):
+            continue
+        out[sw] = "true"
+        for k in ks:
+            if k in settings and _fmt(settings[k]) != _fmt(defaults[k]):
+                out[k] = _fmt(settings[k])
+    return out
+
+
+def imagery_of_url(url):
+    """The imagery options a basemap layer's address carries (a tile
+    service's /basemap-tiles with deshadow or sharpen), or None."""
+    from urllib.parse import parse_qsl, urlsplit
+    if "/basemap-tiles/" not in (url or ""):
+        return None
+    q = dict(parse_qsl(urlsplit(url).query))
+    if not (truthy(q.get("deshadow")) or truthy(q.get("sharpen"))):
+        return None
+    return imagery_settings(q)
+
+
 def basemap_choices(keys=None):
     """[(id, name)] of the Basemap row's select: the app's built-in basemaps
     (lib/basemap-sources.ts, in its order), a keyed one (Mapbox, MapTiler,
@@ -211,7 +298,9 @@ def link_basemap(query):
     basemapPerView=false), the app's default ESRI World Imagery when the
     link names none, or an XYZ address (basemapUrl, imageryUrl, or as the
     source); `params`, the link's own basemap parameters (a dated source's
-    date), for the tile service."""
+    date), for the tile service; `imagery`, its shadow removal and
+    sharpening (imagery_settings: the app's deshadow and sharpen
+    parameters)."""
     state, given = link_state(query)
     if not truthy(state.get("showRasterBasemap")):
         return None
@@ -223,20 +312,31 @@ def link_basemap(query):
     except (TypeError, ValueError):
         opacity = 1.0
     return {"source": src or DEFAULT_BASEMAP, "opacity": opacity,
-            "params": {k: v for k, v in given.items() if k.startswith(BASEMAP_PARAMS)}}
+            "params": {k: v for k, v in given.items() if k.startswith(BASEMAP_PARAMS)},
+            "imagery": imagery_settings(state)}
 
 
-def basemap_tiles(src, keys=None, service=None, params=None):
+def basemap_tiles(src, keys=None, service=None, params=None, imagery=None, extra=None):
     """A basemap as an XYZ layer: (name, XYZ template, max zoom, note), or
     None when not even the default is known. A built-in basemap by its own
     address, with any backend (a keyed one with the panel's key, `keys`); an
     XYZ address as it is; a dated or user source through the tile service's
     /basemap-tiles when there is one (`service`, its address; `params`, the
     link's basemap parameters), else the app's default, ESRI World Imagery,
-    said in `note`."""
+    said in `note`. With a shadow removal or a sharpening on (`imagery`,
+    imagery_settings) and a tile service, any basemap goes through the
+    service's /basemap-tiles, which corrects it (`extra`: the terrain
+    source whose elevations give the light, and the keys it needs);
+    without a service the basemap is drawn as served."""
     keys = keys or {}
     src = src or DEFAULT_BASEMAP
+    fix = imagery_query(imagery) if service else {}
+    if fix and truthy(fix.get("deshadow")):
+        fix.update({k: v for k, v in (extra or {}).items() if v})
+    tiles = f"{(service or '').rstrip('/')}/basemap-tiles"
     if is_xyz(src):
+        if fix:
+            return ("Basemap", f"{tiles}/{{z}}/{{x}}/{{y}}.jpg?{urlencode({'imageryUrl': src, **fix}, safe=',{}/:')}", 22, "")
         return ("Basemap", _xyz(src), 22, "")
     known = builtin_basemaps()
     note = ""
@@ -247,6 +347,7 @@ def basemap_tiles(src, keys=None, service=None, params=None):
     if b is None and service and src not in known:
         q = dict(params or {})
         q.setdefault("basemapSourceA", src)
+        q.update(fix)
         return (f"Basemap ({src})", f"{service.rstrip('/')}/basemap-tiles/{{z}}/{{x}}/{{y}}.jpg?{urlencode(q, safe=',{}')}", 22, "")
     if b is None:
         if not note:
@@ -254,17 +355,60 @@ def basemap_tiles(src, keys=None, service=None, params=None):
         b = known.get(DEFAULT_BASEMAP)
         if b is None:
             return None
+    if fix:
+        q = dict(fix)
+        if b.get("apiKey"):
+            q[b["apiKey"]] = keys.get(b["apiKey"], "")
+        return (b["name"], f"{tiles}/{b['id']}/{{z}}/{{x}}/{{y}}.jpg?{urlencode(q, safe=',{}/:')}", int(b.get("maxzoom", 19)), note)
     url = _xyz(b["url"])
     if b.get("apiKey"):
         url = url.replace("{API_KEY}", keys.get(b["apiKey"], ""))
     return (b["name"], url, int(b.get("maxzoom", 19)), note)
 
 
+def estimate_url(service, src, keys=None, params=None, extra=None, bbox=None, zoom=None):
+    """The tile service's /deshadow-estimate for a basemap over a box
+    ("Estimate from the image": the sun the imagery was taken under, found
+    from the image and the elevations): `bbox`, (west, south, east, north)
+    in degrees; `zoom`, the map's zoom (512 px tiles); the rest as
+    basemap_tiles. None when the basemap is one the service cannot name (a
+    keyed one without its key)."""
+    keys = keys or {}
+    src = src or DEFAULT_BASEMAP
+    q = {"bbox": ",".join(f"{v:.5f}" for v in bbox), "zoom": f"{zoom:.2f}"}
+    b = builtin_basemaps().get(src)
+    if is_xyz(src):
+        q["imageryUrl"] = src
+    elif b is not None:
+        q["basemapSource"] = b["id"]
+        if b.get("apiKey"):
+            if not keys.get(b["apiKey"]):
+                return None
+            q[b["apiKey"]] = keys[b["apiKey"]]
+    else:
+        q.update(params or {})
+        q.setdefault("basemapSourceA", src)
+    q.update({k: v for k, v in (extra or {}).items() if v})
+    return f"{service.rstrip('/')}/deshadow-estimate?{urlencode(q, safe=',{}/:')}"
+
+
+def estimate_text(answer):
+    """One line for the panel from /deshadow-estimate's answer (the
+    service's own words, the app's)."""
+    if not isinstance(answer, dict):
+        return "No answer"
+    if answer.get("message"):
+        return str(answer["message"])
+    if not answer.get("found"):
+        return "No sun found in this view: set the two angles by hand"
+    return f"Sun at {answer.get('deshadowAz'):g}°, {answer.get('deshadowAlt'):g}° high"
+
+
 def basemap(query, keys=None, service=None):
     """The basemap a link shows as an XYZ layer (link_basemap then
     basemap_tiles), or None when it shows none."""
     choice = link_basemap(query)
-    return None if choice is None else basemap_tiles(choice["source"], keys, service, choice["params"])
+    return None if choice is None else basemap_tiles(choice["source"], keys, service, choice["params"], choice["imagery"])
 
 
 def basemap_of_url(url):
@@ -278,5 +422,15 @@ def basemap_of_url(url):
             return b["id"], {}
     if "/basemap-tiles/" in url:
         q = dict(parse_qsl(urlsplit(url).query))
-        return q.get("basemapSourceA") or DEFAULT_BASEMAP, q
+        # A corrected basemap (imagery_of_url reads its options): the source
+        # is in the path (a built-in's id) or the query (an address), and
+        # what the correction added is not the source's own.
+        rest = {k: v for k, v in q.items() if k not in IMAGERY_PARAMS and k not in IMAGERY_EXTRA
+                and k != "deshadowBuildings" and not re.search(r"key|token", k, re.I)}
+        if is_xyz(q.get("imageryUrl")):
+            return q["imageryUrl"], {}
+        named = urlsplit(url).path.split("/basemap-tiles/", 1)[1].split("/")[0]
+        if named in builtin_basemaps():
+            return named, {}
+        return q.get("basemapSourceA") or q.get("basemapSource") or DEFAULT_BASEMAP, (rest if imagery_of_url(url) else q)
     return url, {}

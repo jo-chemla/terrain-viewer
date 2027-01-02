@@ -327,6 +327,83 @@ if dock.current_source() != "esri" or "terrainSource%3Desri" not in zs or "split
 dock.open_link(link)  # back to the first link's view
 dock.flush()
 
+# 2z. 0.12.41: the basemap's shadow removal and sharpening, applied by the
+# service (its /basemap-tiles), and "Estimate from the image" over an extent
+# of the Alps (Chamonix: steep slopes under one sun).
+import math as _m  # noqa: E402
+from urllib.parse import unquote as _unq  # noqa: E402
+from qgis.core import QgsRectangle as _Rect  # noqa: E402
+from iconem_terrain_viewer import links as _links  # noqa: E402
+from iconem_terrain_viewer.dock import BASEMAP_KEY as _BM  # noqa: E402
+_W = 20037508.342789244
+
+
+def _merc(lng, lat):
+    return lng * _W / 180, _m.log(_m.tan(_m.pi / 4 + _m.radians(lat) / 2)) * _W / _m.pi
+
+
+brow = dock.basemap_row
+if "deshadow" not in dock.catalog.inputs:
+    failures.append("imagery: this service has no deshadow input (/processes/basemap)")
+elif brow.imagery_why():
+    failures.append(f"imagery: greyed under a service that applies it ({brow.imagery_why()})")
+else:
+    _ext = _Rect(*_merc(6.84, 45.83), *_merc(6.92, 45.87))
+    dock.canvas_extent = lambda: (_ext, 800)
+    dock.place = lambda: (45.85, 6.88, 12.6)
+    brow.set_imagery(_links.imagery_settings())
+    brow.row.set_forms({"colour"})
+    brow.update()
+    bm = dock.stack.find(_BM)
+    plain = render("basemap-plain.png", [bm], _ext)
+    if "basemap-tiles" in _unq(_unq(bm.source())):
+        failures.append("imagery: the plain basemap goes through the service")
+    url, why = brow.estimate_request()
+    print("estimate request:", url or why)
+    brow.deshadow.setChecked(True)
+    brow.estimate()
+    for _ in range(150):
+        wait(1000)
+        if brow._estimate_reply is None:
+            break
+    vals = brow.imagery_values()
+    print("estimate:", brow.estimate_note.text(), "->", vals["deshadowAz"], vals["deshadowAlt"], vals["deshadowSky"])
+    if brow._estimate_reply is not None or not brow.estimate_note.text().startswith("Sun at") or (vals["deshadowAz"], vals["deshadowAlt"]) == (135, 45):
+        failures.append(f"imagery: no estimate over Chamonix ({brow.estimate_note.text()})")
+    if not (120 <= vals["deshadowAz"] <= 200 and 20 <= vals["deshadowAlt"] <= 60):
+        failures.append(f"imagery: the estimated sun is not the image's ({vals['deshadowAz']}, {vals['deshadowAlt']}; by hand 158, 36)")
+    src = _unq(_unq(dock.stack.find(_BM).source()))
+    if "/basemap-tiles/esri/" not in src or "deshadow=true" not in src or f"deshadowAz={vals['deshadowAz']}" not in src:
+        failures.append(f"imagery: the corrected basemap's address ({src[:200]})")
+    fixed = render("basemap-deshadow.png", [dock.stack.find(_BM)], _ext)
+    brow.deshadow.setChecked(False)
+    brow.sharpen.setChecked(True)
+    sharp = render("basemap-sharpen.png", [dock.stack.find(_BM)], _ext)
+    from qgis.PyQt.QtGui import QImage as _QImage  # noqa: E402
+
+    def _stats(path):
+        """(mean, rms of the horizontal step) of a picture's grey."""
+        im = _QImage(path).convertToFormat(_QImage.Format.Format_Grayscale8)
+        w, h = im.width(), im.height()
+        total = fine = 0
+        for y in range(0, h, 4):
+            row = [im.pixelColor(x, y).red() for x in range(0, w)]
+            total += sum(row)
+            fine += sum((row[i + 1] - row[i]) ** 2 for i in range(w - 1))
+        n = len(range(0, h, 4))
+        return total / (n * w), _m.sqrt(fine / (n * (w - 1)))
+
+    sp, sf, ss = _stats(plain), _stats(fixed), _stats(sharp)
+    print(f"basemap grey mean, fine contrast: plain {sp[0]:.1f} {sp[1]:.2f} | shadows removed {sf[0]:.1f} {sf[1]:.2f} | sharpened {ss[0]:.1f} {ss[1]:.2f}")
+    if abs(sf[0] - sp[0]) < 1 and abs(sf[1] - sp[1]) < 0.3:
+        failures.append("imagery: the corrected basemap is the plain one")
+    if ss[1] < sp[1] * 1.1:
+        failures.append(f"imagery: the sharpened basemap is no sharper ({sp[1]:.2f} -> {ss[1]:.2f})")
+    # Left on for the read back below: a corrected layer's options come back into the row.
+    brow.deshadow.setChecked(True)
+    want_back = brow.imagery_values()
+    del dock.canvas_extent, dock.place
+
 # 3. A saved project read back: the checkboxes come back from the layers.
 path = os.path.join(out, "plugin-test.qgz")
 QgsProject.instance().write(path)
@@ -340,6 +417,11 @@ back = sorted(k for k, r in dock2.rows.items() if r.check.isChecked())
 if len(QgsProject.instance().mapLayers()) != len([l for l in QgsProject.instance().mapLayers().values() if l.customProperty(PROP) or l.customProperty(FROZEN_PROP)]):
     failures.append("read back: a layer lost its property")
 print("read back checked:", back, "svfRadius:", dock2.rows["svf"].settings["svfRadius"].get(), "slope values:", dock2.rows["slope"].numbers.isChecked())
+if "deshadow" in dock.catalog.inputs and not failures:
+    got_back = dock2.basemap_row.imagery_values()
+    print("read back imagery:", {k: v for k, v in got_back.items() if v != _links.imagery_settings()[k]})
+    if got_back != want_back or not dock2.basemap_row.check.isChecked():
+        failures.append(f"read back: the basemap's imagery options ({got_back} for {want_back})")
 print("FAILURES:", failures or "none")
 import test_teardown  # noqa: E402 - the widgets deleted, exitQgis, the process ended as QGIS ends
 test_teardown.leave(app, 0, dock, dock2)

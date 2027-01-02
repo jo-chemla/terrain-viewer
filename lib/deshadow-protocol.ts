@@ -23,7 +23,7 @@ import { computeShadowTile } from "./shadow-kernel"
 import { shadowInput } from "@iconem/maplibre-dem-modes/lighting"
 import { requestOsmBuildingPolygons, BUILDING_TILE_ZOOM } from "./building-tiles"
 import { addBuildingHeights, cornerRefs, lightTileFor, type CorrectionParams, type DeshadowMethod, type LitStats, type Sun } from "./deshadow"
-import type { DeshadowEstimateJob, DeshadowEstimateResult, DeshadowJob, DeshadowReply } from "./deshadow-worker"
+import type { DeshadowEstimateJob, DeshadowEstimateResult, DeshadowJob, DeshadowReply } from "./deshadow-jobs"
 
 const DESHADOW_URL_RE = /^deshadow:\/\/(-?[\d.]+)\/(-?[\d.]+)\/([\d.]+)\/([\d.]+)\/([a-z]+),([a-z]+),([\d.]+),([\d.]+),([01])\/(terrarium|mapbox)\/(\d+)\/(\d+)\/(\d+)\/(xyz|tms)\/([^/]+)\/([^/]+)\/(\d+)\/(-?\d+)\/(-?\d+)$/
 
@@ -175,8 +175,15 @@ function getWorker(): Worker {
   return worker
 }
 type JobBody = DeshadowJob extends infer J ? (J extends { kind: "abort" } ? never : Omit<J, "id">) : never
+type RunnableJob = Exclude<DeshadowJob, { kind: "abort" }>
+/** Where there is no Worker (the tile service, in Node): the jobs run by this
+ *  function instead, in the calling thread (runDeshadowJob of
+ *  lib/deshadow-jobs.ts). The app never sets it. */
+let jobRunner: ((job: RunnableJob, signal: AbortSignal) => Promise<{ reply: DeshadowReply }>) | null = null
+export function setDeshadowJobRunner(runner: typeof jobRunner): void { jobRunner = runner }
 function run(job: JobBody, transfer: Transferable[], signal?: AbortSignal): Promise<DeshadowReply> {
   const id = nextId++
+  if (jobRunner) return jobRunner({ ...job, id } as RunnableJob, signal ?? new AbortController().signal).then((r) => r.reply)
   return new Promise((resolve) => {
     pending.set(id, { resolve })
     const w = getWorker()
@@ -223,6 +230,15 @@ async function withBuildings(padded: Float32Array, stride: number, n: number, ha
 
 const lights = new Map<string, Promise<Uint8Array | null>>()
 
+/** Where several threads each run this protocol (the tile service's
+ *  workers): a store the lights are read from and handed to, so a light one
+ *  thread computed serves the others. `get` answers null for a light nobody
+ *  has; the asker then computes it and must `set` it (null when it failed).
+ *  The app never sets it. */
+export interface DeshadowLightStore { get(key: string): Promise<Uint8Array | null>; set(key: string, light: Uint8Array | null): void }
+let lightStore: DeshadowLightStore | null = null
+export function setDeshadowLightStore(store: DeshadowLightStore | null): void { lightStore = store }
+
 /** E (bytes) of one DEM tile for one sun, n x n; null where the DEM has no
  *  tile. Kept: the image tiles over it share it. */
 export function demTileLight(dem: DeshadowDem, z: number, x: number, y: number, sun: Sun, buildings = false): Promise<Uint8Array | null> {
@@ -230,7 +246,7 @@ export function demTileLight(dem: DeshadowDem, z: number, x: number, y: number, 
   const hit = lights.get(key)
   if (hit) { lights.delete(key); lights.set(key, hit); return hit }
   const n = dem.tileSize
-  const job = (async () => {
+  const compute = async (): Promise<Uint8Array | null> => {
     // Its own signal: the tiles sharing this light come and go.
     const signal = new AbortController().signal
     const options = { azimuthDeg: sun.azimuthDeg, altitudeDeg: sun.altitudeDeg, radiusPx: n }
@@ -244,6 +260,14 @@ export function demTileLight(dem: DeshadowDem, z: number, x: number, y: number, 
     for (let row = 0; row < side; row++) padded.set(input.padded.subarray((from + row) * input.stride + from, (from + row) * input.stride + from + side), row * side)
     const reply = await run({ kind: "light", padded, n, cellM: input.groundResM, sun, shadow }, [padded.buffer])
     return "light" in reply ? reply.light : null
+  }
+  const job = (async () => {
+    if (!lightStore) return compute()
+    const kept = await lightStore.get(key)
+    if (kept) return kept
+    let light: Uint8Array | null = null
+    try { light = await compute() } finally { lightStore.set(key, light) }
+    return light
   })().catch(() => null)
   lights.set(key, job)
   // A failure is not kept: the DEM may answer the next time.

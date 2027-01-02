@@ -18,6 +18,7 @@ import { plan, draw, drawViewport, vectorTile, valueTile, statsTile, quantizedMe
 import { remCellLines } from "./rem.mjs"
 import { fetchTileBytes } from "./dem.mjs"
 import { rasterTile } from "./raster.mjs"
+import { deshadowTile, deshadowEstimate } from "./deshadow.mjs"
 
 // Fetched tile bytes (compressed PNG or WebP, 50 to 500 kB), most recent
 // last, at most 128 MB (a 1026 px Float32 GetMap is 4 MB); a failed fetch is not kept.
@@ -49,6 +50,45 @@ function sharedRemCell({ cell, pick }) {
   )
 }
 
+// The shadow removal's lights (deshadow.mjs, lib/deshadow-protocol.ts
+// demTileLight: the light of one elevation tile under one sun, a byte a
+// cell, seconds to compute): one store for every worker, 96 MB at most. The
+// first worker to ask for a light is told it is its own to compute ("mine");
+// the others asking meanwhile are told "pending" and get it when it is
+// handed in (null after 20 s, or when it failed: they compute it themselves).
+const lights = new Map()
+let lightBytes = 0
+const LIGHTS_MAX = 96 * 1024 * 1024, LIGHT_WAIT = 20000
+function sharedLight(w, { get, set, bytes }, answer) {
+  if (get !== undefined) {
+    const have = lights.get(get)
+    if (have?.bytes) { lights.delete(get); lights.set(get, have); return answer({ bytes: have.bytes }) }
+    if (have) {
+      const waiter = { answer, timer: setTimeout(() => { have.waiters.delete(waiter); answer({ bytes: null }) }, LIGHT_WAIT) }
+      have.waiters.add(waiter)
+      return answer({ pending: true })
+    }
+    lights.set(get, { owner: w, waiters: new Set() })
+    return answer({ mine: true })
+  }
+  const pending = lights.get(set)
+  if (pending?.bytes) return
+  for (const waiter of pending?.waiters ?? []) { clearTimeout(waiter.timer); waiter.answer({ bytes }) }
+  lights.delete(set)
+  if (!bytes) return
+  lights.set(set, { bytes })
+  lightBytes += bytes.byteLength
+  while (lightBytes > LIGHTS_MAX && lights.size > 1) {
+    const [k, v] = lights.entries().next().value
+    if (!v.bytes) break
+    lights.delete(k); lightBytes -= v.bytes.byteLength
+  }
+}
+/** A worker is gone: the lights it was computing are asked again. */
+function dropLightsOf(w) {
+  for (const [key, v] of lights) if (v.owner === w) sharedLight(w, { set: key, bytes: null })
+}
+
 const asked = process.env.TV_DIRECT_WORKERS ?? process.env.TV_DIRECT_CONCURRENCY
 export const POOL_SIZE = asked !== undefined && asked !== ""
   ? Math.max(0, Math.floor(Number(asked)) || 0)
@@ -67,7 +107,11 @@ function spawn() {
   // as in the main thread; with no workerData at all it throws.
   const w = new Worker(new URL("./direct-worker.mjs", import.meta.url), { workerData: {} })
   w.job = null
-  w.on("message", ({ id, bytes, error, status, fetch, remCell, fid }) => {
+  w.on("message", ({ id, bytes, error, status, fetch, remCell, light, fid }) => {
+    if (light) {
+      sharedLight(w, light, (answer) => { if (all.has(w)) w.postMessage({ fid, light: answer }) })
+      return
+    }
     if (remCell) {
       sharedRemCell(remCell).then((rem) => { if (all.has(w)) w.postMessage({ fid, rem }) })
       return
@@ -89,6 +133,7 @@ function spawn() {
   const lost = (why) => {
     if (!all.has(w)) return
     all.delete(w)
+    dropLightsOf(w)
     const i = idle.indexOf(w)
     if (i >= 0) idle.splice(i, 1)
     w.job?.fail(new Error(`direct engine worker stopped: ${why}`))
@@ -123,6 +168,8 @@ const start = startPool
 
 const inThread = async (op, { view, rest, keys }, args) => {
   if (op === "raster") return (await rasterTile(args.source, args))?.bytes ?? Buffer.alloc(0)
+  if (op === "deshadow") return deshadowTile({ ...args, keys }, args)
+  if (op === "deshadowEstimate") return deshadowEstimate({ ...args, keys }, args)
   const how = await plan(view, rest, keys)
   if (op === "tile") return draw(how, args)
   if (op === "viewport") return drawViewport(how, args)

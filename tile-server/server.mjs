@@ -115,6 +115,7 @@ import { handleProxy } from "./proxy.mjs"
 import { stacItem, STAC_SUFFIX } from "./stac.mjs"
 import { handleFiles } from "./files.mjs"
 import { geDates, geTile, parseDate as geDate } from "./ge-historical.mjs"
+import { deshadowSettings, deshadowAsked, DESHADOW_PARAMS } from "./deshadow.mjs"
 
 const PORT = Number(process.env.PORT || 3400)
 // TV_HOST=127.0.0.1: only this machine (the QGIS plugin's bundled service); unset: every interface.
@@ -766,6 +767,80 @@ export async function datedRasterSource(id, dateText, z, x, y, release = null) {
   return { url, type, ...(t.maxzoom != null ? { maxzoom: t.maxzoom } : {}), ...(t.minzoom != null ? { minzoom: t.minzoom } : {}), ...(t.tileSize ? { tileSize: t.tileSize } : {}), ...((t.bounds ?? src.bounds) ? { bounds: t.bounds ?? src.bounds } : {}) }
 }
 
+/** The imagery a shadow removal or a sharpening is applied to (deshadow.mjs),
+ *  as a raster source of raster.mjs (`{ url, type, scheme, tileSize,
+ *  maxzoom, ... }`): an address (imageryUrl), a dated source at its date
+ *  (imagerySource and imageryDate, or the app's basemapSource=historical with
+ *  historicalActiveSourceA and dateA), a built-in basemap by id (a keyed one
+ *  with its key in the query), a Library raster id, else the app's default,
+ *  ESRI World Imagery. z/x/y: the tile asked (Wayback's release around it). */
+export async function deshadowImage(q, z, x, y) {
+  // An address as imageryUrl: a tile template is XYZ without saying so.
+  const byAddress = (query) => { const s = rasterSourceOf("custom", query); return !s.type && /\{z\}|\{quadkey\}/.test(s.url) ? { ...s, type: "xyz" } : s }
+  if (q.get("imageryUrl")) return byAddress(q)
+  const named = q.get("basemapSource") ?? q.get("basemapSourceA")
+  let id = q.get("imagerySource"), date = q.get("imageryDate")
+  if (!id && named === "historical") {
+    id = q.get("historicalActiveSourceA") ?? q.get("historicalActiveSource") ?? "wayback"
+    const ms = Number(q.get("dateA") ?? q.get("date"))
+    if (Number.isFinite(ms) && ms > 0) date = new Date(ms).toISOString().slice(0, 10)
+  }
+  if (id) {
+    if (id === "ge-historical") throw status(400, "The shadow removal and the sharpening are not applied to Google Earth historical here (its tiles are built by the service's own thread)")
+    const dated = await datedRasterSource(id, date, z, x, y, q.get("imageryRelease"))
+    if (!dated) throw status(404, `No dated source "${id}": see /basemaps`)
+    if (dated.why) throw status(400, `This dated source cannot be read here: ${dated.why}`)
+    return dated
+  }
+  const name = named ?? "esri"
+  const { BUILTIN_BASEMAP_SOURCES } = await import("./generated/app-lib.mjs")
+  const b = BUILTIN_BASEMAP_SOURCES.find((s) => s.id === name)
+  if (b) {
+    let url = b.url
+    if (b.apiKey) {
+      const key = q.get(b.apiKey)
+      if (!key) throw status(400, `${b.name} needs ${b.apiKey}`)
+      url = url.replace("{API_KEY}", encodeURIComponent(key))
+    }
+    return { url, type: "xyz", tileSize: b.tileSize ?? 256, ...(b.maxzoom != null ? { maxzoom: b.maxzoom } : {}) }
+  }
+  const lib = rasterSources().find((r) => r.id === name)
+  if (lib) { const { retile, name: _n, attribution, role, oldMap, categorical, ...read } = lib; return read }
+  if (/^https?:\/\//i.test(name)) return byAddress(new URLSearchParams({ url: name }))
+  // A dated source named as the basemap, with its date (imageryDate, or date).
+  if (name !== "ge-historical") {
+    const dated = await datedRasterSource(name, q.get("imageryDate") ?? q.get("date"), z, x, y, q.get("imageryRelease"))
+    if (dated && !dated.why) return dated
+    if (dated) throw status(400, `This dated source cannot be read here: ${dated.why}`)
+  }
+  throw status(400, `No imagery "${name}" to correct here: an id of /basemaps or /raster-sources, or an address as imageryUrl`)
+}
+
+/** The elevations and keys of a shadow removal request. */
+function deshadowInput(q) {
+  const keys = keysFrom((k) => q.get(k) ?? undefined)
+  return { keys, terrainSource: q.get("terrainSource") ?? q.get("terrainSourceA") ?? q.get("sourceA") ?? q.get("url") ?? undefined }
+}
+
+/** /deshadow-estimate: "Estimate from the image" over a box (deshadow.mjs),
+ *  the answer as JSON bytes. bbox: west,south,east,north in degrees; zoom:
+ *  the map's zoom (512 px tiles), the image read at the zoom a map draws. */
+async function deshadowEstimateFor(q) {
+  const bounds = (q.get("bbox") ?? "").split(",").map(Number)
+  if (bounds.length !== 4 || !bounds.every(Number.isFinite) || bounds[2] <= bounds[0] || bounds[3] <= bounds[1]) throw status(400, "bbox is west,south,east,north in degrees: /deshadow-estimate?bbox=..&zoom=..")
+  const zoom = Number(q.get("zoom") ?? NaN)
+  if (!Number.isFinite(zoom) || zoom < 0 || zoom > 23) throw status(400, "zoom is the map's zoom, 0 to 23")
+  const day = q.get("dayOfYear") ? Number(q.get("dayOfYear")) : undefined
+  if (day !== undefined && !(day >= 1 && day <= 366)) throw status(400, "dayOfYear is 1 to 366")
+  // The tile at the box's middle names a dated source's release.
+  const zt = Math.max(0, Math.min(MAX_ZOOM, Math.floor(zoom) + 1)), n = 2 ** zt
+  const lat = Math.max(-85, Math.min(85, (bounds[1] + bounds[3]) / 2)), lng = (bounds[0] + bounds[2]) / 2
+  const tx = Math.floor(((lng + 180) / 360) * n), ty = Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n)
+  const image = await deshadowImage(q, zt, ((tx % n) + n) % n, Math.max(0, Math.min(n - 1, ty)))
+  const { keys, terrainSource } = deshadowInput(q)
+  return directRun("deshadowEstimate", { view: {}, rest: new URLSearchParams(), keys }, { image, terrainSource, bounds, zoom, dayOfYear: day })
+}
+
 /** The source of a /raster-tiles address: a Library id (/raster-sources),
  *  or `custom` with the address in the query (`url`, or the basemap
  *  parameter `imageryUrl`) and `type` (cog, vrt, wms, wcs, arcgis, wmts,
@@ -811,10 +886,13 @@ export async function sourceInPath(pathname, search) {
       const known = await basemaps()
       const dated = known.some((b) => b.id === id && b.kind === "dated"), fixed = known.some((b) => b.id === id && b.kind === "static")
       // A Library basemap or overlay (/raster-sources): retiled as itself.
-      if (!dated && !fixed && rasterSources().some((r) => r.id === id)) return { pathname: `/raster-tiles/${encodeURIComponent(id)}/${z}/${x}/${y}${tail}`, search }
-      if (!dated && !fixed) throw status(404, `No basemap "${id}": see /basemaps (an XYZ or COG address goes in the query: /basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=...)`)
+      const library = !dated && !fixed && rasterSources().some((r) => r.id === id)
+      if (library && !deshadowAsked(q)) return { pathname: `/raster-tiles/${encodeURIComponent(id)}/${z}/${x}/${y}${tail}`, search }
+      if (!dated && !fixed && !library) throw status(404, `No basemap "${id}": see /basemaps (an XYZ or COG address goes in the query: /basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=...)`)
       q.delete("imageryUrl")
-      if (dated && (q.has("imageryDate") || !fixed)) { q.set("imagerySource", id); q.delete("basemapSource") }
+      // (with the shadow removal or the sharpening: deshadowImage reads it.)
+      if (library) { q.set("basemapSource", id); q.delete("imagerySource"); q.delete("imageryDate") }
+      else if (dated && (q.has("imageryDate") || !fixed)) { q.set("imagerySource", id); q.delete("basemapSource") }
       else { q.set("basemapSource", id); q.delete("imagerySource"); q.delete("imageryDate") }
     }
   }
@@ -951,6 +1029,8 @@ async function handle(req, res) {
         vectorTiles: "/terrain-tiles/{z}/{x}/{y}.pbf?modes=contours,moundDetector",
         basemapTiles: "/basemap-tiles/{source}/{z}/{x}/{y}.jpg (an id of /basemaps)",
         basemapTilesByQuery: "/basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=<XYZ or COG address>",
+        basemapTilesCorrected: "/basemap-tiles/{source}/{z}/{x}/{y}.jpg?deshadow=true&deshadowAz=135&deshadowAlt=45&terrainSource=<id> (shadow removal; sharpen=true: sharpening)",
+        deshadowEstimate: "/deshadow-estimate?bbox=<w,s,e,n>&zoom=<map zoom>&basemapSource=<id>&terrainSource=<id>",
         basemaps: "/basemaps", rasterTiles: "/raster-tiles/{source}/{z}/{x}/{y}.png (an id of /raster-sources, or custom with url and type)", rasterSources: "/raster-sources", colorrampImage: "/colorramps/{id}.png?width=256&height=16",
         render: "/render.jpg?lat=45.83&lng=6.86&zoom=11&width=1024&height=640&modes=hillshade,contours",
         quantizedMesh: "/quantized-mesh/{source}/layer.json",
@@ -1048,6 +1128,7 @@ async function handle(req, res) {
         return serveRaster(rasterSourceOf(rid, u.searchParams), z, x, y, ext, size)
       }
       if (/^\/raster-tiles\//.test(u.pathname)) return send(404, "text/plain", "Raster tiles are /raster-tiles/{source}/{z}/{x}/{y}.png|jpg|webp (an id of /raster-sources), or /raster-tiles/custom/{z}/{x}/{y}.png?url=...&type=...")
+      if (u.pathname === "/deshadow-estimate") return send(200, "application/json", await deshadowEstimateFor(u.searchParams), { "cache-control": "public, max-age=3600", "x-tv-engine": "direct", "access-control-expose-headers": EXPOSED })
       if (u.pathname === "/basemaps") return send(200, "application/json", JSON.stringify({ basemaps: await basemaps(), note: "Give an id in the path: /basemap-tiles/{id}/{z}/{x}/{y}.jpg (a dated one with imageryDate). An XYZ or COG address: /basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=..." }))
       // A ramp as a picture: the app's interpolation (MapLibre's colour
       // relief), horizontal by default.
@@ -1117,6 +1198,31 @@ async function handle(req, res) {
         if (z > MAX_ZOOM || x >= 2 ** z || y >= 2 ** z) return send(404, "text/plain", "No such tile")
         const ext = bt[5] === "png" ? "png" : "jpg"
         const bq = basemapQuery(u.search)
+        // The shadow removal and the sharpening (deshadow.mjs): the app's own
+        // code on the imagery's tiles and terrainSource's elevations, no browser.
+        const fix = bq.get("engine") !== "browser" ? deshadowSettings(bq) : null
+        if (fix) {
+          const size = Number(bq.get("tilesize") ?? bq.get("size") ?? 256) * (bt[4] === "@2x" ? 2 : 1)
+          if (size !== 256 && size !== 512) return send(400, "text/plain", "A tile is 256 px, or 512 px with @2x or tilesize=512")
+          const image = await deshadowImage(bq, z, x, y)
+          const { keys, terrainSource } = deshadowInput(bq)
+          const key = `deshadow|${JSON.stringify([image, fix, terrainSource ?? null])}${keyTag(keys)}|${size}|${z}/${x}/${y}`
+          let bytes = await cached(key, ext)
+          if (!bytes) {
+            // A first view in mountains is slow (each elevation tile's light
+            // takes seconds, ten of them for a first tile): a tile that waited
+            // its turn for TV_QUEUE_TIMEOUT waits again, up to 55 s in all (a
+            // map client gives up at 60), where a terrain tile answers 503.
+            const until = Date.now() + 55000
+            for (;;) {
+              try { bytes = await directRun("deshadow", { view: {}, rest: new URLSearchParams(), keys }, { image, settings: fix, terrainSource, z, x, y, size, format: ext }); break }
+              catch (e) { if (e?.status !== 503 || Date.now() > until) throw e }
+            }
+            if (bytes.length) store(key, ext, bytes)
+          }
+          if (!bytes.length) return send(404, "text/plain", "No imagery at this tile", { "cache-control": "public, max-age=3600", "x-tv-engine": "direct", "access-control-expose-headers": EXPOSED })
+          return send(200, TYPES[ext], bytes, { "cache-control": "public, max-age=86400", "x-tv-engine": "direct", "access-control-expose-headers": EXPOSED })
+        }
         // Google Earth historical: built here (ge-historical.mjs), no browser.
         if (bq.get("imagerySource") === "ge-historical" && bq.get("engine") !== "browser") {
           const size = Number(bq.get("tilesize") ?? bq.get("size") ?? 256) * (bt[4] === "@2x" ? 2 : 1)

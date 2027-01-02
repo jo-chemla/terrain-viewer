@@ -812,7 +812,179 @@ check(t[1].startswith("http://localhost:3400/basemap-tiles/{z}/{x}/{y}.jpg?") an
       "the same row under a tile server: the dated basemap through its /basemap-tiles, with the link's date")
 brow.set_source("esri")
 check(brow.tiles()[1].startswith("https://server.arcgisonline.com/"), "a built-in basemap under a tile server: its own address, no relay")
+
+# 0.12.41: the basemap's shadow removal and sharpening (the app's Imagery
+# section), applied by a tile service through its /basemap-tiles.
+from urllib.parse import unquote as _unq
+
+
+def _bm_src():
+    """The basemap layer's address, decoded (QGIS 4 escapes all of it)."""
+    return _unq(_unq(dock.stack.find(BASEMAP_KEY).source()))
+
+
+D = links.imagery_settings()
+check(set(D) == set(links.IMAGERY_PARAMS) and D == {"deshadow": False, "deshadowShow": "corrected", "deshadowAz": 135, "deshadowAlt": 45,
+                                                   "deshadowMethod": "c", "deshadowStrength": 1.0, "deshadowSky": 0.3, "deshadowDetail": 0,
+                                                   "sharpen": False, "sharpenAmount": 0.6, "sharpenRadius": 1.0},
+      f"the imagery options' defaults are the app's (app_defaults.json): {D}")
+check(all(k in links.app_defaults() for k in links.IMAGERY_PARAMS), "every imagery option is a URL parameter of the app")
+check(links.imagery_query(D) == {} and links.imagery_query({**D, "deshadowAz": 200, "sharpenAmount": 2}) == {},
+      "both switches off: nothing said, whatever their settings")
+check(links.imagery_query({**D, "deshadow": True}) == {"deshadow": "true"}
+      and links.imagery_query({**D, "deshadow": True, "deshadowAz": 164, "deshadowSky": 0.13, "deshadowMethod": "log", "sharpenAmount": 2})
+      == {"deshadow": "true", "deshadowAz": "164", "deshadowMethod": "log", "deshadowSky": "0.13"},
+      "a switch on: itself and its settings that differ from the defaults, not the other switch's")
+check(links.imagery_query({**D, "sharpen": True, "sharpenAmount": 1.5, "sharpenRadius": 2.5}) == {"sharpen": "true", "sharpenAmount": "1.5", "sharpenRadius": "2.5"},
+      "the sharpening: amount and radius")
+S = links.imagery_settings({"deshadow": "true", "deshadowAz": "400", "deshadowAlt": "2", "deshadowMethod": "nope", "deshadowShow": "light",
+                            "deshadowStrength": "9", "sharpenRadius": "abc"})
+check(S["deshadow"] is True and S["deshadowAz"] == 359 and S["deshadowAlt"] == 5 and S["deshadowMethod"] == "c" and S["deshadowShow"] == "light"
+      and S["deshadowStrength"] == 2 and S["sharpenRadius"] == 1, f"a link's values: typed, inside the app's ranges, an unknown choice at its default ({S})")
+lb = links.link_basemap("showRasterBasemap=true&deshadow=true&deshadowAz=164&deshadowAlt=39&sharpen=true&sharpenAmount=1.2")
+check(lb["imagery"]["deshadow"] and lb["imagery"]["deshadowAz"] == 164 and lb["imagery"]["deshadowAlt"] == 39 and lb["imagery"]["sharpen"]
+      and lb["imagery"]["sharpenAmount"] == 1.2 and lb["imagery"]["deshadowSky"] == 0.3, "a link's basemap carries its imagery options")
+SVC = "http://localhost:3400"
+ON = {**D, "deshadow": True, "deshadowAz": 164}
+t_esri = links.basemap_tiles("esri", None, SVC, None, ON, {"terrainSource": "mapterhorn", "mapboxKey": ""})
+check(t_esri[0] == "ESRI World Imagery" and t_esri[1] == SVC + "/basemap-tiles/esri/{z}/{x}/{y}.jpg?deshadow=true&deshadowAz=164&terrainSource=mapterhorn",
+      f"a built-in basemap corrected: the service's /basemap-tiles/<id>, the options and the terrain source ({t_esri[1]})")
+check(links.basemap_tiles("esri", None, None, None, ON)[1].startswith("https://server.arcgisonline.com/")
+      and links.basemap_tiles("esri", None, SVC, None, D)[1].startswith("https://server.arcgisonline.com/"),
+      "no tile service, or both switches off: the basemap's own address")
+t_sharp = links.basemap_tiles("bing", None, SVC, None, {**D, "sharpen": True}, {"terrainSource": "mapterhorn"})
+check(t_sharp[1] == SVC + "/basemap-tiles/bing/{z}/{x}/{y}.jpg?sharpen=true", f"the sharpening alone: no terrain source in the address ({t_sharp[1]})")
+t_key = links.basemap_tiles("mapbox", {"mapboxKey": "k1"}, SVC, None, ON, {"terrainSource": "mapterhorn"})
+check("/basemap-tiles/mapbox/{z}/{x}/{y}.jpg?" in t_key[1] and "mapboxKey=k1" in t_key[1], "a keyed basemap corrected: its key handed to the service")
+t_nokey = links.basemap_tiles("mapbox", {}, SVC, None, ON)
+check("/basemap-tiles/esri/" in t_nokey[1] and "needs a mapboxKey" in t_nokey[3], "a keyed basemap without its key: ESRI corrected in its place, said")
+XYZ = "https://tiles.example.com/{z}/{x}/{y}.png?a=1&b=2"
+t_xyz = links.basemap_tiles(XYZ, None, SVC, None, ON, {"terrainSource": "mapterhorn"})
+check(t_xyz[1].startswith(SVC + "/basemap-tiles/{z}/{x}/{y}.jpg?imageryUrl=https://tiles.example.com/{z}/{x}/{y}.png%3Fa%3D1%26b%3D2&deshadow=true"),
+      f"an XYZ address corrected: as imageryUrl, its own query escaped ({t_xyz[1]})")
+t_dated = links.basemap_tiles("wayback", None, SVC, {"date": "2019-06-01"}, ON, {"terrainSource": "mapterhorn"})
+check(t_dated[1].startswith(SVC + "/basemap-tiles/{z}/{x}/{y}.jpg?") and all(x in t_dated[1] for x in ("date=2019-06-01", "basemapSourceA=wayback", "deshadow=true", "terrainSource=mapterhorn")),
+      "a dated basemap corrected: its own parameters and the options")
+check(links.basemap_of_url(t_esri[1]) == ("esri", {}) and links.basemap_of_url(t_key[1]) == ("mapbox", {}) and links.basemap_of_url(t_xyz[1]) == (XYZ, {})
+      and links.basemap_of_url(t_dated[1]) == ("wayback", {"date": "2019-06-01", "basemapSourceA": "wayback"}),
+      f"a corrected layer read back: its source, without the options, the terrain source or a key ({links.basemap_of_url(t_dated[1])})")
+back = links.imagery_of_url(t_esri[1])
+check(back is not None and back["deshadow"] and back["deshadowAz"] == 164 and not back["sharpen"] and links.imagery_of_url(t[1]) is None
+      and links.imagery_of_url("https://server.arcgisonline.com/x/{z}/{y}/{x}") is None, "and its options; a plain basemap layer carries none")
+eu = links.estimate_url(SVC, "esri", None, None, {"terrainSource": "mapterhorn"}, (6.8, 45.8, 6.95, 45.9), 11.5)
+check(eu == SVC + "/deshadow-estimate?bbox=6.80000,45.80000,6.95000,45.90000&zoom=11.50&basemapSource=esri&terrainSource=mapterhorn",
+      f"\"Estimate from the image\": the service's /deshadow-estimate over the extent ({eu})")
+check(links.estimate_url(SVC, "mapbox", {}, None, None, (0, 0, 1, 1), 10) is None
+      and "imageryUrl=https://tiles.example.com/" in links.estimate_url(SVC, XYZ, None, None, None, (0, 0, 1, 1), 10)
+      and "basemapSourceA=wayback" in links.estimate_url(SVC, "wayback", None, {"date": "2019-06-01"}, None, (0, 0, 1, 1), 10),
+      "the estimate's image: a keyed basemap needs its key, an address as imageryUrl, a dated source with its date")
+check(links.estimate_text({"found": True, "deshadowAz": 164, "deshadowAlt": 39, "message": "Sun at 164°, 39° high (fit 0.62)."}) == "Sun at 164°, 39° high (fit 0.62)."
+      and links.estimate_text({"found": True, "deshadowAz": 164, "deshadowAlt": 39}) == "Sun at 164°, 39° high"
+      and "by hand" in links.estimate_text({"found": False}), "the estimate's answer in one line: the service's words")
+
+# The row: two switches under the source, each with its settings.
+brow.set_source("esri")
+brow.set_imagery(D)
+check(not brow.deshadow.isChecked() and not brow.sharpen.isChecked() and brow.deshadow.isEnabled() and brow.sharpen.isEnabled()
+      and brow.deshadow_box.isHidden() and brow.sharpen_box.isHidden() and brow.imagery_note.isHidden(),
+      "under a tile server: the two switches offered, off, their settings folded")
+check(brow.imagery_values() == D, f"the row's values at the app's defaults ({brow.imagery_values()})")
+check([brow.imagery["deshadowShow"].itemData(i) for i in range(3)] == ["corrected", "light", "original"]
+      and [brow.imagery["deshadowMethod"].itemData(i) for i in range(4)] == ["c", "ratio", "log", "full"]
+      and brow.imagery["deshadowStrength"].value() == 100 and brow.imagery["sharpenAmount"].value() == 60
+      and brow.estimate_btn.text() == "Estimate from the image", "show, method, strength and amount in percent, the estimate button")
+brow.row.set_forms({"colour"})
+brow.deshadow.setChecked(True)
+bm = dock.stack.find(BASEMAP_KEY)
+src_now = dock.current_source()
+check(bm is not None and "/basemap-tiles/esri/" in _bm_src() and "deshadow=true" in _bm_src()
+      and not brow.deshadow_box.isHidden(), f"shadow removal ticked: the layer re-pointed to the service at once ({_bm_src()[:150]})")
+check(brow.tiles()[1] == f"http://localhost:3400/basemap-tiles/esri/{{z}}/{{x}}/{{y}}.jpg?deshadow=true&terrainSource={dock.service_source(src_now)}",
+      f"its address: the option and the panel's terrain source ({brow.tiles()[1]})")
+brow.imagery["deshadowAz"].setValue(164, emit=True)
+check(brow.imagery_timer.isActive() and "deshadowAz=164" in brow.tiles()[1], "a slider moved: the layer re-pointed after a pause")
+brow.imagery_timer.stop()
+brow.imagery["deshadowMethod"].setCurrentIndex(1)
+check(brow.sky_label.text() == "Floor" and "deshadowMethod=ratio" in brow.tiles()[1], "the plain ratio: the sky light is its floor")
+brow.imagery["deshadowMethod"].setCurrentIndex(0)
+check(brow.sky_label.text() == "Sky light", "the default method: sky light")
+brow.apply_estimate({"found": True, "deshadowAz": 170, "deshadowAlt": 39, "deshadowSky": 0.13, "message": "Sun at 170°, 39° high (fit 0.62)."})
+check(brow.imagery_values()["deshadowAz"] == 170 and brow.imagery_values()["deshadowAlt"] == 39 and abs(brow.imagery_values()["deshadowSky"] - 0.13) < 1e-6
+      and not brow.estimate_note.isHidden() and "fit 0.62" in brow.estimate_note.text() and "deshadowSky=0.13" in _bm_src(),
+      "an estimate's answer: the two angles and the sky light set, the layer re-pointed, the service's sentence shown")
+brow.apply_estimate({"found": False, "message": "Too little relief in this view to find the sun. Move to slopes, or set it by hand."})
+check(brow.imagery_values()["deshadowAz"] == 170 and "Too little relief" in brow.estimate_note.text(), "no sun found: the angles kept, said")
+er, ewhy = brow.estimate_request()
+check((er is None and "extent" in ewhy) or (er is not None and er.startswith("http://localhost:3400/deshadow-estimate?bbox=") and "basemapSource=esri" in er),
+      f"the estimate's request: the map's extent in degrees, or said when there is none ({er or ewhy})")
+brow.sharpen.setChecked(True)
+brow.imagery["sharpenAmount"].setValue(150, emit=True)
+brow.imagery_timer.stop()
+check("sharpen=true" in brow.tiles()[1] and "sharpenAmount=1.5" in brow.tiles()[1] and not brow.sharpen_box.isHidden(), "the sharpening with it: amount 150 % is 1.5")
+from iconem_terrain_viewer import setups as _setups
+pq = _setups.panel_query(dock)
+check(pq.get("deshadow") == "true" and pq.get("deshadowAz") == "170" and pq.get("deshadowSky") == "0.13" and pq.get("sharpen") == "true"
+      and pq.get("sharpenAmount") == "1.5" and "deshadowAlt" in pq and "deshadowMethod" not in pq,
+      f"the panel's link (Freeze, a setup): the options as the app's parameters ({ {k: v for k, v in pq.items() if 'shad' in k or 'sharp' in k} })")
+snap = _setups.snapshot(dock)
+check(snap["panel"]["basemap"]["imagery"]["deshadowAz"] == 170 and snap["panel"]["basemap"]["imageryApplied"] is True and "deshadow=true" in snap["link"],
+      "a setup's record: the basemap's imagery options, and in its link")
+lp = _setups.layer_params(snap, BASEMAP_KEY)
+check(lp.get("settings", {}).get("deshadowAz") == "170" and lp.get("source") == src_now and "deshadowAz=170" in _setups.describe_text(lp),
+      f"a frozen basemap's parameters: its options and the terrain source of the light ({lp.get('settings')})")
+# The terrain source changed under a shadow removal: the layer follows.
+other = next((dock.source.itemData(i) for i in range(dock.source.count()) if dock.source.itemData(i) not in (None, src_now)
+              and not pyb.is_local_source(dock.source.itemData(i))), None)
+if other is not None:
+    dock.set_source(other)
+    dock.source_changed()
+    check(f"terrainSource={other}" in _bm_src(), f"another terrain source: the corrected basemap re-pointed ({other})")
+    dock.set_source(src_now)
+    dock.source_changed()
+# A saved project's corrected basemap read back into the row.
+brow.set_imagery(D)
+brow.adopt(dock.stack.find(BASEMAP_KEY))
+check(brow.deshadow.isChecked() and brow.imagery_values()["deshadowAz"] == 170 and brow.sharpen.isChecked()
+      and abs(brow.imagery_values()["sharpenAmount"] - 1.5) < 1e-6 and brow.current() == "esri",
+      "a corrected basemap layer adopted: its source and its options back in the row")
+# An older tile service (no deshadow input), then the Python backend: greyed, said, the basemap as served.
+class _Old:
+    snapshot, inputs, building_sources = False, {"slopeMinDegrees"}, []
+_cat = dock.catalog
+dock.catalog = _Old()
+brow.update()
+check(not brow.deshadow.isEnabled() and not brow.sharpen.isEnabled() and "update it" in brow.imagery_note.text() and not brow.imagery_note.isHidden()
+      and brow.tiles()[1].startswith("https://server.arcgisonline.com/"), "a tile service from before them: greyed, said, the basemap as served")
+dock.catalog = _cat
 dock.connected, dock.base = "python", None
+brow.update()
+check(not brow.deshadow.isEnabled() and not brow.sharpen.isEnabled() and not brow.deshadow_box.isEnabled() and "Python backend" in brow.imagery_note.text()
+      and brow.imagery_why() and brow.imagery_active() == {} and "basemap-tiles" not in _bm_src(),
+      f"the Python backend: the two options greyed with the reason, the basemap drawn as served ({brow.imagery_note.text()[:50]})")
+check(brow.estimate_request()[0] is None and "Python backend" in brow.estimate_request()[1], "and no estimate there")
+check(_setups.panel_query(dock).get("deshadow") == "true" and _setups.snapshot(dock)["panel"]["basemap"]["imageryApplied"] is False,
+      "the panel's link still says the options (the app applies them); the record says they were not applied here")
+dock.connected, dock.base = "remote", "http://localhost:3400"
+brow.update()
+check(brow.deshadow.isEnabled() and "/basemap-tiles/esri/" in _bm_src(), "a tile server again: applied again")
+dock.connected, dock.base = "python", None
+brow.update()
+# A link sets them; a link without them clears them (read under any backend).
+check(dock.open_link("showRasterBasemap=true&showHillshade=false&deshadow=true&deshadowAz=120&deshadowShow=light&sharpen=false") and brow.deshadow.isChecked()
+      and not brow.sharpen.isChecked() and brow.imagery_values()["deshadowAz"] == 120 and brow.imagery_values()["deshadowShow"] == "light"
+      and brow.imagery_values()["deshadowAlt"] == 45,
+      "Open link: the link's shadow removal read, what it leaves out at the app's defaults")
+check(not any(k in dock.extra for k in links.IMAGERY_PARAMS), "the options are the Basemap row's: not in every mode's address")
+dock.connected, dock.base = "remote", "http://localhost:3400"
+check("deshadowShow=light" in brow.tiles()[1] and "deshadowAz=120" in brow.tiles()[1], "and applied once a tile server is connected")
+dock.connected, dock.base = "python", None
+state7 = brow.state()
+check(dock.open_link("showRasterBasemap=true&showHillshade=false") and not brow.deshadow.isChecked() and brow.imagery_values() == D,
+      "a link without them: both off, at the defaults")
+brow.restore(state7)
+check(brow.deshadow.isChecked() and brow.imagery_values()["deshadowAz"] == 120, "the row's state restored with its options (a rebuild of the tree)")
+brow.set_imagery(D)
+brow.update()
 check(links.basemap_of_url(t[1])[0] == "wayback" and links.basemap_of_url(links.basemap_tiles("bing")[1]) == ("bing", {})
       and links.basemap_of_url(links.basemap_tiles("mapbox", {"mapboxKey": "k"})[1])[0] == "mapbox",
       "a saved project's basemap layer read back: its source from its address")

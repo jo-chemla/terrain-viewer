@@ -9,7 +9,7 @@ import { appDemCore, type UpstreamEncoding } from "./normal-derived-protocol"
 import { fetchDecodedTile } from "@iconem/dem-core"
 import { fetchTileBitmap } from "./protocol-registry"
 import { estimateInWorker, expandTileTemplate, type DeshadowDem } from "./deshadow-protocol"
-import type { DeshadowEstimateResult } from "./deshadow-worker"
+import type { DeshadowEstimateResult } from "./deshadow-jobs"
 import { imageZoomFor, type Sun } from "./deshadow"
 
 const GRID_MAX = 512

@@ -795,6 +795,19 @@ class ModeRow:
             self.dock.stack.style(layer, self.opacity_value(), shading)
 
 
+IMAGERY_SHOW = (("corrected", "Corrected", "The image with the terrain's light taken out"),
+                ("light", "Light model", "The light the terrain gets from this sun: grey by incidence, dark blue where the "
+                                         "sun does not reach. Where the blue matches the image's shadows, the sun is right"),
+                ("original", "Original", "The image as served"))
+IMAGERY_METHODS = (("c", "Ratio with sky light (default)", "Divides each colour by the light, sun plus sky. Dark pixels are guarded."),
+                   ("ratio", "Plain ratio, with a floor", "Divides by the sun's light alone, never by less than the floor."),
+                   ("log", "Brightness only (log subtract)", "Takes the light's log from the brightness's log: the hue is kept."),
+                   ("full", "Full lift, no guard", "The default without its guards: noise and colour casts included."))
+IMAGERY_PYTHON = ("Not applied by the Python backend: pick the packaged or remote tile server at the top of the panel")
+IMAGERY_OLD = "This tile service is from before the shadow removal and the sharpening (2027-01-02): update it"
+IMAGERY_NONE = "Applied by a tile service: connect the packaged or a remote tile server"
+
+
 class BasemapRow:
     """The basemap as a row of the tree, under Elevation Hypso: its checkbox
     adds or removes one XYZ layer at the bottom of the live group (under
@@ -804,7 +817,16 @@ class BasemapRow:
     only while the panel holds its key. A link's basemap that is none of
     them (an XYZ address, a dated source relayed by a tile service) is added
     to the select when the link is opened. Open link drives this row, so
-    there is one way a basemap layer is made, for every backend."""
+    there is one way a basemap layer is made, for every backend.
+
+    Under the source, the app's two imagery options (0.12.41): "Remove
+    terrain shadows" (show, sun azimuth and altitude, "Estimate from the
+    image", method, strength, sky light, shadow detail) and "Sharpen
+    imagery" (amount, radius), each with the app's defaults and URL
+    parameters (links.IMAGERY_PARAMS). A tile service applies them: the
+    basemap layer then reads the service's /basemap-tiles instead of the
+    imagery's own address. Under the Python backend, or a service from
+    before them, the two are greyed and the basemap is drawn as served."""
 
     def __init__(self, dock):
         self.dock = dock
@@ -828,10 +850,288 @@ class BasemapRow:
         self.row.form_layout.addRow("Source", self.source)
         self.fill()
         self.source.currentIndexChanged.connect(lambda _i: self.update())
+        self._build_imagery()
         # 0.12.9: its settings (the source select) open by default: the row
         # ticked shows which basemap it draws, and the select to change it.
         self.more.setChecked(True)
         self.row._sync()
+
+    # -- the imagery options (shadow removal, sharpening) ----------------------
+    def _build_imagery(self):
+        """The two switches, each with its settings in a frame shown while
+        it is on, and the note that says why they are greyed."""
+        d = links.imagery_settings()
+        form = self.row.form_layout
+        self._imagery_sync = False
+        self._estimate_reply = None
+        self.imagery_timer = QTimer(self.box)
+        self.imagery_timer.setSingleShot(True)
+        self.imagery_timer.setInterval(500)
+        self.imagery_timer.timeout.connect(self.update)
+        self.imagery = {}
+
+        def combo(key, choices):
+            w = QComboBox()
+            w.setMinimumWidth(60)
+            w.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            w.setMinimumContentsLength(8)
+            for i, (value, label, tip) in enumerate(choices):
+                w.addItem(label, value)
+                w.setItemData(i, tip, Qt.ItemDataRole.ToolTipRole)
+            w.setCurrentIndex(max(0, w.findData(d[key])))
+            w.currentIndexChanged.connect(lambda _i: self.imagery_changed())
+            self.imagery[key] = w
+            return w
+
+        def slider(key, lo, hi, step, scale=1.0, integer=False, suffix="", tip=""):
+            w = SliderSpin(lo, hi, step, d[key] * scale, integer=integer, hard=(lo, hi))
+            w.scale = scale
+            if suffix:
+                w.spin.setSuffix(suffix)
+            if tip:
+                w.setToolTip(tip)
+            w.valueChanged.connect(lambda _v: self.imagery_changed())
+            self.imagery[key] = w
+            return w
+
+        def frame():
+            w = QWidget()
+            lay = QFormLayout(w)
+            lay.setContentsMargins(14, 0, 0, 2)
+            return w, lay
+
+        self.deshadow = QCheckBox("Remove terrain shadows")
+        self.deshadow.setToolTip("The terrain's shading and cast shadows, for the sun the imagery was taken under, divided "
+                                 "out of the basemap with the terrain source's elevations (the app's Imagery section). "
+                                 "Applied by a tile service, from zoom 9 on")
+        self.deshadow.setChecked(d["deshadow"])
+        self.imagery["deshadow"] = self.deshadow
+        form.addRow(self.deshadow)
+        self.deshadow_box, lay = frame()
+        lay.addRow("Show", combo("deshadowShow", IMAGERY_SHOW))
+        lay.addRow("Sun azimuth", slider("deshadowAz", 0, 359, 1, integer=True, suffix="°",
+                                         tip="Where the sun was when the imagery was taken, degrees clockwise from north"))
+        lay.addRow("Sun altitude", slider("deshadowAlt", 5, 85, 1, integer=True, suffix="°",
+                                          tip="The sun's height above the horizon when the imagery was taken"))
+        self.estimate_btn = QPushButton("Estimate from the image")
+        self.estimate_btn.setToolTip("Finds the sun from the image and the elevations of the map's extent (the tile service "
+                                     "reads both), and sets the two angles and the sky light. Needs slopes in view")
+        self.estimate_btn.clicked.connect(lambda _checked=False: self.estimate())
+        hand(self.estimate_btn)
+        lay.addRow(self.estimate_btn)
+        self.estimate_note = QLabel("")
+        self.estimate_note.setWordWrap(True)
+        self.estimate_note.setVisible(False)
+        lay.addRow(self.estimate_note)
+        lay.addRow("Method", combo("deshadowMethod", IMAGERY_METHODS))
+        lay.addRow("Strength", slider("deshadowStrength", 0, 200, 5, scale=100.0, integer=True, suffix=" %",
+                                      tip="0 leaves the image as it is, 100 is the full correction, more overdoes it"))
+        self.sky_label = QLabel("Sky light")
+        lay.addRow(self.sky_label, slider("deshadowSky", 0.05, 1.5, 0.01,
+                                          tip="The sky's light over the sun's: what a shadow still receives. "
+                                              "\"Estimate from the image\" sets it"))
+        lay.addRow("Shadow detail", slider("deshadowDetail", 0, 4, 1, integer=True,
+                                           tip="Zooms added to the finest zoom the light is computed at: raise it for "
+                                               "buildings in a surface model, leave it at 0 for mountains"))
+        form.addRow(self.deshadow_box)
+        self.sharpen = QCheckBox("Sharpen imagery")
+        self.sharpen.setToolTip("An unsharp mask on the basemap (the app's Sharpen imagery). Applied by a tile service")
+        self.sharpen.setChecked(d["sharpen"])
+        self.imagery["sharpen"] = self.sharpen
+        form.addRow(self.sharpen)
+        self.sharpen_box, lay = frame()
+        lay.addRow("Amount", slider("sharpenAmount", 0, 300, 10, scale=100.0, integer=True, suffix=" %"))
+        lay.addRow("Radius", slider("sharpenRadius", 0.5, 4, 0.1, suffix=" px"))
+        form.addRow(self.sharpen_box)
+        self.imagery_note = QLabel("")
+        self.imagery_note.setWordWrap(True)
+        self.imagery_note.setStyleSheet("color: palette(mid);")
+        self.imagery_note.setVisible(False)
+        form.addRow(self.imagery_note)
+        for box in (self.deshadow, self.sharpen):
+            hand(box)
+            box.toggled.connect(lambda _on: self.imagery_changed(now=True))
+        self._imagery_show()
+
+    def imagery_why(self):
+        """Why the two options are not applied ("" when they are): the
+        Python backend, no service, or a service from before them."""
+        dock = self.dock
+        if dock.connected == "python" or (dock.connected is None and dock.backend == "python"):
+            return IMAGERY_PYTHON
+        if dock.connected not in ("local", "remote"):
+            return IMAGERY_NONE
+        if dock.catalog is not None and not dock.catalog.snapshot and "deshadow" not in dock.catalog.inputs:
+            return IMAGERY_OLD
+        return ""
+
+    def _imagery_show(self):
+        """The frames shown with their switch, the switches greyed (and
+        said why) when nothing applies them, the sky light named as the
+        method reads it."""
+        why = self.imagery_why()
+        for box in (self.deshadow, self.sharpen):
+            box.setEnabled(not why)
+        self.deshadow_box.setVisible(self.deshadow.isChecked())
+        self.deshadow_box.setEnabled(not why)
+        self.sharpen_box.setVisible(self.sharpen.isChecked())
+        self.sharpen_box.setEnabled(not why)
+        self.imagery_note.setText(why)
+        self.imagery_note.setVisible(bool(why))
+        self.sky_label.setText("Floor" if self.imagery["deshadowMethod"].currentData() == "ratio" else "Sky light")
+
+    def imagery_values(self):
+        """The imagery options as the panel shows them (links.imagery_settings' shape)."""
+        out = {}
+        for k, w in self.imagery.items():
+            if isinstance(w, QCheckBox):
+                out[k] = w.isChecked()
+            elif isinstance(w, QComboBox):
+                out[k] = w.currentData()
+            else:
+                v = w.value() / w.scale
+                out[k] = int(round(v)) if k in ("deshadowAz", "deshadowAlt", "deshadowDetail") else round(v, 4)
+        return out
+
+    def set_imagery(self, settings):
+        """Sets the imagery options without drawing (update() does)."""
+        values = links.imagery_settings({**self.imagery_values(), **(settings or {})})
+        self._imagery_sync = True
+        try:
+            for k, w in self.imagery.items():
+                w.blockSignals(True)
+                if isinstance(w, QCheckBox):
+                    w.setChecked(bool(values[k]))
+                elif isinstance(w, QComboBox):
+                    w.setCurrentIndex(max(0, w.findData(values[k])))
+                else:
+                    w.setValue(values[k] * w.scale)
+                w.blockSignals(False)
+        finally:
+            self._imagery_sync = False
+        self._imagery_show()
+
+    def imagery_active(self):
+        """The options a tile service applies now: {} when both are off or
+        nothing applies them."""
+        return {} if self.imagery_why() else links.imagery_query(self.imagery_values())
+
+    def imagery_extra(self):
+        """What a corrected basemap's address needs besides the options: the
+        terrain source (its elevations give the light) and the keys the
+        service reads."""
+        dock = self.dock
+        out = {}
+        src = dock.current_source()
+        if src:
+            out["terrainSource"] = dock.service_source(src)
+        for k, v in dock.key_values().items():
+            if k in KEY_PARAMS and v:
+                out[k] = v
+        return out
+
+    def imagery_changed(self, now=False):
+        """An option moved: the layer re-pointed, after a pause while a
+        slider is dragged."""
+        if self._imagery_sync:
+            return
+        self._imagery_show()
+        if now:
+            self.imagery_timer.stop()
+            self.update()
+        else:
+            self.imagery_timer.start()
+
+    def estimate_request(self):
+        """The /deshadow-estimate address for the map's extent, or (None,
+        why)."""
+        dock = self.dock
+        why = self.imagery_why()
+        if why:
+            return None, why
+        ext, _width = dock.canvas_extent()
+        place = dock.place()
+        if ext is None or place is None or ext.width() <= 0:
+            return None, "No map extent to read: move the map over the imagery"
+
+        def lnglat(x, y):
+            return (x * 180 / WORLD, math.degrees(2 * math.atan(math.exp(y * math.pi / WORLD)) - math.pi / 2))
+        w, s = lnglat(ext.xMinimum(), ext.yMinimum())
+        e, n = lnglat(ext.xMaximum(), ext.yMaximum())
+        src = self.current()
+        params = self.custom[1] if self.custom is not None and self.custom[0] == src else None
+        url = links.estimate_url(dock.service_url(), src, dock.key_values(), params, self.imagery_extra(),
+                                 (max(-180, w), max(-85, s), min(180, e), min(85, n)), place[2])
+        if url is None:
+            return None, "This basemap needs its key (API keys) for the tile service to read it"
+        return url, ""
+
+    def estimate(self):
+        """"Estimate from the image": asks the tile service, without
+        holding the window (the answer takes 5 to 60 s: it reads the image
+        and the elevations of the extent), then sets the sun and sky light."""
+        if self._estimate_reply is not None:
+            return
+        url, why = self.estimate_request()
+        if url is None:
+            self.say_estimate(why)
+            return
+        request = QNetworkRequest(QUrl(url))
+        request.setTransferTimeout(150000)
+        reply = QgsNetworkAccessManager.instance().get(request)
+        self._estimate_reply = reply
+        self.estimate_btn.setEnabled(False)
+        self.estimate_btn.setText("Estimating the sun…")
+        self.say_estimate("Reading the image and the elevations of the map's extent…")
+        reply.finished.connect(lambda r=reply: self.estimated(r))
+
+    def cleanup(self):
+        """Nothing answers after the panel is gone: the estimate's request
+        dropped unanswered, the pause's timer stopped."""
+        self.imagery_timer.stop()
+        reply, self._estimate_reply = self._estimate_reply, None
+        if reply is not None:
+            try:
+                reply.finished.disconnect()
+                reply.abort()
+                reply.deleteLater()
+            except (TypeError, RuntimeError):
+                pass
+
+    def say_estimate(self, text):
+        self.estimate_note.setText(text or "")
+        self.estimate_note.setVisible(bool(text))
+
+    def estimated(self, reply):
+        """The estimate's answer: the two angles and the sky light set, the
+        service's sentence under the button."""
+        import json
+        self._estimate_reply = None
+        try:
+            self.estimate_btn.setEnabled(True)
+            self.estimate_btn.setText("Estimate from the image")
+        except RuntimeError:  # the row was rebuilt meanwhile
+            reply.deleteLater()
+            return
+        body = bytes(reply.readAll())
+        failed = reply.error() != QNetworkReply.NetworkError.NoError
+        text = reply.errorString() if failed else ""
+        reply.deleteLater()
+        try:
+            answer = json.loads(body.decode("utf-8")) if body else None
+        except ValueError:
+            answer = None
+        if failed or not isinstance(answer, dict):
+            detail = (answer or {}).get("error") or (answer or {}).get("message") if isinstance(answer, dict) else None
+            self.say_estimate(f"No estimate: {detail or body[:200].decode('utf-8', 'replace') or text}")
+            return
+        self.apply_estimate(answer)
+
+    def apply_estimate(self, answer):
+        if answer.get("found"):
+            self.set_imagery({k: answer[k] for k in ("deshadowAz", "deshadowAlt", "deshadowSky") if answer.get(k) is not None})
+            self.update()
+        self.say_estimate(links.estimate_text(answer))
 
     def fill(self):
         """The select's choices again (a key was set or cleared, a link
@@ -868,33 +1168,40 @@ class BasemapRow:
 
     def state(self):
         return (self.row.checked_forms(), self.row.remembered, self.current(), self.custom, self.opacity.opacity(),
-                self.more.isChecked())
+                self.more.isChecked(), self.imagery_values())
 
     def restore(self, state):
-        forms, remembered, src, custom, opacity, more = state
+        forms, remembered, src, custom, opacity, more = state[:6]
         self.custom = custom
         self.set_source(src)
         self.opacity.blockSignals(True)
         self.set_opacity(opacity)
         self.opacity.blockSignals(False)
         self.more.setChecked(more)
+        if len(state) > 6:
+            self.set_imagery(state[6])
         self.row.set_forms(forms)
         self.row.remembered = remembered
 
     def tiles(self):
         """(name, XYZ template, max zoom, note) of the source picked, for the
-        backend connected (a tile service relays the dated sources)."""
+        backend connected (a tile service relays the dated sources, and
+        applies the shadow removal and the sharpening)."""
         dock = self.dock
         service = dock.service_url() if dock.connected in ("local", "remote") else None
         src = self.current()
         params = self.custom[1] if self.custom is not None and self.custom[0] == src else None
-        return links.basemap_tiles(src, dock.key_values(), service, params)
+        fix = self.imagery_active()
+        return links.basemap_tiles(src, dock.key_values(), service, params, self.imagery_values() if fix else None,
+                                   self.imagery_extra() if fix.get("deshadow") else None)
 
     def update(self):
         """The basemap layer added (checked), re-pointed (another source,
-        another backend, a key) or removed (unchecked). Returns the layer,
+        another backend, a key, an imagery option, another terrain source
+        under a shadow removal) or removed (unchecked). Returns the layer,
         or None."""
         dock, stack = self.dock, self.dock.stack
+        self._imagery_show()
         base = self.tiles() if self.row.on("colour") else None
         if base is None:
             if stack.find(BASEMAP_KEY) is not None:
@@ -919,11 +1226,15 @@ class BasemapRow:
 
     def adopt(self, layer):
         """A basemap layer of a saved project read back: its source, its
-        opacity, the row checked."""
+        opacity, its shadow removal and sharpening (a corrected layer's
+        address carries them), the row checked."""
         uri = QgsDataSourceUri()
         uri.setEncodedUri(layer.source())
         src, params = links.basemap_of_url(uri.param("url"))
         self.set_source(src, params)
+        fix = links.imagery_of_url(uri.param("url"))
+        if fix is not None:
+            self.set_imagery(fix)
         if layer.renderer() is not None:
             self.opacity.blockSignals(True)
             self.set_opacity(layer.renderer().opacity())
@@ -1952,6 +2263,8 @@ class TerrainViewerDock(QDockWidget):
         settings, opacities) kept across a rebuild."""
         state = {mid: (r.row.checked_forms(), r.row.remembered, r.values(), r.opacity_value()) for mid, r in self.rows.items()}
         basemap_state = self.basemap_row.state() if self.basemap_row is not None else None
+        if self.basemap_row is not None:
+            self.basemap_row.cleanup()  # an estimate asked by the old row is dropped
         while self.groups_layout.count():
             item = self.groups_layout.takeAt(0)
             w = item.widget()
@@ -2421,6 +2734,9 @@ class TerrainViewerDock(QDockWidget):
         for row in self.rows.values():
             row.py_auto_range = None
         self.schedule_all()
+        # A shadow removal reads this source's elevations: its layer re-pointed.
+        if self.basemap_row is not None and self.basemap_row.imagery_active().get("deshadow"):
+            self.update_basemap()
         if self.connected == "python":
             self.prefetch()
 
@@ -2750,6 +3066,8 @@ class TerrainViewerDock(QDockWidget):
                     reply.deleteLater()
                 except (TypeError, RuntimeError):
                     pass
+        if self.basemap_row is not None:
+            self.basemap_row.cleanup()
         task, self.install_task = self.install_task, None
         if task is not None:
             try:
@@ -2977,6 +3295,7 @@ class TerrainViewerDock(QDockWidget):
         taken = {r.mode["opacityKey"] for r in self.rows.values() if r.mode.get("opacityKey")}
         taken.update(LIGHT_KEYS)
         taken.update(("terrainSource", "terrainSourceA"))
+        taken.update(links.IMAGERY_PARAMS)  # the Basemap row's (open_basemap)
         for row in self.rows.values():
             # Every setting the link leaves out back to its default (the
             # app's, or the panel's: PANEL_DEFAULTS).
@@ -3045,6 +3364,7 @@ class TerrainViewerDock(QDockWidget):
             row.row.set_forms(set())
             return row.update()
         row.set_source(choice["source"], choice["params"])
+        row.set_imagery(choice["imagery"])
         row.set_opacity(choice["opacity"])
         row.row.set_forms({"colour"})
         layer = row.update()

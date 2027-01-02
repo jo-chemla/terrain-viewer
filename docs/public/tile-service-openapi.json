@@ -1611,6 +1611,113 @@
         }
       }
     },
+    "/deshadow-estimate": {
+      "get": {
+        "tags": [
+          "Basemap tiles"
+        ],
+        "operationId": "deshadowEstimate",
+        "summary": "The sun an image was taken under, estimated from the image",
+        "description": "The app's \"Estimate from the image\" (`lib/deshadow.ts` estimateSun): the imagery and the elevations of a box put on one grid (512 cells a side at most), and the sun searched that explains the image's brightness on those slopes. The answer gives `deshadowAz`, `deshadowAlt` and `deshadowSky`, the values to hand to `/basemap-tiles` with `deshadow=true`, with how well the sun fits (`fit`, `runnerUpFit`, `confident`), the altitudes that fit nearly as well (`altitudeSpan`), the parts of a mosaic taken under other suns (`patches`) and a sentence (`message`). `found` is false on flat ground. The imagery is named as for `/basemap-tiles` (`basemapSource`, `imageryUrl`, or `imagerySource` with `imageryDate`; ESRI World Imagery when none is given), the elevations by `terrainSource`. Computed in Node, no browser (`x-tv-engine: direct`); 2 to 15 s.",
+        "parameters": [
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "West,south,east,north in degrees: the view.",
+            "example": "6.80,45.80,6.95,45.90"
+          },
+          {
+            "name": "zoom",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number"
+            },
+            "description": "The map's zoom over that box (512 px tiles, as MapLibre counts): the image is read at the zoom a map draws it at.",
+            "example": 11.5
+          },
+          {
+            "name": "basemapSource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "A built-in basemap (`/basemaps`) or a Library raster id (`/raster-sources`). Default: `esri`."
+          },
+          {
+            "name": "imageryUrl",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Or an XYZ address."
+          },
+          {
+            "name": "imagerySource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Or a dated source, with `imageryDate`."
+          },
+          {
+            "name": "imageryDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "The date of a dated source."
+          },
+          {
+            "name": "terrainSource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The elevations: an id of `/terrain-sources`, an address or a configuration. Default: `mapterhorn`."
+          },
+          {
+            "name": "dayOfYear",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 366
+            },
+            "description": "The day the image was taken, when known: the search stays on that day's sun path."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The estimate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No box, or imagery or elevations that cannot be read here (and why)"
+          },
+          "422": {
+            "description": "No image or elevation tile in the box"
+          }
+        }
+      }
+    },
     "/basemap-tiles/{source}/{z}/{x}/{y}.{format}": {
       "get": {
         "tags": [
@@ -1618,7 +1725,7 @@
         ],
         "operationId": "basemapTileBySource",
         "summary": "One XYZ tile of the imagery, the source by id",
-        "description": "A basemap of `/basemaps` by id: a dated source (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`) with `imageryDate`, or a built-in basemap with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`). `bing` is both: dated with an `imageryDate`, Bing Aerial without. The same tile as the query form `/basemap-tiles/{z}/{x}/{y}.{format}?imagerySource=...` (or `basemapSource=...`); `custom` takes the imagery from the query. A Library raster id of `/raster-sources` answers its `/raster-tiles` tile (retiled by the service, no browser). An unknown id answers 404. `ge-historical` is built in the service from Google Earth's own tiles, reprojected to Web Mercator, without the browser engine (`x-tv-engine: direct`): the newest capture on or before `imageryDate` (the newest of all without one), 404 where Google has no imagery; its dates at a place are at `/imagery-dates/ge-historical`. **Provenance:** the same address plus `.stac.json` (same query) answers a STAC Item of this export (STAC 1.1.0, Processing extension v1.2.0: its footprint, the source it was derived from, the process and parameters as executed, the software version), and the answer names it in a `Link: <...>; rel=\"describedby\"` header.",
+        "description": "A basemap of `/basemaps` by id: a dated source (`wayback`, `ge-historical`, `bing`, `hls`, `eox-s2`) with `imageryDate`, or a built-in basemap with a fixed address (`google`, `googlesat`, `bing`, `esri`, `mapbox`, `maptiler`, `here`). `bing` is both: dated with an `imageryDate`, Bing Aerial without. The same tile as the query form `/basemap-tiles/{z}/{x}/{y}.{format}?imagerySource=...` (or `basemapSource=...`); `custom` takes the imagery from the query. A Library raster id of `/raster-sources` answers its `/raster-tiles` tile (retiled by the service, no browser). With `deshadow=true` or `sharpen=true` (the app's shadow removal and sharpening, its own code run in Node: `x-tv-engine: direct`), a built-in basemap, a dated source but `ge-historical`, or a Library raster is read from its own address, the terrain's shading and cast shadows for the sun `deshadowAz` / `deshadowAlt` are divided out of it with `terrainSource`'s elevations, and an unsharp mask is applied: no browser needed, so the packaged service draws the built-in basemaps this way. A first tile in mountains takes 10 to 30 s (the light of each elevation tile is computed once, then kept), the next ones about a second. An unknown id answers 404. `ge-historical` is built in the service from Google Earth's own tiles, reprojected to Web Mercator, without the browser engine (`x-tv-engine: direct`): the newest capture on or before `imageryDate` (the newest of all without one), 404 where Google has no imagery; its dates at a place are at `/imagery-dates/ge-historical`. **Provenance:** the same address plus `.stac.json` (same query) answers a STAC Item of this export (STAC 1.1.0, Processing extension v1.2.0: its footprint, the source it was derived from, the process and parameters as executed, the software version), and the answer names it in a `Link: <...>; rel=\"describedby\"` header.",
         "parameters": [
           {
             "name": "source",
@@ -1716,6 +1823,156 @@
               "type": "string"
             },
             "description": "Your MapTiler key, for `maptiler`."
+          },
+          {
+            "name": "deshadow",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Remove terrain shadows: the terrain's shading and cast shadows for one sun, divided out of the imagery (the app's `deshadow`, `lib/deshadow.ts`). Needs `terrainSource`'s elevations (Mapterhorn by default)."
+          },
+          {
+            "name": "deshadowShow",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "corrected",
+                "light",
+                "original"
+              ],
+              "default": "corrected"
+            },
+            "description": "What is drawn: the corrected image, the modelled light (blue where there is no direct sun), or the image as served."
+          },
+          {
+            "name": "deshadowAz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 135
+            },
+            "description": "The sun the image was taken under: azimuth, degrees clockwise from north (`/deshadow-estimate` finds it)."
+          },
+          {
+            "name": "deshadowAlt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 45
+            },
+            "description": "Its altitude above the horizon, degrees."
+          },
+          {
+            "name": "deshadowMethod",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "c",
+                "ratio",
+                "log",
+                "full"
+              ],
+              "default": "c"
+            },
+            "description": "How the light is taken out: C-correction, ratio with a floor, log ratio, or the full lift with no guard."
+          },
+          {
+            "name": "deshadowStrength",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "default": 1
+            },
+            "description": "0 to 2; 1 is the model's own correction."
+          },
+          {
+            "name": "deshadowSky",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 2,
+              "default": 0.3
+            },
+            "description": "Sky light over sunlight (the floor of the ratio method): more of it lifts shadows less."
+          },
+          {
+            "name": "deshadowDetail",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4,
+              "default": 0
+            },
+            "description": "Zooms added to the finest zoom the light is computed at (14): finer and shorter shadows, for buildings in a surface model."
+          },
+          {
+            "name": "deshadowBuildings",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "OpenStreetMap's buildings stood on the elevations before the light is computed."
+          },
+          {
+            "name": "sharpen",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Sharpen imagery: an unsharp mask, with or without the shadow removal."
+          },
+          {
+            "name": "sharpenAmount",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3,
+              "default": 0.6
+            },
+            "description": "Its amount: sharpenAmount times (image - blur)."
+          },
+          {
+            "name": "sharpenRadius",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 4,
+              "default": 1
+            },
+            "description": "The blur's radius, px."
+          },
+          {
+            "name": "terrainSource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "With `deshadow`: the elevations that light the image, an id of `/terrain-sources`, an address or a configuration."
           }
         ],
         "responses": {
@@ -1880,6 +2137,156 @@
               "type": "string"
             },
             "description": "The app's basemap: an id of its list or an address."
+          },
+          {
+            "name": "deshadow",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Remove terrain shadows: the terrain's shading and cast shadows for one sun, divided out of the imagery (the app's `deshadow`, `lib/deshadow.ts`). Needs `terrainSource`'s elevations (Mapterhorn by default)."
+          },
+          {
+            "name": "deshadowShow",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "corrected",
+                "light",
+                "original"
+              ],
+              "default": "corrected"
+            },
+            "description": "What is drawn: the corrected image, the modelled light (blue where there is no direct sun), or the image as served."
+          },
+          {
+            "name": "deshadowAz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 135
+            },
+            "description": "The sun the image was taken under: azimuth, degrees clockwise from north (`/deshadow-estimate` finds it)."
+          },
+          {
+            "name": "deshadowAlt",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 45
+            },
+            "description": "Its altitude above the horizon, degrees."
+          },
+          {
+            "name": "deshadowMethod",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "c",
+                "ratio",
+                "log",
+                "full"
+              ],
+              "default": "c"
+            },
+            "description": "How the light is taken out: C-correction, ratio with a floor, log ratio, or the full lift with no guard."
+          },
+          {
+            "name": "deshadowStrength",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "default": 1
+            },
+            "description": "0 to 2; 1 is the model's own correction."
+          },
+          {
+            "name": "deshadowSky",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 2,
+              "default": 0.3
+            },
+            "description": "Sky light over sunlight (the floor of the ratio method): more of it lifts shadows less."
+          },
+          {
+            "name": "deshadowDetail",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4,
+              "default": 0
+            },
+            "description": "Zooms added to the finest zoom the light is computed at (14): finer and shorter shadows, for buildings in a surface model."
+          },
+          {
+            "name": "deshadowBuildings",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "OpenStreetMap's buildings stood on the elevations before the light is computed."
+          },
+          {
+            "name": "sharpen",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Sharpen imagery: an unsharp mask, with or without the shadow removal."
+          },
+          {
+            "name": "sharpenAmount",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3,
+              "default": 0.6
+            },
+            "description": "Its amount: sharpenAmount times (image - blur)."
+          },
+          {
+            "name": "sharpenRadius",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 4,
+              "default": 1
+            },
+            "description": "The blur's radius, px."
+          },
+          {
+            "name": "terrainSource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "With `deshadow`: the elevations that light the image, an id of `/terrain-sources`, an address or a configuration."
           },
           {
             "name": "overlayBasemapIds",
