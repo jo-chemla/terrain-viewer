@@ -59,7 +59,7 @@ Set aside on 2027-01-01: neither message is to be sent for now.
 Written, ready to paste (each block has a copy button), each fold titled with its state: not posted first, then the posted ones kept as drafted, then the dropped ones. They live on [Post drafts](/dev/advocacy/post-drafts), with the community posts.
 
 <details open>
-<summary>16 drafts: 7 not posted, 7 posted, 2 dropped</summary>
+<summary>22 drafts: 9 not posted, 10 posted, 1 set aside, 2 dropped</summary>
 
 <include>./advocacy/post-drafts.mdx#drafts</include>
 
@@ -68,10 +68,11 @@ Written, ready to paste (each block has a copy button), each fold titled with it
 ## Still open, opened by us
 
 <details open>
-<summary>18 requests, open on 2026-12-16</summary>
+<summary>19 requests, open on 2027-01-02</summary>
 
 | Request | To | Status |
 |---|---|---|
+| No timing log while scanning is off, or a switch for the notifications, or events that keep a summary and not the values: the log kept the props and state of every render and grew our dev heap by 100 MB and more ([Performance](/dev/performance#heap-while-switching)) | react-scan, [issue 475](https://github.com/aidenybai/react-scan/issues/475) | Posted 2027-01-02 |
 | A link preview for any record: the record's own title and image instead of the generic card, for saved views (`com.iconem.terrainviewer.view`) shared as `at://` links | aturi.to, [issue 132](https://github.com/atpota-to/aturi/issues/132) | Posted 2026-11-30. dame-is, 2026-12-07: a redesign and an iOS app are coming that should improve this |
 | A convention for a record's preview fields (title, description, image blob), so any unfurler (aturi.to, a client, a crawler-facing proxy) can build a card for a collection it has never seen | Atmosphere community forum, [a post on Lexicon Embeds Overview](https://discourse.atmosphere.community/t/lexicon-embeds-overview/133/16) | Posted 2026-11-30. bmann, 2026-12-02: lexicon embeds have not moved, but [WebTiles](https://webtil.es) are widely implemented. Read on 2026-12-14: a tile is a sandboxed bundle with no network beyond its own files (`connect-src 'self'`), so the live viewer cannot be one; a tile per saved view with its picture, title and a link out could. [Our reply of 2026-12-15](https://discourse.atmosphere.community/t/lexicon-embeds-overview/133/18) asks whether a tile could receive the record that embeds it; bmann the same day: take it to [the WebTiles chat](https://colibri.social/app/c/did:plc:rzjjhhcco3qk5mcclvq7p3ow/social.colibri.beta.channel.text/3n4dshkovce2f/m/3n4iafiora2qj), which is not open to us yet (an invitation is probably needed) |
 | Plain images (a URL or an `ImageBitmap`, no `info.json`) as a resource for the renderer, so the Image Georeferencer's bending fits draw exactly | Allmaps, [a comment on issue 643](https://github.com/allmaps/allmaps/issues/643#issuecomment-6894174249) (level-0 services without tiles; Bert Spaan suggests one `tiles` entry per size) | Posted 2026-11-15. No separate feature request: Allmaps is built around IIIF, so a synthetic level-0 IIIF service served from memory is our route; nothing more is posted unless the maintainers show interest. Bert Spaan confirmed on 2026-11-16 that Allmaps stays with tiled IIIF images |

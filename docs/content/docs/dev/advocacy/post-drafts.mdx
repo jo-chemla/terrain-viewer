@@ -49,6 +49,27 @@ Best,
 Jonathan
 ````
 </Accordion>
+<Accordion title="Not posted · EveryLandmark: a reply on issue 57 (thanks, and the positions he already has)">
+
+**Status: not posted** (drafted 2027-01-02). A reply to the maintainer's answer on [issue 57](https://github.com/AlbertAZ1992/every-landmark/issues/57#issuecomment-8271452565).
+
+````md
+Thank you for the quick and complete answer, and for v1.3.0.
+
+Terrain Viewer now reads `catalog.json` with exactly your filter (`rights.access === "download"`, `rights.expires` after today, a `download` field): 79 entries pass, 70 are drawn, and the expiry is checked again at run time so a lapsed model stops being drawn without a new build. `LICENSE`, `REUSE.txt` and the credits are linked per model.
+
+On placement, understood about ODbL: our fits on OpenStreetMap outlines stay on our side. One suggestion instead. EveryCityMap already draws these landmarks in place, so you hold a position and a heading for each model, measured by you and not taken from OpenStreetMap. Would you consider publishing those as `site: { lat, lon, heading }` in the packages? They would be yours to license under MIT, every reuser would place the models the same way you do, and nobody would need a fit.
+
+It would also help the nine models we leave out because no outline fit is reliable: Corner Tower (four such towers, the package does not say which), Peace Tower, Petra Treasury, Rijksmuseum, Songyue Pagoda, Stonehenge, Sultan Abdul Samad Building, Heidelberg Castle and Sheikh Lotfollah Mosque.
+
+If that is not possible, I can open pull requests with coordinates from Wikidata (CC0), one model per pull request as your CI expects. Headings I have no open source for.
+
+One practical note: jsDelivr now answers 403 for some files of the repository ("Package size exceeded the configured limit of 50 MB"), so readers of `cdn.jsdelivr.net/gh/...` need a fallback. We fall back to `raw.githubusercontent.com` at the same commit.
+
+_Drafted with AI assistance (Claude)._
+````
+
+</Accordion>
 <Accordion title="Set aside · Dust & Starlight: a courtesy note about the page of his river maps">
 
 **Set aside on 2027-01-01**: not to be sent for now.
@@ -84,9 +105,9 @@ Jonathan
 ````
 
 </Accordion>
-<Accordion title="Not posted · react-scan: the notifications log keeps props and state of every render, with scanning off">
+<Accordion title="Posted · react-scan: the notifications log keeps props and state of every render, with scanning off">
 
-**Status: not posted** (drafted 2027-01-01).
+**Status: posted** on 2027-01-02 as [react-scan issue 475](https://github.com/aidenybai/react-scan/issues/475), with a closing line saying it was drafted with AI assistance. No existing issue covered it (searched that day).
 
 For a new issue on [aidenybai/react-scan](https://github.com/aidenybai/react-scan/issues). Checked on 2027-01-01: 0.5.7 is the latest on npm (2026-05). Not checked: whether an open issue already covers it, search before posting. The measurements are in [Performance](/docs/dev/performance#heap-while-switching); our way around it is in `src/main.tsx`.
 
